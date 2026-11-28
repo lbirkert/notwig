@@ -337,8 +337,8 @@ mod macos {
         gui_mean_tolerance: f64,
         gui_pixel_threshold: u8,
         gui_max_fraction: f64,
+        gui_exact_match_fraction: f64,
         gui_shift_search: u32,
-        gui_allow_shift: bool,
         gui_settle_ms: u64,
         gui: bool,
         audio: bool,
@@ -380,8 +380,8 @@ mod macos {
                 gui_mean_tolerance: 2.0,
                 gui_pixel_threshold: 8,
                 gui_max_fraction: 0.01,
+                gui_exact_match_fraction: 0.90,
                 gui_shift_search: 256,
-                gui_allow_shift: false,
                 gui_settle_ms: 600,
                 gui: true,
                 audio: true,
@@ -417,8 +417,9 @@ Options:
   --gui-mean-tolerance=F    Mean per-channel pixel difference (default: 2.0)
   --gui-pixel-threshold=N   Per-channel diff that counts as changed (default: 8)
   --gui-max-fraction=F      Max fraction of changed pixels (default: 0.01)
+  --gui-exact-match-fraction=F
+                            Required exact-match pixel fraction (default: 0.90)
   --gui-shift-search=N      Search radius in pixels for shifted UI content (default: 256)
-  --gui-allow-shift         Treat content that matches after translation as a pass
   --gui-settle-ms=N         Time to pump editors before capture (default: 600)
   --no-gui                  Skip editor size/content comparison
   --no-audio                Skip audio rendering comparison
@@ -446,7 +447,6 @@ Options:
                     "--include-instruments" => options.include_instruments = true,
                     "--ignore-latency" => options.ignore_latency = true,
                     "--keep-all-artifacts" => options.keep_all_artifacts = true,
-                    "--gui-allow-shift" => options.gui_allow_shift = true,
                     _ => {
                         let (key, value) = arg
                             .split_once('=')
@@ -509,6 +509,10 @@ Options:
                                 options.gui_max_fraction =
                                     parse_value::<f64>(&take_value(&mut args)?)?;
                             }
+                            "--gui-exact-match-fraction" => {
+                                options.gui_exact_match_fraction =
+                                    parse_value::<f64>(&take_value(&mut args)?)?;
+                            }
                             "--gui-shift-search" => {
                                 options.gui_shift_search =
                                     parse_value::<u32>(&take_value(&mut args)?)?;
@@ -557,6 +561,7 @@ Options:
                 gui_mean_tolerance: self.gui_mean_tolerance,
                 gui_pixel_threshold: self.gui_pixel_threshold,
                 gui_max_fraction: self.gui_max_fraction,
+                gui_exact_match_fraction: self.gui_exact_match_fraction,
                 gui_shift_search: self.gui_shift_search,
                 include_instruments: self.include_instruments,
                 ignore_latency: self.ignore_latency,
@@ -1407,7 +1412,7 @@ Options:
             if !comparison.pass {
                 if comparison.content_matches_after_shift {
                     errors.push(format!(
-                        "{} GUI content matches {} after a shift of ({}, {}) pixels",
+                        "{} GUI content matches {} after a shift of ({}, {}) pixels (shifted UI is a failure)",
                         capture.format.prefix(),
                         reference.format.prefix(),
                         comparison.shift_x,
@@ -1522,10 +1527,7 @@ Options:
         } else {
             None
         };
-        let direct_pass = direct.is_some_and(|metrics| {
-            metrics.mean_abs_diff <= options.gui_mean_tolerance
-                && metrics.changed_fraction <= options.gui_max_fraction
-        });
+        let direct_pass = direct.is_some_and(|metrics| gui_metrics_pass(metrics, options));
         let (best_offset, best_metrics) = if direct_pass || !dimensions_match {
             ((0, 0), direct)
         } else {
@@ -1536,24 +1538,27 @@ Options:
         };
         let (shift_x, shift_y) = best_offset;
         let shifted = shift_x != 0 || shift_y != 0;
-        let (mean_abs_diff, changed_fraction, max_channel_diff, coverage) =
-            best_metrics.map_or((0.0, 0.0, 0, 0.0), |metrics| {
+        let (mean_abs_diff, changed_fraction, exact_match_fraction, max_channel_diff, coverage) =
+            best_metrics.map_or((0.0, 0.0, 0.0, 0, 0.0), |metrics| {
                 (
                     metrics.mean_abs_diff,
                     metrics.changed_fraction,
+                    metrics.exact_match_fraction,
                     metrics.max_channel_diff,
                     metrics.coverage,
                 )
             });
         let content_matches_after_shift = shifted
             && coverage >= 0.98
-            && mean_abs_diff <= options.gui_mean_tolerance
-            && changed_fraction <= options.gui_max_fraction;
+            && best_metrics.is_some_and(|metrics| gui_metrics_pass(metrics, options));
+        // A shifted UI is always a failure: the content may be identical, but
+        // the editor is rendering in the wrong place.
         let pass = size_match
             && dimensions_match
             && reference.stable
             && capture.stable
-            && (direct_pass || (content_matches_after_shift && options.gui_allow_shift));
+            && !shifted
+            && direct_pass;
         let diff_png = dimensions_match
             .then(|| render_gui_diff(reference, capture, best_offset, options.gui_pixel_threshold));
         GuiComparison {
@@ -1567,6 +1572,7 @@ Options:
             pixels: (capture.width, capture.height),
             mean_abs_diff,
             changed_fraction,
+            exact_match_fraction,
             max_channel_diff,
             shift_x,
             shift_y,
@@ -1584,8 +1590,15 @@ Options:
     struct GuiMetrics {
         mean_abs_diff: f64,
         changed_fraction: f64,
+        exact_match_fraction: f64,
         max_channel_diff: u8,
         coverage: f64,
+    }
+
+    fn gui_metrics_pass(metrics: GuiMetrics, options: &Options) -> bool {
+        metrics.exact_match_fraction >= options.gui_exact_match_fraction
+            || (metrics.mean_abs_diff <= options.gui_mean_tolerance
+                && metrics.changed_fraction <= options.gui_max_fraction)
     }
 
     #[allow(clippy::cast_possible_wrap, clippy::cast_sign_loss)]
@@ -1609,6 +1622,7 @@ Options:
         }
         let mut sum = 0_u64;
         let mut changed = 0_usize;
+        let mut exact = 0_usize;
         let mut max_channel_diff = 0_u8;
         let mut compared = 0_usize;
         for y in y_start..y_end {
@@ -1625,6 +1639,9 @@ Options:
                 if red.max(green).max(blue) > threshold {
                     changed += 1;
                 }
+                if red == 0 && green == 0 && blue == 0 {
+                    exact += 1;
+                }
                 compared += 1;
             }
         }
@@ -1632,6 +1649,7 @@ Options:
         Some(GuiMetrics {
             mean_abs_diff: sum as f64 / (compared * 3) as f64,
             changed_fraction: changed as f64 / compared as f64,
+            exact_match_fraction: exact as f64 / compared as f64,
             max_channel_diff,
             coverage: compared as f64 / total as f64,
         })
@@ -1941,6 +1959,7 @@ Options:
         gui_mean_tolerance: f64,
         gui_pixel_threshold: u8,
         gui_max_fraction: f64,
+        gui_exact_match_fraction: f64,
         gui_shift_search: u32,
         include_instruments: bool,
         ignore_latency: bool,
@@ -2052,6 +2071,7 @@ Options:
         pixels: (u32, u32),
         mean_abs_diff: f64,
         changed_fraction: f64,
+        exact_match_fraction: f64,
         max_channel_diff: u8,
         shift_x: i32,
         shift_y: i32,

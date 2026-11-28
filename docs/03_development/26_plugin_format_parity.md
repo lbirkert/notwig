@@ -50,12 +50,14 @@ content view as PNG through `NSBitmapImageRep`.
 The first captured format is the reference. For every other format the harness
 requires equal logical editor size and equal captured pixel dimensions, then
 compares the images. If the direct comparison fails, it searches for a
-translation within `--gui-shift-search` pixels. A nonzero shift is reported as
-moved UI; if the translated content matches the pixel thresholds it is reported
-as "content matches after a shift" and still fails unless `--gui-allow-shift` is
-set. The direct or shifted comparison passes when the mean per-channel
-difference is no larger than `--gui-mean-tolerance` and the fraction of pixels
-above `--gui-pixel-threshold` is no larger than `--gui-max-fraction`.
+translation within `--gui-shift-search` pixels. A nonzero shift is always a
+failure: if the translated content matches the pixel thresholds it is reported
+as "content matches after a shift" so the wrong placement is explicit. An
+unshifted comparison passes when either at least
+`--gui-exact-match-fraction` of pixels match exactly (default 90%, covering
+format-specific labels) or the mean per-channel difference is no larger than
+`--gui-mean-tolerance` and the fraction of pixels above
+`--gui-pixel-threshold` is no larger than `--gui-max-fraction`.
 
 Captures are intentionally content-view-only so host title bars do not count.
 Some GPU- or layer-backed editors may not render into the offscreen bitmap; the
