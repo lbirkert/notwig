@@ -100,7 +100,7 @@ The JSON report is written atomically after every group, so a later plugin
 crash does not discard earlier results. Each group records:
 
 - descriptor metadata and capabilities per format,
-- parameter count and reported latency,
+- parameter count, reported latency, and parameter read-back mismatches,
 - per-round audio RMS and all comparison metrics,
 - editor sizes, capture dimensions, and GUI comparison metrics,
 - warnings, errors, and overall `pass`/`fail`/`skip` status.

@@ -3,17 +3,25 @@ use std::path::PathBuf;
 use notwig_core::dsp::DeviceProcessor;
 use serde::{Deserialize, Serialize};
 
+/// Supported plugin formats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum PluginFormat {
+    /// Steinberg VST 3.
     Vst3,
+    /// Apple Audio Unit v2.
     Au,
+    /// Steinberg VST 2.4.
     Vst2,
+    /// CLAP.
     Clap,
+    /// LV2.
     Lv2,
+    /// Apple Audio Unit v3.
     Au3,
 }
 
 impl PluginFormat {
+    /// Stable lowercase prefix used in descriptor type ids and file metadata.
     #[must_use]
     pub fn prefix(self) -> &'static str {
         match self {
@@ -26,6 +34,10 @@ impl PluginFormat {
         }
     }
 
+    /// Whether this format is compiled into the current build.
+    ///
+    /// Builds with no format features report every format as enabled so tests
+    /// and fallback adapters can exercise the host layer without plugin SDKs.
     #[must_use]
     pub fn enabled(self) -> bool {
         let any_enabled = cfg!(any(
@@ -50,17 +62,28 @@ impl PluginFormat {
     }
 }
 
+/// Format-agnostic description of a discovered plugin.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginDescriptor {
+    /// Stable, format-prefixed identifier.
     pub type_id: String,
+    /// Hosting format.
     pub format: PluginFormat,
+    /// Bundle or binary path.
     pub path: PathBuf,
+    /// Display name.
     pub name: String,
+    /// Vendor / manufacturer.
     pub vendor: String,
+    /// Plugin version as reported by the format.
     pub version: String,
+    /// Format-specific stable unique id.
     pub uid: String,
+    /// Whether the plugin is an instrument.
     pub is_instrument: bool,
+    /// Binary size in bytes, when available.
     pub binary_size: u64,
+    /// Binary modification time in Unix seconds, when available.
     pub modified_utc: i64,
     /// Whether the scanner found ARA capability for this plugin.
     #[serde(default)]
@@ -68,19 +91,27 @@ pub struct PluginDescriptor {
 }
 
 impl PluginDescriptor {
+    /// Build the canonical `format.uid` type id for a plugin.
     #[must_use]
     pub fn type_id_for(format: PluginFormat, uid: &str) -> String {
         format!("{}.{}", format.prefix(), uid)
     }
 }
 
+/// Capabilities reported by a loaded plugin instance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginCapabilities {
+    /// Main audio input channel count.
     pub audio_inputs: u16,
+    /// Main audio output channel count.
     pub audio_outputs: u16,
+    /// Whether the plugin accepts note events.
     pub accepts_notes: bool,
+    /// Whether the plugin emits note events.
     pub produces_notes: bool,
+    /// Whether the plugin exposes a native editor.
     pub has_editor: bool,
+    /// Whether the adapter can save and restore plugin state.
     pub supports_state: bool,
     /// Whether the host adapter can query latency for this instance.
     pub reports_latency: bool,
@@ -109,11 +140,16 @@ impl Default for PluginCapabilities {
     }
 }
 
+/// Persisted plugin state and the format identity needed to restore it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginState {
+    /// Format that produced the state blob.
     pub format: PluginFormat,
+    /// Plugin unique id the blob belongs to.
     pub plugin_uid: String,
+    /// Plugin version that produced the blob.
     pub plugin_version: String,
+    /// Opaque plugin state bytes.
     pub blob: Vec<u8>,
 }
 
@@ -129,15 +165,27 @@ pub struct PluginMetadata {
     pub params: Vec<notwig_core::dsp::ParamSpec>,
 }
 
+/// Loaded plugin instance exposed to the engine as a device processor.
 pub trait PluginInstance: DeviceProcessor {
+    /// Report the instance's capabilities.
     fn capabilities(&self) -> PluginCapabilities;
+    /// Capture the plugin's current state.
     fn save_state(&mut self) -> Result<PluginState, PluginError>;
+    /// Restore plugin state previously returned by [`Self::save_state`].
     fn load_state(&mut self, state: &PluginState) -> Result<(), PluginError>;
+    /// Describe the plugin's parameters for the host parameter model.
     fn describe_parameters(&self) -> Vec<notwig_core::dsp::ParamSpec> {
         Vec::new()
     }
+    /// Read a parameter in its native format units, if the adapter supports it.
+    ///
+    /// Used by diagnostics to verify that parameter writes reached the plugin.
+    fn parameter_value(&self, _param_id: notwig_core::ParamId) -> Option<f64> {
+        None
+    }
 }
 
+/// Errors returned by discovery, loading, state, and editor operations.
 #[derive(Debug, thiserror::Error, Clone, PartialEq, Eq)]
 pub enum PluginError {
     #[error("plugin format {0:?} is not enabled")]

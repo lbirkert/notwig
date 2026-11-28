@@ -270,22 +270,30 @@ impl PluginCore for AuPlugin {
             .param_ids
             .get(index)
             .ok_or(Error::InvalidParameter(index))?;
-        let mut value: f32 = 0.0;
-        let status = unsafe {
-            AudioUnitGetParameter(
-                self.instance,
-                id,
-                kAudioUnitScope_Global,
-                0,
-                ptr::NonNull::new_unchecked(&raw mut value),
-            )
-        };
-        if status != 0 {
-            return Err(Error::Other(format!(
-                "AudioUnitGetParameter failed: OSStatus {status}"
-            )));
+        let mut last_status = 0;
+        for scope in [
+            kAudioUnitScope_Global,
+            kAudioUnitScope_Input,
+            kAudioUnitScope_Output,
+        ] {
+            let mut value: f32 = 0.0;
+            let status = unsafe {
+                AudioUnitGetParameter(
+                    self.instance,
+                    id,
+                    scope,
+                    0,
+                    ptr::NonNull::new_unchecked(&raw mut value),
+                )
+            };
+            if status == 0 {
+                return Ok(f64::from(value));
+            }
+            last_status = status;
         }
-        Ok(f64::from(value))
+        Err(Error::Other(format!(
+            "AudioUnitGetParameter failed for scopes global/input/output: last OSStatus {last_status}"
+        )))
     }
 
     fn parameter_value_string(&self, _index: usize, _value: f64) -> Result<String> {
@@ -308,14 +316,23 @@ impl PluginCore for AuPlugin {
             .ok_or(Error::InvalidParameter(index))?;
         #[allow(clippy::cast_possible_truncation)]
         let v = value as f32;
-        let status =
-            unsafe { AudioUnitSetParameter(self.instance, id, kAudioUnitScope_Global, 0, v, 0) };
-        if status != 0 {
-            return Err(Error::Other(format!(
-                "AudioUnitSetParameter failed: OSStatus {status}"
-            )));
+        let mut last_status = 0;
+        let mut last_scope = kAudioUnitScope_Global;
+        for scope in [
+            kAudioUnitScope_Global,
+            kAudioUnitScope_Input,
+            kAudioUnitScope_Output,
+        ] {
+            let status = unsafe { AudioUnitSetParameter(self.instance, id, scope, 0, v, 0) };
+            if status == 0 {
+                return Ok(());
+            }
+            last_status = status;
+            last_scope = scope;
         }
-        Ok(())
+        Err(Error::Other(format!(
+            "AudioUnitSetParameter failed for scopes global/input/output: last OSStatus {last_status} on scope {last_scope}"
+        )))
     }
     fn preset_count(&self) -> usize {
         unsafe { fetch_factory_presets(self.instance) }.map_or(0, |v| v.len())
@@ -600,7 +617,9 @@ impl PluginCore for AuPlugin {
         // shim divides the plugin's sample latency by its render rate), while
         // the host trait uses samples.
         if status == 0 && self.sample_rate > 0.0 {
-            (latency.max(0.0) * self.sample_rate).round() as u32
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let samples = (latency.max(0.0) * self.sample_rate).round() as u32;
+            samples
         } else {
             0
         }

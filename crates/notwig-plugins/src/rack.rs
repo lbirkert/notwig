@@ -222,6 +222,12 @@ impl PluginInstance for RackPluginInstance {
             .map_err(|err| PluginError::Load(err.to_string()))
     }
 
+    fn parameter_value(&self, param_id: ParamId) -> Option<f64> {
+        let raw = param_id.into_uuid().as_u128() as u32;
+        let index = *self.params.get(&raw)?;
+        self.plugin.parameter_value(index).ok()
+    }
+
     fn describe_parameters(&self) -> Vec<ParamSpec> {
         let mut specs = Vec::with_capacity(self.plugin.parameter_count());
         for index in 0..self.plugin.parameter_count() {

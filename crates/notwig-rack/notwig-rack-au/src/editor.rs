@@ -280,8 +280,22 @@ unsafe fn view_frame(view: &objc2_app_kit::NSView) -> (f64, f64, f64, f64) {
     // the bounding box of every descendant frame as the real
     // preferred size.
     let (extent_w, extent_h) = unsafe { subtree_extent(view) };
-    let w = extent_w.max(r.size.width);
-    let h = extent_h.max(r.size.height);
+    // Hidden/offscreen descendants can still report huge frames even after the
+    // hidden-subview filter above (some plugins leave visible helper views far
+    // to the right). If the descendant extent is wildly larger than the
+    // top-level frame, trust the frame instead of letting the window explode.
+    let frame_w = r.size.width.max(0.0);
+    let frame_h = r.size.height.max(0.0);
+    let w = if frame_w >= 64.0 && extent_w > frame_w * 4.0 {
+        frame_w
+    } else {
+        extent_w.max(frame_w)
+    };
+    let h = if frame_h >= 64.0 && extent_h > frame_h * 4.0 {
+        frame_h
+    } else {
+        extent_h.max(frame_h)
+    };
     (r.origin.x, r.origin.y, w, h)
 }
 

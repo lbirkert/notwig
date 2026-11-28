@@ -66,8 +66,8 @@ mod macos {
     use std::process::{Command, Stdio};
     use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-    use notwig_core::Norm01;
     use notwig_core::dsp::{ParamSpec, ProcessContext, ProcessStatus, RenderConfig, TransportInfo};
+    use notwig_core::{Norm01, ParamValue};
     use notwig_plugins::{
         NativePluginWindow, PluginCapabilities, PluginDescriptor, PluginFormat, PluginHost,
         PluginInstance, prepare_window_host, pump_window_host,
@@ -729,6 +729,7 @@ Options:
         params: Vec<ParamSpec>,
         latency: u32,
         default_rms: f64,
+        parameter_mismatches: Vec<String>,
         rounds: Vec<Vec<f32>>,
         errors: Vec<String>,
     }
@@ -942,6 +943,7 @@ Options:
             params,
             latency,
             default_rms: 0.0,
+            parameter_mismatches: Vec::new(),
             rounds: Vec::new(),
             errors: Vec::new(),
         })
@@ -1025,6 +1027,7 @@ Options:
             for format in loaded.iter_mut() {
                 let mut round_errors = Vec::new();
                 let output = render_round(format, config, input, round_values, &mut round_errors);
+                check_parameter_readback(format, round_values, round_index);
                 if !round_errors.is_empty() {
                     format.errors.extend(
                         round_errors
@@ -1096,9 +1099,36 @@ Options:
                 parameter_count: format.params.len(),
                 rounds: format.rounds.len(),
                 default_rms: format.default_rms,
+                parameter_mismatches: format.parameter_mismatches.clone(),
                 rms,
                 errors: format.errors.clone(),
             });
+        }
+    }
+
+    fn check_parameter_readback(
+        format: &mut LoadedFormat,
+        values: &BTreeMap<String, f32>,
+        round: usize,
+    ) {
+        let by_name = param_map(&format.params);
+        for (name, requested) in values {
+            let Some(spec) = by_name.get(name) else {
+                continue;
+            };
+            let Some(actual) = format.instance.parameter_value(spec.id) else {
+                continue;
+            };
+            let actual_norm = spec.norm(&ParamValue::F64(actual)).0;
+            if (actual_norm - requested).abs() > 0.02 {
+                format.parameter_mismatches.push(format!(
+                    "round {}: {} requested {:.3}, read back {:.3}",
+                    round + 1,
+                    spec.name,
+                    requested,
+                    actual_norm
+                ));
+            }
         }
     }
 
@@ -1676,6 +1706,7 @@ Options:
         parameter_count: usize,
         rounds: usize,
         default_rms: f64,
+        parameter_mismatches: Vec<String>,
         rms: Vec<f64>,
         errors: Vec<String>,
     }

@@ -104,6 +104,8 @@ AU latency property, LV2's `lv2:reportsLatency` output control port, and CLAP's
 logarithmic `NormMap` when the wrapper reports a logarithmic parameter (AU
 `kAudioUnitParameterFlag_DisplayLogarithmic`, or Hz/seconds units with a
 positive minimum), so host-normalized values match the plugin's own curve.
+AU parameter get/set falls back from global scope to input and output scopes,
+covering plugins whose parameters are not global.
 
 ## 5. Editor hosting
 
