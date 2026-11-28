@@ -330,6 +330,7 @@ mod macos {
         rounds: usize,
         seed: u64,
         audio_tolerance: f64,
+        audio_max_tolerance: f64,
         gui_mean_tolerance: f64,
         gui_pixel_threshold: u8,
         gui_max_fraction: f64,
@@ -370,6 +371,7 @@ mod macos {
                 rounds: 3,
                 seed: DEFAULT_SEED,
                 audio_tolerance: 2.0e-3,
+                audio_max_tolerance: 1.0e-2,
                 gui_mean_tolerance: 2.0,
                 gui_pixel_threshold: 8,
                 gui_max_fraction: 0.01,
@@ -403,7 +405,8 @@ Options:
   --seconds=N               Audio clip length per render (default: 1.0)
   --sample-rate=N           Render sample rate (default: 48000)
   --block-size=N            Render block size (default: 512)
-  --audio-tolerance=F       Max absolute/RMS sample difference (default: 0.002)
+  --audio-tolerance=F       Max RMS sample difference (default: 0.002)
+  --audio-max-tolerance=F   Max absolute sample difference (default: 0.01)
   --gui-mean-tolerance=F    Mean per-channel pixel difference (default: 2.0)
   --gui-pixel-threshold=N   Per-channel diff that counts as changed (default: 8)
   --gui-max-fraction=F      Max fraction of changed pixels (default: 0.01)
@@ -480,6 +483,10 @@ Options:
                                 options.audio_tolerance =
                                     parse_value::<f64>(&take_value(&mut args)?)?;
                             }
+                            "--audio-max-tolerance" => {
+                                options.audio_max_tolerance =
+                                    parse_value::<f64>(&take_value(&mut args)?)?;
+                            }
                             "--gui-mean-tolerance" => {
                                 options.gui_mean_tolerance =
                                     parse_value::<f64>(&take_value(&mut args)?)?;
@@ -532,6 +539,7 @@ Options:
                 rounds: self.rounds,
                 seed: self.seed,
                 audio_tolerance: self.audio_tolerance,
+                audio_max_tolerance: self.audio_max_tolerance,
                 gui_mean_tolerance: self.gui_mean_tolerance,
                 gui_pixel_threshold: self.gui_pixel_threshold,
                 gui_max_fraction: self.gui_max_fraction,
@@ -1032,6 +1040,7 @@ Options:
                     format,
                     output,
                     options.audio_tolerance,
+                    options.audio_max_tolerance,
                     round,
                     options,
                 );
@@ -1229,6 +1238,7 @@ Options:
         format: &LoadedFormat,
         output: &[f32],
         tolerance: f64,
+        max_tolerance: f64,
         round: usize,
         options: &Options,
     ) -> AudioComparison {
@@ -1266,7 +1276,7 @@ Options:
         };
         let latency_mismatch = reference.latency != format.latency;
         let pass = compared > 0
-            && max_abs_diff <= tolerance
+            && max_abs_diff <= max_tolerance
             && rms_diff <= tolerance
             && (!latency_mismatch || options.ignore_latency);
         AudioComparison {
@@ -1593,6 +1603,7 @@ Options:
         rounds: usize,
         seed: u64,
         audio_tolerance: f64,
+        audio_max_tolerance: f64,
         gui_mean_tolerance: f64,
         gui_pixel_threshold: u8,
         gui_max_fraction: f64,

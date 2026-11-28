@@ -305,6 +305,13 @@ unsafe fn subtree_extent(view: &objc2_app_kit::NSView) -> (f64, f64) {
         if sub.is_null() {
             continue;
         }
+        // Hidden descendants often keep stale or offscreen frames. Including
+        // them can make a plugin report an absurd preferred width (some NI AUs
+        // otherwise measure thousands of pixels wide).
+        let hidden: objc2::runtime::Bool = unsafe { msg_send![sub, isHidden] };
+        if hidden.as_bool() {
+            continue;
+        }
         let frame: NSRect = unsafe { msg_send![sub, frame] };
         max_x = max_x.max(frame.origin.x + frame.size.width);
         max_y = max_y.max(frame.origin.y + frame.size.height);

@@ -23,7 +23,8 @@
 # Set NOTWIG_PLUGIN_PARITY_DIR or pass --report/--artifacts to choose another
 # location. Other arguments are forwarded to the harness, for example:
 #   --filter=TEXT --formats=clap,vst3 --rounds=N --seconds=N
-#   --audio-tolerance=F --gui-mean-tolerance=F --no-gui --no-audio
+#   --audio-tolerance=F --audio-max-tolerance=F --gui-mean-tolerance=F
+#   --no-gui --no-audio
 #   --include-instruments --ignore-latency --keep-all-artifacts --max-groups=N
 #   --group-timeout-seconds=N
 set -euo pipefail

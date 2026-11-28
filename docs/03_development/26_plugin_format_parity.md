@@ -84,8 +84,9 @@ reported latency is read after preparation, and outputs are compared after
 dropping each side's reported latency samples. The first format is the
 reference.
 
-A comparison passes when the maximum absolute difference and the RMS difference
-are both within `--audio-tolerance` and the reported latencies match. Passing
+A comparison passes when the RMS difference is within `--audio-tolerance`, the
+maximum absolute difference is within `--audio-max-tolerance`, and the reported
+latencies match. Passing
 `--ignore-latency` tolerates latency differences but still aligns by the
 reported values. This matters because CLAP latency is not wired through
 `notwig-rack` yet and reports zero; a latent plugin will therefore fail a CLAP
