@@ -100,17 +100,18 @@ mod macos {
         match run(&options) {
             Ok(summary) => {
                 eprintln!(
-                    "plugin format parity: {} groups, {} passed, {} failed, {} skipped; report {}",
+                    "plugin format parity: {} groups, {} passed, {} failed, {} errored, {} skipped; report {}",
                     summary.groups,
                     summary.passed,
                     summary.failed,
+                    summary.errors,
                     summary.skipped,
                     options.report.display()
                 );
                 if summary.groups == 0 {
                     std::process::exit(2);
                 }
-                if summary.failed > 0 {
+                if summary.failed > 0 || summary.errors > 0 {
                     std::process::exit(1);
                 }
             }
@@ -140,7 +141,7 @@ mod macos {
             run_group(&mut host, &group, options)
         })) {
             Ok(report) => report,
-            Err(payload) => GroupReport::failed(
+            Err(payload) => GroupReport::error(
                 &group,
                 format!(
                     "plugin group panicked while under test: {}",
@@ -220,6 +221,7 @@ mod macos {
             match status {
                 "pass" => summary.passed += 1,
                 "fail" => summary.failed += 1,
+                "error" => summary.errors += 1,
                 _ => summary.skipped += 1,
             }
             summary.groups += 1;
@@ -297,12 +299,12 @@ mod macos {
                 ),
                 Some(status) => format!("group worker exited without a report ({status})"),
             };
-            serde_json::to_value(GroupReport::failed(group, error))
+            serde_json::to_value(GroupReport::error(group, error))
                 .map_err(|error| format!("serialize failed group: {error}"))
         })();
         let _ = std::fs::remove_dir_all(&worker_dir);
         result.unwrap_or_else(|error| {
-            serde_json::to_value(GroupReport::failed(group, error))
+            serde_json::to_value(GroupReport::error(group, error))
                 .unwrap_or(serde_json::Value::Null)
         })
     }
@@ -319,6 +321,7 @@ mod macos {
         groups: usize,
         passed: usize,
         failed: usize,
+        errors: usize,
         skipped: usize,
     }
 
@@ -1664,11 +1667,11 @@ Options:
     }
 
     impl GroupReport {
-        fn failed(group: &Group, error: String) -> Self {
+        fn error(group: &Group, error: String) -> Self {
             Self {
                 name: group.name.clone(),
                 vendor: group.vendor.clone(),
-                status: "fail".into(),
+                status: "error".into(),
                 descriptors: Vec::new(),
                 audio: AudioReport::default(),
                 gui: GuiReport::default(),

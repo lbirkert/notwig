@@ -103,7 +103,7 @@ crash does not discard earlier results. Each group records:
 - parameter count, reported latency, and parameter read-back mismatches,
 - per-round audio RMS and all comparison metrics,
 - editor sizes, capture dimensions, and GUI comparison metrics,
-- warnings, errors, and overall `pass`/`fail`/`skip` status.
+- warnings, errors, and overall `pass`/`fail`/`error`/`skip` status.
 
 By default, screenshots and WAVs are saved only for failed groups, under
 `--artifacts/<group>/`. Passing groups keep metrics in JSON only. Use
@@ -112,7 +112,9 @@ By default, screenshots and WAVs are saved only for failed groups, under
 `NOTWIG_PLUGIN_PARITY_DIR`, `NOTWIG_PLUGIN_PARITY_REPORT`, or the harness
 `--report`/`--artifacts` flags.
 
-The process exits non-zero when any group fails or when no group matches. A
+The process exits non-zero when any group fails, errors, or when no group
+matches. `error` means the group worker crashed or timed out before it could
+produce a parity comparison; `fail` means the comparisons themselves failed. A
 skip is not a failure: it means fewer than two usable formats or editors
 remained after filtering.
 
