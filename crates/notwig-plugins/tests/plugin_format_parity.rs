@@ -337,6 +337,8 @@ mod macos {
         gui_mean_tolerance: f64,
         gui_pixel_threshold: u8,
         gui_max_fraction: f64,
+        gui_shift_search: u32,
+        gui_allow_shift: bool,
         gui_settle_ms: u64,
         gui: bool,
         audio: bool,
@@ -378,6 +380,8 @@ mod macos {
                 gui_mean_tolerance: 2.0,
                 gui_pixel_threshold: 8,
                 gui_max_fraction: 0.01,
+                gui_shift_search: 256,
+                gui_allow_shift: false,
                 gui_settle_ms: 600,
                 gui: true,
                 audio: true,
@@ -413,6 +417,8 @@ Options:
   --gui-mean-tolerance=F    Mean per-channel pixel difference (default: 2.0)
   --gui-pixel-threshold=N   Per-channel diff that counts as changed (default: 8)
   --gui-max-fraction=F      Max fraction of changed pixels (default: 0.01)
+  --gui-shift-search=N      Search radius in pixels for shifted UI content (default: 256)
+  --gui-allow-shift         Treat content that matches after translation as a pass
   --gui-settle-ms=N         Time to pump editors before capture (default: 600)
   --no-gui                  Skip editor size/content comparison
   --no-audio                Skip audio rendering comparison
@@ -440,6 +446,7 @@ Options:
                     "--include-instruments" => options.include_instruments = true,
                     "--ignore-latency" => options.ignore_latency = true,
                     "--keep-all-artifacts" => options.keep_all_artifacts = true,
+                    "--gui-allow-shift" => options.gui_allow_shift = true,
                     _ => {
                         let (key, value) = arg
                             .split_once('=')
@@ -502,6 +509,10 @@ Options:
                                 options.gui_max_fraction =
                                     parse_value::<f64>(&take_value(&mut args)?)?;
                             }
+                            "--gui-shift-search" => {
+                                options.gui_shift_search =
+                                    parse_value::<u32>(&take_value(&mut args)?)?;
+                            }
                             "--gui-settle-ms" => {
                                 options.gui_settle_ms =
                                     parse_value::<u64>(&take_value(&mut args)?)?;
@@ -546,6 +557,7 @@ Options:
                 gui_mean_tolerance: self.gui_mean_tolerance,
                 gui_pixel_threshold: self.gui_pixel_threshold,
                 gui_max_fraction: self.gui_max_fraction,
+                gui_shift_search: self.gui_shift_search,
                 include_instruments: self.include_instruments,
                 ignore_latency: self.ignore_latency,
                 formats: self
@@ -1371,9 +1383,10 @@ Options:
             ));
             return;
         }
+        let probe = test_signal(options.sample_rate, 0.5);
         let mut captures = Vec::new();
         for format in &supported {
-            match capture_editor(format, options) {
+            match capture_editor(format, options, &probe) {
                 Ok(capture) => captures.push(capture),
                 Err(error) => errors.push(format!(
                     "{} editor capture failed: {error}",
@@ -1392,13 +1405,33 @@ Options:
         for capture in &captures[1..] {
             let comparison = compare_gui(reference, capture, options);
             if !comparison.pass {
-                errors.push(format!(
-                    "{} GUI differs from {} (mean {:.3}, changed {:.3}%)",
-                    capture.format.prefix(),
-                    reference.format.prefix(),
-                    comparison.mean_abs_diff,
-                    comparison.changed_fraction * 100.0
-                ));
+                if comparison.content_matches_after_shift {
+                    errors.push(format!(
+                        "{} GUI content matches {} after a shift of ({}, {}) pixels",
+                        capture.format.prefix(),
+                        reference.format.prefix(),
+                        comparison.shift_x,
+                        comparison.shift_y
+                    ));
+                } else if comparison.shifted {
+                    errors.push(format!(
+                        "{} GUI differs from {} (best shift {}x{}, mean {:.3}, changed {:.3}%)",
+                        capture.format.prefix(),
+                        reference.format.prefix(),
+                        comparison.shift_x,
+                        comparison.shift_y,
+                        comparison.mean_abs_diff,
+                        comparison.changed_fraction * 100.0
+                    ));
+                } else {
+                    errors.push(format!(
+                        "{} GUI differs from {} (mean {:.3}, changed {:.3}%)",
+                        capture.format.prefix(),
+                        reference.format.prefix(),
+                        comparison.mean_abs_diff,
+                        comparison.changed_fraction * 100.0
+                    ));
+                }
             }
             report.comparisons.push(comparison);
         }
@@ -1423,16 +1456,34 @@ Options:
         stable: bool,
     }
 
-    fn capture_editor(format: &LoadedFormat, options: &Options) -> Result<GuiCapture, String> {
+    fn capture_editor(
+        format: &LoadedFormat,
+        options: &Options,
+        probe: &[f32],
+    ) -> Result<GuiCapture, String> {
         let mut window = NativePluginWindow::open(&format.descriptor, options.sample_rate, None)
             .map_err(|error| error.to_string())?;
         let mut stable = true;
         let settle_frames = (options.gui_settle_ms / 16).max(1);
+        let block_frames = options.block_size.clamp(1, 512);
+        let block_samples = block_frames * 2;
+        let mut probe_frame = 0_usize;
         for _ in 0..settle_frames {
             if !window.is_open() {
                 stable = false;
                 break;
             }
+            // Keep feeding audio while the editor pumps so meters, scopes, and
+            // other visualizers reach a representative live state before the
+            // screenshot is captured.
+            let mut block = Vec::with_capacity(block_samples);
+            for _ in 0..block_samples {
+                block.push(probe[probe_frame % probe.len()]);
+                probe_frame += 1;
+            }
+            window
+                .process_audio(&block)
+                .map_err(|error| error.to_string())?;
             window.pump();
             pump_window_host();
             std::thread::sleep(Duration::from_millis(16));
@@ -1466,51 +1517,45 @@ Options:
         let size_match = reference.logical_size == capture.logical_size;
         let dimensions_match =
             reference.width == capture.width && reference.height == capture.height;
-        let mut mean_abs_diff = 0.0_f64;
-        let mut changed_fraction = 0.0_f64;
-        let mut max_channel_diff = 0_u8;
-        let mut diff_png = None;
-        if dimensions_match {
-            let mut sum = 0_u64;
-            let mut changed = 0_usize;
-            let mut diff_image = image::RgbImage::new(reference.width, reference.height);
-            for (pixel_index, (left, right)) in reference
-                .rgb
-                .chunks_exact(3)
-                .zip(capture.rgb.chunks_exact(3))
-                .enumerate()
-            {
-                let red = left[0].abs_diff(right[0]);
-                let green = left[1].abs_diff(right[1]);
-                let blue = left[2].abs_diff(right[2]);
-                sum += u64::from(red) + u64::from(green) + u64::from(blue);
-                max_channel_diff = max_channel_diff.max(red).max(green).max(blue);
-                if red.max(green).max(blue) > options.gui_pixel_threshold {
-                    changed += 1;
-                }
-                let x = u32::try_from(pixel_index % reference.width as usize).unwrap_or(0);
-                let y = u32::try_from(pixel_index / reference.width as usize).unwrap_or(0);
-                diff_image.put_pixel(
-                    x,
-                    y,
-                    image::Rgb([
-                        red.saturating_mul(8),
-                        green.saturating_mul(8),
-                        blue.saturating_mul(8),
-                    ]),
-                );
-            }
-            mean_abs_diff = sum as f64 / reference.rgb.len() as f64;
-            changed_fraction =
-                changed as f64 / (f64::from(reference.width) * f64::from(reference.height));
-            diff_png = Some(encode_png(&diff_image));
-        }
+        let direct = if dimensions_match {
+            gui_metrics_at(reference, capture, (0, 0), options.gui_pixel_threshold)
+        } else {
+            None
+        };
+        let direct_pass = direct.is_some_and(|metrics| {
+            metrics.mean_abs_diff <= options.gui_mean_tolerance
+                && metrics.changed_fraction <= options.gui_max_fraction
+        });
+        let (best_offset, best_metrics) = if direct_pass || !dimensions_match {
+            ((0, 0), direct)
+        } else {
+            find_best_shift(reference, capture, options)
+                .map_or(((0, 0), direct), |(offset, metrics)| {
+                    (offset, Some(metrics))
+                })
+        };
+        let (shift_x, shift_y) = best_offset;
+        let shifted = shift_x != 0 || shift_y != 0;
+        let (mean_abs_diff, changed_fraction, max_channel_diff, coverage) =
+            best_metrics.map_or((0.0, 0.0, 0, 0.0), |metrics| {
+                (
+                    metrics.mean_abs_diff,
+                    metrics.changed_fraction,
+                    metrics.max_channel_diff,
+                    metrics.coverage,
+                )
+            });
+        let content_matches_after_shift = shifted
+            && coverage >= 0.98
+            && mean_abs_diff <= options.gui_mean_tolerance
+            && changed_fraction <= options.gui_max_fraction;
         let pass = size_match
             && dimensions_match
             && reference.stable
             && capture.stable
-            && mean_abs_diff <= options.gui_mean_tolerance
-            && changed_fraction <= options.gui_max_fraction;
+            && (direct_pass || (content_matches_after_shift && options.gui_allow_shift));
+        let diff_png = dimensions_match
+            .then(|| render_gui_diff(reference, capture, best_offset, options.gui_pixel_threshold));
         GuiComparison {
             reference_format: reference.format,
             format: capture.format,
@@ -1523,11 +1568,259 @@ Options:
             mean_abs_diff,
             changed_fraction,
             max_channel_diff,
+            shift_x,
+            shift_y,
+            shifted,
+            coverage,
+            content_matches_after_shift,
             pass,
             diff_png,
             reference_png: Some(reference.png.clone()),
             format_png: Some(capture.png.clone()),
         }
+    }
+
+    #[derive(Clone, Copy)]
+    struct GuiMetrics {
+        mean_abs_diff: f64,
+        changed_fraction: f64,
+        max_channel_diff: u8,
+        coverage: f64,
+    }
+
+    #[allow(clippy::cast_possible_wrap, clippy::cast_sign_loss)]
+    fn gui_metrics_at(
+        reference: &GuiCapture,
+        capture: &GuiCapture,
+        (dx, dy): (i32, i32),
+        threshold: u8,
+    ) -> Option<GuiMetrics> {
+        if reference.width != capture.width || reference.height != capture.height {
+            return None;
+        }
+        let width = i32::try_from(reference.width).ok()?;
+        let height = i32::try_from(reference.height).ok()?;
+        let x_start = (-dx).max(0);
+        let x_end = (width - dx).min(width);
+        let y_start = (-dy).max(0);
+        let y_end = (height - dy).min(height);
+        if x_start >= x_end || y_start >= y_end {
+            return None;
+        }
+        let mut sum = 0_u64;
+        let mut changed = 0_usize;
+        let mut max_channel_diff = 0_u8;
+        let mut compared = 0_usize;
+        for y in y_start..y_end {
+            for x in x_start..x_end {
+                let reference_index = ((y * width + x) * 3) as usize;
+                let capture_index = (((y + dy) * width + (x + dx)) * 3) as usize;
+                let red = reference.rgb[reference_index].abs_diff(capture.rgb[capture_index]);
+                let green =
+                    reference.rgb[reference_index + 1].abs_diff(capture.rgb[capture_index + 1]);
+                let blue =
+                    reference.rgb[reference_index + 2].abs_diff(capture.rgb[capture_index + 2]);
+                sum += u64::from(red) + u64::from(green) + u64::from(blue);
+                max_channel_diff = max_channel_diff.max(red).max(green).max(blue);
+                if red.max(green).max(blue) > threshold {
+                    changed += 1;
+                }
+                compared += 1;
+            }
+        }
+        let total = (width * height) as usize;
+        Some(GuiMetrics {
+            mean_abs_diff: sum as f64 / (compared * 3) as f64,
+            changed_fraction: changed as f64 / compared as f64,
+            max_channel_diff,
+            coverage: compared as f64 / total as f64,
+        })
+    }
+
+    #[allow(clippy::cast_possible_wrap, clippy::cast_sign_loss)]
+    fn render_gui_diff(
+        reference: &GuiCapture,
+        capture: &GuiCapture,
+        (dx, dy): (i32, i32),
+        threshold: u8,
+    ) -> Vec<u8> {
+        let mut image = image::RgbImage::new(reference.width, reference.height);
+        let width = i32::try_from(reference.width).unwrap_or(i32::MAX);
+        let height = i32::try_from(reference.height).unwrap_or(i32::MAX);
+        for y in 0..height {
+            for x in 0..width {
+                let capture_x = x + dx;
+                let capture_y = y + dy;
+                let reference_index = ((y * width + x) * 3) as usize;
+                let color = if capture_x >= 0
+                    && capture_y >= 0
+                    && capture_x < width
+                    && capture_y < height
+                {
+                    let capture_index = ((capture_y * width + capture_x) * 3) as usize;
+                    let red = reference.rgb[reference_index].abs_diff(capture.rgb[capture_index]);
+                    let green =
+                        reference.rgb[reference_index + 1].abs_diff(capture.rgb[capture_index + 1]);
+                    let blue =
+                        reference.rgb[reference_index + 2].abs_diff(capture.rgb[capture_index + 2]);
+                    if red.max(green).max(blue) > threshold {
+                        [
+                            red.saturating_mul(8),
+                            green.saturating_mul(8),
+                            blue.saturating_mul(8),
+                        ]
+                    } else {
+                        [0, 0, 0]
+                    }
+                } else {
+                    // Red marks pixels outside the translated overlap.
+                    [255, 0, 0]
+                };
+                image.put_pixel(
+                    u32::try_from(x).unwrap_or(0),
+                    u32::try_from(y).unwrap_or(0),
+                    image::Rgb(color),
+                );
+            }
+        }
+        encode_png(&image)
+    }
+
+    struct GrayThumb {
+        data: Vec<u8>,
+        width: usize,
+        height: usize,
+        step: usize,
+    }
+
+    fn gray_thumb(capture: &GuiCapture, max_dim: u32) -> GrayThumb {
+        let width = capture.width as usize;
+        let height = capture.height as usize;
+        let max_dim = usize::try_from(max_dim.max(16)).unwrap_or(16);
+        let step = width.max(height).div_ceil(max_dim).max(1);
+        let thumb_width = (width / step).max(1);
+        let thumb_height = (height / step).max(1);
+        let mut data = Vec::with_capacity(thumb_width * thumb_height);
+        for y in 0..thumb_height {
+            for x in 0..thumb_width {
+                let source_x = (x * step).min(width - 1);
+                let source_y = (y * step).min(height - 1);
+                let index = (source_y * width + source_x) * 3;
+                let gray = ((u16::from(capture.rgb[index])
+                    + u16::from(capture.rgb[index + 1])
+                    + u16::from(capture.rgb[index + 2]))
+                    / 3) as u8;
+                data.push(gray);
+            }
+        }
+        GrayThumb {
+            data,
+            width: thumb_width,
+            height: thumb_height,
+            step,
+        }
+    }
+
+    #[allow(clippy::cast_possible_wrap, clippy::cast_sign_loss)]
+    fn best_thumb_shift(
+        reference: &GrayThumb,
+        capture: &GrayThumb,
+        center: (i32, i32),
+        radius: (i32, i32),
+    ) -> (i32, i32) {
+        let score_at = |dx: i32, dy: i32| -> Option<f64> {
+            if dx.abs() >= reference.width as i32 || dy.abs() >= reference.height as i32 {
+                return None;
+            }
+            let x_start = (-dx).max(0) as usize;
+            let x_end = (reference.width as i32 - dx)
+                .min(reference.width as i32)
+                .max(0) as usize;
+            let y_start = (-dy).max(0) as usize;
+            let y_end = (reference.height as i32 - dy)
+                .min(reference.height as i32)
+                .max(0) as usize;
+            if x_start >= x_end || y_start >= y_end {
+                return None;
+            }
+            let compared = (x_end - x_start) * (y_end - y_start);
+            if compared * 2 < reference.width * reference.height {
+                return None;
+            }
+            let mut sum = 0_u64;
+            for y in y_start..y_end {
+                let reference_row = y * reference.width;
+                let capture_row = ((y as i32 + dy) as usize) * capture.width;
+                for x in x_start..x_end {
+                    let rx = reference_row + x;
+                    let cx = capture_row + ((x as i32 + dx) as usize);
+                    sum += u64::from(reference.data[rx].abs_diff(capture.data[cx]));
+                }
+            }
+            Some(sum as f64 / compared as f64)
+        };
+        let mut best = center;
+        let mut best_score = score_at(center.0, center.1).unwrap_or(f64::INFINITY);
+        for dy in center.1 - radius.1..=center.1 + radius.1 {
+            for dx in center.0 - radius.0..=center.0 + radius.0 {
+                if let Some(score) = score_at(dx, dy)
+                    && score < best_score - 1.0e-9
+                {
+                    best = (dx, dy);
+                    best_score = score;
+                }
+            }
+        }
+        best
+    }
+
+    #[allow(clippy::cast_possible_wrap, clippy::cast_sign_loss)]
+    fn find_best_shift(
+        reference: &GuiCapture,
+        capture: &GuiCapture,
+        options: &Options,
+    ) -> Option<((i32, i32), GuiMetrics)> {
+        if options.gui_shift_search == 0 {
+            return None;
+        }
+        let search = i32::try_from(options.gui_shift_search).unwrap_or(i32::MAX);
+        let coarse = gray_thumb(reference, 128);
+        let coarse_capture = gray_thumb(capture, 128);
+        let coarse_radius = (search / i32::try_from(coarse.step).unwrap_or(1)).clamp(1, 64);
+        let (coarse_x, coarse_y) = best_thumb_shift(
+            &coarse,
+            &coarse_capture,
+            (0, 0),
+            (coarse_radius, coarse_radius),
+        );
+        let fine = gray_thumb(reference, 512);
+        let fine_capture = gray_thumb(capture, 512);
+        let fine_step = i32::try_from(fine.step).unwrap_or(1).max(1);
+        let expected = (
+            (coarse_x * i32::try_from(coarse.step).unwrap_or(1)) / fine_step,
+            (coarse_y * i32::try_from(coarse.step).unwrap_or(1)) / fine_step,
+        );
+        let fine_radius = ((coarse.step + fine.step).div_ceil(fine.step)).min(8) as i32 + 2;
+        let (fine_x, fine_y) =
+            best_thumb_shift(&fine, &fine_capture, expected, (fine_radius, fine_radius));
+        let base = (fine_x * fine_step, fine_y * fine_step);
+        let local = (fine_step.min(2) + 1, fine_step.min(2) + 1);
+        let mut best_offset = base;
+        let mut best_metrics =
+            gui_metrics_at(reference, capture, base, options.gui_pixel_threshold)?;
+        for dy in -local.1..=local.1 {
+            for dx in -local.0..=local.0 {
+                let offset = (base.0 + dx, base.1 + dy);
+                if let Some(metrics) =
+                    gui_metrics_at(reference, capture, offset, options.gui_pixel_threshold)
+                    && metrics.mean_abs_diff < best_metrics.mean_abs_diff
+                {
+                    best_offset = offset;
+                    best_metrics = metrics;
+                }
+            }
+        }
+        Some((best_offset, best_metrics))
     }
 
     fn encode_png(image: &image::RgbImage) -> Vec<u8> {
@@ -1648,6 +1941,7 @@ Options:
         gui_mean_tolerance: f64,
         gui_pixel_threshold: u8,
         gui_max_fraction: f64,
+        gui_shift_search: u32,
         include_instruments: bool,
         ignore_latency: bool,
         formats: Option<Vec<PluginFormat>>,
@@ -1759,6 +2053,11 @@ Options:
         mean_abs_diff: f64,
         changed_fraction: f64,
         max_channel_diff: u8,
+        shift_x: i32,
+        shift_y: i32,
+        shifted: bool,
+        coverage: f64,
+        content_matches_after_shift: bool,
         pass: bool,
         #[serde(skip)]
         diff_png: Option<Vec<u8>>,

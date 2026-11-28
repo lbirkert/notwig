@@ -126,6 +126,16 @@ impl NativePluginWindow {
         self.inner.poll_changes()
     }
 
+    /// Process an interleaved stereo block through the editor's plugin instance.
+    ///
+    /// The parity harness uses this to drive meters and visualizers before
+    /// capturing the editor screenshot.
+    pub fn process_audio(&mut self, input: &[f32]) -> Result<(), PluginError> {
+        self.inner
+            .process_interleaved(input)
+            .map_err(|error| PluginError::Load(error.to_string()))
+    }
+
     /// Capture the editor content view as PNG bytes.
     pub fn capture_png(&self) -> Result<Vec<u8>, PluginError> {
         self.inner

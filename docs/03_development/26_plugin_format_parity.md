@@ -41,18 +41,21 @@ it is skipped with a warning rather than failing the other formats.
 
 For each format that advertises an editor, the harness opens a
 `notwig_plugins::NativePluginWindow` (which delegates to
-`notwig_rack_editor::EditorWindow`). It pumps the UI for `--gui-settle-ms`,
-records the logical content size, and captures the content view as PNG through
-`NSBitmapImageRep`.
+`notwig_rack_editor::EditorWindow`). While it pumps the UI for
+`--gui-settle-ms`, it also processes a stereo probe signal through the editor's
+plugin instance so meters, scopes, and other visualizers reach a live state
+before capture. It then records the logical content size and captures the
+content view as PNG through `NSBitmapImageRep`.
 
 The first captured format is the reference. For every other format the harness
-requires:
-
-- equal logical editor size,
-- equal captured pixel dimensions,
-- mean per-channel difference no larger than `--gui-mean-tolerance`,
-- fraction of pixels above `--gui-pixel-threshold` no larger than
-  `--gui-max-fraction`.
+requires equal logical editor size and equal captured pixel dimensions, then
+compares the images. If the direct comparison fails, it searches for a
+translation within `--gui-shift-search` pixels. A nonzero shift is reported as
+moved UI; if the translated content matches the pixel thresholds it is reported
+as "content matches after a shift" and still fails unless `--gui-allow-shift` is
+set. The direct or shifted comparison passes when the mean per-channel
+difference is no larger than `--gui-mean-tolerance` and the fraction of pixels
+above `--gui-pixel-threshold` is no larger than `--gui-max-fraction`.
 
 Captures are intentionally content-view-only so host title bars do not count.
 Some GPU- or layer-backed editors may not render into the offscreen bitmap; the

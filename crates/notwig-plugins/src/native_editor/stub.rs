@@ -45,6 +45,12 @@ impl NativePluginWindow {
         ))
     }
 
+    pub fn process_audio(&mut self, _input: &[f32]) -> Result<(), PluginError> {
+        Err(PluginError::Load(
+            "native plugin editors are unavailable on this platform".into(),
+        ))
+    }
+
     pub fn capture_png(&self) -> Result<Vec<u8>, PluginError> {
         Err(PluginError::Load(
             "native plugin editors are unavailable on this platform".into(),
