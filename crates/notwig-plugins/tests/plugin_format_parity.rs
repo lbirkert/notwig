@@ -772,7 +772,7 @@ Options:
             );
         } else {
             for format in &loaded {
-                let names = visible_param_names(&format.params);
+                let names = randomizable_param_names(&format.params);
                 let missing: Vec<_> = shared_params
                     .iter()
                     .filter(|name| !names.contains(*name))
@@ -947,10 +947,18 @@ Options:
         })
     }
 
-    fn visible_param_names(params: &[ParamSpec]) -> BTreeSet<String> {
+    fn randomizable(param: &ParamSpec) -> bool {
+        let name = normalize_param_name(&param.name);
+        let control = ["bypass", "mute", "power", "enable", "active"]
+            .iter()
+            .any(|needle| name.contains(needle));
+        param.flags.visible && param.flags.automatable && !control
+    }
+
+    fn randomizable_param_names(params: &[ParamSpec]) -> BTreeSet<String> {
         params
             .iter()
-            .filter(|param| param.flags.visible)
+            .filter(|param| randomizable(param))
             .map(|param| normalize_param_name(&param.name))
             .collect()
     }
@@ -960,9 +968,9 @@ Options:
         let Some(first) = iter.next() else {
             return BTreeSet::new();
         };
-        let mut shared = visible_param_names(&first.params);
+        let mut shared = randomizable_param_names(&first.params);
         for format in iter {
-            let names = visible_param_names(&format.params);
+            let names = randomizable_param_names(&format.params);
             shared = shared.intersection(&names).cloned().collect();
         }
         shared
@@ -970,7 +978,7 @@ Options:
 
     fn param_map(params: &[ParamSpec]) -> BTreeMap<String, &ParamSpec> {
         let mut map = BTreeMap::new();
-        for param in params.iter().filter(|param| param.flags.visible) {
+        for param in params.iter().filter(|param| randomizable(param)) {
             map.entry(normalize_param_name(&param.name))
                 .or_insert(param);
         }

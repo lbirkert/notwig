@@ -61,9 +61,11 @@ harness reports capture failure rather than pretending the images matched.
 
 ## 3. Parameter randomization
 
-Each format's `describe_parameters()` output is mapped by normalized visible
-parameter name. Names inside parentheses are ignored, so `Gain (dB)` and `Gain`
-match. Only names visible in every format are randomized.
+Each format's `describe_parameters()` output is mapped by normalized parameter
+name. Names inside parentheses are ignored, so `Gain (dB)` and `Gain` match.
+Only visible, automatable names present in every format are randomized; bypass,
+mute, power, enable, and active controls are left at their defaults so the audio
+comparison does not collapse to silence by accident.
 
 For each round the harness derives one seed from `--seed`, the group key, and
 the round number, then generates the same normalized `[0, 1)` value per shared
