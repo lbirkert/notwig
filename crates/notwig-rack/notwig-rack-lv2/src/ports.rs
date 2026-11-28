@@ -272,6 +272,7 @@ pub(crate) unsafe fn classify_ports(
                 max: f64::from(max),
                 default: f64::from(default),
                 step_count,
+                logarithmic: false,
                 flags,
             });
         }

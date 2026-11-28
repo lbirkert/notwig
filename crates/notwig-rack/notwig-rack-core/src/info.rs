@@ -90,6 +90,11 @@ pub struct ParameterInfo {
     /// For stepped/integer parameters, the number of distinct
     /// values (`0` for continuous).
     pub step_count: u32,
+    /// Whether the format recommends logarithmic host normalization for
+    /// this parameter. Formats that expose normalized values directly can
+    /// leave this false; formats that expose native values use it to match
+    /// the plugin's own automation curve.
+    pub logarithmic: bool,
     /// Flag bits — bypass, automatable, hidden, etc.
     pub flags: ParameterFlags,
 }

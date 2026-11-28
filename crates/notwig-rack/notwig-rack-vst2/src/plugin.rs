@@ -388,6 +388,7 @@ impl PluginCore for Vst2Plugin {
             max: 1.0,
             default,
             step_count: 0,
+            logarithmic: false,
             flags,
         })
     }

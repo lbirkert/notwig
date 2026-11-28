@@ -85,6 +85,9 @@ pub(crate) fn au_parameter_to_rack(
         max: f64::from(info.maxValue),
         default: f64::from(info.defaultValue),
         step_count: 0,
+        logarithmic: info
+            .flags
+            .contains(objc2_audio_toolbox::AudioUnitParameterOptions::Flag_DisplayLogarithmic),
         flags,
     }
 }

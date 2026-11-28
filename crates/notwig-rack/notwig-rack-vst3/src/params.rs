@@ -50,6 +50,7 @@ pub(crate) fn vst3_param_info_to_rack(info: &Vst3ParameterInfo) -> ParameterInfo
         max: 1.0,
         default: info.defaultNormalizedValue,
         step_count: u32::try_from(info.stepCount).unwrap_or(0),
+        logarithmic: false,
         flags,
     }
 }

@@ -11,6 +11,7 @@ use notwig_rack_core::info::{ParameterInfo, PluginInfo, PresetInfo};
 use notwig_rack_core::plugin::PluginCore;
 
 use clap_sys::ext::gui::{CLAP_EXT_GUI, clap_plugin_gui};
+use clap_sys::ext::latency::{CLAP_EXT_LATENCY, clap_plugin_latency};
 use clap_sys::ext::params::{
     CLAP_EXT_PARAMS, CLAP_PARAM_IS_AUTOMATABLE, CLAP_PARAM_IS_BYPASS, CLAP_PARAM_IS_ENUM,
     CLAP_PARAM_IS_HIDDEN, CLAP_PARAM_IS_READONLY, CLAP_PARAM_IS_STEPPED, clap_param_info,
@@ -44,6 +45,9 @@ pub struct ClapPlugin {
     /// Cached `clap.state` extension. NULL if the plugin doesn't
     /// expose state save/load.
     state_ext: *const clap_plugin_state,
+    /// Cached `clap.latency` extension. NULL when the plugin doesn't
+    /// report processing latency.
+    latency_ext: *const clap_plugin_latency,
     /// Cached `clap.gui` extension. NULL when the plugin has no
     /// custom editor.
     pub(crate) gui_ext: *const clap_plugin_gui,
@@ -123,6 +127,8 @@ impl ClapPlugin {
         }
         let params_ext = unsafe { lookup_extension::<clap_plugin_params>(plugin, CLAP_EXT_PARAMS) };
         let state_ext = unsafe { lookup_extension::<clap_plugin_state>(plugin, CLAP_EXT_STATE) };
+        let latency_ext =
+            unsafe { lookup_extension::<clap_plugin_latency>(plugin, CLAP_EXT_LATENCY) };
         let gui_ext = unsafe { lookup_extension::<clap_plugin_gui>(plugin, CLAP_EXT_GUI) };
         #[cfg(feature = "ara")]
         let ara_ext = unsafe {
@@ -160,6 +166,7 @@ impl ClapPlugin {
             started_processing: false,
             params_ext,
             state_ext,
+            latency_ext,
             gui_ext,
             #[cfg(feature = "ara")]
             ara_ext,
@@ -400,6 +407,13 @@ impl PluginCore for ClapPlugin {
         self.active_layout.is_some()
     }
 
+    fn latency_samples(&self) -> u32 {
+        if self.latency_ext.is_null() {
+            return 0;
+        }
+        unsafe { (*self.latency_ext).get }.map_or(0, |get| unsafe { get(self.plugin) })
+    }
+
     fn editor(&mut self) -> Option<&mut dyn notwig_rack_core::editor::PluginEditor> {
         if self.gui_ext.is_null() {
             return None;
@@ -457,6 +471,7 @@ fn clap_param_info_to_rack(info: &clap_param_info) -> ParameterInfo {
         max: info.max_value,
         default: info.default_value,
         step_count,
+        logarithmic: false,
         flags,
     }
 }

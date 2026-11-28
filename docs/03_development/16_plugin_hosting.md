@@ -99,8 +99,11 @@ The factory ignores restore errors. Parameter IDs are the plugin's `u32` ID wide
 into a `ParamId` UUID; `set_param` only applies `f64` values and ignores plugin
 errors. `describe_parameters` maps rack info into `ParamSpec`. Latency comes from
 `DeviceProcessor::latency`: VST3 `getLatencySamples`, VST2 `initial_delay`, the
-AU latency property, and LV2's `lv2:reportsLatency` output control port; CLAP
-leaves the default `0`.
+AU latency property, LV2's `lv2:reportsLatency` output control port, and CLAP's
+`clap.latency` extension. Formats that expose native parameter values use a
+logarithmic `NormMap` when the wrapper reports a logarithmic parameter (AU
+`kAudioUnitParameterFlag_DisplayLogarithmic`, or Hz/seconds units with a
+positive minimum), so host-normalized values match the plugin's own curve.
 
 ## 5. Editor hosting
 
@@ -140,7 +143,7 @@ was not previously closed.
 | --- | --- | --- | --- | --- | --- |
 | VST3 | feature `vst3` | filesystem paths | `getLatencySamples` | yes | Editor supported. |
 | VST2 | feature `vst2` | filesystem paths | `initial_delay` | chunk or parameter dump | Editor when flagged. |
-| CLAP | feature `clap` | filesystem paths | not wired, reports `0` | `clap.state` | Editor via GUI extension. |
+| CLAP | feature `clap` | filesystem paths | `clap.latency` | `clap.state` | Editor via GUI extension. |
 | LV2 | feature `lv2` | registry (paths ignored) | `reportsLatency` control port | lilv state string | Control ports exposed as parameters. |
 | AU | feature `au` + Apple target | registry (paths ignored) | AU latency property | yes | macOS editor. |
 | AU3 | feature `au3` + Apple target | registry (paths ignored) | delegates to AU v2 | yes | Load reuses the AU v2 loader. |
@@ -175,8 +178,8 @@ host ARA editors. See
   cannot distinguish `Error` from overload, so the engine reports a device fault
   and sanitizes output without naming the plugin.
 - `RackPluginInstance` reports `supports_state: true` and `reports_latency: true`
-  for every format, although CLAP latency is currently `0`. Latency compensation
-  therefore trusts a zero for CLAP until that extension is wired.
+  for every format. CLAP latency now comes from the optional `clap.latency`
+  extension; plugins that do not implement it still report `0`.
 - The engine process uses no subprocess probe. A plugin that hard-crashes during
   DSP load or process takes down `engine-host`; the UI survives and can restart it.
 

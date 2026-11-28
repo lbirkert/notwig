@@ -235,6 +235,10 @@ impl PluginInstance for RackPluginInstance {
             let is_enum = info
                 .flags
                 .contains(notwig_rack::core::info::ParameterFlags::ENUMERATED);
+            let unit = unit_from_name(&info.unit);
+            let use_logarithmic_norm = info.min > 0.0
+                && info.max > info.min
+                && (info.logarithmic || matches!(unit, Unit::Hertz | Unit::Seconds));
             let kind = if is_bool {
                 ParamKind::Bool
             } else if is_enum {
@@ -253,14 +257,18 @@ impl PluginInstance for RackPluginInstance {
                 id,
                 name: info.name,
                 kind,
-                unit: unit_from_name(&info.unit),
+                unit,
                 range,
                 default: match kind {
                     ParamKind::Bool => ParamValue::Bool(info.default >= 0.5),
                     ParamKind::Enum => ParamValue::EnumIndex(info.default.max(0.0) as u32),
                     ParamKind::Continuous | ParamKind::Discrete => ParamValue::F64(info.default),
                 },
-                norm_map: NormMap::linear(info.min, info.max),
+                norm_map: if use_logarithmic_norm {
+                    NormMap::logarithmic(info.min, info.max)
+                } else {
+                    NormMap::linear(info.min, info.max)
+                },
                 smoothing: None,
                 flags: ParamFlags {
                     automatable: info
