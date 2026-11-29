@@ -1136,6 +1136,11 @@ Options:
             let Some(spec) = by_name.get(name) else {
                 continue;
             };
+            // Bool/enum readback lands on a quantized step; that is expected
+            // and not evidence that the write was ignored.
+            if !matches!(spec.kind, notwig_core::dsp::ParamKind::Continuous) {
+                continue;
+            }
             let Some(actual) = format.instance.parameter_value(spec.id) else {
                 continue;
             };

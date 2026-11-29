@@ -117,6 +117,9 @@ is a thin adapter: it loads the plugin through the format adapter, maps
 descriptor/state types, and feeds the engine monitor tap into the rack editor
 instance. Each editor is a separate plugin instance from the DSP instance, so
 state crosses the boundary only at open/close and through parameter messages.
+AU editor embedding resets the plugin view's origin to `(0, 0)` and prefers its
+Auto Layout `fittingSize` when available, preventing views that were laid out
+for their own window from appearing shifted or absurdly wide in the host.
 
 ```text
 UI process                               engine-host child (main thread)

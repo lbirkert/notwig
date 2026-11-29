@@ -110,6 +110,7 @@ type UiViewFn = unsafe extern "C-unwind" fn(
 /// instantiate the factory, ask it for an `NSView`, and add it as a
 /// subview of `parent_ptr`. Stores the live factory + view on
 /// `self.editor` so they survive `open` returning.
+#[allow(clippy::too_many_lines)]
 unsafe fn open_cocoa_editor(
     plugin: &mut AuPlugin,
     parent_ptr: *mut std::ffi::c_void,
@@ -241,6 +242,14 @@ unsafe fn open_cocoa_editor(
     let view = unsafe { objc2::rc::Retained::retain(view_raw) }
         .ok_or_else(|| Error::Other("could not retain AU NSView".into()))?;
 
+    // Embed at the parent's origin. Some AU factories return a view whose
+    // frame origin is tuned for their own window; keeping that origin when
+    // re-parenting shifts the whole UI inside the host window.
+    let frame: objc2_foundation::NSRect = unsafe { msg_send![&*view, frame] };
+    let origin =
+        objc2_foundation::NSRect::new(objc2_foundation::NSPoint::new(0.0, 0.0), frame.size);
+    let _: () = unsafe { msg_send![&*view, setFrame: origin] };
+
     // [parent addSubview:view]
     let parent_view: *mut objc2_app_kit::NSView = parent_ptr.cast();
     let _: () = unsafe { msg_send![parent_view, addSubview: &*view] };
@@ -272,6 +281,19 @@ unsafe fn view_frame(view: &objc2_app_kit::NSView) -> (f64, f64, f64, f64) {
     let _: () = unsafe { msg_send![view, layoutSubtreeIfNeeded] };
 
     let r: NSRect = unsafe { msg_send![view, frame] };
+
+    // Auto Layout-aware AU views expose their real preferred size through
+    // `fittingSize`; the raw frame can include stale/offscreen content.
+    let fitting: objc2_foundation::NSSize = unsafe { msg_send![view, fittingSize] };
+    if fitting.width.is_finite()
+        && fitting.height.is_finite()
+        && fitting.width >= 16.0
+        && fitting.height >= 16.0
+        && fitting.width <= 4096.0
+        && fitting.height <= 4096.0
+    {
+        return (r.origin.x, r.origin.y, fitting.width, fitting.height);
+    }
 
     // AUGenericView and friends report a `frame` that's smaller
     // than the union of their descendant subviews — macOS doesn't
