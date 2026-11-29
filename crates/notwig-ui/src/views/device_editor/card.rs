@@ -176,7 +176,6 @@ impl NotwigUi {
             .add(egui::epaint::TextShape::new(name_pos, galley, name_color).with_angle(-PI / 2.0));
         let mut window_clicked = false;
         if is_plugin_device(device) {
-            let window_open = self.open_plugin_editors.contains(&device.id);
             let window_rect = Rect::from_center_size(
                 egui::pos2(rect.center().x, rect.bottom() - 15.0),
                 Vec2::splat(18.0),
@@ -187,21 +186,8 @@ impl NotwigUi {
                     Id::new(("device-window", device.id)),
                     Sense::click(),
                 )
-                .on_hover_text(if window_open {
-                    "Close plugin window"
-                } else {
-                    "Open plugin window"
-                });
-            if window_open {
-                painter.rect_filled(
-                    window_rect.shrink(1.0),
-                    egui::CornerRadius::same(4),
-                    theme::ACCENT.gamma_multiply(0.22),
-                );
-            }
-            let color = if window_open {
-                theme::ACCENT
-            } else if window.hovered() {
+                .on_hover_text("Open plugin window");
+            let color = if window.hovered() {
                 Color32::WHITE
             } else {
                 theme::TEXT_MUTED
@@ -214,15 +200,9 @@ impl NotwigUi {
             );
             if window.clicked() {
                 window_clicked = true;
-                if window_open {
-                    self.emit(UiIntent::ClosePluginWindow {
-                        device_id: device.id,
-                    });
-                } else {
-                    self.emit(UiIntent::OpenPluginWindow {
-                        device_id: device.id,
-                    });
-                }
+                self.emit(UiIntent::OpenPluginWindow {
+                    device_id: device.id,
+                });
             }
         }
         if response.double_clicked() && !power.clicked() && !window_clicked {

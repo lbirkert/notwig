@@ -82,7 +82,6 @@ pub struct NotwigUi {
     pub midi_editor_content_rect: Rect,
     pub edit_focus: EditFocus,
     pub plugin_search: BTreeMap<notwig_core::DeviceId, String>,
-    pub open_plugin_editors: BTreeSet<notwig_core::DeviceId>,
     pub last_touched_param: BTreeMap<notwig_core::DeviceId, notwig_core::ParamId>,
     pub collapsed_devices: BTreeSet<notwig_core::DeviceId>,
     pub device_browser: Option<DeviceBrowserState>,
@@ -169,7 +168,6 @@ impl Default for NotwigUi {
             midi_editor_content_rect: Rect::NOTHING,
             edit_focus: EditFocus::Timeline,
             plugin_search: BTreeMap::new(),
-            open_plugin_editors: BTreeSet::new(),
             last_touched_param: BTreeMap::new(),
             collapsed_devices: BTreeSet::new(),
             device_browser: None,
@@ -207,10 +205,6 @@ impl Default for NotwigUi {
 }
 
 impl NotwigUi {
-    pub fn set_open_plugin_editors(&mut self, editors: BTreeSet<notwig_core::DeviceId>) {
-        self.open_plugin_editors = editors;
-    }
-
     pub fn set_device_panel_host(
         &mut self,
         host: Option<Box<dyn notwig_ext_api::DevicePanelHost>>,

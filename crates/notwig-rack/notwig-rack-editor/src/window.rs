@@ -106,10 +106,11 @@ mod imp {
                 let _: () = msg_send![window, center];
                 let _: () = msg_send![window, makeKeyAndOrderFront: ptr::null_mut::<AnyObject>()];
             }
+            activate_app();
             unsafe {
+                let _: () = msg_send![window, makeKeyWindow];
                 enable_window_controls(window);
             }
-            activate_app();
             register_plugin_window(window);
             Ok(Self {
                 plugin,
@@ -136,10 +137,11 @@ mod imp {
                         makeKeyAndOrderFront: ptr::null_mut::<AnyObject>()
                     ];
                 }
+                activate_app();
                 unsafe {
+                    let _: () = msg_send![self.window, makeKeyWindow];
                     enable_window_controls(self.window);
                 }
-                activate_app();
             }
         }
 

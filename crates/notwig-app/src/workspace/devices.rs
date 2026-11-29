@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use crate::plugins::{PluginCatalog, is_plugin_type_id, new_plugin_host, plugin_entries};
+use crate::plugins::{PluginCatalog, new_plugin_host, plugin_entries};
 use notwig_core::dsp::{AudioMonitor, DeviceFactory, DeviceSpec};
 use notwig_core::ids::{Device as DeviceMarker, DeviceChain as DeviceChainMarker};
 use notwig_core::protocol::CommandPayload;
@@ -183,12 +183,14 @@ impl Workspace {
         self.plugin_descriptors = PluginCatalog::global().descriptors();
         self.plugins = plugin_entries(&self.plugin_descriptors);
         self.refresh_plugin_specs();
-        if self
-            .doc
-            .devices
-            .values()
-            .any(|device| is_plugin_type_id(&device.type_id))
-        {
+        if self.doc.devices.values().any(|device| {
+            device.type_id.starts_with("vst3.")
+                || device.type_id.starts_with("vst2.")
+                || device.type_id.starts_with("au.")
+                || device.type_id.starts_with("au3.")
+                || device.type_id.starts_with("clap.")
+                || device.type_id.starts_with("lv2.")
+        }) {
             self.request_engine_rebuild();
         }
         true
@@ -232,7 +234,14 @@ impl Workspace {
             .doc
             .devices
             .values()
-            .filter(|device| is_plugin_type_id(&device.type_id))
+            .filter(|device| {
+                device.type_id.starts_with("vst3.")
+                    || device.type_id.starts_with("vst2.")
+                    || device.type_id.starts_with("au.")
+                    || device.type_id.starts_with("au3.")
+                    || device.type_id.starts_with("clap.")
+                    || device.type_id.starts_with("lv2.")
+            })
             .map(|device| device.type_id.clone())
             .collect();
         for type_id in type_ids {
@@ -253,22 +262,8 @@ impl Workspace {
             return;
         };
         let mut host = new_plugin_host();
-        let metadata = match host.probe_metadata(&descriptor) {
-            Ok(metadata) => metadata,
-            Err(error) => {
-                tracing::error!(
-                    plugin = %descriptor.name,
-                    format = ?descriptor.format,
-                    %error,
-                    "failed to load plugin metadata"
-                );
-                self.error = Some(error.to_string());
-                self.status = Some(format!(
-                    "Failed to load plugin {}: {error}",
-                    descriptor.name
-                ));
-                return;
-            }
+        let Ok(metadata) = host.probe_metadata(&descriptor) else {
+            return;
         };
         let params = metadata.params;
         let capabilities = metadata.capabilities;
