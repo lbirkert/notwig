@@ -21,13 +21,13 @@ This page is a quick map of the workspace crates. Each crate also has a
 | `notwig-app` | Composition, workspace policy, audio I/O, thread wiring, dialogs, history | UI, project, core/DSP, engine, plugins, extensions |
 | `notwig-web` | Browser entry point, wasm-bindgen handle, WebRunner startup | `notwig-app` on wasm targets |
 
-`notwig-rack` is an independent Cargo workspace under `crates/notwig-rack/`.
-It vendors the VST3, VST2, CLAP, LV2, AU v2, and AU v3 wrapper crates used by
-`notwig-plugins`, plus `notwig-rack-ara` (the framework-level ARA host runtime)
-and `notwig-rack-editor` (native editor-window hosting). It has its own
-workspace manifest, README, architecture guide, examples, and license files so
-another host can use it without the Notwig workspace. It is excluded from the
-main workspace and its lint policy. See
+`notwig-rack` is a self-contained project under `crates/notwig-rack/`, included
+as members of the main Cargo workspace. It vendors the VST3, VST2, CLAP, LV2,
+AU v2, and AU v3 wrapper crates used by `notwig-plugins`, plus
+`notwig-rack-ara` (the framework-level ARA host runtime) and
+`notwig-rack-editor` (native editor-window hosting). Its crates do not depend on
+Notwig crates; it has its own README, architecture guide, examples, license
+files, and package metadata so another host can use it independently. See
 [`crates/notwig-rack/ARCHITECTURE.md`](../../crates/notwig-rack/ARCHITECTURE.md).
 
 ## Where to make a change

@@ -1,5 +1,9 @@
 # notwig-rack architecture
 
+`notwig-rack` is a self-contained project that currently lives inside the main
+Notwig Cargo workspace. It has its own crate family, README, architecture
+guide, examples, and license files, but it is not coupled to Notwig crates.
+
 ## Layers
 
 ```text

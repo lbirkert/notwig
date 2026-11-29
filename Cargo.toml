@@ -1,6 +1,5 @@
 [workspace]
 resolver = "2"
-exclude = ["crates/notwig-rack"]
 members = [
   "crates/notwig-core",
   "crates/notwig-project",
@@ -15,6 +14,16 @@ members = [
   "crates/notwig-ui",
   "crates/notwig-app",
   "crates/notwig-web",
+  "crates/notwig-rack/notwig-rack",
+  "crates/notwig-rack/notwig-rack-core",
+  "crates/notwig-rack/notwig-rack-editor",
+  "crates/notwig-rack/notwig-rack-clap",
+  "crates/notwig-rack/notwig-rack-vst2",
+  "crates/notwig-rack/notwig-rack-vst3",
+  "crates/notwig-rack/notwig-rack-lv2",
+  "crates/notwig-rack/notwig-rack-au",
+  "crates/notwig-rack/notwig-rack-au3",
+  "crates/notwig-rack/notwig-rack-ara",
 ]
 
 [workspace.package]

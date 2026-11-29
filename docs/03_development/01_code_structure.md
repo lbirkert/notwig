@@ -35,7 +35,7 @@ and test layer before editing.
     notwig-web/              wasm-bindgen browser entry point
     notwig-rack/             vendored VST3/VST2/CLAP/LV2/AU/AU3 host crates
                              plus notwig-rack-ara and a pinned ara2-bridge-host
-                             fork (separate Cargo workspace, excluded from lints)
+                             fork (part of the main Cargo workspace, separate project layout)
 ```
 
 Every crate has a `README.md` describing its purpose and boundaries. The

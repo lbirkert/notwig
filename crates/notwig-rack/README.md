@@ -3,9 +3,10 @@
 Cross-format audio-plugin hosting for Rust, with native editor windows, plugin
 latency, state, parameters, transport, and ARA support behind one set of traits.
 
-`notwig-rack` is an independent workspace. Notwig uses it, but the API and the
-crates do not depend on Notwig; another host can use the umbrella crate, a
-single format crate, or only `notwig-rack-core`.
+`notwig-rack` is a self-contained project inside the Notwig repository and
+Cargo workspace. Notwig uses it, but the API and the crates do not depend on
+Notwig; another host can use the umbrella crate, a single format crate, or only
+`notwig-rack-core`.
 
 The project started from [truce-rack](https://github.com/truce-audio/truce-rack)
 and keeps a compatible trait shape. It is not affiliated with truce-audio.
@@ -36,12 +37,18 @@ The umbrella enables CLAP, VST3, and VST 2.4 by default. LV2, AU v2, AU v3,
 native editor hosting, and ARA are opt-in features. To keep the dependency
 graph small, depend on a per-format crate directly.
 
-Run the included scanner example from this directory:
+Run the included examples from the repository root:
 
 ```sh
 cargo run -p notwig-rack --example scan
 cargo run -p notwig-rack --example load
 cargo check --workspace --all-targets
+```
+
+To check only the rack project, select its packages explicitly, for example:
+
+```sh
+cargo check -p notwig-rack -p notwig-rack-core -p notwig-rack-editor --all-targets
 ```
 
 ## Crates
