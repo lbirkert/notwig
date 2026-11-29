@@ -589,7 +589,7 @@ mod desktop {
                 gui_exact_match_fraction: 0.90,
                 gui_shift_search: 256,
                 gui_settle_ms: 600,
-                gui: cfg!(target_os = "macos"),
+                gui: cfg!(not(target_os = "linux")) || std::env::var_os("DISPLAY").is_some(),
                 audio: true,
                 include_instruments: false,
                 ignore_latency: false,
@@ -631,7 +631,7 @@ Options:
                             Required exact-match pixel fraction (default: 0.90)
   --gui-shift-search=N      Search radius in pixels for shifted UI content (default: 256)
   --gui-settle-ms=N         Time to pump editors before capture (default: 600)
-  --no-gui                  Skip editor size/content comparison (default on Linux/Windows)
+  --no-gui                  Skip editor size/content comparison
   --gui                     Force editor size/content comparison
   --no-audio                Skip audio rendering comparison
   --include-instruments     Include instruments that expose stereo audio I/O
@@ -1139,7 +1139,8 @@ Options:
                 );
             }
         } else if cfg!(target_os = "macos") {
-            gui_report.skipped = Some("disabled by --no-gui".into());
+            gui_report.skipped =
+                Some("disabled by --no-gui or because no X11 display is available".into());
         } else {
             gui_report.skipped =
                 Some("editor capture is not implemented on Linux/Windows; pass --no-gui".into());

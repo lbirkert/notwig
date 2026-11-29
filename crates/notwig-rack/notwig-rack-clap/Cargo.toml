@@ -1,12 +1,12 @@
 [package]
 name = "notwig-rack-clap"
-version = "1.1.5"
-edition = "2024"
-rust-version = "1.90"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
 description = "CLAP host implementation for the notwig-rack audio-plugin framework"
 readme = "README.md"
-license = "MIT OR Apache-2.0"
-repository = "https://github.com/lbirkert/notwig"
+license.workspace = true
+repository.workspace = true
 
 [lib]
 name = "notwig_rack_clap"

@@ -35,6 +35,8 @@ mod window;
 
 #[cfg(target_os = "macos")]
 mod appkit;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+mod capture;
 #[cfg(target_os = "macos")]
 mod space_monitor;
 #[cfg(any(target_os = "linux", target_os = "windows"))]

@@ -41,8 +41,7 @@ if (-not $NoCache) {
 }
 if ($Rescan) { $harness += "--refresh-scan-cache" }
 if ($NoAudio) { $harness += "--no-audio" }
-# Editor capture is macOS-only for now; Windows always needs --no-gui.
-$harness += "--no-gui"
+if ($NoGui) { $harness += "--no-gui" }
 if ($Filter) { $harness += "--filter=$Filter" }
 if ($Extra) { $harness += $Extra }
 

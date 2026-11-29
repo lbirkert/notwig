@@ -15,10 +15,10 @@ title, sample rate, and maximum block size. The window:
 - captures the content view as PNG for diagnostics and parity tests.
 
 macOS windows use AppKit. Linux and Windows use `winit`; Linux passes X11
-window ids and Windows passes `HWND`. Editor PNG capture is implemented on
-macOS; Linux and Windows return an explicit unsupported error for capture while
-still supporting open, focus, resize, parameter polling, state, and monitor
-processing. Other targets compile a stub whose `open` returns an error.
+window ids and Windows passes `HWND`. PNG capture is implemented on all three:
+AppKit bitmap capture, X11 `GetImage` (through a private XCB connection), and
+Win32 GDI `PrintWindow`/`GetDIBits`. Other targets compile a stub whose `open`
+returns an error.
 
 This crate is re-exported by the `notwig-rack` umbrella crate behind its
 `editor` feature. The Notwig app keeps its engine-process policy, descriptor

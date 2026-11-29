@@ -136,8 +136,8 @@ descriptor/state types, and feeds the engine monitor tap into the rack editor
 instance. Each editor is a separate plugin instance from the DSP instance, so
 state crosses the boundary only at open/close and through parameter messages.
 Linux editor hosting requires X11 (XWayland is fine); native Wayland surfaces
-are not passed to plugins yet. Editor PNG capture remains macOS-only, so the
-parity harness defaults to `--no-gui` on Linux and Windows.
+are not passed to plugins yet. Editor PNG capture uses AppKit on macOS, X11 `GetImage` on Linux, and GDI on
+Windows.
 
 AU editor embedding resets the plugin view's origin to `(0, 0)` and prefers its
 Auto Layout `fittingSize` or `intrinsicContentSize` when available, preventing

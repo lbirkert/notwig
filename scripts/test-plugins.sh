@@ -164,15 +164,22 @@ fi
 
 feature_list="$(IFS=,; echo "${features[*]}")"
 run_editor_tests() {
-  echo "==> running native editor tests (AppKit windows, main thread)"
+  echo "==> running native editor tests (native windows, main thread)"
   cargo test -p notwig-plugins \
     --test plugin_editor \
     --features "$feature_list"
 }
 
+editor_supported=1
+if [[ "$host_os" == "Linux" && -z "${DISPLAY:-}" ]]; then
+  editor_supported=0
+elif [[ "$host_os" != "Darwin" && "$host_os" != "Linux" && "$host_os" != MINGW* && "$host_os" != MSYS* && "$host_os" != CYGWIN* ]]; then
+  editor_supported=0
+fi
+
 if [[ "$editor_only" == "1" ]]; then
-  if [[ "$host_os" != "Darwin" ]]; then
-    echo "==> native editor tests are macOS-only; nothing to run"
+  if [[ "$editor_supported" != "1" ]]; then
+    echo "==> native editor tests need a desktop session; nothing to run"
     exit 0
   fi
   run_editor_tests
@@ -185,10 +192,10 @@ cargo test -p notwig-plugins \
   --features "$feature_list" \
   -- --ignored --test-threads=1
 
-if [[ "$host_os" == "Darwin" && "$want_editor" == "1" ]]; then
+if [[ "$want_editor" == "1" && "$editor_supported" == "1" ]]; then
   run_editor_tests
-elif [[ "$host_os" == "Darwin" ]]; then
+elif [[ "$want_editor" == "0" ]]; then
   echo "==> native editor tests skipped (NOTWIG_PLUGIN_TEST_EDITOR=0)"
 else
-  echo "==> native editor windows are macOS-only; editor stub is covered by the normal suite"
+  echo "==> native editor tests skipped (no desktop/X11 session)"
 fi

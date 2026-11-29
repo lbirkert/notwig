@@ -7,8 +7,8 @@ use crate::types::{PluginDescriptor, PluginError, PluginFormat, PluginState};
 
 /// Notwig-owned adapter around the format-agnostic rack editor window.
 ///
-/// The rack crate owns the native window, `AppKit` lifecycle, editor sizing,
-/// parameter polling, and state plumbing. This wrapper adds Notwig's
+/// The rack crate owns the native window, platform event loop, editor sizing,
+/// parameter polling, state plumbing, and screenshot capture. This wrapper adds Notwig's
 /// descriptor/state types and the engine monitor tap.
 pub struct NativePluginWindow {
     inner: EditorWindow,

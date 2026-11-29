@@ -213,7 +213,7 @@ mod imp {
         /// # Errors
         /// Returns the format wrapper's state-save error.
         /// # Errors
-        /// Always returns [`Error::Other`] on non-macOS platforms.
+        /// Always returns [`Error::Other`] on unsupported targets.
         pub fn save_state(&self) -> Result<Vec<u8>> {
             self.plugin.save_state()
         }
@@ -317,7 +317,7 @@ mod imp {
         /// Returns an error when the window is closed or the view cannot
         /// render/encode a PNG.
         /// # Errors
-        /// Always returns [`Error::Other`] on non-macOS platforms.
+        /// Always returns [`Error::Other`] on unsupported targets.
         pub fn capture_png(&self) -> Result<Vec<u8>> {
             if !self.open {
                 return Err(Error::Other("plugin editor window is closed".into()));
@@ -371,7 +371,7 @@ mod imp {
         /// Native editor windows are unavailable on this target.
         ///
         /// # Errors
-        /// Always returns [`Error::Other`] on non-macOS platforms.
+        /// Always returns [`Error::Other`] on unsupported targets.
         pub fn open(
             _plugin: Box<dyn Plugin<f32>>,
             _title: &str,
@@ -404,7 +404,7 @@ mod imp {
         pub fn set_parameter(&mut self, _id: u32, _value: f64) {}
 
         /// # Errors
-        /// Always returns [`Error::Other`] on non-macOS platforms.
+        /// Always returns [`Error::Other`] on unsupported targets.
         pub fn save_state(&self) -> Result<Vec<u8>> {
             Err(Error::Other(
                 "native plugin editor windows are unavailable on this platform".into(),
@@ -412,7 +412,7 @@ mod imp {
         }
 
         /// # Errors
-        /// Always returns [`Error::Other`] on non-macOS platforms.
+        /// Always returns [`Error::Other`] on unsupported targets.
         pub fn load_state(&mut self, _bytes: &[u8]) -> Result<()> {
             Err(Error::Other(
                 "native plugin editor windows are unavailable on this platform".into(),
@@ -424,7 +424,7 @@ mod imp {
         }
 
         /// # Errors
-        /// Always returns [`Error::Other`] on non-macOS platforms.
+        /// Always returns [`Error::Other`] on unsupported targets.
         pub fn process_interleaved(&mut self, _input: &[f32]) -> Result<()> {
             Err(Error::Other(
                 "native plugin editor windows are unavailable on this platform".into(),
@@ -432,7 +432,7 @@ mod imp {
         }
 
         /// # Errors
-        /// Always returns [`Error::Other`] on non-macOS platforms.
+        /// Always returns [`Error::Other`] on unsupported targets.
         pub fn capture_png(&self) -> Result<Vec<u8>> {
             Err(Error::Other(
                 "native plugin editor windows are unavailable on this platform".into(),

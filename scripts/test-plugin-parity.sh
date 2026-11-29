@@ -2,8 +2,8 @@
 # Cross-format parity scan for installed plugins.
 #
 # Scans the platform plugin locations, groups the same plugin across the
-# formats that are installed, compares native editor size/content where
-# supported, randomizes matched parameters, renders a generated clip through
+# formats that are installed, compares native editor size/content, randomizes
+# matched parameters, renders a generated clip through
 # each format, aligns by reported latency, and writes a JSON report plus failure
 # artifacts.
 #
@@ -114,8 +114,8 @@ else
   feature_list="$(IFS=,; echo "${features[*]}")"
 fi
 
-if [[ "$platform" != "macos" ]]; then
-  echo "note: editor capture is macOS-only; Linux/Windows run the audio/plugin matrix with --no-gui" >&2
+if [[ "$platform" == "linux" && -z "${DISPLAY:-}" ]]; then
+  echo "note: DISPLAY is not set; pass --no-gui or run under Xvfb for editor capture" >&2
 fi
 
 export NOTWIG_PLUGIN_PARITY=1

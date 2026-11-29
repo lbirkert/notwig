@@ -17,16 +17,14 @@ editor windows, app directories, and packaging are platform-specific.
 | LV2 | Opt-in (`lilv`) | Opt-in (`lilv`) | Not a target yet |
 | AU v2 / AU v3 | Yes | — | — |
 | Plugin editors | AppKit | X11 via `winit` | Win32 via `winit` |
-| Editor PNG capture | Yes | Not yet | Not yet |
+| Editor PNG capture | Yes | X11 `GetImage` | GDI `PrintWindow` |
 | Distribution | App bundle | AppImage | Cargo binary |
 
 Linux editor hosting currently requires an X11 display. Wayland sessions work
 through XWayland; native Wayland editor embedding is not implemented. On
 headless Linux use `xvfb-run` when testing editor windows.
 
-The parity harness defaults to `--no-gui` outside macOS because editor capture
-is not implemented there yet. Audio, parameter, scan, and plugin-load
-comparisons still run on Linux and Windows.
+The parity harness runs editor capture on all desktop platforms. Headless Linux machines need an X server (Xvfb) or `--no-gui`.
 
 ## 2. Build and run
 
@@ -78,11 +76,11 @@ the plugin's embedded view.
 - The window host is created once per process on the engine/editor main thread.
   The engine child pumps window events in its existing editor loop.
 - Linux forces the winit X11 backend because CLAP/VST3/LV2 editor contracts in
-  this tree use X11/Xlib handles.
+  this tree use X11/Xlib handles. Editor capture translates the editor window
+  into root coordinates and reads that rectangle through X11 `GetImage`, so the
+  editor should stay focused and unobscured.
 
-Plugin editor capture remains macOS-only. The Linux and Windows window host
-still supports open, focus, resize, parameter polling, state save/load, and
-Space-key transport toggling.
+Linux and Windows editor hosts also support PNG capture for parity tests.
 
 ## 5. App directories
 
@@ -141,5 +139,4 @@ cargo test --workspace
 cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio
 ```
 
-On Linux, run the editor/parity GUI path under `xvfb-run` once capture support
-lands. On Windows, run from a desktop session so winit can create windows.
+On Linux, run the editor/parity GUI path under `xvfb-run`. On Windows, run from a desktop session so winit can create windows and GDI can capture them.

@@ -77,8 +77,9 @@ format-specific labels) or the mean per-channel difference is no larger than
 Captures are intentionally content-view-only so host title bars do not count.
 Some GPU- or layer-backed editors may not render into the offscreen bitmap; the
 harness reports capture failure rather than pretending the images matched.
-`--no-gui` disables this phase. Editor capture is currently macOS-only, so the
-harness defaults to `--no-gui` on Linux and Windows; `--gui` forces the attempt.
+`--no-gui` disables this phase. Editor capture uses AppKit on macOS, X11
+`GetImage` on Linux, and GDI on Windows. Headless Linux runs need an X server
+or `--no-gui`.
 
 With `--no-audio`, the harness skips the audio-probe instances entirely and
 loads each candidate format only once, for editor capture. This avoids the
@@ -171,8 +172,11 @@ interfere with each other.
 - Each plugin group runs in a child process, but the initial metadata scan still
   runs in the parent. A scanner crash ends the run; the JSON report up to the
   previous group remains.
-- Editor capture uses the view bitmap path, not a screen-recording API, so
-  plugins that draw exclusively through GPU layers may produce blank captures.
+- Editor capture uses AppKit bitmap rendering on macOS, X11 `GetImage` on
+  Linux, and GDI `PrintWindow` on Windows, not a screen-recording API. Plugins
+  that draw exclusively through GPU layers may produce blank captures. On
+  Linux, overlapping windows can affect a root-window capture; keep the editor
+  focused and unobscured. Headless Linux runs need Xvfb or `--no-gui`.
 - Grouping is heuristic. Plugins whose display names or vendors differ between
   formats will not be compared automatically; use `--filter` to inspect and
   extend the grouping rule if that becomes common.

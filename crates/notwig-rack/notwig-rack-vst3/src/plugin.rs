@@ -248,6 +248,7 @@ where
 }
 
 /// Count the audio buses in one direction and find the first main bus index.
+#[allow(clippy::cast_possible_wrap)]
 unsafe fn audio_bus_layout(
     component: &ComPtr<IComponent>,
     direction: vst3::Steinberg::Vst::BusDirections,
@@ -421,6 +422,7 @@ impl PluginCore for Vst3Plugin {
         Ok(())
     }
 
+    #[allow(clippy::cast_possible_wrap)]
     fn activate(
         &mut self,
         layout: BusLayout,

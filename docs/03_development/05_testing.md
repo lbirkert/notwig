@@ -81,8 +81,7 @@ logged-in GUI/GPU session for third-party plugin editors. End-to-end window
 tests therefore belong on a self-hosted runner with an interactive desktop
 session (or on a developer machine); hosted CI still covers discovery, loading,
 DSP, parameters, state, and latency. Linux editor tests require X11 and can use
-`xvfb-run`; Windows editor tests require a desktop session. Editor PNG capture
-is still macOS-only, so the parity harness skips GUI comparison elsewhere.
+`xvfb-run`; Windows editor tests require a desktop session. Editor PNG capture is available on macOS, Linux X11, and Windows; headless Linux runs use Xvfb or `--no-gui`.
 
 The suite lives under `crates/*/tests/`. There is one inline unit-test module
 (`notwig-core/src/dsp/monitor.rs`), one Criterion benchmark harness
@@ -137,7 +136,7 @@ tables below summarize test groups. One row can cover several test functions.
 | Engine control exchange and prepared runtimes | ✅ Implemented | ⭐⭐⭐⭐⭐ | `notwig-engine/tests/control.rs` covers the shared slot, fixed-frame sync interval, prepared-runtime installation, transport application, and playhead publication. |
 | Plugin scan, cache, and blacklist | ✅ Implemented | ⭐⭐⭐⭐ | |
 | Real plugin load and process (CLAP/VST3/VST2/LV2/AU) | ✅ Implemented | ⭐⭐⭐⭐⭐ | Manual `scripts/test-plugins.sh` builds the truce fixture and runs `notwig-plugins/tests/plugin_integration.rs`: discovery, load, capabilities, parameter updates, state round-trip, latency, re-prepare, silence, zero-frame blocks, and repeated instantiation. |
-| Installed plugin cross-format parity | ✅ Implemented | ⭐⭐⭐⭐ | `cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio` or `scripts/test-plugin-parity.sh` runs `plugin_format_parity.rs` on macOS, Linux, and Windows: groups the same installed plugin across formats, compares editor size and PNG content on macOS, randomizes matched parameters deterministically, renders one generated clip per format, aligns by reported latency, and writes a JSON report plus failure artifacts. |
+| Installed plugin cross-format parity | ✅ Implemented | ⭐⭐⭐⭐ | `cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio` or `scripts/test-plugin-parity.sh` runs `plugin_format_parity.rs` on macOS, Linux, and Windows: groups the same installed plugin across formats, compares editor size and PNG content across native windows, randomizes matched parameters deterministically, renders one generated clip per format, aligns by reported latency, and writes a JSON report plus failure artifacts. |
 | Plugin delay compensation across tracks | 🧪 Partial | ⭐⭐⭐⭐⭐ | `notwig-engine/tests/pdc.rs` covers flat and nested latent tracks and send-vs-direct phase coherence. Hosted plugin latency is queried through the vendored VST3/VST2/AU wrappers but is not exercised by the headless test suite. |
 
 ## Unit tests
@@ -219,7 +218,7 @@ tables below summarize test groups. One row can cover several test functions.
 | Undo and redo across panels | 🧪 Partial | ⭐⭐⭐⭐⭐ | Document undo is tested. UI surface coverage is incomplete. |
 | Startup without an audio device | 📋 Planned | ⭐⭐⭐⭐ | |
 | Window scaling and high DPI | 📋 Planned | ⭐⭐ | |
-| Native plugin editor window | 🧪 Partial | ⭐⭐⭐ | Manual path in `plugin_editor.rs` on macOS, Linux X11, and Windows: open, size stability, host-to-editor parameter updates, state save/load, and reopen. `plugin_format_parity.rs` adds installed-plugin editor size and PNG-content comparisons across formats on macOS. |
+| Native plugin editor window | 🧪 Partial | ⭐⭐⭐ | Manual path in `plugin_editor.rs` on macOS, Linux X11, and Windows: open, size stability, host-to-editor parameter updates, state save/load, and reopen. `plugin_format_parity.rs` adds installed-plugin editor size and PNG-content comparisons across formats on macOS, Linux X11, and Windows. |
 
 ## Editing workflow tests
 

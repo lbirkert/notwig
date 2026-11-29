@@ -1,33 +1,56 @@
 # notwig-rack
 
-Cross-format audio plugin hosting for Notwig, forked from
-[**truce-rack**](https://github.com/truce-audio/truce-rack).
+Cross-format audio-plugin hosting for Rust, with native editor windows, plugin
+latency, state, parameters, transport, and ARA support behind one set of traits.
 
-This repository vendors the truce-rack host crates and extends them with
-features that upstream does not support:
+`notwig-rack` is an independent workspace. Notwig uses it, but the API and the
+crates do not depend on Notwig; another host can use the umbrella crate, a
+single format crate, or only `notwig-rack-core`.
 
-- **Plugin latency queries.** `PluginCore::latency_samples` is exposed by the
-  VST3 (`getLatencySamples`), VST2 (`AEffect::initial_delay`), and AU
-  (`kAudioUnitProperty_Latency`) wrappers so hosts can perform delay
-  compensation.
-- **ARA (Audio Random Access) hosting.** `notwig-rack-ara` provides the safe
-  ARA 2.3 host runtime, in-memory audio/archive providers, and a checked
-  document graph. CLAP, VST3, and AU v2 expose their companion discovery and
-  role-aware binding entry points behind the `ara` feature.
-- **VST 2.4 hosting.** The new `notwig-rack-vst2` crate hosts legacy `.vst`
-  plugins using a clean-room VST 2 ABI, including scan/load, MIDI, state,
-  latency, and editors.
+The project started from [truce-rack](https://github.com/truce-audio/truce-rack)
+and keeps a compatible trait shape. It is not affiliated with truce-audio.
 
-The fork follows the same format-agnostic `Plugin` / `PluginScanner` /
-`PluginEditor` traits as upstream. It is not affiliated with truce-audio.
+## Quick start
+
+Add the umbrella crate with the formats you need:
+
+```toml
+[dependencies]
+notwig-rack = { path = "crates/notwig-rack/notwig-rack", features = ["editor"] }
+```
+
+Scan and inspect plugins:
+
+```rust
+use notwig_rack::core::scanner::PluginScanner;
+use notwig_rack::vst3::Vst3Scanner;
+
+let descriptors = Vst3Scanner::new().scan()?;
+for descriptor in descriptors {
+    println!("{} ({})", descriptor.name, descriptor.path.display());
+}
+# Ok::<(), notwig_rack::core::Error>(())
+```
+
+The umbrella enables CLAP, VST3, and VST 2.4 by default. LV2, AU v2, AU v3,
+native editor hosting, and ARA are opt-in features. To keep the dependency
+graph small, depend on a per-format crate directly.
+
+Run the included scanner example from this directory:
+
+```sh
+cargo run -p notwig-rack --example scan
+cargo run -p notwig-rack --example load
+cargo check --workspace --all-targets
+```
 
 ## Crates
 
 | Crate | Purpose |
 | --- | --- |
-| [`notwig-rack`](notwig-rack) | Umbrella crate; re-exports the wrappers behind features |
+| [`notwig-rack`](notwig-rack) | Umbrella crate with feature-gated re-exports |
 | [`notwig-rack-core`](notwig-rack-core) | Format-agnostic traits, buffers, events, transport |
-| [`notwig-rack-editor`](notwig-rack-editor) | Native editor-window hosting, parameter polling, and PNG capture |
+| [`notwig-rack-editor`](notwig-rack-editor) | Native editor windows, idle pump, parameter polling, PNG capture |
 | [`notwig-rack-clap`](notwig-rack-clap) | CLAP host |
 | [`notwig-rack-vst3`](notwig-rack-vst3) | VST3 host |
 | [`notwig-rack-vst2`](notwig-rack-vst2) | VST 2.4 host |
@@ -36,60 +59,59 @@ The fork follows the same format-agnostic `Plugin` / `PluginScanner` /
 | [`notwig-rack-au3`](notwig-rack-au3) | Audio Unit v3 host (Apple platforms) |
 | [`notwig-rack-ara`](notwig-rack-ara) | ARA host runtime, document graph, and providers |
 
-## Usage
+## Platform support
 
-```toml
-[dependencies]
-notwig-rack = { path = "notwig-rack" }   # CLAP + VST3 + VST2 by default
-```
+| Area | macOS | Linux | Windows |
+| --- | --- | --- | --- |
+| CLAP | yes | yes | yes |
+| VST3 | yes | yes | yes |
+| VST 2.4 | yes | yes | yes |
+| LV2 | yes (needs `lilv`) | yes (needs `lilv`) | not validated |
+| AU v2 / AU v3 | yes | — | — |
+| Native editor windows | AppKit | X11 via `winit` | Win32 via `winit` |
+| Editor PNG capture | AppKit bitmap | X11 `GetImage` | GDI `PrintWindow` |
 
-```rust
-use notwig_rack::core::scanner::PluginScanner;
-use notwig_rack::clap::ClapScanner;
-use notwig_rack::vst3::Vst3Scanner;
-use notwig_rack::vst2::Vst2Scanner;
-
-let clap_plugins = ClapScanner::new().scan()?;
-let vst3_plugins = Vst3Scanner::new().scan()?;
-let vst2_plugins = Vst2Scanner::new().scan()?;
-```
-
-LV2 and Audio Unit are opt-in; Audio Unit is Apple-only:
-
-```toml
-[dependencies]
-notwig-rack = { path = "notwig-rack", features = ["lv2", "au", "au3"] }
-```
-
-To keep the dependency graph minimal, depend on the per-format crates
-directly instead of the umbrella.
+Linux editor hosting requires X11/XWayland. Native Wayland editor surfaces are
+not implemented.
 
 ## Feature summary
 
-| Feature | Default | Crate | Platforms |
+| Feature | Default | Enables | Platforms |
 | --- | --- | --- | --- |
-| `clap` | yes | `notwig-rack-clap` | all |
-| `vst3` | yes | `notwig-rack-vst3` | all |
-| `vst2` | yes | `notwig-rack-vst2` | all |
-| `lv2` | no | `notwig-rack-lv2` | all (needs `lilv-0`) |
+| `clap` | yes | `notwig-rack-clap` | all desktop platforms |
+| `vst3` | yes | `notwig-rack-vst3` | all desktop platforms |
+| `vst2` | yes | `notwig-rack-vst2` | all desktop platforms |
+| `lv2` | no | `notwig-rack-lv2` | all desktop platforms with `lilv` |
 | `au` | no | `notwig-rack-au` | Apple |
 | `au3` | no | `notwig-rack-au3` | Apple |
-| `editor` | no | `notwig-rack-editor` | all (native windows on macOS) |
-| `ara` | no | `notwig-rack-ara` + format `ara` features | all (AU only on Apple) |
+| `editor` | no | `notwig-rack-editor` | macOS, Linux X11, Windows |
+| `ara` | no | `notwig-rack-ara` + format ARA hooks | all desktop platforms |
+
+## Design
+
+The core traits are `PluginScanner`, `PluginCore`, `Plugin<S>`, and
+`PluginEditor`. Format crates translate their native ABI into those traits.
+The umbrella crate only re-exports feature-selected formats, so a host can mix
+formats without juggling independent dependency versions.
+
+`notwig-rack-editor` is format-agnostic. It opens one outer native window,
+attaches the plugin view, pumps the UI, polls parameters, saves/restores state,
+processes editor-monitor audio, and captures the window contents for tests. It
+is useful without Notwig and has no Notwig dependency.
+
+See [`ARCHITECTURE.md`](ARCHITECTURE.md) for layer boundaries, threading, and
+lifetime rules.
 
 ## Differences from upstream truce-rack
 
 - Package, library, and module names use the `notwig-rack` prefix.
-- Latency reporting is part of the `PluginCore` trait and implemented by the
-  VST3, VST2, and AU wrappers.
-- VST2 is a first-class host format rather than "not planned".
-- `notwig-rack-vst2` is new in this fork.
-- ARA hosting is new in this fork; see [`notwig-rack-ara`](notwig-rack-ara).
-- Native editor-window hosting lives in `notwig-rack-editor`. It owns the
-  outer `NSWindow`, editor lifecycle, idle pump, parameter polling, Space-key
-  transport toggles, and PNG capture for any format wrapper. Notwig's engine
-  process supplies descriptors, state, and monitor audio through a thin
-  adapter in `notwig-plugins`.
+- Plugin latency is part of the core trait and implemented by VST3, VST2, and
+  AU v2.
+- VST 2.4 is a first-class host format.
+- ARA hosting is included in `notwig-rack-ara`.
+- Native editor hosting is a separate, reusable crate rather than part of a
+  specific host application.
+- Linux X11 and Windows Win32 editor hosting plus PNG capture are supported.
 
 ## License
 

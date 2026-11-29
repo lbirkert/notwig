@@ -51,12 +51,11 @@ impl ApplicationHandler<()> for PumpHandler {
                     closed.insert(window_id);
                 }
             }
-            WindowEvent::KeyboardInput { event, .. } => {
+            WindowEvent::KeyboardInput { event, .. }
                 if event.state == ElementState::Pressed
-                    && event.logical_key == Key::Named(NamedKey::Space)
-                {
-                    PLAYBACK_TOGGLE_PENDING.store(true, Ordering::Release);
-                }
+                    && event.logical_key == Key::Named(NamedKey::Space) =>
+            {
+                PLAYBACK_TOGGLE_PENDING.store(true, Ordering::Release);
             }
             _ => {}
         }
@@ -328,14 +327,16 @@ impl EditorWindow {
         }
     }
 
-    /// Screenshot capture is not yet implemented for winit windows.
+    /// Capture the plugin content area as PNG bytes.
     ///
     /// # Errors
-    /// Always returns [`Error::Other`] on Linux and Windows.
+    /// Returns an error when the window is closed or the platform capture API
+    /// cannot produce an image.
     pub fn capture_png(&self) -> Result<Vec<u8>> {
-        Err(Error::Other(
-            "plugin editor screenshot capture is not implemented on this platform".into(),
-        ))
+        if !self.open {
+            return Err(Error::Other("plugin editor window is closed".into()));
+        }
+        crate::capture::capture_png(&self.window)
     }
 
     fn close(&mut self) {
@@ -377,13 +378,15 @@ fn create_window(title: &str) -> Result<Window> {
     })
 }
 
-fn parent_handle(window: &Window) -> Result<WindowHandle> {
+pub(crate) fn parent_handle(window: &Window) -> Result<WindowHandle> {
     let handle = window
         .window_handle()
         .map_err(|error| Error::Other(format!("plugin window handle unavailable: {error}")))?;
     match handle.as_raw() {
         RawWindowHandle::Win32(handle) => Ok(WindowHandle::HWND(handle.hwnd.get() as *mut c_void)),
-        RawWindowHandle::Xlib(handle) => Ok(WindowHandle::X11(u64::from(handle.window))),
+        RawWindowHandle::Xlib(handle) => Ok(WindowHandle::X11(
+            u32::try_from(handle.window).map_or(0, u64::from),
+        )),
         RawWindowHandle::Xcb(handle) => Ok(WindowHandle::X11(u64::from(handle.window.get()))),
         _ => Err(Error::Other(
             "plugin editor requires X11 on Linux or Win32 on Windows".into(),
