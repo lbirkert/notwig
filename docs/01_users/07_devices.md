@@ -106,7 +106,10 @@ On desktop, the audio engine, plugin DSP, and plugin editor windows run in a
 separate engine process. If a plugin crashes, the engine process exits and the
 app shows a restart notice with a **Restart engine** button; the project and UI
 stay alive. Plugin metadata is also probed in a child process before loading.
-Real plugin load and process are not covered by the automated test suite yet.
+Plugin load failures and engine errors are written to the application log as
+well as shown in the UI notification/status area. Real plugin load and process
+are not covered by the normal automated suite; the manual format-parity scan
+covers installed plugins.
 
 ## Extension devices
 

@@ -509,6 +509,13 @@ impl NotwigApp {
                 let _ = self.report(result);
             }
             UiIntent::OpenPluginWindow { device_id } => self.open_plugin_window(device_id),
+            UiIntent::ClosePluginWindow { device_id } =>
+            {
+                #[cfg(not(target_arch = "wasm32"))]
+                if let Some(audio) = &self.audio {
+                    audio.close_editor(device_id);
+                }
+            }
             UiIntent::MoveDevice {
                 device_id,
                 to_chain,

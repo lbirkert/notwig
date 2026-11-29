@@ -292,6 +292,9 @@ pub enum UiIntent {
     OpenPluginWindow {
         device_id: DeviceId,
     },
+    ClosePluginWindow {
+        device_id: DeviceId,
+    },
     SetParam {
         device_id: DeviceId,
         param_id: ParamId,
