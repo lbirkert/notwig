@@ -18,18 +18,41 @@ pub struct ScanRecord {
     pub last_error: Option<String>,
 }
 
+/// Cache format version. Bump when scan metadata semantics change so old
+/// descriptors are not reused with stale categories or capabilities.
+const SCHEMA_VERSION: u32 = 2;
+
 /// Best-effort plugin scan cache keyed by descriptor type id.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginCache {
+    #[serde(default)]
+    version: u32,
     records: BTreeMap<String, ScanRecord>,
 }
 
+impl Default for PluginCache {
+    fn default() -> Self {
+        Self {
+            version: SCHEMA_VERSION,
+            records: BTreeMap::new(),
+        }
+    }
+}
+
 impl PluginCache {
-    /// Load a cache from `path`, returning an empty cache when it is absent.
+    /// Load a cache from `path`, returning an empty cache when it is absent or
+    /// was written by an incompatible descriptor schema.
     pub fn load(path: &Path) -> Result<Self, PluginError> {
         match std::fs::read_to_string(path) {
-            Ok(contents) => serde_json::from_str(&contents)
-                .map_err(|err| PluginError::Scan(format!("invalid plugin cache: {err}"))),
+            Ok(contents) => {
+                let cache: Self = serde_json::from_str(&contents)
+                    .map_err(|err| PluginError::Scan(format!("invalid plugin cache: {err}")))?;
+                Ok(if cache.version == SCHEMA_VERSION {
+                    cache
+                } else {
+                    Self::default()
+                })
+            }
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(err) => Err(PluginError::Io(err.to_string())),
         }

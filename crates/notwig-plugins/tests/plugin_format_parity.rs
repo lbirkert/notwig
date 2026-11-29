@@ -332,19 +332,86 @@ mod macos {
     // Each group runs in a fresh child process. Plugin editors are native code
     // and a single bad plugin can panic, segfault, or hang; isolating a group
     // keeps the rest of the scan alive and leaves the report for the failure.
+    // If the worker dies while a specific format is active, retry the group
+    // without that format so the other formats still produce comparisons.
     fn run_group_isolated(group: &Group, options: &Options, index: usize) -> serde_json::Value {
-        let worker_dir =
-            std::env::temp_dir().join(format!("notwig-parity-{}-{index}", std::process::id()));
+        let mut remaining = group.clone();
+        let mut crashes: Vec<(PluginDescriptor, String)> = Vec::new();
+        for attempt in 0..4 {
+            let worker_dir = std::env::temp_dir().join(format!(
+                "notwig-parity-{}-{index}-{attempt}",
+                std::process::id()
+            ));
+            let outcome = run_group_worker(&remaining, options, &worker_dir);
+            let progress = read_progress(&worker_dir.join("progress"));
+            let _ = std::fs::remove_dir_all(&worker_dir);
+            match outcome {
+                WorkerOutcome::Report(report) => {
+                    return merge_crashes(report, &crashes);
+                }
+                WorkerOutcome::Infrastructure(error) => {
+                    let report = GroupReport::error(&remaining, error);
+                    let value = serde_json::to_value(report).unwrap_or(serde_json::Value::Null);
+                    return merge_crashes(value, &crashes);
+                }
+                WorkerOutcome::Crashed { error, timed_out } => {
+                    let Some((phase, type_id)) = progress else {
+                        let report = GroupReport::error(&remaining, error);
+                        let value = serde_json::to_value(report).unwrap_or(serde_json::Value::Null);
+                        return merge_crashes(value, &crashes);
+                    };
+                    let Some(position) = remaining
+                        .descriptors
+                        .iter()
+                        .position(|descriptor| descriptor.type_id == type_id)
+                    else {
+                        let report = GroupReport::error(&remaining, error);
+                        let value = serde_json::to_value(report).unwrap_or(serde_json::Value::Null);
+                        return merge_crashes(value, &crashes);
+                    };
+                    if remaining.descriptors.len() <= 2 {
+                        let report = GroupReport::error(&remaining, error);
+                        let value = serde_json::to_value(report).unwrap_or(serde_json::Value::Null);
+                        return merge_crashes(value, &crashes);
+                    }
+                    let descriptor = remaining.descriptors.remove(position);
+                    let label = descriptor.format.prefix();
+                    let crash = if timed_out {
+                        format!("{label}: worker timed out during {phase} ({error})")
+                    } else {
+                        format!("{label}: worker failed during {phase} ({error})")
+                    };
+                    crashes.push((descriptor, crash));
+                }
+            }
+        }
+        let report = GroupReport::error(
+            &remaining,
+            "group still failed after excluding each crashing format".into(),
+        );
+        let value = serde_json::to_value(report).unwrap_or(serde_json::Value::Null);
+        merge_crashes(value, &crashes)
+    }
+
+    enum WorkerOutcome {
+        Report(serde_json::Value),
+        Crashed { error: String, timed_out: bool },
+        Infrastructure(String),
+    }
+
+    fn run_group_worker(group: &Group, options: &Options, worker_dir: &Path) -> WorkerOutcome {
         let group_path = worker_dir.join("group.json");
         let report_path = worker_dir.join("report.json");
-        let result = (|| -> Result<serde_json::Value, String> {
-            std::fs::create_dir_all(&worker_dir).map_err(|error| {
+        let progress_path = worker_dir.join("progress");
+        let result = (|| -> Result<WorkerOutcome, String> {
+            std::fs::create_dir_all(worker_dir).map_err(|error| {
                 format!("create worker directory {}: {error}", worker_dir.display())
             })?;
             let group_bytes =
                 serde_json::to_vec(group).map_err(|error| format!("serialize group: {error}"))?;
             std::fs::write(&group_path, group_bytes)
                 .map_err(|error| format!("write {}: {error}", group_path.display()))?;
+            let _ = std::fs::remove_file(&progress_path);
 
             let executable = std::env::current_exe()
                 .map_err(|error| format!("resolve current executable: {error}"))?;
@@ -352,6 +419,7 @@ mod macos {
             command.args(std::env::args_os().skip(1));
             command.arg("--worker-group").arg(&group_path);
             command.arg("--worker-report").arg(&report_path);
+            command.arg("--worker-progress").arg(&progress_path);
             command.env("NOTWIG_PLUGIN_PARITY", "1");
             command.stdin(Stdio::null());
             command.stdout(Stdio::inherit());
@@ -381,23 +449,66 @@ mod macos {
                 .ok()
                 .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
             if let Some(report) = report {
-                return Ok(report);
+                return Ok(WorkerOutcome::Report(report));
             }
-            let error = match status {
-                None => format!(
-                    "group timed out after {} seconds",
-                    options.group_timeout_seconds
+            let (error, timed_out) = match status {
+                None => (
+                    format!(
+                        "group timed out after {} seconds",
+                        options.group_timeout_seconds
+                    ),
+                    true,
                 ),
-                Some(status) => format!("group worker exited without a report ({status})"),
+                Some(status) => (
+                    format!("group worker exited without a report ({status})"),
+                    false,
+                ),
             };
-            serde_json::to_value(GroupReport::error(group, error))
-                .map_err(|error| format!("serialize failed group: {error}"))
+            Ok(WorkerOutcome::Crashed { error, timed_out })
         })();
-        let _ = std::fs::remove_dir_all(&worker_dir);
-        result.unwrap_or_else(|error| {
-            serde_json::to_value(GroupReport::error(group, error))
-                .unwrap_or(serde_json::Value::Null)
-        })
+        result.unwrap_or_else(WorkerOutcome::Infrastructure)
+    }
+
+    fn merge_crashes(
+        mut report: serde_json::Value,
+        crashes: &[(PluginDescriptor, String)],
+    ) -> serde_json::Value {
+        if crashes.is_empty() {
+            return report;
+        }
+        if let Some(errors) = report
+            .get_mut("errors")
+            .and_then(serde_json::Value::as_array_mut)
+        {
+            for (_, error) in crashes {
+                errors.push(serde_json::Value::String(error.clone()));
+            }
+        }
+        if let Some(warnings) = report
+            .get_mut("warnings")
+            .and_then(serde_json::Value::as_array_mut)
+        {
+            for (descriptor, _) in crashes {
+                warnings.push(serde_json::Value::String(format!(
+                    "{} was excluded after its worker failed",
+                    descriptor.format.prefix()
+                )));
+            }
+        }
+        if let Some(descriptors) = report
+            .get_mut("descriptors")
+            .and_then(serde_json::Value::as_array_mut)
+        {
+            for (descriptor, _) in crashes {
+                if let Ok(value) =
+                    serde_json::to_value(DescriptorReport::from_descriptor(descriptor))
+                {
+                    descriptors.push(value);
+                }
+            }
+        }
+        report["status"] = serde_json::Value::String("fail".into());
+        report
     }
 
     fn array_len(value: &serde_json::Value, key: &str) -> usize {
@@ -447,6 +558,7 @@ mod macos {
         artifacts: PathBuf,
         worker_group: Option<PathBuf>,
         worker_report: Option<PathBuf>,
+        worker_progress: Option<PathBuf>,
     }
 
     impl Default for Options {
@@ -493,6 +605,7 @@ mod macos {
                 artifacts,
                 worker_group: None,
                 worker_report: None,
+                worker_progress: None,
             }
         }
     }
@@ -646,6 +759,10 @@ Options:
                             "--worker-report" => {
                                 options.worker_report = Some(PathBuf::from(take_value(&mut args)?));
                             }
+                            "--worker-progress" => {
+                                options.worker_progress =
+                                    Some(PathBuf::from(take_value(&mut args)?));
+                            }
                             "--report" => {
                                 options.report = PathBuf::from(take_value(&mut args)?);
                             }
@@ -754,7 +871,7 @@ Options:
         name
     }
 
-    #[derive(Serialize, Deserialize)]
+    #[derive(Clone, Serialize, Deserialize)]
     struct Group {
         name: String,
         vendor: String,
@@ -869,7 +986,25 @@ Options:
         errors: Vec<String>,
     }
 
+    fn set_progress(options: &Options, type_id: Option<&str>, phase: &str) {
+        let Some(path) = &options.worker_progress else {
+            return;
+        };
+        let body = format!("{phase}\n{}", type_id.unwrap_or_default());
+        let temporary = path.with_extension("progress.tmp");
+        if std::fs::write(&temporary, body).is_ok() {
+            let _ = std::fs::rename(&temporary, path);
+        }
+    }
+
+    fn read_progress(path: &Path) -> Option<(String, String)> {
+        let text = std::fs::read_to_string(path).ok()?;
+        let (phase, type_id) = text.split_once('\n')?;
+        (!type_id.is_empty()).then(|| (phase.to_owned(), type_id.to_owned()))
+    }
+
     fn run_group(host: &mut PluginHost, group: &Group, options: &Options) -> GroupReport {
+        set_progress(options, None, "start");
         let config = RenderConfig {
             sample_rate: options.sample_rate,
             max_block_size: options.block_size,
@@ -880,60 +1015,61 @@ Options:
         let mut errors = Vec::new();
         let mut warnings = Vec::new();
         let mut loaded = Vec::new();
-
-        for descriptor in &group.descriptors {
-            if descriptor.is_instrument && !options.include_instruments {
-                warnings.push(format!(
-                    "{} skipped: instruments are excluded (use --include-instruments)",
-                    descriptor.format.prefix()
-                ));
-                continue;
-            }
-            match load_format(host, descriptor, config) {
-                LoadOutcome::Loaded(format) => loaded.push(format),
-                LoadOutcome::Skipped(reason) => {
-                    warnings.push(format!("{} skipped: {reason}", descriptor.format.prefix()));
-                }
-                LoadOutcome::Failed(error) => {
-                    errors.push(format!("{}: {error}", descriptor.format.prefix()));
-                }
-            }
-        }
-
-        let shared_params = shared_visible_params(&loaded);
-        if shared_params.is_empty() {
-            warnings.push(
-                "no visible parameter names are shared across the installed formats; audio was compared with default state"
-                    .into(),
-            );
-        } else {
-            for format in loaded.iter().filter(|format| format.audio_capable) {
-                let names = randomizable_param_names(&format.params);
-                let missing: Vec<_> = shared_params
-                    .iter()
-                    .filter(|name| !names.contains(*name))
-                    .take(8)
-                    .cloned()
-                    .collect();
-                if !missing.is_empty() {
-                    warnings.push(format!(
-                        "{} is missing shared parameter name(s) {:?}",
-                        format.descriptor.format.prefix(),
-                        missing
-                    ));
-                }
-                let extra = names.difference(&shared_params).count();
-                if extra > 0 {
-                    warnings.push(format!(
-                        "{} exposes {extra} visible parameter(s) not shared by every format",
-                        format.descriptor.format.prefix()
-                    ));
-                }
-            }
-        }
-
         let mut audio_report = AudioReport::default();
+
         if options.audio {
+            for descriptor in &group.descriptors {
+                if descriptor.is_instrument && !options.include_instruments {
+                    warnings.push(format!(
+                        "{} skipped: instruments are excluded (use --include-instruments)",
+                        descriptor.format.prefix()
+                    ));
+                    continue;
+                }
+                set_progress(options, Some(&descriptor.type_id), "audio-load");
+                match load_format(host, descriptor, config) {
+                    LoadOutcome::Loaded(format) => loaded.push(format),
+                    LoadOutcome::Skipped(reason) => {
+                        warnings.push(format!("{} skipped: {reason}", descriptor.format.prefix()));
+                    }
+                    LoadOutcome::Failed(error) => {
+                        errors.push(format!("{}: {error}", descriptor.format.prefix()));
+                    }
+                }
+            }
+
+            let shared_params = shared_visible_params(&loaded);
+            if shared_params.is_empty() {
+                warnings.push(
+                    "no visible parameter names are shared across the installed formats; audio was compared with default state"
+                        .into(),
+                );
+            } else {
+                for format in loaded.iter().filter(|format| format.audio_capable) {
+                    let names = randomizable_param_names(&format.params);
+                    let missing: Vec<_> = shared_params
+                        .iter()
+                        .filter(|name| !names.contains(*name))
+                        .take(8)
+                        .cloned()
+                        .collect();
+                    if !missing.is_empty() {
+                        warnings.push(format!(
+                            "{} is missing shared parameter name(s) {:?}",
+                            format.descriptor.format.prefix(),
+                            missing
+                        ));
+                    }
+                    let extra = names.difference(&shared_params).count();
+                    if extra > 0 {
+                        warnings.push(format!(
+                            "{} exposes {extra} visible parameter(s) not shared by every format",
+                            format.descriptor.format.prefix()
+                        ));
+                    }
+                }
+            }
+
             run_audio(
                 &mut loaded,
                 &input,
@@ -944,35 +1080,61 @@ Options:
                 &mut audio_report,
                 &mut errors,
             );
-        } else {
-            audio_report.skipped = Some("disabled by --no-audio".into());
-        }
 
-        let latencies: BTreeSet<u32> = loaded
-            .iter()
-            .filter(|format| format.audio_capable)
-            .map(|format| format.latency)
-            .collect();
-        if !options.ignore_latency && latencies.len() > 1 {
-            errors.push(format!(
-                "reported latency differs across formats: {:?}",
-                loaded
-                    .iter()
-                    .map(|format| (format.descriptor.format.prefix(), format.latency))
-                    .collect::<Vec<_>>()
-            ));
+            let latencies: BTreeSet<u32> = loaded
+                .iter()
+                .filter(|format| format.audio_capable)
+                .map(|format| format.latency)
+                .collect();
+            if !options.ignore_latency && latencies.len() > 1 {
+                errors.push(format!(
+                    "reported latency differs across formats: {:?}",
+                    loaded
+                        .iter()
+                        .map(|format| (format.descriptor.format.prefix(), format.latency))
+                        .collect::<Vec<_>>()
+                ));
+            }
+        } else {
+            audio_report.skipped =
+                Some("disabled by --no-audio; formats are loaded only for editor capture".into());
+            for descriptor in &group.descriptors {
+                if descriptor.is_instrument && !options.include_instruments {
+                    warnings.push(format!(
+                        "{} skipped: instruments are excluded (use --include-instruments)",
+                        descriptor.format.prefix()
+                    ));
+                }
+            }
         }
 
         let mut gui_report = GuiReport::default();
         if options.gui {
-            run_gui(
-                &loaded,
-                options,
-                group,
-                &mut gui_report,
-                &mut errors,
-                &mut warnings,
-            );
+            if options.audio {
+                run_gui(
+                    &loaded,
+                    options,
+                    group,
+                    &mut gui_report,
+                    &mut errors,
+                    &mut warnings,
+                );
+            } else {
+                let candidates: Vec<_> = group
+                    .descriptors
+                    .iter()
+                    .filter(|descriptor| options.include_instruments || !descriptor.is_instrument)
+                    .map(|descriptor| (descriptor, true))
+                    .collect();
+                run_gui_for(
+                    &candidates,
+                    options,
+                    group,
+                    &mut gui_report,
+                    &mut errors,
+                    &mut warnings,
+                );
+            }
         } else {
             gui_report.skipped = Some("disabled by --no-gui".into());
         }
@@ -986,7 +1148,12 @@ Options:
                 .comparisons
                 .iter()
                 .any(|comparison| !comparison.pass);
-        let skipped = loaded.len() < 2 && errors.is_empty();
+        let comparable_formats = if options.audio {
+            loaded.len()
+        } else {
+            gui_report.formats.len()
+        };
+        let skipped = comparable_formats < 2 && errors.is_empty();
         let status = if fail {
             "fail"
         } else if skipped {
@@ -996,6 +1163,7 @@ Options:
         };
 
         let keep_artifacts = options.keep_all_artifacts || fail;
+        set_progress(options, None, "artifacts");
         let artifacts = if keep_artifacts {
             match write_group_artifacts(group, &input, &loaded, &gui_report, options) {
                 Ok(paths) => Some(paths),
@@ -1008,25 +1176,35 @@ Options:
             None
         };
         let status = if errors.is_empty() { status } else { "fail" };
+        set_progress(options, None, "done");
 
         GroupReport {
             name: group.name.clone(),
             vendor: group.vendor.clone(),
             status: status.into(),
-            descriptors: loaded
-                .iter()
-                .map(|format| DescriptorReport {
-                    format: format.descriptor.format,
-                    name: format.descriptor.name.clone(),
-                    vendor: format.descriptor.vendor.clone(),
-                    uid: format.descriptor.uid.clone(),
-                    version: format.descriptor.version.clone(),
-                    path: format.descriptor.path.clone(),
-                    capabilities: Some(format.capabilities),
-                    parameter_count: format.params.len(),
-                    latency_samples: format.latency,
-                })
-                .collect(),
+            descriptors: if loaded.is_empty() {
+                group
+                    .descriptors
+                    .iter()
+                    .filter(|descriptor| options.include_instruments || !descriptor.is_instrument)
+                    .map(DescriptorReport::from_descriptor)
+                    .collect()
+            } else {
+                loaded
+                    .iter()
+                    .map(|format| DescriptorReport {
+                        format: format.descriptor.format,
+                        name: format.descriptor.name.clone(),
+                        vendor: format.descriptor.vendor.clone(),
+                        uid: format.descriptor.uid.clone(),
+                        version: format.descriptor.version.clone(),
+                        path: format.descriptor.path.clone(),
+                        capabilities: Some(format.capabilities),
+                        parameter_count: format.params.len(),
+                        latency_samples: format.latency,
+                    })
+                    .collect()
+            },
             audio: audio_report,
             gui: gui_report,
             warnings,
@@ -1177,6 +1355,7 @@ Options:
         }
         for index in &audio_indices {
             let format = &mut loaded[*index];
+            set_progress(options, Some(&format.descriptor.type_id), "audio-default");
             let mut default_errors = Vec::new();
             let output = render_clip(format, config, input, &mut default_errors);
             format.default_rms = signal_rms(&output);
@@ -1191,6 +1370,7 @@ Options:
         for (round_index, round_values) in values.iter().enumerate() {
             for index in &audio_indices {
                 let format = &mut loaded[*index];
+                set_progress(options, Some(&format.descriptor.type_id), "audio-round");
                 let mut round_errors = Vec::new();
                 let output = render_round(format, config, input, round_values, &mut round_errors);
                 check_parameter_readback(format, round_values, round_index);
@@ -1520,7 +1700,6 @@ Options:
         (sum / signal.len() as f64).sqrt()
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn run_gui(
         loaded: &[LoadedFormat],
         options: &Options,
@@ -1529,26 +1708,53 @@ Options:
         errors: &mut Vec<String>,
         warnings: &mut Vec<String>,
     ) {
-        let supported: Vec<_> = loaded
+        let candidates: Vec<_> = loaded
             .iter()
-            .filter(|format| format.capabilities.has_editor)
+            .map(|format| (&format.descriptor, format.capabilities.has_editor))
+            .collect();
+        run_gui_for(&candidates, options, group, report, errors, warnings);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn run_gui_for(
+        candidates: &[(&PluginDescriptor, bool)],
+        options: &Options,
+        group: &Group,
+        report: &mut GuiReport,
+        errors: &mut Vec<String>,
+        warnings: &mut Vec<String>,
+    ) {
+        let supported: Vec<_> = candidates
+            .iter()
+            .filter(|(_, has_editor)| *has_editor)
+            .map(|(descriptor, _)| *descriptor)
             .collect();
         if supported.len() < 2 {
             report.skipped = Some(format!(
                 "fewer than two formats report an editor ({} of {})",
                 supported.len(),
-                loaded.len()
+                candidates.len()
             ));
             return;
         }
         let probe = test_signal(options.sample_rate, 0.5);
         let mut captures = Vec::new();
-        for format in &supported {
-            match capture_editor(format, options, &probe) {
-                Ok(capture) => captures.push(capture),
+        for descriptor in &supported {
+            set_progress(options, Some(&descriptor.type_id), "editor-open");
+            match capture_editor(descriptor, options, &probe) {
+                Ok(capture) => {
+                    set_progress(options, Some(&descriptor.type_id), "editor-captured");
+                    captures.push(capture);
+                }
+                Err(error) if error.contains("plugin has no editor") => {
+                    warnings.push(format!(
+                        "{} has no editor: {error}",
+                        descriptor.format.prefix()
+                    ));
+                }
                 Err(error) => errors.push(format!(
                     "{} editor capture failed: {error}",
-                    format.descriptor.format.prefix()
+                    descriptor.format.prefix()
                 )),
             }
         }
@@ -1631,11 +1837,11 @@ Options:
     }
 
     fn capture_editor(
-        format: &LoadedFormat,
+        descriptor: &PluginDescriptor,
         options: &Options,
         probe: &[f32],
     ) -> Result<GuiCapture, String> {
-        let mut window = NativePluginWindow::open(&format.descriptor, options.sample_rate, None)
+        let mut window = NativePluginWindow::open(descriptor, options.sample_rate, None)
             .map_err(|error| error.to_string())?;
         let mut stable = true;
         let settle_frames = (options.gui_settle_ms / 16).max(1);
@@ -1673,7 +1879,7 @@ Options:
             return Err("captured image is empty".into());
         }
         Ok(GuiCapture {
-            format: format.descriptor.format,
+            format: descriptor.format,
             width,
             height,
             logical_size,
@@ -2157,7 +2363,11 @@ Options:
                 name: group.name.clone(),
                 vendor: group.vendor.clone(),
                 status: "error".into(),
-                descriptors: Vec::new(),
+                descriptors: group
+                    .descriptors
+                    .iter()
+                    .map(DescriptorReport::from_descriptor)
+                    .collect(),
                 audio: AudioReport::default(),
                 gui: GuiReport::default(),
                 warnings: Vec::new(),
@@ -2178,6 +2388,22 @@ Options:
         capabilities: Option<PluginCapabilities>,
         parameter_count: usize,
         latency_samples: u32,
+    }
+
+    impl DescriptorReport {
+        fn from_descriptor(descriptor: &PluginDescriptor) -> Self {
+            Self {
+                format: descriptor.format,
+                name: descriptor.name.clone(),
+                vendor: descriptor.vendor.clone(),
+                uid: descriptor.uid.clone(),
+                version: descriptor.version.clone(),
+                path: descriptor.path.clone(),
+                capabilities: None,
+                parameter_count: 0,
+                latency_samples: 0,
+            }
+        }
     }
 
     #[derive(Serialize, Default)]

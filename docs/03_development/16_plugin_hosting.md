@@ -23,10 +23,13 @@ Related: [`Audio Engine`](02_audio_engine.md),
 
 ## 2. Discovery, cache, and probing
 
-`PluginCache` is a JSON map of `ScanRecord { descriptor, blacklisted, failures,
-last_error }`. Three recorded load/probe failures blacklist a type ID; scans skip
-blacklisted entries. Cache persistence is best effort and is not part of project
-recovery. `PluginHost::scan` walks each adapter with the supplied paths, records
+`PluginCache` is versioned JSON containing `ScanRecord { descriptor, blacklisted,
+failures, last_error }` records. The schema version covers descriptor semantics;
+loading a cache written by an older schema returns an empty cache, forcing one
+fresh scan instead of reusing stale categories such as `is_instrument`. Three
+recorded load/probe failures blacklist a type ID; scans skip blacklisted
+entries. Cache persistence is best effort and is not part of project recovery.
+`PluginHost::scan` walks each adapter with the supplied paths, records
 descriptors, and sorts by format, path, then UID.
 
 The app's `PluginCatalog` loads the cached list synchronously, then spawns a child
@@ -111,6 +114,16 @@ logarithmic normalization hint even when the plugin does not set the explicit
 AU log flag. CLAP stepped parameters use the same step-count convention as VST3
 (number of steps, not number of values).
 
+VST3 scanning uses `IPluginFactory2::getClassInfo2` subcategories to classify
+instruments. The VST3 `PClassInfo` category is always `Audio Module Class`, so
+without this pass every VST3 audio module looks like an effect.
+
+VST3 activation still requires a successful `setupProcessing` and
+`setActive(true)`. A failed `IAudioProcessor::setProcessing(true)` is logged as
+a warning and activation continues: some plugins return a failure result but
+process correctly, and rejecting them makes otherwise usable plugins impossible
+to host.
+
 ## 5. Editor hosting
 
 Native editors live in the engine child, not the UI process. The adapter
@@ -122,8 +135,11 @@ descriptor/state types, and feeds the engine monitor tap into the rack editor
 instance. Each editor is a separate plugin instance from the DSP instance, so
 state crosses the boundary only at open/close and through parameter messages.
 AU editor embedding resets the plugin view's origin to `(0, 0)` and prefers its
-Auto Layout `fittingSize` when available, preventing views that were laid out
-for their own window from appearing shifted or absurdly wide in the host. The
+Auto Layout `fittingSize` or `intrinsicContentSize` when available, preventing
+views that were laid out for their own window from appearing shifted or
+absurdly wide in the host. Descendant overhang is only trusted when it is
+modest; large overhangs are usually offscreen helper views and fall back to the
+view frame. The
 rack editor host also pins direct editor subviews back to the content origin
 when the outer window snaps to the plugin's reported size; VST2/VST3 plugin
 views otherwise keep stale autorezized origins after the initial resize. The

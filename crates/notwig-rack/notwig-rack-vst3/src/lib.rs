@@ -45,7 +45,7 @@ pub const FORMAT: &str = "vst3";
 pub const VST3_EXTENSION: &str = ".vst3";
 
 #[cfg(test)]
-use scanner::{char8_array_to_string, hex_to_tuid, tuid_to_hex};
+use scanner::{char8_array_to_string, hex_to_tuid, subcategories_are_instrument, tuid_to_hex};
 #[cfg(test)]
 use vst3::Steinberg::TUID;
 
@@ -61,6 +61,14 @@ mod tests {
         let hex = tuid_to_hex(&cid);
         let parsed = hex_to_tuid(&hex).expect("parse");
         assert_eq!(parsed, cid);
+    }
+
+    #[test]
+    fn instrument_subcategories_are_recognized() {
+        assert!(subcategories_are_instrument("Instrument|Synth"));
+        assert!(subcategories_are_instrument("Synth"));
+        assert!(!subcategories_are_instrument("Fx|Reverb"));
+        assert!(!subcategories_are_instrument(""));
     }
 
     #[test]

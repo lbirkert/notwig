@@ -483,10 +483,16 @@ impl PluginCore for Vst3Plugin {
         if unsafe { self.component.setActive(1) } != kResultOk {
             return Err(Error::Other("IComponent::setActive(true) failed".into()));
         }
-        if unsafe { self.processor.setProcessing(1) } != kResultOk {
-            return Err(Error::Other(
-                "IAudioProcessor::setProcessing(true) failed".into(),
-            ));
+        let processing_status = unsafe { self.processor.setProcessing(1) };
+        if processing_status != kResultOk {
+            // A few plugins (for example yg331 JS Inflator) return a failure
+            // result here but still process correctly. Rejecting the instance
+            // makes an otherwise usable plugin impossible to host, so keep the
+            // activation and let the first process call prove it.
+            tracing::warn!(
+                status = processing_status,
+                "IAudioProcessor::setProcessing(true) returned a failure; continuing"
+            );
         }
         self.processing = true;
         self.active_layout = Some(layout);

@@ -25,6 +25,11 @@ native code; one bad plugin can panic, segfault, or hang, so a group failure is
 contained to that child and the scan continues. The parent kills a worker that
 exceeds `--group-timeout-seconds` (default 180) and records it as failed.
 
+The worker records which format and phase it is currently testing. If it dies
+or times out during a specific format, the parent retries the group without
+that format, so the remaining formats can still be compared. The crashed
+format is still reported as an error and its descriptor is kept in the report.
+
 VST3 scanning often reports an empty vendor. If exactly one non-empty vendor
 exists for a name, descriptors with the missing vendor merge into that group;
 otherwise the empty-vendor descriptors remain a separate group. `--formats`
@@ -32,10 +37,13 @@ restricts the scan, and `--filter` matches a substring of name or vendor.
 
 Only groups with at least two installed formats are tested. Within a group the
 harness keeps one descriptor per format, preferring the first path/UID after a
-stable sort. Instruments are skipped unless `--include-instruments` is passed; even then
-they must expose stereo audio input/output to enter the audio comparison. A
-loaded format must report at least two audio inputs and two outputs; otherwise
-it is skipped with a warning rather than failing the other formats.
+stable sort. VST3 instrument detection uses the factory's `PClassInfo2`
+subcategories (`Instrument`/`Synth`) instead of assuming every audio module is
+an effect. Instruments are skipped unless `--include-instruments` is passed;
+even then they must expose stereo audio input/output to enter the audio
+comparison. A loaded format must report at least two audio inputs and two
+outputs; otherwise it is skipped with a warning rather than failing the other
+formats.
 
 ## 2. Editor comparison
 
@@ -63,6 +71,11 @@ Captures are intentionally content-view-only so host title bars do not count.
 Some GPU- or layer-backed editors may not render into the offscreen bitmap; the
 harness reports capture failure rather than pretending the images matched.
 `--no-gui` disables this phase.
+
+With `--no-audio`, the harness skips the audio-probe instances entirely and
+loads each candidate format only once, for editor capture. This avoids the
+double instantiation and warm-up processing that can crash or hang plugins with
+audio-side initialization problems.
 
 ## 3. Parameter randomization
 
@@ -111,6 +124,10 @@ crash does not discard earlier results. Each group records:
 - per-round audio RMS and all comparison metrics,
 - editor sizes, capture dimensions, and GUI comparison metrics,
 - warnings, errors, and overall `pass`/`fail`/`error`/`skip` status.
+
+If a group worker crashes or times out before writing its own report, the
+parent still records the group's scanned descriptors, so the failed formats and
+paths are visible without another scan.
 
 By default, screenshots and WAVs are saved only for failed groups, under
 `--artifacts/<group>/`. Passing groups keep metrics in JSON only. Use

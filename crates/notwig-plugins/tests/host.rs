@@ -191,3 +191,32 @@ fn failed_probe_prevents_in_process_load() {
     ));
     assert_eq!(loads.load(Ordering::SeqCst), 0);
 }
+
+#[test]
+fn stale_cache_schema_is_discarded() {
+    use notwig_plugins::PluginCache;
+
+    let path = std::env::temp_dir().join(format!(
+        "notwig-plugin-cache-schema-{}.json",
+        std::process::id()
+    ));
+    let mut cache = PluginCache::default();
+    cache.record(descriptor());
+    cache.save(&path).expect("save current cache");
+    assert_eq!(
+        PluginCache::load(&path)
+            .expect("load current cache")
+            .descriptors()
+            .len(),
+        1
+    );
+
+    std::fs::write(&path, r#"{"version":0,"records":{}}"#).expect("write stale cache");
+    assert!(
+        PluginCache::load(&path)
+            .expect("load stale cache")
+            .descriptors()
+            .is_empty()
+    );
+    let _ = std::fs::remove_file(path);
+}

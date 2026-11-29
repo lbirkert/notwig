@@ -283,15 +283,12 @@ unsafe fn view_frame(view: &objc2_app_kit::NSView) -> (f64, f64, f64, f64) {
     let r: NSRect = unsafe { msg_send![view, frame] };
 
     // Auto Layout-aware AU views expose their real preferred size through
-    // `fittingSize`; the raw frame can include stale/offscreen content.
+    // `fittingSize` or `intrinsicContentSize`; the raw frame can include
+    // stale/offscreen content.
     let fitting: objc2_foundation::NSSize = unsafe { msg_send![view, fittingSize] };
-    let fitting = (fitting.width.is_finite()
-        && fitting.height.is_finite()
-        && fitting.width >= 16.0
-        && fitting.height >= 16.0
-        && fitting.width <= 4096.0
-        && fitting.height <= 4096.0)
-        .then_some((fitting.width, fitting.height));
+    let fitting = valid_layout_size(fitting);
+    let intrinsic: objc2_foundation::NSSize = unsafe { msg_send![view, intrinsicContentSize] };
+    let layout_size = fitting.or_else(|| valid_layout_size(intrinsic));
 
     // AUGenericView and friends report a `frame` that's smaller
     // than the union of their descendant subviews — macOS doesn't
@@ -307,25 +304,52 @@ unsafe fn view_frame(view: &objc2_app_kit::NSView) -> (f64, f64, f64, f64) {
     let frame_w = r.size.width.max(0.0);
     let frame_h = r.size.height.max(0.0);
     let frame_suspicious = frame_w < 64.0 || frame_h < 64.0 || frame_w > 4096.0 || frame_h > 4096.0;
-    let extent_suspicious = (frame_w >= 64.0 && extent_w > frame_w * 4.0)
-        || (frame_h >= 64.0 && extent_h > frame_h * 4.0);
-    let fitting_larger = fitting.is_some_and(|(fw, fh)| fw > frame_w * 1.1 || fh > frame_h * 1.1);
-    if let Some((fitting_w, fitting_h)) = fitting
-        && (frame_suspicious || extent_suspicious || fitting_larger)
-    {
-        return (r.origin.x, r.origin.y, fitting_w, fitting_h);
+    // A modest descendant overhang is normal for AUGenericView and friends,
+    // which deliberately draw outside their frame. A large overhang is
+    // usually an offscreen helper view and should not become window size.
+    let extent_suspicious = (frame_w >= 64.0 && extent_w > frame_w * 2.0)
+        || (frame_h >= 64.0 && extent_h > frame_h * 2.0);
+    let layout_larger = layout_size.is_some_and(|(w, h)| w > frame_w * 1.1 || h > frame_h * 1.1);
+    if frame_suspicious {
+        if let Some((w, h)) = layout_size {
+            return (r.origin.x, r.origin.y, w, h);
+        }
+    } else if extent_suspicious {
+        // Prefer a layout-reported size only when it is not itself part of the
+        // overhang. Several NI AUs expose visible helper views several times
+        // wider than the real editor; trusting those explodes the window.
+        if let Some((w, h)) = layout_size
+            && w <= extent_w.max(frame_w) * 0.8
+            && h <= extent_h.max(frame_h) * 0.8
+        {
+            return (r.origin.x, r.origin.y, w, h);
+        }
+        return (r.origin.x, r.origin.y, frame_w, frame_h);
+    } else if layout_larger {
+        let (w, h) = layout_size.unwrap_or((frame_w, frame_h));
+        return (r.origin.x, r.origin.y, w.max(frame_w), h.max(frame_h));
     }
-    let w = if frame_w >= 64.0 && extent_w > frame_w * 4.0 {
+    let w = if extent_suspicious {
         frame_w
     } else {
         extent_w.max(frame_w)
     };
-    let h = if frame_h >= 64.0 && extent_h > frame_h * 4.0 {
+    let h = if extent_suspicious {
         frame_h
     } else {
         extent_h.max(frame_h)
     };
     (r.origin.x, r.origin.y, w, h)
+}
+
+fn valid_layout_size(size: objc2_foundation::NSSize) -> Option<(f64, f64)> {
+    (size.width.is_finite()
+        && size.height.is_finite()
+        && size.width >= 16.0
+        && size.height >= 16.0
+        && size.width <= 4096.0
+        && size.height <= 4096.0)
+        .then_some((size.width, size.height))
 }
 
 /// Recursively walk `view`'s subviews, computing the bounding box

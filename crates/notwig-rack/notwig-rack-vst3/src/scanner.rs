@@ -7,7 +7,10 @@ use notwig_rack_core::scanner::PluginScanner;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use vst3::Steinberg::{IPluginFactoryTrait, PClassInfo, PClassInfo_, TUID, kResultOk};
+use vst3::Steinberg::{
+    IPluginFactory2, IPluginFactory2Trait, IPluginFactoryTrait, PClassInfo, PClassInfo_,
+    PClassInfo2, PClassInfo2_, TUID, kResultOk,
+};
 
 use crate::module::LoadedModule;
 use crate::plugin::Vst3Plugin;
@@ -102,6 +105,7 @@ fn scan_dir_into(dir: &Path, out: &mut Vec<PluginInfo>) {
 fn scan_bundle_into(bundle: &Path, out: &mut Vec<PluginInfo>) -> Result<()> {
     let module = unsafe { LoadedModule::open(bundle) }?;
     let factory = module.factory()?;
+    let factory2 = factory.cast::<IPluginFactory2>();
     let count = unsafe { factory.countClasses() };
     let mut info = empty_pclass_info();
     let mut audio_classes = Vec::new();
@@ -113,29 +117,51 @@ fn scan_bundle_into(bundle: &Path, out: &mut Vec<PluginInfo>) -> Result<()> {
         let category = char8_array_to_string(&info.category);
         let name = char8_array_to_string(&info.name);
         match category.as_str() {
-            "Audio Module Class" => audio_classes.push((name, tuid_to_hex(&info.cid))),
+            "Audio Module Class" => {
+                let subcategories = factory2.as_ref().map_or_else(String::new, |factory2| {
+                    let mut info2 = empty_pclass_info2();
+                    if unsafe { factory2.getClassInfo2(idx, &raw mut info2) } == kResultOk {
+                        char8_array_to_string(&info2.subCategories)
+                    } else {
+                        String::new()
+                    }
+                });
+                let is_instrument = subcategories_are_instrument(&subcategories);
+                audio_classes.push((name, tuid_to_hex(&info.cid), is_instrument));
+            }
             "ARA Main Factory Class" => {
                 ara_classes.insert(name);
             }
             _ => {}
         }
     }
-    for (name, unique_id) in audio_classes {
+    for (name, unique_id, is_instrument) in audio_classes {
         let supports_ara = ara_classes.contains(&name);
+        let category = if is_instrument {
+            PluginCategory::Instrument
+        } else {
+            PluginCategory::Effect
+        };
         out.push(PluginInfo {
             name,
             vendor: String::new(),
             version: 0,
-            category: PluginCategory::Effect,
+            category,
             path: bundle.to_path_buf(),
             unique_id,
             format: FORMAT,
             has_editor: false,
-            accepts_midi: false,
+            accepts_midi: is_instrument,
             supports_ara,
         });
     }
     Ok(())
+}
+
+pub(crate) fn subcategories_are_instrument(subcategories: &str) -> bool {
+    subcategories
+        .split('|')
+        .any(|subcategory| subcategory == "Instrument" || subcategory == "Synth")
 }
 
 fn empty_pclass_info() -> PClassInfo {
@@ -144,6 +170,20 @@ fn empty_pclass_info() -> PClassInfo {
         cardinality: 0,
         category: [0; PClassInfo_::kCategorySize as usize],
         name: [0; PClassInfo_::kNameSize as usize],
+    }
+}
+
+fn empty_pclass_info2() -> PClassInfo2 {
+    PClassInfo2 {
+        cid: [0; 16],
+        cardinality: 0,
+        category: [0; PClassInfo_::kCategorySize as usize],
+        name: [0; PClassInfo_::kNameSize as usize],
+        classFlags: 0,
+        subCategories: [0; PClassInfo2_::kSubCategoriesSize as usize],
+        vendor: [0; PClassInfo2_::kVendorSize as usize],
+        version: [0; PClassInfo2_::kVersionSize as usize],
+        sdkVersion: [0; PClassInfo2_::kVersionSize as usize],
     }
 }
 
