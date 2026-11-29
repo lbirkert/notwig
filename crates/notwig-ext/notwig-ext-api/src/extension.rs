@@ -22,11 +22,8 @@ use crate::registration::{
 };
 use crate::rpc::{ExtensionCall, ExtensionInstance};
 
-/// Marker interface for the built-in `notwig.devices` extension point.
-pub trait DeviceInterface {}
-
 /// Built-in extension point for device implementations.
-pub const EP_NOTWIG_DEVICES: ExtensionPoint<dyn DeviceInterface> =
+pub const EP_NOTWIG_DEVICES: ExtensionPoint<dyn DeviceExtension> =
     ExtensionPoint::new("notwig.devices");
 
 /// A device implemented by a WASM extension.
@@ -39,12 +36,16 @@ pub const EP_NOTWIG_DEVICES: ExtensionPoint<dyn DeviceInterface> =
 /// shared components in `notwig_ui`. The extension runtime owns the private
 /// egui context, so implementations only need to keep their own view state on
 /// the device.
-pub trait DeviceExtension: Send + Sized + 'static {
+pub trait DeviceExtension: Send + 'static {
     /// Creates a device instance.
-    fn new() -> Self;
+    fn new() -> Self
+    where
+        Self: Sized;
 
     /// Describes the device and its parameters.
-    fn spec() -> DeviceSpec;
+    fn spec() -> DeviceSpec
+    where
+        Self: Sized;
 
     /// Draws the device panel with the real egui API inside the guest.
     ///

@@ -421,23 +421,23 @@ pub(crate) fn expand_derive(item: TokenStream) -> TokenStream {
     let self_ty = &input.ident;
     let contribution = match trait_ident.to_string().as_str() {
         "DeviceExtension" => Some((
-            quote!(dyn ::notwig_ext_api::DeviceInterface),
+            quote!(dyn ::notwig_ext_api::DeviceExtension),
             quote!(extension.register_device_at::<Self>(point_id);),
         )),
         "CommandExtension" => Some((
-            quote!(dyn ::notwig_ext_api::CommandInterface),
+            quote!(dyn ::notwig_ext_api::CommandExtension),
             quote!(extension.register_command_with_descriptor::<Self>(
                 <Self as ::notwig_ext_api::CommandExtension>::descriptor(),
             );),
         )),
         "AudioSubEditorExtension" => Some((
-            quote!(dyn ::notwig_ext_api::AudioSubEditorInterface),
+            quote!(dyn ::notwig_ext_api::AudioSubEditorExtension),
             quote!(extension.register_audio_sub_editor_with_descriptor::<Self>(
                 <Self as ::notwig_ext_api::AudioSubEditorExtension>::descriptor(),
             );),
         )),
         "BottomPanelExtension" => Some((
-            quote!(dyn ::notwig_ext_api::BottomPanelInterface),
+            quote!(dyn ::notwig_ext_api::BottomPanelExtension),
             quote!(extension.register_bottom_panel_with_descriptor::<Self>(
                 <Self as ::notwig_ext_api::BottomPanelExtension>::descriptor(),
             );),

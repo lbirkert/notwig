@@ -50,10 +50,18 @@ current built-in points are:
 
 `ExtensionPoint<T>` is only a typed key. It stores a stable id and a
 `Cardinality` (`Many` or `Single`) and contains no runtime, handle, or heap
-state. `CoreExtensionRegistry` stores host-side implementations by point id and
-returns `Arc<T>` today. `get_extensions` returns all active values;
-`get_extension` returns exactly one and panics on zero or multiple;
-`try_get_extension` is the recoverable form.
+state. The contribution points use the author-facing trait directly as `T`
+(`dyn DeviceExtension`, `dyn CommandExtension`, `dyn AudioSubEditorExtension`,
+`dyn BottomPanelExtension`). Those traits keep their associated constructors
+and metadata behind `where Self: Sized`, so the trait object carries the
+instance methods while registration uses the concrete implementation type.
+There are no separate marker interfaces. `CoreExtensionRegistry` stores
+host-side implementations by point id and returns `Arc<T>` today.
+`get_extensions` returns all active values; `get_extension` returns exactly one
+and panics on zero or multiple; `try_get_extension` is the recoverable form.
+Typed RPC interfaces are typed the same way (`ExtensionPoint<dyn Echo>`); their
+handle type is the `ExtensionHandle::Handle` associated with the interface, not
+a second point parameter.
 
 ## 2. Crate boundaries
 

@@ -11,11 +11,8 @@ use notwig_core::{
 };
 use serde::{Deserialize, Serialize};
 
-/// Marker interface for command extension points.
-pub trait CommandInterface {}
-
 /// Built-in extension point for command implementations.
-pub const EP_COMMANDS: ExtensionPoint<dyn CommandInterface> =
+pub const EP_COMMANDS: ExtensionPoint<dyn CommandExtension> =
     ExtensionPoint::new("notwig.commands");
 
 /// Legacy manifest point id used for command contributions.
@@ -331,12 +328,16 @@ impl CommandEffect {
 }
 
 /// Author-facing command implementation.
-pub trait CommandExtension: Send + Sized + 'static {
+pub trait CommandExtension: Send + 'static {
     /// Creates a command instance.
-    fn new() -> Self;
+    fn new() -> Self
+    where
+        Self: Sized;
 
     /// Returns the command metadata used in the palette and shortcut editor.
-    fn descriptor() -> CommandDescriptor;
+    fn descriptor() -> CommandDescriptor
+    where
+        Self: Sized;
 
     /// Executes the command against a bounded context.
     ///

@@ -14,13 +14,10 @@ use crate::context::ThemeSnapshot;
 use crate::extension_point::ExtensionPoint;
 use crate::panel_frame::{PanelFrame, PanelInput};
 
-/// Marker interface for audio sub-editor extension points.
-pub trait AudioSubEditorInterface {}
-
 /// Extension point used for audio-editor sub-editor contributions.
 pub const AUDIO_SUB_EDITOR_POINT: &str = "notwig.audio_editor.sub_editor";
 /// Built-in typed extension point for audio sub-editor implementations.
-pub const EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR: ExtensionPoint<dyn AudioSubEditorInterface> =
+pub const EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR: ExtensionPoint<dyn AudioSubEditorExtension> =
     ExtensionPoint::new(AUDIO_SUB_EDITOR_POINT);
 /// Contract id and major version for audio-editor sub-editor contributions.
 pub const AUDIO_SUB_EDITOR_CONTRACT: &str = "notwig.audio_editor.sub_editor@1";
@@ -357,13 +354,17 @@ impl AudioSubEditorFrame {
 /// return host-owned edits. Return [`CommandEffect::None`] on frames that do
 /// not commit an edit; the host applies an `Apply` effect as one undo batch.
 /// Clipboard changes travel in [`AudioSubEditorResponse::clipboard`].
-pub trait AudioSubEditorExtension: Send + Sized + 'static {
+pub trait AudioSubEditorExtension: Send + 'static {
     /// Creates a sub-editor instance. One instance is retained per clip and
     /// contribution id while the extension host is loaded.
-    fn new() -> Self;
+    fn new() -> Self
+    where
+        Self: Sized;
 
     /// Returns the sub-editor metadata used by the editor selector.
-    fn descriptor() -> AudioSubEditorDescriptor;
+    fn descriptor() -> AudioSubEditorDescriptor
+    where
+        Self: Sized;
 
     /// Draws the sub-editor panel and returns requested host edits and
     /// clipboard updates.
