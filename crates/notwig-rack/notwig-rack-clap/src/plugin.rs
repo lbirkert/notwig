@@ -585,3 +585,28 @@ impl notwig_rack_ara::AraPlugin for ClapPlugin {
         unsafe { notwig_rack_ara::AraPluginExtension::from_raw(instance) }
     }
 }
+
+#[cfg(test)]
+mod parameter_mapping_tests {
+    use super::*;
+
+    #[test]
+    fn stepped_parameters_use_step_count() {
+        let mut info = empty_param_info();
+        info.min_value = 0.0;
+        info.max_value = 2.0;
+        info.flags = CLAP_PARAM_IS_STEPPED | CLAP_PARAM_IS_ENUM;
+        let rack = clap_param_info_to_rack(&info);
+        assert_eq!(rack.step_count, 2);
+    }
+
+    #[test]
+    fn boolean_parameters_are_single_step() {
+        let mut info = empty_param_info();
+        info.min_value = 0.0;
+        info.max_value = 1.0;
+        info.flags = CLAP_PARAM_IS_STEPPED;
+        let rack = clap_param_info_to_rack(&info);
+        assert_eq!(rack.step_count, 1);
+    }
+}

@@ -237,3 +237,51 @@ pub(crate) unsafe fn fetch_parameter_ids(
     ids.truncate(io_size as usize / std::mem::size_of::<AudioUnitParameterID>());
     ids
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use objc2_audio_toolbox::{AudioUnitParameterOptions, AudioUnitParameterUnit};
+
+    fn info(unit: AudioUnitParameterUnit, min: f32, max: f32) -> AudioUnitParameterInfo {
+        AudioUnitParameterInfo {
+            name: [0; 52],
+            unitName: ptr::null(),
+            clumpID: 0,
+            cfNameString: ptr::null(),
+            unit,
+            minValue: min,
+            maxValue: max,
+            defaultValue: min,
+            flags: AudioUnitParameterOptions::empty(),
+        }
+    }
+
+    #[test]
+    fn boolean_units_become_single_step_parameters() {
+        let rack = au_parameter_to_rack(1, &info(AudioUnitParameterUnit::Boolean, 0.0, 1.0));
+        assert_eq!(rack.step_count, 1);
+        assert!(
+            !rack
+                .flags
+                .contains(notwig_rack_core::info::ParameterFlags::ENUMERATED)
+        );
+    }
+
+    #[test]
+    fn indexed_units_become_enumerations() {
+        let rack = au_parameter_to_rack(2, &info(AudioUnitParameterUnit::Indexed, 0.0, 2.0));
+        assert_eq!(rack.step_count, 2);
+        assert!(
+            rack.flags
+                .contains(notwig_rack_core::info::ParameterFlags::ENUMERATED)
+        );
+    }
+
+    #[test]
+    fn frequency_units_get_logarithmic_normalization() {
+        let rack = au_parameter_to_rack(3, &info(AudioUnitParameterUnit::Hertz, 20.0, 20_000.0));
+        assert!(rack.logarithmic);
+        assert_eq!(rack.unit, "Hz");
+    }
+}
