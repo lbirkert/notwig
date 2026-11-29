@@ -11,7 +11,10 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject};
 use objc2_app_kit::{NSEvent, NSEventMask, NSEventType};
 
-use crate::appkit::key_window;
+use crate::appkit::{
+    activate_app, enable_window_controls, key_window, set_activation_policy_accessory,
+    set_activation_policy_regular,
+};
 
 static PLUGIN_WINDOWS: Mutex<BTreeSet<usize>> = Mutex::new(BTreeSet::new());
 pub(crate) static PLAYBACK_TOGGLE_PENDING: AtomicBool = AtomicBool::new(false);
@@ -27,11 +30,20 @@ thread_local! {
 const SPACE_KEY_CODE: u16 = 49;
 
 pub(crate) fn register_plugin_window(window: *mut AnyObject) {
-    let mut windows = PLUGIN_WINDOWS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    windows.insert(window as usize);
-    drop(windows);
+    let first = {
+        let mut windows = PLUGIN_WINDOWS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let first = windows.is_empty();
+        windows.insert(window as usize);
+        first
+    };
+    if first {
+        // A regular activation policy lets the accessory engine process own key
+        // windows and traffic-light controls while plugin editors are open.
+        set_activation_policy_regular();
+        activate_app();
+    }
     install_space_monitor();
 }
 
@@ -45,6 +57,7 @@ pub(crate) fn unregister_plugin_window(window: *mut AnyObject) {
     };
     if empty {
         remove_space_monitor();
+        set_activation_policy_accessory();
     }
 }
 
@@ -59,6 +72,7 @@ fn install_space_monitor() {
         let block = RcBlock::new(|event: std::ptr::NonNull<NSEvent>| -> *mut NSEvent {
             let event_ptr = event.as_ptr();
             unsafe {
+                activate_plugin_window_on_mouse(event_ptr);
                 if record_space_toggle(event_ptr) {
                     SPACE_KEY_DOWN_SWALLOWED.with(|swallowed| swallowed.set(true));
                     return ptr::null_mut();
@@ -71,7 +85,7 @@ fn install_space_monitor() {
         });
         let monitor = unsafe {
             NSEvent::addLocalMonitorForEventsMatchingMask_handler(
-                NSEventMask::KeyDown | NSEventMask::KeyUp,
+                NSEventMask::KeyDown | NSEventMask::KeyUp | NSEventMask::LeftMouseDown,
                 &block,
             )
         };
@@ -92,6 +106,27 @@ fn remove_space_monitor() {
             }
         }
     });
+}
+
+/// Activate the host app and make a clicked plugin window key before `AppKit`
+/// dispatches the click. Accessory processes otherwise leave traffic-light
+/// controls inactive until the app is explicitly activated.
+unsafe fn activate_plugin_window_on_mouse(event: *mut NSEvent) {
+    let Some(event) = (unsafe { event.as_ref() }) else {
+        return;
+    };
+    if event.r#type() != NSEventType::LeftMouseDown {
+        return;
+    }
+    let window: *mut AnyObject = unsafe { msg_send![event, window] };
+    if !is_plugin_window(window) {
+        return;
+    }
+    activate_app();
+    unsafe {
+        let _: () = msg_send![window, makeKeyWindow];
+        enable_window_controls(window);
+    }
 }
 
 /// Records a transport toggle for a Space key-down aimed at a plugin window.

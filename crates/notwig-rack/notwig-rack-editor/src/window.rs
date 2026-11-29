@@ -14,7 +14,7 @@ mod imp {
     use objc2::runtime::AnyObject;
 
     use crate::appkit::{
-        activate_app, capture_window_png, create_window, lock_window_size,
+        activate_app, capture_window_png, create_window, enable_window_controls, lock_window_size,
         normalize_editor_subviews, release_window,
     };
     use crate::space_monitor::{
@@ -105,9 +105,12 @@ mod imp {
                 normalize_editor_subviews(content, window_size);
                 let _: () = msg_send![window, center];
                 let _: () = msg_send![window, makeKeyAndOrderFront: ptr::null_mut::<AnyObject>()];
-                let _: () = msg_send![window, makeKeyWindow];
             }
             activate_app();
+            unsafe {
+                let _: () = msg_send![window, makeKeyWindow];
+                enable_window_controls(window);
+            }
             register_plugin_window(window);
             Ok(Self {
                 plugin,
@@ -133,9 +136,12 @@ mod imp {
                         self.window,
                         makeKeyAndOrderFront: ptr::null_mut::<AnyObject>()
                     ];
-                    let _: () = msg_send![self.window, makeKeyWindow];
                 }
                 activate_app();
+                unsafe {
+                    let _: () = msg_send![self.window, makeKeyWindow];
+                    enable_window_controls(self.window);
+                }
             }
         }
 

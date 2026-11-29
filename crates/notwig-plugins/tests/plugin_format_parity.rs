@@ -64,6 +64,8 @@ mod macos {
     use std::collections::{BTreeMap, BTreeSet};
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc;
     use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
     use notwig_core::dsp::{ParamSpec, ProcessContext, ProcessStatus, RenderConfig, TransportInfo};
@@ -173,7 +175,7 @@ mod macos {
             })?;
         }
         let mut host = PluginHost::new();
-        let descriptors = host.scan(&[]);
+        let descriptors = descriptors_for_run(&mut host, options)?;
         let scanned_descriptors = descriptors.len();
         let groups = build_groups(descriptors, options);
         if groups.is_empty() {
@@ -195,47 +197,136 @@ mod macos {
             groups: Vec::new(),
         };
         let mut summary = Summary::default();
-        for (index, group) in groups.iter().enumerate() {
-            if let Some(max) = options.max_groups
-                && index >= max
-            {
-                break;
-            }
-            eprintln!(
-                "[{}/{}] {} — {}",
-                index + 1,
-                groups.len(),
-                group.label(),
-                group
-                    .descriptors
-                    .iter()
-                    .map(|descriptor| descriptor.format.prefix())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            );
-            let group_report = run_group_isolated(group, options, index);
-            let status = group_report
-                .get("status")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or("fail");
-            match status {
-                "pass" => summary.passed += 1,
-                "fail" => summary.failed += 1,
-                "error" => summary.errors += 1,
-                _ => summary.skipped += 1,
-            }
-            summary.groups += 1;
-            eprintln!(
-                "    {} ({} error(s), {} warning(s))",
-                status,
-                array_len(&group_report, "errors"),
-                array_len(&group_report, "warnings")
-            );
-            report.groups.push(group_report);
-            write_report(&report, &options.report)?;
-        }
+        run_groups(&groups, options, &mut report, &mut summary)?;
         write_report(&report, &options.report)?;
         Ok(summary)
+    }
+
+    fn descriptors_for_run(
+        host: &mut PluginHost,
+        options: &Options,
+    ) -> Result<Vec<PluginDescriptor>, String> {
+        let Some(path) = &options.scan_cache else {
+            return Ok(host.scan(&[]));
+        };
+        if !options.refresh_scan_cache && path.exists() {
+            host.load_cache(path)
+                .map_err(|error| format!("load plugin scan cache {}: {error}", path.display()))?;
+            let descriptors = host.cache().descriptors();
+            if !descriptors.is_empty() {
+                eprintln!(
+                    "using cached plugin scan: {} ({} descriptors)",
+                    path.display(),
+                    descriptors.len()
+                );
+                return Ok(descriptors);
+            }
+            eprintln!("plugin scan cache {} is empty; rescanning", path.display());
+        }
+        let descriptors = host.scan(&[]);
+        host.save_cache(path)
+            .map_err(|error| format!("save plugin scan cache {}: {error}", path.display()))?;
+        eprintln!(
+            "wrote plugin scan cache: {} ({} descriptors)",
+            path.display(),
+            descriptors.len()
+        );
+        Ok(descriptors)
+    }
+
+    fn run_groups(
+        groups: &[Group],
+        options: &Options,
+        report: &mut Report,
+        summary: &mut Summary,
+    ) -> Result<(), String> {
+        let limit = options.max_groups.unwrap_or(groups.len()).min(groups.len());
+        if options.jobs <= 1 || limit <= 1 {
+            for index in 0..limit {
+                let group = &groups[index];
+                print_group(index, groups.len(), group);
+                let group_report = run_group_isolated(group, options, index);
+                record_group(&group_report, summary);
+                report.groups.push(group_report);
+                write_report(report, &options.report)?;
+            }
+            return Ok(());
+        }
+
+        let jobs = options.jobs.min(limit);
+        let next = AtomicUsize::new(0);
+        let (sender, receiver) = mpsc::channel();
+        let mut write_error = None;
+        std::thread::scope(|scope| {
+            for _ in 0..jobs {
+                let sender = sender.clone();
+                let next = &next;
+                scope.spawn(move || {
+                    loop {
+                        let index = next.fetch_add(1, Ordering::Relaxed);
+                        if index >= limit {
+                            break;
+                        }
+                        let group = &groups[index];
+                        print_group(index, groups.len(), group);
+                        let group_report = run_group_isolated(group, options, index);
+                        if sender.send((index, group_report)).is_err() {
+                            break;
+                        }
+                    }
+                });
+            }
+            drop(sender);
+            let mut completed = BTreeMap::new();
+            while let Ok((index, group_report)) = receiver.recv() {
+                record_group(&group_report, summary);
+                completed.insert(index, group_report);
+                report.groups = completed.values().cloned().collect();
+                if let Err(error) = write_report(report, &options.report) {
+                    write_error = Some(error);
+                    break;
+                }
+            }
+        });
+        if let Some(error) = write_error {
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    fn print_group(index: usize, total: usize, group: &Group) {
+        eprintln!(
+            "[{}/{}] {} — {}",
+            index + 1,
+            total,
+            group.label(),
+            group
+                .descriptors
+                .iter()
+                .map(|descriptor| descriptor.format.prefix())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+    }
+
+    fn record_group(group_report: &serde_json::Value, summary: &mut Summary) {
+        let status = group_report
+            .get("status")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("fail");
+        match status {
+            "pass" => summary.passed += 1,
+            "fail" => summary.failed += 1,
+            "error" => summary.errors += 1,
+            _ => summary.skipped += 1,
+        }
+        summary.groups += 1;
+        eprintln!(
+            "    {} ({} error(s), {} warning(s))",
+            status,
+            array_len(group_report, "errors"),
+            array_len(group_report, "warnings")
+        );
     }
 
     // Each group runs in a fresh child process. Plugin editors are native code
@@ -349,6 +440,9 @@ mod macos {
         filter: Option<String>,
         max_groups: Option<usize>,
         group_timeout_seconds: u64,
+        jobs: usize,
+        scan_cache: Option<PathBuf>,
+        refresh_scan_cache: bool,
         report: PathBuf,
         artifacts: PathBuf,
         worker_group: Option<PathBuf>,
@@ -392,6 +486,9 @@ mod macos {
                 filter: None,
                 max_groups: None,
                 group_timeout_seconds: 180,
+                jobs: 1,
+                scan_cache: None,
+                refresh_scan_cache: false,
                 report,
                 artifacts,
                 worker_group: None,
@@ -428,6 +525,9 @@ Options:
   --keep-all-artifacts      Save screenshots/WAVs for passing groups too
   --max-groups=N            Stop after N candidate groups
   --group-timeout-seconds=N Kill and fail a group that runs longer than N (default: 180)
+  --jobs=N                  Run N plugin groups concurrently (default: 1)
+  --scan-cache=PATH         Load descriptors from PATH, or scan and save if missing
+  --refresh-scan-cache      Force a fresh scan even when the cache exists
   --report=PATH             JSON report path
   --artifacts=PATH          Artifact directory
   -h, --help                Show this help
@@ -447,6 +547,7 @@ Options:
                     "--include-instruments" => options.include_instruments = true,
                     "--ignore-latency" => options.ignore_latency = true,
                     "--keep-all-artifacts" => options.keep_all_artifacts = true,
+                    "--refresh-scan-cache" => options.refresh_scan_cache = true,
                     _ => {
                         let (key, value) = arg
                             .split_once('=')
@@ -529,6 +630,16 @@ Options:
                                 options.group_timeout_seconds =
                                     parse_value::<u64>(&take_value(&mut args)?)?;
                             }
+                            "--jobs" => {
+                                options.jobs =
+                                    parse_value::<usize>(&take_value(&mut args)?)?.max(1);
+                            }
+                            "--scan-cache" => {
+                                options.scan_cache = Some(PathBuf::from(take_value(&mut args)?));
+                            }
+                            "--refresh-scan-cache" => {
+                                options.refresh_scan_cache = true;
+                            }
                             "--worker-group" => {
                                 options.worker_group = Some(PathBuf::from(take_value(&mut args)?));
                             }
@@ -563,6 +674,9 @@ Options:
                 gui_max_fraction: self.gui_max_fraction,
                 gui_exact_match_fraction: self.gui_exact_match_fraction,
                 gui_shift_search: self.gui_shift_search,
+                jobs: self.jobs,
+                scan_cache: self.scan_cache.clone(),
+                refresh_scan_cache: self.refresh_scan_cache,
                 include_instruments: self.include_instruments,
                 ignore_latency: self.ignore_latency,
                 formats: self
@@ -746,6 +860,7 @@ Options:
         descriptor: PluginDescriptor,
         instance: Box<dyn PluginInstance>,
         capabilities: PluginCapabilities,
+        audio_capable: bool,
         params: Vec<ParamSpec>,
         latency: u32,
         default_rms: f64,
@@ -792,7 +907,7 @@ Options:
                     .into(),
             );
         } else {
-            for format in &loaded {
+            for format in loaded.iter().filter(|format| format.audio_capable) {
                 let names = randomizable_param_names(&format.params);
                 let missing: Vec<_> = shared_params
                     .iter()
@@ -833,7 +948,11 @@ Options:
             audio_report.skipped = Some("disabled by --no-audio".into());
         }
 
-        let latencies: BTreeSet<u32> = loaded.iter().map(|format| format.latency).collect();
+        let latencies: BTreeSet<u32> = loaded
+            .iter()
+            .filter(|format| format.audio_capable)
+            .map(|format| format.latency)
+            .collect();
         if !options.ignore_latency && latencies.len() > 1 {
             errors.push(format!(
                 "reported latency differs across formats: {:?}",
@@ -932,7 +1051,25 @@ Options:
             Err(error) => return LoadOutcome::Failed(format!("load failed: {error}")),
         };
         let capabilities = instance.capabilities();
-        if capabilities.audio_inputs < 2 || capabilities.audio_outputs < 2 {
+        let audio_capable = capabilities.audio_inputs >= 2 && capabilities.audio_outputs >= 2;
+        if !audio_capable {
+            if descriptor.is_instrument {
+                // Instruments are often zero-input. Keep them for GUI-only
+                // comparison when the caller opted into instruments.
+                let params = instance.describe_parameters();
+                return LoadOutcome::Loaded(LoadedFormat {
+                    descriptor: descriptor.clone(),
+                    instance,
+                    capabilities,
+                    audio_capable: false,
+                    params,
+                    latency: 0,
+                    default_rms: 0.0,
+                    parameter_mismatches: Vec::new(),
+                    rounds: Vec::new(),
+                    errors: Vec::new(),
+                });
+            }
             return LoadOutcome::Skipped(format!(
                 "not a stereo effect (inputs {}, outputs {})",
                 capabilities.audio_inputs, capabilities.audio_outputs
@@ -960,6 +1097,7 @@ Options:
             descriptor: descriptor.clone(),
             instance,
             capabilities,
+            audio_capable,
             params,
             latency,
             default_rms: 0.0,
@@ -986,7 +1124,7 @@ Options:
     }
 
     fn shared_visible_params(formats: &[LoadedFormat]) -> BTreeSet<String> {
-        let mut iter = formats.iter();
+        let mut iter = formats.iter().filter(|format| format.audio_capable);
         let Some(first) = iter.next() else {
             return BTreeSet::new();
         };
@@ -1018,7 +1156,13 @@ Options:
         report: &mut AudioReport,
         errors: &mut Vec<String>,
     ) {
-        if loaded.len() < 2 {
+        let audio_indices: Vec<usize> = loaded
+            .iter()
+            .enumerate()
+            .filter(|(_, format)| format.audio_capable)
+            .map(|(index, _)| index)
+            .collect();
+        if audio_indices.len() < 2 {
             report.skipped = Some("fewer than two usable audio formats".into());
             return;
         }
@@ -1031,7 +1175,8 @@ Options:
                     .wrapping_mul(0x9e37_79b9_7f4a_7c15));
             values.push(random_param_values(seed, shared_params));
         }
-        for format in loaded.iter_mut() {
+        for index in &audio_indices {
+            let format = &mut loaded[*index];
             let mut default_errors = Vec::new();
             let output = render_clip(format, config, input, &mut default_errors);
             format.default_rms = signal_rms(&output);
@@ -1044,7 +1189,8 @@ Options:
             }
         }
         for (round_index, round_values) in values.iter().enumerate() {
-            for format in loaded.iter_mut() {
+            for index in &audio_indices {
+                let format = &mut loaded[*index];
                 let mut round_errors = Vec::new();
                 let output = render_round(format, config, input, round_values, &mut round_errors);
                 check_parameter_readback(format, round_values, round_index);
@@ -1059,11 +1205,12 @@ Options:
             }
         }
 
-        let reference_index = 0;
+        let reference_index = audio_indices[0];
         let reference = &loaded[reference_index];
         for round in 0..options.rounds {
             let reference_output = reference.rounds.get(round).map_or(&[][..], Vec::as_slice);
-            for format in &loaded[reference_index + 1..] {
+            for index in &audio_indices[1..] {
+                let format = &loaded[*index];
                 let output = format.rounds.get(round).map_or(&[][..], Vec::as_slice);
                 let comparison = compare_audio(
                     reference,
@@ -1090,11 +1237,11 @@ Options:
         }
         let audible_defaults: Vec<_> = loaded
             .iter()
-            .filter(|format| format.default_rms > 1.0e-6)
+            .filter(|format| format.audio_capable && format.default_rms > 1.0e-6)
             .map(|format| format.descriptor.format)
             .collect();
         if audible_defaults.len() >= 2 {
-            for format in loaded.iter() {
+            for format in loaded.iter().filter(|format| format.audio_capable) {
                 if format.default_rms <= 1.0e-6 {
                     errors.push(format!(
                         "{} produced silence with default parameters while {} did not",
@@ -1108,7 +1255,8 @@ Options:
                 }
             }
         }
-        for format in loaded.iter() {
+        for index in &audio_indices {
+            let format = &loaded[*index];
             let mut rms = Vec::with_capacity(format.rounds.len());
             for output in &format.rounds {
                 rms.push(signal_rms(output));
@@ -1982,6 +2130,9 @@ Options:
         gui_max_fraction: f64,
         gui_exact_match_fraction: f64,
         gui_shift_search: u32,
+        jobs: usize,
+        scan_cache: Option<PathBuf>,
+        refresh_scan_cache: bool,
         include_instruments: bool,
         ignore_latency: bool,
         formats: Option<Vec<PluginFormat>>,

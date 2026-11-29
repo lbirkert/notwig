@@ -38,6 +38,15 @@ pub fn pump_window_host() {
 }
 
 pub(super) fn activate_app() {
+    if let Some(running_class) = AnyClass::get(c"NSRunningApplication") {
+        unsafe {
+            let current: *mut AnyObject = msg_send![running_class, currentApplication];
+            if !current.is_null() {
+                // NSApplicationActivateAllWindows | NSApplicationActivateIgnoringOtherApps
+                let _: bool = msg_send![current, activateWithOptions: 3usize];
+            }
+        }
+    }
     let Some(app_class) = AnyClass::get(c"NSApplication") else {
         return;
     };
@@ -45,6 +54,44 @@ pub(super) fn activate_app() {
         let app: *mut AnyObject = msg_send![app_class, sharedApplication];
         if !app.is_null() {
             let _: () = msg_send![app, activateIgnoringOtherApps: true];
+        }
+    }
+}
+
+pub(super) fn set_activation_policy_regular() {
+    let Some(app_class) = AnyClass::get(c"NSApplication") else {
+        return;
+    };
+    unsafe {
+        let app: *mut AnyObject = msg_send![app_class, sharedApplication];
+        if !app.is_null() {
+            let _: bool = msg_send![app, setActivationPolicy: 0isize];
+        }
+    }
+}
+
+pub(super) fn set_activation_policy_accessory() {
+    let Some(app_class) = AnyClass::get(c"NSApplication") else {
+        return;
+    };
+    unsafe {
+        let app: *mut AnyObject = msg_send![app_class, sharedApplication];
+        if !app.is_null() {
+            let _: bool = msg_send![app, setActivationPolicy: 1isize];
+        }
+    }
+}
+
+pub(super) unsafe fn enable_window_controls(window: *mut AnyObject) {
+    if window.is_null() {
+        return;
+    }
+    for button in [0isize, 1, 2] {
+        let control: *mut AnyObject = unsafe { msg_send![window, standardWindowButton: button] };
+        if !control.is_null() {
+            unsafe {
+                let _: () = msg_send![control, setEnabled: true];
+            }
         }
     }
 }
@@ -132,13 +179,8 @@ pub(super) unsafe fn create_window(title: &str, width: f64, height: f64) -> Resu
     }
     // Standard traffic-light buttons can render as disabled when an accessory
     // process creates a window before it is active. Explicitly enable them.
-    for button in [0isize, 1, 2] {
-        let control: *mut AnyObject = unsafe { msg_send![window, standardWindowButton: button] };
-        if !control.is_null() {
-            unsafe {
-                let _: () = msg_send![control, setEnabled: true];
-            }
-        }
+    unsafe {
+        enable_window_controls(window);
     }
     Ok(window)
 }

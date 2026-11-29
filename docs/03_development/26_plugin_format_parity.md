@@ -66,7 +66,9 @@ harness reports capture failure rather than pretending the images matched.
 
 ## 3. Parameter randomization
 
-Each format's `describe_parameters()` output is mapped by normalized parameter
+`--include-instruments` (or the script's `--instruments`) keeps zero-input
+instrument formats for GUI-only comparison; they are excluded from the audio
+matrix. Each format's `describe_parameters()` output is mapped by normalized parameter
 name. Names inside parentheses are ignored, so `Gain (dB)` and `Gain` match.
 Only visible, automatable names present in every format are randomized; bypass,
 mute, power, enable, and active controls are left at their defaults so the audio
@@ -123,7 +125,21 @@ produce a parity comparison; `fail` means the comparisons themselves failed. A
 skip is not a failure: it means fewer than two usable formats or editors
 remained after filtering.
 
-## 6. Current limits
+## 6. Faster reruns
+
+Plugin discovery is cacheable with `--scan-cache=PATH`. If the cache exists the
+harness skips filesystem/registry scanning; if it does not, the harness scans
+once and writes the cache for the next run. `--refresh-scan-cache` forces a new
+scan. The script uses `~/Library/Caches/notwig/plugin-cache.json` when present,
+otherwise `target/plugin-parity/plugin-cache.json`.
+
+Groups are independent child processes, so `--jobs=N` runs several concurrently.
+The script defaults to four jobs. `--quick` reduces each group to one audio
+round, 0.5 seconds of audio, and a 250 ms GUI settle, and lowers the group
+timeout. Use `--jobs=1` when debugging a single plugin or when plugin windows
+interfere with each other.
+
+## 7. Current limits
 
 - Each plugin group runs in a child process, but the initial metadata scan still
   runs in the parent. A scanner crash ends the run; the JSON report up to the

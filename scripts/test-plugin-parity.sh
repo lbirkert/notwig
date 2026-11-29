@@ -12,6 +12,9 @@
 #   scripts/test-plugin-parity.sh --formats=clap,vst3 --rounds=1
 #   scripts/test-plugin-parity.sh --no-gui --audio-tolerance=0.005
 #   scripts/test-plugin-parity.sh --au3
+#   scripts/test-plugin-parity.sh --cache --jobs=4
+#   scripts/test-plugin-parity.sh --no-cache --rescan
+#   scripts/test-plugin-parity.sh --quick
 #   NOTWIG_PLUGIN_PARITY_FEATURES=clap,vst3,lv2 scripts/test-plugin-parity.sh
 #
 # Requirements:
@@ -26,7 +29,15 @@
 #   --audio-tolerance=F --audio-max-tolerance=F --gui-mean-tolerance=F
 #   --gui-exact-match-fraction=F --gui-shift-search=N --no-gui --no-audio
 #   --include-instruments --ignore-latency --keep-all-artifacts --max-groups=N
-#   --group-timeout-seconds=N
+#   --group-timeout-seconds=N --jobs=N --scan-cache=PATH --refresh-scan-cache
+#
+# Script shortcuts:
+#   --cache[=PATH]   Use the app plugin cache (or PATH); default is auto
+#   --no-cache       Do a fresh scan and do not use/save a cache
+#   --rescan         Ignore and rewrite the scan cache
+#   --jobs=N         Concurrent plugin groups (default: 4)
+#   --instruments    Include instruments for GUI-only comparison
+#   --quick          1 round, 0.5s audio, 250ms GUI settle
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -38,14 +49,24 @@ mkdir -p "$run_dir"
 
 want_lv2="${NOTWIG_PLUGIN_PARITY_LV2:-auto}"
 want_au3="${NOTWIG_PLUGIN_PARITY_AU3:-0}"
+cache_mode="${NOTWIG_PLUGIN_PARITY_CACHE:-auto}"
+jobs="${NOTWIG_PLUGIN_PARITY_JOBS:-4}"
+refresh_cache=0
+quick=0
 forward=()
 for arg in "$@"; do
   case "$arg" in
     --no-lv2) want_lv2=0 ;;
     --lv2) want_lv2=1 ;;
     --au3) want_au3=1 ;;
+    --no-cache) cache_mode=0 ;;
+    --cache) cache_mode=auto ;;
+    --cache=*) cache_mode="${arg#--cache=}" ;;
+    --rescan|--refresh-cache) refresh_cache=1 ;;
+    --instruments) forward+=(--include-instruments) ;;
+    --quick) quick=1 ;;
     -h|--help)
-      sed -n '2,26p' "$0"
+      sed -n '2,40p' "$0"
       exit 0
       ;;
     *)
@@ -85,17 +106,47 @@ export NOTWIG_PLUGIN_PARITY_REPORT="$report"
 export NOTWIG_PLUGIN_PARITY_ARTIFACTS="$artifacts"
 export NOTWIG_PLUGIN_PARITY_DIR="$run_dir"
 
+default_cache="$HOME/Library/Caches/notwig/plugin-cache.json"
+parity_cache="$ROOT/target/plugin-parity/plugin-cache.json"
+cache_path=""
+if [[ "$cache_mode" != "0" ]]; then
+  if [[ "$cache_mode" == "auto" ]]; then
+    if [[ -f "$default_cache" ]]; then
+      cache_path="$default_cache"
+    else
+      cache_path="$parity_cache"
+    fi
+  else
+    cache_path="$cache_mode"
+  fi
+fi
+
+harness_args=(--jobs "$jobs")
+if [[ -n "$cache_path" ]]; then
+  harness_args+=(--scan-cache "$cache_path")
+fi
+if [[ "$refresh_cache" == "1" ]]; then
+  harness_args+=(--refresh-scan-cache)
+fi
+if [[ "$quick" == "1" ]]; then
+  harness_args+=(
+    --rounds 1
+    --seconds 0.5
+    --gui-settle-ms 250
+    --group-timeout-seconds 60
+  )
+fi
+
 echo "==> scanning installed plugins (features: $feature_list)"
+if [[ -n "$cache_path" ]]; then
+  echo "==> scan cache: $cache_path$([[ "$refresh_cache" == "1" ]] && echo ' (refresh)')"
+else
+  echo "==> scan cache: disabled"
+fi
+echo "==> jobs: $jobs"
 echo "==> report: $report"
 echo "==> artifacts: $artifacts"
-if (( ${#forward[@]} )); then
-  cargo test -p notwig-plugins \
-    --test plugin_format_parity \
-    --features "$feature_list" \
-    -- "${forward[@]}"
-else
-  cargo test -p notwig-plugins \
-    --test plugin_format_parity \
-    --features "$feature_list" \
-    --
-fi
+cargo test -p notwig-plugins \
+  --test plugin_format_parity \
+  --features "$feature_list" \
+  -- "${harness_args[@]}" "${forward[@]}"

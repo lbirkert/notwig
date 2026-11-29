@@ -285,15 +285,13 @@ unsafe fn view_frame(view: &objc2_app_kit::NSView) -> (f64, f64, f64, f64) {
     // Auto Layout-aware AU views expose their real preferred size through
     // `fittingSize`; the raw frame can include stale/offscreen content.
     let fitting: objc2_foundation::NSSize = unsafe { msg_send![view, fittingSize] };
-    if fitting.width.is_finite()
+    let fitting = (fitting.width.is_finite()
         && fitting.height.is_finite()
         && fitting.width >= 16.0
         && fitting.height >= 16.0
         && fitting.width <= 4096.0
-        && fitting.height <= 4096.0
-    {
-        return (r.origin.x, r.origin.y, fitting.width, fitting.height);
-    }
+        && fitting.height <= 4096.0)
+        .then_some((fitting.width, fitting.height));
 
     // AUGenericView and friends report a `frame` that's smaller
     // than the union of their descendant subviews — macOS doesn't
@@ -308,6 +306,15 @@ unsafe fn view_frame(view: &objc2_app_kit::NSView) -> (f64, f64, f64, f64) {
     // top-level frame, trust the frame instead of letting the window explode.
     let frame_w = r.size.width.max(0.0);
     let frame_h = r.size.height.max(0.0);
+    let frame_suspicious = frame_w < 64.0 || frame_h < 64.0 || frame_w > 4096.0 || frame_h > 4096.0;
+    let extent_suspicious = (frame_w >= 64.0 && extent_w > frame_w * 4.0)
+        || (frame_h >= 64.0 && extent_h > frame_h * 4.0);
+    let fitting_larger = fitting.is_some_and(|(fw, fh)| fw > frame_w * 1.1 || fh > frame_h * 1.1);
+    if let Some((fitting_w, fitting_h)) = fitting
+        && (frame_suspicious || extent_suspicious || fitting_larger)
+    {
+        return (r.origin.x, r.origin.y, fitting_w, fitting_h);
+    }
     let w = if frame_w >= 64.0 && extent_w > frame_w * 4.0 {
         frame_w
     } else {
