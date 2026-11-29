@@ -30,7 +30,9 @@ mod types;
 
 pub use cache::{PluginCache, ScanRecord};
 pub use host::{HostAdapter, PluginHost, PluginProbe, UnavailableAdapter};
-pub use native_editor::{NativePluginWindow, prepare_window_host, pump_window_host};
+pub use native_editor::{
+    NativePluginWindow, WindowBackend, WindowBackendPreference, WindowHost, WindowHostOptions,
+};
 pub use types::{
     PLUGIN_METADATA_PREFIX, PluginCapabilities, PluginDescriptor, PluginError, PluginFormat,
     PluginInstance, PluginMetadata, PluginState,

@@ -52,6 +52,7 @@ mod imp {
         /// Returns an error when the native window cannot be created, the
         /// plugin has no editor, or the editor rejects the parent view.
         pub fn open(
+            _host: &crate::host::WindowHost,
             mut plugin: Box<dyn Plugin<f32>>,
             title: &str,
             sample_rate: f64,
@@ -373,6 +374,7 @@ mod imp {
         /// # Errors
         /// Always returns [`Error::Other`] on unsupported targets.
         pub fn open(
+            _host: &crate::host::WindowHost,
             _plugin: Box<dyn Plugin<f32>>,
             _title: &str,
             _sample_rate: f64,
@@ -439,10 +441,6 @@ mod imp {
             ))
         }
     }
-
-    pub fn prepare_window_host() {}
-
-    pub fn pump_window_host() {}
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows"))]

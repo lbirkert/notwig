@@ -4,7 +4,7 @@ use std::sync::{Arc, mpsc};
 
 use notwig_core::dsp::MonitorRegistry;
 use notwig_core::{DeviceId, ParamId};
-use notwig_plugins::NativePluginWindow;
+use notwig_plugins::{NativePluginWindow, WindowHost};
 
 use super::protocol::EngineReply;
 
@@ -38,6 +38,7 @@ pub(super) struct EditorHost {
     monitors: Arc<MonitorRegistry>,
     windows: BTreeMap<DeviceId, NativePluginWindow>,
     replies: mpsc::Sender<EngineReply>,
+    window_host: Option<WindowHost>,
 }
 
 #[cfg_attr(
@@ -46,10 +47,21 @@ pub(super) struct EditorHost {
 )]
 impl EditorHost {
     pub(super) fn new(replies: mpsc::Sender<EngineReply>, monitors: Arc<MonitorRegistry>) -> Self {
+        let window_host = match WindowHost::new() {
+            Ok(host) => {
+                tracing::info!(backend = ?host.backend(), "plugin editor window host ready");
+                Some(host)
+            }
+            Err(error) => {
+                tracing::warn!(%error, "plugin editor window host unavailable");
+                None
+            }
+        };
         Self {
             monitors,
             windows: BTreeMap::new(),
             replies,
+            window_host,
         }
     }
 
@@ -66,9 +78,17 @@ impl EditorHost {
             let _ = self.replies.send(EngineReply::EditorOpened { device_id });
             return;
         }
+        let Some(window_host) = self.window_host.as_ref() else {
+            let _ = self.replies.send(EngineReply::EditorClosed {
+                device_id,
+                state: None,
+                error: Some("plugin editor window host is unavailable".into()),
+            });
+            return;
+        };
         let monitor = self.monitors.monitor(device_id);
         let result = match catch_unwind(AssertUnwindSafe(|| {
-            NativePluginWindow::open(&descriptor, sample_rate, Some(monitor))
+            NativePluginWindow::open(window_host, &descriptor, sample_rate, Some(monitor))
         })) {
             Ok(result) => result,
             Err(payload) => {
@@ -155,6 +175,9 @@ impl EditorHost {
             for (raw_id, value) in window.poll_changes() {
                 changes.push((*device_id, raw_id, value));
             }
+        }
+        if let Some(host) = self.window_host.as_mut() {
+            host.pump();
         }
         if playback_toggle {
             let _ = self.replies.send(EngineReply::EditorTransportToggle);

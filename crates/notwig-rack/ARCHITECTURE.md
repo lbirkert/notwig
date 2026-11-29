@@ -41,8 +41,13 @@ plugin instance. It is deliberately format-agnostic:
 
 The same public methods work on every platform: open, focus, pump, resize,
 parameter get/set polling, state save/load, monitor audio processing, and PNG
-capture. `prepare_window_host` and `pump_window_host` integrate the platform
-event loop with an existing main-thread loop.
+capture. `WindowHost` owns the process-wide platform event loop and selected
+Linux backend. Callers create it on the main thread, pass it to
+`EditorWindow::open`, and call `WindowHost::pump` each UI frame.
+
+Linux selects X11 or Wayland at runtime. Set
+`NOTWIG_PLUGIN_EDITOR_BACKEND=x11|wayland` to override `Auto`, or pass
+`WindowHostOptions { backend: WindowBackendPreference::... }`.
 
 Notwig-specific descriptor, engine, and monitor plumbing lives in Notwig, not in
 this workspace.

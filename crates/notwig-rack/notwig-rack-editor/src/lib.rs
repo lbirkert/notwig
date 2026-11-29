@@ -25,12 +25,12 @@
 //! # Platform support
 //!
 //! Native windows use `AppKit` on macOS and `winit` on Linux/Windows. Linux
-//! currently requires an X11 display because the plugin editor contracts
-//! supported by this crate use X11 window ids. Other targets get a stub whose
-//! [`EditorWindow::open`] returns an error and whose pump functions are no-ops.
+//! selects X11 or Wayland at runtime. Other targets get a stub whose
+//! [`EditorWindow::open`] returns an error.
 
 #![allow(unsafe_code)]
 
+mod host;
 mod window;
 
 #[cfg(target_os = "macos")]
@@ -42,11 +42,5 @@ mod space_monitor;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 mod winit_window;
 
+pub use host::{WindowBackend, WindowBackendPreference, WindowHost, WindowHostOptions};
 pub use window::EditorWindow;
-
-#[cfg(target_os = "macos")]
-pub use appkit::{prepare_window_host, pump_window_host};
-#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
-pub use window::{prepare_window_host, pump_window_host};
-#[cfg(any(target_os = "linux", target_os = "windows"))]
-pub use winit_window::{prepare_window_host, pump_window_host};

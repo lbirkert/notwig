@@ -49,4 +49,6 @@ mod stub;
 )))]
 pub use stub::NativePluginWindow;
 
-pub use notwig_rack_editor::{prepare_window_host, pump_window_host};
+pub use notwig_rack_editor::{
+    WindowBackend, WindowBackendPreference, WindowHost, WindowHostOptions,
+};

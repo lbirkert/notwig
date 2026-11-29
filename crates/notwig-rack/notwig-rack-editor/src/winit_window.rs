@@ -1,10 +1,9 @@
 //! Native editor windows for Linux (X11) and Windows using winit.
 
-use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use notwig_rack_core::buffer::BusRange;
@@ -18,19 +17,14 @@ use winit::event::{ElementState, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{Key, NamedKey};
 use winit::platform::pump_events::EventLoopExtPumpEvents;
-use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use winit::raw_window_handle::{
+    HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle,
+};
 use winit::window::{Window, WindowId};
 
-static CLOSED_WINDOWS: OnceLock<Arc<Mutex<BTreeSet<WindowId>>>> = OnceLock::new();
+use crate::host::{WindowBackend, WindowBackendPreference};
+
 static PLAYBACK_TOGGLE_PENDING: AtomicBool = AtomicBool::new(false);
-
-fn closed_windows() -> &'static Arc<Mutex<BTreeSet<WindowId>>> {
-    CLOSED_WINDOWS.get_or_init(|| Arc::new(Mutex::new(BTreeSet::new())))
-}
-
-thread_local! {
-    static EVENT_LOOP: RefCell<Option<EventLoop<()>>> = const { RefCell::new(None) };
-}
 
 struct PumpHandler {
     closed: Arc<Mutex<BTreeSet<WindowId>>>,
@@ -62,44 +56,135 @@ impl ApplicationHandler<()> for PumpHandler {
     }
 }
 
-/// Initialise the process-wide window event loop. Must be called on the main
-/// thread. Linux uses an explicit X11 backend because plugin editor contracts
-/// currently pass X11 window ids, not Wayland surfaces.
-pub fn prepare_window_host() {
-    #[cfg(target_os = "linux")]
-    if std::env::var_os("DISPLAY").is_none() {
-        return;
-    }
-    EVENT_LOOP.with(|slot| {
-        if slot.borrow().is_some() {
-            return;
-        }
-        let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            #[cfg(target_os = "linux")]
-            {
-                use winit::platform::x11::EventLoopBuilderExtX11;
-                EventLoop::builder().with_x11().build()
-            }
-            #[cfg(target_os = "windows")]
-            {
-                EventLoop::builder().build()
-            }
-        }));
-        if let Ok(Ok(event_loop)) = built {
-            *slot.borrow_mut() = Some(event_loop);
-        }
-    });
+/// Owns the process-wide winit event loop and selected Linux backend.
+pub(crate) struct WinitHost {
+    event_loop: Option<EventLoop<()>>,
+    backend: WindowBackend,
+    closed: Arc<Mutex<BTreeSet<WindowId>>>,
 }
 
-/// Pump pending window-system events without blocking.
-pub fn pump_window_host() {
-    let closed = Arc::clone(closed_windows());
-    let mut handler = PumpHandler { closed };
-    EVENT_LOOP.with(|slot| {
-        if let Some(event_loop) = slot.borrow_mut().as_mut() {
+impl WinitHost {
+    pub(crate) fn new(preference: WindowBackendPreference) -> Result<Self> {
+        let preference =
+            std::env::var("NOTWIG_PLUGIN_EDITOR_BACKEND").map_or(preference, |value| {
+                match value.to_ascii_lowercase().as_str() {
+                    "x11" => WindowBackendPreference::X11,
+                    "wayland" => WindowBackendPreference::Wayland,
+                    _ => preference,
+                }
+            });
+        #[cfg(target_os = "linux")]
+        let backend = match preference {
+            WindowBackendPreference::X11 => WindowBackend::X11,
+            WindowBackendPreference::Wayland => WindowBackend::Wayland,
+            WindowBackendPreference::Auto => {
+                if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+                    WindowBackend::Wayland
+                } else {
+                    WindowBackend::X11
+                }
+            }
+        };
+        #[cfg(target_os = "windows")]
+        let backend = {
+            let _ = preference;
+            WindowBackend::Win32
+        };
+
+        #[cfg(target_os = "linux")]
+        match backend {
+            WindowBackend::X11 if std::env::var_os("DISPLAY").is_none() => {
+                return Err(Error::Other(
+                    "X11 editor backend requested but DISPLAY is not set".into(),
+                ));
+            }
+            WindowBackend::Wayland if std::env::var_os("WAYLAND_DISPLAY").is_none() => {
+                return Err(Error::Other(
+                    "Wayland editor backend requested but WAYLAND_DISPLAY is not set".into(),
+                ));
+            }
+            _ => {}
+        }
+
+        let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut builder = EventLoop::builder();
+            #[cfg(target_os = "linux")]
+            match backend {
+                WindowBackend::X11 => {
+                    use winit::platform::x11::EventLoopBuilderExtX11;
+                    builder.with_x11();
+                }
+                WindowBackend::Wayland => {
+                    use winit::platform::wayland::EventLoopBuilderExtWayland;
+                    builder.with_wayland();
+                }
+                _ => {}
+            }
+            builder.build()
+        }));
+        let event_loop = match built {
+            Ok(Ok(event_loop)) => event_loop,
+            Ok(Err(error)) => {
+                return Err(Error::Other(format!(
+                    "initialize {} editor event loop: {error}",
+                    backend_label(backend)
+                )));
+            }
+            Err(_) => {
+                return Err(Error::Other(format!(
+                    "initialize {} editor event loop panicked",
+                    backend_label(backend)
+                )));
+            }
+        };
+        Ok(Self {
+            event_loop: Some(event_loop),
+            backend,
+            closed: Arc::new(Mutex::new(BTreeSet::new())),
+        })
+    }
+
+    pub(crate) fn backend(&self) -> WindowBackend {
+        self.backend
+    }
+
+    pub(crate) fn pump(&mut self) {
+        let mut handler = PumpHandler {
+            closed: Arc::clone(&self.closed),
+        };
+        if let Some(event_loop) = self.event_loop.as_mut() {
             let _ = event_loop.pump_app_events(Some(Duration::ZERO), &mut handler);
         }
-    });
+    }
+
+    pub(crate) fn create_window(&self, title: &str) -> Result<Window> {
+        let event_loop = self
+            .event_loop
+            .as_ref()
+            .ok_or_else(|| Error::Other("native window host is unavailable".into()))?;
+        let attributes = Window::default_attributes()
+            .with_title(title.to_owned())
+            .with_inner_size(LogicalSize::new(760.0, 560.0))
+            .with_resizable(true)
+            .with_visible(false);
+        #[allow(deprecated)]
+        event_loop
+            .create_window(attributes)
+            .map_err(|error| Error::Other(format!("create plugin window: {error}")))
+    }
+
+    pub(crate) fn closed_handle(&self) -> Arc<Mutex<BTreeSet<WindowId>>> {
+        Arc::clone(&self.closed)
+    }
+}
+
+fn backend_label(backend: WindowBackend) -> &'static str {
+    match backend {
+        WindowBackend::AppKit => "AppKit",
+        WindowBackend::X11 => "X11",
+        WindowBackend::Wayland => "Wayland",
+        WindowBackend::Win32 => "Win32",
+    }
 }
 
 /// A native plugin editor window and its host-side editor plugin instance.
@@ -111,6 +196,7 @@ pub struct EditorWindow {
     last_values: BTreeMap<u32, f64>,
     last_poll: Instant,
     window_size: (u32, u32),
+    closed: Arc<Mutex<BTreeSet<WindowId>>>,
     sample_rate: f64,
     max_block_size: usize,
     scratch_input: [Vec<f32>; 2],
@@ -124,6 +210,7 @@ impl EditorWindow {
     /// Returns an error when the window host is unavailable, the plugin has no
     /// editor, or the editor rejects the platform window handle.
     pub fn open(
+        host: &crate::host::WindowHost,
         mut plugin: Box<dyn Plugin<f32>>,
         title: &str,
         sample_rate: f64,
@@ -145,7 +232,8 @@ impl EditorWindow {
             }
         }
 
-        let window = create_window(title)?;
+        let window = host.winit().create_window(title)?;
+        let closed = host.winit().closed_handle();
         let parent = parent_handle(&window)?;
         let Some(editor) = plugin.editor() else {
             return Err(Error::Other("plugin has no editor".into()));
@@ -172,6 +260,7 @@ impl EditorWindow {
             last_values,
             last_poll: Instant::now(),
             window_size,
+            closed,
             sample_rate,
             max_block_size,
             scratch_input: std::array::from_fn(|_| vec![0.0; max_block_size]),
@@ -192,7 +281,8 @@ impl EditorWindow {
         if !self.open {
             return;
         }
-        let closed = closed_windows()
+        let closed = self
+            .closed
             .lock()
             .is_ok_and(|closed| closed.contains(&self.window.id()));
         if closed {
@@ -346,7 +436,7 @@ impl EditorWindow {
         if let Some(editor) = self.plugin.editor() {
             editor.close();
         }
-        if let Ok(mut closed) = closed_windows().lock() {
+        if let Ok(mut closed) = self.closed.lock() {
             closed.remove(&self.window.id());
         }
         self.window.set_visible(false);
@@ -360,24 +450,6 @@ impl Drop for EditorWindow {
     }
 }
 
-fn create_window(title: &str) -> Result<Window> {
-    EVENT_LOOP.with(|slot| {
-        let borrow = slot.borrow();
-        let event_loop = borrow
-            .as_ref()
-            .ok_or_else(|| Error::Other("native window host is unavailable".into()))?;
-        let attributes = Window::default_attributes()
-            .with_title(title.to_owned())
-            .with_inner_size(LogicalSize::new(760.0, 560.0))
-            .with_resizable(true)
-            .with_visible(false);
-        #[allow(deprecated)]
-        event_loop
-            .create_window(attributes)
-            .map_err(|error| Error::Other(format!("create plugin window: {error}")))
-    })
-}
-
 pub(crate) fn parent_handle(window: &Window) -> Result<WindowHandle> {
     let handle = window
         .window_handle()
@@ -388,8 +460,22 @@ pub(crate) fn parent_handle(window: &Window) -> Result<WindowHandle> {
             u32::try_from(handle.window).map_or(0, u64::from),
         )),
         RawWindowHandle::Xcb(handle) => Ok(WindowHandle::X11(u64::from(handle.window.get()))),
+        RawWindowHandle::Wayland(handle) => {
+            let display = window.display_handle().map_err(|error| {
+                Error::Other(format!("plugin display handle unavailable: {error}"))
+            })?;
+            let RawDisplayHandle::Wayland(display) = display.as_raw() else {
+                return Err(Error::Other(
+                    "Wayland window did not provide a Wayland display".into(),
+                ));
+            };
+            Ok(WindowHandle::Wayland {
+                display: display.display.as_ptr(),
+                surface: handle.surface.as_ptr(),
+            })
+        }
         _ => Err(Error::Other(
-            "plugin editor requires X11 on Linux or Win32 on Windows".into(),
+            "plugin editor requires X11/Wayland on Linux or Win32 on Windows".into(),
         )),
     }
 }

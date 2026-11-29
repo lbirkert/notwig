@@ -59,8 +59,8 @@ cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio --no-gui
 
 The script builds `crates/notwig-plugins/tests/fixtures/truce_test_plugin`,
 sets `LV2_PATH`, and runs the ignored `plugin_integration` tests. Native editor
-tests run on macOS, Linux (X11), and Windows; Linux needs `DISPLAY` (use
-`xvfb-run` on headless machines). Windows runs the same script from Git
+tests run on macOS, Linux (X11/Wayland), and Windows; Linux needs a display
+session (`xvfb-run` for headless X11). Windows runs the same script from Git
 Bash/MSYS, or `scripts/test-plugin-parity.ps1` for parity. LV2 is skipped on
 Windows because the runner does not install lilv. All enabled formats exercise parameter updates and state
 round-trips; VST3/VST2 values are normalized while CLAP/LV2/AU use native units.

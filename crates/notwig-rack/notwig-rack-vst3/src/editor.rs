@@ -6,7 +6,7 @@ use vst3::ComPtr;
 use vst3::Steinberg::Vst::{IEditController, IEditControllerTrait, ViewType};
 use vst3::Steinberg::{
     IPlugView, IPlugViewTrait, ViewRect, kPlatformTypeHWND, kPlatformTypeNSView,
-    kPlatformTypeX11EmbedWindowID, kResultOk,
+    kPlatformTypeWaylandSurfaceID, kPlatformTypeX11EmbedWindowID, kResultOk,
 };
 
 use crate::plugin::Vst3Plugin;
@@ -31,6 +31,7 @@ fn platform_type_for_handle(
         WindowHandle::NSView(p) => (kPlatformTypeNSView, p),
         WindowHandle::HWND(p) => (kPlatformTypeHWND, p),
         WindowHandle::X11(id) => (kPlatformTypeX11EmbedWindowID, id as *mut std::ffi::c_void),
+        WindowHandle::Wayland { surface, .. } => (kPlatformTypeWaylandSurfaceID, surface),
     }
 }
 

@@ -78,8 +78,10 @@ Captures are intentionally content-view-only so host title bars do not count.
 Some GPU- or layer-backed editors may not render into the offscreen bitmap; the
 harness reports capture failure rather than pretending the images matched.
 `--no-gui` disables this phase. Editor capture uses AppKit on macOS, X11
-`GetImage` on Linux, and GDI on Windows. Headless Linux runs need an X server
-or `--no-gui`.
+`GetImage` on Linux, and GDI on Windows. Wayland capture is not implemented, so
+the harness defaults to `--no-gui` in Wayland sessions unless
+`NOTWIG_PLUGIN_EDITOR_BACKEND=x11` forces XWayland. Headless Linux runs need an
+X server (Xvfb) or `--no-gui`.
 
 With `--no-audio`, the harness skips the audio-probe instances entirely and
 loads each candidate format only once, for editor capture. This avoids the

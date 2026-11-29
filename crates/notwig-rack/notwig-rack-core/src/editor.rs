@@ -26,9 +26,8 @@
 //! - macOS: [`WindowHandle::NSView`] — pointer to an `NSView*`.
 //! - Windows: [`WindowHandle::HWND`] — `HWND`.
 //! - Linux X11: [`WindowHandle::X11`] — the X11 window ID.
-//!
-//! Wayland support is currently unwired; CLAP also defines
-//! a Wayland API but few hosts implement it.
+//! - Linux Wayland: [`WindowHandle::Wayland`] — the `wl_display*` and
+//!   `wl_surface*` owned by the host window.
 
 use crate::error::Result;
 use std::ffi::c_void;
@@ -49,6 +48,16 @@ pub enum WindowHandle {
     /// X11 — the X11 `Window` id (`unsigned long` on most
     /// platforms, here widened to `u64`).
     X11(u64),
+    /// Wayland — host `wl_display*` and `wl_surface*`.
+    ///
+    /// The display pointer is needed by formats whose UI contract
+    /// asks for more than the surface (notably VST3's Wayland frame).
+    Wayland {
+        /// Pointer to a `wl_display`.
+        display: *mut c_void,
+        /// Pointer to the host `wl_surface`.
+        surface: *mut c_void,
+    },
 }
 
 /// Editor-side view of a hosted plugin's UI.

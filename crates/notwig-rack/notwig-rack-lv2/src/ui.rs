@@ -312,6 +312,19 @@ impl Lv2Plugin {
     }
 }
 
+fn native_parent_ptr(parent: WindowHandle) -> Result<*mut c_void> {
+    match parent {
+        WindowHandle::NSView(p) | WindowHandle::HWND(p) => Ok(p),
+        // X11 hands us a u64 XID; LV2 X11UI expects it cast to a pointer
+        // (lv2 spec: "an X11 Window with the proper visual"). usize cast is
+        // identity on 64-bit and zero-extends on 32-bit, both fine.
+        WindowHandle::X11(xid) => Ok(xid as usize as *mut c_void),
+        WindowHandle::Wayland { .. } => Err(Error::Other(
+            "LV2 Wayland UI selection is not implemented yet".into(),
+        )),
+    }
+}
+
 impl PluginEditor for Lv2Plugin {
     // `type DescFn = …` lives in the function body next to its single
     // call site so the LV2 UI signature is one read away — hoisting it
@@ -327,14 +340,7 @@ impl PluginEditor for Lv2Plugin {
             return Ok(());
         }
 
-        let parent_ptr: *mut c_void = match parent {
-            WindowHandle::NSView(p) | WindowHandle::HWND(p) => p,
-            // X11 hands us a u64 XID; LV2 X11UI expects it cast
-            // to a pointer (lv2 spec: "an X11 Window with the
-            // proper visual"). usize cast is identity on 64-bit
-            // and zero-extends on 32-bit, both fine.
-            WindowHandle::X11(xid) => xid as usize as *mut c_void,
-        };
+        let parent_ptr = native_parent_ptr(parent)?;
 
         // dlopen the UI binary. libloading retains an OS handle
         // we keep in EditorState for the lifetime of the editor.

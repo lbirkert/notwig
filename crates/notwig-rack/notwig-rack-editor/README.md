@@ -3,8 +3,8 @@
 Native plugin editor-window hosting for the `notwig-rack` framework.
 
 The crate is format-agnostic. Callers load a `notwig_rack_core::Plugin<f32>`
-through any format wrapper, then hand it to `EditorWindow::open` together with a
-title, sample rate, and maximum block size. The window:
+through any format wrapper, then hand it to `EditorWindow::open` with a
+`WindowHost`, title, sample rate, and maximum block size. The window:
 
 - activates the plugin with a stereo layout,
 - embeds the plugin's `PluginEditor` view,
@@ -15,10 +15,27 @@ title, sample rate, and maximum block size. The window:
 - captures the content view as PNG for diagnostics and parity tests.
 
 macOS windows use AppKit. Linux and Windows use `winit`; Linux passes X11
-window ids and Windows passes `HWND`. PNG capture is implemented on all three:
-AppKit bitmap capture, X11 `GetImage` (through a private XCB connection), and
-Win32 GDI `PrintWindow`/`GetDIBits`. Other targets compile a stub whose `open`
-returns an error.
+window ids or Wayland surfaces and Windows passes `HWND`. Linux backend selection
+is `Auto`, `X11`, or `Wayland`, with `NOTWIG_PLUGIN_EDITOR_BACKEND` as an
+environment override. PNG capture is implemented for AppKit, X11, and Win32;
+Wayland capture is not available because the protocol does not expose another
+client's buffers.
+
+`WindowHost` owns the event loop. Create one per process on the main/UI thread,
+pass it to each `EditorWindow::open`, and call `WindowHost::pump()` each frame:
+
+```rust
+let mut host = WindowHost::new()?;
+let mut window = EditorWindow::open(&host, plugin, "Plugin", 48_000.0, 512)?;
+while window.is_open() {
+    window.pump();
+    host.pump();
+    std::thread::sleep(std::time::Duration::from_millis(16));
+}
+# Ok::<(), notwig_rack_core::Error>(())
+```
+
+Other targets compile a stub whose `open` returns an error.
 
 This crate is re-exported by the `notwig-rack` umbrella crate behind its
 `editor` feature. The Notwig app keeps its engine-process policy, descriptor

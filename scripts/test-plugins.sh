@@ -171,7 +171,7 @@ run_editor_tests() {
 }
 
 editor_supported=1
-if [[ "$host_os" == "Linux" && -z "${DISPLAY:-}" ]]; then
+if [[ "$host_os" == "Linux" && -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
   editor_supported=0
 elif [[ "$host_os" != "Darwin" && "$host_os" != "Linux" && "$host_os" != MINGW* && "$host_os" != MSYS* && "$host_os" != CYGWIN* ]]; then
   editor_supported=0
@@ -197,5 +197,5 @@ if [[ "$want_editor" == "1" && "$editor_supported" == "1" ]]; then
 elif [[ "$want_editor" == "0" ]]; then
   echo "==> native editor tests skipped (NOTWIG_PLUGIN_TEST_EDITOR=0)"
 else
-  echo "==> native editor tests skipped (no desktop/X11 session)"
+  echo "==> native editor tests skipped (no desktop/X11/Wayland session)"
 fi

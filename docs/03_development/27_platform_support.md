@@ -16,15 +16,21 @@ editor windows, app directories, and packaging are platform-specific.
 | VST2 | Yes | Yes | Yes |
 | LV2 | Opt-in (`lilv`) | Opt-in (`lilv`) | Not a target yet |
 | AU v2 / AU v3 | Yes | — | — |
-| Plugin editors | AppKit | X11 via `winit` | Win32 via `winit` |
-| Editor PNG capture | Yes | X11 `GetImage` | GDI `PrintWindow` |
+| Plugin editors | AppKit | X11 or Wayland via `winit` | Win32 via `winit` |
+| Editor PNG capture | Yes | X11 only | GDI `PrintWindow` |
 | Distribution | App bundle | AppImage | Cargo binary |
 
-Linux editor hosting currently requires an X11 display. Wayland sessions work
-through XWayland; native Wayland editor embedding is not implemented. On
+Linux editor hosting selects X11 or Wayland at runtime. Set
+`NOTWIG_PLUGIN_EDITOR_BACKEND=auto|x11|wayland`, or choose a backend with
+`WindowHostOptions`. Wayland passes a `wl_surface` to CLAP and uses the VST3
+Wayland platform type. VST3 plugins that require the full `IWaylandFrame`
+contract (parent `xdg_surface`/`xdg_toplevel`) and LV2 Wayland UIs are not fully
+wired yet; those may still need X11/XWayland. PNG capture is X11-only. On
 headless Linux use `xvfb-run` when testing editor windows.
 
-The parity harness runs editor capture on all desktop platforms. Headless Linux machines need an X server (Xvfb) or `--no-gui`.
+The parity harness runs editor capture on macOS, X11, and Windows. It defaults to
+`--no-gui` in Wayland sessions because Wayland capture is not implemented; force
+XWayland with `NOTWIG_PLUGIN_EDITOR_BACKEND=x11` if you need GUI comparison.
 
 ## 2. Build and run
 
@@ -71,14 +77,16 @@ the Desktop development with C++ workload.
 the plugin's embedded view.
 
 - macOS uses `NSWindow`/`NSView` through AppKit.
-- Linux and Windows use `winit` and pass an X11 window id or `HWND` to the
-  plugin through `notwig_rack_core::WindowHandle`.
-- The window host is created once per process on the engine/editor main thread.
-  The engine child pumps window events in its existing editor loop.
-- Linux forces the winit X11 backend because CLAP/VST3/LV2 editor contracts in
-  this tree use X11/Xlib handles. Editor capture translates the editor window
-  into root coordinates and reads that rectangle through X11 `GetImage`, so the
-  editor should stay focused and unobscured.
+- Linux and Windows use `winit` and pass an X11 window id, a Wayland
+  `wl_display`/`wl_surface`, or an `HWND` through
+  `notwig_rack_core::WindowHandle`.
+- `WindowHost` owns the window-system event loop and backend choice. Create it
+  once per process on the main/UI thread.
+- Linux `Auto` prefers Wayland when `WAYLAND_DISPLAY` is set, otherwise X11.
+  `NOTWIG_PLUGIN_EDITOR_BACKEND` overrides the choice.
+- X11 editor capture translates the editor window into root coordinates and
+  reads that rectangle through `GetImage`; keep the editor focused/unobscured.
+  Wayland capture is not implemented.
 
 Linux and Windows editor hosts also support PNG capture for parity tests.
 

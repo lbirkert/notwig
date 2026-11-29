@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use notwig_core::dsp::{AudioMonitor, MonitorBlock};
-use notwig_rack_editor::EditorWindow;
+use notwig_rack_editor::{EditorWindow, WindowHost};
 
 use crate::types::{PluginDescriptor, PluginError, PluginFormat, PluginState};
 
@@ -21,14 +21,20 @@ pub struct NativePluginWindow {
 
 impl NativePluginWindow {
     pub fn open(
+        host: &WindowHost,
         descriptor: &PluginDescriptor,
         sample_rate: u32,
         monitor: Option<Arc<AudioMonitor>>,
     ) -> Result<Self, PluginError> {
         let plugin = crate::adapters::load_plugin(descriptor)?;
-        let inner =
-            EditorWindow::open(plugin, &descriptor.name, f64::from(sample_rate.max(1)), 512)
-                .map_err(|error| PluginError::Load(error.to_string()))?;
+        let inner = EditorWindow::open(
+            host,
+            plugin,
+            &descriptor.name,
+            f64::from(sample_rate.max(1)),
+            512,
+        )
+        .map_err(|error| PluginError::Load(error.to_string()))?;
         if let Some(monitor) = &monitor {
             monitor.set_enabled(true);
         }

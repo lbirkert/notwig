@@ -4,7 +4,6 @@ use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use notwig_core::dsp::MonitorRegistry;
-use notwig_plugins::{prepare_window_host, pump_window_host};
 
 use super::editor::{EditorCommand, EditorHost};
 use super::protocol::{EngineReply, EngineRequest, PROTOCOL_VERSION, read_frame, write_frame};
@@ -151,7 +150,6 @@ pub(crate) fn run_engine_host() -> Result<(), String> {
         })
         .map_err(|error| format!("start engine IPC reader: {error}"))?;
 
-    prepare_window_host();
     let mut editors = EditorHost::new(reply_tx.clone(), monitors);
     while running.load(Ordering::Relaxed) {
         while let Ok(command) = editor_rx.try_recv() {
@@ -177,7 +175,6 @@ pub(crate) fn run_engine_host() -> Result<(), String> {
             }
         }
         editors.pump();
-        pump_window_host();
         std::thread::sleep(Duration::from_millis(2));
     }
     Ok(())

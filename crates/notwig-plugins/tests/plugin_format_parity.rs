@@ -72,7 +72,7 @@ mod desktop {
     use notwig_core::{Norm01, ParamValue};
     use notwig_plugins::{
         NativePluginWindow, PluginCapabilities, PluginDescriptor, PluginFormat, PluginHost,
-        PluginInstance, prepare_window_host, pump_window_host,
+        PluginInstance, WindowHost,
     };
     use serde::{Deserialize, Serialize};
 
@@ -125,7 +125,20 @@ mod desktop {
     }
 
     fn run_worker(options: &Options, group_path: &Path, report_path: &Path) {
-        prepare_window_host();
+        let mut window_host = if options.gui {
+            match WindowHost::new() {
+                Ok(host) => {
+                    eprintln!("editor window backend: {:?}", host.backend());
+                    Some(host)
+                }
+                Err(error) => {
+                    eprintln!("editor window host unavailable: {error}");
+                    None
+                }
+            }
+        } else {
+            None
+        };
         let group: Group = if let Some(group) = std::fs::read(group_path)
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
@@ -140,7 +153,7 @@ mod desktop {
         };
         let mut host = PluginHost::new();
         let report = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            run_group(&mut host, &group, options)
+            run_group(&mut host, window_host.as_mut(), &group, options)
         })) {
             Ok(report) => report,
             Err(payload) => GroupReport::error(
@@ -589,7 +602,7 @@ mod desktop {
                 gui_exact_match_fraction: 0.90,
                 gui_shift_search: 256,
                 gui_settle_ms: 600,
-                gui: cfg!(not(target_os = "linux")) || std::env::var_os("DISPLAY").is_some(),
+                gui: parity_gui_default(),
                 audio: true,
                 include_instruments: false,
                 ignore_latency: false,
@@ -824,6 +837,16 @@ Options:
         }
     }
 
+    fn parity_gui_default() -> bool {
+        if cfg!(not(target_os = "linux")) {
+            return true;
+        }
+        let forced_x11 = std::env::var("NOTWIG_PLUGIN_EDITOR_BACKEND")
+            .is_ok_and(|value| value.eq_ignore_ascii_case("x11"));
+        let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some() && !forced_x11;
+        !wayland && std::env::var_os("DISPLAY").is_some()
+    }
+
     fn now_utc() -> i64 {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -1006,7 +1029,12 @@ Options:
         (!type_id.is_empty()).then(|| (phase.to_owned(), type_id.to_owned()))
     }
 
-    fn run_group(host: &mut PluginHost, group: &Group, options: &Options) -> GroupReport {
+    fn run_group(
+        host: &mut PluginHost,
+        window_host: Option<&mut WindowHost>,
+        group: &Group,
+        options: &Options,
+    ) -> GroupReport {
         set_progress(options, None, "start");
         let config = RenderConfig {
             sample_rate: options.sample_rate,
@@ -1114,14 +1142,19 @@ Options:
         let mut gui_report = GuiReport::default();
         if options.gui {
             if options.audio {
-                run_gui(
-                    &loaded,
-                    options,
-                    group,
-                    &mut gui_report,
-                    &mut errors,
-                    &mut warnings,
-                );
+                if let Some(window_host) = window_host {
+                    run_gui(
+                        window_host,
+                        &loaded,
+                        options,
+                        group,
+                        &mut gui_report,
+                        &mut errors,
+                        &mut warnings,
+                    );
+                } else {
+                    gui_report.skipped = Some("native window host unavailable".into());
+                }
             } else {
                 let candidates: Vec<_> = group
                     .descriptors
@@ -1129,14 +1162,19 @@ Options:
                     .filter(|descriptor| options.include_instruments || !descriptor.is_instrument)
                     .map(|descriptor| (descriptor, true))
                     .collect();
-                run_gui_for(
-                    &candidates,
-                    options,
-                    group,
-                    &mut gui_report,
-                    &mut errors,
-                    &mut warnings,
-                );
+                if let Some(window_host) = window_host {
+                    run_gui_for(
+                        window_host,
+                        &candidates,
+                        options,
+                        group,
+                        &mut gui_report,
+                        &mut errors,
+                        &mut warnings,
+                    );
+                } else {
+                    gui_report.skipped = Some("native window host unavailable".into());
+                }
             }
         } else if cfg!(target_os = "macos") {
             gui_report.skipped =
@@ -1708,6 +1746,7 @@ Options:
     }
 
     fn run_gui(
+        window_host: &mut WindowHost,
         loaded: &[LoadedFormat],
         options: &Options,
         group: &Group,
@@ -1719,11 +1758,20 @@ Options:
             .iter()
             .map(|format| (&format.descriptor, format.capabilities.has_editor))
             .collect();
-        run_gui_for(&candidates, options, group, report, errors, warnings);
+        run_gui_for(
+            window_host,
+            &candidates,
+            options,
+            group,
+            report,
+            errors,
+            warnings,
+        );
     }
 
     #[allow(clippy::too_many_arguments)]
     fn run_gui_for(
+        window_host: &mut WindowHost,
         candidates: &[(&PluginDescriptor, bool)],
         options: &Options,
         group: &Group,
@@ -1748,7 +1796,7 @@ Options:
         let mut captures = Vec::new();
         for descriptor in &supported {
             set_progress(options, Some(&descriptor.type_id), "editor-open");
-            match capture_editor(descriptor, options, &probe) {
+            match capture_editor(window_host, descriptor, options, &probe) {
                 Ok(capture) => {
                     set_progress(options, Some(&descriptor.type_id), "editor-captured");
                     captures.push(capture);
@@ -1844,12 +1892,14 @@ Options:
     }
 
     fn capture_editor(
+        window_host: &mut WindowHost,
         descriptor: &PluginDescriptor,
         options: &Options,
         probe: &[f32],
     ) -> Result<GuiCapture, String> {
-        let mut window = NativePluginWindow::open(descriptor, options.sample_rate, None)
-            .map_err(|error| error.to_string())?;
+        let mut window =
+            NativePluginWindow::open(window_host, descriptor, options.sample_rate, None)
+                .map_err(|error| error.to_string())?;
         let mut stable = true;
         let settle_frames = (options.gui_settle_ms / 16).max(1);
         let block_frames = options.block_size.clamp(1, 512);
@@ -1872,7 +1922,7 @@ Options:
                 .process_audio(&block)
                 .map_err(|error| error.to_string())?;
             window.pump();
-            pump_window_host();
+            window_host.pump();
             std::thread::sleep(Duration::from_millis(16));
         }
         let logical_size = window.size();

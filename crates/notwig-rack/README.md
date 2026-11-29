@@ -75,11 +75,14 @@ cargo check -p notwig-rack -p notwig-rack-core -p notwig-rack-editor --all-targe
 | VST 2.4 | yes | yes | yes |
 | LV2 | yes (needs `lilv`) | yes (needs `lilv`) | not validated |
 | AU v2 / AU v3 | yes | — | — |
-| Native editor windows | AppKit | X11 via `winit` | Win32 via `winit` |
-| Editor PNG capture | AppKit bitmap | X11 `GetImage` | GDI `PrintWindow` |
+| Native editor windows | AppKit | X11 or Wayland via `winit` | Win32 via `winit` |
+| Editor PNG capture | AppKit bitmap | X11 `GetImage` only | GDI `PrintWindow` |
 
-Linux editor hosting requires X11/XWayland. Native Wayland editor surfaces are
-not implemented.
+Linux editor hosting selects X11 or Wayland at runtime. Set
+`NOTWIG_PLUGIN_EDITOR_BACKEND=auto|x11|wayland` or use `WindowHostOptions`.
+Wayland passes a `wl_surface` to CLAP and the VST3 Wayland platform type. Full
+VST3 `IWaylandFrame` parent surfaces and LV2 Wayland UI selection are still
+pending; such plugins may require X11/XWayland. Editor PNG capture is X11-only.
 
 ## Feature summary
 

@@ -5,7 +5,7 @@ use objc2::msg_send;
 use objc2::runtime::{AnyClass, AnyObject};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
-pub fn prepare_window_host() {
+pub fn prepare_appkit() {
     let Some(app_class) = AnyClass::get(c"NSApplication") else {
         return;
     };
@@ -21,7 +21,7 @@ pub fn prepare_window_host() {
     }
 }
 
-pub fn pump_window_host() {
+pub fn pump_appkit() {
     let Some(run_loop_class) = AnyClass::get(c"NSRunLoop") else {
         return;
     };

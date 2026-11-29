@@ -36,6 +36,9 @@ impl PluginEditor for Vst2Plugin {
         let handle = match parent {
             WindowHandle::NSView(pointer) | WindowHandle::HWND(pointer) => pointer,
             WindowHandle::X11(id) => id as usize as *mut c_void,
+            WindowHandle::Wayland { .. } => {
+                return Err(Error::Other("VST 2 editors do not support Wayland".into()));
+            }
         };
         let opened = self.dispatch(abi::EFF_EDIT_OPEN, 0, 0, handle, 0.0);
         let size = self.query_editor_size();

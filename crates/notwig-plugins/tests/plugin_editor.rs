@@ -29,7 +29,7 @@ mod support;
         feature = "au3"
     )
 ))]
-use notwig_plugins::{NativePluginWindow, PluginFormat, PluginHost, prepare_window_host};
+use notwig_plugins::{NativePluginWindow, PluginFormat, PluginHost, WindowHost};
 #[cfg(all(
     any(target_os = "macos", target_os = "linux", target_os = "windows"),
     any(
@@ -65,24 +65,29 @@ fn main() {
             return;
         }
         #[cfg(target_os = "linux")]
-        if std::env::var_os("DISPLAY").is_none() {
-            eprintln!("skipping native editor tests; DISPLAY is not set");
+        if std::env::var_os("DISPLAY").is_none() && std::env::var_os("WAYLAND_DISPLAY").is_none() {
+            eprintln!("skipping native editor tests; no X11 or Wayland display is set");
             return;
         }
-
-        prepare_window_host();
+        let mut window_host = match WindowHost::new() {
+            Ok(host) => host,
+            Err(error) => {
+                eprintln!("skipping native editor tests; {error}");
+                return;
+            }
+        };
         #[cfg(feature = "vst3")]
-        run_editor(PluginFormat::Vst3);
+        run_editor(&mut window_host, PluginFormat::Vst3);
         #[cfg(feature = "vst2")]
-        run_editor(PluginFormat::Vst2);
+        run_editor(&mut window_host, PluginFormat::Vst2);
         #[cfg(feature = "clap")]
-        run_editor(PluginFormat::Clap);
+        run_editor(&mut window_host, PluginFormat::Clap);
         #[cfg(feature = "lv2")]
-        run_editor(PluginFormat::Lv2);
+        run_editor(&mut window_host, PluginFormat::Lv2);
         #[cfg(feature = "au")]
-        run_editor(PluginFormat::Au);
+        run_editor(&mut window_host, PluginFormat::Au);
         #[cfg(feature = "au3")]
-        run_editor(PluginFormat::Au3);
+        run_editor(&mut window_host, PluginFormat::Au3);
     }
 
     #[cfg(all(
@@ -112,7 +117,7 @@ fn main() {
         feature = "au3"
     )
 ))]
-fn run_editor(format: PluginFormat) {
+fn run_editor(window_host: &mut WindowHost, format: PluginFormat) {
     let _ = fixture_bundles();
     let mut host = PluginHost::new();
     let descriptor = descriptor(&mut host, format);
@@ -130,7 +135,7 @@ fn run_editor(format: PluginFormat) {
         .into_uuid()
         .as_u128() as u32;
 
-    let mut window = NativePluginWindow::open(&descriptor, SAMPLE_RATE, None)
+    let mut window = NativePluginWindow::open(window_host, &descriptor, SAMPLE_RATE, None)
         .unwrap_or_else(|err| panic!("{format:?} editor open failed: {err}"));
     assert!(window.is_open());
     let size = window.size();
@@ -141,6 +146,7 @@ fn run_editor(format: PluginFormat) {
 
     // Pumping must keep the size stable and must not close the window.
     window.pump();
+    window_host.pump();
     assert_eq!(window.size(), size);
     assert!(window.is_open());
     window.focus();
@@ -152,6 +158,7 @@ fn run_editor(format: PluginFormat) {
         .unwrap_or_else(|err| panic!("{format:?} editor save_state failed: {err}"));
     window.set_parameter(gain, -18.0);
     window.pump();
+    window_host.pump();
     let changed = window
         .save_state()
         .unwrap_or_else(|err| panic!("{format:?} editor save_state failed: {err}"));
@@ -175,12 +182,13 @@ fn run_editor(format: PluginFormat) {
 
     // Closing and reopening with saved state is the production lifecycle.
     drop(window);
-    let mut reopened = NativePluginWindow::open(&descriptor, SAMPLE_RATE, None)
+    let mut reopened = NativePluginWindow::open(window_host, &descriptor, SAMPLE_RATE, None)
         .unwrap_or_else(|err| panic!("{format:?} editor reopen failed: {err}"));
     reopened
         .load_state(&changed)
         .unwrap_or_else(|err| panic!("{format:?} reopened editor load_state failed: {err}"));
     reopened.pump();
+    window_host.pump();
     assert!(reopened.is_open());
 
     // Keep the DSP instance alive through the editor lifecycle to make sure
