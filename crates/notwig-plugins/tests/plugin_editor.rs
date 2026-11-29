@@ -1,13 +1,11 @@
 //! Manual native-editor coverage for the local truce fixture.
 //!
-//! Notwig hosts plugin editor windows on macOS only. This target uses a custom
-//! harness (`harness = false`) so every editor is created on the process main
-//! thread: libtest runs `#[test]` bodies on worker threads, and `AppKit` can
-//! throw a foreign exception across Rust when windows/view factories are used
-//! off the main thread.
+//! Notwig hosts plugin editor windows on macOS, Linux (X11), and Windows. This
+//! target uses a custom harness (`harness = false`) so every editor is created
+//! on the process main thread: native window and view factories must run there.
 
 #[cfg(all(
-    target_os = "macos",
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
     any(
         feature = "vst3",
         feature = "vst2",
@@ -21,7 +19,7 @@
 mod support;
 
 #[cfg(all(
-    target_os = "macos",
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
     any(
         feature = "vst3",
         feature = "vst2",
@@ -33,7 +31,7 @@ mod support;
 ))]
 use notwig_plugins::{NativePluginWindow, PluginFormat, PluginHost, prepare_window_host};
 #[cfg(all(
-    target_os = "macos",
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
     any(
         feature = "vst3",
         feature = "vst2",
@@ -48,13 +46,8 @@ use support::{
 };
 
 fn main() {
-    #[cfg(not(target_os = "macos"))]
-    {
-        native_editor_reports_backend_unavailable();
-    }
-
     #[cfg(all(
-        target_os = "macos",
+        any(target_os = "macos", target_os = "linux", target_os = "windows"),
         any(
             feature = "vst3",
             feature = "vst2",
@@ -67,8 +60,13 @@ fn main() {
     {
         if std::env::var("NOTWIG_PLUGIN_TEST_EDITOR").as_deref() != Ok("1") {
             eprintln!(
-                "skipping native editor tests; set NOTWIG_PLUGIN_TEST_EDITOR=1 to open AppKit windows"
+                "skipping native editor tests; set NOTWIG_PLUGIN_TEST_EDITOR=1 to open native windows"
             );
+            return;
+        }
+        #[cfg(target_os = "linux")]
+        if std::env::var_os("DISPLAY").is_none() {
+            eprintln!("skipping native editor tests; DISPLAY is not set");
             return;
         }
 
@@ -88,7 +86,7 @@ fn main() {
     }
 
     #[cfg(all(
-        target_os = "macos",
+        any(target_os = "macos", target_os = "linux", target_os = "windows"),
         not(any(
             feature = "vst3",
             feature = "vst2",
@@ -103,34 +101,8 @@ fn main() {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
-fn native_editor_reports_backend_unavailable() {
-    use std::path::PathBuf;
-
-    use notwig_plugins::{NativePluginWindow, PluginDescriptor, PluginError, PluginFormat};
-
-    let descriptor = PluginDescriptor {
-        type_id: "vst3.test".into(),
-        format: PluginFormat::Vst3,
-        path: PathBuf::from("/nonexistent/test.vst3"),
-        name: "Test".into(),
-        vendor: "Test".into(),
-        version: "1.0".into(),
-        uid: "test".into(),
-        is_instrument: false,
-        binary_size: 0,
-        modified_utc: 0,
-        supports_ara: false,
-    };
-    match NativePluginWindow::open(&descriptor, 48_000, None) {
-        Err(PluginError::BackendUnavailable(PluginFormat::Vst3)) => {}
-        Err(other) => panic!("unexpected editor error: {other}"),
-        Ok(_) => panic!("native plugin editors must be unavailable off macOS"),
-    }
-}
-
 #[cfg(all(
-    target_os = "macos",
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
     any(
         feature = "vst3",
         feature = "vst2",

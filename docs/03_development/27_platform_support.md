@@ -1,0 +1,145 @@
+# Platform Support
+
+Notwig targets macOS first, with Linux and Windows using the same workspace
+crates and platform adapters. The core document, editing, engine, and plugin
+code stay platform-neutral; only audio devices, plugin discovery paths, native
+editor windows, app directories, and packaging are platform-specific.
+
+## 1. Support matrix
+
+| Area | macOS | Linux | Windows 11 |
+| --- | --- | --- | --- |
+| App build/launch | Yes | Yes | Yes |
+| Audio | CoreAudio via CPAL | ALSA/PipeWire/JACK via CPAL | WASAPI via CPAL |
+| VST3 | Yes | Yes | Yes |
+| CLAP | Yes | Yes | Yes |
+| VST2 | Yes | Yes | Yes |
+| LV2 | Opt-in (`lilv`) | Opt-in (`lilv`) | Not a target yet |
+| AU v2 / AU v3 | Yes | — | — |
+| Plugin editors | AppKit | X11 via `winit` | Win32 via `winit` |
+| Editor PNG capture | Yes | Not yet | Not yet |
+| Distribution | App bundle | AppImage | Cargo binary |
+
+Linux editor hosting currently requires an X11 display. Wayland sessions work
+through XWayland; native Wayland editor embedding is not implemented. On
+headless Linux use `xvfb-run` when testing editor windows.
+
+The parity harness defaults to `--no-gui` outside macOS because editor capture
+is not implemented there yet. Audio, parameter, scan, and plugin-load
+comparisons still run on Linux and Windows.
+
+## 2. Build and run
+
+```sh
+cargo run -p notwig-app
+```
+
+Default native features enable AU, CLAP, VST2, and VST3. AU is ignored on
+non-Apple targets. Enable LV2 explicitly where `lilv` is installed:
+
+```sh
+cargo run -p notwig-app --features lv2
+```
+
+Linux build dependencies are the usual CPAL/ALSA development packages plus an
+X11 runtime. Typical Debian/Ubuntu packages:
+
+```sh
+sudo apt-get install build-essential pkg-config libasound2-dev \
+  libx11-dev libxkbcommon-dev libwayland-dev
+```
+
+Windows 11 builds use the MSVC Rust toolchain and Visual Studio Build Tools with
+the Desktop development with C++ workload.
+
+## 3. Plugin discovery
+
+`PluginHost::scan(&[])` uses per-platform defaults:
+
+- VST3: `VST3_PATH`, `~/.vst3`, `/usr/lib/vst3`, `/usr/local/lib/vst3`;
+  macOS user/system VST3 folders; Windows `%LOCALAPPDATA%\Programs\Common\VST3`
+  and `%CommonProgramFiles%\VST3`.
+- CLAP: `CLAP_PATH`, `~/.clap`, `/usr/lib/clap`, `/usr/local/lib/clap`;
+  macOS user/system CLAP folders; Windows `%LOCALAPPDATA%\Programs\Common\CLAP`
+  and `%CommonProgramFiles%\CLAP`.
+- VST2: `VST_PATH`, per-user and system VST/LXVST folders, and the standard
+  Windows Steinberg/VST plug-in folders under `%ProgramFiles%`.
+- LV2: `LV2_PATH` and the system LV2 path via `lilv`.
+- AU/AU3: AudioComponent registry (macOS only).
+
+## 4. Native editor windows
+
+`notwig-rack-editor` owns the outer editor window after a format wrapper opens
+the plugin's embedded view.
+
+- macOS uses `NSWindow`/`NSView` through AppKit.
+- Linux and Windows use `winit` and pass an X11 window id or `HWND` to the
+  plugin through `notwig_rack_core::WindowHandle`.
+- The window host is created once per process on the engine/editor main thread.
+  The engine child pumps window events in its existing editor loop.
+- Linux forces the winit X11 backend because CLAP/VST3/LV2 editor contracts in
+  this tree use X11/Xlib handles.
+
+Plugin editor capture remains macOS-only. The Linux and Windows window host
+still supports open, focus, resize, parameter polling, state save/load, and
+Space-key transport toggling.
+
+## 5. App directories
+
+| Data | macOS | Linux | Windows |
+| --- | --- | --- | --- |
+| Config/logs | `~/Library/Application Support/notwig` | `$XDG_CONFIG_HOME/notwig` or `~/.config/notwig` | `%APPDATA%\notwig` |
+| Cache | `~/Library/Caches/notwig` | `$XDG_CACHE_HOME/notwig` or `~/.cache/notwig` | `%LOCALAPPDATA%\notwig` |
+
+The plugin scan cache is disposable and is invalidated by its schema version.
+
+## 6. Cross-platform plugin tests
+
+The parity harness is a normal Cargo test target. Default `notwig-plugins`
+features enable CLAP, VST3, and VST2:
+
+```sh
+cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio
+cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio --no-gui
+```
+
+Add formats or filters with the normal feature and harness arguments:
+
+```sh
+cargo test -p notwig-plugins --test plugin_format_parity \
+  --features clap,vst3,vst2,lv2 -- --no-gui --filter=surge
+```
+
+`scripts/test-plugin-parity.sh` is a convenience wrapper that chooses formats
+per host OS, sets the platform cache path, and writes a timestamped report. It
+runs on macOS, Linux, and Windows under Git Bash/MSYS/WSL. Windows PowerShell
+users can run `scripts/test-plugin-parity.ps1` instead.
+
+The fixture editor suite is `cargo test -p notwig-plugins --test plugin_editor`
+after `scripts/test-plugins.sh` has built and staged the truce fixture. Set
+`NOTWIG_PLUGIN_TEST_EDITOR=1` to actually open windows.
+
+## 7. AppImage
+
+```sh
+scripts/build-appimage.sh
+```
+
+The script builds `notwig-app --release`, stages an AppDir with the desktop
+file and icon, and calls `appimagetool`. Set `APPIMAGETOOL` if it is not on
+`PATH`, `NOTWIG_APPIMAGE_OUT` to change the output path, or
+`NOTWIG_APPIMAGE_FEATURES=lv2` to include LV2. The resulting AppImage targets
+the host architecture (`x86_64` or `aarch64`).
+
+## 8. Self-hosted validation
+
+For the Ubuntu and Windows 11 Proxmox VMs, validate at least:
+
+```sh
+cargo check --workspace --all-targets
+cargo test --workspace
+cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio
+```
+
+On Linux, run the editor/parity GUI path under `xvfb-run` once capture support
+lands. On Windows, run from a desktop session so winit can create windows.

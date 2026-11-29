@@ -2,9 +2,9 @@
 
 [![OctoCounts](https://api.octocounts.com/badge/lbirkert/notwig/branch/main)](https://octocounts.com/github/lbirkert/notwig/tree/main)
 
-Notwig is an open-source, lightweight digital audio workstation for macOS. It
-focuses on a deliberately small set of well-designed, extensible features
-instead of feature parity with a large commercial DAW.
+Notwig is an open-source, lightweight digital audio workstation for macOS,
+Linux, and Windows. It focuses on a deliberately small set of well-designed,
+extensible features instead of feature parity with a large commercial DAW.
 
 Bitwig Studio is the main reference for interaction and workflow ideas. Notwig
 is not a Bitwig clone, a drop-in replacement, or an attempt to reproduce its
@@ -27,28 +27,31 @@ assets, or other copyrighted material is used in this project.
 - A small, focused tool: fewer features, but each one designed and tested with care.
 - An extensible codebase built as a Rust workspace with clear crate boundaries.
 - A real-time audio engine that prioritizes correctness and predictable behavior.
-- A macOS application today, with platform-specific code kept behind adapters.
+- A desktop application with platform-specific code kept behind adapters.
 
 ## Scope
 
-Notwig is an early-stage macOS application with arranging, editing, mixing,
+Notwig is an early-stage desktop application with arranging, editing, mixing,
 linear audio recording, and offline rendering. Current features, candidate next
 milestones, and deferred scope live in the
-[roadmap](docs/03_development/06_roadmap.md).
+[roadmap](docs/03_development/06_roadmap.md) and
+[platform support](docs/03_development/27_platform_support.md) pages.
 
 ## Build and run
 
-Requirements: a recent Rust toolchain, macOS, and the platform audio/plugin SDKs
-needed by `cpal` and the vendored `notwig-rack` host.
+Requirements: a recent Rust toolchain and the platform audio/plugin SDKs needed
+by `cpal` and the vendored `notwig-rack` host. Linux needs ALSA and X11
+development packages; Windows uses the MSVC toolchain with Visual Studio Build
+Tools. See [Platform Support](docs/03_development/27_platform_support.md).
 
 Native plugin formats are Cargo features on `notwig-app`:
 
 | Feature | Formats |
 | --- | --- |
-| `au` | AU v2 and AU v3 |
+| `au` | AU v2 and AU v3 (macOS only) |
 | `clap` | CLAP |
 | `vst` | VST3 and VST2 |
-| `lv2` | LV2 (opt-in; needs system `lilv`, e.g. `brew install lilv`) |
+| `lv2` | LV2 (opt-in; needs system `lilv`, e.g. `brew install lilv` or `liblilv-dev`) |
 
 The default native build enables AU, CLAP, and VST. Enable LV2 explicitly:
 
@@ -66,6 +69,16 @@ cargo test -p notwig-app --no-default-features --features native
 cargo run -p notwig-app
 cargo run -p notwig-app -- ui path/to/project.notwig
 ```
+
+Cross-platform plugin parity tests run through Cargo:
+
+```sh
+cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio --no-gui
+```
+
+Build a Linux AppImage with `scripts/build-appimage.sh`. Full platform details,
+including Linux X11 editor support and Windows setup, are in
+[Platform Support](docs/03_development/27_platform_support.md).
 
 Browser build:
 

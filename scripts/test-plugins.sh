@@ -7,7 +7,8 @@
 # Prerequisites:
 #   cargo install cargo-truce --version 6.3.0
 #   A native compiler toolchain (Xcode CLI tools on macOS, build-essential +
-#   X11 headers on Linux, MSVC build tools on Windows).
+#   X11 headers on Linux, MSVC build tools on Windows). Linux editor tests need
+#   DISPLAY (use xvfb-run on headless machines).
 #   LV2 additionally needs the system `lilv` library (pkg-config lilv-0).
 #   AU v2 additionally needs macOS; AU v3 also needs full Xcode.
 #
@@ -15,8 +16,8 @@
 #   scripts/test-plugins.sh
 #   scripts/test-plugins.sh --no-lv2
 #   NOTWIG_PLUGIN_TEST_AU3=1 scripts/test-plugins.sh
-#   NOTWIG_PLUGIN_TEST_EDITOR=0 scripts/test-plugins.sh   # skip macOS editor windows
-#   scripts/test-plugins.sh --editor-only                 # only macOS editor windows
+#   NOTWIG_PLUGIN_TEST_EDITOR=0 scripts/test-plugins.sh   # skip native editor windows
+#   scripts/test-plugins.sh --editor-only                 # only native editor windows
 #
 # The fixture build is intentionally outside the Notwig workspace so truce's
 # plugin-side dependency graph never becomes a normal workspace dependency.

@@ -1,0 +1,414 @@
+//! Native editor windows for Linux (X11) and Windows using winit.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::c_void;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use notwig_rack_core::buffer::BusRange;
+use notwig_rack_core::{
+    AudioBuffer, BusLayout, Error, EventList, Plugin, ProcessContext, ProcessStatus, Result,
+    WindowHandle,
+};
+use winit::application::ApplicationHandler;
+use winit::dpi::{LogicalSize, PhysicalSize};
+use winit::event::{ElementState, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::keyboard::{Key, NamedKey};
+use winit::platform::pump_events::EventLoopExtPumpEvents;
+use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use winit::window::{Window, WindowId};
+
+static CLOSED_WINDOWS: OnceLock<Arc<Mutex<BTreeSet<WindowId>>>> = OnceLock::new();
+static PLAYBACK_TOGGLE_PENDING: AtomicBool = AtomicBool::new(false);
+
+fn closed_windows() -> &'static Arc<Mutex<BTreeSet<WindowId>>> {
+    CLOSED_WINDOWS.get_or_init(|| Arc::new(Mutex::new(BTreeSet::new())))
+}
+
+thread_local! {
+    static EVENT_LOOP: RefCell<Option<EventLoop<()>>> = const { RefCell::new(None) };
+}
+
+struct PumpHandler {
+    closed: Arc<Mutex<BTreeSet<WindowId>>>,
+}
+
+impl ApplicationHandler<()> for PumpHandler {
+    fn resumed(&mut self, _event_loop: &ActiveEventLoop) {}
+
+    fn window_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        window_id: WindowId,
+        event: WindowEvent,
+    ) {
+        match event {
+            WindowEvent::CloseRequested => {
+                if let Ok(mut closed) = self.closed.lock() {
+                    closed.insert(window_id);
+                }
+            }
+            WindowEvent::KeyboardInput { event, .. } => {
+                if event.state == ElementState::Pressed
+                    && event.logical_key == Key::Named(NamedKey::Space)
+                {
+                    PLAYBACK_TOGGLE_PENDING.store(true, Ordering::Release);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Initialise the process-wide window event loop. Must be called on the main
+/// thread. Linux uses an explicit X11 backend because plugin editor contracts
+/// currently pass X11 window ids, not Wayland surfaces.
+pub fn prepare_window_host() {
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("DISPLAY").is_none() {
+        return;
+    }
+    EVENT_LOOP.with(|slot| {
+        if slot.borrow().is_some() {
+            return;
+        }
+        let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            #[cfg(target_os = "linux")]
+            {
+                use winit::platform::x11::EventLoopBuilderExtX11;
+                EventLoop::builder().with_x11().build()
+            }
+            #[cfg(target_os = "windows")]
+            {
+                EventLoop::builder().build()
+            }
+        }));
+        if let Ok(Ok(event_loop)) = built {
+            *slot.borrow_mut() = Some(event_loop);
+        }
+    });
+}
+
+/// Pump pending window-system events without blocking.
+pub fn pump_window_host() {
+    let closed = Arc::clone(closed_windows());
+    let mut handler = PumpHandler { closed };
+    EVENT_LOOP.with(|slot| {
+        if let Some(event_loop) = slot.borrow_mut().as_mut() {
+            let _ = event_loop.pump_app_events(Some(Duration::ZERO), &mut handler);
+        }
+    });
+}
+
+/// A native plugin editor window and its host-side editor plugin instance.
+pub struct EditorWindow {
+    plugin: Box<dyn Plugin<f32>>,
+    window: Window,
+    open: bool,
+    params: BTreeMap<u32, usize>,
+    last_values: BTreeMap<u32, f64>,
+    last_poll: Instant,
+    window_size: (u32, u32),
+    sample_rate: f64,
+    max_block_size: usize,
+    scratch_input: [Vec<f32>; 2],
+    scratch_output: [Vec<f32>; 2],
+}
+
+impl EditorWindow {
+    /// Open a native editor window for an already-loaded plugin.
+    ///
+    /// # Errors
+    /// Returns an error when the window host is unavailable, the plugin has no
+    /// editor, or the editor rejects the platform window handle.
+    pub fn open(
+        mut plugin: Box<dyn Plugin<f32>>,
+        title: &str,
+        sample_rate: f64,
+        max_block_size: usize,
+    ) -> Result<Self> {
+        let sample_rate = sample_rate.max(1.0);
+        let max_block_size = max_block_size.max(1);
+        let layout = editor_layout(plugin.as_ref());
+        let _ = plugin.activate(layout, sample_rate, max_block_size);
+
+        let mut params = BTreeMap::new();
+        let mut last_values = BTreeMap::new();
+        for index in 0..plugin.parameter_count() {
+            if let Ok(info) = plugin.parameter_info(index) {
+                params.insert(info.id, index);
+                if let Ok(value) = plugin.parameter_value(index) {
+                    last_values.insert(info.id, value);
+                }
+            }
+        }
+
+        let window = create_window(title)?;
+        let parent = parent_handle(&window)?;
+        let Some(editor) = plugin.editor() else {
+            return Err(Error::Other("plugin has no editor".into()));
+        };
+        if let Err(error) = editor.open(parent, window.scale_factor()) {
+            editor.close();
+            return Err(error);
+        }
+        let (plugin_size, resizable) = (
+            editor.size().filter(|(w, h)| *w > 0 && *h > 0),
+            editor.is_resizable(),
+        );
+        editor.show();
+        let window_size = plugin_size.unwrap_or((760, 560));
+        apply_window_size(&window, window_size, resizable);
+        window.set_visible(true);
+        window.focus_window();
+        window.set_ime_allowed(true);
+        Ok(Self {
+            plugin,
+            window,
+            open: true,
+            params,
+            last_values,
+            last_poll: Instant::now(),
+            window_size,
+            sample_rate,
+            max_block_size,
+            scratch_input: std::array::from_fn(|_| vec![0.0; max_block_size]),
+            scratch_output: std::array::from_fn(|_| vec![0.0; max_block_size]),
+        })
+    }
+
+    /// Bring the window to the front.
+    pub fn focus(&self) {
+        if self.open {
+            self.window.set_visible(true);
+            self.window.focus_window();
+        }
+    }
+
+    /// Drive one UI frame.
+    pub fn pump(&mut self) {
+        if !self.open {
+            return;
+        }
+        let closed = closed_windows()
+            .lock()
+            .is_ok_and(|closed| closed.contains(&self.window.id()));
+        if closed {
+            self.close();
+            return;
+        }
+        let (plugin_size, resizable) = if let Some(editor) = self.plugin.editor() {
+            editor.on_idle();
+            (
+                editor.size().filter(|(w, h)| *w > 0 && *h > 0),
+                editor.is_resizable(),
+            )
+        } else {
+            (None, false)
+        };
+        if let Some(size) = plugin_size
+            && size != self.window_size
+        {
+            apply_window_size(&self.window, size, resizable);
+            self.window_size = size;
+        }
+    }
+
+    /// `true` while the native window is open.
+    #[must_use]
+    pub fn is_open(&self) -> bool {
+        self.open
+    }
+
+    /// Current logical content size of the hosted editor window.
+    #[must_use]
+    pub fn size(&self) -> (u32, u32) {
+        self.window_size
+    }
+
+    /// Returns and clears a playback-toggle request from the Space key.
+    pub fn take_playback_toggle(&mut self) -> bool {
+        PLAYBACK_TOGGLE_PENDING.swap(false, Ordering::AcqRel)
+    }
+
+    /// Set a plugin parameter by its raw plugin id.
+    pub fn set_parameter(&mut self, id: u32, value: f64) {
+        if let Some(index) = self.params.get(&id).copied() {
+            let _ = self.plugin.set_parameter(index, value);
+            self.last_values.insert(id, value);
+        }
+    }
+
+    /// Snapshot the editor plugin's state.
+    ///
+    /// # Errors
+    /// Returns the format wrapper's state-save error.
+    pub fn save_state(&self) -> Result<Vec<u8>> {
+        self.plugin.save_state()
+    }
+
+    /// Restore a state blob into the editor plugin.
+    ///
+    /// # Errors
+    /// Returns the format wrapper's state-load error.
+    pub fn load_state(&mut self, bytes: &[u8]) -> Result<()> {
+        self.plugin.load_state(bytes)
+    }
+
+    /// Poll parameters changed by the plugin editor.
+    pub fn poll_changes(&mut self) -> Vec<(u32, f64)> {
+        if self.last_poll.elapsed() < Duration::from_millis(50) {
+            return Vec::new();
+        }
+        self.last_poll = Instant::now();
+        let mut changes = Vec::new();
+        for (id, index) in &self.params {
+            let Ok(value) = self.plugin.parameter_value(*index) else {
+                continue;
+            };
+            let differs = self
+                .last_values
+                .get(id)
+                .is_none_or(|previous| (previous - value).abs() > 1.0e-4);
+            if differs {
+                changes.push((*id, value));
+                self.last_values.insert(*id, value);
+            }
+        }
+        changes
+    }
+
+    /// Process one interleaved stereo block through the editor plugin.
+    ///
+    /// # Errors
+    /// Returns an error when the block exceeds the activated maximum block size
+    /// or when the plugin reports a process error.
+    pub fn process_interleaved(&mut self, input: &[f32]) -> Result<()> {
+        let frames = input.len() / 2;
+        if frames == 0 {
+            return Ok(());
+        }
+        if frames > self.max_block_size {
+            return Err(Error::Other(format!(
+                "editor monitor block of {frames} frames exceeds max block size {}",
+                self.max_block_size
+            )));
+        }
+        for channel in 0..2 {
+            let scratch = &mut self.scratch_input[channel];
+            scratch.fill(0.0);
+            for frame in 0..frames {
+                scratch[frame] = input[frame * 2 + channel];
+            }
+            self.scratch_output[channel][..frames].fill(0.0);
+        }
+
+        let input_refs: [&[f32]; 2] = [
+            &self.scratch_input[0][..frames],
+            &self.scratch_input[1][..frames],
+        ];
+        let (left, right) = self.scratch_output.split_at_mut(1);
+        let mut output_refs: [&mut [f32]; 2] = [&mut left[0][..frames], &mut right[0][..frames]];
+        let buses = [BusRange::new(0, 2)];
+        let mut buffer = AudioBuffer::new(&input_refs, &mut output_refs, frames, &buses, &buses);
+        let events = EventList::new();
+        let mut output_events = EventList::new();
+        let mut context = ProcessContext {
+            sample_rate: self.sample_rate,
+            max_block_size: self.max_block_size,
+            transport: None,
+            output_events: &mut output_events,
+        };
+        match self.plugin.process(&mut buffer, &events, &mut context)? {
+            ProcessStatus::Error => Err(Error::Other("editor plugin process failed".into())),
+            ProcessStatus::Continue | ProcessStatus::Sleep | ProcessStatus::Tail { .. } => Ok(()),
+        }
+    }
+
+    /// Screenshot capture is not yet implemented for winit windows.
+    ///
+    /// # Errors
+    /// Always returns [`Error::Other`] on Linux and Windows.
+    pub fn capture_png(&self) -> Result<Vec<u8>> {
+        Err(Error::Other(
+            "plugin editor screenshot capture is not implemented on this platform".into(),
+        ))
+    }
+
+    fn close(&mut self) {
+        if !self.open {
+            return;
+        }
+        if let Some(editor) = self.plugin.editor() {
+            editor.close();
+        }
+        if let Ok(mut closed) = closed_windows().lock() {
+            closed.remove(&self.window.id());
+        }
+        self.window.set_visible(false);
+        self.open = false;
+    }
+}
+
+impl Drop for EditorWindow {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
+fn create_window(title: &str) -> Result<Window> {
+    EVENT_LOOP.with(|slot| {
+        let borrow = slot.borrow();
+        let event_loop = borrow
+            .as_ref()
+            .ok_or_else(|| Error::Other("native window host is unavailable".into()))?;
+        let attributes = Window::default_attributes()
+            .with_title(title.to_owned())
+            .with_inner_size(LogicalSize::new(760.0, 560.0))
+            .with_resizable(true)
+            .with_visible(false);
+        #[allow(deprecated)]
+        event_loop
+            .create_window(attributes)
+            .map_err(|error| Error::Other(format!("create plugin window: {error}")))
+    })
+}
+
+fn parent_handle(window: &Window) -> Result<WindowHandle> {
+    let handle = window
+        .window_handle()
+        .map_err(|error| Error::Other(format!("plugin window handle unavailable: {error}")))?;
+    match handle.as_raw() {
+        RawWindowHandle::Win32(handle) => Ok(WindowHandle::HWND(handle.hwnd.get() as *mut c_void)),
+        RawWindowHandle::Xlib(handle) => Ok(WindowHandle::X11(u64::from(handle.window))),
+        RawWindowHandle::Xcb(handle) => Ok(WindowHandle::X11(u64::from(handle.window.get()))),
+        _ => Err(Error::Other(
+            "plugin editor requires X11 on Linux or Win32 on Windows".into(),
+        )),
+    }
+}
+
+fn apply_window_size(window: &Window, (width, height): (u32, u32), resizable: bool) {
+    let size = PhysicalSize::new(width, height);
+    let _ = window.request_inner_size(size);
+    window.set_resizable(resizable);
+    if resizable {
+        window.set_min_inner_size(None::<PhysicalSize<u32>>);
+        window.set_max_inner_size(None::<PhysicalSize<u32>>);
+    } else {
+        window.set_min_inner_size(Some(size));
+        window.set_max_inner_size(Some(size));
+    }
+}
+
+fn editor_layout(plugin: &dyn Plugin<f32>) -> BusLayout {
+    plugin
+        .supported_layouts()
+        .iter()
+        .find(|layout| layout.total_input_channels() == 2 && layout.total_output_channels() == 2)
+        .cloned()
+        .unwrap_or_else(BusLayout::stereo)
+}

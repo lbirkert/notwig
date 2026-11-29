@@ -100,7 +100,7 @@ command catalog and are not rebindable.
 
 ### Default bindings
 
-`Cmd` is the Command key on macOS.
+`Cmd` below means Command on macOS and Ctrl on Windows/Linux. Notwig uses the platform command modifier throughout the editor and shortcut parser.
 
 | Category | Command | Default |
 | --- | --- | --- |

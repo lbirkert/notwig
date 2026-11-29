@@ -393,7 +393,7 @@ fn render_bundle(
 fn scan_plugins(cache_path: &Path) -> Result<(), AppError> {
     let started = std::time::Instant::now();
     let mut host = notwig_plugins::PluginHost::new();
-    let descriptors = host.scan(&plugin_scan_paths());
+    let descriptors = host.scan(&[]);
     host.save_cache(cache_path)
         .map_err(|err| AppError::Gui(err.to_string()))?;
     tracing::info!(
@@ -439,22 +439,6 @@ fn load_plugin_probe(use_probe: bool) -> Result<(), AppError> {
     Ok(())
 }
 
-fn plugin_scan_paths() -> Vec<PathBuf> {
-    let mut paths = Vec::new();
-    if let Some(home) = std::env::var_os("HOME") {
-        let home = PathBuf::from(home);
-        paths.push(home.join("Library/Audio/Plug-Ins/VST3"));
-        paths.push(home.join("Library/Audio/Plug-Ins/VST"));
-        paths.push(home.join("Library/Audio/Plug-Ins/Components"));
-        paths.push(home.join("Library/Audio/Plug-Ins/CLAP"));
-    }
-    paths.push(PathBuf::from("/Library/Audio/Plug-Ins/VST3"));
-    paths.push(PathBuf::from("/Library/Audio/Plug-Ins/VST"));
-    paths.push(PathBuf::from("/Library/Audio/Plug-Ins/Components"));
-    paths.push(PathBuf::from("/Library/Audio/Plug-Ins/CLAP"));
-    paths
-}
-
 fn render_doc(
     doc: &ProjectDoc,
     bundle: &Path,
@@ -493,8 +477,7 @@ fn render_doc(
             || device.type_id.starts_with("clap.")
             || device.type_id.starts_with("lv2.")
     }) {
-        let paths = plugin_scan_paths();
-        let _ = plugins.scan(&paths);
+        let _ = plugins.scan(&[]);
         plugins.cache().descriptors()
     } else {
         Vec::new()

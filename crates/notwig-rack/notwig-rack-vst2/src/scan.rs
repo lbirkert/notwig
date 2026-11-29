@@ -60,35 +60,39 @@ pub fn default_vst2_paths() -> Vec<PathBuf> {
         out.extend(std::env::split_paths(&paths));
     }
 
-    if let Some(home) = std::env::var_os("HOME") {
-        let mut user = PathBuf::from(home);
-        #[cfg(target_os = "macos")]
-        user.push("Library/Audio/Plug-Ins/VST");
-        #[cfg(target_os = "linux")]
-        user.push(".vst");
-        #[cfg(target_os = "windows")]
-        user.push("VSTPlugins");
-        out.push(user);
-    }
-
     #[cfg(target_os = "macos")]
-    out.push(PathBuf::from("/Library/Audio/Plug-Ins/VST"));
+    {
+        if let Some(home) = std::env::var_os("HOME") {
+            out.push(PathBuf::from(home).join("Library/Audio/Plug-Ins/VST"));
+        }
+        out.push(PathBuf::from("/Library/Audio/Plug-Ins/VST"));
+    }
 
     #[cfg(target_os = "linux")]
     {
+        if let Some(home) = std::env::var_os("HOME") {
+            let home = PathBuf::from(home);
+            out.push(home.join(".vst"));
+            out.push(home.join(".lxvst"));
+        }
         out.push(PathBuf::from("/usr/lib/vst"));
         out.push(PathBuf::from("/usr/local/lib/vst"));
-        if let Some(home) = std::env::var_os("HOME") {
-            out.push(PathBuf::from(home).join(".lxvst"));
-        }
         out.push(PathBuf::from("/usr/lib/lxvst"));
         out.push(PathBuf::from("/usr/local/lib/lxvst"));
     }
 
     #[cfg(target_os = "windows")]
     {
+        if let Some(profile) = std::env::var_os("USERPROFILE") {
+            out.push(PathBuf::from(profile).join("VSTPlugins"));
+        }
         if let Some(program_files) = std::env::var_os("ProgramFiles") {
             let base = PathBuf::from(program_files);
+            out.push(base.join("VstPlugins"));
+            out.push(base.join("Steinberg").join("VstPlugins"));
+        }
+        if let Some(program_files_x86) = std::env::var_os("ProgramFiles(x86)") {
+            let base = PathBuf::from(program_files_x86);
             out.push(base.join("VstPlugins"));
             out.push(base.join("Steinberg").join("VstPlugins"));
         }

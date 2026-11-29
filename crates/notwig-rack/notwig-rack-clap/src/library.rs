@@ -72,26 +72,33 @@ impl PluginScanner for ClapScanner {
 #[must_use]
 pub fn default_clap_paths() -> Vec<PathBuf> {
     let mut out = Vec::new();
-    if let Some(home) = std::env::var_os("HOME") {
-        let mut user = PathBuf::from(home);
-        #[cfg(target_os = "macos")]
-        user.push("Library/Audio/Plug-Ins/CLAP");
-        #[cfg(target_os = "linux")]
-        user.push(".clap");
-        #[cfg(target_os = "windows")]
-        user.push("AppData/Local/Programs/Common/CLAP");
-        out.push(user);
+    if let Some(paths) = std::env::var_os("CLAP_PATH") {
+        out.extend(std::env::split_paths(&paths));
     }
     #[cfg(target_os = "macos")]
-    out.push(PathBuf::from("/Library/Audio/Plug-Ins/CLAP"));
+    {
+        if let Some(home) = std::env::var_os("HOME") {
+            out.push(PathBuf::from(home).join("Library/Audio/Plug-Ins/CLAP"));
+        }
+        out.push(PathBuf::from("/Library/Audio/Plug-Ins/CLAP"));
+    }
     #[cfg(target_os = "linux")]
-    out.push(PathBuf::from("/usr/lib/clap"));
+    {
+        if let Some(home) = std::env::var_os("HOME") {
+            out.push(PathBuf::from(home).join(".clap"));
+        }
+        out.push(PathBuf::from("/usr/lib/clap"));
+        out.push(PathBuf::from("/usr/local/lib/clap"));
+    }
     #[cfg(target_os = "windows")]
     {
-        if let Some(pf) = std::env::var_os("CommonProgramFiles") {
-            let mut p = PathBuf::from(pf);
-            p.push("CLAP");
-            out.push(p);
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            out.push(PathBuf::from(local).join("Programs/Common/CLAP"));
+        } else if let Some(profile) = std::env::var_os("USERPROFILE") {
+            out.push(PathBuf::from(profile).join("AppData/Local/Programs/Common/CLAP"));
+        }
+        if let Some(common) = std::env::var_os("CommonProgramFiles") {
+            out.push(PathBuf::from(common).join("CLAP"));
         }
     }
     out

@@ -360,7 +360,7 @@ mod imp {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 mod imp {
     use notwig_rack_core::{Error, Plugin, Result};
 
@@ -443,6 +443,11 @@ mod imp {
     pub fn prepare_window_host() {}
 
     pub fn pump_window_host() {}
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+mod imp {
+    pub use crate::winit_window::EditorWindow;
 }
 
 pub use imp::*;

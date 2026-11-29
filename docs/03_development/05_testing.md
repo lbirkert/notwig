@@ -50,15 +50,19 @@ Plugin integration tests build a real truce plugin and are manual-only:
 cargo install cargo-truce --version 6.3.0
 scripts/test-plugins.sh          # CLAP/VST3/VST2, plus LV2 when lilv is installed
 NOTWIG_PLUGIN_TEST_AU3=1 scripts/test-plugins.sh   # macOS AU v2 + AU v3
-scripts/test-plugins.sh --editor-only              # only the macOS editor windows
-scripts/test-plugin-parity.sh    # installed plugins across formats (macOS)
+scripts/test-plugins.sh --editor-only              # only native editor windows
+scripts/test-plugin-parity.sh    # installed plugins across formats
+
+# Cargo-native parity path (defaults to CLAP/VST3/VST2):
+cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio --no-gui
 ```
 
 The script builds `crates/notwig-plugins/tests/fixtures/truce_test_plugin`,
 sets `LV2_PATH`, and runs the ignored `plugin_integration` tests. Native editor
-tests run only on macOS because the editor host is AppKit-only. Windows runs the
-same script from Git Bash; LV2 is skipped there because the runner does not
-install lilv. All enabled formats exercise parameter updates and state
+tests run on macOS, Linux (X11), and Windows; Linux needs `DISPLAY` (use
+`xvfb-run` on headless machines). Windows runs the same script from Git
+Bash/MSYS, or `scripts/test-plugin-parity.ps1` for parity. LV2 is skipped on
+Windows because the runner does not install lilv. All enabled formats exercise parameter updates and state
 round-trips; VST3/VST2 values are normalized while CLAP/LV2/AU use native units.
 
 `.github/workflows/plugin-integration.yml` is a manual-dispatch workflow that
@@ -74,10 +78,11 @@ locally with `NOTWIG_PLUGIN_TEST_EDITOR=1 scripts/test-plugins.sh` or
 
 Hosted macOS runners can start `WindowServer`, but they do not provide a stable
 logged-in GUI/GPU session for third-party plugin editors. End-to-end window
-tests therefore belong on a self-hosted macOS runner with an interactive
+tests therefore belong on a self-hosted runner with an interactive desktop
 session (or on a developer machine); hosted CI still covers discovery, loading,
-DSP, parameters, state, latency, and the editor-unavailable stub. Notwig has no
-native editor host on Linux/Windows, so editor E2E coverage is macOS-only.
+DSP, parameters, state, and latency. Linux editor tests require X11 and can use
+`xvfb-run`; Windows editor tests require a desktop session. Editor PNG capture
+is still macOS-only, so the parity harness skips GUI comparison elsewhere.
 
 The suite lives under `crates/*/tests/`. There is one inline unit-test module
 (`notwig-core/src/dsp/monitor.rs`), one Criterion benchmark harness
@@ -132,7 +137,7 @@ tables below summarize test groups. One row can cover several test functions.
 | Engine control exchange and prepared runtimes | ✅ Implemented | ⭐⭐⭐⭐⭐ | `notwig-engine/tests/control.rs` covers the shared slot, fixed-frame sync interval, prepared-runtime installation, transport application, and playhead publication. |
 | Plugin scan, cache, and blacklist | ✅ Implemented | ⭐⭐⭐⭐ | |
 | Real plugin load and process (CLAP/VST3/VST2/LV2/AU) | ✅ Implemented | ⭐⭐⭐⭐⭐ | Manual `scripts/test-plugins.sh` builds the truce fixture and runs `notwig-plugins/tests/plugin_integration.rs`: discovery, load, capabilities, parameter updates, state round-trip, latency, re-prepare, silence, zero-frame blocks, and repeated instantiation. |
-| Installed plugin cross-format parity | ✅ Implemented | ⭐⭐⭐⭐ | Manual `scripts/test-plugin-parity.sh` runs `plugin_format_parity.rs` on macOS: groups the same installed plugin across formats, compares editor size and PNG content, randomizes matched parameters deterministically, renders one generated clip per format, aligns by reported latency, and writes a JSON report plus failure artifacts. |
+| Installed plugin cross-format parity | ✅ Implemented | ⭐⭐⭐⭐ | `cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio` or `scripts/test-plugin-parity.sh` runs `plugin_format_parity.rs` on macOS, Linux, and Windows: groups the same installed plugin across formats, compares editor size and PNG content on macOS, randomizes matched parameters deterministically, renders one generated clip per format, aligns by reported latency, and writes a JSON report plus failure artifacts. |
 | Plugin delay compensation across tracks | 🧪 Partial | ⭐⭐⭐⭐⭐ | `notwig-engine/tests/pdc.rs` covers flat and nested latent tracks and send-vs-direct phase coherence. Hosted plugin latency is queried through the vendored VST3/VST2/AU wrappers but is not exercised by the headless test suite. |
 
 ## Unit tests
@@ -214,7 +219,7 @@ tables below summarize test groups. One row can cover several test functions.
 | Undo and redo across panels | 🧪 Partial | ⭐⭐⭐⭐⭐ | Document undo is tested. UI surface coverage is incomplete. |
 | Startup without an audio device | 📋 Planned | ⭐⭐⭐⭐ | |
 | Window scaling and high DPI | 📋 Planned | ⭐⭐ | |
-| Native plugin editor window | 🧪 Partial | ⭐⭐⭐ | macOS manual path in `plugin_editor.rs`: open, size stability, host-to-editor parameter updates, state save/load, and reopen. Non-macOS builds assert the backend-unavailable stub. `plugin_format_parity.rs` adds installed-plugin editor size and PNG-content comparisons across formats. |
+| Native plugin editor window | 🧪 Partial | ⭐⭐⭐ | Manual path in `plugin_editor.rs` on macOS, Linux X11, and Windows: open, size stability, host-to-editor parameter updates, state save/load, and reopen. `plugin_format_parity.rs` adds installed-plugin editor size and PNG-content comparisons across formats on macOS. |
 
 ## Editing workflow tests
 
@@ -395,16 +400,16 @@ Use one shared fixture for both editors: two audio tracks, one audio clip with t
 | Real LV2 load and process | ✅ Implemented | ⭐⭐⭐ | Manual truce fixture covers discovery/load/process, control-port parameters, lilv state round-trip, and reported latency. |
 | Real AU v2/v3 load and process | 🧪 Partial | ⭐⭐⭐⭐⭐ | macOS manual tests exist; AU discovery requires installing the fixture. AU v3 async-only instantiation remains unwired. |
 | Parameter enumeration and updates | ✅ Implemented | ⭐⭐⭐⭐ | Covered for CLAP/VST3/VST2/LV2/AU through the fixture. VST3/VST2 expose normalized values; CLAP/LV2/AU expose native units. |
-| Native editor open and parameter sync | 🧪 Partial | ⭐⭐⭐ | macOS manual path; open/size/state/interaction covered, synthetic mouse input is not. |
+| Native editor open and parameter sync | 🧪 Partial | ⭐⭐⭐ | macOS/Linux X11/Windows manual path; open/size/state/interaction covered, synthetic mouse input is not. |
 | Plugin state save and restore | ✅ Implemented | ⭐⭐⭐⭐⭐ | Round-trip, wrong-UID rejection, and corrupt-blob safety covered for CLAP/VST3/VST2/LV2/AU. |
 | Plugin latency query | ✅ Implemented | ⭐⭐⭐⭐⭐ | VST3, VST2, AU, and LV2 (`reportsLatency` control port) expose latency to the adapter; the fixture advertises non-zero latency and tests per-format reporting. |
 | Plugin MIDI output | 📋 Planned | ⭐⭐⭐ | |
 | Sidechain and multi-out | 📋 Planned | ⭐⭐⭐⭐ | |
 | Out-of-process crash isolation | ✅ Implemented | ⭐⭐⭐⭐⭐ | Native audio, plugin DSP, and plugin editor windows run in a supervised `engine-host` child process. Killing the child leaves the UI alive and shows the restart overlay. `notwig-plugins/tests/host.rs` covers metadata probe ordering and failure blocking; protocol framing and remote-control tests cover the new boundary. Per-plugin process isolation settings remain planned. |
-| CLAP hosting | 🧪 Partial | ⭐⭐⭐⭐ | The adapter is enabled on native macOS builds; no real-plugin integration test. |
+| CLAP hosting | 🧪 Partial | ⭐⭐⭐⭐ | The adapter is enabled on native desktop builds; fixture integration and installed-plugin parity cover load/process/state/parameters. |
 | LV2 hosting | 🧪 Partial | ⭐⭐⭐ | The adapter is enabled on native builds with system `lilv`; the manual truce fixture covers host integration and editor lifecycle. |
 | AU v3 hosting | 🧪 Partial | ⭐⭐⭐ | Registry scan/load is enabled on macOS; no real-plugin integration test. |
-| VST2 hosting | 🧪 Partial | ⭐ | The adapter is enabled on native macOS builds; no real-plugin integration test. |
+| VST2 hosting | 🧪 Partial | ⭐ | The adapter is enabled on native desktop builds; fixture integration and installed-plugin parity cover load/process/state/parameters. |
 
 ## Persistence and recovery tests
 
@@ -443,7 +448,7 @@ Use one shared fixture for both editors: two audio tracks, one audio clip with t
 | Test | Status | Importance | Notes |
 | --- | --- | --- | --- |
 | macOS audio device playback | 🧪 Partial | ⭐⭐⭐⭐⭐ | Manual smoke test each release. |
-| Real plugin editor on macOS | 🧪 Partial | ⭐⭐⭐ | `plugin_editor.rs` via `scripts/test-plugins.sh` covers open, size, parameter state, and reopen for installed fixture formats. Synthetic mouse input and multi-window stress are still manual. |
+| Real plugin editor on desktop | 🧪 Partial | ⭐⭐⭐ | `plugin_editor.rs` via `scripts/test-plugins.sh` covers open, size, parameter state, and reopen. Synthetic mouse input and multi-window stress are still manual. |
 | Audio device hot-plug | 📋 Planned | ⭐⭐⭐ | |
 | Multi-hour session | 📋 Planned | ⭐⭐⭐⭐⭐ | |
 | Finder drag and drop with multiple files | 🧪 Partial | ⭐⭐⭐ | Single and batch paths are partly covered. |

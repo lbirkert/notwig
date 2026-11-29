@@ -92,3 +92,5 @@ deterministic sequence, renders the same generated clip through each format,
 aligns by reported latency, and writes a JSON report plus failure artifacts.
 Pass `--no-gui` or `--no-audio` to narrow the run, and `--formats=a,b` to limit
 the matrix. The harness is skipped by default under `cargo test --workspace`.
+
+Native plugin editors are hosted on macOS, Linux (X11), and Windows.

@@ -53,3 +53,4 @@
 - [Logging and Diagnostics](03_development/22_logging.md)
 - [ARA Hosting](03_development/25_ara_hosting.md)
 - [Plugin Format Parity Scan](03_development/26_plugin_format_parity.md)
+- [Platform Support](03_development/27_platform_support.md)

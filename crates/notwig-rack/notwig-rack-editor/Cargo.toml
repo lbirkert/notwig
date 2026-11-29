@@ -21,6 +21,12 @@ objc2-app-kit = { version = "0.3", features = ["NSEvent", "block2"] }
 objc2-foundation = "0.3"
 block2 = "0.6"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
+
 [lints.clippy.pedantic]
 level = "warn"
 priority = -1

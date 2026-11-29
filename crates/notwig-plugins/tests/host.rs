@@ -212,11 +212,11 @@ fn stale_cache_schema_is_discarded() {
     );
 
     std::fs::write(&path, r#"{"version":0,"records":{}}"#).expect("write stale cache");
-    assert!(
+    assert_eq!(
         PluginCache::load(&path)
             .expect("load stale cache")
-            .descriptors()
-            .is_empty()
+            .descriptors(),
+        Vec::new()
     );
     let _ = std::fs::remove_file(path);
 }

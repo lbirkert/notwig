@@ -7,10 +7,13 @@ render audio and MIDI.
 
 There are two ways to run it:
 
-- **Native macOS build.** Install a recent Rust toolchain and the platform
-  audio and plugin SDKs used by CPAL and the VST3/VST2/CLAP/LV2/AU host. LV2
-  also needs the system `lilv` library (`brew install lilv`). From the
-  repository root, run `cargo run -p notwig-app`.
+- **Native desktop build.** Install a recent Rust toolchain and the platform
+  audio and plugin SDKs used by CPAL and the VST3/VST2/CLAP/LV2/AU host. macOS
+  uses the platform SDKs; Linux needs ALSA and X11 development packages;
+  Windows uses the MSVC toolchain with Visual Studio Build Tools. LV2 also needs
+  the system `lilv` library (`brew install lilv` on macOS, `liblilv-dev` on
+  Debian/Ubuntu). From the repository root, run `cargo run -p notwig-app`.
+  See [Platform Support](../03_development/27_platform_support.md).
 - **Browser build.** Build `crates/notwig-web` with `wasm-pack` and serve the
   generated static files. Native plugins and native extension libraries are
   unavailable; only `wasm` extension targets run in the browser.
@@ -47,7 +50,7 @@ appears.
 3. Double-click a clip to open its editor. MIDI clips open the MIDI editor and
    audio clips open the audio editor.
 4. Press **Space** to play and stop.
-5. Use **Cmd+S** to save the project.
+5. Use **Cmd/Ctrl+S** to save the project.
 
 The vertical play-start marker in the arranger is where playback begins. Click
 the ruler to move it. The playhead moves during playback and returns to the play
@@ -80,8 +83,9 @@ Use **Restart engine** to rebuild it. If no audio device is available, open
 **FILE > Settings…** and select a working driver and device.
 
 Notwig keeps timestamped diagnostic logs in its app directory. On macOS they are
-under `~/Library/Application Support/notwig/logs/`; on Linux they are under
-`~/.config/notwig/logs/`. The app log records UI and project activity, while the
+under `~/Library/Application Support/notwig/logs/`; on Linux under
+`$XDG_CONFIG_HOME/notwig/logs/` or `~/.config/notwig/logs/`; on Windows under
+`%APPDATA%\notwig\logs\`. The app log records UI and project activity, while the
 engine log records audio-engine startup, device changes, builds, and plugin
 editors. The browser build stores its app log under `notwig/logs/` in the
 browser's OPFS storage. Attach the newest log files when reporting a problem.

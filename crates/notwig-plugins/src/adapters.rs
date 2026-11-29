@@ -61,14 +61,12 @@ pub(crate) fn info_from_descriptor(descriptor: &PluginDescriptor) -> notwig_rack
     }
 }
 
-#[cfg(target_os = "macos")]
 pub(crate) fn load_plugin(
     descriptor: &PluginDescriptor,
 ) -> Result<Box<dyn notwig_rack::core::Plugin<f32>>, PluginError> {
     catch_load(|| load_plugin_inner(descriptor))
 }
 
-#[cfg(target_os = "macos")]
 #[allow(unreachable_patterns)]
 fn load_plugin_inner(
     descriptor: &PluginDescriptor,

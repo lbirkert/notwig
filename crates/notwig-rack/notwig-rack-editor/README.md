@@ -14,8 +14,11 @@ title, sample rate, and maximum block size. The window:
 - exposes Space-key transport toggles, and
 - captures the content view as PNG for diagnostics and parity tests.
 
-On macOS the implementation uses AppKit. Other targets compile a stub whose
-`open` returns an error.
+macOS windows use AppKit. Linux and Windows use `winit`; Linux passes X11
+window ids and Windows passes `HWND`. Editor PNG capture is implemented on
+macOS; Linux and Windows return an explicit unsupported error for capture while
+still supporting open, focus, resize, parameter polling, state, and monitor
+processing. Other targets compile a stub whose `open` returns an error.
 
 This crate is re-exported by the `notwig-rack` umbrella crate behind its
 `editor` feature. The Notwig app keeps its engine-process policy, descriptor

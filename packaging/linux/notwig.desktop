@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Notwig
+GenericName=Digital Audio Workstation
+Comment=Lightweight extensible digital audio workstation
+Exec=notwig
+Icon=notwig
+Terminal=false
+Categories=AudioVideo;Audio;Midi;
+MimeType=application/x-notwig;
+StartupWMClass=notwig

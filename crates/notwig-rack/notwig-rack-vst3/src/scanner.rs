@@ -58,26 +58,33 @@ impl PluginScanner for Vst3Scanner {
 #[must_use]
 pub fn default_vst3_paths() -> Vec<PathBuf> {
     let mut out = Vec::new();
-    if let Some(home) = std::env::var_os("HOME") {
-        let mut user = PathBuf::from(home);
-        #[cfg(target_os = "macos")]
-        user.push("Library/Audio/Plug-Ins/VST3");
-        #[cfg(target_os = "linux")]
-        user.push(".vst3");
-        #[cfg(target_os = "windows")]
-        user.push("AppData/Local/Programs/Common/VST3");
-        out.push(user);
+    if let Some(paths) = std::env::var_os("VST3_PATH") {
+        out.extend(std::env::split_paths(&paths));
     }
     #[cfg(target_os = "macos")]
-    out.push(PathBuf::from("/Library/Audio/Plug-Ins/VST3"));
+    {
+        if let Some(home) = std::env::var_os("HOME") {
+            out.push(PathBuf::from(home).join("Library/Audio/Plug-Ins/VST3"));
+        }
+        out.push(PathBuf::from("/Library/Audio/Plug-Ins/VST3"));
+    }
     #[cfg(target_os = "linux")]
-    out.push(PathBuf::from("/usr/lib/vst3"));
+    {
+        if let Some(home) = std::env::var_os("HOME") {
+            out.push(PathBuf::from(home).join(".vst3"));
+        }
+        out.push(PathBuf::from("/usr/lib/vst3"));
+        out.push(PathBuf::from("/usr/local/lib/vst3"));
+    }
     #[cfg(target_os = "windows")]
     {
-        if let Some(pf) = std::env::var_os("CommonProgramFiles") {
-            let mut p = PathBuf::from(pf);
-            p.push("VST3");
-            out.push(p);
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            out.push(PathBuf::from(local).join("Programs/Common/VST3"));
+        } else if let Some(profile) = std::env::var_os("USERPROFILE") {
+            out.push(PathBuf::from(profile).join("AppData/Local/Programs/Common/VST3"));
+        }
+        if let Some(common) = std::env::var_os("CommonProgramFiles") {
+            out.push(PathBuf::from(common).join("VST3"));
         }
     }
     out

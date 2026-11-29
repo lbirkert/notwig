@@ -1,14 +1,21 @@
 # Plugin Format Parity Scan
 
-`crates/notwig-plugins/tests/plugin_format_parity.rs` is a manual macOS harness
-for installed plugins. It finds plugins that exist in more than one hosted
+`crates/notwig-plugins/tests/plugin_format_parity.rs` is a manual desktop
+harness for installed plugins. It runs on macOS, Linux (X11), and Windows. It finds plugins that exist in more than one hosted
 format and checks that the formats behave like the same plugin: same editor
 size and content, same parameter response, and the same rendered audio.
 
-Run it through `scripts/test-plugin-parity.sh`. The script enables the formats
-available on the machine, sets the report location, and starts the custom test
-harness. `cargo test --workspace` does not run it; the harness skips itself
-unless `NOTWIG_PLUGIN_PARITY=1` is set.
+Run it directly through Cargo; default `notwig-plugins` features enable CLAP,
+VST3, and VST2:
+
+```sh
+cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio
+```
+
+`scripts/test-plugin-parity.sh` is a convenience wrapper that enables the
+formats available on the host OS, sets the platform cache path, and writes a
+timestamped report. `cargo test --workspace` does not run it; the harness skips
+itself unless `NOTWIG_PLUGIN_PARITY=1` is set.
 
 Related: [`Testing`](05_testing.md), [`Plugin Hosting`](16_plugin_hosting.md),
 and [`Crate Reference`](07_crate_reference.md).
@@ -70,7 +77,8 @@ format-specific labels) or the mean per-channel difference is no larger than
 Captures are intentionally content-view-only so host title bars do not count.
 Some GPU- or layer-backed editors may not render into the offscreen bitmap; the
 harness reports capture failure rather than pretending the images matched.
-`--no-gui` disables this phase.
+`--no-gui` disables this phase. Editor capture is currently macOS-only, so the
+harness defaults to `--no-gui` on Linux and Windows; `--gui` forces the attempt.
 
 With `--no-audio`, the harness skips the audio-probe instances entirely and
 loads each candidate format only once, for editor capture. This avoids the
@@ -117,7 +125,9 @@ versus VST3/AU/LV2 comparison unless latency differences are ignored.
 ## 5. Report and artifacts
 
 The JSON report is written atomically after every group, so a later plugin
-crash does not discard earlier results. Each group records:
+crash does not discard earlier results. On Linux and Windows, plugin audio and
+window hosting use the native CPAL/winit backends; Linux needs X11 for editor
+windows. Each group records:
 
 - descriptor metadata and capabilities per format,
 - parameter count, reported latency, and parameter read-back mismatches,

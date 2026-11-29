@@ -1,5 +1,5 @@
 #[cfg(all(
-    target_os = "macos",
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
     any(
         feature = "vst3",
         feature = "vst2",
@@ -12,7 +12,7 @@
 mod editor;
 
 #[cfg(all(
-    target_os = "macos",
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
     any(
         feature = "vst3",
         feature = "vst2",
@@ -25,7 +25,7 @@ mod editor;
 pub use editor::NativePluginWindow;
 
 #[cfg(not(all(
-    target_os = "macos",
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
     any(
         feature = "vst3",
         feature = "vst2",
@@ -37,7 +37,7 @@ pub use editor::NativePluginWindow;
 )))]
 mod stub;
 #[cfg(not(all(
-    target_os = "macos",
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
     any(
         feature = "vst3",
         feature = "vst2",

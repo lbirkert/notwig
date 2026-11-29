@@ -18,7 +18,7 @@
 //! `NOTWIG_PLUGIN_PARITY=1` and enables the available format features.
 
 #[cfg(all(
-    target_os = "macos",
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
     any(
         feature = "vst3",
         feature = "vst2",
@@ -29,11 +29,11 @@
     )
 ))]
 fn main() {
-    macos::main();
+    desktop::main();
 }
 
 #[cfg(not(all(
-    target_os = "macos",
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
     any(
         feature = "vst3",
         feature = "vst2",
@@ -45,12 +45,12 @@ fn main() {
 )))]
 fn main() {
     eprintln!(
-        "plugin format parity requires macOS and at least one plugin format feature; skipping"
+        "plugin format parity requires a desktop OS and at least one plugin format feature; skipping"
     );
 }
 
 #[cfg(all(
-    target_os = "macos",
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
     any(
         feature = "vst3",
         feature = "vst2",
@@ -60,7 +60,7 @@ fn main() {
         feature = "au3"
     )
 ))]
-mod macos {
+mod desktop {
     use std::collections::{BTreeMap, BTreeSet};
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
@@ -589,7 +589,7 @@ mod macos {
                 gui_exact_match_fraction: 0.90,
                 gui_shift_search: 256,
                 gui_settle_ms: 600,
-                gui: true,
+                gui: cfg!(target_os = "macos"),
                 audio: true,
                 include_instruments: false,
                 ignore_latency: false,
@@ -631,7 +631,8 @@ Options:
                             Required exact-match pixel fraction (default: 0.90)
   --gui-shift-search=N      Search radius in pixels for shifted UI content (default: 256)
   --gui-settle-ms=N         Time to pump editors before capture (default: 600)
-  --no-gui                  Skip editor size/content comparison
+  --no-gui                  Skip editor size/content comparison (default on Linux/Windows)
+  --gui                     Force editor size/content comparison
   --no-audio                Skip audio rendering comparison
   --include-instruments     Include instruments that expose stereo audio I/O
   --ignore-latency          Do not fail groups whose reported latency differs
@@ -656,6 +657,7 @@ Options:
                         std::process::exit(0);
                     }
                     "--no-gui" => options.gui = false,
+                    "--gui" => options.gui = true,
                     "--no-audio" => options.audio = false,
                     "--include-instruments" => options.include_instruments = true,
                     "--ignore-latency" => options.ignore_latency = true,
@@ -993,6 +995,7 @@ Options:
         let body = format!("{phase}\n{}", type_id.unwrap_or_default());
         let temporary = path.with_extension("progress.tmp");
         if std::fs::write(&temporary, body).is_ok() {
+            let _ = std::fs::remove_file(path);
             let _ = std::fs::rename(&temporary, path);
         }
     }
@@ -1135,8 +1138,11 @@ Options:
                     &mut warnings,
                 );
             }
-        } else {
+        } else if cfg!(target_os = "macos") {
             gui_report.skipped = Some("disabled by --no-gui".into());
+        } else {
+            gui_report.skipped =
+                Some("editor capture is not implemented on Linux/Windows; pass --no-gui".into());
         }
 
         let fail = !errors.is_empty()
@@ -2310,6 +2316,8 @@ Options:
         let temporary = path.with_extension("json.tmp");
         std::fs::write(&temporary, bytes)
             .map_err(|error| format!("write {}: {error}", temporary.display()))?;
+        // `rename` does not replace an existing destination on Windows.
+        let _ = std::fs::remove_file(path);
         std::fs::rename(&temporary, path)
             .map_err(|error| format!("replace {}: {error}", path.display()))
     }

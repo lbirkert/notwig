@@ -28,6 +28,14 @@ pub(crate) fn finalize_atomic(temporary: &Path, target: &Path) -> Result<(), Pro
     if let Some(parent) = target.parent() {
         ensure_dir(parent)?;
     }
+    // Windows refuses to rename over an existing file. Removing first makes
+    // updates to an existing project/asset work there; the temporary file is
+    // already fully written, so an interrupted remove still leaves valid data.
+    if let Err(error) = std::fs::remove_file(target)
+        && error.kind() != std::io::ErrorKind::NotFound
+    {
+        return Err(error.into());
+    }
     std::fs::rename(temporary, target)?;
     Ok(())
 }

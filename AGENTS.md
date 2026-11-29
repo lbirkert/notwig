@@ -12,7 +12,9 @@ phase.
   and correct real-time DSP.
 - **Stack:** Rust, Cargo workspace, `egui` + `wgpu`, CPAL, `truce-rack` for
   VST3/VST2/CLAP/LV2/AU plugin hosting.
-- **Platform:** macOS first; platform-specific code sits behind adapters.
+- **Platform:** macOS first; Linux (X11) and Windows 11 are supported for the
+  native app and VST3/CLAP/VST2 plugins. Platform-specific code sits behind
+  adapters. AppImage is the Linux distribution format.
 - **Implemented today:** project bundles, autosave/recovery with a startup
   recovery modal, undo/redo, tracks, Arranger, MIDI/audio clips, audio clip
   event editing, a MIDI editor, device chains with stock EQ/Tool/Chain,
@@ -28,8 +30,8 @@ phase.
   monitoring modes, automation editing, package-side typed extension RPC,
   general extension drawing hooks, Clip Launcher/scenes, comping, warping,
   tempo/time-signature automation, modulation/macros runtime, stock
-  instruments, Windows/Linux builds, collaboration, and out-of-process plugin
-  hosting.
+  instruments, native Wayland editor embedding, Linux/Windows editor PNG
+  capture, collaboration, and out-of-process plugin hosting.
 
 ## Where to start
 

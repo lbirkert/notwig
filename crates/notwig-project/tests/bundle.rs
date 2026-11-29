@@ -48,6 +48,19 @@ fn save_and_open_roundtrip_normalizes_transport() {
 }
 
 #[test]
+fn saving_over_an_existing_bundle_replaces_the_document() {
+    let dir = temp_dir();
+    let bundle = dir.join("Song.notwig");
+    let mut doc = doc();
+    doc.meta.name = "First".into();
+    save(&doc, &bundle).unwrap();
+    doc.meta.name = "Second".into();
+    save(&doc, &bundle).unwrap();
+    assert_eq!(open(&bundle).unwrap().doc.meta.name, "Second");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn autosave_writes_atomically_and_leaves_no_temporary_file() {
     let dir = temp_dir();
     let bundle = dir.join("Song.notwig");

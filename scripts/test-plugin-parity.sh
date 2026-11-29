@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Cross-format parity scan for installed plugins.
 #
-# Scans the normal macOS plugin locations, groups the same plugin across the
-# formats that are installed, compares native editor size/content, randomizes
-# matched parameters, renders a generated clip through each format, aligns by
-# reported latency, and writes a JSON report plus failure artifacts.
+# Scans the platform plugin locations, groups the same plugin across the
+# formats that are installed, compares native editor size/content where
+# supported, randomizes matched parameters, renders a generated clip through
+# each format, aligns by reported latency, and writes a JSON report plus failure
+# artifacts.
 #
 # Usage:
 #   scripts/test-plugin-parity.sh
@@ -18,9 +19,14 @@
 #   NOTWIG_PLUGIN_PARITY_FEATURES=clap,vst3,lv2 scripts/test-plugin-parity.sh
 #
 # Requirements:
-#   macOS for native editor windows.
+#   macOS, Linux (X11), or Windows 11.
+#   Linux editor windows use X11; run under Xvfb on headless machines.
 #   LV2 additionally needs the system `lilv` library (pkg-config lilv-0).
-#   AU v3 is opt-in because it needs a signed installed component.
+#   AU/AU v3 are macOS-only; AU v3 is opt-in.
+#
+# The same workflow is available without this script:
+#   cargo test -p notwig-plugins --test plugin_format_parity \
+#     --features clap,vst3,vst2 -- --no-audio [harness args]
 #
 # The report defaults to target/plugin-parity/run-<timestamp>/report.json.
 # Set NOTWIG_PLUGIN_PARITY_DIR or pass --report/--artifacts to choose another
@@ -75,30 +81,41 @@ for arg in "$@"; do
   esac
 done
 
-if [[ "$(uname -s)" != "Darwin" ]]; then
-  echo "error: plugin format parity with native editors is macOS-only" >&2
-  echo "       (the harness still runs off macOS for audio, but editor capture is unavailable)" >&2
-  exit 1
-fi
+host_os="$(uname -s)"
+case "$host_os" in
+  Darwin) platform=macos ;;
+  Linux) platform=linux ;;
+  MINGW*|MSYS*|CYGWIN*) platform=windows ;;
+  *)
+    echo "error: unsupported host $host_os" >&2
+    exit 1
+    ;;
+esac
 
 if [[ -n "${NOTWIG_PLUGIN_PARITY_FEATURES:-}" ]]; then
   feature_list="$NOTWIG_PLUGIN_PARITY_FEATURES"
 else
   features=(clap vst3 vst2)
   if [[ "$want_lv2" == "auto" ]]; then
-    if pkg-config --exists lilv-0 2>/dev/null; then
+    if command -v pkg-config >/dev/null 2>&1 && pkg-config --exists lilv-0 2>/dev/null; then
       features+=(lv2)
-    else
+    elif [[ "$platform" == "linux" ]]; then
       echo "note: lilv-0 not found; skipping LV2 (install liblilv-dev or pass --lv2)" >&2
     fi
   elif [[ "$want_lv2" == "1" ]]; then
     features+=(lv2)
   fi
-  features+=(au)
-  if [[ "$want_au3" == "1" ]]; then
-    features+=(au3)
+  if [[ "$platform" == "macos" ]]; then
+    features+=(au)
+    if [[ "$want_au3" == "1" ]]; then
+      features+=(au3)
+    fi
   fi
   feature_list="$(IFS=,; echo "${features[*]}")"
+fi
+
+if [[ "$platform" != "macos" ]]; then
+  echo "note: editor capture is macOS-only; Linux/Windows run the audio/plugin matrix with --no-gui" >&2
 fi
 
 export NOTWIG_PLUGIN_PARITY=1
@@ -106,7 +123,11 @@ export NOTWIG_PLUGIN_PARITY_REPORT="$report"
 export NOTWIG_PLUGIN_PARITY_ARTIFACTS="$artifacts"
 export NOTWIG_PLUGIN_PARITY_DIR="$run_dir"
 
-default_cache="$HOME/Library/Caches/notwig/plugin-cache.json"
+case "$platform" in
+  macos) default_cache="$HOME/Library/Caches/notwig/plugin-cache.json" ;;
+  linux) default_cache="${XDG_CACHE_HOME:-$HOME/.cache}/notwig/plugin-cache.json" ;;
+  windows) default_cache="${LOCALAPPDATA:-$HOME/AppData/Local}/notwig/plugin-cache.json" ;;
+esac
 parity_cache="$ROOT/target/plugin-parity/plugin-cache.json"
 cache_path=""
 if [[ "$cache_mode" != "0" ]]; then

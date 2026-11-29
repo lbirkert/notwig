@@ -128,12 +128,17 @@ to host.
 
 Native editors live in the engine child, not the UI process. The adapter
 `open_editor` hook is unused. The vendored `notwig-rack-editor` crate owns the
-outer native window, AppKit lifecycle, idle pump, editor sizing, parameter
-polling, Space-key handling, and PNG capture. `notwig-plugins::NativePluginWindow`
+outer native window, platform event pump, editor sizing, parameter polling,
+Space-key handling, and PNG capture. AppKit hosts macOS windows; Linux and
+Windows use `winit` and pass an X11 window id or `HWND` to the plugin. `notwig-plugins::NativePluginWindow`
 is a thin adapter: it loads the plugin through the format adapter, maps
 descriptor/state types, and feeds the engine monitor tap into the rack editor
 instance. Each editor is a separate plugin instance from the DSP instance, so
 state crosses the boundary only at open/close and through parameter messages.
+Linux editor hosting requires X11 (XWayland is fine); native Wayland surfaces
+are not passed to plugins yet. Editor PNG capture remains macOS-only, so the
+parity harness defaults to `--no-gui` on Linux and Windows.
+
 AU editor embedding resets the plugin view's origin to `(0, 0)` and prefers its
 Auto Layout `fittingSize` or `intrinsicContentSize` when available, preventing
 views that were laid out for their own window from appearing shifted or

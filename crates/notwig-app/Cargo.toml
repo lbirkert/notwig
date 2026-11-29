@@ -50,7 +50,6 @@ clap.workspace = true
 mouse_position.workspace = true
 ureq.workspace = true
 tracing-subscriber.workspace = true
-notwig-plugins.workspace = true
 notwig-ext = { workspace = true, features = ["native"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

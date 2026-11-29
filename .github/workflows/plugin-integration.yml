@@ -28,7 +28,7 @@ on:
         default: true
       run_editor:
         description: >-
-          Run macOS native plugin editor window tests. These open real AppKit
+          Run native plugin editor window tests. These open real desktop
           windows and may abort on hosted runners without a usable GPU/UI
           session; leave off for CI.
         required: true
@@ -37,7 +37,7 @@ on:
       editor_only:
         description: >-
           Run only the native editor tests after building the fixture. Use on a
-          macOS runner with a usable GUI session; other platforms no-op.
+          runner with a usable desktop session (X11 on Linux).
         required: true
         type: boolean
         default: false
