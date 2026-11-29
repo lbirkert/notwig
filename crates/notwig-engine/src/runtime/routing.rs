@@ -1,6 +1,5 @@
 use notwig_core::TrackId;
 
-use super::graph;
 use super::{ActivePlan, TrackRuntime};
 
 impl ActivePlan {
@@ -19,7 +18,7 @@ impl ActivePlan {
         let Some(track) = self.tracks.get(&id) else {
             return;
         };
-        let target = graph::output_target(&track.plan, self.master);
+        let target = track.plan.output_target(self.master);
         let send_count = track.plan.sends.len();
         if let Some(target_id) = target {
             if target_id != id {

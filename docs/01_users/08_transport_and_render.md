@@ -106,6 +106,11 @@ The default range spans the arrangement. If the end is not after the start, the
 **Render…** button is disabled. The output path is chosen after starting the
 render.
 
+In the browser build, the rendered mixdown is downloaded directly instead of
+being written to a chosen path. Every format above is available except stems,
+which remain native-only. MP3 export requires one of the standard MPEG Layer III
+sample rates, all at or below 48 kHz.
+
 ## Command line rendering
 
 The application binary can render without opening the window:

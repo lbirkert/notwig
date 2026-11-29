@@ -9,9 +9,9 @@ use notwig_ext_api::{
 use wasmtime::{Engine, Instance, Linker, Memory, Module, Store, StoreLimitsBuilder, TypedFunc};
 
 use super::host::{self, HostState};
-use super::status::{check_status, param_wire};
 use super::{FUEL_PER_CALL, WASM_MEMORY_LIMIT};
 use crate::error::{ExtensionError, wasm_err};
+use crate::wire::{check_status, param_wire};
 
 type ProcessFn = TypedFunc<(i32, i32, i32, i32, i32, i64, i32), i32>;
 

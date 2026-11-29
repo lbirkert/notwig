@@ -205,6 +205,26 @@ fn nested_parameters_reach_children() {
 }
 
 #[test]
+fn oversized_blocks_match_a_single_prepared_block() {
+    let mut chunked =
+        ContainerProcessor::new(&spec(ContainerRouting::StageThenChildren, Some(1.0)));
+    chunked.set_stage(Box::new(Fake::mul(2.0, 0)));
+    let mut small = config();
+    small.max_block_size = 4;
+    chunked.prepare(small).unwrap();
+    let output = process(&mut chunked, &[0.25; 32]);
+
+    let mut reference =
+        ContainerProcessor::new(&spec(ContainerRouting::StageThenChildren, Some(1.0)));
+    reference.set_stage(Box::new(Fake::mul(2.0, 0)));
+    reference.prepare(config()).unwrap();
+    let expected = process(&mut reference, &[0.25; 32]);
+
+    assert_eq!(output, expected);
+    assert!(output.iter().all(|sample| (*sample - 0.5).abs() < 1e-6));
+}
+
+#[test]
 fn latency_sums_stage_and_children() {
     let mut container = ContainerProcessor::new(&spec(ContainerRouting::StageThenChildren, None));
     container.set_stage(Box::new(Fake::add(0.0, 10)));

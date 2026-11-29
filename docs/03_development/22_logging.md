@@ -25,6 +25,11 @@ Each process run creates one file:
 | App / CLI | `app-YYYYMMDD-HHMMSSZ-<pid>.log` | UI, workspace, audio device, extensions, project, render, and plugin-catalog lifecycle |
 | `engine-host` | `engine-YYYYMMDD-HHMMSSZ-<pid>.log` | Engine child startup, device opening, runtime builds, editor hosting, recording, and child errors |
 
+User-visible errors are mirrored to the log at `error` level. This covers
+notifications produced through `notify_error`, engine build/runtime failures,
+plugin metadata/load failures, and editor open/close errors, so a dismissable
+notification never hides the only diagnostic record.
+
 The app directory is also the root for `audio.json`, `extensions.json`,
 `extensions/`, `projects.json`, and `shortcuts.json`. The disposable plugin scan
 cache lives in the platform cache directory instead

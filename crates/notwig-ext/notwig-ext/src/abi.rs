@@ -1,8 +1,8 @@
 //! Stable facade for the native WASM extension host.
 //!
 //! The module tree separates engine setup, instance lifecycle, memory access,
-//! host imports, and status/parameter decoding. Call sites keep using
-//! [`ExtensionEngines`] and [`ExtensionInstance`] through this facade.
+//! and host imports. Call sites keep using [`ExtensionEngines`] and
+//! [`ExtensionInstance`] through this facade.
 
 use wasmtime::{Config, Engine, OptLevel};
 
@@ -11,7 +11,6 @@ use crate::error::{ExtensionError, wasm_err};
 mod host;
 mod instance;
 mod memory;
-mod status;
 
 pub(crate) use instance::ExtensionInstance;
 

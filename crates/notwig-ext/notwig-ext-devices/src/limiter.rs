@@ -1,17 +1,15 @@
 use std::time::Duration;
 
 use egui::{Align2, FontId, Sense, Vec2};
-use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Port, PortDir, SignalType, Unit};
+use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
 use notwig_core::{DeviceKind, ParamId, SchemaVersion};
 use notwig_ext_api::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
 use notwig_ui::{draw_stereo_meter_with_peak, knob, palette, section};
 use uuid::Uuid;
 
-use crate::dynamics::{
-    History, HistorySample, METER_MIN_DB, ThresholdCurve, follow_peak, linear_to_db,
-    paint_history_graph,
-};
+use crate::dynamics::{MeterHistory, ThresholdCurve, paint_history_graph};
 use crate::ui::knob_label;
+use crate::util::{db_to_gain, stereo_audio_ports, time_coeff};
 
 /// Device type id for the stock limiter.
 pub const TYPE_ID: &str = "notwig.ext.devices.limiter";
@@ -66,14 +64,7 @@ pub struct LimiterDevice {
     delay_pos: usize,
     gain_history: Vec<f32>,
     gain_pos: usize,
-    history: History,
-    level_db: f32,
-    meter_left_db: f32,
-    meter_right_db: f32,
-    meter_peak_db: f32,
-    gain_reduction_db: f32,
-    last_meter_time: f64,
-    last_history_time: f64,
+    meter: MeterHistory,
 }
 
 impl Default for LimiterDevice {
@@ -91,14 +82,7 @@ impl Default for LimiterDevice {
             delay_pos: 0,
             gain_history: Vec::new(),
             gain_pos: 0,
-            history: History::new(),
-            level_db: METER_MIN_DB,
-            meter_left_db: METER_MIN_DB,
-            meter_right_db: METER_MIN_DB,
-            meter_peak_db: METER_MIN_DB,
-            gain_reduction_db: 0.0,
-            last_meter_time: 0.0,
-            last_history_time: -1.0,
+            meter: MeterHistory::new(),
         };
         limiter.update_threshold();
         limiter.update_release();
@@ -108,65 +92,11 @@ impl Default for LimiterDevice {
 
 impl LimiterDevice {
     fn update_threshold(&mut self) {
-        self.threshold = 10.0_f64.powf(self.threshold_db / 20.0) as f32;
+        self.threshold = db_to_gain(self.threshold_db);
     }
 
     fn update_release(&mut self) {
-        let samples = (self.release_seconds * self.sample_rate).max(1.0);
-        self.release_coeff = (1.0 - (-1.0 / samples).exp()) as f32;
-        self.release_coeff = self.release_coeff.clamp(0.0, 1.0);
-    }
-
-    fn reset_meters(&mut self) {
-        self.history = History::new();
-        self.level_db = METER_MIN_DB;
-        self.meter_left_db = METER_MIN_DB;
-        self.meter_right_db = METER_MIN_DB;
-        self.meter_peak_db = METER_MIN_DB;
-        self.gain_reduction_db = 0.0;
-        self.last_meter_time = 0.0;
-        self.last_history_time = -1.0;
-    }
-
-    fn update_meters(&mut self, meter: DeviceMeterSnapshot, now: f64) {
-        let dt = if self.last_meter_time > 0.0 {
-            (now - self.last_meter_time).clamp(1.0 / 240.0, 0.25) as f32
-        } else {
-            1.0 / 60.0
-        };
-        self.last_meter_time = now;
-        let input_peak = meter.input_peak_l.max(meter.input_peak_r);
-        let output_peak = meter.output_peak_l.max(meter.output_peak_r);
-        let level_db = follow_peak(self.level_db, linear_to_db(input_peak), 48.0 * dt);
-        self.level_db = level_db;
-        let gain_db = if input_peak > 1e-6 {
-            linear_to_db((output_peak / input_peak).clamp(0.0, 1.0))
-        } else {
-            self.gain_reduction_db
-        };
-        self.gain_reduction_db = gain_db;
-
-        self.meter_left_db = follow_peak(
-            self.meter_left_db,
-            linear_to_db(meter.output_peak_l),
-            48.0 * dt,
-        );
-        self.meter_right_db = follow_peak(
-            self.meter_right_db,
-            linear_to_db(meter.output_peak_r),
-            48.0 * dt,
-        );
-        let peak_db = self.meter_left_db.max(self.meter_right_db);
-        if peak_db >= self.meter_peak_db {
-            self.meter_peak_db = peak_db;
-        } else {
-            self.meter_peak_db = (self.meter_peak_db - 15.0 * dt).max(METER_MIN_DB);
-        }
-
-        if self.last_history_time < 0.0 || now - self.last_history_time >= 1.0 / 60.0 {
-            self.history.push(HistorySample { level_db, gain_db });
-            self.last_history_time = now;
-        }
+        self.release_coeff = time_coeff(self.release_seconds, self.sample_rate).clamp(0.0, 1.0);
     }
 }
 
@@ -180,22 +110,7 @@ impl DeviceExtension for LimiterDevice {
             type_id: TYPE_ID.into(),
             version: SchemaVersion::V0,
             kind: DeviceKind::AudioFx,
-            ports: vec![
-                Port {
-                    id: "in".into(),
-                    dir: PortDir::In,
-                    signal: SignalType::Audio(2),
-                    name: "Input".into(),
-                    optional: false,
-                },
-                Port {
-                    id: "out".into(),
-                    dir: PortDir::Out,
-                    signal: SignalType::Audio(2),
-                    name: "Output".into(),
-                    optional: false,
-                },
-            ],
+            ports: stereo_audio_ports(),
             params: vec![
                 ParamSpec::continuous(
                     threshold_id(),
@@ -224,7 +139,7 @@ impl DeviceExtension for LimiterDevice {
 
     fn draw(&mut self, ui: &mut egui::Ui, meter: DeviceMeterSnapshot) {
         let now = ui.input(|input| input.time);
-        self.update_meters(meter, now);
+        self.meter.update(meter, now);
         section(ui, "Limiter");
 
         let width = ui.available_width();
@@ -237,7 +152,7 @@ impl DeviceExtension for LimiterDevice {
             paint_history_graph(
                 ui.painter(),
                 graph_rect,
-                &self.history,
+                &self.meter.history,
                 self.threshold_db as f32,
                 ThresholdCurve::FollowGain,
                 true,
@@ -245,7 +160,7 @@ impl DeviceExtension for LimiterDevice {
             ui.painter().with_clip_rect(graph_rect).text(
                 graph_rect.min + egui::vec2(6.0, 5.0),
                 Align2::LEFT_TOP,
-                format!("GR {:.1} dB", self.gain_reduction_db),
+                format!("GR {:.1} dB", self.meter.gain_reduction_db),
                 FontId::monospace(9.0),
                 palette::TEXT_MUTED,
             );
@@ -256,9 +171,9 @@ impl DeviceExtension for LimiterDevice {
             draw_stereo_meter_with_peak(
                 ui.painter(),
                 meter_rect,
-                to_linear(self.meter_left_db),
-                to_linear(self.meter_right_db),
-                Some(to_linear(self.meter_peak_db)),
+                to_linear(self.meter.left_db),
+                to_linear(self.meter.right_db),
+                Some(to_linear(self.meter.peak_db)),
             );
         });
 
@@ -317,7 +232,7 @@ impl DeviceExtension for LimiterDevice {
         self.gain_history = vec![1.0; self.lookahead + 1];
         self.gain_pos = 0;
         self.update_release();
-        self.reset_meters();
+        self.meter.reset();
     }
 
     fn set_param(&mut self, param_id: ParamId, value: f64) -> bool {

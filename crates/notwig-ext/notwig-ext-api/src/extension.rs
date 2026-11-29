@@ -13,9 +13,7 @@ use crate::audio_editor::{
 use crate::bottom_panel::{
     BottomPanelContext, BottomPanelExtension, BottomPanelFrame, BottomPanelResponse,
 };
-use crate::command::{
-    CommandContext, CommandDescriptor, CommandEffect, CommandExtension, MAX_COMMAND_EDITS,
-};
+use crate::command::{CommandContext, CommandDescriptor, CommandEffect, CommandExtension};
 use crate::context::{DeviceDrawContext, DeviceMeterSnapshot};
 use crate::extension_point::ExtensionPoint;
 use crate::note::{NOTE_EVENT_BYTES, NoteEvent, decode_note_event};
@@ -423,15 +421,8 @@ impl Extension {
     /// Returns a packed pointer to the serialized registration manifest.
     #[must_use]
     pub fn registrations_pointer(&self) -> i64 {
-        self.registrations_result().map_or(0, |(ptr, len)| {
-            let Ok(ptr) = u32::try_from(ptr) else {
-                return 0;
-            };
-            let Ok(len) = u32::try_from(len) else {
-                return 0;
-            };
-            i64::try_from(pack_ptr_len(ptr, len)).unwrap_or(0)
-        })
+        self.registrations_result()
+            .map_or(0, |(ptr, len)| pack_native_ptr_len(ptr, len))
     }
 
     /// Executes a command with a postcard-encoded context.
@@ -445,11 +436,7 @@ impl Extension {
         let context = postcard::from_bytes::<CommandContext>(context_bytes).ok()?;
         let mut instance = (command.create)();
         let effect = instance.execute(&context);
-        match &effect {
-            CommandEffect::Apply { edits, .. } if edits.len() > MAX_COMMAND_EDITS => return None,
-            CommandEffect::Error { message } if message.len() > 4096 => return None,
-            CommandEffect::None | CommandEffect::Apply { .. } | CommandEffect::Error { .. } => {}
-        }
+        effect.validate_limits().ok()?;
         postcard::to_allocvec(&effect).ok()
     }
 
@@ -470,15 +457,7 @@ impl Extension {
     #[must_use]
     pub fn execute_command_pointer(&self, id: &str, context_bytes: &[u8]) -> i64 {
         self.execute_command_result(id, context_bytes)
-            .map_or(0, |(ptr, len)| {
-                let Ok(ptr) = u32::try_from(ptr) else {
-                    return 0;
-                };
-                let Ok(len) = u32::try_from(len) else {
-                    return 0;
-                };
-                i64::try_from(pack_ptr_len(ptr, len)).unwrap_or(0)
-            })
+            .map_or(0, |(ptr, len)| pack_native_ptr_len(ptr, len))
     }
 
     /// Returns a packed pointer to the serialized spec for `type_id`.
@@ -655,13 +634,7 @@ impl Extension {
         let Some((ptr, len)) = self.draw_bottom_panel_bytes(handle, context_bytes) else {
             return 0;
         };
-        let Ok(ptr) = u32::try_from(ptr as usize) else {
-            return 0;
-        };
-        let Ok(len) = u32::try_from(len) else {
-            return 0;
-        };
-        i64::try_from(pack_ptr_len(ptr, len)).unwrap_or(0)
+        pack_native_ptr_len(ptr as usize, len)
     }
 
     /// Draws a bottom panel and returns its validated frame.
@@ -725,13 +698,7 @@ impl Extension {
         let Some((ptr, len)) = self.draw_audio_sub_editor_bytes(handle, context_bytes) else {
             return 0;
         };
-        let Ok(ptr) = u32::try_from(ptr as usize) else {
-            return 0;
-        };
-        let Ok(len) = u32::try_from(len) else {
-            return 0;
-        };
-        i64::try_from(pack_ptr_len(ptr, len)).unwrap_or(0)
+        pack_native_ptr_len(ptr as usize, len)
     }
 
     /// Draws an audio sub-editor and returns its validated frame.
@@ -797,13 +764,7 @@ impl Extension {
         let Some((ptr, len)) = self.draw_bytes(handle, context_bytes) else {
             return 0;
         };
-        let Ok(ptr) = u32::try_from(ptr as usize) else {
-            return 0;
-        };
-        let Ok(len) = u32::try_from(len) else {
-            return 0;
-        };
-        i64::try_from(pack_ptr_len(ptr, len)).unwrap_or(0)
+        pack_native_ptr_len(ptr as usize, len)
     }
 
     /// Draws a device panel and returns a pointer/length pair to the serialized
@@ -845,6 +806,16 @@ impl Extension {
             .ok()
             .flatten()
     }
+}
+
+fn pack_native_ptr_len(ptr: usize, len: usize) -> i64 {
+    let Ok(ptr) = u32::try_from(ptr) else {
+        return 0;
+    };
+    let Ok(len) = u32::try_from(len) else {
+        return 0;
+    };
+    i64::try_from(pack_ptr_len(ptr, len)).unwrap_or(0)
 }
 
 fn deliver_events(slot: &mut DeviceSlot, events: &[u8]) {

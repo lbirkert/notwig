@@ -276,10 +276,6 @@ impl Lv2Plugin {
     }
 }
 
-/// Suppress unused-import warning for `Event`.
-#[allow(dead_code)]
-fn _event_marker(_: &Event) {}
-
 impl Drop for Lv2Plugin {
     fn drop(&mut self) {
         // Tear down the editor first so the UI's `cleanup` runs

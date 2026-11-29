@@ -13,27 +13,37 @@ use crate::types::{
 /// return only serializable metadata. The host process never calls plugin code
 /// until the probe succeeds.
 pub trait PluginProbe: Send + Sync {
+    /// Return metadata for `descriptor` without running plugin code in this
+    /// process.
     fn probe(&self, descriptor: &PluginDescriptor) -> Result<PluginMetadata, PluginError>;
 }
 
+/// One format's discovery, loading, and editor entry points.
 pub trait HostAdapter: Send + Sync {
+    /// Format implemented by this adapter.
     fn format(&self) -> PluginFormat;
 
+    /// Discover plugins under `paths`, or in the format's default locations
+    /// when `paths` is empty.
     fn scan(&self, paths: &[std::path::PathBuf]) -> Result<Vec<PluginDescriptor>, PluginError>;
 
+    /// Load an instance for a descriptor previously returned by [`Self::scan`].
     fn load(&self, descriptor: &PluginDescriptor) -> Result<Box<dyn PluginInstance>, PluginError>;
 
+    /// Open the plugin's native editor, when the adapter supports it.
     fn open_editor(&self, _descriptor: &PluginDescriptor) -> Result<(), PluginError> {
         Err(PluginError::BackendUnavailable(self.format()))
     }
 }
 
+/// Adapter for a format whose backend is not compiled in.
 #[derive(Debug, Clone, Copy)]
 pub struct UnavailableAdapter {
     format: PluginFormat,
 }
 
 impl UnavailableAdapter {
+    /// Create an unavailable adapter for `format`.
     #[must_use]
     pub fn new(format: PluginFormat) -> Self {
         Self { format }
@@ -54,6 +64,7 @@ impl HostAdapter for UnavailableAdapter {
     }
 }
 
+/// Multi-format plugin host: registered adapters, scan cache, and probe.
 pub struct PluginHost {
     adapters: Vec<Box<dyn HostAdapter>>,
     cache: PluginCache,
@@ -79,6 +90,7 @@ impl Default for PluginHost {
 }
 
 impl PluginHost {
+    /// Build a host with every format adapter enabled by the current features.
     #[must_use]
     pub fn new() -> Self {
         #[allow(unused_mut)]
@@ -98,6 +110,7 @@ impl PluginHost {
         host
     }
 
+    /// Build a host with no adapters registered.
     #[must_use]
     pub fn empty() -> Self {
         Self {
@@ -113,26 +126,34 @@ impl PluginHost {
         self.probe = Some(probe);
     }
 
+    /// Register `adapter`, replacing any existing adapter for the same format.
     pub fn register_adapter(&mut self, adapter: Box<dyn HostAdapter>) {
         self.adapters
             .retain(|existing| existing.format() != adapter.format());
         self.adapters.push(adapter);
     }
 
+    /// Replace the in-memory scan cache with the cache stored at `path`.
     pub fn load_cache(&mut self, path: &Path) -> Result<(), PluginError> {
         self.cache = PluginCache::load(path)?;
         Ok(())
     }
 
+    /// Persist the in-memory scan cache to `path`.
     pub fn save_cache(&self, path: &Path) -> Result<(), PluginError> {
         self.cache.save(path)
     }
 
+    /// Borrow the scan cache.
     #[must_use]
     pub fn cache(&self) -> &PluginCache {
         &self.cache
     }
 
+    /// Scan every registered adapter and return the non-blacklisted results.
+    ///
+    /// Adapter scan errors are treated as an empty result for that adapter so
+    /// one missing format backend does not fail the whole scan.
     pub fn scan(&mut self, paths: &[std::path::PathBuf]) -> Vec<PluginDescriptor> {
         let mut discovered = Vec::new();
         for adapter in &self.adapters {
@@ -202,6 +223,7 @@ impl PluginHost {
         Ok(metadata)
     }
 
+    /// Load a plugin instance, running the probe first when one is installed.
     pub fn load(
         &mut self,
         descriptor: &PluginDescriptor,
@@ -236,6 +258,7 @@ impl PluginHost {
         }
     }
 
+    /// Save the current state of `instance`.
     pub fn save_instance_state(
         &mut self,
         instance: &mut dyn PluginInstance,
@@ -243,6 +266,7 @@ impl PluginHost {
         instance.save_state()
     }
 
+    /// Restore `state` into `instance`.
     pub fn restore_instance_state(
         &mut self,
         instance: &mut dyn PluginInstance,
@@ -251,6 +275,7 @@ impl PluginHost {
         instance.load_state(state)
     }
 
+    /// Open the native editor for `descriptor` through its format adapter.
     pub fn open_editor(&self, descriptor: &PluginDescriptor) -> Result<(), PluginError> {
         self.adapter_for(descriptor.format)?.open_editor(descriptor)
     }

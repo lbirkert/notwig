@@ -776,10 +776,7 @@ impl NotwigApp {
                     self.notify_error("Stem rendering is not available in the browser yet.".into());
                     return;
                 }
-                if options.format != notwig_ui::ExportFormat::Wav {
-                    self.notify_error("The browser build currently renders WAV only.".into());
-                    return;
-                }
+                let extension = options.format.extension();
                 match self.workspace.begin_render(start, end) {
                     Ok(session) => {
                         self.ui.render_progress = Some(0.0);
@@ -787,7 +784,7 @@ impl NotwigApp {
                         self.render_job = Some(RenderJob {
                             session,
                             output: Vec::with_capacity(capacity),
-                            path: PathBuf::from("mixdown.wav"),
+                            path: PathBuf::from(format!("mixdown.{extension}")),
                             options: export_options(options),
                         });
                     }

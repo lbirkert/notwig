@@ -62,6 +62,7 @@ temp-file-and-rename writes.
 | `resample.rs` | `rubato`-based offline sample-rate conversion |
 | `export.rs` | WAV/AIFF/FLAC/MP3/OGG export, bit depth, dithering, normalization |
 | `fsutil.rs` | Atomic file/JSON writes and directory creation |
+| `samples.rs` | Shared interleaved-sample helpers |
 | `error.rs` | `ProjectError` |
 
 ## Tests

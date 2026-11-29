@@ -10,6 +10,7 @@ use notwig_ext_api::{
 use wasmtime::Module;
 
 use crate::abi::{ExtensionEngines, ExtensionInstance as WasmInstance};
+use crate::contributions;
 use crate::error::ExtensionError;
 use crate::native::NativeLibrary;
 
@@ -26,20 +27,17 @@ impl ExtensionRuntime {
     ) -> Result<(), ExtensionError> {
         match self {
             Self::Wasm(module) => {
-                let mut instance =
-                    WasmInstance::instantiate_preload(engines.engine(), module, extension_id)?;
-                instance.preload_phase()?;
+                // `instantiate_preload` already runs the preload phase. The
+                // throwaway instance validates it before activation creates a
+                // fresh instance for the load phase.
+                WasmInstance::instantiate_preload(engines.engine(), module, extension_id)?;
                 Ok(())
             }
             Self::Native(library) => library.preload(),
         }
     }
 
-    pub(crate) fn load(
-        &self,
-        _engines: &ExtensionEngines,
-        _extension_id: &str,
-    ) -> Result<(), ExtensionError> {
+    pub(crate) fn load(&self) -> Result<(), ExtensionError> {
         match self {
             Self::Wasm(_) => Ok(()),
             Self::Native(library) => library.load_phase(),
@@ -97,13 +95,7 @@ impl LoadedExtensions {
 
     pub(crate) fn audio_sub_editors(&self) -> Vec<AudioSubEditorDescriptor> {
         let mut editors: Vec<_> = self.audio_sub_editors.values().cloned().collect();
-        editors.sort_by(|a, b| {
-            a.category
-                .cmp(&b.category)
-                .then_with(|| a.order.cmp(&b.order))
-                .then_with(|| a.title.cmp(&b.title))
-                .then_with(|| a.id.cmp(&b.id))
-        });
+        contributions::sort_audio_sub_editors(&mut editors);
         editors
     }
 
@@ -116,11 +108,10 @@ impl LoadedExtensions {
     }
 
     pub(crate) fn specs(&self) -> Vec<DeviceSpec> {
-        let mut seen = std::collections::BTreeSet::new();
-        self.by_type
-            .values()
-            .flat_map(|extension| extension.specs.iter().cloned())
-            .filter(|spec| seen.insert(spec.type_id.clone()))
-            .collect()
+        contributions::deduplicated_specs(
+            self.by_type
+                .values()
+                .flat_map(|extension| extension.specs.iter()),
+        )
     }
 }

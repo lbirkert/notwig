@@ -49,6 +49,7 @@ or commands uses the types in this crate.
 | `tracks.rs` | Track kinds, mixer, routing, `TrackForest` |
 | `sequencer.rs` | `ClipEntity`, `MidiClipData`, `AudioClipData`, `AudioSlice`, audio gain curves |
 | `curve.rs` | Ordered time/value curves, curvature interpolation, and validation |
+| `clipboard.rs` | Shared arranger, audio-clip, curve, and device clipboard payloads |
 | `protocol/` | Commands, deltas, queries, plans, schedules, engine messages, RT events |
 | `apply/` | Command application by family: transport, tracks, clips, notes, devices, assets, audio; `apply` enforces an end-state document validation |
 | `edit/` | Edit algebra (`algebra/`: materialize, delete, paste, move, trim) and arranger adapter |
@@ -58,6 +59,7 @@ or commands uses the types in this crate.
 | `dsp/graph.rs` | `compile` and `CompiledPlan` |
 | `dsp/stock/` | Stock specs, Tool, EQ, Chain, and shared biquad math |
 | `dsp/factory.rs` | `DeviceFactory`, stock factory, and composite factory |
+| `dsp/container.rs` | Host-owned container stage/child-chain routing and wet path |
 | `dsp/monitor.rs` | Lock-free audio monitor ring for plugin editor instances |
 | `dsp/smoothing.rs` | Smoothing primitives |
 
@@ -77,9 +79,11 @@ Integration tests live in `tests/`:
 - `tempo_audio.rs` — sample-locked audio rescaling and lane overlap resolution.
 - `midi_notes.rs` — MIDI note command validation and editing.
 - `schedule_emission.rs` — playback schedule extraction from the document.
+- `curve.rs` — ordering, validation, and curvature interpolation.
+- `recording.rs` — record-arm, input selection, monitoring, and recording state.
 - `dsp_stock.rs` — stock device behavior, including allocation-free chain blocks.
 - `dsp_graph.rs` — bypass, nested-chain, latency, and registry version selection.
-- `dsp_container.rs` — host-owned container routing, wet path, and nesting.
+- `dsp_container.rs` — host-owned container routing, wet path, nesting, and oversized blocks.
 - `time.rs`, `ids.rs` — time and identity behavior.
 
 ## Benchmarks

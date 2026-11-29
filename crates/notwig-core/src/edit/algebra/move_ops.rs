@@ -4,6 +4,7 @@ use crate::edit::{
 };
 use crate::time::{RangeMus, TimeMus};
 
+use super::lane_bounds_intersection;
 use super::materialize::materialize;
 
 pub fn move_selection<M: EditModel>(
@@ -105,15 +106,7 @@ fn clamp_time_move<M: EditModel>(
     view: &Materialized<M::Lane, M::Object, M::Content>,
     requested: TimeMus,
 ) -> TimeMus {
-    let mut lo: Option<TimeMus> = None;
-    let mut hi: Option<TimeMus> = None;
-    for lane in &view.lanes {
-        let bounds = model.lane_bounds(*lane);
-        lo = Some(lo.map_or(bounds.start, |value| value.max(bounds.start)));
-        if let Some(end) = bounds.end {
-            hi = Some(hi.map_or(end, |value| value.min(end)));
-        }
-    }
+    let (lo, hi) = lane_bounds_intersection(model, view.lanes.iter().copied());
     feasible_shift(
         requested,
         lo.map(|lo| lo - view.span.start),

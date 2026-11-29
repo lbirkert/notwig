@@ -1,6 +1,6 @@
 //! Gate device spec.
 
-use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Port, PortDir, SignalType, Unit};
+use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
 use notwig_core::{DeviceKind, SchemaVersion};
 
 use super::TYPE_ID;
@@ -10,28 +10,14 @@ use super::params::{
     MAX_THRESHOLD_DB, MIN_ATTACK_SECONDS, MIN_HOLD_SECONDS, MIN_RANGE_DB, MIN_RELEASE_SECONDS,
     MIN_THRESHOLD_DB, attack_id, hold_id, range_id, release_id, threshold_id,
 };
+use crate::util::stereo_audio_ports;
 
 pub(super) fn spec() -> DeviceSpec {
     DeviceSpec {
         type_id: TYPE_ID.into(),
         version: SchemaVersion::V0,
         kind: DeviceKind::AudioFx,
-        ports: vec![
-            Port {
-                id: "in".into(),
-                dir: PortDir::In,
-                signal: SignalType::Audio(2),
-                name: "Input".into(),
-                optional: false,
-            },
-            Port {
-                id: "out".into(),
-                dir: PortDir::Out,
-                signal: SignalType::Audio(2),
-                name: "Output".into(),
-                optional: false,
-            },
-        ],
+        ports: stereo_audio_ports(),
         params: vec![
             ParamSpec::continuous(
                 threshold_id(),

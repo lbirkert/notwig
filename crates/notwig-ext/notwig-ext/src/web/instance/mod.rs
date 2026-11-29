@@ -1,8 +1,8 @@
 //! Browser WASM extension instance.
 //!
 //! [`mod@host`] builds the JS import object, [`memory`] owns typed-array access
-//! to the guest buffer, [`abi`] performs exported calls, and [`status`] decodes
-//! statuses and parameter wire values.
+//! to the guest buffer, [`abi`] performs exported calls, and [`status`] converts
+//! JS errors.
 
 use js_sys::{Function, Reflect};
 use notwig_ext_api::ABI_VERSION;

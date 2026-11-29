@@ -80,9 +80,23 @@ pub struct PlanTrack {
     /// `input_latency + latency_samples`.
     pub output_latency: u32,
     /// Compensated latency from this track's input node to the master output.
-    /// Equal to `total_latency - input_latency`, so the maximum over all tracks
-    /// is the plan's `total_latency`.
+    /// Equal to `total_latency - input_latency`.
     pub latency_to_master: u32,
+}
+
+impl PlanTrack {
+    /// Resolves the track this track's post-fader output is mixed into.
+    ///
+    /// `Default` routing falls back to the parent group, or to the master for
+    /// non-master tracks. `None` means the track is a final sink.
+    #[must_use]
+    pub fn output_target(&self, master: TrackId) -> Option<TrackId> {
+        match self.output {
+            TrackOutput::Track(target) => Some(target),
+            TrackOutput::Default => self.parent.or((self.id != master).then_some(master)),
+            TrackOutput::None => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -274,14 +288,6 @@ struct LatencyEdge {
     kind: LatencyEdgeKind,
 }
 
-fn track_output_target(track: &PlanTrack, master: TrackId) -> Option<TrackId> {
-    match track.output {
-        TrackOutput::Track(target) => Some(target),
-        TrackOutput::Default => track.parent.or((track.id != master).then_some(master)),
-        TrackOutput::None => None,
-    }
-}
-
 /// Aligns every input to a track against the latest input arriving there.
 ///
 /// A track's `input_latency` is the maximum output label of all main-routed and
@@ -298,7 +304,7 @@ fn compute_latency_labels(
     let mut outgoing: BTreeMap<TrackId, Vec<LatencyEdge>> = BTreeMap::new();
     let mut indegree: BTreeMap<TrackId, usize> = tracks.keys().map(|id| (*id, 0)).collect();
     for track in tracks.values() {
-        if let Some(target) = track_output_target(track, master) {
+        if let Some(target) = track.output_target(master) {
             if target != track.id && tracks.contains_key(&target) {
                 outgoing.entry(track.id).or_default().push(LatencyEdge {
                     target,

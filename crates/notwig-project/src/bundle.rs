@@ -10,16 +10,23 @@ use crate::error::ProjectError;
 use crate::fsutil;
 use crate::manifest::{Manifest, ManifestIssue};
 
+/// Result of loading a bundle.
 #[derive(Debug, Clone)]
 pub struct LoadResult {
+    /// Loaded document, normalized for a fresh session.
     pub doc: ProjectDoc,
+    /// Non-fatal issues found while loading (for example missing assets).
     pub issues: Vec<ManifestIssue>,
+    /// Whether an unclean exit left both a session lock and autosaves.
     pub recovery_offered: bool,
 }
 
+/// Result of saving a bundle manifest.
 #[derive(Debug, Clone)]
 pub struct SaveResult {
+    /// Path to the written `project.json`.
     pub path: PathBuf,
+    /// Document revision that was written.
     pub revision: u64,
 }
 
@@ -46,21 +53,7 @@ pub fn open_files(files: &BundleFiles) -> Result<LoadResult, ProjectError> {
     let text = files
         .get("project.json")
         .ok_or_else(|| ProjectError::Invalid("missing project manifest at project.json".into()))?;
-    let value: serde_json::Value = serde_json::from_slice(text)?;
-    let mut doc = if value.get("doc").is_some() {
-        let manifest: Manifest = serde_json::from_value(value)?;
-        validate_manifest_schema(&manifest)?;
-        manifest.doc
-    } else {
-        parse_doc_value(value)?
-    };
-    let mut issues = Vec::new();
-    if let Err(err) = normalize_and_validate(&mut doc) {
-        issues.push(ManifestIssue {
-            entity: "document".into(),
-            message: err.to_string(),
-        });
-    }
+    let (doc, mut issues) = decode_document(text)?;
     for asset in doc.assets.assets.values() {
         if !files.files.contains_key(&asset.uri) {
             issues.push(ManifestIssue {
@@ -124,21 +117,7 @@ pub fn open(bundle: &Path) -> Result<LoadResult, ProjectError> {
             ProjectError::Io(err.to_string())
         }
     })?;
-    let value: serde_json::Value = serde_json::from_str(&text)?;
-    let mut doc = if value.get("doc").is_some() {
-        let manifest: Manifest = serde_json::from_value(value)?;
-        validate_manifest_schema(&manifest)?;
-        manifest.doc
-    } else {
-        parse_doc_value(value)?
-    };
-    let mut issues = Vec::new();
-    if let Err(err) = normalize_and_validate(&mut doc) {
-        issues.push(ManifestIssue {
-            entity: "document".into(),
-            message: err.to_string(),
-        });
-    }
+    let (doc, mut issues) = decode_document(text.as_bytes())?;
     for asset in doc.assets.assets.values() {
         let asset_path = bundle.join(&asset.uri);
         if !asset_path.exists() {
@@ -155,6 +134,25 @@ pub fn open(bundle: &Path) -> Result<LoadResult, ProjectError> {
         issues,
         recovery_offered,
     })
+}
+
+fn decode_document(text: &[u8]) -> Result<(ProjectDoc, Vec<ManifestIssue>), ProjectError> {
+    let value: serde_json::Value = serde_json::from_slice(text)?;
+    let mut doc = if value.get("doc").is_some() {
+        let manifest: Manifest = serde_json::from_value(value)?;
+        validate_manifest_schema(&manifest)?;
+        manifest.doc
+    } else {
+        parse_doc_value(value)?
+    };
+    let mut issues = Vec::new();
+    if let Err(err) = normalize_and_validate(&mut doc) {
+        issues.push(ManifestIssue {
+            entity: "document".into(),
+            message: err.to_string(),
+        });
+    }
+    Ok((doc, issues))
 }
 
 fn parse_doc_value(value: serde_json::Value) -> Result<ProjectDoc, ProjectError> {

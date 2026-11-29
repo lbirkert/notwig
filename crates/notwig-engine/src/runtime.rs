@@ -233,7 +233,8 @@ impl ActivePlan {
         let order = graph::processing_order(plan)?;
         let mut tracks = BTreeMap::new();
         for (id, track) in &plan.tracks {
-            let main_delay = graph::output_target(track, plan.master)
+            let main_delay = track
+                .output_target(plan.master)
                 .and_then(|target| plan.tracks.get(&target))
                 .map_or(0, |target| {
                     target.input_latency.saturating_sub(track.output_latency)

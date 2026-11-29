@@ -17,7 +17,7 @@ use crate::audio::AudioService;
 use crate::engine_process::{EngineClient, EngineEvent};
 use eframe::egui;
 use notwig_core::protocol::CommandPayload;
-use notwig_core::{AssetId, DeviceId, DeviceKind, ProjectDoc, Rational, TimeMus, TrackKind};
+use notwig_core::{AssetId, DeviceId, TimeMus};
 use notwig_ui::{DropAudioTarget, NotwigUi, RecentProjectView, RuntimeView, UiIntent};
 
 #[cfg(target_arch = "wasm32")]
@@ -700,6 +700,7 @@ impl eframe::App for NotwigApp {
         }
         if let Some(error) = &snapshot.error {
             if self.workspace.status.as_deref() != Some(error.as_str()) {
+                tracing::error!(%error, "engine runtime error");
                 self.workspace.status = Some(error.clone());
             }
         }
@@ -771,6 +772,3 @@ impl eframe::App for NotwigApp {
 fn f64_to_time(value: f64) -> TimeMus {
     TimeMus::new((value.max(0.0) * 1_000_000.0).round() as i64, 1_000_000)
 }
-
-#[allow(dead_code)]
-fn _keep(_: &ProjectDoc, _: Rational, _: DeviceKind, _: TrackKind) {}

@@ -52,10 +52,12 @@ engine build/plugin-loader thread, never on the audio thread. See
 | `engine/metronome.rs` | Metronome state and click rendering |
 | `engine/offline.rs` | Offline render entry points |
 | `control.rs` | `EngineData`, `EngineControl`, `ControlHandle`, `PreparedRuntime`, `RuntimeLoader` |
+| `input.rs` | Shared input ring for monitoring and recording |
 | `runtime.rs` | `ActivePlan` ownership, build orchestration, `TrackRuntime` |
+| `runtime/bypass.rs` | Runtime device bypass that preserves latency and plugin state |
 | `runtime/clips.rs` | Audio clip and slice rendering |
 | `runtime/events.rs` | MIDI event collection and note priming |
-| `runtime/graph.rs` | Processing order, routing targets, processor construction |
+| `runtime/graph.rs` | Processing order and processor construction |
 | `runtime/low_latency.rs` | Low-latency monitor chains and device-block rendering |
 | `runtime/routing.rs` | Gain/pan, main/send routing, metering |
 | `factory.rs` | `DeviceFactory`, stock and plugin factories |
@@ -65,5 +67,7 @@ engine build/plugin-loader thread, never on the audio thread. See
 `tests/render.rs` covers block chunking, transport, stop note-offs, and offline
 rendering. `tests/control.rs` covers the shared control exchange, sync interval,
 prepared-runtime installation, and playhead publication. `tests/pdc.rs` covers
-flat and nested latency alignment and send phase coherence. `notwig-app` tests
-cover the async build/swap path end to end.
+flat and nested latency alignment and send phase coherence. `tests/input.rs`,
+`tests/preview.rs`, `tests/status.rs`, and `tests/transport.rs` cover input
+rings, preview notes, runtime faults, and loop/transport behavior. `notwig-app`
+tests cover the async build/swap path end to end.

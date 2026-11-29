@@ -5,20 +5,27 @@ use serde::{Deserialize, Serialize};
 
 use crate::types::{PluginDescriptor, PluginError};
 
+/// Persisted scan result for one plugin.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScanRecord {
+    /// Last descriptor seen for the plugin.
     pub descriptor: PluginDescriptor,
+    /// Whether repeated load failures blacklisted the plugin.
     pub blacklisted: bool,
+    /// Number of consecutive load failures recorded.
     pub failures: u32,
+    /// Last load error, for diagnostics.
     pub last_error: Option<String>,
 }
 
+/// Best-effort plugin scan cache keyed by descriptor type id.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginCache {
     records: BTreeMap<String, ScanRecord>,
 }
 
 impl PluginCache {
+    /// Load a cache from `path`, returning an empty cache when it is absent.
     pub fn load(path: &Path) -> Result<Self, PluginError> {
         match std::fs::read_to_string(path) {
             Ok(contents) => serde_json::from_str(&contents)
@@ -28,6 +35,7 @@ impl PluginCache {
         }
     }
 
+    /// Write the cache to `path`, creating parent directories as needed.
     pub fn save(&self, path: &Path) -> Result<(), PluginError> {
         let contents = serde_json::to_string_pretty(self)
             .map_err(|err| PluginError::Scan(format!("serialize plugin cache: {err}")))?;
@@ -37,6 +45,7 @@ impl PluginCache {
         std::fs::write(path, contents).map_err(|err| PluginError::Io(err.to_string()))
     }
 
+    /// Insert or replace the record for `descriptor` with a clean state.
     pub fn record(&mut self, descriptor: PluginDescriptor) {
         let key = descriptor.type_id.clone();
         self.records.insert(
@@ -50,6 +59,7 @@ impl PluginCache {
         );
     }
 
+    /// Record a load failure, blacklisting the plugin after three failures.
     pub fn record_failure(&mut self, type_id: &str, error: &str) {
         if let Some(record) = self.records.get_mut(type_id) {
             record.failures = record.failures.saturating_add(1);
@@ -60,6 +70,7 @@ impl PluginCache {
         }
     }
 
+    /// Whether the plugin with `type_id` is currently blacklisted.
     #[must_use]
     pub fn is_blacklisted(&self, type_id: &str) -> bool {
         self.records
@@ -67,6 +78,7 @@ impl PluginCache {
             .is_some_and(|record| record.blacklisted)
     }
 
+    /// Return the descriptors of all non-blacklisted plugins.
     #[must_use]
     pub fn descriptors(&self) -> Vec<PluginDescriptor> {
         self.records
@@ -76,11 +88,14 @@ impl PluginCache {
             .collect()
     }
 
+    /// Borrow every record, including blacklisted plugins.
     #[must_use]
     pub fn records(&self) -> &BTreeMap<String, ScanRecord> {
         &self.records
     }
 
+    /// Clear every blacklist flag and failure count without forgetting the
+    /// plugin descriptors.
     pub fn clear_blacklist(&mut self) {
         for record in self.records.values_mut() {
             record.blacklisted = false;

@@ -6,7 +6,6 @@ fn shift_preserves_the_coarse_offset_and_adds_fine_motion() {
     assert_eq!(drag.update(10.0, false, 0.1).offset, 10.0);
     let start = drag.update(20.0, true, 0.1);
     assert!(start.shift_started);
-    assert!(!start.fine_from_start);
     assert_eq!(start.offset, 10.0);
     assert_eq!(drag.update(30.0, true, 0.1).offset, 11.0);
     assert_eq!(drag.update(30.0, false, 0.1).offset, 11.0);
@@ -18,7 +17,6 @@ fn shift_held_from_the_start_uses_fine_motion_from_the_origin() {
     let mut drag = FineDrag::default();
     let update = drag.update(40.0, true, 0.1);
     assert!(!update.shift_started);
-    assert!(update.fine_from_start);
     assert_eq!(update.offset, 4.0);
     assert_eq!(drag.update(50.0, true, 0.1).offset, 5.0);
 }

@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
 use notwig_core::dsp::{CompiledPlan, DeviceFactory, StockDeviceFactory};
-use notwig_core::{AssetId, AudioAssetBuffer, EngineMsg, PlaybackSchedule, RtEvent, TimeMus};
+use notwig_core::{
+    AssetId, AudioAssetBuffer, EngineMsg, PlaybackSchedule, RtEvent, SampleRate, TempoMap, TimeMus,
+};
 
 use crate::control::{ControlHandle, EngineData, InputRoute, PreparedRuntime};
 use crate::input::{InputBus, MAX_INPUT_TRACKS};
@@ -809,7 +811,11 @@ impl Engine {
     fn transport_tick(&mut self) {
         let samples = self.playhead_samples();
         let playhead_mus = self.plan.as_ref().map_or(TimeMus::zero(), |plan| {
-            samples_to_mus(samples, plan.config.tempo_bpm, plan.config.sample_rate)
+            TempoMap {
+                tempo_bpm: plan.config.tempo_bpm,
+                sample_rate: SampleRate(plan.config.sample_rate),
+            }
+            .samples_to_mus(samples)
         });
         self.push_event(RtEvent::TransportTick {
             playhead_samples: samples,
@@ -817,13 +823,4 @@ impl Engine {
             playing: self.transport.playing,
         });
     }
-}
-
-fn samples_to_mus(samples: u64, tempo_bpm: f64, sample_rate: u32) -> TimeMus {
-    let samples_per_beat = f64::from(sample_rate) * 60.0 / tempo_bpm;
-    if samples_per_beat <= 0.0 {
-        return TimeMus::zero();
-    }
-    let beats = samples as f64 / samples_per_beat;
-    TimeMus::new((beats * 1_000_000.0).round() as i64, 1_000_000)
 }

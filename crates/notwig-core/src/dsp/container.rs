@@ -30,14 +30,13 @@ impl ContainerProcessor {
     #[must_use]
     pub fn new(spec: &DeviceSpec) -> Self {
         let container = spec.container.clone().unwrap_or_default();
-        let wet_param = container
-            .wet_param
-            .filter(|id| spec.params.iter().any(|param| param.id == *id));
-        let default_wet = wet_param
-            .and_then(|id| spec.params.iter().find(|param| param.id == id))
-            .map_or(1.0, |param| {
-                param.default.as_f64().unwrap_or(1.0).clamp(0.0, 1.0)
-            });
+        let (wet_param, default_wet) = match container.wet_param.and_then(|id| spec.param(id)) {
+            Some(param) => (
+                Some(param.id),
+                param.default.as_f64().unwrap_or(1.0).clamp(0.0, 1.0),
+            ),
+            None => (None, 1.0),
+        };
         let sample_rate = 48_000.0;
         Self {
             routing: container.routing,
@@ -67,6 +66,52 @@ impl ContainerProcessor {
 
     fn has_wet_path(&self) -> bool {
         self.wet_param.is_some() && self.stage.is_some()
+    }
+
+    fn process_block(
+        &mut self,
+        ctx: &ProcessContext<'_>,
+        audio: &mut [f32],
+        events: &[super::devices::NoteEvent],
+        use_wet: bool,
+    ) -> ProcessStatus {
+        if use_wet {
+            self.dry[..audio.len()].copy_from_slice(audio);
+        }
+
+        let mut overloaded = false;
+        match self.routing {
+            ContainerRouting::StageThenChildren => {
+                if let Some(stage) = &mut self.stage {
+                    overloaded |= stage.process(ctx, audio, events).overloaded;
+                }
+                for (_, child) in &mut self.children {
+                    overloaded |= child.process(ctx, audio, events).overloaded;
+                }
+            }
+            ContainerRouting::ChildrenThenStage => {
+                for (_, child) in &mut self.children {
+                    overloaded |= child.process(ctx, audio, events).overloaded;
+                }
+                if let Some(stage) = &mut self.stage {
+                    overloaded |= stage.process(ctx, audio, events).overloaded;
+                }
+            }
+        }
+
+        if use_wet {
+            for (frame, dry) in audio.chunks_exact_mut(2).zip(self.dry.chunks_exact(2)) {
+                let wet = self.wet.next() as f32;
+                for channel in 0..2 {
+                    frame[channel] = dry[channel] + (frame[channel] - dry[channel]) * wet;
+                }
+            }
+        }
+
+        ProcessStatus {
+            overloaded,
+            produced_silence: false,
+        }
     }
 }
 
@@ -143,43 +188,32 @@ impl DeviceProcessor for ContainerProcessor {
         audio: &mut [f32],
         events: &[super::devices::NoteEvent],
     ) -> ProcessStatus {
-        let use_wet = self.has_wet_path();
-        if use_wet {
-            if self.dry.len() < audio.len() {
-                self.dry.resize(audio.len(), 0.0);
-            }
-            self.dry[..audio.len()].copy_from_slice(audio);
+        let use_wet = self.has_wet_path() && !self.dry.is_empty();
+        if !use_wet || audio.len() <= self.dry.len() {
+            return self.process_block(ctx, audio, events, use_wet);
         }
 
+        // Defensive oversized blocks are split at the prepared dry-buffer
+        // capacity so `process` never resizes or allocates. Events travel with
+        // the first chunk, matching the device-processor contract.
+        let capacity = self.dry.len();
         let mut overloaded = false;
-        match self.routing {
-            ContainerRouting::StageThenChildren => {
-                if let Some(stage) = &mut self.stage {
-                    overloaded |= stage.process(ctx, audio, events).overloaded;
+        let mut frames_processed = 0u64;
+        for (index, chunk) in audio.chunks_mut(capacity).enumerate() {
+            let chunk_ctx = if index == 0 {
+                *ctx
+            } else {
+                ProcessContext {
+                    sample_position: ctx.sample_position + frames_processed,
+                    ..*ctx
                 }
-                for (_, child) in &mut self.children {
-                    overloaded |= child.process(ctx, audio, events).overloaded;
-                }
-            }
-            ContainerRouting::ChildrenThenStage => {
-                for (_, child) in &mut self.children {
-                    overloaded |= child.process(ctx, audio, events).overloaded;
-                }
-                if let Some(stage) = &mut self.stage {
-                    overloaded |= stage.process(ctx, audio, events).overloaded;
-                }
-            }
+            };
+            let chunk_events = if index == 0 { events } else { &[] };
+            overloaded |= self
+                .process_block(&chunk_ctx, chunk, chunk_events, true)
+                .overloaded;
+            frames_processed += (chunk.len() / 2) as u64;
         }
-
-        if use_wet {
-            for (frame, dry) in audio.chunks_exact_mut(2).zip(self.dry.chunks_exact(2)) {
-                let wet = self.wet.next() as f32;
-                for channel in 0..2 {
-                    frame[channel] = dry[channel] + (frame[channel] - dry[channel]) * wet;
-                }
-            }
-        }
-
         ProcessStatus {
             overloaded,
             produced_silence: false,

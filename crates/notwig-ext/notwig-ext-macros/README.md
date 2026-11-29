@@ -80,13 +80,14 @@ pub fn load(extension: &mut ExtensionBuilder) {
 
 The load entrypoint runs once, lazily, when the host first calls an ABI export
 or explicitly calls `notwig_ext_load`. On `wasm32-unknown-unknown` the macro
-generates `notwig_abi_version`, `notwig_ext_load`,
-`notwig_ext_registrations`, `notwig_alloc`, `notwig_free`, and the
-`notwig_device_*` family. On native targets it generates
-the same version, phase, and device symbol names with pointer-sized arguments
-and direct host pointers. All generated functions forward to
-`notwig_ext_api::Extension`; extensions normally only implement
-`DeviceExtension` and register the type.
+generates `notwig_abi_version`, `notwig_ext_load`, `notwig_ext_registrations`,
+`notwig_alloc`, `notwig_free`, the `notwig_device_*` family, the
+`notwig_audio_sub_editor_*` and `notwig_bottom_panel_*` families, and
+`notwig_command_execute`. On native targets it generates the same version,
+phase, and contribution symbol names with pointer-sized arguments and direct
+host pointers. All generated functions forward to `notwig_ext_api::Extension`;
+extensions normally only implement the appropriate extension trait and register
+the type.
 
 Each compiled extension module must contain at most one function per phase and
 exactly one `#[notwig_ext(load)]` entrypoint; the generated exports have fixed

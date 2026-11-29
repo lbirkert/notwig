@@ -18,7 +18,7 @@ use crate::ui::knob_label;
 
 pub(super) fn draw(device: &mut GateDevice, ui: &mut egui::Ui, meter: DeviceMeterSnapshot) {
     let now = ui.input(|input| input.time);
-    device.update_meters(meter, now);
+    device.meter.update(meter, now);
     section(ui, "Gate");
 
     let width = ui.available_width();
@@ -31,16 +31,16 @@ pub(super) fn draw(device: &mut GateDevice, ui: &mut egui::Ui, meter: DeviceMete
         paint_history_graph(
             ui.painter(),
             graph_rect,
-            &device.history,
+            &device.meter.history,
             device.threshold_db as f32,
             ThresholdCurve::Fixed,
             true,
         );
-        let closed = device.gain_reduction_db < -1.0;
+        let closed = device.meter.gain_reduction_db < -1.0;
         let text = format!(
             "{} {:.0} dB",
             if closed { "CLOSED" } else { "OPEN" },
-            device.gain_reduction_db
+            device.meter.gain_reduction_db
         );
         ui.painter().with_clip_rect(graph_rect).text(
             graph_rect.min + egui::vec2(6.0, 5.0),
@@ -60,9 +60,9 @@ pub(super) fn draw(device: &mut GateDevice, ui: &mut egui::Ui, meter: DeviceMete
         draw_stereo_meter_with_peak(
             ui.painter(),
             meter_rect,
-            to_linear(device.meter_left_db),
-            to_linear(device.meter_right_db),
-            Some(to_linear(device.meter_peak_db)),
+            to_linear(device.meter.left_db),
+            to_linear(device.meter.right_db),
+            Some(to_linear(device.meter.peak_db)),
         );
     });
 

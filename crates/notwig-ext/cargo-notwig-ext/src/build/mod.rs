@@ -1,7 +1,7 @@
 //! Extension build and packaging.
 //!
-//! [`source`] finds the extension root and reads Cargo metadata, [`compile`]
-//! drives per-target Cargo builds, [`package`] writes ZIPs, and [`paths`] owns
+//! `source` finds the extension root and reads Cargo metadata, `compile`
+//! drives per-target Cargo builds, `package` writes ZIPs, and `paths` owns
 //! the package-relative path and file-name rules. The public functions are
 //! re-exported here.
 

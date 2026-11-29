@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::{Component, Path};
 
 use notwig_core::SchemaVersion;
@@ -236,7 +237,7 @@ impl ExtensionManifest {
                 "contributions require manifest_version 2".into(),
             ));
         }
-        let mut contribution_ids = std::collections::BTreeSet::new();
+        let mut contribution_ids = BTreeSet::new();
         for contribution in &self.contributes {
             if contribution.id.trim().is_empty() {
                 return Err(ManifestError::Invalid(
@@ -259,7 +260,7 @@ impl ExtensionManifest {
                 }
             }
         }
-        let mut seen = std::collections::BTreeSet::new();
+        let mut seen = BTreeSet::new();
         for device in &self.devices {
             if device.type_id.trim().is_empty() {
                 return Err(ManifestError::Invalid(
@@ -404,21 +405,24 @@ fn validate_relative_image(image: &str) -> Result<(), ManifestError> {
 }
 
 fn validate_relative_path(value: &str, label: &str) -> Result<(), ManifestError> {
-    let path = Path::new(value);
-    if value.trim().is_empty()
-        || path.is_absolute()
-        || path.components().any(|component| {
-            matches!(
-                component,
-                Component::ParentDir | Component::RootDir | Component::Prefix(_)
-            )
-        })
-    {
+    if !is_package_relative_path(value) {
         return Err(ManifestError::Invalid(format!(
             "{label} must be a relative path inside the package"
         )));
     }
     Ok(())
+}
+
+pub(crate) fn is_package_relative_path(value: &str) -> bool {
+    let path = Path::new(value);
+    !value.trim().is_empty()
+        && !path.is_absolute()
+        && !path.components().any(|component| {
+            matches!(
+                component,
+                Component::ParentDir | Component::RootDir | Component::Prefix(_)
+            )
+        })
 }
 
 /// Validation failure for an extension manifest or index entry.

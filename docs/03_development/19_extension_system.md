@@ -192,6 +192,12 @@ device type. For these traits the derive emits the registration hook instead of
 RPC dispatch; the host still drives device DSP and panel drawing through the
 dedicated ABI.
 
+In both cases the derive emits `ExtensionInstance` with
+`type Interface = dyn Trait`. That is what lets
+`register_extension::<T>(point)` select the matching point from `T`;
+`register_extension_instance(point, instance)` uses the same associated
+interface with an explicit instance.
+
 ### Call-path diagram
 
 ```text

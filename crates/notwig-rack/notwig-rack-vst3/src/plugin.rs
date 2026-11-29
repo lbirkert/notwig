@@ -5,6 +5,7 @@ use notwig_rack_core::error::{Error, Result};
 use notwig_rack_core::info::{ParameterInfo, PluginInfo, PresetInfo};
 use notwig_rack_core::plugin::PluginCore;
 
+use std::path::Path;
 use std::ptr;
 
 use vst3::Steinberg::Vst::{
@@ -82,14 +83,13 @@ impl Vst3Plugin {
         })?;
 
         // Create IComponent.
-        let component_ptr =
+        let component =
             unsafe { create_instance::<IComponent>(&factory, &cid) }.ok_or_else(|| {
                 Error::LoadFailed {
                     path: info.path.clone(),
                     reason: "factory.createInstance(IComponent) returned NULL".into(),
                 }
             })?;
-        let component = component_ptr;
 
         // Initialize the component. Many plugins accept a NULL
         // context (hosts only need to supply IHostApplication for
@@ -110,39 +110,8 @@ impl Vst3Plugin {
                 reason: "component does not implement IAudioProcessor".into(),
             })?;
 
-        // Look up the separate-controller class id; if present we
-        // create a separate controller and connect to it. Otherwise
-        // the component is itself the controller.
-        let mut controller_cid: TUID = [0; 16];
-        let cls_id_status = unsafe { component.getControllerClassId(&raw mut controller_cid) };
-        let (controller, separate_controller) = if cls_id_status == kResultTrue {
-            let ctrl_ptr = unsafe { create_instance::<IEditController>(&factory, &controller_cid) }
-                .ok_or_else(|| Error::LoadFailed {
-                    path: info.path.clone(),
-                    reason: "factory.createInstance(IEditController) returned NULL".into(),
-                })?;
-            if unsafe { ctrl_ptr.initialize(ptr::null_mut()) } != kResultOk {
-                return Err(Error::LoadFailed {
-                    path: info.path.clone(),
-                    reason: "IEditController::initialize returned non-OK".into(),
-                });
-            }
-            (ctrl_ptr, true)
-        } else {
-            // Single-component plugin — controller and component
-            // share an object. Cast through queryInterface so the
-            // refcount is correct.
-            let ctrl = component
-                .as_com_ref()
-                .cast::<IEditController>()
-                .ok_or_else(|| Error::LoadFailed {
-                    path: info.path.clone(),
-                    reason:
-                        "component is not its own controller and didn't report a controller cid"
-                            .into(),
-                })?;
-            (ctrl, false)
-        };
+        let (controller, separate_controller) =
+            create_controller(&component, &factory, &info.path)?;
 
         // Optional: connect the two connection points so the
         // plugin's component and controller can talk to each
@@ -163,9 +132,8 @@ impl Vst3Plugin {
             (None, None)
         };
 
-        let param_count_raw = unsafe { controller.getParameterCount() }.max(0);
-        #[allow(clippy::cast_sign_loss)]
-        let param_count = param_count_raw as usize;
+        let param_count =
+            usize::try_from(unsafe { controller.getParameterCount() }.max(0)).unwrap_or(0);
 
         let mut info = info.clone();
         // ARA requires binding before the companion creates any view. Probing
@@ -215,6 +183,45 @@ impl Vst3Plugin {
             view: None,
             editor_open: false,
         })
+    }
+}
+
+/// Look up and create the plugin's edit controller.
+///
+/// Returns the controller and whether it is a separate COM object from the
+/// component. Single-component plugins cast the component itself.
+fn create_controller(
+    component: &ComPtr<IComponent>,
+    factory: &ComPtr<IPluginFactory>,
+    path: &Path,
+) -> Result<(ComPtr<IEditController>, bool)> {
+    let mut controller_cid: TUID = [0; 16];
+    let cls_id_status = unsafe { component.getControllerClassId(&raw mut controller_cid) };
+    if cls_id_status == kResultTrue {
+        let controller = unsafe { create_instance::<IEditController>(factory, &controller_cid) }
+            .ok_or_else(|| Error::LoadFailed {
+                path: path.to_path_buf(),
+                reason: "factory.createInstance(IEditController) returned NULL".into(),
+            })?;
+        if unsafe { controller.initialize(ptr::null_mut()) } != kResultOk {
+            return Err(Error::LoadFailed {
+                path: path.to_path_buf(),
+                reason: "IEditController::initialize returned non-OK".into(),
+            });
+        }
+        Ok((controller, true))
+    } else {
+        // Single-component plugin — controller and component share an
+        // object. Cast through queryInterface so the refcount is correct.
+        let controller = component
+            .as_com_ref()
+            .cast::<IEditController>()
+            .ok_or_else(|| Error::LoadFailed {
+                path: path.to_path_buf(),
+                reason: "component is not its own controller and didn't report a controller cid"
+                    .into(),
+            })?;
+        Ok((controller, false))
     }
 }
 
@@ -334,13 +341,14 @@ impl PluginCore for Vst3Plugin {
         Ok(unsafe { self.controller.getParamNormalized(info.id) })
     }
 
-    fn parameter_value_string(&self, index: usize, _value: f64) -> Result<String> {
+    fn parameter_value_string(&self, _index: usize, _value: f64) -> Result<String> {
         // VST3 exposes IEditController::getParamStringByValue —
         // wiring it requires a TChar (UTF-16) buffer round-trip.
         // Tracked as a follow-on to avoid pulling in a wide-char
         // dep here.
-        let _ = index;
-        Err(Error::Other("vst3 parameter_value_string TODO".into()))
+        Err(Error::Other(
+            "VST3 parameter value formatting is not supported".into(),
+        ))
     }
 
     fn set_parameter(&mut self, index: usize, value: f64) -> Result<()> {

@@ -1,5 +1,28 @@
 //! Shared DSP helpers for the stock extension devices.
 
+use notwig_core::dsp::{Port, PortDir, SignalType};
+
+/// Stereo audio input and output ports shared by the stock effects.
+#[must_use]
+pub(crate) fn stereo_audio_ports() -> Vec<Port> {
+    vec![
+        Port {
+            id: "in".into(),
+            dir: PortDir::In,
+            signal: SignalType::Audio(2),
+            name: "Input".into(),
+            optional: false,
+        },
+        Port {
+            id: "out".into(),
+            dir: PortDir::Out,
+            signal: SignalType::Audio(2),
+            name: "Output".into(),
+            optional: false,
+        },
+    ]
+}
+
 /// Converts dBFS to linear gain.
 #[must_use]
 pub(crate) fn db_to_gain(db: f64) -> f32 {

@@ -1,16 +1,16 @@
 use notwig_core::TimeMus;
 use notwig_ui::test_api::widgets::draggable_number::{dragged_value, parse_value};
-use notwig_ui::{snap_step, snap_time};
+use notwig_ui::{adaptive_step, snap_time};
 
 #[test]
 fn snapping_step_adapts_to_zoom() {
     let four_four = TimeMus::new(4, 1);
-    let far = snap_step(16.0, four_four);
-    let near = snap_step(100.0, four_four);
+    let far = adaptive_step(16.0, four_four);
+    let near = adaptive_step(100.0, four_four);
     assert!(far > near, "zoomed out should snap coarser");
     assert_eq!(near, TimeMus::new(1, 2));
     assert!(
-        snap_step(1_000.0, four_four) < near,
+        adaptive_step(1_000.0, four_four) < near,
         "zooming further in should expose finer subdivisions"
     );
 }

@@ -96,7 +96,7 @@ impl Plugin<f32> for Vst3Plugin {
         let input_parameter_changes = parameter_changes.to_com_ptr::<IParameterChanges>();
         let input_parameter_changes_ptr = input_parameter_changes
             .as_ref()
-            .map_or(ptr::null_mut(), |changes| changes.as_ptr());
+            .map_or(ptr::null_mut(), vst3::ComPtr::as_ptr);
 
         let mut data = ProcessData {
             #[allow(clippy::cast_possible_wrap)]

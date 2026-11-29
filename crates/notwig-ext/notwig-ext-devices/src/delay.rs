@@ -3,14 +3,17 @@
 use std::time::Duration;
 
 use egui::{Sense, Vec2};
-use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Port, PortDir, SignalType, Unit};
+use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
 use notwig_core::{DeviceKind, ParamId, SchemaVersion};
 use notwig_ext_api::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
 use notwig_ui::{draw_stereo_meter_with_peak, section};
 use uuid::Uuid;
 
+use crate::dynamics::PeakMeter;
 use crate::ui::knob_cell;
-use crate::util::{DelayLine, OnePole, Smoothed, flush_denormal, seconds_to_samples};
+use crate::util::{
+    DelayLine, OnePole, Smoothed, flush_denormal, seconds_to_samples, stereo_audio_ports,
+};
 
 /// Device type id for the stock delay.
 pub const TYPE_ID: &str = "notwig.ext.devices.delay";
@@ -116,9 +119,7 @@ pub struct DelayDevice {
     duck_envelope: f32,
     feedback_smoother: Smoothed,
     mix_smoother: Smoothed,
-    meter_left: f32,
-    meter_right: f32,
-    meter_peak: f32,
+    meter: PeakMeter,
 }
 
 impl Default for DelayDevice {
@@ -141,9 +142,7 @@ impl Default for DelayDevice {
             duck_envelope: 0.0,
             feedback_smoother: Smoothed::new(DEFAULT_FEEDBACK as f32, 15.0, sample_rate),
             mix_smoother: Smoothed::new(DEFAULT_MIX as f32, 15.0, sample_rate),
-            meter_left: 0.0,
-            meter_right: 0.0,
-            meter_peak: 0.0,
+            meter: PeakMeter::default(),
         }
     }
 }
@@ -162,17 +161,6 @@ impl DelayDevice {
 
     fn update_mix(&mut self) {
         self.mix_smoother.set_target(self.mix as f32);
-    }
-
-    fn update_meters(&mut self, meter: DeviceMeterSnapshot) {
-        self.meter_left = meter.output_peak_l;
-        self.meter_right = meter.output_peak_r;
-        let peak = self.meter_left.max(self.meter_right);
-        if peak >= self.meter_peak {
-            self.meter_peak = peak;
-        } else {
-            self.meter_peak = (self.meter_peak - 0.02).max(0.0);
-        }
     }
 
     fn delay_samples(&self, seconds: f64) -> f32 {
@@ -195,22 +183,7 @@ impl DeviceExtension for DelayDevice {
             type_id: TYPE_ID.into(),
             version: SchemaVersion::V0,
             kind: DeviceKind::AudioFx,
-            ports: vec![
-                Port {
-                    id: "in".into(),
-                    dir: PortDir::In,
-                    signal: SignalType::Audio(2),
-                    name: "Input".into(),
-                    optional: false,
-                },
-                Port {
-                    id: "out".into(),
-                    dir: PortDir::Out,
-                    signal: SignalType::Audio(2),
-                    name: "Output".into(),
-                    optional: false,
-                },
-            ],
+            ports: stereo_audio_ports(),
             params: vec![
                 ParamSpec::continuous(
                     time_left_id(),
@@ -272,7 +245,7 @@ impl DeviceExtension for DelayDevice {
     }
 
     fn draw(&mut self, ui: &mut egui::Ui, meter: DeviceMeterSnapshot) {
-        self.update_meters(meter);
+        self.meter.update(meter);
         section(ui, "Delay");
 
         let width = ui.available_width();
@@ -283,9 +256,9 @@ impl DeviceExtension for DelayDevice {
             draw_stereo_meter_with_peak(
                 ui.painter(),
                 meter_rect,
-                self.meter_left,
-                self.meter_right,
-                Some(self.meter_peak),
+                self.meter.left,
+                self.meter.right,
+                Some(self.meter.peak),
             );
         });
 
@@ -433,9 +406,7 @@ impl DeviceExtension for DelayDevice {
         self.mix_smoother.set_sample_rate(self.sample_rate, 15.0);
         self.mix_smoother.snap();
         self.duck_envelope = 0.0;
-        self.meter_left = 0.0;
-        self.meter_right = 0.0;
-        self.meter_peak = 0.0;
+        self.meter.reset();
     }
 
     fn set_param(&mut self, param_id: ParamId, value: f64) -> bool {

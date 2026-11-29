@@ -414,9 +414,7 @@ fn activate_candidate(
     runtime: &ExtensionRuntime,
     manifest: &ExtensionManifest,
 ) -> Result<(Vec<DeviceSpec>, contributions::ResolvedContributions), String> {
-    runtime
-        .load(engines, &manifest.id)
-        .map_err(|error| error.to_string())?;
+    runtime.load().map_err(|error| error.to_string())?;
     let mut instance = ExtensionInstance::instantiate(runtime, engines, &manifest.id)
         .map_err(|error| error.to_string())?;
     let registrations = instance

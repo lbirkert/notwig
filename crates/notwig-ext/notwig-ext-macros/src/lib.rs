@@ -1,8 +1,10 @@
-//! Procedural macros for defining Notwig extension entrypoints.
+//! Procedural macros for defining Notwig extension entrypoints and interfaces.
 //!
-//! This crate provides [`notwig_extension`], which wraps a single registration
-//! function with the generated WASM or native ABI exports. It is re-exported by
-//! `notwig-ext-api`; extension authors normally use that re-export.
+//! This crate provides [`notwig_ext`] for lifecycle phases, the legacy
+//! [`notwig_extension`] alias for the load phase, [`notwig_ext_trait`] for typed
+//! RPC interfaces, and [`ExtensionCall`] for registering an implementation on
+//! its interface point. It is re-exported by `notwig-ext-api`; extension authors
+//! normally use that re-export.
 
 #![forbid(unsafe_code)]
 
@@ -46,9 +48,11 @@ use expand::{Phase, expand_load, expand_phase};
 /// `notwig_device_describe`, `notwig_device_create`, `notwig_device_destroy`,
 /// `notwig_device_prepare`, `notwig_device_set_param`, `notwig_device_process`,
 /// `notwig_device_latency`, `notwig_device_draw`,
-/// `notwig_audio_sub_editor_create`, `notwig_audio_sub_editor_destroy`, and
-/// `notwig_audio_sub_editor_draw`. The WASM build additionally exports
-/// `notwig_alloc` and `notwig_free` for the host scratch heap.
+/// `notwig_audio_sub_editor_create`, `notwig_audio_sub_editor_destroy`,
+/// `notwig_audio_sub_editor_draw`, `notwig_bottom_panel_create`,
+/// `notwig_bottom_panel_destroy`, `notwig_bottom_panel_draw`, and
+/// `notwig_command_execute`. The WASM build additionally exports `notwig_alloc`
+/// and `notwig_free` for the host scratch heap.
 ///
 /// # ABI and panics
 ///
@@ -102,13 +106,17 @@ pub fn notwig_ext(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// ```ignore
 /// #[notwig_ext_trait(id = "com.example.echo", version = 1)]
 /// pub trait Echo {
-///     fn echo(&self, value: String) -> Result<String, notwig_ext_api::ExtensionError>;
+///     fn echo(
+///         &self,
+///         context: &notwig_ext_api::ExtensionContext<'_>,
+///         value: String,
+///     ) -> Result<String, notwig_ext_api::ExtensionError>;
 /// }
 /// ```
 ///
-/// Methods must take `&self`, have no generics, and return
-/// `Result<T, ExtensionError>`. Arguments and return values must be
-/// bitcode-serializable.
+/// Methods must take `&self` followed by `&ExtensionContext<'_>`, have no
+/// generics or lifetime parameters, and return `Result<T, ExtensionError>`.
+/// Arguments and return values must be bitcode-serializable.
 #[proc_macro_attribute]
 pub fn notwig_ext_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
     trait_macro::expand(attr, item)

@@ -14,8 +14,8 @@ const MAX_AUDIO_SAMPLES: usize = 1 << 20;
 ///
 /// `ptr` is a nonzero byte offset into the guest module's linear memory and
 /// `len` is the byte length. The region must be readable for `len` bytes and
-/// contain valid UTF-8. Negative pointers, zero-length-adjacent invalid values,
-/// inputs larger than 1 MiB, or invalid UTF-8 return `None`.
+/// contain valid UTF-8. Zero or negative pointers, inputs larger than 1 MiB, or
+/// invalid UTF-8 return `None`.
 ///
 /// The safe signature is sound only for guest-managed offsets produced by the
 /// generated ABI. Host code must validate and copy through the runtime's memory
@@ -122,8 +122,8 @@ pub unsafe fn read_param_id_ptr(ptr: *const u8, len: usize) -> Option<ParamId> {
 /// `ptr` must be valid for exclusive access to `frames * channels` `f32`
 /// samples for the duration of the call, must not alias other live references,
 /// and must be 4-byte aligned. The function validates non-nullness, the
-/// multiplication overflow, the 1 MiB sample limit, and alignment, but cannot
-/// verify provenance. Returns `None` when those checks fail.
+/// multiplication overflow, the 1,048,576-sample limit, and alignment, but
+/// cannot verify provenance. Returns `None` when those checks fail.
 pub unsafe fn with_audio_frames_ptr<R>(
     ptr: *mut f32,
     frames: usize,
@@ -153,9 +153,9 @@ pub unsafe fn with_audio_frames_ptr<R>(
 ///
 /// `ptr` is a nonzero byte offset into the guest module's linear memory. This
 /// wrapper checks alignment, non-empty input, multiplication results, and the
-/// 1 MiB sample limit, but cannot verify that the guest region is mapped. Its
-/// safe signature is sound only for guest-managed offsets; host code must pass a
-/// validated buffer through the runtime instead.
+/// 1,048,576-sample limit, but cannot verify that the guest region is mapped.
+/// Its safe signature is sound only for guest-managed offsets; host code must
+/// pass a validated buffer through the runtime instead.
 pub fn with_audio_buffer<R>(
     ptr: i32,
     samples: usize,

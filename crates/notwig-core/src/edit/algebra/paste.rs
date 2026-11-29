@@ -6,6 +6,7 @@ use crate::edit::{
 };
 use crate::time::{RangeMus, TimeMus};
 
+use super::lane_bounds_intersection;
 use super::materialize::{extract_from_view, materialize};
 
 pub fn paste<M: EditModel>(
@@ -33,15 +34,7 @@ pub fn paste<M: EditModel>(
         return Err(EditError::InvalidPasteTarget);
     }
 
-    let mut lo: Option<TimeMus> = None;
-    let mut hi: Option<TimeMus> = None;
-    for lane in &extract.lanes {
-        let bounds = model.lane_bounds(*lane);
-        lo = Some(lo.map_or(bounds.start, |value| value.max(bounds.start)));
-        if let Some(end) = bounds.end {
-            hi = Some(hi.map_or(end, |value| value.min(end)));
-        }
-    }
+    let (lo, hi) = lane_bounds_intersection(model, extract.lanes.iter().copied());
     if lo.is_some_and(|lo| at < lo) {
         return Err(EditError::InvalidPasteTarget);
     }

@@ -1,11 +1,10 @@
-use std::collections::BTreeSet;
-
 use crate::edit::{
     EditError, EditModel, EditOp, EditPlan, NextSelection, ObjectRef, Plan, Selection,
     SelectionMode, TimeSelection, TrimLimits, epsilon,
 };
 use crate::time::{RangeMus, TimeMus};
 
+use super::lane_bounds_intersection;
 use super::materialize::materialize;
 
 pub fn trim_selection<M: EditModel>(
@@ -20,7 +19,8 @@ pub fn trim_selection<M: EditModel>(
             "trim_selection needs a time selection".into(),
         ));
     }
-    let (lo, hi) = lane_bounds_intersection(model, &view.lanes);
+    let (lo, hi) = lane_bounds_intersection(model, view.lanes.iter().copied());
+    let lo = lo.unwrap_or_else(TimeMus::zero);
     let eps = epsilon();
     let span = match edge {
         Edge::Start => {
@@ -129,22 +129,6 @@ pub fn trim_container<M: EditModel>(
 pub enum Edge {
     Start,
     End,
-}
-
-fn lane_bounds_intersection<M: EditModel>(
-    model: &M,
-    lanes: &BTreeSet<M::Lane>,
-) -> (TimeMus, Option<TimeMus>) {
-    let mut lo: Option<TimeMus> = None;
-    let mut hi: Option<TimeMus> = None;
-    for lane in lanes {
-        let bounds = model.lane_bounds(*lane);
-        lo = Some(lo.map_or(bounds.start, |value| value.max(bounds.start)));
-        if let Some(end) = bounds.end {
-            hi = Some(hi.map_or(end, |value| value.min(end)));
-        }
-    }
-    (lo.unwrap_or_else(TimeMus::zero), hi)
 }
 
 fn clamp_time(value: TimeMus, min: TimeMus, max: Option<TimeMus>) -> TimeMus {

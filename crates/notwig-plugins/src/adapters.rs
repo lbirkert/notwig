@@ -32,6 +32,16 @@ fn descriptor_from_info(
     }
 }
 
+fn descriptors_from_infos(
+    format: PluginFormat,
+    infos: impl IntoIterator<Item = notwig_rack::core::PluginInfo>,
+) -> Vec<PluginDescriptor> {
+    infos
+        .into_iter()
+        .map(|info| descriptor_from_info(format, info))
+        .collect()
+}
+
 pub(crate) fn info_from_descriptor(descriptor: &PluginDescriptor) -> notwig_rack::core::PluginInfo {
     notwig_rack::core::PluginInfo {
         name: descriptor.name.clone(),
@@ -52,19 +62,10 @@ pub(crate) fn info_from_descriptor(descriptor: &PluginDescriptor) -> notwig_rack
 }
 
 #[cfg(target_os = "macos")]
-#[allow(unreachable_patterns)]
 pub(crate) fn load_plugin(
     descriptor: &PluginDescriptor,
 ) -> Result<Box<dyn notwig_rack::core::Plugin<f32>>, PluginError> {
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        load_plugin_inner(descriptor)
-    })) {
-        Ok(result) => result,
-        Err(payload) => Err(PluginError::Load(format!(
-            "plugin load panicked: {}",
-            panic_message(&payload)
-        ))),
-    }
+    catch_load(|| load_plugin_inner(descriptor))
 }
 
 #[cfg(target_os = "macos")]
@@ -154,10 +155,7 @@ where
             }
         }
     }
-    Ok(found
-        .into_iter()
-        .map(|info| descriptor_from_info(format, info))
-        .collect())
+    Ok(descriptors_from_infos(format, found))
 }
 
 /// Formats that discover through a registry rather than a filesystem path
@@ -175,10 +173,7 @@ where
     let found = scanner
         .scan()
         .map_err(|err| PluginError::Scan(err.to_string()))?;
-    Ok(found
-        .into_iter()
-        .map(|info| descriptor_from_info(format, info))
-        .collect())
+    Ok(descriptors_from_infos(format, found))
 }
 
 fn load_with<S>(
@@ -189,7 +184,7 @@ where
     S: notwig_rack::core::scanner::PluginScanner,
     S::Plugin: notwig_rack::core::Plugin<f32> + 'static,
 {
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    catch_load(|| {
         let plugin = scanner
             .load(&info_from_descriptor(descriptor))
             .map_err(|err| PluginError::Load(err.to_string()))?;
@@ -197,17 +192,20 @@ where
             Box::new(plugin),
             descriptor.clone(),
         )) as Box<dyn PluginInstance>)
-    }));
-    match result {
+    })
+}
+
+fn catch_load<T>(load: impl FnOnce() -> Result<T, PluginError>) -> Result<T, PluginError> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(load)) {
         Ok(result) => result,
         Err(payload) => Err(PluginError::Load(format!(
             "plugin load panicked: {}",
-            panic_message(&payload)
+            panic_message(payload.as_ref())
         ))),
     }
 }
 
-fn panic_message(payload: &Box<dyn std::any::Any + Send>) -> &str {
+fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
     if let Some(message) = payload.downcast_ref::<&'static str>() {
         message
     } else if let Some(message) = payload.downcast_ref::<String>() {

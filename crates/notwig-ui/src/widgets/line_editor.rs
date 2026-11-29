@@ -55,6 +55,7 @@ pub struct LineEditorState {
     marquee: Option<MarqueeDrag>,
 }
 
+#[cfg(feature = "app")]
 #[doc(hidden)]
 pub mod test_api {
     pub use super::{

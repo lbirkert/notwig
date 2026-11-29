@@ -146,7 +146,7 @@ fn cargo_toml(package_name: &str) -> String {
 }
 
 fn crates_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").clone()
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 fn toml_path(path: &Path) -> String {
@@ -223,7 +223,7 @@ fn gain_norm(db: f64) -> f32 {
     ((db - MIN_GAIN_DB) / (MAX_GAIN_DB - MIN_GAIN_DB)) as f32
 }
 
-#[derive(Debug, Clone, Default, notwig_ext_api::ExtensionCall)]
+#[derive(Debug, Clone, notwig_ext_api::ExtensionCall)]
 #[extension_call(DeviceExtension)]
 pub struct MyDevice {
     gain_db: f64,

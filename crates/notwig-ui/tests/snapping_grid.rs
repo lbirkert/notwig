@@ -1,9 +1,7 @@
 use egui::Modifiers;
 use notwig_core::TimeMus;
 use notwig_core::time::TimeSignature;
-use notwig_ui::{
-    SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, snap_step, snap_step_label, snap_time,
-};
+use notwig_ui::{SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, snap_step_label, snap_time};
 
 const ZOOM_LEVELS: [f32; 12] = [
     1.0,
@@ -87,12 +85,12 @@ fn adaptive_steps_follow_the_signature_denominator() {
 }
 
 #[test]
-fn snap_step_is_monotonic_as_zoom_increases() {
+fn adaptive_step_is_monotonic_as_zoom_increases() {
     for (numerator, denominator) in [(4, 4), (3, 4), (6, 8), (7, 8), (12, 8)] {
         let bar_length = bar(numerator, denominator);
         let mut previous = None;
         for ppb in ZOOM_LEVELS {
-            let step = snap_step(ppb, bar_length);
+            let step = adaptive_step(ppb, bar_length);
             if let Some(previous) = previous {
                 assert!(
                     step <= previous,
@@ -105,9 +103,9 @@ fn snap_step_is_monotonic_as_zoom_increases() {
 }
 
 #[test]
-fn snap_step_keeps_chosen_grid_readable_when_zoomed_in() {
+fn adaptive_step_keeps_chosen_grid_readable_when_zoomed_in() {
     for ppb in ZOOM_LEVELS.into_iter().filter(|ppb| *ppb >= 40.0) {
-        let step = snap_step(ppb, bar(4, 4));
+        let step = adaptive_step(ppb, bar(4, 4));
         let pixels = step.as_f64() as f32 * ppb;
         assert!(
             pixels >= 40.0 - 1e-3,
@@ -214,7 +212,7 @@ fn snap_time_is_idempotent_and_respects_bypass() {
         TimeMus::new(7, 3),
     ];
     for ppb in ZOOM_LEVELS {
-        let step = snap_step(ppb, bar(4, 4));
+        let step = adaptive_step(ppb, bar(4, 4));
         for time in times {
             let snapped = snap_time(time, step, false);
             assert_eq!(snap_time(snapped, step, false), snapped);

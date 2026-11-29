@@ -79,8 +79,10 @@ cargo test -p notwig-app --no-default-features --features native
 | `workspace/assets.rs` | Asset load/import/relink/peaks/engine prepare |
 | `workspace/recovery.rs` | Session lock lifecycle, autosave recovery, discard |
 | `engine_build.rs` | Async engine build lifecycle |
+| `engine_process/` | Native engine child composition, worker/build lifecycle, IPC protocol, parent client, and plugin editor hosting |
 | `audio/` | Audio settings and device enumeration, snapshots and DSP timing, CPAL stream builders, sample-format dispatch, and `AudioService` wiring |
 | `audio_worker.rs` | Render-ahead project/monitor worker and ring handoff |
+| `recording.rs` | Recording-session writer and capture-buffer lifecycle |
 | `loopback.rs` | Native loopback latency and clock-drift measurement |
 | `audio_config.rs` | Persisted audio driver/device/block-size, named-channel, and master-output config |
 | `app_paths.rs` | Canonical per-user app, cache, and log directories |
@@ -95,6 +97,7 @@ cargo test -p notwig-app --no-default-features --features native
 | `extensions/native.rs` | Extension config/index fetch, install/uninstall, wasmtime host lifecycle |
 | `extensions/web.rs` | Index fetch, OPFS install/discovery, browser host lifecycle, and app sync |
 | `shortcuts.rs` | User shortcut config load/save |
+| `bundle_write.rs` | Browser bundle write ordering and staged Save As plan |
 | `edit_lowering.rs` | Edit plan to command lowering |
 | `history.rs` | Undo/redo stack |
 | `logging.rs` | Tracing setup, timestamped app/engine files, and OPFS app logs |

@@ -33,8 +33,11 @@ impl Manifest {
     }
 }
 
+/// Non-fatal problem found while loading a project bundle.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ManifestIssue {
+    /// Identifier of the affected entity (`"document"` or an asset id).
     pub entity: String,
+    /// Human-readable description of the problem.
     pub message: String,
 }

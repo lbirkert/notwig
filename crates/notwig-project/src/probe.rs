@@ -4,10 +4,14 @@ use std::path::Path;
 
 use crate::error::ProjectError;
 
+/// Header-derived audio format information for an import preview.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AudioProbe {
+    /// Duration in seconds derived from the file header.
     pub duration_seconds: f64,
+    /// Sample rate in Hz.
     pub sample_rate: u32,
+    /// Channel count.
     pub channels: u16,
 }
 
@@ -147,7 +151,7 @@ fn probe_mp3(path: &Path) -> Result<AudioProbe, ProjectError> {
         .metadata()
         .map_err(|err| ProjectError::Io(err.to_string()))?
         .len();
-    let mut head = vec![0_u8; 10];
+    let mut head = [0_u8; 10];
     file.read_exact(&mut head)
         .map_err(|err| ProjectError::Decode(err.to_string()))?;
     let mut audio_start = 0_u64;

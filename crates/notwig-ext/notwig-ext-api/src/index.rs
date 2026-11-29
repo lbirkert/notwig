@@ -1,10 +1,9 @@
 use std::collections::BTreeSet;
-use std::path::{Component, Path};
 
 use serde::{Deserialize, Serialize};
 
 use crate::abi::ABI_VERSION;
-use crate::manifest::{ExtensionCapability, ManifestError};
+use crate::manifest::{ExtensionCapability, ManifestError, is_package_relative_path};
 use crate::target;
 
 /// A device advertised by an extension index entry.
@@ -19,8 +18,9 @@ pub struct ExtensionIndexDevice {
 /// One downloadable package in an extension index entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExtensionIndexUrl {
+    /// Download URL for the package ZIP.
     pub url: String,
-    /// SHA-256 of the ZIP, as lowercase hex.
+    /// SHA-256 of the ZIP as a hex digest.
     pub hash: String,
     /// Compressed ZIP size in bytes; `0` means unknown.
     #[serde(default)]
@@ -118,16 +118,7 @@ impl ExtensionIndexEntry {
             }
         }
         if let Some(image) = &self.image {
-            let path = Path::new(image);
-            if image.trim().is_empty()
-                || path.is_absolute()
-                || path.components().any(|component| {
-                    matches!(
-                        component,
-                        Component::ParentDir | Component::RootDir | Component::Prefix(_)
-                    )
-                })
-            {
+            if !is_package_relative_path(image) {
                 return Err(ManifestError::Invalid(
                     "extension index image must be a relative path".into(),
                 ));

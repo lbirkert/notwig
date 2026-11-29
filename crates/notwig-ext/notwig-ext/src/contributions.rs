@@ -1,7 +1,8 @@
 //! Shared runtime contribution resolution for native and browser hosts.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use notwig_core::dsp::DeviceSpec;
 use notwig_ext_api::{
     AudioSubEditorDescriptor, BottomPanelDescriptor, CommandDescriptor,
     DeviceRegistrationDescriptor, EP_NOTWIG_DEVICES, ExtensionManifest, ExtensionPointDescriptor,
@@ -120,6 +121,27 @@ pub(crate) fn resolve(
             })
             .collect(),
     })
+}
+
+pub(crate) fn deduplicated_specs<'a>(
+    specs: impl IntoIterator<Item = &'a DeviceSpec>,
+) -> Vec<DeviceSpec> {
+    let mut seen = BTreeSet::new();
+    specs
+        .into_iter()
+        .filter(|spec| seen.insert(spec.type_id.as_str()))
+        .cloned()
+        .collect()
+}
+
+pub(crate) fn sort_audio_sub_editors(editors: &mut [AudioSubEditorDescriptor]) {
+    editors.sort_by(|a, b| {
+        a.category
+            .cmp(&b.category)
+            .then_with(|| a.order.cmp(&b.order))
+            .then_with(|| a.title.cmp(&b.title))
+            .then_with(|| a.id.cmp(&b.id))
+    });
 }
 
 fn merge_command(runtime: &mut CommandDescriptor, manifest: &CommandDescriptor) {

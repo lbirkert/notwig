@@ -8,7 +8,7 @@ use notwig_core::ParamId;
 use notwig_core::dsp::DeviceSpec;
 use notwig_ext_api::{DeviceExtension, DeviceMeterSnapshot, egui};
 
-use crate::dynamics::History;
+use crate::dynamics::MeterHistory;
 
 mod dsp;
 mod panel;
@@ -38,14 +38,7 @@ pub struct GateDevice {
     range_db: f64,
     floor_gain: f32,
     gain: f32,
-    history: History,
-    level_db: f32,
-    meter_left_db: f32,
-    meter_right_db: f32,
-    meter_peak_db: f32,
-    gain_reduction_db: f32,
-    last_meter_time: f64,
-    last_history_time: f64,
+    meter: MeterHistory,
 }
 
 impl DeviceExtension for GateDevice {

@@ -31,7 +31,8 @@ files to an existing directory. Both generate:
 
 - `Cargo.toml` with workspace-free `cdylib`/`rlib` settings and path deps on
   `notwig-core`, `notwig-ui`, and `notwig-ext-api`;
-- `src/lib.rs` with a working `#[notwig_ext(load)]` gain device;
+- `src/lib.rs` with the `#[notwig_ext(load)]` wiring and
+  `src/device.rs` with a working gain device;
 - `extension.json` without `entrypoints` or `includes`;
 - a default `icon.png`.
 
@@ -74,6 +75,7 @@ native cross-compilation: build the binary on the target OS or VM.
 | `build/compile.rs` | Per-target Cargo build, target installation, artifact paths |
 | `build/package.rs` | ZIP assembly, entrypoint selection, and manifest rewriting |
 | `build/paths.rs` | Package-relative path validation and ZIP name rules |
+| `error.rs` | CLI error type and result alias |
 | `scaffold.rs` | `new`/`init` project generation |
 | `target.rs` | Canonical target table and artifact naming |
 

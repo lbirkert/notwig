@@ -9,7 +9,6 @@ pub(super) struct RenderJob {
     pub(super) session: RenderSession,
     pub(super) output: Vec<f32>,
     pub(super) path: PathBuf,
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(super) options: notwig_project::ExportOptions,
 }
 
@@ -215,14 +214,23 @@ impl NotwigApp {
         self.ui
             .state
             .remove_notification_by_tag(RENDER_ENCODING_NOTIFICATION_TAG);
-        match notwig_project::write_wav_f32_bytes(job.session.sample_rate, 2, &job.output) {
+        match notwig_project::encode_audio_export(
+            job.session.sample_rate,
+            2,
+            &job.output,
+            job.options,
+        ) {
             Ok(bytes) => {
                 let name = job
                     .path
                     .file_name()
                     .and_then(|name| name.to_str())
                     .unwrap_or("mixdown.wav");
-                match crate::web::storage::download_bytes(name, "audio/wav", &bytes) {
+                match crate::web::storage::download_bytes(
+                    name,
+                    export_mime(job.options.format),
+                    &bytes,
+                ) {
                     Ok(()) => {
                         tracing::info!(path = %job.path.display(), frames = total, "rendered browser mixdown");
                         self.notify_info(format!("Rendered {total} frames."));
@@ -238,6 +246,17 @@ impl NotwigApp {
                 self.notify_error(error.to_string());
             }
         }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn export_mime(format: notwig_project::ExportFormat) -> &'static str {
+    match format {
+        notwig_project::ExportFormat::Wav => "audio/wav",
+        notwig_project::ExportFormat::Aiff => "audio/aiff",
+        notwig_project::ExportFormat::Flac => "audio/flac",
+        notwig_project::ExportFormat::Mp3 => "audio/mpeg",
+        notwig_project::ExportFormat::Ogg => "audio/ogg",
     }
 }
 

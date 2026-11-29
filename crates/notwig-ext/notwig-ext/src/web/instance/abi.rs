@@ -10,8 +10,8 @@ use notwig_ext_api::{
 use wasm_bindgen::{JsCast, JsValue};
 
 use super::WebExtensionInstance;
-use super::status::{check_status, param_wire};
 use crate::error::ExtensionError;
+use crate::wire::{check_status, param_wire};
 
 impl WebExtensionInstance {
     pub(crate) fn preload_phase(&mut self) -> Result<(), ExtensionError> {

@@ -16,26 +16,20 @@ pub struct FineDrag {
 pub struct FineDragUpdate {
     /// Effective offset for this frame.
     pub offset: f64,
-    /// Raw pointer delta from the drag origin.
-    pub coarse: f64,
-    /// Shift was pressed this frame.
+    /// Shift was pressed this frame, so the caller must rebase any snapped
+    /// coarse offset before applying further fine motion.
     pub shift_started: bool,
-    /// The drag began with Shift already held.
-    pub fine_from_start: bool,
 }
 
 impl FineDrag {
     /// Updates the drag with a raw axis delta from the press origin.
     pub fn update(&mut self, raw_delta: f32, shift: bool, fine_ratio: f64) -> FineDragUpdate {
-        let coarse = f64::from(raw_delta);
         let mut shift_started = false;
-        let mut fine_from_start = false;
         if !self.started {
             self.started = true;
             self.shift = shift;
             self.anchor = Some(0.0);
             self.base = 0.0;
-            fine_from_start = shift;
         } else if shift != self.shift {
             self.shift = shift;
             self.anchor = Some(raw_delta);
@@ -48,9 +42,7 @@ impl FineDrag {
         self.last = offset;
         FineDragUpdate {
             offset,
-            coarse,
             shift_started,
-            fine_from_start,
         }
     }
 
@@ -62,17 +54,13 @@ impl FineDrag {
         offset
     }
 
-    /// Returns the last effective offset.
-    pub fn offset(&self) -> f64 {
-        self.last
-    }
-
     /// Returns whether Shift is currently active for this drag.
     pub fn shift(&self) -> bool {
         self.shift
     }
 }
 
+#[cfg(feature = "app")]
 #[doc(hidden)]
 pub mod test_api {
     pub use super::{FineDrag, FineDragUpdate};

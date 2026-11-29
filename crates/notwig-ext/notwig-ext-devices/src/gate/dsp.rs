@@ -1,7 +1,6 @@
 //! Gate detector, meter ballistics, and sample processing.
 
 use notwig_core::ParamId;
-use notwig_ext_api::DeviceMeterSnapshot;
 
 use super::GateDevice;
 use super::params::{
@@ -10,7 +9,8 @@ use super::params::{
     MAX_THRESHOLD_DB, MIN_ATTACK_SECONDS, MIN_HOLD_SECONDS, MIN_RANGE_DB, MIN_RELEASE_SECONDS,
     MIN_THRESHOLD_DB, attack_id, hold_id, range_id, release_id, threshold_id,
 };
-use crate::dynamics::{History, HistorySample, METER_MIN_DB, follow_peak, linear_to_db};
+use crate::dynamics::MeterHistory;
+use crate::util::{db_to_gain, seconds_to_samples, time_coeff};
 
 impl Default for GateDevice {
     fn default() -> Self {
@@ -29,14 +29,7 @@ impl Default for GateDevice {
             range_db: DEFAULT_RANGE_DB,
             floor_gain: 0.0,
             gain: 1.0,
-            history: History::new(),
-            level_db: METER_MIN_DB,
-            meter_left_db: METER_MIN_DB,
-            meter_right_db: METER_MIN_DB,
-            meter_peak_db: METER_MIN_DB,
-            gain_reduction_db: 0.0,
-            last_meter_time: 0.0,
-            last_history_time: -1.0,
+            meter: MeterHistory::new(),
         };
         gate.update_threshold();
         gate.update_timing();
@@ -53,73 +46,12 @@ impl GateDevice {
     pub(super) fn update_timing(&mut self) {
         self.attack_coeff = time_coeff(self.attack_seconds, self.sample_rate);
         self.release_coeff = time_coeff(self.release_seconds, self.sample_rate);
-        self.hold_samples = (self.hold_seconds * self.sample_rate).round() as usize;
+        self.hold_samples = seconds_to_samples(self.hold_seconds, self.sample_rate);
     }
 
     pub(super) fn update_range(&mut self) {
         self.floor_gain = db_to_gain(self.range_db);
     }
-
-    fn reset_meters(&mut self) {
-        self.history = History::new();
-        self.level_db = METER_MIN_DB;
-        self.meter_left_db = METER_MIN_DB;
-        self.meter_right_db = METER_MIN_DB;
-        self.meter_peak_db = METER_MIN_DB;
-        self.gain_reduction_db = 0.0;
-        self.last_meter_time = 0.0;
-        self.last_history_time = -1.0;
-    }
-
-    pub(super) fn update_meters(&mut self, meter: DeviceMeterSnapshot, now: f64) {
-        let dt = if self.last_meter_time > 0.0 {
-            (now - self.last_meter_time).clamp(1.0 / 240.0, 0.25) as f32
-        } else {
-            1.0 / 60.0
-        };
-        self.last_meter_time = now;
-        let input_peak = meter.input_peak_l.max(meter.input_peak_r);
-        let output_peak = meter.output_peak_l.max(meter.output_peak_r);
-        let level_db = follow_peak(self.level_db, linear_to_db(input_peak), 48.0 * dt);
-        self.level_db = level_db;
-        let gain_db = if input_peak > 1e-6 {
-            linear_to_db((output_peak / input_peak).clamp(0.0, 1.0))
-        } else {
-            self.gain_reduction_db
-        };
-        self.gain_reduction_db = gain_db;
-
-        self.meter_left_db = follow_peak(
-            self.meter_left_db,
-            linear_to_db(meter.output_peak_l),
-            48.0 * dt,
-        );
-        self.meter_right_db = follow_peak(
-            self.meter_right_db,
-            linear_to_db(meter.output_peak_r),
-            48.0 * dt,
-        );
-        let peak_db = self.meter_left_db.max(self.meter_right_db);
-        if peak_db >= self.meter_peak_db {
-            self.meter_peak_db = peak_db;
-        } else {
-            self.meter_peak_db = (self.meter_peak_db - 15.0 * dt).max(METER_MIN_DB);
-        }
-
-        if self.last_history_time < 0.0 || now - self.last_history_time >= 1.0 / 60.0 {
-            self.history.push(HistorySample { level_db, gain_db });
-            self.last_history_time = now;
-        }
-    }
-}
-
-fn time_coeff(seconds: f64, sample_rate: f64) -> f32 {
-    let samples = (seconds * sample_rate).max(1.0);
-    ((1.0 - (-1.0 / samples).exp()) as f32).clamp(0.0, 1.0)
-}
-
-fn db_to_gain(db: f64) -> f32 {
-    10.0_f64.powf(db / 20.0) as f32
 }
 
 pub(super) fn prepare(device: &mut GateDevice, sample_rate: u32, channels: u16) {
@@ -128,7 +60,7 @@ pub(super) fn prepare(device: &mut GateDevice, sample_rate: u32, channels: u16) 
     device.gain = 1.0;
     device.hold_remaining = 0;
     device.update_timing();
-    device.reset_meters();
+    device.meter.reset();
 }
 
 pub(super) fn set_param(device: &mut GateDevice, param_id: ParamId, value: f64) -> bool {

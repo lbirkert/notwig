@@ -56,9 +56,8 @@ impl ExtensionConfig {
         }
         if let Ok(settings) = serde_json::from_str::<BTreeMap<String, ExtensionSettings>>(text) {
             return Ok(Self {
-                version: CONFIG_VERSION,
-                indexes: vec![DEFAULT_INDEX_URL.into()],
                 settings,
+                ..Self::default()
             });
         }
         Err("invalid extension config".into())

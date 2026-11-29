@@ -32,6 +32,7 @@ pub(super) enum DialogAction {
 
 impl NotwigApp {
     pub(super) fn notify_error(&mut self, message: String) {
+        tracing::error!(%message, "user-visible error");
         self.workspace.error = Some(message.clone());
         self.workspace.status = Some(message.clone());
         self.ui.state.notify(NotificationKind::Error, message);

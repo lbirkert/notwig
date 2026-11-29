@@ -1,19 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use notwig_core::dsp::{CompiledPlan, DeviceFactory, DeviceProcessor, PlanTrack};
+use notwig_core::dsp::{CompiledPlan, DeviceFactory, DeviceProcessor};
 use notwig_core::{DeviceId, TrackId, TrackOutput};
 
 use crate::engine::EngineError;
 
 use super::bypass::BypassProcessor;
-
-pub(super) fn output_target(track: &PlanTrack, master: TrackId) -> Option<TrackId> {
-    match track.output {
-        TrackOutput::Track(target) => Some(target),
-        TrackOutput::Default => track.parent.or((track.id != master).then_some(master)),
-        TrackOutput::None => None,
-    }
-}
 
 pub(super) fn processing_order(plan: &CompiledPlan) -> Result<Vec<TrackId>, EngineError> {
     let mut adjacency: BTreeMap<TrackId, BTreeSet<TrackId>> = BTreeMap::new();

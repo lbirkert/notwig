@@ -10,9 +10,15 @@ const CHUNK_SIZE: usize = 1024;
 /// loud startup transient for high-frequency material.
 const LEAD_PAD_FRAMES: usize = CHUNK_SIZE * 2;
 
+/// Resampling quality preset.
+///
+/// Both variants currently use the same fixed-rate FFT implementation; the
+/// enum is retained as the public quality boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResampleQuality {
+    /// Standard quality.
     Standard,
+    /// High quality.
     High,
 }
 

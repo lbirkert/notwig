@@ -64,13 +64,21 @@ pub enum PanelPointerButton {
 /// Serializable pointer, keyboard, and IME input for one panel frame.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PanelInput {
+    /// Panel width in points.
     pub width: f32,
+    /// Panel height in points.
     pub height: f32,
+    /// Physical pixels per logical point.
     pub pixels_per_point: f32,
+    /// Frame time in seconds, if the host has one.
     pub time: Option<f64>,
+    /// Whether the panel window currently has focus.
     pub focused: bool,
+    /// Maximum texture dimension the host can upload, in texels.
     pub max_texture_side: u32,
+    /// Modifier state at the start of the frame.
     pub modifiers: PanelModifiers,
+    /// Input events in delivery order.
     pub events: Vec<PanelEvent>,
 }
 
@@ -194,7 +202,9 @@ impl PanelEvent {
 /// One tessellated mesh and its guest clip rectangle.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PanelPrimitive {
+    /// Clip rectangle in panel points as `[min_x, min_y, max_x, max_y]`.
     pub clip_rect: [f32; 4],
+    /// Mesh to composite inside the clip rectangle.
     pub mesh: PanelMesh,
 }
 
@@ -232,7 +242,9 @@ pub struct PanelTextureOptions {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PanelImage {
+    /// Image width in texels.
     pub width: u32,
+    /// Image height in texels.
     pub height: u32,
     /// Premultiplied sRGBA pixels packed as little-endian `u32`.
     pub pixels: Vec<u32>,
@@ -269,14 +281,23 @@ pub struct PanelTextureDelta {
 /// One validated guest panel frame.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PanelFrame {
+    /// Tessellated meshes to composite.
     pub primitives: Vec<PanelPrimitive>,
+    /// Texture uploads and patches.
     pub textures: Vec<PanelTextureDelta>,
+    /// Guest texture ids the host should release.
     pub free_textures: Vec<u64>,
+    /// Host actions requested by the guest.
     pub actions: Vec<PanelAction>,
+    /// Requested cursor icon.
     pub cursor: Option<CursorIcon>,
+    /// Whether the guest wants keyboard focus.
     pub wants_keyboard: bool,
+    /// Whether the guest wants pointer input.
     pub wants_pointer: bool,
+    /// Text the guest placed on the platform clipboard.
     pub copy_text: Option<String>,
+    /// Requested delay before the next frame, in milliseconds.
     pub repaint_after_ms: Option<u32>,
 }
 

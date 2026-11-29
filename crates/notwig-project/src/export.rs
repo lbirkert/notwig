@@ -1,21 +1,28 @@
-use std::io::Write;
 use std::path::Path;
 
 use flacenc::component::BitRepr;
 use flacenc::error::Verify;
 
 use crate::error::ProjectError;
+use crate::samples::duplicate_mono;
 
+/// Audio container format written by [`write_audio_export`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExportFormat {
+    /// RIFF WAVE.
     Wav,
+    /// AIFF.
     Aiff,
+    /// FLAC.
     Flac,
+    /// MPEG Layer III.
     Mp3,
+    /// Ogg Vorbis.
     Ogg,
 }
 
 impl ExportFormat {
+    /// Conventional file extension for this format, without the dot.
     #[must_use]
     pub fn extension(self) -> &'static str {
         match self {
@@ -28,18 +35,27 @@ impl ExportFormat {
     }
 }
 
+/// Sample depth for formats that support more than one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExportBitDepth {
+    /// Signed 16-bit integer samples.
     Int16,
+    /// Signed 24-bit integer samples.
     Int24,
+    /// 32-bit floating-point samples.
     Float32,
 }
 
+/// Options controlling an audio export.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ExportOptions {
+    /// Container format to write.
     pub format: ExportFormat,
+    /// Sample depth where the format supports it.
     pub bit_depth: ExportBitDepth,
+    /// Apply deterministic triangular dither when reducing to integer samples.
     pub dither: bool,
+    /// Scale the output so its peak reaches just below full scale.
     pub normalize: bool,
 }
 
@@ -61,28 +77,41 @@ pub fn write_audio_export(
     samples: &[f32],
     options: ExportOptions,
 ) -> Result<(), ProjectError> {
-    if options.normalize {
-        let mut prepared = samples.to_vec();
-        normalize(&mut prepared);
-        write_prepared(path, sample_rate, channels, &prepared, options)
-    } else {
-        write_prepared(path, sample_rate, channels, samples, options)
-    }
+    let bytes = encode_audio_export(sample_rate, channels, samples, options)?;
+    std::fs::write(path, bytes).map_err(|err| ProjectError::Io(err.to_string()))
 }
 
-fn write_prepared(
-    path: &Path,
+/// Encodes an audio export into memory.
+///
+/// This is the byte-oriented twin of [`write_audio_export`] used by browser
+/// builds, which have no filesystem path to write to.
+pub fn encode_audio_export(
     sample_rate: u32,
     channels: u16,
     samples: &[f32],
     options: ExportOptions,
-) -> Result<(), ProjectError> {
+) -> Result<Vec<u8>, ProjectError> {
+    if options.normalize {
+        let mut prepared = samples.to_vec();
+        normalize(&mut prepared);
+        encode_prepared(sample_rate, channels, &prepared, options)
+    } else {
+        encode_prepared(sample_rate, channels, samples, options)
+    }
+}
+
+fn encode_prepared(
+    sample_rate: u32,
+    channels: u16,
+    samples: &[f32],
+    options: ExportOptions,
+) -> Result<Vec<u8>, ProjectError> {
     match options.format {
-        ExportFormat::Wav => write_wav(path, sample_rate, channels, samples, options),
-        ExportFormat::Aiff => write_aiff(path, sample_rate, channels, samples, options),
-        ExportFormat::Flac => write_flac(path, sample_rate, channels, samples, options),
-        ExportFormat::Mp3 => write_mp3(path, sample_rate, channels, samples),
-        ExportFormat::Ogg => write_ogg(path, sample_rate, channels, samples),
+        ExportFormat::Wav => encode_wav(sample_rate, channels, samples, options),
+        ExportFormat::Aiff => encode_aiff(sample_rate, channels, samples, options),
+        ExportFormat::Flac => encode_flac(sample_rate, channels, samples, options),
+        ExportFormat::Mp3 => encode_mp3(sample_rate, channels, samples),
+        ExportFormat::Ogg => encode_ogg(sample_rate, channels, samples),
     }
 }
 
@@ -98,13 +127,12 @@ fn normalize(samples: &mut [f32]) {
     }
 }
 
-fn write_wav(
-    path: &Path,
+fn encode_wav(
     sample_rate: u32,
     channels: u16,
     samples: &[f32],
     options: ExportOptions,
-) -> Result<(), ProjectError> {
+) -> Result<Vec<u8>, ProjectError> {
     let (bits, format) = match options.bit_depth {
         ExportBitDepth::Int16 => (16, hound::SampleFormat::Int),
         ExportBitDepth::Int24 => (24, hound::SampleFormat::Int),
@@ -116,45 +144,48 @@ fn write_wav(
         bits_per_sample: bits,
         sample_format: format,
     };
-    let mut writer =
-        hound::WavWriter::create(path, spec).map_err(|err| ProjectError::Io(err.to_string()))?;
-    match options.bit_depth {
-        ExportBitDepth::Int16 => {
-            for (index, sample) in samples.iter().enumerate() {
-                let value = quantize(*sample, 16, options.dither, index);
-                writer
-                    .write_sample(value as i16)
-                    .map_err(|err| ProjectError::Io(err.to_string()))?;
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    {
+        let mut writer = hound::WavWriter::new(&mut cursor, spec)
+            .map_err(|err| ProjectError::Io(err.to_string()))?;
+        match options.bit_depth {
+            ExportBitDepth::Int16 => {
+                for (index, sample) in samples.iter().enumerate() {
+                    let value = quantize(*sample, 16, options.dither, index);
+                    writer
+                        .write_sample(value as i16)
+                        .map_err(|err| ProjectError::Io(err.to_string()))?;
+                }
+            }
+            ExportBitDepth::Int24 => {
+                for (index, sample) in samples.iter().enumerate() {
+                    let value = quantize(*sample, 24, options.dither, index);
+                    writer
+                        .write_sample(value)
+                        .map_err(|err| ProjectError::Io(err.to_string()))?;
+                }
+            }
+            ExportBitDepth::Float32 => {
+                for sample in samples {
+                    writer
+                        .write_sample(sample.clamp(-1.0, 1.0))
+                        .map_err(|err| ProjectError::Io(err.to_string()))?;
+                }
             }
         }
-        ExportBitDepth::Int24 => {
-            for (index, sample) in samples.iter().enumerate() {
-                let value = quantize(*sample, 24, options.dither, index);
-                writer
-                    .write_sample(value)
-                    .map_err(|err| ProjectError::Io(err.to_string()))?;
-            }
-        }
-        ExportBitDepth::Float32 => {
-            for sample in samples {
-                writer
-                    .write_sample(sample.clamp(-1.0, 1.0))
-                    .map_err(|err| ProjectError::Io(err.to_string()))?;
-            }
-        }
+        writer
+            .finalize()
+            .map_err(|err| ProjectError::Io(err.to_string()))?;
     }
-    writer
-        .finalize()
-        .map_err(|err| ProjectError::Io(err.to_string()))
+    Ok(cursor.into_inner())
 }
 
-fn write_aiff(
-    path: &Path,
+fn encode_aiff(
     sample_rate: u32,
     channels: u16,
     samples: &[f32],
     options: ExportOptions,
-) -> Result<(), ProjectError> {
+) -> Result<Vec<u8>, ProjectError> {
     let bits: u32 = match options.bit_depth {
         ExportBitDepth::Int16 => 16,
         ExportBitDepth::Int24 => 24,
@@ -194,23 +225,21 @@ fn write_aiff(
     ssnd.extend_from_slice(&data);
     write_chunk(&mut body, *b"SSND", &ssnd);
 
-    let mut file = std::fs::File::create(path).map_err(|err| ProjectError::Io(err.to_string()))?;
     let form_len = u32::try_from(body.len())
         .map_err(|_| ProjectError::Io("audio is too long for AIFF".into()))?;
-    file.write_all(b"FORM")
-        .and_then(|()| file.write_all(&form_len.to_be_bytes()))
-        .and_then(|()| file.write_all(&body))
-        .map_err(|err| ProjectError::Io(err.to_string()))?;
-    Ok(())
+    let mut output = Vec::with_capacity(body.len() + 8);
+    output.extend_from_slice(b"FORM");
+    output.extend_from_slice(&form_len.to_be_bytes());
+    output.extend_from_slice(&body);
+    Ok(output)
 }
 
-fn write_flac(
-    path: &Path,
+fn encode_flac(
     sample_rate: u32,
     channels: u16,
     samples: &[f32],
     options: ExportOptions,
-) -> Result<(), ProjectError> {
+) -> Result<Vec<u8>, ProjectError> {
     let bits = match options.bit_depth {
         ExportBitDepth::Int16 => 16,
         ExportBitDepth::Int24 | ExportBitDepth::Float32 => 24,
@@ -242,15 +271,10 @@ fn write_flac(
     stream
         .write(&mut sink)
         .map_err(|err| ProjectError::Encode(err.to_string()))?;
-    std::fs::write(path, sink.as_slice()).map_err(|err| ProjectError::Io(err.to_string()))
+    Ok(sink.into_inner())
 }
 
-fn write_mp3(
-    path: &Path,
-    sample_rate: u32,
-    channels: u16,
-    samples: &[f32],
-) -> Result<(), ProjectError> {
+fn encode_mp3(sample_rate: u32, channels: u16, samples: &[f32]) -> Result<Vec<u8>, ProjectError> {
     let mut encoder = rusty_mp3::Mp3Encoder::new(rusty_mp3::Mp3EncoderConfig {
         bitrate_kbps: 192,
         vbr_quality: None,
@@ -267,15 +291,10 @@ fn write_mp3(
             Err(err) => return Err(ProjectError::Encode(err.to_string())),
         }
     }
-    std::fs::write(path, output).map_err(|err| ProjectError::Io(err.to_string()))
+    Ok(output)
 }
 
-fn write_ogg(
-    path: &Path,
-    sample_rate: u32,
-    channels: u16,
-    samples: &[f32],
-) -> Result<(), ProjectError> {
+fn encode_ogg(sample_rate: u32, channels: u16, samples: &[f32]) -> Result<Vec<u8>, ProjectError> {
     let mut encoder = rusty_vorbis::VorbisEncoder::new(rusty_vorbis::VorbisEncoderConfig {
         quality: rusty_vorbis::quality01_from_vorbis_q(5.0),
         ..rusty_vorbis::VorbisEncoderConfig::default()
@@ -297,8 +316,7 @@ fn write_ogg(
             Err(err) => return Err(ProjectError::Encode(err.to_string())),
         }
     }
-    let file = std::fs::File::create(path).map_err(|err| ProjectError::Io(err.to_string()))?;
-    let mut writer = ogg::PacketWriter::new(file);
+    let mut writer = ogg::PacketWriter::new(std::io::Cursor::new(Vec::new()));
     let serial = 0x4e6f_7477;
     let last = packets.len().saturating_sub(1);
     for (index, packet) in packets.iter().enumerate() {
@@ -310,10 +328,15 @@ fn write_ogg(
             ogg::PacketWriteEndInfo::NormalPacket
         };
         writer
-            .write_packet(packet.data.clone(), serial, end, packet.pts.max(0) as u64)
+            .write_packet(
+                packet.data.as_slice(),
+                serial,
+                end,
+                packet.pts.max(0) as u64,
+            )
             .map_err(|err| ProjectError::Io(err.to_string()))?;
     }
-    Ok(())
+    Ok(writer.into_inner().into_inner())
 }
 
 fn write_chunk(body: &mut Vec<u8>, id: [u8; 4], data: &[u8]) {
@@ -366,13 +389,4 @@ fn noise_at(index: usize) -> f32 {
     state = state.wrapping_mul(0x94d0_49bb_1331_11eb);
     state ^= state >> 31;
     (state >> 40) as f32 / (1_u32 << 24) as f32
-}
-
-fn duplicate_mono(samples: &[f32]) -> Vec<f32> {
-    let mut out = Vec::with_capacity(samples.len() * 2);
-    for sample in samples {
-        out.push(*sample);
-        out.push(*sample);
-    }
-    out
 }

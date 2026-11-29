@@ -23,7 +23,7 @@ impl WebExtensionInstance {
         if end > view.length() {
             return Err(ExtensionError::Abi("out-of-bounds write".into()));
         }
-        view.set(&Uint8Array::from(bytes), start);
+        view.subarray(start, end).copy_from(bytes);
         Ok(())
     }
 
@@ -40,7 +40,7 @@ impl WebExtensionInstance {
         if end > view.length() {
             return Err(ExtensionError::Abi("out-of-bounds read".into()));
         }
-        out.copy_from_slice(&view.slice(start, end).to_vec());
+        view.subarray(start, end).copy_to(out);
         Ok(())
     }
 
@@ -55,7 +55,7 @@ impl WebExtensionInstance {
         if end > view.length() {
             return Err(ExtensionError::Abi("out-of-bounds read".into()));
         }
-        Ok(view.slice(start, end).to_vec())
+        Ok(view.subarray(start, end).to_vec())
     }
 
     pub(super) fn write_input(&mut self, bytes: &[u8]) -> Result<(i32, i32), ExtensionError> {

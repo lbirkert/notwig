@@ -6,10 +6,14 @@ use sha2::{Digest, Sha256};
 use crate::error::ProjectError;
 use crate::fsutil;
 use crate::resample::{ResampleQuality, resample};
+use crate::samples::duplicate_mono;
 
+/// An imported asset's persisted entry and its decoded project-rate samples.
 #[derive(Debug, Clone)]
 pub struct ImportedAsset {
+    /// Asset metadata recorded in the project document.
     pub entry: AssetEntry,
+    /// Decoded audio at the project sample rate, with mono widened to stereo.
     pub buffer: AudioAssetBuffer,
 }
 
@@ -45,40 +49,6 @@ fn decode_audio_bytes_with_extension(
     }
 }
 
-struct MemorySource {
-    cursor: std::io::Cursor<Vec<u8>>,
-}
-
-impl MemorySource {
-    fn new(bytes: Vec<u8>) -> Self {
-        Self {
-            cursor: std::io::Cursor::new(bytes),
-        }
-    }
-}
-
-impl std::io::Read for MemorySource {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        self.cursor.read(buf)
-    }
-}
-
-impl std::io::Seek for MemorySource {
-    fn seek(&mut self, pos: std::io::SeekFrom) -> std::io::Result<u64> {
-        self.cursor.seek(pos)
-    }
-}
-
-impl symphonia::core::io::MediaSource for MemorySource {
-    fn is_seekable(&self) -> bool {
-        true
-    }
-
-    fn byte_len(&self) -> Option<u64> {
-        Some(self.cursor.get_ref().len() as u64)
-    }
-}
-
 fn decode_symphonia(extension: &str, bytes: Vec<u8>) -> Result<AudioAssetBuffer, ProjectError> {
     use symphonia::core::audio::SampleBuffer;
     use symphonia::core::codecs::DecoderOptions;
@@ -89,7 +59,7 @@ fn decode_symphonia(extension: &str, bytes: Vec<u8>) -> Result<AudioAssetBuffer,
     use symphonia::core::probe::Hint;
 
     let stream = MediaSourceStream::new(
-        Box::new(MemorySource::new(bytes)),
+        Box::new(std::io::Cursor::new(bytes)),
         MediaSourceStreamOptions::default(),
     );
     let mut hint = Hint::new();
@@ -170,19 +140,9 @@ pub fn write_wav_f32(
     channels: u16,
     samples: &[f32],
 ) -> Result<(), ProjectError> {
-    let spec = hound::WavSpec {
-        channels,
-        sample_rate,
-        bits_per_sample: 32,
-        sample_format: hound::SampleFormat::Float,
-    };
-    let mut writer =
-        hound::WavWriter::create(path, spec).map_err(|err| ProjectError::Io(err.to_string()))?;
-    for sample in samples {
-        writer
-            .write_sample(*sample)
-            .map_err(|err| ProjectError::Io(err.to_string()))?;
-    }
+    let mut writer = hound::WavWriter::create(path, wav_f32_spec(sample_rate, channels))
+        .map_err(|err| ProjectError::Io(err.to_string()))?;
+    write_wav_samples(&mut writer, samples)?;
     writer
         .finalize()
         .map_err(|err| ProjectError::Io(err.to_string()))
@@ -193,26 +153,37 @@ pub fn write_wav_f32_bytes(
     channels: u16,
     samples: &[f32],
 ) -> Result<Vec<u8>, ProjectError> {
-    let spec = hound::WavSpec {
-        channels,
-        sample_rate,
-        bits_per_sample: 32,
-        sample_format: hound::SampleFormat::Float,
-    };
     let mut cursor = std::io::Cursor::new(Vec::new());
     {
-        let mut writer = hound::WavWriter::new(&mut cursor, spec)
+        let mut writer = hound::WavWriter::new(&mut cursor, wav_f32_spec(sample_rate, channels))
             .map_err(|err| ProjectError::Io(err.to_string()))?;
-        for sample in samples {
-            writer
-                .write_sample(*sample)
-                .map_err(|err| ProjectError::Io(err.to_string()))?;
-        }
+        write_wav_samples(&mut writer, samples)?;
         writer
             .finalize()
             .map_err(|err| ProjectError::Io(err.to_string()))?;
     }
     Ok(cursor.into_inner())
+}
+
+fn wav_f32_spec(sample_rate: u32, channels: u16) -> hound::WavSpec {
+    hound::WavSpec {
+        channels,
+        sample_rate,
+        bits_per_sample: 32,
+        sample_format: hound::SampleFormat::Float,
+    }
+}
+
+fn write_wav_samples<W: std::io::Write + std::io::Seek>(
+    writer: &mut hound::WavWriter<W>,
+    samples: &[f32],
+) -> Result<(), ProjectError> {
+    for sample in samples {
+        writer
+            .write_sample(*sample)
+            .map_err(|err| ProjectError::Io(err.to_string()))?;
+    }
+    Ok(())
 }
 
 pub fn import_asset(
@@ -228,15 +199,15 @@ pub fn import_asset(
         ));
     }
     let converted = resample(&decoded, project_rate, ResampleQuality::High)?;
-    let channels = if converted.channels == 1 {
-        2
+    let AudioAssetBuffer {
+        channels: converted_channels,
+        samples: converted_samples,
+        ..
+    } = converted;
+    let (channels, samples) = if converted_channels == 1 {
+        (2, duplicate_mono(&converted_samples))
     } else {
-        converted.channels
-    };
-    let samples = if converted.channels == 1 {
-        duplicate_mono(&converted.samples)
-    } else {
-        converted.samples.clone()
+        (converted_channels, converted_samples)
     };
     let buffer = AudioAssetBuffer {
         sample_rate: project_rate,
@@ -272,15 +243,6 @@ pub fn import_asset(
         original_channels: Some(decoded.channels),
     };
     Ok(ImportedAsset { entry, buffer })
-}
-
-fn duplicate_mono(samples: &[f32]) -> Vec<f32> {
-    let mut out = Vec::with_capacity(samples.len() * 2);
-    for sample in samples {
-        out.push(*sample);
-        out.push(*sample);
-    }
-    out
 }
 
 fn hash_bytes(bytes: &[u8]) -> String {

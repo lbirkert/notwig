@@ -145,33 +145,47 @@ impl EngineBuildRequest {
     }
 }
 
+/// Serializes engine builds on a background thread, keeping only the newest
+/// queued request when a build is already running.
 #[cfg(not(target_arch = "wasm32"))]
-#[derive(Default)]
-pub(crate) struct EngineProcessBuild {
-    receiver: Option<mpsc::Receiver<(u64, Result<WireBuild, String>)>>,
+struct BuildQueue<B> {
+    receiver: Option<mpsc::Receiver<(u64, Result<B, String>)>>,
     queued_request: Option<EngineBuildRequest>,
     requests: u64,
+    kind: &'static str,
+    prepare: fn(EngineBuildRequest) -> Result<B, String>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-impl EngineProcessBuild {
-    pub(crate) fn request(&mut self, request: EngineBuildRequest) -> Result<(), String> {
+impl<B: Send + 'static> BuildQueue<B> {
+    fn new(kind: &'static str, prepare: fn(EngineBuildRequest) -> Result<B, String>) -> Self {
+        Self {
+            receiver: None,
+            queued_request: None,
+            requests: 0,
+            kind,
+            prepare,
+        }
+    }
+
+    fn request(&mut self, request: EngineBuildRequest) -> Result<(), String> {
         self.requests = self.requests.saturating_add(1);
         tracing::debug!(
             generation = self.requests,
             sample_rate = request.sample_rate,
             block_size = request.max_block_size,
-            "Engine plan rebuild requested"
+            "{} rebuild requested",
+            self.kind
         );
         if self.receiver.is_some() {
-            tracing::debug!(generation = self.requests, "Queueing engine plan rebuild");
+            tracing::debug!(generation = self.requests, "Queueing {} rebuild", self.kind);
             self.queued_request = Some(request);
             return Ok(());
         }
         self.spawn(request)
     }
 
-    pub(crate) fn poll(&mut self) -> Option<Result<WireBuild, String>> {
+    fn poll(&mut self) -> Option<Result<B, String>> {
         let receiver = self.receiver.as_ref()?;
         match receiver.try_recv() {
             Ok((generation, outcome)) => {
@@ -194,23 +208,26 @@ impl EngineProcessBuild {
         }
     }
 
-    pub(crate) fn building(&self) -> bool {
+    fn building(&self) -> bool {
         self.receiver.is_some() || self.queued_request.is_some()
     }
 
     fn spawn(&mut self, request: EngineBuildRequest) -> Result<(), String> {
         let generation = self.requests;
+        let kind = self.kind;
+        let prepare = self.prepare;
         let (sender, receiver) = mpsc::channel();
         std::thread::Builder::new()
             .name("notwig-engine-build".into())
             .spawn(move || {
                 let started = Instant::now();
-                let outcome = request.prepare_wire();
+                let outcome = prepare(request);
                 tracing::debug!(
                     generation,
                     elapsed_ms = started.elapsed().as_millis(),
                     success = outcome.is_ok(),
-                    "Engine plan build finished"
+                    "{} build finished",
+                    kind
                 );
                 let _ = sender.send((generation, outcome));
             })
@@ -220,41 +237,67 @@ impl EngineProcessBuild {
     }
 }
 
-type EngineBuildResult = Result<Box<PreparedRuntime>, String>;
 #[cfg(not(target_arch = "wasm32"))]
-type EngineBuildMessage = (u64, EngineBuildResult);
+pub(crate) struct EngineProcessBuild {
+    queue: BuildQueue<WireBuild>,
+}
 
-#[derive(Default)]
+#[cfg(not(target_arch = "wasm32"))]
+impl Default for EngineProcessBuild {
+    fn default() -> Self {
+        Self {
+            queue: BuildQueue::new("Engine plan", EngineBuildRequest::prepare_wire),
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl EngineProcessBuild {
+    pub(crate) fn request(&mut self, request: EngineBuildRequest) -> Result<(), String> {
+        self.queue.request(request)
+    }
+
+    pub(crate) fn poll(&mut self) -> Option<Result<WireBuild, String>> {
+        self.queue.poll()
+    }
+
+    pub(crate) fn building(&self) -> bool {
+        self.queue.building()
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+type EngineBuildResult = Result<Box<PreparedRuntime>, String>;
+
 pub(crate) struct EngineBuild {
     #[cfg(not(target_arch = "wasm32"))]
-    receiver: Option<mpsc::Receiver<EngineBuildMessage>>,
-    #[cfg(not(target_arch = "wasm32"))]
-    queued_request: Option<EngineBuildRequest>,
+    queue: BuildQueue<Box<PreparedRuntime>>,
     #[cfg(target_arch = "wasm32")]
     pending: Option<EngineBuildResult>,
+    #[cfg(target_arch = "wasm32")]
     requests: u64,
 }
 
 impl EngineBuild {
     pub(crate) fn new() -> Self {
-        Self::default()
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Self {
+                queue: BuildQueue::new("Engine", EngineBuildRequest::prepare),
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            Self {
+                pending: None,
+                requests: 0,
+            }
+        }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn request(&mut self, request: EngineBuildRequest) -> Result<(), String> {
-        self.requests = self.requests.saturating_add(1);
-        tracing::debug!(
-            generation = self.requests,
-            sample_rate = request.sample_rate,
-            block_size = request.max_block_size,
-            "Engine rebuild requested"
-        );
-        if self.receiver.is_some() {
-            tracing::debug!(generation = self.requests, "Queueing engine rebuild");
-            self.queued_request = Some(request);
-            return Ok(());
-        }
-        self.spawn(request)
+        self.queue.request(request)
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -281,26 +324,7 @@ impl EngineBuild {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn poll(&mut self) -> Option<Result<Box<PreparedRuntime>, String>> {
-        let receiver = self.receiver.as_ref()?;
-        match receiver.try_recv() {
-            Ok((generation, outcome)) => {
-                self.receiver = None;
-                if generation < self.requests {
-                    if let Some(request) = self.queued_request.take()
-                        && let Err(err) = self.spawn(request)
-                    {
-                        return Some(Err(err));
-                    }
-                    return None;
-                }
-                Some(outcome)
-            }
-            Err(mpsc::TryRecvError::Empty) => None,
-            Err(mpsc::TryRecvError::Disconnected) => {
-                self.receiver = None;
-                Some(Err("Engine build thread disconnected.".into()))
-            }
-        }
+        self.queue.poll()
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -310,7 +334,7 @@ impl EngineBuild {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn building(&self) -> bool {
-        self.receiver.is_some() || self.queued_request.is_some()
+        self.queue.building()
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -318,29 +342,13 @@ impl EngineBuild {
         self.pending.is_some()
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn requests(&self) -> u64 {
-        self.requests
+        self.queue.requests
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    fn spawn(&mut self, request: EngineBuildRequest) -> Result<(), String> {
-        let generation = self.requests;
-        let (sender, receiver) = mpsc::channel();
-        std::thread::Builder::new()
-            .name("notwig-engine-build".into())
-            .spawn(move || {
-                let started = Instant::now();
-                let outcome = request.prepare();
-                tracing::debug!(
-                    generation,
-                    elapsed_ms = started.elapsed().as_millis(),
-                    success = outcome.is_ok(),
-                    "Engine build finished"
-                );
-                let _ = sender.send((generation, outcome));
-            })
-            .map_err(|err| format!("Could not start engine build: {err}"))?;
-        self.receiver = Some(receiver);
-        Ok(())
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn requests(&self) -> u64 {
+        self.requests
     }
 }

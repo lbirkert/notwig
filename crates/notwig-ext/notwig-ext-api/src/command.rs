@@ -32,6 +32,7 @@ pub const MAX_COMMAND_EDITS: usize = 256;
 pub const MAX_COMMAND_DESCRIPTION_BYTES: usize = 512;
 /// Maximum length of a `when` expression.
 pub const MAX_COMMAND_WHEN_BYTES: usize = 512;
+const MAX_COMMAND_ERROR_BYTES: usize = 4096;
 
 /// Stable command identity, namespaced by the built-in or extension owner.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -295,6 +296,38 @@ pub enum CommandEffect {
         /// Human-readable failure reason.
         message: String,
     },
+}
+
+/// Why a [`CommandEffect`] exceeds the host's limits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EffectLimitError {
+    /// More edits than [`MAX_COMMAND_EDITS`].
+    TooManyEdits,
+    /// An error message longer than the host accepts.
+    MessageTooLong,
+}
+
+impl std::fmt::Display for EffectLimitError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::TooManyEdits => f.write_str("returned too many edits"),
+            Self::MessageTooLong => f.write_str("error message is too long"),
+        }
+    }
+}
+
+impl CommandEffect {
+    pub(crate) fn validate_limits(&self) -> Result<(), EffectLimitError> {
+        match self {
+            Self::Apply { edits, .. } if edits.len() > MAX_COMMAND_EDITS => {
+                Err(EffectLimitError::TooManyEdits)
+            }
+            Self::Error { message } if message.len() > MAX_COMMAND_ERROR_BYTES => {
+                Err(EffectLimitError::MessageTooLong)
+            }
+            Self::None | Self::Apply { .. } | Self::Error { .. } => Ok(()),
+        }
+    }
 }
 
 /// Author-facing command implementation.

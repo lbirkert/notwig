@@ -14,6 +14,12 @@ impl Workspace {
     pub(super) fn insert_waveform(&mut self, asset_id: AssetId, buffer: Arc<AudioAssetBuffer>) {
         Arc::make_mut(&mut self.waveforms).insert(asset_id, AudioWaveform::new(buffer));
     }
+
+    pub(super) fn prepare_asset(&mut self) {
+        let assets = Arc::new(self.assets.clone());
+        self.engine_control.data_mut().set_assets(assets);
+        self.engine_control.flush();
+    }
 }
 
 impl Workspace {
@@ -168,12 +174,6 @@ impl Workspace {
                 }
             }
         }
-    }
-
-    pub(super) fn prepare_asset(&mut self) {
-        let assets = Arc::new(self.assets.clone());
-        self.engine_control.data_mut().set_assets(assets);
-        self.engine_control.flush();
     }
 
     pub fn import_audio(&mut self, source: &Path) -> Result<AssetId, String> {
@@ -517,12 +517,6 @@ impl Workspace {
         _buffer: &AudioAssetBuffer,
     ) -> Result<(), String> {
         Ok(())
-    }
-
-    pub(super) fn prepare_asset(&mut self) {
-        let assets = Arc::new(self.assets.clone());
-        self.engine_control.data_mut().set_assets(assets);
-        self.engine_control.flush();
     }
 
     pub(super) fn load_assets_from_files(&mut self, files: &notwig_project::BundleFiles) {

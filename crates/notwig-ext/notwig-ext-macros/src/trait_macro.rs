@@ -51,7 +51,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
             .to_compile_error()
             .into();
         };
-        match parse_method(method, trait_ident) {
+        match parse_method(method) {
             Ok(parsed) => {
                 let Method {
                     ident,
@@ -245,7 +245,7 @@ struct Method {
     ret: Type,
 }
 
-fn parse_method(method: &TraitItemFn, trait_ident: &syn::Ident) -> syn::Result<Method> {
+fn parse_method(method: &TraitItemFn) -> syn::Result<Method> {
     let sig = &method.sig;
     if sig.asyncness.is_some() {
         return Err(syn::Error::new_spanned(
@@ -311,7 +311,7 @@ fn parse_method(method: &TraitItemFn, trait_ident: &syn::Ident) -> syn::Result<M
         };
         args.push((pat.ident.clone(), ty.as_ref().clone()));
     }
-    let ret = result_type(&sig.output, trait_ident)?;
+    let ret = result_type(&sig.output)?;
     Ok(Method {
         ident: sig.ident.clone(),
         receiver: receiver.clone(),
@@ -335,7 +335,7 @@ fn is_extension_context(ty: &Type) -> bool {
         .is_some_and(|segment| segment.ident == "ExtensionContext")
 }
 
-fn result_type(output: &ReturnType, trait_ident: &syn::Ident) -> syn::Result<Type> {
+fn result_type(output: &ReturnType) -> syn::Result<Type> {
     let ReturnType::Type(_, ty) = output else {
         return Err(syn::Error::new_spanned(
             output,
@@ -384,7 +384,6 @@ fn result_type(output: &ReturnType, trait_ident: &syn::Ident) -> syn::Result<Typ
             "Result error must be notwig_ext_api::ExtensionError",
         ));
     }
-    let _ = trait_ident;
     Ok(value)
 }
 

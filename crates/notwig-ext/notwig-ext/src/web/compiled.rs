@@ -7,6 +7,8 @@ use notwig_ext_api::{
     ExtensionManifest, ExtensionPointDescriptor,
 };
 
+use crate::contributions;
+
 pub(crate) struct WebLoadedExtension {
     pub(crate) manifest: ExtensionManifest,
     pub(crate) module: js_sys::WebAssembly::Module,
@@ -56,13 +58,7 @@ impl WebLoadedExtensions {
 
     pub(crate) fn audio_sub_editors(&self) -> Vec<AudioSubEditorDescriptor> {
         let mut editors: Vec<_> = self.audio_sub_editors.values().cloned().collect();
-        editors.sort_by(|a, b| {
-            a.category
-                .cmp(&b.category)
-                .then_with(|| a.order.cmp(&b.order))
-                .then_with(|| a.title.cmp(&b.title))
-                .then_with(|| a.id.cmp(&b.id))
-        });
+        contributions::sort_audio_sub_editors(&mut editors);
         editors
     }
 
@@ -75,11 +71,10 @@ impl WebLoadedExtensions {
     }
 
     pub(crate) fn specs(&self) -> Vec<DeviceSpec> {
-        let mut seen = std::collections::BTreeSet::new();
-        self.by_type
-            .values()
-            .flat_map(|extension| extension.specs.iter().cloned())
-            .filter(|spec| seen.insert(spec.type_id.clone()))
-            .collect()
+        contributions::deduplicated_specs(
+            self.by_type
+                .values()
+                .flat_map(|extension| extension.specs.iter()),
+        )
     }
 }

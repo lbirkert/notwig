@@ -146,6 +146,11 @@ fn new_scaffolds_a_buildable_extension() {
     assert!(!library.contains("impl DeviceExtension"));
     let device = fs::read_to_string(path.join("src/device.rs")).unwrap();
     assert!(device.contains("com.test.my-gain"));
+    assert!(device.contains("impl Default for MyDevice"));
+    assert!(
+        !device.contains("Default, notwig_ext_api::ExtensionCall"),
+        "the template provides a manual Default impl, so it must not derive Default"
+    );
 
     let manifest: Value =
         serde_json::from_slice(&fs::read(path.join("extension.json")).unwrap()).unwrap();

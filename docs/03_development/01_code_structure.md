@@ -93,6 +93,7 @@ that needs them; most cross-layer types live in `notwig-core`.
 | `bundle.rs` | `*.notwig` save/open/autosave/recovery |
 | `manifest.rs` | Versioned JSON manifest and load issues |
 | `assets.rs` | Audio decode, import, content-addressed persistence, float WAV writing |
+| `samples.rs` | Shared interleaved-sample helpers for import and export |
 | `probe.rs` | Header-only duration, sample-rate, and channel probe for import previews |
 | `resample.rs` | `rubato`-based offline sample-rate conversion |
 | `export.rs` | WAV/AIFF/FLAC/MP3/OGG export with bit depth, dithering, and normalization |
@@ -139,7 +140,7 @@ texture deltas, host actions, and, for audio sub-editors, host-owned edits.
 | `extension_point.rs` | Typed `ExtensionPoint<T>` stable-id key and `Cardinality` |
 | `registry.rs` | Host-side `CoreExtensionRegistry` and `ExtensionContext` |
 | `rpc.rs` | `ExtensionCall`, `ExtensionHandle`, generated-handle transport, and `RemoteTarget` |
-| `lifecycle.rs` | Phase builders, preload/load/unload state, lifecycle entrypoints, and registration adapters |
+| `lifecycle.rs` | Phase builders, preload/load/unload state, lifecycle entrypoints, and instance registration |
 | `registration.rs` | Runtime point/device/command/sub-editor/bottom-panel descriptor types |
 | `bottom_panel.rs` | Bottom-panel contracts, context, frame, and host trait |
 | `clipboard.rs` | `ClipboardProvider` and `EP_NOTWIG_CLIPBOARD` |
@@ -165,6 +166,7 @@ texture deltas, host actions, and, for audio sub-editors, host-owned edits.
 | `contributions.rs` | Shared runtime/manifest contribution resolution and validation |
 | `archive.rs` | shared ZIP/file-tree validation, safe relative paths, manifest and size limits |
 | `abi.rs` | wasmtime engines/stores, host imports, typed exports, memory checks |
+| `wire.rs` | Shared ABI status decoding and parameter wire conversion |
 | `native.rs` | `libloading` shared-library loader and native instance ABI |
 | `instance.rs` | WASM/native instance enum with common device and command calls |
 | `compiled.rs` | loaded extension records, runtime kind, and device-type lookup |
@@ -303,6 +305,7 @@ describes the extension subsystem and crate boundaries.
 | `extensions/index.rs` | Shared index URL resolution, validation, and version deduplication |
 | `extensions/native.rs` | Config/index fetch, install/uninstall jobs, wasmtime host lifecycle |
 | `extensions/web.rs` | Index fetch, OPFS install/discovery, browser host lifecycle, and app sync |
+| `bundle_write.rs` | Browser bundle write ordering and staged Save As plan |
 | `shortcuts.rs` | User shortcut config load/save |
 | `edit_lowering.rs` | Convert edit plans into `CommandPayload`s |
 | `history.rs` | Undo/redo stack with structural/non-structural entries |

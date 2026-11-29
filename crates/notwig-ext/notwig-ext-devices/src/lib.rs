@@ -1,6 +1,6 @@
 //! Stock extension devices bundled with Notwig.
 //!
-//! Device implementations live in [`devices`]. This crate root only wires the
+//! Device implementations live in `devices`. This crate root only wires the
 //! public surface and keeps the lifecycle entrypoints last.
 
 mod devices;

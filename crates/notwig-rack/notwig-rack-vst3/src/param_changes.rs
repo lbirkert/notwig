@@ -48,11 +48,14 @@ impl IParamValueQueueTrait for ParamValueQueue {
     }
 
     unsafe fn getPoint(&self, index: i32, sample_offset: *mut i32, value: *mut ParamValue) -> i32 {
-        if index < 0 || sample_offset.is_null() || value.is_null() {
+        if sample_offset.is_null() || value.is_null() {
             return kResultFalse;
         }
+        let Ok(index) = usize::try_from(index) else {
+            return kResultFalse;
+        };
         let points = self.points.borrow();
-        let Some((offset, point_value)) = points.get(index as usize) else {
+        let Some((offset, point_value)) = points.get(index) else {
             return kResultFalse;
         };
         unsafe {
@@ -103,13 +106,13 @@ impl IParameterChangesTrait for ParameterChanges {
     }
 
     unsafe fn getParameterData(&self, index: i32) -> *mut IParamValueQueue {
-        if index < 0 {
+        let Ok(index) = usize::try_from(index) else {
             return std::ptr::null_mut();
-        }
+        };
         self.queues
             .borrow()
-            .get(index as usize)
-            .and_then(|queue| queue.as_com_ref::<IParamValueQueue>())
+            .get(index)
+            .and_then(vst3::ComWrapper::as_com_ref::<IParamValueQueue>)
             .map_or(std::ptr::null_mut(), |queue| queue.as_ptr())
     }
 

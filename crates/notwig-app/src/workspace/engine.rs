@@ -13,15 +13,6 @@ use notwig_engine::{
 use super::{OFFLINE_BLOCK_SIZE, Workspace};
 
 impl Workspace {
-    #[allow(dead_code)]
-    pub fn rebuild_engine(&mut self) -> Result<(), String> {
-        let prepared = self
-            .engine_build_request(self.live_block_size())
-            .prepare()?;
-        self.install_prepared_runtime(prepared);
-        Ok(())
-    }
-
     /// Publishes a gain-curve preview without changing the document or undo
     /// history. The final committed command follows on pointer release.
     pub fn preview_clip_gain_curve(
@@ -163,19 +154,20 @@ impl Workspace {
         #[cfg(not(target_arch = "wasm32"))]
         if self.engine_process.is_some() {
             if let Err(err) = self.engine_process_build.request(request) {
+                tracing::error!(%err, "engine process build request failed");
                 self.error = Some(err.clone());
                 self.status = Some(err);
             }
             return;
         }
         if let Err(err) = self.engine_build.request(request) {
+            tracing::error!(%err, "in-process engine build request failed");
             self.error = Some(err.clone());
             self.status = Some(err);
         }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    #[allow(dead_code)]
     pub(crate) fn set_engine_process(&mut self, handle: Option<EngineClientHandle>) {
         self.engine_process.clone_from(&handle);
         let sink = handle.map(|handle| {
@@ -186,7 +178,6 @@ impl Workspace {
         self.engine_control.set_remote_sink(sink);
     }
 
-    #[allow(dead_code)]
     pub(crate) fn set_extension_engine_runtime(
         &mut self,
         runtime: Option<crate::engine_build::EngineExtensionRuntime>,
@@ -195,7 +186,6 @@ impl Workspace {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    #[allow(dead_code)]
     pub(crate) fn engine_process_build_finished(&mut self, result: Result<(), String>) {
         match result {
             Ok(()) => {
@@ -203,6 +193,7 @@ impl Workspace {
                 self.status = Some("Instruments and effects loaded.".into());
             }
             Err(error) => {
+                tracing::error!(%error, "engine process build failed");
                 self.error = Some(error.clone());
                 self.status = Some(format!("Failed to load instruments and effects: {error}"));
             }
@@ -217,12 +208,10 @@ impl Workspace {
         self.engine_build.building()
     }
 
-    #[allow(dead_code)]
     pub fn engine_build_pending(&self) -> bool {
         self.engine_build.building()
     }
 
-    #[allow(dead_code)]
     #[must_use]
     pub fn engine_build_requests(&self) -> u64 {
         self.engine_build.requests()
@@ -235,12 +224,14 @@ impl Workspace {
                 Ok(build) => {
                     if let Some(handle) = &self.engine_process {
                         if let Err(error) = handle.send_build(build) {
+                            tracing::error!(%error, "failed to send engine build");
                             self.error = Some(error.clone());
                             self.status = Some(format!("Failed to send the engine build: {error}"));
                         }
                     }
                 }
                 Err(err) => {
+                    tracing::error!(%err, "engine build preparation failed");
                     self.error = Some(err.clone());
                     self.status = Some(format!("Failed to load instruments and effects: {err}"));
                 }
@@ -256,6 +247,7 @@ impl Workspace {
                 self.status = Some("Instruments and effects loaded.".into());
             }
             Err(err) => {
+                tracing::error!(%err, "engine runtime preparation failed");
                 self.error = Some(err.clone());
                 self.status = Some(format!("Failed to load instruments and effects: {err}"));
             }
@@ -283,14 +275,18 @@ impl Workspace {
     /// Publish a metronome-only change. This deliberately omits the transport
     /// so toggling the click cannot move the playhead or clear sustained notes.
     pub(super) fn publish_metronome(&mut self) {
-        let metronome = notwig_core::protocol::MetronomeState {
+        let metronome = self.metronome_state();
+        self.engine_control.data_mut().set_metronome(metronome);
+        self.engine_control.flush();
+    }
+
+    fn metronome_state(&self) -> notwig_core::protocol::MetronomeState {
+        notwig_core::protocol::MetronomeState {
             enabled: self.doc.transport.metronome_enabled,
             beats_per_bar: self.doc.meta.time_sig_num,
             beat_length: self.doc.meta.beat_length(),
             bar_length: self.doc.meta.bar_length(),
-        };
-        self.engine_control.data_mut().set_metronome(metronome);
-        self.engine_control.flush();
+        }
     }
 
     fn transport_update(&self, playhead_samples: u64) -> TransportUpdate {
@@ -308,12 +304,7 @@ impl Workspace {
             loop_start_samples: loop_start,
             loop_end_samples: loop_end,
             stop: false,
-            metronome: Some(notwig_core::protocol::MetronomeState {
-                enabled: self.doc.transport.metronome_enabled,
-                beats_per_bar: self.doc.meta.time_sig_num,
-                beat_length: self.doc.meta.beat_length(),
-                bar_length: self.doc.meta.bar_length(),
-            }),
+            metronome: Some(self.metronome_state()),
         }
     }
 

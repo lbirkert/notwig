@@ -1,3 +1,9 @@
+//! Project bundle persistence and audio asset I/O.
+//!
+//! This crate owns the `*.notwig` bundle format, autosave snapshots, asset
+//! import/export, and offline decoding/resampling. It contains no UI, engine
+//! execution, or real-time code.
+
 #![forbid(unsafe_code)]
 
 mod assets;
@@ -8,6 +14,7 @@ mod fsutil;
 mod manifest;
 mod probe;
 mod resample;
+mod samples;
 
 pub use assets::{
     ImportedAsset, decode_audio, decode_audio_bytes, import_asset, write_wav_f32,
@@ -19,7 +26,9 @@ pub use bundle::{
     remove_session_lock, save, save_files, session_lock_path,
 };
 pub use error::ProjectError;
-pub use export::{ExportBitDepth, ExportFormat, ExportOptions, write_audio_export};
+pub use export::{
+    ExportBitDepth, ExportFormat, ExportOptions, encode_audio_export, write_audio_export,
+};
 pub use manifest::{Manifest, ManifestIssue};
 pub use probe::{AudioProbe, probe_audio};
 pub use resample::{ResampleQuality, resample};

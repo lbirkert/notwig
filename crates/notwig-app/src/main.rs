@@ -12,8 +12,7 @@ use notwig_core::protocol::{Command, CommandPayload, EngineMsg, PlanHandle, Play
 use notwig_core::sequencer::{AudioClipData, ClipPayload, FadeShape};
 use notwig_core::tracks::TrackKind;
 use notwig_core::{
-    AssetKind, AudioAssetBuffer, ClipKind, Db, Id, Meta, ProjectDoc, RangeMus, Rational,
-    SampleRate, TrackId, apply,
+    AssetKind, ClipKind, Db, Id, Meta, ProjectDoc, RangeMus, Rational, SampleRate, TrackId, apply,
 };
 use notwig_engine::{Engine, EngineConfig, PluginDeviceFactory};
 use notwig_project::{ProjectError, import_asset, open, save, write_wav_f32};
@@ -560,6 +559,3 @@ fn print_info(bundle: &Path) -> Result<(), AppError> {
     }
     Ok(())
 }
-
-#[allow(dead_code)]
-fn _keep(_: AudioAssetBuffer) {}

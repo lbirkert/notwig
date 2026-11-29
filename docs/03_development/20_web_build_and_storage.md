@@ -142,6 +142,20 @@ track first opens its input; input accepts only `WebAudio`, so output and
 recording need a gesture. Native VST3/VST2/CLAP/LV2/AU is not compiled on wasm;
 the plugin catalog is empty, leaving stock and WebAssembly extensions.
 
+## Mixdown export
+
+Browser renders use `notwig-project::encode_audio_export`, the byte-returning
+twin of the native path writer, so the same encoder backs every format on both
+targets. The finished bytes become a Blob and download with the format's MIME
+type: WAV, AIFF, FLAC, MP3, and OGG Vorbis are available. Stems remain
+native-only because they require multiple output files.
+
+MP3 is CBR 192 kbps and inherits `rusty_mp3`'s standard MPEG Layer III rates, all
+at or below 48 kHz; a project at another sample rate fails with the same encoder
+error as the native build.
+Encoding runs synchronously after the render on the UI thread, so long mixdowns
+can pause briefly before the download starts.
+
 ## Browser limitations
 
 - No autosave, `session.lock`, recovery modal, or multi-tab write protection.

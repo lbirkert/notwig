@@ -3,14 +3,16 @@
 use std::time::Duration;
 
 use egui::{Align2, FontId, Sense, Stroke, Vec2};
-use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Port, PortDir, SignalType, Unit};
+use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
 use notwig_core::{DeviceKind, ParamId, SchemaVersion};
 use notwig_ext_api::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
 use notwig_ui::{dropdown, palette, section};
 use uuid::Uuid;
 
 use crate::ui::knob_cell;
-use crate::util::{DelayLine, OnePole, Smoothed, flush_denormal, seconds_to_samples};
+use crate::util::{
+    DelayLine, OnePole, Smoothed, flush_denormal, seconds_to_samples, stereo_audio_ports,
+};
 
 /// Device type id for the stock chorus.
 pub const TYPE_ID: &str = "notwig.ext.devices.chorus";
@@ -155,9 +157,6 @@ pub struct ChorusDevice {
     damp_left: OnePole,
     damp_right: OnePole,
     mix_smoother: Smoothed,
-    meter_left: f32,
-    meter_right: f32,
-    meter_peak: f32,
 }
 
 impl Default for ChorusDevice {
@@ -178,9 +177,6 @@ impl Default for ChorusDevice {
             damp_left: OnePole::new(0.01, sample_rate),
             damp_right: OnePole::new(0.01, sample_rate),
             mix_smoother: Smoothed::new(DEFAULT_MIX as f32, 15.0, sample_rate),
-            meter_left: 0.0,
-            meter_right: 0.0,
-            meter_peak: 0.0,
         }
     }
 }
@@ -188,17 +184,6 @@ impl Default for ChorusDevice {
 impl ChorusDevice {
     fn update_mix(&mut self) {
         self.mix_smoother.set_target(self.mix as f32);
-    }
-
-    fn update_meters(&mut self, meter: DeviceMeterSnapshot) {
-        self.meter_left = meter.output_peak_l;
-        self.meter_right = meter.output_peak_r;
-        let peak = self.meter_left.max(self.meter_right);
-        if peak >= self.meter_peak {
-            self.meter_peak = peak;
-        } else {
-            self.meter_peak = (self.meter_peak - 0.02).max(0.0);
-        }
     }
 
     fn base_delay_samples(&self) -> f32 {
@@ -220,22 +205,7 @@ impl DeviceExtension for ChorusDevice {
             type_id: TYPE_ID.into(),
             version: SchemaVersion::V0,
             kind: DeviceKind::AudioFx,
-            ports: vec![
-                Port {
-                    id: "in".into(),
-                    dir: PortDir::In,
-                    signal: SignalType::Audio(2),
-                    name: "Input".into(),
-                    optional: false,
-                },
-                Port {
-                    id: "out".into(),
-                    dir: PortDir::Out,
-                    signal: SignalType::Audio(2),
-                    name: "Output".into(),
-                    optional: false,
-                },
-            ],
+            ports: stereo_audio_ports(),
             params: vec![
                 ParamSpec::enumeration(mode_id(), "Mode", 2, DEFAULT_MODE),
                 ParamSpec::continuous(
@@ -274,8 +244,7 @@ impl DeviceExtension for ChorusDevice {
         }
     }
 
-    fn draw(&mut self, ui: &mut egui::Ui, meter: DeviceMeterSnapshot) {
-        self.update_meters(meter);
+    fn draw(&mut self, ui: &mut egui::Ui, _meter: DeviceMeterSnapshot) {
         section(ui, "Chorus");
 
         let width = ui.available_width();
@@ -406,9 +375,6 @@ impl DeviceExtension for ChorusDevice {
         self.mix_smoother.set_sample_rate(self.sample_rate, 15.0);
         self.mix_smoother.snap();
         self.phase = 0.0;
-        self.meter_left = 0.0;
-        self.meter_right = 0.0;
-        self.meter_peak = 0.0;
     }
 
     fn set_param(&mut self, param_id: ParamId, value: f64) -> bool {

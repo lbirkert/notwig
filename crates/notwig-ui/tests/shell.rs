@@ -3,7 +3,7 @@ use notwig_core::protocol::{Command, CommandPayload};
 use notwig_core::sequencer::{AudioClipData, ClipKind, ClipPayload, FadeShape, MidiClipData};
 use notwig_core::tracks::TrackKind;
 use notwig_core::*;
-use notwig_ui::{AudioWaveform, NotwigUi, RuntimeView, UiIntent, snap_16};
+use notwig_ui::{AudioWaveform, NotwigUi, RuntimeView, UiIntent, snap_time};
 use uuid::Uuid;
 
 fn id<T>(n: u128) -> Id<T> {
@@ -611,10 +611,11 @@ fn toolbar_and_footer_use_lucide_glyphs() {
 }
 
 #[test]
-fn snapping_uses_sixteenth_grid_and_alt_bypasses() {
+fn snapping_quantizes_to_sixteenths_of_a_beat_and_alt_bypasses() {
     let time = Rational::new(1, 3);
-    assert_eq!(snap_16(time, false), Rational::new(5, 16));
-    assert_eq!(snap_16(time, true), time);
+    let step = Rational::new(1, 16);
+    assert_eq!(snap_time(time, step, false), Rational::new(5, 16));
+    assert_eq!(snap_time(time, step, true), time);
 }
 
 #[test]

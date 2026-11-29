@@ -42,40 +42,36 @@ pub(crate) struct EngineClientHandle {
 }
 
 impl EngineClientHandle {
-    pub(crate) fn send_build(&self, build: WireBuild) -> Result<(), String> {
+    fn send(&self, request: EngineRequest) -> Result<(), String> {
         self.requests
-            .send(EngineRequest::Build(build))
+            .send(request)
             .map_err(|_| "audio engine process is not running".into())
+    }
+
+    pub(crate) fn send_build(&self, build: WireBuild) -> Result<(), String> {
+        self.send(EngineRequest::Build(build))
     }
 
     pub(crate) fn send_control(
         &self,
         update: notwig_engine::EngineControlUpdate,
     ) -> Result<(), String> {
-        self.requests
-            .send(EngineRequest::Control(update))
-            .map_err(|_| "audio engine process is not running".into())
+        self.send(EngineRequest::Control(update))
     }
 
     pub(crate) fn configure_inputs(
         &self,
         requests: Vec<(TrackId, AudioInputRef)>,
     ) -> Result<(), String> {
-        self.requests
-            .send(EngineRequest::ConfigureInputs { requests })
-            .map_err(|_| "audio engine process is not running".into())
+        self.send(EngineRequest::ConfigureInputs { requests })
     }
 
     pub(crate) fn start_recording(&self) -> Result<(), String> {
-        self.requests
-            .send(EngineRequest::StartRecording)
-            .map_err(|_| "audio engine process is not running".into())
+        self.send(EngineRequest::StartRecording)
     }
 
     pub(crate) fn stop_recording(&self) -> Result<(), String> {
-        self.requests
-            .send(EngineRequest::StopRecording)
-            .map_err(|_| "audio engine process is not running".into())
+        self.send(EngineRequest::StopRecording)
     }
 }
 

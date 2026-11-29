@@ -3,7 +3,7 @@
 use crate::egui;
 use serde::{Deserialize, Serialize};
 
-use crate::command::{CommandEffect, MAX_COMMAND_EDITS};
+use crate::command::CommandEffect;
 use crate::context::ThemeSnapshot;
 use crate::extension_point::ExtensionPoint;
 use crate::panel_frame::{PanelFrame, PanelInput};
@@ -87,16 +87,9 @@ impl BottomPanelFrame {
         self.panel
             .validate()
             .map_err(|error| format!("invalid bottom-panel frame: {error}"))?;
-        if let CommandEffect::Apply { edits, .. } = &self.effect {
-            if edits.len() > MAX_COMMAND_EDITS {
-                return Err("bottom panel returned too many edits".into());
-            }
-        }
-        if let CommandEffect::Error { message } = &self.effect {
-            if message.len() > 4096 {
-                return Err("bottom-panel error message is too long".into());
-            }
-        }
+        self.effect
+            .validate_limits()
+            .map_err(|error| format!("bottom panel {error}"))?;
         Ok(())
     }
 }

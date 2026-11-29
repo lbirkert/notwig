@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, mpsc};
 
 use notwig_core::dsp::MonitorRegistry;
@@ -66,7 +67,22 @@ impl EditorHost {
             return;
         }
         let monitor = self.monitors.monitor(device_id);
-        let result = NativePluginWindow::open(&descriptor, sample_rate, Some(monitor));
+        let result = match catch_unwind(AssertUnwindSafe(|| {
+            NativePluginWindow::open(&descriptor, sample_rate, Some(monitor))
+        })) {
+            Ok(result) => result,
+            Err(payload) => {
+                let _ = self.replies.send(EngineReply::EditorClosed {
+                    device_id,
+                    state: None,
+                    error: Some(format!(
+                        "plugin editor panicked while opening: {}",
+                        panic_message(&payload)
+                    )),
+                });
+                return;
+            }
+        };
         match result {
             Ok(mut window) => {
                 if let Some(state) = state
@@ -99,8 +115,10 @@ impl EditorHost {
         let Some(mut window) = self.windows.remove(&device_id) else {
             return;
         };
-        let state = window.save_state().ok();
-        drop(window);
+        let state = catch_unwind(AssertUnwindSafe(|| window.save_state().ok()))
+            .ok()
+            .flatten();
+        let _ = catch_unwind(AssertUnwindSafe(|| drop(window)));
         let _ = self.replies.send(EngineReply::EditorClosed {
             device_id,
             state,
@@ -125,7 +143,10 @@ impl EditorHost {
         let mut changes = Vec::new();
         let mut playback_toggle = false;
         for (device_id, window) in &mut self.windows {
-            window.pump();
+            if catch_unwind(AssertUnwindSafe(|| window.pump())).is_err() {
+                closed.push(*device_id);
+                continue;
+            }
             playback_toggle |= window.take_playback_toggle();
             if !window.is_open() {
                 closed.push(*device_id);
@@ -156,5 +177,15 @@ impl EditorHost {
         for device_id in device_ids {
             self.close(device_id);
         }
+    }
+}
+
+fn panic_message(payload: &Box<dyn std::any::Any + Send>) -> &str {
+    if let Some(message) = payload.downcast_ref::<&'static str>() {
+        message
+    } else if let Some(message) = payload.downcast_ref::<String>() {
+        message.as_str()
+    } else {
+        "<non-string panic payload>"
     }
 }

@@ -74,8 +74,7 @@ pub use waveform::{AudioWaveform, WaveformCache};
 pub use widgets::icons::Icon;
 #[cfg(feature = "app")]
 pub use widgets::{
-    SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, format_beats, snap_16, snap_label,
-    snap_step, snap_step_label, snap_time,
+    SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, format_beats, snap_step_label, snap_time,
 };
 
 #[cfg(feature = "app")]

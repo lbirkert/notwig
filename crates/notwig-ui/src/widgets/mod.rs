@@ -30,10 +30,11 @@ pub(crate) use crate::components::{
 };
 #[cfg(feature = "app")]
 pub(crate) use draggable_number::draggable_number;
-pub use snap::{
-    SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, snap_step, snap_step_label, snap_time,
-};
+#[cfg(feature = "app")]
+pub use snap::{SNAP_LEVELS, SnapLevel, adaptive_step};
+pub use snap::{SnapSettings, snap_step_label, snap_time};
 
+#[cfg(feature = "app")]
 use egui::{Color32, Sense, Vec2};
 use notwig_core::TimeMus;
 
@@ -45,39 +46,8 @@ pub(crate) fn beats_to_time(beats: f64) -> TimeMus {
     TimeMus::new((beats * 1_000_000.0).round() as i64, 1_000_000)
 }
 
-pub fn snap_label(step: TimeMus, bar_length: TimeMus) -> String {
-    let beats = step.as_f64();
-    let bar = bar_length.as_f64().max(f64::EPSILON);
-    if beats >= bar {
-        let bars = (beats / bar).round() as i64;
-        if bars <= 1 {
-            "1 BAR SNAP".into()
-        } else {
-            format!("{bars} BARS SNAP")
-        }
-    } else if beats >= 1.0 {
-        let whole = beats.round() as i64;
-        if whole <= 1 {
-            "1 BEAT SNAP".into()
-        } else {
-            format!("{whole} BEATS SNAP")
-        }
-    } else {
-        let denominator = (1.0 / beats).round() as i64;
-        format!("1/{denominator} SNAP")
-    }
-}
-
-pub fn snap_16(time: TimeMus, bypass: bool) -> TimeMus {
-    const GRID: f64 = 16.0;
-    if bypass {
-        return time;
-    }
-    let beats = time.as_f64();
-    let snapped = (beats * GRID).round() / GRID;
-    beats_to_time(snapped)
-}
-
+#[cfg(feature = "app")]
+/// Formats a beat position as `bar.beat.sixteenth` on the given meter grid.
 pub fn format_beats(time: TimeMus, bar_length: TimeMus, beat_length: TimeMus) -> String {
     let beats = time.as_f64().max(0.0);
     let bar_len = bar_length.as_f64().max(f64::EPSILON);
@@ -90,6 +60,13 @@ pub fn format_beats(time: TimeMus, bar_length: TimeMus, beat_length: TimeMus) ->
     format!("{bar}.{beat}.{sixteenth}")
 }
 
+#[cfg(feature = "app")]
+/// Draws a thin collapse handle and returns `true` when the pointer drags it
+/// inward past the collapse threshold.
+///
+/// `vertical` selects a right-edge handle with horizontal drag; otherwise the
+/// handle is horizontal with a downward drag. `id_salt` keeps independent
+/// handles from sharing drag state.
 pub fn collapse_handle(
     ui: &mut egui::Ui,
     size: Vec2,

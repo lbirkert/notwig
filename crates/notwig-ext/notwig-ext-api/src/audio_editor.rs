@@ -9,7 +9,7 @@ use notwig_core::sequencer::{AudioClipData, AudioSlice};
 use notwig_core::{ClipId, CurvePoint, RangeMus, TimeMus, TrackId};
 use serde::{Deserialize, Serialize};
 
-use crate::command::{CommandEffect, MAX_COMMAND_EDITS};
+use crate::command::CommandEffect;
 use crate::context::ThemeSnapshot;
 use crate::extension_point::ExtensionPoint;
 use crate::panel_frame::{PanelFrame, PanelInput};
@@ -336,16 +336,9 @@ impl AudioSubEditorFrame {
         self.panel
             .validate()
             .map_err(|error| format!("invalid sub-editor frame: {error}"))?;
-        if let CommandEffect::Apply { edits, .. } = &self.effect {
-            if edits.len() > MAX_COMMAND_EDITS {
-                return Err("sub-editor returned too many edits".into());
-            }
-        }
-        if let CommandEffect::Error { message } = &self.effect {
-            if message.len() > 4096 {
-                return Err("sub-editor error message is too long".into());
-            }
-        }
+        self.effect
+            .validate_limits()
+            .map_err(|error| format!("sub-editor {error}"))?;
         if self
             .clipboard
             .as_ref()

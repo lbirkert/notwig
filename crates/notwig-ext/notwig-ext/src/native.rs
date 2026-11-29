@@ -6,12 +6,13 @@ use std::sync::Arc;
 use libloading::Library;
 use notwig_core::ParamValue;
 use notwig_ext_api::{
-    ABI_VERSION, AbiStatus, AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext,
-    BottomPanelFrame, CommandContext, CommandEffect, DeviceDrawContext, ExtensionRegistrations,
-    MAX_COMMAND_EDITS, MAX_OUTPUT_BYTES, MAX_PANEL_FRAME_BYTES, PanelFrame,
+    ABI_VERSION, AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext, BottomPanelFrame,
+    CommandContext, CommandEffect, DeviceDrawContext, ExtensionRegistrations, MAX_COMMAND_EDITS,
+    MAX_OUTPUT_BYTES, MAX_PANEL_FRAME_BYTES, PanelFrame,
 };
 
 use crate::error::ExtensionError;
+use crate::wire::{check_status_with, param_wire};
 
 /// Matches `NotwigNativeBytes` in the generated native extension ABI.
 #[repr(C)]
@@ -444,24 +445,6 @@ fn read_bytes_with_limit(bytes: NativeBytes, max: usize) -> Result<Vec<u8>, Exte
     Ok(data.to_vec())
 }
 
-fn param_wire(value: &ParamValue) -> (i32, f64) {
-    match value {
-        ParamValue::F64(value) => (0, *value),
-        ParamValue::I64(value) => (1, *value as f64),
-        ParamValue::Bool(value) => (2, f64::from(u8::from(*value))),
-        ParamValue::EnumIndex(value) => (3, f64::from(*value)),
-    }
-}
-
 fn check_status(status: i32) -> Result<(), ExtensionError> {
-    match AbiStatus::from_i32(status) {
-        Some(AbiStatus::Ok) => Ok(()),
-        Some(AbiStatus::FuelExhausted) => Err(ExtensionError::BudgetExceeded),
-        Some(other) => Err(ExtensionError::Native(format!(
-            "extension returned {other:?}"
-        ))),
-        None => Err(ExtensionError::Abi(format!(
-            "extension returned unknown status {status}"
-        ))),
-    }
+    check_status_with(status, ExtensionError::Native)
 }

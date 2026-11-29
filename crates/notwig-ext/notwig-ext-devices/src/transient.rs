@@ -3,14 +3,15 @@
 use std::time::Duration;
 
 use egui::{Align2, FontId, Sense, Stroke, Vec2};
-use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Port, PortDir, SignalType, Unit};
+use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
 use notwig_core::{DeviceKind, ParamId, ParamValue, SchemaVersion};
 use notwig_ext_api::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
 use notwig_ui::{dropdown, palette, section};
 use uuid::Uuid;
 
+use crate::dynamics::PeakMeter;
 use crate::ui::knob_cell;
-use crate::util::{Smoothed, db_to_gain, time_coeff};
+use crate::util::{Smoothed, db_to_gain, stereo_audio_ports, time_coeff};
 
 /// Device type id for the stock transient control.
 pub const TYPE_ID: &str = "notwig.ext.devices.transient";
@@ -136,9 +137,7 @@ pub struct TransientDevice {
     gain_smoother: Smoothed,
     mix_smoother: Smoothed,
     transient_amount: f32,
-    meter_left: f32,
-    meter_right: f32,
-    meter_peak: f32,
+    meter: PeakMeter,
 }
 
 impl Default for TransientDevice {
@@ -163,9 +162,7 @@ impl Default for TransientDevice {
             gain_smoother: Smoothed::new(1.0, 2.0, sample_rate),
             mix_smoother: Smoothed::new(DEFAULT_MIX as f32, 15.0, sample_rate),
             transient_amount: 0.0,
-            meter_left: 0.0,
-            meter_right: 0.0,
-            meter_peak: 0.0,
+            meter: PeakMeter::default(),
         }
     }
 }
@@ -184,17 +181,6 @@ impl TransientDevice {
     fn update_mix(&mut self) {
         self.mix_smoother.set_target(self.mix as f32);
     }
-
-    fn update_meters(&mut self, meter: DeviceMeterSnapshot) {
-        self.meter_left = meter.output_peak_l;
-        self.meter_right = meter.output_peak_r;
-        let peak = self.meter_left.max(self.meter_right);
-        if peak >= self.meter_peak {
-            self.meter_peak = peak;
-        } else {
-            self.meter_peak = (self.meter_peak - 0.02).max(0.0);
-        }
-    }
 }
 
 impl DeviceExtension for TransientDevice {
@@ -207,22 +193,7 @@ impl DeviceExtension for TransientDevice {
             type_id: TYPE_ID.into(),
             version: SchemaVersion::V0,
             kind: DeviceKind::AudioFx,
-            ports: vec![
-                Port {
-                    id: "in".into(),
-                    dir: PortDir::In,
-                    signal: SignalType::Audio(2),
-                    name: "Input".into(),
-                    optional: false,
-                },
-                Port {
-                    id: "out".into(),
-                    dir: PortDir::Out,
-                    signal: SignalType::Audio(2),
-                    name: "Output".into(),
-                    optional: false,
-                },
-            ],
+            ports: stereo_audio_ports(),
             params: vec![
                 ParamSpec::continuous(
                     attack_gain_id(),
@@ -268,7 +239,7 @@ impl DeviceExtension for TransientDevice {
     }
 
     fn draw(&mut self, ui: &mut egui::Ui, meter: DeviceMeterSnapshot) {
-        self.update_meters(meter);
+        self.meter.update(meter);
         section(ui, "Transient");
 
         let width = ui.available_width();
@@ -289,9 +260,9 @@ impl DeviceExtension for TransientDevice {
             notwig_ui::draw_stereo_meter_with_peak(
                 ui.painter(),
                 meter_rect,
-                self.meter_left,
-                self.meter_right,
-                Some(self.meter_peak),
+                self.meter.left,
+                self.meter.right,
+                Some(self.meter.peak),
             );
         });
 
@@ -402,9 +373,7 @@ impl DeviceExtension for TransientDevice {
         self.gain_smoother.snap();
         self.mix_smoother.set_sample_rate(self.sample_rate, 15.0);
         self.mix_smoother.snap();
-        self.meter_left = 0.0;
-        self.meter_right = 0.0;
-        self.meter_peak = 0.0;
+        self.meter.reset();
     }
 
     fn set_param(&mut self, param_id: ParamId, value: f64) -> bool {
