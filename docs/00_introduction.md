@@ -4,8 +4,9 @@ Notwig is an open-source digital audio workstation for arranging, editing, and
 mixing MIDI and audio. It is intentionally small: a focused set of features
 designed to be learned quickly, extended safely, and kept correct in real time.
 
-Notwig runs on macOS today and also builds for the browser with a reduced
-feature set. It is not a Bitwig clone, a drop-in replacement, or a
+Notwig runs on macOS, Linux, and Windows, and also builds for the browser with a
+reduced feature set. Linux plugin editors use X11 or Wayland; Wayland support
+still depends on the plugin format/plugin, and editor capture is X11-only. It is not a Bitwig clone, a drop-in replacement, or a
 feature-parity project. Bitwig is a reference for interaction and workflow
 ideas.
 
@@ -22,8 +23,8 @@ Notwig can:
 - record and monitor linear audio from per-track inputs;
 - loop playback and render an offline mixdown to several audio formats.
 
-Notwig cannot record MIDI, edit automation, warp audio, use take lanes or
-monitoring modes, or run on Windows and Linux yet. The
+Notwig cannot record MIDI, edit automation, warp audio, or use take lanes or
+monitoring modes yet. The
 [Roadmap](03_development/06_roadmap.md) records the exact status of every
 feature.
 

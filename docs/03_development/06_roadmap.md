@@ -244,13 +244,13 @@ Dependencies worth planning around:
 | Feature | Status | Importance | Notes |
 | --- | --- | --- | --- |
 | VST3 hosting | 🧪 Partial | ⭐⭐⭐⭐⭐ | In-process load and process. Manual truce fixture integration tests cover scan/load/params/state/latency; no CI plugin bundle yet. |
-| VST2 hosting | 🧪 Partial | ⭐ | Enabled on native macOS builds through the vendored wrapper. Manual truce fixture integration tests cover the same host path. |
-| CLAP hosting | 🧪 Partial | ⭐⭐⭐⭐ | In-process scan/load/process/state/GUI through the vendored wrapper. Manual truce fixture integration tests cover scan/load/params/state/editor. |
+| VST2 hosting | 🧪 Partial | ⭐ | Enabled on native desktop builds through the vendored wrapper. Manual truce fixture integration tests cover the same host path. Wayland editors are unsupported. |
+| CLAP hosting | 🧪 Partial | ⭐⭐⭐⭐ | In-process scan/load/process/state/GUI through the vendored wrapper. Manual truce fixture integration tests cover scan/load/params/state/editor; Wayland UI is supported through the host surface contract. |
 | LV2 hosting | 🧪 Partial | ⭐⭐⭐ | In-process through lilv; requires the system `lilv-0` library. Native-class UIs only. Manual fixture covers discovery/load/process, control-port parameters, state, latency, and editor lifecycle. |
 | AU v2 hosting | 🧪 Partial | ⭐⭐⭐⭐ | In-process on macOS. Manual fixture tests exist and require installing the AU component. |
 | AU v3 hosting | 🧪 Partial | ⭐⭐⭐ | Registry scan and load on macOS through the vendored AU wrapper. Async-only v3 instantiation is not yet exercised. |
 | Plugin scan, cache, and blacklist | ✅ Implemented | ⭐⭐⭐⭐⭐ | Scan runs in a child process. Cache is JSON with failure counts. |
-| Native plugin editor | 🧪 Partial | ⭐⭐⭐⭐ | macOS only, uses a separate plugin instance, and polls parameters. |
+| Native plugin editor | 🧪 Partial | ⭐⭐⭐⭐ | AppKit, X11, Wayland, and Win32 hosts; separate editor instance with parameter polling. Full VST3 Wayland frame and LV2 Wayland UI support are pending. |
 | Plugin parameter UI | 🧪 Partial | ⭐⭐⭐⭐ | Generic parameter list. UUID to `u32` conversion truncates plugin parameter IDs. |
 | Plugin state save and restore | ✅ Implemented | ⭐⭐⭐⭐⭐ | Native editor state is saved on close/exit, stored under `state/` in the bundle, and restored when plugin instances are rebuilt. |
 | Plugin MIDI output | 📋 Planned | ⭐⭐⭐ | Output events are collected and discarded. |
@@ -270,7 +270,7 @@ Dependencies worth planning around:
 | Extension sandboxing | ✅ Implemented | ⭐⭐⭐⭐ | WASM always runs with memory and fuel limits. Native shared libraries run trusted with no sandbox, as documented. |
 | Extension registry and browser | ✅ Implemented | ⭐⭐⭐⭐ | Settings explorer has All/Available/Installed filters, icons/descriptions, context actions, manage-index window, and configurable index sources. |
 | Extension install and update | ✅ Implemented | ⭐⭐⭐⭐ | Install from index URLs/paths or local ZIPs, confirm reinstall, uninstall cleans files and settings. |
-| Extension commands | ✅ Implemented | ⭐⭐⭐⭐ | Manifest v2 command contributions, bounded command context, host edit families, command palette (F1 / Cmd+Shift+P) with muted unavailable commands, string-keyed bindings, WASM/native/browser execution, and the `notwig-ext-example` humanize command. |
+| Extension commands | ✅ Implemented | ⭐⭐⭐⭐ | Typed command interface on `EP_COMMANDS`, bounded command context, host edit families, command palette (F1 / Cmd+Shift+P) with muted unavailable commands, string-keyed bindings, WASM/native execution through typed invoke, and the `notwig-ext-example` humanize command. |
 | Audio sub-editors | ✅ Implemented | ⭐⭐⭐⭐ | Extension-rendered audio-editor sub-editors with bounded clip context, shared curve clipboard, revision checks, and one undo batch per edit. |
 | Bottom panels | ✅ Implemented | ⭐⭐⭐⭐ | Core and package panels share `EP_NOTWIG_BOTTOM_PANEL`; the shell keeps one open and selects by stable id. A command opens a package panel. |
 | Extension points and typed interfaces | 🧪 Partial | ⭐⭐⭐⭐ | Runtime point declarations, manifests, `CoreExtensionRegistry`, `#[notwig_ext_trait]`, generated bitcode handles, `ExtensionCall` dispatch, and context-provided handles are implemented. Package-side typed RPC invoke/scheduling and many-point handle targeting remain. |
@@ -311,7 +311,7 @@ The authoritative design and gap list are in
 | Feature | Status | Importance | Notes |
 | --- | --- | --- | --- |
 | macOS | 🧪 Partial | ⭐⭐⭐⭐⭐ | Primary development platform. No CI matrix. |
-| Windows and Linux | 📋 Planned | ⭐⭐⭐ | Audio backend and platform adapters needed. |
+| Windows and Linux | 🧪 Partial | ⭐⭐⭐ | Linux and Windows build, run, host CLAP/VST3/VST2, and open native editors. Wayland frame depth, Linux/Windows editor capture, and AppImage validation remain. |
 | Real-time-safe audio path | 🧪 Partial | ⭐⭐⭐⭐⭐ | The callback uses `try_lock` and installs prepared `EngineData` without waiting on the UI. Allocator and plugin-callback instrumentation is still missing. |
 | Lock-free engine command queue | 🚫 Not Planned | ⭐⭐⭐⭐⭐ | Not needed: the app swaps prepared `EngineData` and the callback installs it without a command queue. |
 | Sample-accurate scheduling | ✅ Implemented | ⭐⭐⭐⭐⭐ | Notes, audio clips, and loop boundaries. Parameter changes are excluded. |

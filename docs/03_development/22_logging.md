@@ -16,7 +16,8 @@ Native builds write files into the Notwig app directory:
 | Platform | Directory |
 | --- | --- |
 | macOS | `~/Library/Application Support/notwig/logs/` |
-| Linux | `~/.config/notwig/logs/` |
+| Linux | `$XDG_CONFIG_HOME/notwig/logs/` or `~/.config/notwig/logs/` |
+| Windows | `%APPDATA%\notwig\logs\` |
 
 Each process run creates one file:
 

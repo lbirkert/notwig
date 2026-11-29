@@ -88,7 +88,8 @@ the plugin's embedded view.
   reads that rectangle through `GetImage`; keep the editor focused/unobscured.
   Wayland capture is not implemented.
 
-Linux and Windows editor hosts also support PNG capture for parity tests.
+X11 and Windows editor hosts support PNG capture for parity tests; Wayland does
+not provide a portable readback path.
 
 ## 5. App directories
 

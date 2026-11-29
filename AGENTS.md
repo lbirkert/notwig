@@ -12,9 +12,9 @@ phase.
   and correct real-time DSP.
 - **Stack:** Rust, Cargo workspace, `egui` + `wgpu`, CPAL, `truce-rack` for
   VST3/VST2/CLAP/LV2/AU plugin hosting.
-- **Platform:** macOS first; Linux (X11) and Windows 11 are supported for the
-  native app and VST3/CLAP/VST2 plugins. Platform-specific code sits behind
-  adapters. AppImage is the Linux distribution format.
+- **Platform:** macOS first; Linux (X11/Wayland) and Windows 11 are supported
+  for the native app and VST3/CLAP/VST2 plugins. Platform-specific code sits
+  behind adapters. AppImage is the Linux distribution format.
 - **Implemented today:** project bundles, autosave/recovery with a startup
   recovery modal, undo/redo, tracks, Arranger, MIDI/audio clips, audio clip
   event editing, a MIDI editor, device chains with stock EQ/Tool/Chain,

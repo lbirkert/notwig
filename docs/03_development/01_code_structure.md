@@ -39,7 +39,9 @@ and test layer before editing.
 ```
 
 Every crate has a `README.md` describing its purpose and boundaries. The
-workspace enforces `#![forbid(unsafe_code)]` and a strict Clippy policy.
+application crates enforce `#![forbid(unsafe_code)]` and a strict Clippy policy;
+the self-contained plugin-host project keeps its own unsafe/FFI boundaries and
+lint configuration.
 
 ## Crate dependency graph
 

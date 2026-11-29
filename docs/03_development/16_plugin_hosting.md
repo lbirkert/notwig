@@ -34,9 +34,10 @@ descriptors, and sorts by format, path, then UID.
 
 The app's `PluginCatalog` loads the cached list synchronously, then spawns a child
 process running the same executable with `scan-plugins <cache-path>`. That child
-constructs a `PluginHost`, scans `plugin_scan_paths`, and writes the cache; the UI
-swaps in the list when the child finishes. Scan roots are macOS locations
-(`~/Library/Audio/Plug-Ins/...` and `/Library/Audio/Plug-Ins/...`).
+constructs a `PluginHost`, scans the format adapters with empty paths so each
+adapter uses its platform defaults, and writes the cache; the UI swaps in the
+list when the child finishes. Scan roots are the normal macOS, Linux, and Windows
+VST3/CLAP/VST2 locations plus the LV2 path and AU registry.
 
 ```text
 UI PluginCatalog                         child processes
@@ -171,9 +172,10 @@ The UI applies an `EditorParam` as a document `SetParam`, publishes it to the DS
 and mirrors UI-originated changes back with `SetEditorParam`. A monitor tap feeds
 the editor instance so plugin meters and visualizers receive audio. Closing saves
 state into the workspace and marks the project dirty; the app shutdown path waits
-up to two seconds for these close events. Native windows exist only on macOS; the
-non-macOS stub returns `BackendUnavailable`. A crash loses live editor state that
-was not previously closed.
+up to two seconds for these close events. Native windows are available on macOS,
+Linux X11/Wayland, and Windows through `notwig-rack-editor`; unsupported targets
+return `BackendUnavailable`. A crash loses live editor state that was not
+previously closed.
 
 ## 6. Format adapters
 
@@ -232,19 +234,19 @@ runs the ignored integration tests.
 | Test file | Covers |
 | --- | --- |
 | `tests/plugin_integration.rs` | Per-format discovery, descriptor shape, load, capabilities, editor capability, latency expectations, parameter updates, state round-trip, wrong-UID rejection, corrupt-state safety, re-prepare at another rate/block size, zero-frame and silent blocks, and repeated instantiation. |
-| `tests/plugin_editor.rs` | macOS `NativePluginWindow` open/size/pump/focus, host-to-editor parameter change, editor state save/load, and reopen. Off macOS it asserts `BackendUnavailable`. |
+| `tests/plugin_editor.rs` | `NativePluginWindow` open/size/pump/focus, host-to-editor parameter change, editor state save/load, and reopen on macOS, Linux X11/Wayland, and Windows. |
 | `tests/plugin_format_parity.rs` | Installed-plugin matrix: groups the same plugin across formats, compares native editor size and PNG content, randomizes matched parameters, renders the same clip through each format, aligns by reported latency, and writes a JSON report plus failure artifacts. Run through `scripts/test-plugin-parity.sh`. |
 
 The format matrix is intentionally explicit about adapter gaps:
 
 | Format | Host test | Parameters | State | Editor |
 | --- | --- | --- | --- | --- |
-| CLAP | yes | native units | yes | macOS only |
-| VST3 | yes | normalized `[0, 1]` | yes | macOS only |
-| VST2 | yes | normalized `[0, 1]` | yes | macOS only |
-| LV2 | yes (needs lilv + `LV2_PATH`) | native units | yes | macOS only |
-| AU v2 | macOS, component must be installed | native units | yes | macOS only |
-| AU v3 | macOS, extension must be installed | native units | yes | macOS only |
+| CLAP | yes | native units | yes | macOS, Linux X11/Wayland, Windows |
+| VST3 | yes | normalized `[0, 1]` | yes | macOS, Linux X11/Wayland, Windows |
+| VST2 | yes | normalized `[0, 1]` | yes | macOS, Linux X11, Windows; no Wayland |
+| LV2 | yes (needs lilv + `LV2_PATH`) | native units | yes | macOS, Linux X11, Windows; Wayland UI pending |
+| AU v2 | macOS, component must be installed | native units | yes | macOS |
+| AU v3 | macOS, extension must be installed | native units | yes | macOS |
 
 VST3 and VST2 currently expose normalized parameter values while CLAP, LV2,
 and AU expose native units. The tests translate to each adapter's wire form

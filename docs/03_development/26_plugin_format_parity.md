@@ -1,7 +1,8 @@
 # Plugin Format Parity Scan
 
 `crates/notwig-plugins/tests/plugin_format_parity.rs` is a manual desktop
-harness for installed plugins. It runs on macOS, Linux (X11), and Windows. It finds plugins that exist in more than one hosted
+harness for installed plugins. It runs on macOS, Linux (X11 or Wayland), and
+Windows. It finds plugins that exist in more than one hosted
 format and checks that the formats behave like the same plugin: same editor
 size and content, same parameter response, and the same rendered audio.
 
@@ -129,8 +130,8 @@ versus VST3/AU/LV2 comparison unless latency differences are ignored.
 
 The JSON report is written atomically after every group, so a later plugin
 crash does not discard earlier results. On Linux and Windows, plugin audio and
-window hosting use the native CPAL/winit backends; Linux needs X11 for editor
-windows. Each group records:
+window hosting use the native CPAL/winit backends. Linux editor windows use X11
+or Wayland; GUI capture is X11-only. Each group records:
 
 - descriptor metadata and capabilities per format,
 - parameter count, reported latency, and parameter read-back mismatches,

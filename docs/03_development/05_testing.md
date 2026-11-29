@@ -72,16 +72,16 @@ AU v3 requires a Developer ID certificate: configure
 `APPLE_DEVELOPER_ID_P12` and `APPLE_DEVELOPER_ID_PASSWORD` secrets, otherwise
 the workflow skips AU v3 with a notice. Native editor window tests are skipped
 by default in the workflow because opening AppKit/GPU windows can abort on
-hosted runners; enable the `run_editor` input on a suitable macOS runner, or run
-locally with `NOTWIG_PLUGIN_TEST_EDITOR=1 scripts/test-plugins.sh` or
+hosted runners; enable the `run_editor` input on a suitable desktop runner, or
+run locally with `NOTWIG_PLUGIN_TEST_EDITOR=1 scripts/test-plugins.sh` or
 `scripts/test-plugins.sh --editor-only` to skip the non-UI host matrix.
 
 Hosted macOS runners can start `WindowServer`, but they do not provide a stable
 logged-in GUI/GPU session for third-party plugin editors. End-to-end window
 tests therefore belong on a self-hosted runner with an interactive desktop
 session (or on a developer machine); hosted CI still covers discovery, loading,
-DSP, parameters, state, and latency. Linux editor tests require X11 and can use
-`xvfb-run`; Windows editor tests require a desktop session. Editor PNG capture is available on macOS, Linux X11, and Windows; headless Linux runs use Xvfb or `--no-gui`.
+DSP, parameters, state, and latency. Linux editor tests accept X11 or Wayland
+and can use `xvfb-run` for X11; Windows editor tests require a desktop session. Editor PNG capture is available on macOS, Linux X11, and Windows; headless Linux runs use Xvfb or `--no-gui`.
 
 The suite lives under `crates/*/tests/`. There is one inline unit-test module
 (`notwig-core/src/dsp/monitor.rs`), one Criterion benchmark harness
@@ -218,7 +218,7 @@ tables below summarize test groups. One row can cover several test functions.
 | Undo and redo across panels | 🧪 Partial | ⭐⭐⭐⭐⭐ | Document undo is tested. UI surface coverage is incomplete. |
 | Startup without an audio device | 📋 Planned | ⭐⭐⭐⭐ | |
 | Window scaling and high DPI | 📋 Planned | ⭐⭐ | |
-| Native plugin editor window | 🧪 Partial | ⭐⭐⭐ | Manual path in `plugin_editor.rs` on macOS, Linux X11, and Windows: open, size stability, host-to-editor parameter updates, state save/load, and reopen. `plugin_format_parity.rs` adds installed-plugin editor size and PNG-content comparisons across formats on macOS, Linux X11, and Windows. |
+| Native plugin editor window | 🧪 Partial | ⭐⭐⭐ | Manual path in `plugin_editor.rs` on macOS, Linux X11/Wayland, and Windows: open, size stability, host-to-editor parameter updates, state save/load, and reopen. `plugin_format_parity.rs` adds installed-plugin editor size and PNG-content comparisons across formats on macOS, Linux X11, and Windows. |
 
 ## Editing workflow tests
 
@@ -399,7 +399,7 @@ Use one shared fixture for both editors: two audio tracks, one audio clip with t
 | Real LV2 load and process | ✅ Implemented | ⭐⭐⭐ | Manual truce fixture covers discovery/load/process, control-port parameters, lilv state round-trip, and reported latency. |
 | Real AU v2/v3 load and process | 🧪 Partial | ⭐⭐⭐⭐⭐ | macOS manual tests exist; AU discovery requires installing the fixture. AU v3 async-only instantiation remains unwired. |
 | Parameter enumeration and updates | ✅ Implemented | ⭐⭐⭐⭐ | Covered for CLAP/VST3/VST2/LV2/AU through the fixture. VST3/VST2 expose normalized values; CLAP/LV2/AU expose native units. |
-| Native editor open and parameter sync | 🧪 Partial | ⭐⭐⭐ | macOS/Linux X11/Windows manual path; open/size/state/interaction covered, synthetic mouse input is not. |
+| Native editor open and parameter sync | 🧪 Partial | ⭐⭐⭐ | macOS/Linux X11/Wayland/Windows manual path; open/size/state/interaction covered, synthetic mouse input is not. |
 | Plugin state save and restore | ✅ Implemented | ⭐⭐⭐⭐⭐ | Round-trip, wrong-UID rejection, and corrupt-blob safety covered for CLAP/VST3/VST2/LV2/AU. |
 | Plugin latency query | ✅ Implemented | ⭐⭐⭐⭐⭐ | VST3, VST2, AU, and LV2 (`reportsLatency` control port) expose latency to the adapter; the fixture advertises non-zero latency and tests per-format reporting. |
 | Plugin MIDI output | 📋 Planned | ⭐⭐⭐ | |
