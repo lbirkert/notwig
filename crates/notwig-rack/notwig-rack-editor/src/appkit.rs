@@ -37,7 +37,7 @@ pub fn pump_window_host() {
     }
 }
 
-fn activate_app() {
+pub(super) fn activate_app() {
     let Some(app_class) = AnyClass::get(c"NSApplication") else {
         return;
     };
@@ -130,7 +130,53 @@ pub(super) unsafe fn create_window(title: &str, width: f64, height: f64) -> Resu
             }
         }
     }
+    // Standard traffic-light buttons can render as disabled when an accessory
+    // process creates a window before it is active. Explicitly enable them.
+    for button in [0isize, 1, 2] {
+        let control: *mut AnyObject = unsafe { msg_send![window, standardWindowButton: button] };
+        if !control.is_null() {
+            unsafe {
+                let _: () = msg_send![control, setEnabled: true];
+            }
+        }
+    }
     Ok(window)
+}
+
+/// Move direct editor subviews that exactly match the reported editor size back
+/// to the content origin.
+///
+/// VST2 and VST3 plugin views are often added with autolayout/autoresizing
+/// masks. Resizing the host window after attaching them can leave the plugin
+/// view at a stale origin, shifting the entire UI. Nested plugin subviews are
+/// left untouched.
+pub(super) unsafe fn normalize_editor_subviews(
+    content: *mut AnyObject,
+    (width, height): (u32, u32),
+) {
+    if content.is_null() {
+        return;
+    }
+    let subviews: *mut AnyObject = unsafe { msg_send![content, subviews] };
+    if subviews.is_null() {
+        return;
+    }
+    let count: usize = unsafe { msg_send![subviews, count] };
+    for index in 0..count {
+        let subview: *mut AnyObject = unsafe { msg_send![subviews, objectAtIndex: index] };
+        if subview.is_null() {
+            continue;
+        }
+        let mut frame: NSRect = unsafe { msg_send![subview, frame] };
+        let width_matches = (frame.size.width - f64::from(width)).abs() <= 2.0;
+        let height_matches = (frame.size.height - f64::from(height)).abs() <= 2.0;
+        if width_matches && height_matches && (frame.origin.x != 0.0 || frame.origin.y != 0.0) {
+            frame.origin = NSPoint::new(0.0, 0.0);
+            unsafe {
+                let _: () = msg_send![subview, setFrame: frame];
+            }
+        }
+    }
 }
 
 /// Render the window's content view to PNG bytes.

@@ -1415,17 +1415,33 @@ Options:
         for capture in &captures[1..] {
             let comparison = compare_gui(reference, capture, options);
             if !comparison.pass {
-                if comparison.content_matches_after_shift {
+                if !comparison.size_match {
                     errors.push(format!(
-                        "{} GUI content matches {} after a shift of ({}, {}) pixels (shifted UI is a failure)",
+                        "{} GUI logical size {:?} differs from {} size {:?}",
                         capture.format.prefix(),
+                        comparison.size,
                         reference.format.prefix(),
+                        comparison.reference_size
+                    ));
+                } else if !comparison.dimensions_match {
+                    errors.push(format!(
+                        "{} GUI image size {:?} differs from {} image size {:?}",
+                        capture.format.prefix(),
+                        comparison.pixels,
+                        reference.format.prefix(),
+                        comparison.reference_pixels
+                    ));
+                } else if comparison.content_matches_after_shift {
+                    errors.push(format!(
+                        "GUI content for {} is shifted by ({}, {}) pixels relative to {} (shifted UI is a failure)",
+                        capture.format.prefix(),
                         comparison.shift_x,
-                        comparison.shift_y
+                        comparison.shift_y,
+                        reference.format.prefix()
                     ));
                 } else if comparison.shifted {
                     errors.push(format!(
-                        "{} GUI differs from {} (best shift {}x{}, mean {:.3}, changed {:.3}%)",
+                        "{} GUI differs from {} (best relative shift {}x{}, mean {:.3}, changed {:.3}%)",
                         capture.format.prefix(),
                         reference.format.prefix(),
                         comparison.shift_x,

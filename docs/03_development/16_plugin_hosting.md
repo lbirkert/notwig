@@ -123,7 +123,13 @@ instance. Each editor is a separate plugin instance from the DSP instance, so
 state crosses the boundary only at open/close and through parameter messages.
 AU editor embedding resets the plugin view's origin to `(0, 0)` and prefers its
 Auto Layout `fittingSize` when available, preventing views that were laid out
-for their own window from appearing shifted or absurdly wide in the host.
+for their own window from appearing shifted or absurdly wide in the host. The
+rack editor host also pins direct editor subviews back to the content origin
+when the outer window snaps to the plugin's reported size; VST2/VST3 plugin
+views otherwise keep stale autorezized origins after the initial resize. The
+window explicitly enables its standard traffic-light buttons and activates the
+accessory app after ordering a plugin window front, so close, minimize, and zoom
+remain usable in the engine child process.
 
 ```text
 UI process                               engine-host child (main thread)

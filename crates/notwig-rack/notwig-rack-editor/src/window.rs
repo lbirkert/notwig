@@ -13,7 +13,10 @@ mod imp {
     use objc2::msg_send;
     use objc2::runtime::AnyObject;
 
-    use crate::appkit::{capture_window_png, create_window, lock_window_size, release_window};
+    use crate::appkit::{
+        activate_app, capture_window_png, create_window, lock_window_size,
+        normalize_editor_subviews, release_window,
+    };
     use crate::space_monitor::{
         PLAYBACK_TOGGLE_PENDING, register_plugin_window, unregister_plugin_window,
     };
@@ -99,9 +102,12 @@ mod imp {
             let window_size = plugin_size.unwrap_or((760, 560));
             unsafe {
                 lock_window_size(window, window_size, resizable);
+                normalize_editor_subviews(content, window_size);
                 let _: () = msg_send![window, center];
                 let _: () = msg_send![window, makeKeyAndOrderFront: ptr::null_mut::<AnyObject>()];
+                let _: () = msg_send![window, makeKeyWindow];
             }
+            activate_app();
             register_plugin_window(window);
             Ok(Self {
                 plugin,
@@ -127,7 +133,9 @@ mod imp {
                         self.window,
                         makeKeyAndOrderFront: ptr::null_mut::<AnyObject>()
                     ];
+                    let _: () = msg_send![self.window, makeKeyWindow];
                 }
+                activate_app();
             }
         }
 
@@ -158,6 +166,13 @@ mod imp {
                     lock_window_size(self.window, size, resizable);
                 }
                 self.window_size = size;
+            }
+            // Autoresizing during the initial window resize can move a plugin
+            // view off-origin. Pin direct editor subviews every frame; this is
+            // cheap and also keeps resizable editors aligned.
+            unsafe {
+                let content: *mut AnyObject = msg_send![self.window, contentView];
+                normalize_editor_subviews(content, self.window_size);
             }
         }
 
