@@ -320,7 +320,7 @@ fn unit_from_name(name: &str) -> Unit {
         "db" | "decibel" | "decibels" => Unit::Decibels,
         "hz" | "hertz" => Unit::Hertz,
         "%" | "percent" => Unit::Percent,
-        "s" | "sec" | "seconds" => Unit::Seconds,
+        "s" | "sec" | "seconds" | "ms" | "milliseconds" => Unit::Seconds,
         "st" | "semitone" | "semitones" => Unit::Semitones,
         _ => Unit::None,
     }

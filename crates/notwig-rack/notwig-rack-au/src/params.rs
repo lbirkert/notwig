@@ -70,12 +70,35 @@ pub(crate) fn au_parameter_to_rack(
         s.to_string()
     };
     let unit_name = if info.unitName.is_null() {
-        String::new()
+        au_unit_name(info.unit).to_string()
     } else {
         let s = unsafe { &*info.unitName };
         s.to_string()
     };
-    let flags = au_param_flags_to_rack(info);
+    let (step_count, enumerated) = match info.unit {
+        objc2_audio_toolbox::AudioUnitParameterUnit::Boolean => (1, false),
+        objc2_audio_toolbox::AudioUnitParameterUnit::Indexed => {
+            let span = (f64::from(info.maxValue) - f64::from(info.minValue)).round();
+            #[allow(clippy::cast_possible_truncation)]
+            let steps = span.max(0.0).min(f64::from(u32::MAX)) as u32;
+            (steps, true)
+        }
+        _ => (0, false),
+    };
+    let mut flags = au_param_flags_to_rack(info);
+    if enumerated {
+        flags |= notwig_rack_core::info::ParameterFlags::ENUMERATED;
+    }
+    let logarithmic = info
+        .flags
+        .contains(objc2_audio_toolbox::AudioUnitParameterOptions::Flag_DisplayLogarithmic)
+        || matches!(
+            info.unit,
+            objc2_audio_toolbox::AudioUnitParameterUnit::Hertz
+                | objc2_audio_toolbox::AudioUnitParameterUnit::Seconds
+                | objc2_audio_toolbox::AudioUnitParameterUnit::Milliseconds
+                | objc2_audio_toolbox::AudioUnitParameterUnit::Rate
+        );
     ParameterInfo {
         id,
         name: name.clone(),
@@ -84,11 +107,22 @@ pub(crate) fn au_parameter_to_rack(
         min: f64::from(info.minValue),
         max: f64::from(info.maxValue),
         default: f64::from(info.defaultValue),
-        step_count: 0,
-        logarithmic: info
-            .flags
-            .contains(objc2_audio_toolbox::AudioUnitParameterOptions::Flag_DisplayLogarithmic),
+        step_count,
+        logarithmic,
         flags,
+    }
+}
+
+fn au_unit_name(unit: objc2_audio_toolbox::AudioUnitParameterUnit) -> &'static str {
+    use objc2_audio_toolbox::AudioUnitParameterUnit as Unit;
+    match unit {
+        Unit::Hertz | Unit::Rate => "Hz",
+        Unit::Seconds => "s",
+        Unit::Milliseconds => "ms",
+        Unit::Decibels => "dB",
+        Unit::Percent | Unit::Pan => "%",
+        Unit::RelativeSemiTones | Unit::AbsoluteCents => "st",
+        _ => "",
     }
 }
 

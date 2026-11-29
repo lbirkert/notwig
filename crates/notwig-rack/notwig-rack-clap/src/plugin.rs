@@ -454,11 +454,13 @@ fn clap_param_info_to_rack(info: &clap_param_info) -> ParameterInfo {
         flags |= notwig_rack_core::info::ParameterFlags::ENUMERATED;
     }
     let step_count = if info.flags & CLAP_PARAM_IS_STEPPED != 0 {
-        // Stepped parameters have integer-valued [min, max]; the
-        // step count is the number of distinct values.
+        // Rack's `ParameterInfo::step_count` is the number of steps between
+        // min and max (so two values = 1 step), matching VST3's stepCount.
+        // CLAP's min/max span is already the step count for integer-valued
+        // parameters.
         #[allow(clippy::cast_possible_truncation)]
         let span = (info.max_value - info.min_value).round() as i64;
-        u32::try_from(span + 1).unwrap_or(0)
+        u32::try_from(span.max(0)).unwrap_or(0)
     } else {
         0
     };

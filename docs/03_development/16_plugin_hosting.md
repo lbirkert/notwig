@@ -105,7 +105,11 @@ logarithmic `NormMap` when the wrapper reports a logarithmic parameter (AU
 `kAudioUnitParameterFlag_DisplayLogarithmic`, or Hz/seconds units with a
 positive minimum), so host-normalized values match the plugin's own curve.
 AU parameter get/set falls back from global scope to input and output scopes,
-covering plugins whose parameters are not global.
+covering plugins whose parameters are not global. AU Boolean and Indexed units
+are mapped to bool/enum parameters, and Hertz/seconds/rate units supply the
+logarithmic normalization hint even when the plugin does not set the explicit
+AU log flag. CLAP stepped parameters use the same step-count convention as VST3
+(number of steps, not number of values).
 
 ## 5. Editor hosting
 
