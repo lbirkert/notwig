@@ -8,15 +8,14 @@ use notwig_ext_api::{EP_NOTWIG_DEVICES, DeviceExtension, ExtensionBuilder, notwi
 
 #[notwig_ext(load)]
 pub fn load(extension: &mut ExtensionBuilder) {
-    extension.register_extension::<MyDevice>(EP_NOTWIG_DEVICES);
+    extension.register_device_extension(MyDevice::new());
 }
 ```
 
-`MyDevice` must implement `Default` and opt into registration with the derive:
+`MyDevice` must implement `DeviceExtension`; registration takes an instance and derives the spec from the trait:
 
 ```rust
-#[derive(Default, notwig_ext_api::ExtensionCall)]
-#[extension_call(DeviceExtension)]
+#[derive(Default)]
 struct MyDevice;
 ```
 

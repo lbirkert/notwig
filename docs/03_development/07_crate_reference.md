@@ -72,7 +72,7 @@ files, and package metadata so another host can use it independently. See
   rules.
 - [Code Structure](01_code_structure.md) — module map, extension recipes,
   structural hotspots.
-- [Audio Engine](02_audio_engine.md) — control exchange, prepared-runtime swaps,
+- [Audio Processing](02_audio_engine.md) — control exchange, prepared-runtime swaps,
   monitoring latency, rings, and recording capture.
 - [Editing](03_editing.md) — shared editing algebra and adapter contract.
 - [Editing Testing](04_editing_testing.md) — test strategy for editing.
@@ -92,14 +92,12 @@ files, and package metadata so another host can use it independently. See
   schema, autosave, locks, and recovery.
 - [Engine Process and Supervision](15_engine_process_and_supervision.md) — IPC
   protocol, lifecycle, and restart policy.
-- [Plugin Hosting](16_plugin_hosting.md) — adapter contract, probing, state, and
-  editor lifecycle.
+- [Plugins](16_plugin_hosting.md) — vendored `notwig-rack`, adapter contract,
+  probing, state, and editor lifecycle.
 - [ARA Hosting](25_ara_hosting.md) — ARA lifecycle, companion binding, providers,
   threading, persistence, and current gaps.
 - [UI Contracts and Coordinates](17_ui_contracts_and_coordinates.md) — intents,
   view state, focus, and time/space conversions.
-- [Application Lifecycle](18_app_lifecycle.md) — startup order, workspace
-  policy, async jobs, and shutdown.
 - [Extension System](19_extension_system.md) — points, lifecycle, typed calls,
   ABI, hosts, panels, and current gaps.
 - [Web Build and Storage](20_web_build_and_storage.md) — OPFS layout, browser

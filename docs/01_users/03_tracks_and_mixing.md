@@ -70,7 +70,7 @@ track is monitored:
 | **Low Latency** | Track device chain at the device's small callback buffer; groups, sends, and master are bypassed. Track volume, pan, mute, and solo still apply. | You need the shortest monitoring delay. |
 
 The device buffering and monitoring-latency details are in
-[Audio Engine §9](../03_development/02_audio_engine.md#9-monitoring-latency-and-recording-capture).
+[Audio Processing §9](../03_development/02_audio_engine.md#9-monitoring-latency-and-recording-capture).
 
 Arm tracks before enabling record mode; clips grow in place while playback runs.
 

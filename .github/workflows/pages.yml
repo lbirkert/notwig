@@ -107,13 +107,15 @@ jobs:
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: mdbook-mermaid
+          tool: mdbook-mermaid-ssr
 
       - uses: taiki-e/install-action@v2
         with:
           tool: wasm-pack
 
       - name: Build docs
+        env:
+          CHROME: ${{ github.workspace }}/scripts/chrome-no-sandbox
         run: mdbook build
 
       - name: Build web app

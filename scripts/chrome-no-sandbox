@@ -1,0 +1,11 @@
+#!/bin/sh
+# headless_chrome enables the Chrome sandbox by default. Container and CI
+# environments often cannot create the required user namespaces; this wrapper
+# keeps the build portable by disabling only the sandbox.
+if command -v google-chrome >/dev/null 2>&1; then
+  exec google-chrome --no-sandbox "$@"
+fi
+if command -v google-chrome-stable >/dev/null 2>&1; then
+  exec google-chrome-stable --no-sandbox "$@"
+fi
+exec chromium --no-sandbox "$@"

@@ -26,11 +26,13 @@ The manifest only needs `manifest_version: 2` and the `command` capability:
 }
 ```
 
-The host reads the command descriptor from `notwig_ext_registrations` after the
-load phase. The command ID must be stable and namespaced by the extension. The
-host lists it in the command palette and shortcut editor. Default bindings are
-only suggestions; the host never lets an extension default steal a binding
-already used by a built-in command.
+Commands are typed interfaces on `EP_COMMANDS`. The host reads the typed
+registrations from the runtime manifest and queries each implementation's
+`descriptor` method through the typed invoke path after load. The command ID
+must be stable and namespaced by the extension. The host lists it in the command
+palette and shortcut editor. Default bindings are only suggestions; the host
+never lets an extension default steal a binding already used by a built-in
+command.
 
 The `when` expression is declarative, not executable code. Supported fields are:
 
@@ -49,23 +51,19 @@ Register a command from the same macro entrypoint used by devices:
 
 ```rust
 use notwig_ext_api::{
-    EP_COMMANDS, CommandContext, CommandDescriptor, CommandEdit, CommandEffect,
-    CommandExtension, ExtensionBuilder, notwig_ext,
+    CommandContext, CommandDescriptor, CommandEdit, CommandEffect, EP_COMMANDS, ExtensionBuilder,
+    ExtensionContext, ExtensionError, notwig_ext, notwig_ext_impl,
 };
 
 pub const HUMANIZE_COMMAND_ID: &str = "com.example.midi-tools.humanize";
 
-#[derive(Default, notwig_ext_api::ExtensionCall)]
-#[extension_call(CommandExtension)]
-pub struct HumanizeCommand;
+#[derive(Default)]
+pub struct HumanizeCommandExtension;
 
-impl CommandExtension for HumanizeCommand {
-    fn new() -> Self {
-        Self
-    }
-
-    fn descriptor() -> CommandDescriptor {
-        CommandDescriptor {
+#[notwig_ext_impl(notwig_ext_api::CommandExtension)]
+impl HumanizeCommandExtension {
+    pub fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> {
+        Ok(CommandDescriptor {
             id: HUMANIZE_COMMAND_ID.into(),
             title: "Humanize Notes".into(),
             category: "MIDI".into(),
@@ -73,40 +71,45 @@ impl CommandExtension for HumanizeCommand {
             when: Some("focus == midi_editor && selection.notes > 0".into()),
             default_bindings: vec!["Ctrl+Alt+H".into()],
             extension_id: None,
-        }
+        })
     }
 
-    fn execute(&mut self, context: &CommandContext) -> CommandEffect {
+    pub fn execute(
+        &self,
+        _context: &ExtensionContext<'_>,
+        context: CommandContext,
+    ) -> Result<CommandEffect, ExtensionError> {
         let Some(clip_id) = context.active_clip else {
-            return CommandEffect::Error {
+            return Ok(CommandEffect::Error {
                 message: "Open a MIDI clip first.".into(),
-            };
+            });
         };
         let notes = context
             .selection
             .notes
-            .iter()
-            .cloned()
+            .into_iter()
             .map(|mut note| {
                 // Modify existing notes; the host validates and applies them.
                 note.velocity = notwig_core::Norm01(0.5);
                 note
             })
             .collect();
-        CommandEffect::Apply {
+        Ok(CommandEffect::Apply {
             edits: vec![CommandEdit::MidiNotes {
                 clip_id,
                 notes,
                 removed: Vec::new(),
             }],
             ui: Vec::new(),
-        }
+        })
     }
 }
 
 #[notwig_ext(load)]
 pub fn load(extension: &mut ExtensionBuilder) {
-    extension.register_extension::<HumanizeCommand>(EP_COMMANDS);
+    extension
+        .register_extension(EP_COMMANDS, HumanizeCommandExtension)
+        .expect("matching command trait");
 }
 ```
 

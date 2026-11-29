@@ -1,4 +1,4 @@
-# Audio engine
+# Audio Processing
 
 Status: implemented.
 
@@ -22,6 +22,33 @@ question instead of reading top to bottom.
 | Understand how UI changes reach the audio thread | Sections 1–8 |
 | Understand live monitoring latency, rings, and recording alignment | Section 9 |
 | Find the tests guarding this behavior | Section 10 |
+
+## At a glance
+
+```mermaid
+flowchart LR
+  subgraph Audio thread
+    T[Transport + schedule] --> C[Clip and note playback]
+    C --> B[Per-track stereo buffer]
+    B --> D[Device chain]
+    D --> G[Gain and pan]
+    G --> R[Main routing and sends]
+    R --> M[Master chain]
+    M --> O[Output and meters]
+  end
+
+  subgraph Loader thread
+    P[CompiledPlan] --> F[Instantiate stock, plugin, extension processors]
+    F --> L[Prepare and allocate]
+    L --> PR[PreparedRuntime]
+  end
+
+  PR -. swap at sync point .-> D
+```
+
+The rest of this page explains the exchange that feeds this path, how extension
+devices and hosted plugins become processors, and how routing and latency
+compensation decide the final mix.
 
 ## 1. Principle
 
@@ -198,6 +225,45 @@ during the build. Superseded builds are queued and their results discarded, so
 the last requested plan is the only one installed. The actual swap remains a
 prepared-runtime publish and is applied at the next audio-thread sync point.
 
+## 6.1 Extension devices in the graph
+
+Extension devices use the same graph slot as stock devices and hosted plugins,
+but their processing crosses the package ABI instead of being a native Rust
+processor. `ExtensionDeviceFactory` implements `DeviceFactory`:
+
+1. The plan carries the extension device's `type_id` and `DeviceSpec`.
+2. The factory resolves the `type_id` to the loaded extension and creates a
+   processor wrapper.
+3. The wrapper creates a guest device instance with `notwig_device_create` and
+   keeps its handle inside the guest `DeviceStore`.
+4. The loader/prepare path calls `notwig_device_prepare`; the audio thread calls
+   `notwig_device_process` for each block.
+5. Device panels use a separate guest instance and the dedicated
+   `notwig_device_draw` call.
+
+```mermaid
+sequenceDiagram
+  participant Plan as CompiledPlan
+  participant Factory as ExtensionDeviceFactory
+  participant Host as notwig-ext instance
+  participant Guest as Guest Extension
+  participant Audio as Audio callback
+
+  Plan->>Factory: type_id + spec
+  Factory->>Host: instantiate extension instance
+  Host->>Guest: notwig_device_create(type_id)
+  Guest-->>Host: device handle
+  Plan->>Guest: notwig_device_prepare(handle, rate, block, channels)
+  Audio->>Guest: notwig_device_process(handle, audio, frames, events)
+  Guest-->>Audio: processed block + status
+```
+
+The audio callback never calls generic interface RPC, allocates, loads code, or
+waits on a queue. The extension's device DSP is a dedicated ABI call; note events
+are delivered in block order before `process`. The host also calls
+`notwig_device_describe` once per declared device at load and validates the
+returned `DeviceSpec` before it enters the registry.
+
 ## 7. Ownership summary
 
 | Value | Built on | Consumed on | Freed on |
@@ -229,6 +295,45 @@ prepared-runtime publish and is applied at the next audio-thread sync point.
     output when a plugin is enabled, disabled, or reloaded.
 11. The app only records a live playhead into the document on save; it does not
     publish it back as a seek while the engine owns playback.
+
+## 8.1 Mixing, routing, and latency compensation
+
+Every track owns a preallocated stereo buffer. A block is processed in graph
+order, then each track is multiplied by its gain and pan and routed to its main
+output and active sends.
+
+```mermaid
+flowchart TD
+  A[Track clip buffer] --> B[Device chain]
+  B --> C[Gain and pan]
+  C --> D[Main output path]
+  C --> E[Send path]
+  D --> F[Pad to target input latency]
+  E --> G[Pre/post-fader tap and send gain]
+  G --> H[Pad to target input latency]
+  F --> I[Add to target track buffer]
+  H --> I
+  I --> J[Next track in topological order]
+  J --> K[Master chain]
+  K --> L[Final output clip]
+```
+
+- `processing_order` topologically sorts tracks by main-output and send edges.
+  A cycle is rejected before playback.
+- The main path and each send pad by the difference between the target's input
+  latency label and the source's output latency label. Padding is applied once
+  per connection, so nested groups are not compensated twice.
+- Pre-fader sends carry the track input label; post-fader sends carry the track
+  output label. The plan stores the padding needed to keep direct and send paths
+  phase-coherent.
+- Bypassed devices preserve their reported latency and processor state. Inactive
+  tracks still contribute their latency labels so downstream alignment remains
+  stable when they are re-enabled.
+- The master is a normal track with its own device chain. The final interleaved
+  output is hard-clipped to +10 dBFS and non-finite samples are replaced with
+  silence.
+- Track meters are measured from the post-gain buffer; device meters are measured
+  around the device `process` call for extension panels.
 
 ## 9. Monitoring latency and recording capture
 

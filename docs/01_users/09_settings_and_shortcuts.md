@@ -52,7 +52,7 @@ keeps a small amount of monitor audio queued to avoid dropouts. Tracks in
 
 The full explanation of the two-block estimate, the low ring, the native worker
 paths, and the browser path lives in
-[Audio Engine §9](../03_development/02_audio_engine.md#9-monitoring-latency-and-recording-capture).
+[Audio Processing §9](../03_development/02_audio_engine.md#9-monitoring-latency-and-recording-capture).
 The monitoring-mode semantics are also summarized in
 [Tracks and Mixing](03_tracks_and_mixing.md#track-controls).
 

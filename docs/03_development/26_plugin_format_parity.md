@@ -18,7 +18,7 @@ formats available on the host OS, sets the platform cache path, and writes a
 timestamped report. `cargo test --workspace` does not run it; the harness skips
 itself unless `NOTWIG_PLUGIN_PARITY=1` is set.
 
-Related: [`Testing`](05_testing.md), [`Plugin Hosting`](16_plugin_hosting.md),
+Related: [`Testing`](05_testing.md), [`Plugins`](16_plugin_hosting.md),
 and [`Crate Reference`](07_crate_reference.md).
 
 ## 1. Scan and grouping

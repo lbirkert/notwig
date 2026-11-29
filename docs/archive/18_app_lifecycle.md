@@ -2,7 +2,7 @@
 
 Status: describes the current native application path. The browser target uses
 the same views and workspace but substitutes web storage and an in-process audio
-service. See [`Architecture`](00_architecture.md), [`Audio Engine`](02_audio_engine.md),
+service. See [`Architecture`](00_architecture.md), [`Audio Processing`](02_audio_engine.md),
 and [`Code Structure`](01_code_structure.md).
 
 ## 1. Startup order in `NotwigApp::new`

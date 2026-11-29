@@ -1,4 +1,4 @@
-# Plugin Hosting
+# Plugins
 
 `notwig-plugins` is the only crate that knows plugin formats. It owns the
 format-agnostic host/adapter contracts, discovery and cache, metadata probing,
@@ -6,9 +6,78 @@ instances, state, and native editor windows. `notwig-engine` bridges instances
 into the device graph. Native desktop builds compile VST3, VST2, CLAP, LV2, AU,
 and AU3, though AU/AU3 register only on Apple; the browser has an empty catalog.
 
-Related: [`Audio Engine`](02_audio_engine.md),
+Related: [`Audio Processing`](02_audio_engine.md),
 [`Engine Process and Supervision`](15_engine_process_and_supervision.md), and
 [`Crate Reference`](07_crate_reference.md).
+
+## Vendored notwig-rack
+
+`notwig-rack` is a self-contained plugin-wrapper family vendored under
+`crates/notwig-rack`. It is not coupled to Notwig crates and has its own
+architecture guide, examples, and license files. Notwig consumes it through
+`notwig-plugins`; the rack knows formats and native windows, while Notwig owns
+device graphs, policy, project state, and transport.
+
+```mermaid
+flowchart TB
+  App[notwig-plugins adapters] --> Umbrella[notwig-rack umbrella]
+  Umbrella --> Editor[notwig-rack-editor]
+  Umbrella --> VST3[notwig-rack-vst3]
+  Umbrella --> VST2[notwig-rack-vst2]
+  Umbrella --> CLAP[notwig-rack-clap]
+  Umbrella --> LV2[notwig-rack-lv2]
+  Umbrella --> AU[notwig-rack-au]
+  Umbrella --> AU3[notwig-rack-au3]
+  Umbrella --> ARA[notwig-rack-ara]
+  VST3 --> Core[notwig-rack-core]
+  VST2 --> Core
+  CLAP --> Core
+  LV2 --> Core
+  AU --> Core
+  AU3 --> Core
+  ARA --> Core
+  Editor --> Core
+```
+
+| Rack crate | Responsibility |
+| --- | --- |
+| `notwig-rack-core` | Format-agnostic traits and values: `PluginScanner`, `PluginCore`, `Plugin<S>`, `PluginEditor`, `ProcessContext`, `WindowHandle` |
+| `notwig-rack-<format>` | One native SDK/ABI per crate; discovers descriptors, loads instances, maps parameters/state/latency/editor |
+| `notwig-rack-editor` | Outer native window, platform event pump, editor sizing, parameter polling, PNG capture |
+| `notwig-rack-ara` | Format-agnostic ARA 2.3 host runtime and document graph |
+| `notwig-rack` | Umbrella crate with feature-selected format crates |
+
+The core crate has no format FFI and no platform windowing. Format crates depend
+only on core, never on the umbrella. A host can depend on one format crate
+without pulling in the others. `notwig-plugins` is the only Notwig crate that
+turns these wrappers into `DeviceProcessor`s.
+
+### Control flow
+
+```mermaid
+sequenceDiagram
+  participant Catalog as UI PluginCatalog
+  participant Adapter as Format adapter
+  participant Rack as notwig-rack plugin
+  participant Factory as PluginDeviceFactory
+  participant Engine as Engine loader
+  participant Audio as Audio callback
+
+  Catalog->>Adapter: scan paths / registry
+  Adapter->>Rack: PluginScanner::scan
+  Rack-->>Adapter: descriptors
+  Factory->>Adapter: load(descriptor)
+  Adapter->>Rack: PluginCore/load
+  Engine->>Rack: prepare(rate, block, layout)
+  Engine->>Rack: set_param / state
+  Audio->>Rack: process(interleaved stereo, events, transport)
+  Rack-->>Audio: processed channels / status
+```
+
+The rack does not decide scan roots, blacklist policy, project state, or graph
+topology. Those live in `notwig-plugins`, `notwig-app`, and `notwig-engine`.
+The rack's `Plugin::process` is real-time-sensitive; format crates keep native
+ABI types and platform windows inside their own crate.
 
 ## 1. Contracts
 
@@ -20,6 +89,20 @@ Related: [`Audio Engine`](02_audio_engine.md),
 | `PluginInstance` | `RackPluginInstance` | Extends `DeviceProcessor` with capabilities, state save/load, and parameter descriptions. |
 | `DeviceProcessor` | `RackPluginInstance`, stock devices | `prepare`, `reset`, `set_param`, `process`, `latency`; the engine calls these from its build and audio paths. |
 | `PluginDeviceFactory` | `notwig-engine` | Selects stock processors first, else loads a descriptor through `PluginHost`, restores state, and wraps the instance for graph construction. |
+
+### How Notwig maps rack contracts
+
+| Rack contract | Notwig bridge |
+| --- | --- |
+| `PluginScanner` | `HostAdapter::scan` per format adapter |
+| `PluginCore` | Metadata, parameters, state, latency, editor capability |
+| `Plugin<S>` | `RackPluginInstance` as a `DeviceProcessor` |
+| `PluginEditor` | `notwig-rack-editor` window driven by `NativePluginWindow` |
+| `ProcessContext` | Engine block, events, transport, and scratch buffers |
+
+`notwig-engine` never names a format. It asks `PluginDeviceFactory` for a
+`DeviceProcessor`; the factory selects stock or hosted processors and passes the
+loaded rack instance into the graph as an ordinary device.
 
 ## 2. Discovery, cache, and probing
 

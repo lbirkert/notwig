@@ -147,7 +147,7 @@ high-block configuration the `Engine` runs on a dedicated render worker and the
 callback consumes pre-rendered rings; when project and device blocks are equal,
 the engine runs directly in the device callback. In both cases the audio thread
 does not share a mutex with the UI. Instead the app publishes control data
-through the exchange described in [`Audio Engine`](02_audio_engine.md):
+through the exchange described in [`Audio Processing`](02_audio_engine.md):
 
 - the app owns a `Box<EngineData>` and modifies it without locks;
 - `EngineControl::flush` swaps it into `Mutex<(Option<Box<EngineData>>, bool)>`;
@@ -272,8 +272,9 @@ The engine process handshake, message families, build queue, prepared-runtime
 swap, and restart policy are specified in
 [`Engine Process and Supervision`](15_engine_process_and_supervision.md). The
 plugin adapter and editor contract is in
-[`Plugin Hosting`](16_plugin_hosting.md). Startup and shutdown ordering is in
-[`Application Lifecycle`](18_app_lifecycle.md).
+[`Plugins`](16_plugin_hosting.md). Startup and shutdown ordering live in the app
+entrypoint and `Workspace`; the engine process lifecycle is in
+[`Engine Process and Supervision`](15_engine_process_and_supervision.md).
 
 ## Error handling
 

@@ -144,10 +144,12 @@ The documentation is an mdBook under `docs/`, organized by audience:
   reference.
 
 Each crate has its own `README.md` describing its exact responsibility and
-boundaries. Install `mdbook` and the `mdbook-mermaid` preprocessor
-(`cargo install mdbook mdbook-mermaid`), then run `mdbook build` from the
-repository root. Mermaid assets are checked in at the repository root; the
-preprocessor is required for the control-flow diagrams.
+boundaries. Install `mdbook` and the `mdbook-mermaid-ssr` preprocessor
+(`cargo install mdbook mdbook-mermaid-ssr`), ensure Chromium or Chrome is
+available, then run `mdbook build` from the repository root. Set
+`CHROME=./scripts/chrome-no-sandbox` when the build environment cannot use the
+Chrome sandbox (containers and CI). The preprocessor
+renders Mermaid diagrams to SVG during the build.
 
 ## Inspiration
 

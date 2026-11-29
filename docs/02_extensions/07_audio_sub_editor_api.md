@@ -11,8 +11,8 @@ The reference implementation is the clip pan editor in
 ## Runtime metadata
 
 Audio sub-editors require `manifest_version: 2` and the `audio_editor`
-capability. The descriptor is returned by `notwig_ext_registrations` after the
-load phase:
+capability. The descriptor is queried from the typed `descriptor` method after
+the load phase:
 
 ```json
 {
@@ -36,22 +36,25 @@ limited to 64 bytes.
 
 ## Registering the renderer
 
-Implement `AudioSubEditorExtension` and register it with runtime metadata:
+Implement the typed `AudioSubEditorExtension` interface and register it directly.
+`#[notwig_ext_impl]` recognizes the UI-style `draw` method and owns the egui
+context for you:
 
 ```rust
 use notwig_ext_api::{
-    EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, AudioSubEditorContext, AudioSubEditorDescriptor,
-    AudioSubEditorExtension, CommandEdit, CommandEffect, ExtensionBuilder, notwig_ext,
+    AudioSubEditorContext, AudioSubEditorDescriptor, AudioSubEditorExtension,
+    AudioSubEditorResponse, EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, ExtensionBuilder,
+    notwig_ext, notwig_ext_impl,
 };
 
-#[derive(Default, notwig_ext_api::ExtensionCall)]
-#[extension_call(AudioSubEditorExtension)]
-struct PanEditor;
+#[derive(Default)]
+struct PanEditor {
+    // view state; key per clip when needed
+}
 
-impl AudioSubEditorExtension for PanEditor {
-    fn new() -> Self { Self }
-
-    fn descriptor() -> AudioSubEditorDescriptor {
+#[notwig_ext_impl(notwig_ext_api::AudioSubEditorExtension)]
+impl PanEditor {
+    fn descriptor(&self) -> AudioSubEditorDescriptor {
         AudioSubEditorDescriptor {
             id: "com.example.clip-tools.pan".into(),
             title: "Clip Pan".into(),
@@ -63,24 +66,25 @@ impl AudioSubEditorExtension for PanEditor {
 
     fn draw(
         &mut self,
-        ui: &mut notwig_ext_api::egui::Ui,
+        ui: &mut egui::Ui,
         context: &AudioSubEditorContext,
-    ) -> notwig_ext_api::AudioSubEditorResponse {
-        let _ = ui;
-        let _ = context;
-        notwig_ext_api::AudioSubEditorResponse::none()
+    ) -> AudioSubEditorResponse {
+        ui.label("Clip Pan");
+        AudioSubEditorResponse::none()
     }
 }
 
 #[notwig_ext(load)]
 pub fn load(extension: &mut ExtensionBuilder) {
-    extension.register_extension::<PanEditor>(EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR);
+    extension
+        .register_extension(EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, PanEditor::default())
+        .expect("matching sub-editor trait");
 }
 ```
 
-One guest instance is retained per clip and registration id so switching clips
-or sub-editors preserves view state. The host destroys it when the extension
-reloads or the extension host is dropped.
+The registered instance owns its egui context. State that is specific to a clip
+should be keyed by `context.clip_id` inside the implementation; the host invokes
+`draw` for the active clip and does not keep a separate guest instance per clip.
 
 ## Context
 
@@ -100,7 +104,7 @@ reloads or the extension host is dropped.
   panels.
 
 The guest must not retain the context or any reference derived from it. Cache
-view state on the sub-editor instance.
+view state inside the registered instance, keyed by clip when needed.
 
 ## Shared curve editor
 

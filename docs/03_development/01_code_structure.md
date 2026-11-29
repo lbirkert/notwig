@@ -136,15 +136,16 @@ texture deltas, host actions, and, for audio sub-editors, host-owned edits.
 | `index.rs` | Extension index entry/device/url types and validation |
 | `note.rs` | Extension note events and their fixed-size ABI wire format |
 | `panel_frame/` | Guest panel wire types, validation, frame runner, and theme bridge |
-| `command.rs` | Command contract, bounded context, host edit/UI families, declarative `when` evaluation, and `CommandExtension` |
-| `audio_editor.rs` | Audio sub-editor contracts: bounded context, clip/waveform snapshots, frame, extension renderer, and host trait |
-| `extension.rs` | `DeviceExtension`, `AudioSubEditorExtension`, `CommandExtension`, `BottomPanelExtension`, `Extension`, registration, note delivery, command execution, guest draw dispatch, and runtime registration manifest |
+| `command.rs` | Typed `CommandExtension` interface, bounded context, host edit/UI families, and declarative `when` evaluation |
+| `audio_editor.rs` | Typed audio sub-editor interface, bounded context, clip/waveform snapshots, frame, and host trait |
+| `extension.rs` | `DeviceExtension`, `Extension`, typed/device registration, note delivery, device draw dispatch, and runtime registration manifest |
 | `extension_point.rs` | Typed `ExtensionPoint<T>` stable-id key and `Cardinality` |
 | `registry.rs` | Host-side `CoreExtensionRegistry` and `ExtensionContext` |
-| `rpc.rs` | `ExtensionCall`, `ExtensionHandle`, generated-handle transport, and `RemoteTarget` |
+| `rpc.rs` | `ExtensionTrait`, `ExtensionInstance<T>`, erased instances, `RpcTransport`, `RemoteTarget` |
+| `runtime.rs` | `RuntimeRequest`/`RuntimeResponse` wire types for runtime dispatch |
 | `lifecycle.rs` | Phase builders, preload/load/unload state, lifecycle entrypoints, and instance registration |
-| `registration.rs` | Runtime point/device/command/sub-editor/bottom-panel descriptor types |
-| `bottom_panel.rs` | Bottom-panel contracts, context, frame, and host trait |
+| `registration.rs` | Runtime point, device, and typed-interface descriptors (`trait_id`, implementation id) |
+| `bottom_panel.rs` | Typed bottom-panel interface, context, frame, and host trait |
 | `clipboard.rs` | `ClipboardProvider` and `EP_NOTWIG_CLIPBOARD` |
 | `abi.rs` | ABI version (`9`), status codes, pointer/length packing, helper re-exports |
 | `abi/heap.rs` | Stable bump heap for host inputs and audio buffers |
@@ -155,10 +156,11 @@ texture deltas, host actions, and, for audio sub-editors, host-owned edits.
 
 | Module | Responsibility |
 |---|---|
-| `lib.rs` | Proc-macro entrypoints for `#[notwig_ext(preload/load/unload)]`, `#[notwig_ext_trait]`, `#[derive(ExtensionCall)]`, and the legacy `#[notwig_extension]` alias |
-| `expand/load.rs` | Load-phase ABI generation: devices, panels, commands, sub-editors, bottom panels, lifecycle, and registration manifest |
+| `lib.rs` | Proc-macro entrypoints for `#[notwig_ext(preload/load/unload)]`, `#[notwig_ext_trait]`, `#[notwig_ext_impl]`, and the legacy `#[notwig_extension]` alias |
+| `expand/load.rs` | Load-phase ABI generation: device ABI, typed invoke, lifecycle exports, and registration manifest |
 | `expand/phase.rs` | Preload and unload export generation |
-| `trait_macro.rs` | Typed handle/dispatcher generation and the `ExtensionCall` derive |
+| `trait_macro.rs` | Interface handle/request/response/dispatcher generation |
+| `impl_macro.rs` | Data-interface dispatch and UI-style egui adapter generation |
 
 ### `notwig-ext` — extension host
 
@@ -170,12 +172,15 @@ texture deltas, host actions, and, for audio sub-editors, host-owned edits.
 | `abi.rs` | wasmtime engines/stores, host imports, typed exports, memory checks |
 | `wire.rs` | Shared ABI status decoding and parameter wire conversion |
 | `native.rs` | `libloading` shared-library loader and native instance ABI |
-| `instance.rs` | WASM/native instance enum with common device and command calls |
+| `instance.rs` | WASM/native instance enum with device, panel, registration, and typed invoke calls |
 | `compiled.rs` | loaded extension records, runtime kind, and device-type lookup |
-| `host.rs` | `ExtensionHost`: load/compile, specs, command descriptors/execution, factory, panel host, infos |
+| `host.rs` | `ExtensionHost`: load/compile, specs, descriptor queries, typed target maps, factory, panel/sub-editor/bottom-panel hosts, infos |
 | `device.rs` | `ExtensionDeviceFactory`, WASM and native `DeviceProcessor`s |
 | `install.rs` | filesystem install/replace and uninstall using validated archives |
 | `panel.rs` | cached UI instance implementing `DevicePanelHost` |
+| `bottom_panel.rs` | `BottomPanelHost` adapter: typed/legacy panel draw with UI-thread instance cache |
+| `sub_editor.rs` | `AudioSubEditorHost` adapter: typed/legacy sub-editor draw with UI-thread instance cache |
+| `runtime.rs` | Per-extension runtime threads, `RuntimeRouter`, reentrant queue pumping |
 | `web/` | browser host, package loading, WASM DSP, and panels |
 | `error.rs` | `ExtensionError` |
 
@@ -196,8 +201,8 @@ describes the extension subsystem and crate boundaries.
 | Module | Responsibility |
 |---|---|
 | `lib.rs` | Wiring and `preload`/`load`/`unload` lifecycle entrypoints only |
-| `humanize.rs` | Humanize MIDI command and runtime descriptor |
-| `pan.rs` | Clip Pan audio sub-editor and runtime descriptor |
+| `humanize.rs` | Typed `HumanizeCommandExtension` command |
+| `pan.rs` | UI-style Clip Pan sub-editor, per-clip state, no author egui context |
 | `point.rs` | Example preload extension point |
 
 ### `notwig-ext-devices` — example extension devices
