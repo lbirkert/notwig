@@ -23,7 +23,7 @@ a browser application.
 - UI, workspace, or DSP behavior (see `notwig-app` and lower crates).
 - Project storage or browser file dialogs (see `notwig-app::web`).
 - HTTP serving, caching, or deployment. The Pages workflow builds this crate
-  and copies `web/index.html` beside the generated package.
+  and copies `package/web/index.html` beside the generated package.
 
 ## Build
 
@@ -32,6 +32,6 @@ rustup target add wasm32-unknown-unknown
 cargo install wasm-pack --locked
 wasm-pack build crates/notwig-web --target web --release \\
   --out-dir ../../target/web/pkg --out-name notwig_web
-cp web/index.html web/styles.css target/web/
+cp package/web/index.html package/web/styles.css target/web/
 python3 -m http.server --directory target/web 8080
 ```

@@ -76,8 +76,11 @@ Cross-platform plugin parity tests run through Cargo:
 cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio --no-gui
 ```
 
-Build a Linux AppImage with `scripts/build-appimage.sh`. Full platform details,
-including Linux X11 editor support and Windows setup, are in
+Packaging assets live under `package/`. Build a Linux AppImage with
+`scripts/build-appimage.sh`, a macOS app bundle with
+`scripts/build-macos-app.sh`, or a Windows installer with
+`scripts/build-windows-installer.ps1`. Full platform details, including Linux
+X11 editor support and Windows setup, are in
 [Platform Support](docs/03_development/27_platform_support.md).
 
 Browser build:
@@ -88,7 +91,7 @@ cargo install wasm-pack --locked
 wasm-pack build crates/notwig-web --target web --release \
   --out-dir ../../target/web/pkg --out-name notwig_web
 mkdir -p target/web
-cp web/index.html web/styles.css target/web/
+cp package/web/index.html package/web/styles.css target/web/
 python3 -m http.server --directory target/web 8080
 ```
 
@@ -136,11 +139,15 @@ The documentation is an mdBook under `docs/`, organized by audience:
   arranging, audio and MIDI editing, devices, rendering, and settings.
 - [`docs/02_extensions/`](docs/02_extensions/) — extension quickstart, package
   format, device API, panel API, and distribution.
-- [`docs/03_development/`](docs/03_development/) — architecture, code structure,
-  audio engine, editing, testing, roadmap, and crate reference.
+- [`docs/03_development/`](docs/03_development/) — architecture, extension system,
+  audio processing, plugins, logging, editing, testing, roadmap, and crate
+  reference.
 
 Each crate has its own `README.md` describing its exact responsibility and
-boundaries. Run `mdbook build` from the repository root to build the book.
+boundaries. Install `mdbook` and the `mdbook-mermaid` preprocessor
+(`cargo install mdbook mdbook-mermaid`), then run `mdbook build` from the
+repository root. Mermaid assets are checked in at the repository root; the
+preprocessor is required for the control-flow diagrams.
 
 ## Inspiration
 

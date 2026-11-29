@@ -599,7 +599,7 @@ Web behavior:
 | Logging | `crates/notwig-app/src/logging.rs` | `tracing-wasm` on wasm |
 | Config | `crates/notwig-app/src/audio_config.rs`, `src/shortcuts.rs` | Settings store abstraction |
 | Workspace | `Cargo.toml`, crate manifests | Features, optional native deps, wasm `uuid/js` |
-| Web assets | new `web/index.html`, `web/styles.css` | Canvas page loading the wasm loader |
+| Web assets | new `package/web/index.html`, `package/web/styles.css` | Canvas page loading the wasm loader |
 | CI | `.github/workflows/pages.yml`, `book.toml` | Build app into `book/app`, docs at domain root |
 
 ## 6. Proposed feature and dependency layout
@@ -773,8 +773,8 @@ jobs:
             --release \
             --out-dir ../../book/app/pkg \
             --out-name notwig_web
-          cp web/index.html book/app/index.html
-          cp web/styles.css book/app/styles.css
+          cp package/web/index.html book/app/index.html
+          cp package/web/styles.css book/app/styles.css
 
       - name: Add extension assets
         run: |
@@ -816,7 +816,7 @@ file together.
 
 ### 7.3 Web page files
 
-Commit `web/index.html` and `web/styles.css`. The page must:
+Commit `package/web/index.html` and `package/web/styles.css`. The page must:
 
 - create a full-window canvas with `id="notwig-canvas"`;
 - import `./pkg/notwig_web.js`;
@@ -870,7 +870,7 @@ wasm-pack build crates/notwig-web --target web --release \
   --out-dir ../../target/web/pkg --out-name notwig_web
 
 mkdir -p target/web
-cp web/index.html web/styles.css target/web/
+cp package/web/index.html package/web/styles.css target/web/
 python3 -m http.server --directory target/web 8080
 # open http://localhost:8080/
 ```

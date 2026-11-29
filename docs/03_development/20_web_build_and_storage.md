@@ -16,11 +16,11 @@ The local recipe builds the wasm package and serves a static directory:
 rustup target add wasm32-unknown-unknown && cargo install wasm-pack --locked
 wasm-pack build crates/notwig-web --target web --release \
   --out-dir ../../target/web/pkg --out-name notwig_web
-cp web/index.html web/styles.css target/web/
+cp package/web/index.html package/web/styles.css target/web/
 python3 -m http.server --directory target/web 8080
 ```
 
-`wasm-pack --target web` produces JS glue plus the wasm module; `web/index.html`
+`wasm-pack --target web` produces JS glue plus the wasm module; `package/web/index.html`
 imports `./pkg/notwig_web.js`. CI publishes the mdBook output at the site root
 and copies the same app files under `/app/`:
 
@@ -47,7 +47,7 @@ they can be restored together.
 `WebOptions::default()` and `notwig_app::web::create_app`, which initializes the
 tracing subscriber and builds `NotwigApp`. The browser subscriber sends `info`
 and above to the console while buffering `debug` and above for OPFS.
-`web/index.html` awaits wasm init, constructs `WebApp`, starts it on
+`package/web/index.html` awaits wasm init, constructs `WebApp`, starts it on
 `notwig-canvas`, and reveals the audio button. `WebApp` also exposes
 `enable_audio`, `has_panicked`, and `panic_message`; the page installs drag
 helpers read by `web::take_drag_pointer`.

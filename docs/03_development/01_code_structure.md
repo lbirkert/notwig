@@ -12,10 +12,10 @@ and test layer before editing.
   book.toml                  mdbook config for the GitHub Pages docs
   README.md                  project overview and build instructions
   AGENTS.md                  contributor/agent workflow and code style
-  scripts/                   extension package/index build scripts
+  scripts/                   extension, packaging, and CI helper scripts
   .github/workflows/         CI, including GitHub Pages publishing
   docs/                      mdBook sources, ordered by audience
-  web/                       static browser host page and styles
+  package/                   platform packaging assets and static browser host
   plan/                      scratch/planning notes (not part of the stable docs)
   crates/
     notwig-core/

@@ -18,7 +18,7 @@ editor windows, app directories, and packaging are platform-specific.
 | AU v2 / AU v3 | Yes | — | — |
 | Plugin editors | AppKit | X11 or Wayland via `winit` | Win32 via `winit` |
 | Editor PNG capture | Yes | X11 only | GDI `PrintWindow` |
-| Distribution | App bundle | AppImage | Cargo binary |
+| Distribution | App bundle | AppImage | NSIS installer |
 
 Linux editor hosting selects X11 or Wayland at runtime. Set
 `NOTWIG_PLUGIN_EDITOR_BACKEND=auto|x11|wayland`, or choose a backend with
@@ -126,7 +126,16 @@ The fixture editor suite is `cargo test -p notwig-plugins --test plugin_editor`
 after `scripts/test-plugins.sh` has built and staged the truce fixture. Set
 `NOTWIG_PLUGIN_TEST_EDITOR=1` to actually open windows.
 
-## 7. AppImage
+## 7. Packaging
+
+Platform packaging assets live under `package/`, with one directory per target:
+
+- `package/linux/` — `AppRun`, desktop entry, and MIME metadata for AppImage.
+- `package/macos/` — `Info.plist` and signing entitlements for the app bundle.
+- `package/windows/` — icon, version resource, manifest, and NSIS installer.
+- `package/web/` — static browser host page and styles.
+
+### 7.1 Linux AppImage
 
 ```sh
 scripts/build-appimage.sh
@@ -137,6 +146,31 @@ file and icon, and calls `appimagetool`. Set `APPIMAGETOOL` if it is not on
 `PATH`, `NOTWIG_APPIMAGE_OUT` to change the output path, or
 `NOTWIG_APPIMAGE_FEATURES=lv2` to include LV2. The resulting AppImage targets
 the host architecture (`x86_64` or `aarch64`).
+
+### 7.2 macOS app bundle
+
+```sh
+scripts/build-macos-app.sh
+```
+
+The script builds `notwig-app --release`, stages `Notwig.app` using
+`package/macos/Info.plist`, generates `notwig.icns` from the brand icon, and
+optionally signs the bundle when `NOTWIG_CODESIGN_IDENTITY` is set. Set
+`NOTWIG_APP_OUT` to change the output path or `NOTWIG_APP_FEATURES=lv2` to
+include LV2.
+
+### 7.3 Windows installer
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-windows-installer.ps1
+```
+
+The script builds `notwig-app --release`, then compiles
+`package/windows/notwig.nsi` with NSIS (`makensis`). Set `NOTWIG_MAKENSIS`, or
+`NOTWIG_INSTALLER_OUT` to change the output path, or
+`NOTWIG_APP_FEATURES=lv2` to include LV2. The installer registers the
+`notwig.exe` executable, Start menu and desktop shortcuts, and the `.notwig`
+project file association.
 
 ## 8. Self-hosted validation
 

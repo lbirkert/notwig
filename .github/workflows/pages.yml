@@ -107,6 +107,10 @@ jobs:
 
       - uses: taiki-e/install-action@v2
         with:
+          tool: mdbook-mermaid
+
+      - uses: taiki-e/install-action@v2
+        with:
           tool: wasm-pack
 
       - name: Build docs
@@ -120,10 +124,10 @@ jobs:
             --release \
             --out-dir "$GITHUB_WORKSPACE/book/app/pkg" \
             --out-name notwig_web
-          cp web/index.html book/app/index.html
-          cp web/styles.css book/app/styles.css
-          cp web/favicon.svg book/app/favicon.svg
-          cp web/favicon.png book/app/favicon.png
+          cp package/web/index.html book/app/index.html
+          cp package/web/styles.css book/app/styles.css
+          cp package/web/favicon.svg book/app/favicon.svg
+          cp package/web/favicon.png book/app/favicon.png
 
       - name: Add extension assets
         run: |
