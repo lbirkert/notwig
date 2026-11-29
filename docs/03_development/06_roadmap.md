@@ -43,9 +43,10 @@ The current priorities, in order:
 4. Plugin host depth.
 
 The MIDI editor, real-time-safe engine boundary, recovery UI, settings
-persistence, plugin state, hosted-plugin latency reporting, and linear audio
-recording with per-track input are in place. Warping and automation remain the
-largest missing core workflows.
+persistence, plugin state, hosted-plugin latency reporting, linear audio
+recording with per-track input, and Track-mode read automation are in place.
+Warping and advanced recording remain the largest missing core workflows;
+automation write modes and automation clips are still open.
 
 Dependencies worth planning around:
 
@@ -207,9 +208,9 @@ Dependencies worth planning around:
 
 | Feature | Status | Importance | Notes |
 | --- | --- | --- | --- |
-| Automation lanes | 📋 Planned | ⭐⭐⭐⭐⭐ | Automation editor kinds exist as tags only. |
-| Automation editing tools | 📋 Planned | ⭐⭐⭐⭐⭐ |  |
-| Automation modes | 📋 Planned | ⭐⭐⭐⭐ | Read, touch, latch, write. |
+| Automation lanes | 🧪 Partial | ⭐⭐⭐⭐⭐ | Whole-lane Track-mode automation for track Volume/Pan/Mute/Solo and visible device/plugin/extension parameters. Read playback, persistence, undo, lane rows, and the shared automation editor are implemented. Write modes and clip-mode automation are pending. |
+| Automation editing tools | 🧪 Partial | ⭐⭐⭐⭐⭐ | Point/segment editing through the shared line editor, bipolar zero-centered pan display, snapping, and undo. Multi-lane editing and automation clip tools are pending. |
+| Automation modes | 📋 Planned | ⭐⭐⭐⭐ | Read playback exists. Touch, latch, and write are planned. |
 | Parameter modulation | 🚫 Not Planned | ⭐⭐⭐⭐ | Modulation and macro flags exist as reserved metadata. Not planned for now. |
 | Macro controls | 🚫 Not Planned | ⭐⭐⭐⭐ | Not planned for now. |
 | MIDI learn | 🚫 Not Planned | ⭐⭐⭐ | Not planned for now. |

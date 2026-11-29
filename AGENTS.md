@@ -27,7 +27,8 @@ phase.
   per-track input and monitoring, persisted audio settings, customizable
   keyboard shortcuts, and DSP load analysis.
 - **Not implemented yet:** MIDI recording, loop/punch recording, take lanes,
-  monitoring modes, automation editing, package-side typed extension RPC,
+  monitoring modes, automation write/touch/latch modes and automation clips,
+  package-side typed extension RPC,
   general extension drawing hooks, Clip Launcher/scenes, comping, warping,
   tempo/time-signature automation, modulation/macros runtime, stock
   instruments, native Wayland editor embedding, Linux/Windows editor PNG

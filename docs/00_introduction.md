@@ -23,8 +23,8 @@ Notwig can:
 - record and monitor linear audio from per-track inputs;
 - loop playback and render an offline mixdown to several audio formats.
 
-Notwig cannot record MIDI, edit automation, warp audio, or use take lanes or
-monitoring modes yet. The
+Notwig cannot record MIDI, write automation modes or automation clips, warp
+audio, or use take lanes or monitoring modes yet. The
 [Roadmap](03_development/06_roadmap.md) records the exact status of every
 feature.
 

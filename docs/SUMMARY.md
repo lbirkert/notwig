@@ -14,6 +14,7 @@
 - [Devices](01_users/07_devices.md)
 - [Transport, Loop, and Render](01_users/08_transport_and_render.md)
 - [Settings and Shortcuts](01_users/09_settings_and_shortcuts.md)
+- [Automation](01_users/10_automation.md)
 
 # Extension Development
 
@@ -54,3 +55,4 @@
 - [ARA Hosting](03_development/25_ara_hosting.md)
 - [Plugin Format Parity Scan](03_development/26_plugin_format_parity.md)
 - [Platform Support](03_development/27_platform_support.md)
+- [Automation](03_development/28_automation.md)
