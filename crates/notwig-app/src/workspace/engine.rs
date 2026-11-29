@@ -321,6 +321,7 @@ impl Workspace {
         }
         data.set_schedule(schedule);
         data.set_low_latency_monitoring(self.low_latency_monitoring);
+        data.set_automation(self.doc.automation.lanes.values().cloned().collect());
         for track in self.doc.tracks.values() {
             data.push_track_state(TrackStateUpdate {
                 track_id: track.id,

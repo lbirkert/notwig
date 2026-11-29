@@ -8,10 +8,36 @@ impl NotwigUi {
     pub(super) fn track_header_menu(
         &mut self,
         ui: &mut egui::Ui,
+        doc: &notwig_core::ProjectDoc,
+        runtime: &RuntimeView,
         track_id: TrackId,
         kind: TrackKind,
         selected_tracks: &[TrackId],
     ) {
+        if ui
+            .button(if self.automation_visible_tracks.contains(&track_id) {
+                "Hide automation lanes"
+            } else {
+                "Show active automation lanes"
+            })
+            .clicked()
+        {
+            if !self.automation_visible_tracks.remove(&track_id) {
+                self.automation_visible_tracks.insert(track_id);
+            }
+            ui.close();
+        }
+        ui.menu_button("Automate track parameter", |ui| {
+            for param in self.automation_parameters(doc, track_id) {
+                if matches!(param.target, notwig_core::AutomationTarget::Device { .. }) {
+                    continue;
+                }
+                if ui.button(&param.name).clicked() {
+                    self.start_automation(doc, &param, runtime);
+                    ui.close();
+                }
+            }
+        });
         if ui.button("Group selected tracks").clicked() {
             let tracks = if selected_tracks.is_empty() {
                 vec![track_id]

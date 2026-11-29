@@ -129,6 +129,7 @@ fn built_limiter_extension_loads_and_processes_audio() {
         devices: BTreeMap::new(),
         chains: BTreeMap::new(),
         total_latency: LOOKAHEAD_SAMPLES,
+        automation: Vec::new(),
     };
     let device = PlanDevice {
         id: DeviceId::nil(),
@@ -200,6 +201,7 @@ fn built_synth_extension_plays_notes() {
         devices: BTreeMap::new(),
         chains: BTreeMap::new(),
         total_latency: 0,
+        automation: Vec::new(),
     };
     let device = PlanDevice {
         id: DeviceId::nil(),
@@ -293,6 +295,7 @@ fn built_native_extension_loads_and_processes_audio() {
         devices: BTreeMap::new(),
         chains: BTreeMap::new(),
         total_latency: LOOKAHEAD_SAMPLES,
+        automation: Vec::new(),
     };
     let device = PlanDevice {
         id: DeviceId::nil(),

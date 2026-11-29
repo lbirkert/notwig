@@ -1,5 +1,6 @@
 mod assets;
 mod audio;
+mod automation;
 mod clips;
 mod devices;
 mod dispatch;

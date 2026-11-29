@@ -2,8 +2,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use notwig_core::{
-    AssetId, ClipId, Color, Db, DeviceChainId, DeviceId, DeviceKind, NoteEntity, NoteId, Pan,
-    ParamId, ParamValue, RangeMus, TimeMus, TrackId, TrackKind,
+    AssetId, AutomationLane, ClipId, Color, Curve, Db, DeviceChainId, DeviceId, DeviceKind,
+    NoteEntity, NoteId, Pan, ParamId, ParamValue, RangeMus, TimeMus, TrackId, TrackKind,
 };
 use notwig_ext_api::CommandContext;
 
@@ -296,6 +296,13 @@ pub enum UiIntent {
         device_id: DeviceId,
         param_id: ParamId,
         value: ParamValue,
+    },
+    CreateAutomationLane {
+        lane: AutomationLane,
+    },
+    SetAutomationCurve {
+        lane_id: notwig_core::AutomationLaneId,
+        curve: Curve,
     },
     RelinkAsset(AssetId),
     RunExtensionCommand {

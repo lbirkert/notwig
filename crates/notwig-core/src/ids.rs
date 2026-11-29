@@ -41,6 +41,8 @@ pub struct Param;
 pub struct Send;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Slice;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct AutomationLane;
 
 impl Entity for Asset {}
 impl Entity for Track {}
@@ -51,6 +53,7 @@ impl Entity for DeviceChain {}
 impl Entity for Param {}
 impl Entity for Send {}
 impl Entity for Slice {}
+impl Entity for AutomationLane {}
 
 pub type AssetId = Id<Asset>;
 pub type TrackId = Id<Track>;
@@ -61,6 +64,7 @@ pub type DeviceChainId = Id<DeviceChain>;
 pub type ParamId = Id<Param>;
 pub type SendId = Id<Send>;
 pub type SliceId = Id<Slice>;
+pub type AutomationLaneId = Id<AutomationLane>;
 
 pub struct Id<T: ?Sized> {
     uuid: Uuid,

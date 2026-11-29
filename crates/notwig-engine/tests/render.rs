@@ -1405,3 +1405,49 @@ fn safety_clipper_caps_runaway_audio_at_ten_db() {
         "a +40 dB clip must reach the safety ceiling"
     );
 }
+
+#[test]
+fn track_volume_automation_affects_master_output() {
+    let mut doc = base_doc();
+    let (track, _) = add_track(&mut doc, 2, TrackKind::Audio);
+    let asset = add_asset(&mut doc, 500, 24_000);
+    add_audio_clip(&mut doc, track, asset, 20, 1);
+    let lane = AutomationLane {
+        id: id::<notwig_core::ids::AutomationLane>(900),
+        track_id: track,
+        target: AutomationTarget::Track {
+            track_id: track,
+            param: TrackParam::Volume,
+        },
+        value_min: -60.0,
+        value_max: 6.0,
+        bipolar: false,
+        curve: Curve::from_points([
+            CurvePoint::new(TimeMus::zero(), -12.0),
+            CurvePoint::new(TimeMus::new(2, 1), -12.0),
+        ])
+        .unwrap(),
+    };
+    doc = apply(
+        &doc,
+        &Command::new(CommandPayload::CreateAutomationLane { lane }),
+    )
+    .unwrap()
+    .doc;
+
+    let mut engine = prepare_engine(
+        &doc,
+        vec![(asset, audio_buffer(24_000, 0.5))],
+        Arc::new(StockDeviceFactory),
+        EngineConfig::new(48_000, 256),
+    );
+    let output = engine.render_offline(0, 4_000).unwrap();
+    let peak = output
+        .iter()
+        .fold(0.0_f32, |acc, value| acc.max(value.abs()));
+    let expected = 0.5 * Db(-12.0).to_gain().0 * Pan(0.0).gains().0;
+    assert!(
+        (peak - expected).abs() < 0.02,
+        "automated peak {peak} should be near {expected}"
+    );
+}

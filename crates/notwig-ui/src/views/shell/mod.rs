@@ -14,6 +14,7 @@ use crate::runtime::RuntimeView;
 use crate::state::{EditFocus, OpenedEditor, UiState};
 use crate::theme;
 use crate::views::audio_editor::ClipEditorState;
+use crate::views::automation::AutomationEditorState;
 use crate::views::device_editor::{DeviceBrowserState, DeviceDrag, DeviceInsertion, EqDrag};
 use crate::views::midi_editor::MidiEditorState;
 
@@ -79,6 +80,8 @@ pub struct NotwigUi {
     pub clip_editor: Option<ClipEditorState>,
     pub clip_editor_content_rect: Rect,
     pub midi_editor: Option<MidiEditorState>,
+    pub automation_editor: Option<AutomationEditorState>,
+    pub automation_visible_tracks: BTreeSet<TrackId>,
     pub midi_editor_content_rect: Rect,
     pub edit_focus: EditFocus,
     pub plugin_search: BTreeMap<notwig_core::DeviceId, String>,
@@ -166,6 +169,8 @@ impl Default for NotwigUi {
             clip_editor_content_rect: Rect::NOTHING,
             midi_editor: None,
             midi_editor_content_rect: Rect::NOTHING,
+            automation_editor: None,
+            automation_visible_tracks: BTreeSet::new(),
             edit_focus: EditFocus::Timeline,
             plugin_search: BTreeMap::new(),
             last_touched_param: BTreeMap::new(),
@@ -392,6 +397,7 @@ impl NotwigUi {
         self.currently_opened = Some(OpenedEditor::ClipEditor);
         self.clip_editor = Some(ClipEditorState::new(clip_id));
         self.midi_editor = None;
+        self.automation_editor = None;
         self.edit_focus = EditFocus::ClipEditor;
     }
 
@@ -400,7 +406,21 @@ impl NotwigUi {
         self.currently_opened = Some(OpenedEditor::MidiEditor);
         self.midi_editor = Some(MidiEditorState::new(clip_id));
         self.clip_editor = None;
+        self.automation_editor = None;
         self.edit_focus = EditFocus::MidiEditor;
+    }
+
+    pub fn open_automation_editor(
+        &mut self,
+        lane_id: notwig_core::AutomationLaneId,
+        curve: notwig_core::Curve,
+    ) {
+        self.extension_bottom_panel = None;
+        self.currently_opened = Some(OpenedEditor::AutomationEditor);
+        self.automation_editor = Some(AutomationEditorState::new(lane_id, curve));
+        self.clip_editor = None;
+        self.midi_editor = None;
+        self.edit_focus = EditFocus::AutomationEditor;
     }
 
     pub fn open_editor_for_clip(&mut self, doc: &ProjectDoc, clip_id: notwig_core::ClipId) {
@@ -425,6 +445,7 @@ impl NotwigUi {
         }
         self.clip_editor = None;
         self.midi_editor = None;
+        self.automation_editor = None;
         self.edit_focus = EditFocus::Timeline;
     }
 
@@ -437,6 +458,7 @@ impl NotwigUi {
         self.currently_opened = Some(OpenedEditor::DeviceEditor);
         self.clip_editor = None;
         self.midi_editor = None;
+        self.automation_editor = None;
         self.edit_focus = EditFocus::Timeline;
     }
 
@@ -445,6 +467,7 @@ impl NotwigUi {
         self.currently_opened = None;
         self.clip_editor = None;
         self.midi_editor = None;
+        self.automation_editor = None;
         self.edit_focus = EditFocus::Timeline;
     }
 

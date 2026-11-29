@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use notwig_core::automation::{AutomationLane, AutomationTarget, TrackParam};
 use notwig_core::dsp::{
     CompiledPlan, DeviceProcessor, PlanTrack, ProcessContext, RenderConfig, TransportInfo,
 };
@@ -214,6 +215,8 @@ pub struct ActivePlan {
     low_monitor_failures: Vec<LowLatencyMonitorFailure>,
     low_latency_monitoring: bool,
     measure_meters: bool,
+    automation: Vec<AutomationLane>,
+    solo_scratch: Vec<(TrackId, bool, bool)>,
 }
 
 impl ActivePlan {
@@ -314,6 +317,8 @@ impl ActivePlan {
             low_monitor_failures,
             low_latency_monitoring: true,
             measure_meters: true,
+            automation: plan.automation.clone(),
+            solo_scratch: Vec::with_capacity(plan.tracks.len()),
         })
     }
 
@@ -501,6 +506,122 @@ impl ActivePlan {
             .collect()
     }
 
+    /// Replace the current automation lanes without rebuilding processors.
+    pub fn set_automation(&mut self, lanes: Vec<AutomationLane>) {
+        self.automation = lanes;
+    }
+
+    fn apply_automation(&mut self, start_sample: u64) {
+        if self.automation.is_empty() {
+            return;
+        }
+        let map = notwig_core::TempoMap {
+            tempo_bpm: self.tempo_bpm,
+            sample_rate: notwig_core::SampleRate(self.sample_rate),
+        };
+        let time = map.samples_to_mus(start_sample);
+        let lanes = std::mem::take(&mut self.automation);
+        let mut solo_touched = false;
+        for lane in &lanes {
+            if lane.curve.is_empty() {
+                continue;
+            }
+            let value = lane.value_at(time, 0.0);
+            match lane.target {
+                AutomationTarget::Track { track_id, param } => {
+                    let Some(track) = self.tracks.get_mut(&track_id) else {
+                        continue;
+                    };
+                    match param {
+                        TrackParam::Volume => {
+                            track.plan.volume_db =
+                                notwig_core::Db(value.clamp(-120.0, 24.0) as f32);
+                        }
+                        TrackParam::Pan => {
+                            track.plan.pan = notwig_core::Pan(value.clamp(-1.0, 1.0) as f32);
+                        }
+                        TrackParam::Mute => {
+                            track.plan.mute = value >= 0.5;
+                        }
+                        TrackParam::Solo => {
+                            track.plan.solo = value >= 0.5;
+                            solo_touched = true;
+                        }
+                    }
+                }
+                AutomationTarget::Device {
+                    device_id,
+                    param_id,
+                } => {
+                    self.set_param(device_id, param_id, &notwig_core::ParamValue::F64(value));
+                }
+            }
+        }
+        self.automation = lanes;
+        if solo_touched {
+            self.recompute_solo_effective();
+        }
+    }
+
+    fn recompute_solo_effective(&mut self) {
+        self.solo_scratch.clear();
+        self.solo_scratch.extend(
+            self.tracks
+                .iter()
+                .map(|(id, track)| (*id, track.plan.solo, false)),
+        );
+        let any = self.solo_scratch.iter().any(|(_, solo, _)| *solo);
+        for index in 0..self.solo_scratch.len() {
+            let (id, solo, _) = self.solo_scratch[index];
+            let effective = if !any || id == self.master || solo {
+                true
+            } else {
+                self.solo_effective_for(id)
+            };
+            self.solo_scratch[index].2 = effective;
+        }
+        for (id, _, effective) in &self.solo_scratch {
+            if let Some(track) = self.tracks.get_mut(id) {
+                track.plan.solo_effective = *effective;
+            }
+        }
+    }
+
+    fn solo_effective_for(&self, id: TrackId) -> bool {
+        let Some(track) = self.tracks.get(&id) else {
+            return false;
+        };
+        let mut current = track.plan.parent;
+        while let Some(parent_id) = current {
+            let Some(parent) = self.tracks.get(&parent_id) else {
+                break;
+            };
+            if parent.plan.solo {
+                return true;
+            }
+            current = parent.plan.parent;
+        }
+        for (other_id, solo, _) in &self.solo_scratch {
+            if !*solo || *other_id == id {
+                continue;
+            }
+            let Some(other) = self.tracks.get(other_id) else {
+                continue;
+            };
+            let mut ancestor = other.plan.parent;
+            while let Some(ancestor_id) = ancestor {
+                if ancestor_id == id {
+                    return true;
+                }
+                ancestor = self
+                    .tracks
+                    .get(&ancestor_id)
+                    .and_then(|track| track.plan.parent);
+            }
+        }
+        false
+    }
+
     pub fn render(
         &mut self,
         start_sample: u64,
@@ -557,6 +678,7 @@ impl ActivePlan {
             track.buffer[..frames * 2].fill(0.0);
             track.pre_fader[..frames * 2].fill(0.0);
         }
+        self.apply_automation(start_sample);
 
         if let Some(bus) = input_bus {
             for (track_id, slot) in input_routes.iter().flatten() {

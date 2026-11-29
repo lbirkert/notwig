@@ -7,7 +7,7 @@ use crate::protocol::{
     AffectedSet, Command, CommandPayload, DocChange, EngineMsg, PlaybackSchedule, StateDelta,
 };
 
-use super::{ApplyResult, assets, clips, devices, notes, tracks, transport};
+use super::{ApplyResult, assets, automation, clips, devices, notes, tracks, transport};
 
 #[derive(Default)]
 pub(super) struct Changes {
@@ -277,6 +277,18 @@ fn apply_payload(
             value,
             ramp,
         } => devices::set_param(doc, *device_id, *param_id, value, *ramp, changes),
+        CommandPayload::CreateAutomationLane { lane } => {
+            automation::create_lane(doc, lane.clone(), changes)?;
+            Ok(Vec::new())
+        }
+        CommandPayload::SetAutomationCurve { lane_id, curve } => {
+            automation::set_curve(doc, *lane_id, curve.clone(), changes)?;
+            Ok(Vec::new())
+        }
+        CommandPayload::DeleteAutomationLane { lane_id } => {
+            automation::delete_lane(doc, *lane_id, changes)?;
+            Ok(Vec::new())
+        }
         CommandPayload::RegisterAsset { asset_id, entry } => {
             assets::register_asset(doc, *asset_id, entry, changes)
         }

@@ -353,6 +353,9 @@ fn delete_track(doc: &mut ProjectDoc, id: TrackId, changes: &mut Changes) -> Res
             remove_chain_recursive(doc, chain, changes)?;
         }
     }
+    doc.automation
+        .lanes
+        .retain(|_, lane| !doomed_set.contains(&lane.track_id));
     for track_id in &doomed {
         doc.tracks.remove(track_id);
         doc.track_order.remove(*track_id);

@@ -4,6 +4,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::CoreError;
+use crate::automation::AutomationState;
 use crate::ids::{AssetId, DeviceChainId, DeviceId, ParamId, TrackId};
 use crate::sequencer::ArrangerState;
 use crate::time::{Color, RangeMus, SampleRate, SchemaVersion, TimeMus, TimeSignature};
@@ -232,6 +233,8 @@ pub struct ProjectDoc {
     pub chains: BTreeMap<DeviceChainId, DeviceChain>,
     pub assets: AssetIndex,
     pub routing: RoutingGraph,
+    #[serde(default)]
+    pub automation: AutomationState,
 }
 
 impl ProjectDoc {
@@ -253,6 +256,7 @@ impl ProjectDoc {
             chains: BTreeMap::new(),
             assets: AssetIndex::default(),
             routing: RoutingGraph::default(),
+            automation: AutomationState::default(),
         };
         crate::apply::create_track(
             &mut doc,
@@ -339,6 +343,34 @@ impl ProjectDoc {
                     return Err(CoreError::ValidationFailed {
                         reason: format!("device {} references missing child chain", device.id),
                     });
+                }
+            }
+        }
+
+        for lane in self.automation.lanes.values() {
+            lane.validate()?;
+            if !self.tracks.contains_key(&lane.track_id) {
+                return Err(CoreError::ValidationFailed {
+                    reason: format!("automation lane {} references missing track", lane.id),
+                });
+            }
+            match lane.target {
+                crate::automation::AutomationTarget::Track { track_id, .. } => {
+                    if track_id != lane.track_id {
+                        return Err(CoreError::ValidationFailed {
+                            reason: "automation target track does not match lane track".into(),
+                        });
+                    }
+                }
+                crate::automation::AutomationTarget::Device { device_id, .. } => {
+                    if !self.devices.contains_key(&device_id) {
+                        return Err(CoreError::ValidationFailed {
+                            reason: format!(
+                                "automation lane {} references missing device {device_id}",
+                                lane.id
+                            ),
+                        });
+                    }
                 }
             }
         }

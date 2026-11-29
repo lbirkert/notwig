@@ -222,6 +222,15 @@ fn remove_device(
         chain.devices.retain(|id| *id != device_id);
     }
     doc.devices.remove(&device_id);
+    doc.automation.lanes.retain(|_, lane| {
+        !matches!(
+            lane.target,
+            crate::automation::AutomationTarget::Device {
+                device_id: target,
+                ..
+            } if target == device_id
+        )
+    });
     changes.affected.devices.insert(device_id);
     changes.push(DocChange::DeviceRemoved(device_id));
     Ok(())

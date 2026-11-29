@@ -230,6 +230,16 @@ pub enum CommandPayload {
         value: ParamValue,
         ramp: Option<RampSpec>,
     },
+    CreateAutomationLane {
+        lane: crate::automation::AutomationLane,
+    },
+    SetAutomationCurve {
+        lane_id: crate::ids::AutomationLaneId,
+        curve: crate::curve::Curve,
+    },
+    DeleteAutomationLane {
+        lane_id: crate::ids::AutomationLaneId,
+    },
     RegisterAsset {
         asset_id: AssetId,
         entry: AssetEntry,

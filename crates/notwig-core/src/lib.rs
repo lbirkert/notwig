@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod apply;
+pub mod automation;
 pub mod clipboard;
 pub mod curve;
 pub mod domain;
@@ -13,6 +14,7 @@ pub mod time;
 pub mod tracks;
 
 pub use apply::{ApplyResult, apply};
+pub use automation::{AutomationLane, AutomationState, AutomationTarget, TrackParam};
 pub use clipboard::{ClipLane, Clipboard};
 pub use curve::{Curve, CurvePoint, MAX_CURVATURE, MIN_CURVATURE, shape_ratio};
 pub use domain::{
@@ -20,7 +22,8 @@ pub use domain::{
     Meta, ParamValue, ProjectDoc, SCHEMA_VERSION, SoloContext, StateBlobRef, TransportDoc,
 };
 pub use ids::{
-    AssetId, ClipId, DeviceChainId, DeviceId, Entity, Id, NoteId, ParamId, SendId, SliceId, TrackId,
+    AssetId, AutomationLaneId, ClipId, DeviceChainId, DeviceId, Entity, Id, NoteId, ParamId,
+    SendId, SliceId, TrackId,
 };
 pub use protocol::{
     AffectedSet, Command, CommandPayload, DocChange, EngineMsg, PlanHandle, PlaybackSchedule,

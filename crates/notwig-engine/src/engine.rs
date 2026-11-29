@@ -588,6 +588,9 @@ impl Engine {
             for update in &self.control_data.params {
                 runtime.set_param(update.device_id, update.param_id, &update.value);
             }
+            if let Some(automation) = self.control_data.automation.take() {
+                runtime.set_automation(automation);
+            }
             for update in &self.control_data.device_bypasses {
                 runtime.set_device_bypass(update.device_id, update.bypass);
             }

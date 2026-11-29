@@ -25,6 +25,7 @@ fn config() -> LineEditorConfig {
         value_min: 0.0,
         value_max: 1.0,
         baseline: Some(0.5),
+        fill_baseline: None,
         min_time: Some(TimeMus::zero()),
         max_time: Some(TimeMus::new(8, 1)),
         format_value: None,

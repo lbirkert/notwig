@@ -346,6 +346,9 @@ impl EngineWorker {
         if let Some(enabled) = update.low_latency_monitoring {
             data.set_low_latency_monitoring(enabled);
         }
+        if let Some(automation) = update.automation {
+            data.set_automation(automation);
+        }
         if update.all_notes_off {
             data.request_all_notes_off();
         }

@@ -62,6 +62,8 @@ impl NotwigUi {
                                 self.device_handle(
                                     ui,
                                     doc,
+                                    runtime,
+                                    spec.as_ref(),
                                     device,
                                     track_id,
                                     chain_id,
@@ -102,6 +104,8 @@ impl NotwigUi {
         &mut self,
         ui: &mut egui::Ui,
         doc: &notwig_core::ProjectDoc,
+        runtime: &RuntimeView,
+        spec: Option<&DeviceSpec>,
         device: &DeviceInstance,
         track_id: TrackId,
         chain_id: notwig_core::DeviceChainId,
@@ -267,6 +271,28 @@ impl NotwigUi {
                 });
                 ui.close();
             }
+            if let Some(spec) = spec {
+                ui.menu_button("Automate parameter", |ui| {
+                    for param in spec
+                        .params
+                        .iter()
+                        .filter(|param| param.flags.visible && param.flags.automatable)
+                    {
+                        if let Some(auto) = self.automation_parameter(
+                            doc,
+                            track_id,
+                            notwig_core::AutomationTarget::Device {
+                                device_id: device.id,
+                                param_id: param.id,
+                            },
+                        ) && ui.button(&auto.name).clicked()
+                        {
+                            self.start_automation(doc, &auto, runtime);
+                            ui.close();
+                        }
+                    }
+                });
+            }
             ui.separator();
             if ui
                 .button(if device.active {
@@ -364,7 +390,7 @@ impl NotwigUi {
                                 (DeviceRendererKind::Chain, Some(spec)) => {
                                     self.chain_body(ui, device, spec);
                                 }
-                                _ => self.param_editor_from_panel(ui, device),
+                                _ => self.param_editor_from_panel(ui, doc, runtime, device),
                             }
                         }
                         let _ = runtime;

@@ -340,8 +340,14 @@ impl NotwigUi {
         self.eq_card_body(ui, device, sample_rate);
     }
 
-    pub(crate) fn param_editor_from_panel(&mut self, ui: &mut egui::Ui, device: &DeviceInstance) {
-        self.param_editor(ui, device);
+    pub(crate) fn param_editor_from_panel(
+        &mut self,
+        ui: &mut egui::Ui,
+        doc: &notwig_core::ProjectDoc,
+        runtime: &RuntimeView,
+        device: &DeviceInstance,
+    ) {
+        self.param_editor(ui, doc, runtime, device);
     }
 }
 

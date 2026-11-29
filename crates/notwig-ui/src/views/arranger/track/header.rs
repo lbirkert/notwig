@@ -278,6 +278,7 @@ impl NotwigUi {
         track: &Track,
         track_id: TrackId,
         layout: &HeaderLayout,
+        runtime: &RuntimeView,
     ) {
         let HeaderLayout {
             header_rect,
@@ -298,6 +299,16 @@ impl NotwigUi {
             Id::new(("track-header", track_id)),
             Sense::click(),
         );
+        let menu_resp = ui
+            .interact(
+                menu_rect,
+                Id::new(("track-automation-menu", track_id)),
+                Sense::click(),
+            )
+            .on_hover_text("Show active automation lanes");
+        if menu_resp.clicked() && !self.automation_visible_tracks.remove(&track_id) {
+            self.automation_visible_tracks.insert(track_id);
+        }
         let twisty_resp = has_children.then(|| {
             ui.interact(
                 twisty_rect,
@@ -314,7 +325,10 @@ impl NotwigUi {
                 .interact_pointer_pos()
                 .is_some_and(|pos| rect.contains(pos))
         });
-        if header_resp.clicked() && !twisty_clicked && !pointer_in_drag_handle {
+        let pointer_in_menu = header_resp
+            .interact_pointer_pos()
+            .is_some_and(|pos| menu_rect.contains(pos));
+        if header_resp.clicked() && !twisty_clicked && !pointer_in_drag_handle && !pointer_in_menu {
             let command = ui.input(|i| i.modifiers.command);
             let shift = ui.input(|i| i.modifiers.shift);
             self.select_track_from_click(doc, track_id, shift, command);
@@ -352,7 +366,7 @@ impl NotwigUi {
                 Sense::click_and_drag(),
             );
             drag_resp.context_menu(|ui| {
-                self.track_header_menu(ui, track_id, track.kind, &selected_tracks);
+                self.track_header_menu(ui, doc, runtime, track_id, track.kind, &selected_tracks);
             });
             let on_twisty = |response: &egui::Response| {
                 has_children
@@ -402,7 +416,7 @@ impl NotwigUi {
             }
         }
         header_resp.context_menu(|ui| {
-            self.track_header_menu(ui, track_id, track.kind, &selected_tracks);
+            self.track_header_menu(ui, doc, runtime, track_id, track.kind, &selected_tracks);
         });
         if ui
             .interact(mute_rect, Id::new(("mute", track_id)), Sense::click())

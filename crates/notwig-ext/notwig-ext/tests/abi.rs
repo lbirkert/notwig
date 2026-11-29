@@ -211,6 +211,7 @@ fn plan_for(spec: notwig_core::dsp::DeviceSpec) -> (CompiledPlan, PlanDevice) {
         devices: BTreeMap::new(),
         chains: BTreeMap::new(),
         total_latency: 0,
+        automation: Vec::new(),
     };
     let device = PlanDevice {
         id: DeviceId::nil(),

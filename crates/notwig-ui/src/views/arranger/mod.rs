@@ -163,6 +163,19 @@ impl NotwigUi {
                         ui.spacing_mut().item_spacing.y = 0.0;
                         for track_id in &tree_ids {
                             self.track_row(ui, doc, *track_id, header_w, ppb, start, runtime, grid);
+                            if self.automation_visible_tracks.contains(track_id) {
+                                let lanes: Vec<_> = doc
+                                    .automation
+                                    .active_for_track(*track_id)
+                                    .into_iter()
+                                    .cloned()
+                                    .collect();
+                                for lane in &lanes {
+                                    self.automation_lane_row(
+                                        ui, doc, *track_id, lane, header_w, ppb, start, runtime,
+                                    );
+                                }
+                            }
                         }
                         let (add_rect, add_resp) =
                             ui.allocate_exact_size(Vec2::new(header_w, add_row_h), Sense::click());

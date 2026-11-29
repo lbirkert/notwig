@@ -65,6 +65,8 @@ pub struct PlanTrack {
     pub volume_db: Db,
     pub pan: Pan,
     pub mute: bool,
+    #[serde(default)]
+    pub solo: bool,
     pub active: bool,
     pub solo_effective: bool,
     pub parent: Option<TrackId>,
@@ -108,6 +110,8 @@ pub struct CompiledPlan {
     pub devices: BTreeMap<DeviceId, PlanDevice>,
     pub chains: BTreeMap<DeviceChainId, Vec<DeviceId>>,
     pub total_latency: u32,
+    #[serde(default)]
+    pub automation: Vec<crate::automation::AutomationLane>,
 }
 
 impl CompiledPlan {
@@ -137,6 +141,8 @@ pub fn compile(
     for chain in doc.chains.values() {
         chains.insert(chain.id, chain.devices.clone());
     }
+
+    let automation = doc.automation.lanes.values().cloned().collect();
 
     let mut devices = BTreeMap::new();
     for instance in doc.devices.values() {
@@ -211,6 +217,7 @@ pub fn compile(
                 volume_db: track.mixer.volume_db,
                 pan: track.mixer.pan,
                 mute: track.mixer.mute,
+                solo: track.mixer.solo,
                 active: track.active,
                 solo_effective: solo.is_effective(doc, track.id),
                 parent: track.parent,
@@ -250,6 +257,7 @@ pub fn compile(
         devices,
         chains,
         total_latency,
+        automation,
     })
 }
 

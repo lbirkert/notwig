@@ -37,6 +37,7 @@ impl CurveEditorStyle {
             value_min: self.value_min,
             value_max: self.value_max,
             baseline: self.baseline,
+            fill_baseline: None,
             min_time: None,
             max_time: None,
             format_value: Some(self.format),

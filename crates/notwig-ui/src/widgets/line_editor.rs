@@ -26,6 +26,8 @@ pub struct LineEditorConfig {
     pub value_max: f64,
     /// Optional reference value drawn as a horizontal guide.
     pub baseline: Option<f64>,
+    /// Optional value used as the fill baseline. `None` fills to the bottom.
+    pub fill_baseline: Option<f64>,
     /// Optional lower time bound for point edits.
     pub min_time: Option<TimeMus>,
     /// Optional upper time bound for point edits.
@@ -40,6 +42,7 @@ impl Default for LineEditorConfig {
             value_min: 0.0,
             value_max: 1.0,
             baseline: None,
+            fill_baseline: None,
             min_time: None,
             max_time: None,
             format_value: None,
@@ -557,10 +560,13 @@ fn draw_curve(
 
     let mut line = Vec::new();
     sample_curve(curve, timeline, rect, config, &mut line);
+    let fill_baseline = config
+        .fill_baseline
+        .map_or(rect.bottom(), |value| y_for_value(config, rect, value));
     crate::widgets::area::fill_polyline_area(
         &painter,
         &line,
-        rect.bottom(),
+        fill_baseline,
         Color32::from_rgba_unmultiplied(255, 154, 46, 20),
     );
     painter.add(egui::Shape::line(

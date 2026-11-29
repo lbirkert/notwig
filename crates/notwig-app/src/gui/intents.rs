@@ -586,6 +586,18 @@ impl NotwigApp {
                 #[cfg(target_arch = "wasm32")]
                 let _ = raw_value;
             }
+            UiIntent::CreateAutomationLane { lane } => {
+                let result = self
+                    .workspace
+                    .apply(CommandPayload::CreateAutomationLane { lane });
+                let _ = self.report(result);
+            }
+            UiIntent::SetAutomationCurve { lane_id, curve } => {
+                let result = self
+                    .workspace
+                    .apply(CommandPayload::SetAutomationCurve { lane_id, curve });
+                let _ = self.report(result);
+            }
             #[cfg(not(target_arch = "wasm32"))]
             UiIntent::RelinkAsset(asset_id) => {
                 self.spawn_dialog(

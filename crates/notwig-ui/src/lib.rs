@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 #[cfg(feature = "app")]
+pub(crate) mod automation;
 mod clipboard;
 #[cfg(feature = "app")]
 mod commands;

@@ -16,6 +16,7 @@ pub enum EditFocus {
     Timeline,
     ClipEditor,
     MidiEditor,
+    AutomationEditor,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +24,7 @@ pub enum OpenedEditor {
     DeviceEditor,
     ClipEditor,
     MidiEditor,
+    AutomationEditor,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

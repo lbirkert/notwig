@@ -44,6 +44,13 @@ pub(crate) const CORE_BOTTOM_PANELS: &[CoreBottomPanel] = &[
         name: "Audio Editor",
         render: NotwigUi::clip_editor_panel,
     },
+    CoreBottomPanel {
+        point: EP_NOTWIG_BOTTOM_PANEL.id(),
+        owner: CORE_EXTENSION_ID,
+        id: "notwig.core.automation_editor_bottom_panel",
+        name: "Automation Editor",
+        render: NotwigUi::automation_editor_panel,
+    },
 ];
 
 pub(crate) fn core_panel_id(editor: OpenedEditor) -> &'static str {
@@ -51,6 +58,7 @@ pub(crate) fn core_panel_id(editor: OpenedEditor) -> &'static str {
         OpenedEditor::DeviceEditor => "notwig.core.device_editor_bottom_panel",
         OpenedEditor::MidiEditor => "notwig.core.midi_editor_bottom_panel",
         OpenedEditor::ClipEditor => "notwig.core.audio_editor_bottom_panel",
+        OpenedEditor::AutomationEditor => "notwig.core.automation_editor_bottom_panel",
     }
 }
 

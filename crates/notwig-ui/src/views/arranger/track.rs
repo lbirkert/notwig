@@ -6,6 +6,7 @@ use crate::shell::{NotwigUi, track_depth};
 
 use super::ROW_H;
 
+mod automation;
 mod drop;
 mod header;
 mod lane;
@@ -61,7 +62,7 @@ impl NotwigUi {
             selected_track,
             runtime,
         );
-        self.handle_track_header(ui, doc, track, track_id, &layout);
+        self.handle_track_header(ui, doc, track, track_id, &layout, runtime);
         let clip_ids = self.interact_track_lane(
             ui, doc, track, track_id, lane_rect, start, ppb, grid, snap, runtime,
         );

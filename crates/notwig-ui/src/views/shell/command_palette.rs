@@ -35,7 +35,7 @@ impl NotwigUi {
             Some(OpenedEditor::MidiEditor) => CommandFocus::MidiEditor,
             Some(OpenedEditor::ClipEditor) => CommandFocus::AudioEditor,
             Some(OpenedEditor::DeviceEditor) => CommandFocus::DeviceEditor,
-            None => CommandFocus::Timeline,
+            Some(OpenedEditor::AutomationEditor) | None => CommandFocus::Timeline,
         };
         let selection = &self.state.selection;
         let mut active_clip = None;
@@ -74,7 +74,7 @@ impl NotwigUi {
                     }
                 }
             }
-            Some(OpenedEditor::DeviceEditor) | None => {}
+            Some(OpenedEditor::DeviceEditor | OpenedEditor::AutomationEditor) | None => {}
         }
         let active_track = active_clip
             .and_then(|clip| doc.arranger.clips.get(&clip))

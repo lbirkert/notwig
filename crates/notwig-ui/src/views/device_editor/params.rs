@@ -10,7 +10,13 @@ use crate::widgets::format_param;
 const PARAM_ROW_H: f32 = 54.0;
 
 impl NotwigUi {
-    pub(super) fn param_editor(&mut self, ui: &mut egui::Ui, device: &DeviceInstance) {
+    pub(super) fn param_editor(
+        &mut self,
+        ui: &mut egui::Ui,
+        doc: &notwig_core::ProjectDoc,
+        runtime: &crate::runtime::RuntimeView,
+        device: &DeviceInstance,
+    ) {
         let Some(spec) = self
             .registry
             .resolve(&device.type_id, device.version)
@@ -23,24 +29,28 @@ impl NotwigUi {
             );
             return;
         };
-        self.plugin_param_editor(ui, device, &spec);
+        self.plugin_param_editor(ui, doc, runtime, device, &spec);
     }
 
     fn plugin_param_editor(
         &mut self,
         ui: &mut egui::Ui,
+        doc: &notwig_core::ProjectDoc,
+        runtime: &crate::runtime::RuntimeView,
         device: &DeviceInstance,
         spec: &notwig_core::dsp::DeviceSpec,
     ) {
         let scope = ui.id().with(("plugin-param-editor", device.id));
         ui.push_id(scope, |ui| {
-            self.plugin_param_editor_inner(ui, device, spec);
+            self.plugin_param_editor_inner(ui, doc, runtime, device, spec);
         });
     }
 
     fn plugin_param_editor_inner(
         &mut self,
         ui: &mut egui::Ui,
+        doc: &notwig_core::ProjectDoc,
+        runtime: &crate::runtime::RuntimeView,
         device: &DeviceInstance,
         spec: &notwig_core::dsp::DeviceSpec,
     ) {
@@ -64,7 +74,7 @@ impl NotwigUi {
         let last = self.last_touched_param.get(&device.id).copied();
         let pinned = last.and_then(|id| params.iter().find(|param| param.id == id).copied());
         if let Some(param) = pinned {
-            self.plugin_param_row(ui, device, param, true);
+            self.plugin_param_row(ui, doc, runtime, device, param, true);
         }
         let rows: Vec<&ParamSpec> = params;
         if rows.is_empty() {
@@ -83,7 +93,7 @@ impl NotwigUi {
             .auto_shrink([false, false])
             .show_rows(ui, PARAM_ROW_H, rows.len(), |ui, range| {
                 for index in range {
-                    self.plugin_param_row(ui, device, rows[index], false);
+                    self.plugin_param_row(ui, doc, runtime, device, rows[index], false);
                 }
             });
     }
@@ -91,12 +101,33 @@ impl NotwigUi {
     fn plugin_param_row(
         &mut self,
         ui: &mut egui::Ui,
+        doc: &notwig_core::ProjectDoc,
+        runtime: &crate::runtime::RuntimeView,
         device: &DeviceInstance,
         param: &ParamSpec,
         pinned: bool,
     ) {
         let width = ui.available_width().max(160.0);
         let (rect, _) = ui.allocate_exact_size(Vec2::new(width, PARAM_ROW_H), Sense::hover());
+        let row_response = ui.interact(
+            rect,
+            ui.make_persistent_id(("plugin-param-row", device.id, param.id)),
+            Sense::click(),
+        );
+        if let Some(track_id) = self.selected_track(doc)
+            && let Some(auto) = self.automation_parameter(
+                doc,
+                track_id,
+                notwig_core::AutomationTarget::Device {
+                    device_id: device.id,
+                    param_id: param.id,
+                },
+            )
+        {
+            row_response.context_menu(|ui| {
+                self.automation_parameter_menu(ui, doc, runtime, &auto);
+            });
+        }
         let hovered = ui.rect_contains_pointer(rect);
         let painter = ui.painter().clone();
         if pinned {
