@@ -153,6 +153,7 @@ native-only because they require multiple output files.
 MP3 is CBR 192 kbps and inherits `rusty_mp3`'s standard MPEG Layer III rates, all
 at or below 48 kHz; a project at another sample rate fails with the same encoder
 error as the native build.
+
 Encoding runs synchronously after the render on the UI thread, so long mixdowns
 can pause briefly before the download starts.
 
