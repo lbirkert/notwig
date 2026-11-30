@@ -27,15 +27,12 @@ jobs:
   extensions:
     uses: ./.github/workflows/build-extensions.yml
 
-  deploy:
+  build-site:
     needs: [docs, web, extensions]
     # Docs are the site itself, so a failed docs build is fatal. Web app and
     # extension failures fall back to their last cached successful build.
     if: ${{ always() && needs.docs.result == 'success' }}
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -92,5 +89,14 @@ jobs:
         with:
           path: book
 
+  # Deploying in a separate job gives the artifact service time to make the
+  # freshly uploaded github-pages artifact visible to actions/deploy-pages.
+  deploy:
+    needs: build-site
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
