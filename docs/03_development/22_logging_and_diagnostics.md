@@ -304,7 +304,7 @@ open. The format, type id, and path/uid identify the failing plugin.
 Look for manifest rejection, fallback-target, preload/load failure, and trait-id
 mismatch lines. The extension id and target identify the package; the trait id
 identifies an interface version mismatch. If it loaded but a panel is blank,
-search for the typed invoke or panel-draw `warn`.
+search for the typed task or panel-draw `warn`.
 
 ### “The engine child disappeared”
 

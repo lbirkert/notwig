@@ -1,7 +1,8 @@
 # Automation
 
 Automation is stored in `ProjectDoc::automation` as whole-lane curves. There are
-no automation clips yet. A lane targets a track mixer parameter or a device
+no automation clips yet. Selection is canonical session state, so an automation
+edit and its curve selection undo together. A lane targets a track mixer parameter or a device
 parameter and contains one `Curve` in the target parameter's native units.
 
 ## Model

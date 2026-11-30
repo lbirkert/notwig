@@ -9,7 +9,7 @@ proc macro, host runtime, example devices, and the packaging/scaffolding CLI.
 | --- | --- |
 | [`notwig-ext-api`](notwig-ext-api) | Author-facing SDK, device/command/audio sub-editor contracts, guest panel transport, note events, ABI helpers |
 | [`notwig-ext-macros`](notwig-ext-macros) | `#[notwig_ext(load)]` proc macro that generates WASM and native exports |
-| [`notwig-ext`](notwig-ext) | Discovery, WASM/native loading, DSP instances, frame validation, and panel host |
+| [`notwig-ext`](notwig-ext) | Discovery, WASM/native/browser host, typed task scheduler, DSP instances, frame validation, and panel host |
 | [`notwig-ext-devices`](notwig-ext-devices) | Bundled compressor, clipper, delay, chorus, transient, dynamics, reverb, synth, and gain devices |
 | [`notwig-ext-example`](notwig-ext-example) | Command and custom audio sub-editor example |
 | [`cargo-notwig-ext`](cargo-notwig-ext) | `cargo notwig-ext new`, `init`, `build`, and `targets` commands for extension authors |
@@ -127,6 +127,10 @@ shared `notwig-ui` egui components.
   return validated meshes, texture deltas, and parameter actions. The host
   composites the output and applies validated actions. Audio sub-editors use
   the same frame transport with a bounded clip context and host-owned edits.
+- **Typed interfaces** use the host-global task scheduler on native and browser
+  targets. Native WASM imports host calls through wasmtime; browser guests use
+  JavaScript imports backed by the same call table. Legacy `notwig_ext_invoke`
+  exports remain only for older packages.
 - **Commands** use the same package and macro entrypoint. Manifest version 2
   contributions declare command metadata; the host applies validated edit
   families and one undo entry. See

@@ -25,7 +25,7 @@ The extension system uses a small vocabulary deliberately. In particular, an
 | Implementation | The concrete type registered on a point. | `GainDevice`, `HumanizeCommandExtension`, `ExampleBottomPanel` |
 | Handle | Generated proxy that turns an `ExtensionTrait` method call into a runtime request. | `CommandExtensionHandle`, `BottomPanelExtensionHandle` |
 | Runtime | The host-global task owner and execution stack. | `notwig_ext::scheduler::ExtensionRuntime` |
-| Transport | Routes handles to the host call boundary. | `HostCallTransport`, `RuntimeRouter`, the host invoke adapter |
+| Transport | Routes handles to the host call boundary. | `HostCallTransport`, host-call imports, the host invoke adapter |
 
 Rules:
 
@@ -273,9 +273,9 @@ reply. Nested calls push further frames, so an in-flight call stays suspended
 for exactly as long as its callee chain runs.
 
 The implementation object never leaves its runtime. Only target ids, the method,
-ABI metadata, and bitcode payloads cross the boundary. The legacy synchronous
-host path calls `RpcTransport::invoke`, which drives `process_task` to completion
-with `block_on`; that is a compatibility bridge, not the call model.
+ABI metadata, and bitcode payloads cross the boundary. The legacy guest
+`notwig_ext_invoke` export and `block_on` bridge remain for older packages, but
+the host uses the task path.
 
 ### 5.2 Host-global execution stack
 
@@ -398,9 +398,9 @@ Host adapters:
   They exist so `notwig-ui` can draw by stable id without depending on
   `notwig-ext`, and so UI-thread-pinned guest instances can be cached.
 - They are not the extension point. The point is
-  `EP_NOTWIG_BOTTOM_PANEL` / `EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR`; the adapters
-  are the interim host transport. Once runtime threads route typed calls, the UI
-  can hold generated handles and these traits can be removed.
+  `EP_NOTWIG_BOTTOM_PANEL` / `EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR`. The scheduler
+  routes typed calls; these adapters remain for UI-thread instance caching and
+  stable host ids.
 
 Frame validation limits include 8192 meshes, 262,144 vertices, 786,432 indices,
 256 textures, 8192 px per texture side, 16M texels, 256 actions, 2048 input

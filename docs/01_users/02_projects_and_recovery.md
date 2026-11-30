@@ -126,7 +126,7 @@ work. Save before switching projects if you need the current state.
 - Native plugin binaries are not copied into the bundle. A project stores the
   plugin identity and state, so the plugin must be installed to load it.
 - Extension packages live in the user extension directory, not in the project.
-- Window layout, selections, and viewport positions are session state.
+- Window layout and viewport positions are session state. Canonical selection is also session state, restored by undo/redo, and is not stored in `project.json`.
 - Render output is written wherever you choose; it is not part of the bundle.
 
 Next: [Tracks and Mixing](03_tracks_and_mixing.md).
