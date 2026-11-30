@@ -266,10 +266,11 @@ sequenceDiagram
   Host->>Log: discovery/load start (info, extension)
   Host->>Guest: notwig_ext_preload / notwig_ext_load
   Guest-->>Host: registrations
-  Host->>Log: registered points/devices/interfaces (debug)
+  Host->>Log: registered points/devices/extension traits (debug)
   Host->>Log: extension loaded (info, summary)
   UI->>Host: draw / execute
-  Host->>Guest: notwig_ext_invoke
+  Host->>Guest: scheduler start and poll task
+  Guest-->>Host: TaskPoll (Pending on a host call, then Ready)
   Host->>Log: invoke failure (warn) or success (trace)
 ```
 
