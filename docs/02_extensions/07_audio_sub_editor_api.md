@@ -8,6 +8,21 @@ validation, revision check, and undo boundary; the extension draws the panel.
 The reference implementation is the clip pan editor in
 `crates/notwig-ext/notwig-ext-example`.
 
+These are UI-style typed traits. Authors write ordinary synchronous `descriptor`
+and `draw` methods; `#[notwig_ext_impl]` generates the async trait adapter, owns
+the guest egui context, and completes one ready task per UI frame.
+
+```mermaid
+sequenceDiagram
+  participant Host as Host editor
+  participant Adapter as Generated adapter
+  participant Guest as Extension instance
+  Host->>Adapter: draw(context)
+  Adapter->>Guest: run private egui frame
+  Guest-->>Adapter: AudioSubEditorResponse / BottomPanelResponse
+  Adapter-->>Host: validated frame + CommandEffect
+```
+
 ## Runtime metadata
 
 Audio sub-editors require `manifest_version: 2` and the `audio_editor`

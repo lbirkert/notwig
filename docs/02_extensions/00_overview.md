@@ -18,10 +18,30 @@ API. An extension can provide:
   extension (typed commands, descriptors, and UI draws run through the host
   scheduler).
 
-All typed-interface methods are `async fn` and can await other extensions. Methods
-receive an owned `&Cx` for `get_extension` and `get_extensions`; the host owns
-the task stack and drives the call chain to completion. Real-time DSP is a
-separate synchronous `DeviceExtension` contract, not a typed interface.
+Typed interfaces receive an owned `&Cx` for `get_extension` and
+`get_extensions`; the host owns the task stack and drives the call chain to
+completion. Real-time DSP is a separate synchronous `DeviceExtension` contract,
+not a typed interface.
+
+### Two execution models
+
+```mermaid
+flowchart LR
+  Device["DeviceExtension<br/>sync Rust calls"] -->|audio/UI ABI| DSP["audio callback<br/>and device panel"]
+  Typed["Typed extension trait<br/>async methods"] -->|task ABI| Scheduler["host scheduler<br/>Frame stack"]
+  Scheduler --> Calls["host call table<br/>targets + replies"]
+  Calls --> Other["other extension"]
+```
+
+| Surface | Author style | Runtime |
+| --- | --- | --- |
+| `DeviceExtension` DSP and panel | synchronous | dedicated block/UI ABI; never enters the task scheduler |
+| `CommandExtension` and custom data traits | `async fn` | host task scheduler; may await another extension |
+| `AudioSubEditorExtension` and `BottomPanelExtension` | synchronous UI body | the macro runs the frame as a ready task each UI frame |
+
+Typed UI implementations are written like ordinary egui code. The generated
+adapter owns the guest egui context and completes the async trait method in the
+same frame. Data methods genuinely suspend across extension calls.
 
 Extensions never receive the host `egui::Context`, host pointers to application
 state, or the project document. The extension runs a private egui context and
@@ -90,7 +110,9 @@ flowchart LR
   descriptors, commands, and UI draws through the task scheduler; guest task
   exports and package-to-package scheduling are implemented. The legacy
   `notwig_ext_invoke` export remains for older packages. The development design
-  is in [`Extension System`](../03_development/19_extension_system.md).
+  is in [`Extension System`](../03_development/19_extension_system.md); the frame
+  stack and ABI are in
+  [`Task Runtime`](../03_development/30_task_runtime.md).
 - `cargo notwig-ext` scaffolds extensions and builds target-specific ZIPs. It
   reads a source `extension.json` without `entrypoints`, adds the selected
   entrypoint, filters `includes` by target, removes `includes`, and bundles the

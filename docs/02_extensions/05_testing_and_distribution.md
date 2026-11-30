@@ -82,6 +82,22 @@ corresponding binaries are present. Inline WAT modules in
 `crates/notwig-ext/notwig-ext/tests/abi.rs` cover the WASM ABI without a wasm toolchain. Use them
 as a model when testing error paths and ABI version mismatches.
 
+## Browser typed path
+
+The same WASM ZIP runs in the browser host. The browser queries typed
+descriptors after load and routes commands, audio sub-editors, and bottom panels
+through the same sequential scheduler used on native. Legacy command/panel
+exports are a fallback for older packages, not the primary path.
+
+The browser provides no fuel metering or configurable linear-memory cap. Test
+the browser build for behavior and frame limits, not for host-enforced resource
+limits. A WASM ABI compile check is:
+
+```sh
+cargo check -p notwig-ext --no-default-features --features web \
+  --target wasm32-unknown-unknown
+```
+
 ## Package the extension
 
 The CLI separates building one target binary from packaging the binaries

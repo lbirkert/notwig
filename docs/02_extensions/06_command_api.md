@@ -11,6 +11,23 @@ applies it through `notwig_core::apply`, and records one undo entry.
 
 ## Runtime metadata
 
+A command is one async method call through the host scheduler. The host queries
+the descriptor after load, then runs `execute` with a bounded context. The effect
+is applied once, as one undo group.
+
+```mermaid
+sequenceDiagram
+  participant UI as UI / command palette
+  participant Host as Host scheduler
+  participant Cmd as CommandExtension
+  participant Doc as DocumentEdit
+  UI->>Host: execute(command id, context)
+  Host->>Cmd: execute(context)
+  Cmd-->>Host: CommandEffect
+  Host->>Doc: validate + apply one undo batch
+  Doc-->>UI: refreshed state
+```
+
 Commands are declared by the guest at load time, not by the package manifest.
 The manifest only needs `manifest_version: 2` and the `command` capability:
 
@@ -28,7 +45,7 @@ The manifest only needs `manifest_version: 2` and the `command` capability:
 
 Commands are typed interfaces on `EP_COMMANDS`. The host reads the typed
 registrations from the runtime manifest and queries each implementation's
-`descriptor` method through the typed invoke path after load. The command ID
+`descriptor` method through the task scheduler after load. The command ID
 must be stable and namespaced by the extension. The host lists it in the command
 palette and shortcut editor. Default bindings are only suggestions; the host
 never lets an extension default steal a binding already used by a built-in
@@ -112,9 +129,7 @@ pub fn load(extension: &mut ExtensionBuilder) {
 }
 ```
 
-The handler runs on the UI/app thread. It may await other extensions, but it must
-return promptly and must not perform blocking I/O. Use a host job/analysis
-service later when a command needs long-running work.
+The handler runs on the UI/app thread. It may await other extensions with `cx.get_extension(...)`, but it must return promptly and must not perform blocking I/O. See [`Task Runtime`](../03_development/30_task_runtime.md) for the scheduler and inter-extension call model. Use a host job/analysis service later when a command needs long-running work.
 
 ## Context
 
@@ -175,7 +190,8 @@ persists bindings by string command ID, so bindings survive extension reloads.
   required.
 - Test the manifest separately with `ExtensionManifest::validate_source`.
 - Test the real host path with an inline WAT module or a built package; see
-  `crates/notwig-ext/notwig-ext/tests/commands.rs`.
+  `crates/notwig-ext/notwig-ext/src/host_runtime.rs` and
+  `crates/notwig-ext/notwig-ext/tests/registrations.rs`.
 - Add a headless UI test when a command changes palette or shortcut behavior.
 
 `notwig-ext-example` contains the humanize command and runs the same tests as a

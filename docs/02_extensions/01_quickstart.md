@@ -2,6 +2,15 @@
 
 This page builds a minimal gain extension, packages it, and loads it in Notwig.
 
+```mermaid
+flowchart LR
+  Source["my-gain/<br/>Cargo + extension.json"] --> Build["cargo notwig-ext build"]
+  Build --> Wasm["WASM or native artifact"]
+  Wasm --> Zip["target ZIP"]
+  Zip --> Host["Notwig extension host"]
+  Host --> Browser["native and browser"]
+```
+
 The quickest path is the CLI:
 
 ```sh
@@ -287,5 +296,9 @@ appears under **EXTENSIONS** in the Add Device browser.
 If the device does not appear, check the manifest `api_version`, the build
 target, the device `type_id`, and the extension error shown in
 **Settings > Extensions**.
+
+The device API is synchronous because it runs in the audio callback and panel
+frame. For a command or custom typed interface, use the async task format shown
+in [Command API](06_command_api.md).
 
 Next: [Package and Manifest](02_package_and_manifest.md).

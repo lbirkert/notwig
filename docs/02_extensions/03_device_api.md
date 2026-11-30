@@ -324,8 +324,6 @@ Persistent device state blobs are not forwarded to extension devices yet. Store
 user-facing state as declared parameters so the host can persist and restore it
 through the normal parameter path.
 
-Next: [Editor Surfaces](07_audio_sub_editor_api.md).
-
 ## Panels
 `DeviceExtension::draw` runs once per UI frame while the device panel is
 visible. The extension runs a private `egui::Context`; the host provides the
@@ -502,3 +500,4 @@ See [extension panels](../03_development/19_extension_system.md) for
 the protocol, limits, and current non-goals (floating windows, IME, and guest
 accessibility trees).
 
+Next: [Editor Surfaces](07_audio_sub_editor_api.md).
