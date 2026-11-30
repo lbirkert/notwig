@@ -13,8 +13,15 @@ API. An extension can provide:
 - commands with runtime metadata, a bounded `CommandContext`, validated edit
   families, command palette entries, and default keybindings;
 - bottom panels drawn with the guest egui API and opened by command;
-- typed interfaces and UI implementations registered on extension points
-  (package-to-package invocation is not wired yet).
+- typed interfaces and UI implementations registered on extension points;
+- asynchronous typed-interface methods that can suspend while calling another
+  extension (package task ABI wiring is still landing).
+
+All typed-interface methods are `async fn` and can await other extensions. Methods
+receive an owned `&Cx` for `handle_for`, `get_extension_handle`, `yield_now`,
+`spawn`, and `cancel`; the runtime drives them through
+`notwig_ext_api::TaskRuntime`. Real-time DSP is a separate synchronous
+`DeviceExtension` contract, not a typed interface.
 
 Extensions never receive the host `egui::Context`, host pointers to application
 state, or the project document. The extension runs a private egui context and
@@ -78,9 +85,10 @@ flowchart LR
   `EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR`, `EP_NOTWIG_BOTTOM_PANEL`, and
   `EP_NOTWIG_CLIPBOARD`. Extension traits are registered on points; interfaces
   add a generated `Handle`, `TRAIT_ID`, and typed request/response payloads.
-  The host uses the synchronous `notwig_ext_invoke` export for descriptors,
-  commands, and UI draws; package-to-package runtime scheduling is still being
-  wired. The development design is in
+  Extension-trait methods are async. The host still uses the synchronous
+  `notwig_ext_invoke` export as a compatibility bridge for descriptors, commands,
+  and UI draws; guest task exports and package-to-package scheduling are still
+  being wired. The development design is in
   [`Extension System`](../03_development/19_extension_system.md).
 - `cargo notwig-ext` scaffolds extensions and builds target-specific ZIPs. It
   reads a source `extension.json` without `entrypoints`, adds the selected

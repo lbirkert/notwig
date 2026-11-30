@@ -289,6 +289,19 @@ impl Extension {
             .collect()
     }
 
+    fn find_typed(
+        &self,
+        implementation_id: &str,
+        trait_id: &str,
+    ) -> Option<&dyn ErasedExtensionInstance> {
+        self.typed_extensions.values().find_map(|calls| {
+            calls
+                .get(implementation_id)
+                .filter(|call| call.trait_id() == trait_id)
+                .map(std::convert::AsRef::as_ref)
+        })
+    }
+
     /// Dispatches one queued runtime request to a local typed implementation.
     ///
     /// The runtime calls this reentrantly when pumping its queue, so the
@@ -296,11 +309,8 @@ impl Extension {
     /// waiting.
     #[must_use]
     pub fn invoke(&self, request: &RuntimeRequest) -> RuntimeResponse {
-        let Some(call) = self.typed_extensions.values().find_map(|calls| {
-            calls
-                .get(&request.target.implementation_id)
-                .filter(|call| call.trait_id() == request.trait_id)
-        }) else {
+        let Some(call) = self.find_typed(&request.target.implementation_id, &request.trait_id)
+        else {
             return RuntimeResponse::Err(ExtensionError::new(format!(
                 "no typed implementation `{}` for trait {}",
                 request.target.implementation_id, request.trait_id
@@ -313,6 +323,24 @@ impl Extension {
             None => ExtensionContext::empty(request.target.generation),
         };
         RuntimeResponse::from(call.process(&context, &request.method, &request.payload))
+    }
+
+    /// Builds the task for one request on a task runtime.
+    ///
+    /// Returns `None` when the implementation is missing or the runtime does not
+    /// support tasks.
+    #[must_use]
+    pub fn invoke_task(
+        &self,
+        request: &RuntimeRequest,
+        runtime: &crate::TaskRuntime,
+        task: crate::TaskId,
+    ) -> Option<crate::Task<crate::TaskReply>> {
+        let call = self.find_typed(&request.target.implementation_id, &request.trait_id)?;
+        let context =
+            ExtensionContext::with_transport(runtime.transport(), request.target.generation)
+                .with_task_runtime(runtime.clone(), task);
+        Some(call.process_task(&context, &request.method, &request.payload))
     }
 
     /// Declares one extension point.

@@ -336,13 +336,14 @@ impl CommandEffect {
 #[notwig_ext_api::notwig_ext_trait("notwig.commands@1")]
 pub trait CommandExtension {
     /// Returns the command metadata used in the palette and shortcut editor.
-    fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError>;
+    async fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError>;
 
     /// Executes the command against a bounded context.
     ///
     /// The handler must be deterministic for the supplied context unless it
-    /// explicitly carries a user seed. It must not perform I/O or block.
-    fn execute(&self, context: CommandContext) -> Result<CommandEffect, ExtensionError>;
+    /// explicitly carries a user seed. It may await other extensions, but must
+    /// not perform blocking I/O.
+    async fn execute(&self, context: CommandContext) -> Result<CommandEffect, ExtensionError>;
 }
 
 /// Validation failure for a declarative `when` expression.

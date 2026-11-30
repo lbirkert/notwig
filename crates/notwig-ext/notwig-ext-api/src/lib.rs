@@ -56,6 +56,7 @@ pub mod rpc;
 pub mod runtime;
 pub mod status;
 pub mod target;
+pub mod task;
 
 pub use abi::{ABI_VERSION, AbiStatus, MAX_OUTPUT_BYTES, pack_ptr_len, unpack_ptr_len};
 pub use audio_editor::{
@@ -116,3 +117,7 @@ pub use rpc::{
 pub use runtime::{RuntimeRequest, RuntimeResponse};
 pub use serde;
 pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};
+pub use task::{
+    Cx, RunOutcome, Task, TaskContext, TaskDispatch, TaskId, TaskReply, TaskRuntime, TaskStatus,
+    block_on,
+};

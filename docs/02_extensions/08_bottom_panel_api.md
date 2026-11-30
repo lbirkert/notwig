@@ -63,9 +63,8 @@ Commands can open a registered panel with
 `CommandUiRequest::OpenBottomPanel`:
 
 ```rust
-fn execute(
+async fn execute(
     &self,
-    _context: &ExtensionContext<'_>,
     _command: CommandContext,
 ) -> Result<CommandEffect, ExtensionError> {
     Ok(CommandEffect::Apply {

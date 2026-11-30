@@ -31,6 +31,8 @@ modules. The host uses the same wire types to validate and composite panels.
   delivering note events before each processed block;
 - `ExtensionTrait` handles, `ExtensionInstance<T>` implementation dispatch,
   `#[notwig_ext_trait]`/`#[notwig_ext_impl]` generation, and bitcode RPC;
+- the cooperative task runtime (`Task`, `Cx`, `TaskRuntime`, `TaskDispatch`),
+  ready-queue scheduling, wakers, cancellation, and `RpcTransport::invoke_task`.
 - `CoreExtensionRegistry` for host/core points;
 - `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`,
   `ClipboardProvider`, and their point contracts;
@@ -50,6 +52,27 @@ from `notwig-ui` for knobs, meters, labels, sections, toggles, and dropdowns.
 
 This crate has no `wasmtime` and no I/O. Keep wire-format changes versioned
 through `notwig_ext_api::ABI_VERSION` (currently `9`). Extensions register typed `AudioSubEditorExtension` and `BottomPanelExtension` interfaces for custom audio-editor sub-editors and editor bottom panels; implementations own their egui context and state.
+
+Every typed-interface method is async. The trait macro lowers methods to
+object-safe `Task`-returning methods and the impl macro wraps the author body in
+`Task::new`. Implementations can inject `&Cx` after `&self`:
+
+```rust
+#[notwig_ext_impl(MyExtension)]
+impl MyExtension {
+    async fn descriptor(&self) -> Result<MyDescriptor, ExtensionError> { /* ... */ }
+
+    async fn refresh(&self, cx: &Cx) -> Result<MyState, ExtensionError> {
+        cx.yield_now().await;
+        Ok(/* ... */)
+    }
+}
+```
+
+The task runtime keeps futures inside their owner and polls them from a ready
+queue; a call starts a child at the front and completion resumes the parent.
+Real-time DSP does not use a typed interface and stays synchronous on
+`DeviceExtension`.
 
 Device authors implement `DeviceExtension` for their device type and register it
 from the load phase:

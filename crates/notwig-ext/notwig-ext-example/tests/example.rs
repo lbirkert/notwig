@@ -4,10 +4,9 @@ use notwig_core::time::TimeMus;
 use notwig_ext_api::{
     AudioSubEditorContext, AudioSubEditorExtensionRequest, AudioSubEditorExtensionResponse,
     AudioSubEditorFrame, BottomPanelContext, BottomPanelExtensionRequest,
-    BottomPanelExtensionResponse, CommandContext, CommandEdit, CommandEffect,
-    CoreExtensionRegistry, EP_COMMANDS, EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, EP_NOTWIG_BOTTOM_PANEL,
-    Extension, ExtensionContext, ExtensionError, RemoteTarget, RpcTransport, RuntimeRequest,
-    SharedRpcTransport,
+    BottomPanelExtensionResponse, CommandContext, CommandEdit, CommandEffect, EP_COMMANDS,
+    EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, EP_NOTWIG_BOTTOM_PANEL, Extension, ExtensionError,
+    RemoteTarget, RpcTransport, RuntimeRequest, SharedRpcTransport,
 };
 use notwig_ext_example::{
     EXAMPLE_PANEL_ID, ExampleBottomPanel, HUMANIZE_COMMAND_ID, HumanizeCommandExtension,
@@ -220,11 +219,9 @@ fn example_bottom_panel_draws_a_frame() {
 
 #[test]
 fn opening_bottom_panel_command_returns_ui_request() {
-    let registry = CoreExtensionRegistry::new();
-    let context = ExtensionContext::new(&registry);
-    let effect = OpenExamplePanelCommandExtension
-        .execute(&context, command_context())
-        .unwrap();
+    let effect =
+        notwig_ext_api::block_on(OpenExamplePanelCommandExtension.execute(command_context()))
+            .unwrap();
     let CommandEffect::Apply { ui, .. } = effect else {
         panic!("expected an apply effect");
     };
@@ -325,11 +322,8 @@ fn command_context() -> CommandContext {
 
 #[test]
 fn humanize_returns_note_edits() {
-    let registry = CoreExtensionRegistry::new();
-    let context = ExtensionContext::new(&registry);
-    let effect = HumanizeCommandExtension
-        .execute(&context, command_context())
-        .unwrap();
+    let effect =
+        notwig_ext_api::block_on(HumanizeCommandExtension.execute(command_context())).unwrap();
     let CommandEffect::Apply { edits, .. } = effect else {
         panic!("expected an apply effect");
     };
@@ -344,10 +338,6 @@ fn humanize_returns_note_edits() {
 fn humanize_requires_midi_context() {
     let mut context = command_context();
     context.selection.notes.clear();
-    let registry = CoreExtensionRegistry::new();
-    let extension_context = ExtensionContext::new(&registry);
-    let effect = HumanizeCommandExtension
-        .execute(&extension_context, context)
-        .unwrap();
+    let effect = notwig_ext_api::block_on(HumanizeCommandExtension.execute(context)).unwrap();
     assert!(matches!(effect, CommandEffect::Error { .. }));
 }

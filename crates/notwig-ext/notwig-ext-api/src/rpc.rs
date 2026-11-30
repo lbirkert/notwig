@@ -64,6 +64,17 @@ pub trait RpcTransport: Send + Sync {
         method: &'static str,
         payload: &[u8],
     ) -> Result<Vec<u8>, ExtensionError>;
+
+    /// Invokes one method as a task. The default wraps the synchronous call.
+    fn invoke_task(
+        &self,
+        target: &RemoteTarget,
+        trait_id: &'static str,
+        method: &'static str,
+        payload: &[u8],
+    ) -> crate::Task<Result<Vec<u8>, ExtensionError>> {
+        crate::Task::ready(self.invoke(target, trait_id, method, payload))
+    }
 }
 
 /// Convenience alias used by generated handles.
@@ -99,7 +110,7 @@ pub trait ExtensionInstance<T: ExtensionTrait + ?Sized + 'static>: Send + Sync +
         Self: 'static,
     {
         Box::new(RegisteredInstance::<T, Self> {
-            instance: self,
+            instance: Arc::new(self),
             _marker: std::marker::PhantomData,
         })
     }
@@ -115,6 +126,19 @@ pub trait ExtensionInstance<T: ExtensionTrait + ?Sized + 'static>: Send + Sync +
             "extension instance does not implement process",
         ))
     }
+
+    /// Processes one request as a task.
+    ///
+    /// The default wraps the synchronous implementation. Async interfaces
+    /// override this through `#[notwig_ext_impl]`.
+    fn process_task(
+        self: Arc<Self>,
+        context: &crate::ExtensionContext<'_>,
+        method: &str,
+        payload: &[u8],
+    ) -> crate::Task<Result<Vec<u8>, ExtensionError>> {
+        crate::Task::ready(self.process(context, method, payload))
+    }
 }
 
 /// Type-erased registered typed instance used by the guest runtime.
@@ -129,10 +153,20 @@ pub trait ErasedExtensionInstance: Send + Sync {
         method: &str,
         payload: &[u8],
     ) -> Result<Vec<u8>, ExtensionError>;
+
+    /// Processes one request as a task.
+    fn process_task(
+        &self,
+        context: &crate::ExtensionContext<'_>,
+        method: &str,
+        payload: &[u8],
+    ) -> crate::Task<Result<Vec<u8>, ExtensionError>> {
+        crate::Task::ready(self.process(context, method, payload))
+    }
 }
 
 struct RegisteredInstance<T: ExtensionTrait + ?Sized + 'static, I: ExtensionInstance<T>> {
-    instance: I,
+    instance: Arc<I>,
     _marker: std::marker::PhantomData<fn() -> T>,
 }
 
@@ -150,6 +184,15 @@ impl<T: ExtensionTrait + ?Sized + 'static, I: ExtensionInstance<T>> ErasedExtens
         payload: &[u8],
     ) -> Result<Vec<u8>, ExtensionError> {
         self.instance.process(context, method, payload)
+    }
+
+    fn process_task(
+        &self,
+        context: &crate::ExtensionContext<'_>,
+        method: &str,
+        payload: &[u8],
+    ) -> crate::Task<Result<Vec<u8>, ExtensionError>> {
+        Arc::clone(&self.instance).process_task(context, method, payload)
     }
 }
 

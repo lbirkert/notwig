@@ -2,7 +2,13 @@ use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{FnArg, ImplItem, ItemImpl, Pat, PatType, parse_macro_input};
 
-use crate::trait_macro::{is_extension_context, result_type};
+use crate::trait_macro::{is_extension_context, is_task_context, result_type};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Injected {
+    Context,
+    Task,
+}
 
 pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     let trait_path: syn::Path = match syn::parse(attr) {
@@ -41,16 +47,21 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     let response_ident = sibling_path(&trait_path, "Response");
     let dispatcher_ident = sibling_path(&trait_path, "Dispatcher");
     let context_ident = format_ident!("__notwig_context");
-    let mut arms = Vec::new();
+    let mut process_arms = Vec::new();
+    let mut task_arms = Vec::new();
     for impl_item in &item_impl.items {
         let ImplItem::Fn(method) = impl_item else {
             continue;
         };
         let sig = &method.sig;
-        if sig.asyncness.is_some() {
-            return syn::Error::new_spanned(sig.fn_token, "async methods are not supported")
-                .to_compile_error()
-                .into();
+        let is_async = sig.asyncness.is_some();
+        if !is_async {
+            return syn::Error::new_spanned(
+                sig.fn_token,
+                "extension trait implementation methods must be async",
+            )
+            .to_compile_error()
+            .into();
         }
         if sig.unsafety.is_some() || sig.abi.is_some() {
             return syn::Error::new_spanned(sig, "unsafe and extern methods are not supported")
@@ -74,12 +85,31 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
                 .into();
         }
         let rest = &inputs[1..];
-        let (uses_context, wire_inputs) = match rest.split_first() {
+        let (injected, wire_inputs) = match rest.split_first() {
             Some((FnArg::Typed(context), tail)) if is_extension_context(context.ty.as_ref()) => {
-                (true, tail)
+                (Some(Injected::Context), tail)
             }
-            _ => (false, rest),
+            Some((FnArg::Typed(context), tail)) if is_task_context(context.ty.as_ref()) => {
+                (Some(Injected::Task), tail)
+            }
+            _ => (None, rest),
         };
+        match injected {
+            Some(Injected::Context) if is_async => {
+                return syn::Error::new_spanned(
+                    sig,
+                    "async methods must inject &Cx, not &ExtensionContext",
+                )
+                .to_compile_error()
+                .into();
+            }
+            Some(Injected::Task) if !is_async => {
+                return syn::Error::new_spanned(sig, "only async methods may inject &Cx")
+                    .to_compile_error()
+                    .into();
+            }
+            _ => {}
+        }
         let mut wire = Vec::new();
         for input in wire_inputs {
             let FnArg::Typed(PatType { pat, ty, .. }) = input else {
@@ -105,29 +135,138 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
         } else {
             quote!(#request_ident::#ident { #(#names),* })
         };
-        let call = if uses_context {
+        let sync_call = if injected == Some(Injected::Context) {
             quote!(Self::#ident(self, #context_ident #(, #names)*))
         } else {
             quote!(Self::#ident(self #(, #names)*))
         };
-        arms.push(quote! {
-            #method_name => {
-                let request: #request_ident = ::notwig_ext_api::bitcode::deserialize::<#request_ident>(payload)
-                    .map_err(|error| ::notwig_ext_api::ExtensionError::new(
-                        format!("decode {} request: {error}", #method_name)
-                    ))?;
-                match request {
-                    #pattern => {
-                        let result = #call;
-                        ::notwig_ext_api::bitcode::serialize(&#response_ident::#ident(result))
-                            .map_err(|error| ::notwig_ext_api::ExtensionError::new(
-                                format!("encode {} response: {error}", #method_name)
-                            ))
-                    }
-                    _ => Err(::notwig_ext_api::ExtensionError::new("method payload mismatch")),
+        let sync_body = quote! {
+            let request: #request_ident = ::notwig_ext_api::bitcode::deserialize::<#request_ident>(payload)
+                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                    format!("decode {} request: {error}", #method_name)
+                ))?;
+            match request {
+                #pattern => {
+                    let result = #sync_call;
+                    ::notwig_ext_api::bitcode::serialize(&#response_ident::#ident(result))
+                        .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                            format!("encode {} response: {error}", #method_name)
+                        ))
                 }
+                _ => Err(::notwig_ext_api::ExtensionError::new("method payload mismatch")),
             }
-        });
+        };
+        let dispatcher_sync_call = if injected == Some(Injected::Context) {
+            quote!(Self::#ident(&*self, #context_ident #(, #names)*))
+        } else {
+            quote!(Self::#ident(&*self #(, #names)*))
+        };
+        let dispatcher_sync_body = quote! {
+            let request: #request_ident = ::notwig_ext_api::bitcode::deserialize::<#request_ident>(payload)
+                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                    format!("decode {} request: {error}", #method_name)
+                ))?;
+            match request {
+                #pattern => {
+                    let result = #dispatcher_sync_call;
+                    ::notwig_ext_api::bitcode::serialize(&#response_ident::#ident(result))
+                        .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                            format!("encode {} response: {error}", #method_name)
+                        ))
+                }
+                _ => Err(::notwig_ext_api::ExtensionError::new("method payload mismatch")),
+            }
+        };
+        if is_async {
+            let async_call = if injected == Some(Injected::Task) {
+                quote! {
+                    let task_context = task_context.ok_or_else(|| {
+                        ::notwig_ext_api::ExtensionError::new(
+                            "async method requires a task runtime"
+                        )
+                    })?;
+                    Self::#ident(&*self, &task_context #(, #names)*).await
+                }
+            } else {
+                quote!(Self::#ident(&*self #(, #names)*).await)
+            };
+            let task_context_binding = if injected == Some(Injected::Task) {
+                quote!(let task_context = __notwig_context.task_cx();)
+            } else {
+                quote!()
+            };
+            if injected == Some(Injected::Task) {
+                process_arms.push(quote! {
+                    #method_name => Err(::notwig_ext_api::ExtensionError::new(format!(
+                        "async method {} requires task dispatch",
+                        #method_name
+                    )))
+                });
+            } else {
+                process_arms.push(quote! {
+                    #method_name => ::notwig_ext_api::block_on(async {
+                        let request: #request_ident =
+                            ::notwig_ext_api::bitcode::deserialize::<#request_ident>(payload)
+                                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                                    format!("decode {} request: {error}", #method_name)
+                                ))?;
+                        match request {
+                            #pattern => {
+                                let result = Self::#ident(&*self #(, #names)*).await;
+                                ::notwig_ext_api::bitcode::serialize(
+                                    &#response_ident::#ident(result)
+                                )
+                                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                                    format!("encode {} response: {error}", #method_name)
+                                ))
+                            }
+                            _ => Err(::notwig_ext_api::ExtensionError::new(
+                                "method payload mismatch"
+                            )),
+                        }
+                    })
+                });
+            }
+            task_arms.push(quote! {
+                #method_name => {
+                    let payload = payload.to_vec();
+                    #task_context_binding
+                    ::notwig_ext_api::Task::new(async move {
+                        let request: #request_ident =
+                            ::notwig_ext_api::bitcode::deserialize::<#request_ident>(&payload)
+                                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                                    format!("decode {} request: {error}", #method_name)
+                                ))?;
+                        match request {
+                            #pattern => {
+                                let result = { #async_call };
+                                ::notwig_ext_api::bitcode::serialize(
+                                    &#response_ident::#ident(result)
+                                )
+                                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                                    format!("encode {} response: {error}", #method_name)
+                                ))
+                            }
+                            _ => Err(::notwig_ext_api::ExtensionError::new(
+                                "method payload mismatch"
+                            )),
+                        }
+                    })
+                }
+            });
+        } else {
+            process_arms.push(quote! {
+                #method_name => { #sync_body }
+            });
+            task_arms.push(quote! {
+                #method_name => ::notwig_ext_api::Task::ready(
+                    (|| -> ::core::result::Result<
+                        Vec<u8>,
+                        ::notwig_ext_api::ExtensionError,
+                    > { #dispatcher_sync_body })()
+                )
+            });
+        }
     }
 
     let expanded = quote! {
@@ -141,11 +280,30 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
                 payload: &[u8],
             ) -> ::core::result::Result<Vec<u8>, ::notwig_ext_api::ExtensionError> {
                 match method {
-                    #(#arms),*,
+                    #(#process_arms),*,
                     _ => Err(::notwig_ext_api::ExtensionError::new(format!(
                         "unknown {} method: {method}",
                         <dyn #trait_path as ::notwig_ext_api::ExtensionTrait>::TRAIT_ID
                     ))),
+                }
+            }
+
+            fn dispatch_task(
+                self: ::std::sync::Arc<Self>,
+                #context_ident: &::notwig_ext_api::ExtensionContext<'_>,
+                method: &str,
+                payload: &[u8],
+            ) -> ::notwig_ext_api::Task<
+                ::core::result::Result<Vec<u8>, ::notwig_ext_api::ExtensionError>,
+            > {
+                match method {
+                    #(#task_arms),*,
+                    _ => ::notwig_ext_api::Task::ready(Err(
+                        ::notwig_ext_api::ExtensionError::new(format!(
+                            "unknown {} method: {method}",
+                            <dyn #trait_path as ::notwig_ext_api::ExtensionTrait>::TRAIT_ID
+                        ))
+                    )),
                 }
             }
         }
@@ -153,11 +311,32 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
         impl ::notwig_ext_api::ExtensionInstance<dyn #trait_path> for #self_ty {
             fn process(
                 &self,
-                context: &::notwig_ext_api::ExtensionContext<'_>,
+                #context_ident: &::notwig_ext_api::ExtensionContext<'_>,
                 method: &str,
                 payload: &[u8],
             ) -> ::core::result::Result<Vec<u8>, ::notwig_ext_api::ExtensionError> {
-                <Self as #dispatcher_ident>::dispatch_extension(self, context, method, payload)
+                <Self as #dispatcher_ident>::dispatch_extension(
+                    self,
+                    #context_ident,
+                    method,
+                    payload,
+                )
+            }
+
+            fn process_task(
+                self: ::std::sync::Arc<Self>,
+                #context_ident: &::notwig_ext_api::ExtensionContext<'_>,
+                method: &str,
+                payload: &[u8],
+            ) -> ::notwig_ext_api::Task<
+                ::core::result::Result<Vec<u8>, ::notwig_ext_api::ExtensionError>,
+            > {
+                <Self as #dispatcher_ident>::dispatch_task(
+                    self,
+                    #context_ident,
+                    method,
+                    payload,
+                )
             }
         }
     };

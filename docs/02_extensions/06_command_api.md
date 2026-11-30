@@ -52,7 +52,7 @@ Register a command from the same macro entrypoint used by devices:
 ```rust
 use notwig_ext_api::{
     CommandContext, CommandDescriptor, CommandEdit, CommandEffect, EP_COMMANDS, ExtensionBuilder,
-    ExtensionContext, ExtensionError, notwig_ext, notwig_ext_impl,
+    ExtensionError, notwig_ext, notwig_ext_impl,
 };
 
 pub const HUMANIZE_COMMAND_ID: &str = "com.example.midi-tools.humanize";
@@ -62,7 +62,7 @@ pub struct HumanizeCommandExtension;
 
 #[notwig_ext_impl(notwig_ext_api::CommandExtension)]
 impl HumanizeCommandExtension {
-    pub fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> {
+    pub async fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> {
         Ok(CommandDescriptor {
             id: HUMANIZE_COMMAND_ID.into(),
             title: "Humanize Notes".into(),
@@ -74,9 +74,8 @@ impl HumanizeCommandExtension {
         })
     }
 
-    pub fn execute(
+    pub async fn execute(
         &self,
-        _context: &ExtensionContext<'_>,
         context: CommandContext,
     ) -> Result<CommandEffect, ExtensionError> {
         let Some(clip_id) = context.active_clip else {
@@ -113,9 +112,9 @@ pub fn load(extension: &mut ExtensionBuilder) {
 }
 ```
 
-The handler runs on the UI/app thread. It must return promptly, must not perform
-I/O, and must not block. Use a host job/analysis service later when a command
-needs long-running work.
+The handler runs on the UI/app thread. It may await other extensions, but it must
+return promptly and must not perform blocking I/O. Use a host job/analysis
+service later when a command needs long-running work.
 
 ## Context
 

@@ -358,11 +358,14 @@ impl AudioSubEditorFrame {
 #[notwig_ext_api::notwig_ext_trait("notwig.audio_editor.sub_editor@1")]
 pub trait AudioSubEditorExtension {
     /// Returns the sub-editor metadata used by the editor selector.
-    fn descriptor(&self) -> Result<AudioSubEditorDescriptor, ExtensionError>;
+    async fn descriptor(&self) -> Result<AudioSubEditorDescriptor, ExtensionError>;
 
     /// Draws the sub-editor panel and returns requested host edits and
     /// clipboard updates.
-    fn draw(&self, context: AudioSubEditorContext) -> Result<AudioSubEditorFrame, ExtensionError>;
+    async fn draw(
+        &self,
+        context: AudioSubEditorContext,
+    ) -> Result<AudioSubEditorFrame, ExtensionError>;
 }
 
 /// Host-side sink for extension-drawn audio sub-editors.

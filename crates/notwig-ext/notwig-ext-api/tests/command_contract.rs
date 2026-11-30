@@ -1,3 +1,4 @@
+#![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 use notwig_ext_api::command::{CommandExtensionRequest, CommandExtensionResponse};
 use notwig_ext_api::{
     AUDIO_SUB_EDITOR_CONTRACT, AUDIO_SUB_EDITOR_POINT, COMMAND_CONTRACT, COMMAND_POINT,
@@ -10,10 +11,15 @@ use notwig_ext_api::{
 #[derive(Default)]
 struct EchoCommand;
 
-#[allow(clippy::unnecessary_wraps, clippy::unused_self)]
+#[allow(
+    clippy::unnecessary_wraps,
+    clippy::unused_self,
+    clippy::unused_async,
+    clippy::unused_async_trait_impl
+)]
 #[notwig_ext_impl(CommandExtension)]
 impl EchoCommand {
-    fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> {
+    async fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> {
         Ok(CommandDescriptor {
             id: "com.example.humanize".into(),
             title: "Echo".into(),
@@ -25,11 +31,7 @@ impl EchoCommand {
         })
     }
 
-    fn execute(
-        &self,
-        _context: &ExtensionContext<'_>,
-        context: CommandContext,
-    ) -> Result<CommandEffect, ExtensionError> {
+    async fn execute(&self, context: CommandContext) -> Result<CommandEffect, ExtensionError> {
         Ok(CommandEffect::Apply {
             edits: vec![CommandEdit::MidiNotes {
                 clip_id: context.active_clip.expect("clip"),

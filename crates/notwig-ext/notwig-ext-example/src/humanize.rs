@@ -3,8 +3,7 @@
 use notwig_core::Norm01;
 use notwig_core::time::TimeMus;
 use notwig_ext_api::{
-    CommandContext, CommandDescriptor, CommandEdit, CommandEffect, ExtensionContext,
-    ExtensionError, notwig_ext_impl,
+    CommandContext, CommandDescriptor, CommandEdit, CommandEffect, ExtensionError, notwig_ext_impl,
 };
 
 /// Humanize command id.
@@ -28,18 +27,21 @@ pub fn descriptor() -> CommandDescriptor {
 #[derive(Default)]
 pub struct HumanizeCommandExtension;
 
-#[allow(clippy::unnecessary_wraps, clippy::unused_self)]
+#[allow(
+    clippy::unnecessary_wraps,
+    clippy::unused_self,
+    clippy::unused_async,
+    clippy::unused_async_trait_impl
+)]
 #[notwig_ext_impl(notwig_ext_api::CommandExtension)]
 impl HumanizeCommandExtension {
-    pub fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> {
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+    pub async fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> {
         Ok(descriptor())
     }
 
-    pub fn execute(
-        &self,
-        _context: &ExtensionContext<'_>,
-        context: CommandContext,
-    ) -> Result<CommandEffect, ExtensionError> {
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+    pub async fn execute(&self, context: CommandContext) -> Result<CommandEffect, ExtensionError> {
         let Some(clip_id) = context.active_clip else {
             return Ok(CommandEffect::Error {
                 message: "Open a MIDI clip before running Humanize Notes.".into(),

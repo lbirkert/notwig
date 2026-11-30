@@ -2,10 +2,10 @@
 
 Status: package loading, lifecycle phases, extension points, typed interfaces,
 device DSP, commands, audio sub-editors, bottom panels, the clipboard provider,
-and the in-process runtime/transport core are implemented. The package host uses
-synchronous `notwig_ext_invoke` calls for typed descriptors and UI draws; the
-full per-extension runtime scheduling and package-to-package typed calls remain
-open.
+the cooperative task runtime for async extension traits, and the in-process
+runtime/transport core are implemented. The package host uses synchronous
+`notwig_ext_invoke` calls for typed descriptors and UI draws; guest `notwig_task_*`
+exports and package-to-package task calls remain open.
 
 This is the development reference for the extension system. Author-facing
 recipes live in [`02_extensions`](../02_extensions/00_overview.md).
@@ -195,24 +195,25 @@ point metadata is queried with the typed `descriptor` method. Devices appear in
 
 `#[notwig_ext_impl(Trait)]` has two forms.
 
-**Data interface.** Methods are context-free on the wire; the implementation may
-inject `&ExtensionContext<'_>` after `&self`:
+**Data interface.** Methods are async and context-free on the wire; the
+implementation may inject `&Cx` after `&self`:
 
 ```rust
 #[notwig_ext_impl(CommandExtension)]
 impl MyCommand {
-    fn descriptor(&self) -> CommandDescriptor { ... }
+    async fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> { ... }
 
-    fn execute(
+    async fn execute(
         &self,
-        _context: &ExtensionContext<'_>,
         context: CommandContext,
     ) -> Result<CommandEffect, ExtensionError> { ... }
 }
 ```
 
 **UI interface.** `BottomPanelExtension` and `AudioSubEditorExtension` accept a
-UI-style draw. The macro owns the guest egui context and instance mutex:
+UI-style draw. The trait method is async; the generated adapter runs the egui
+frame synchronously and returns a ready task. The macro owns the guest egui
+context and instance mutex:
 
 ```rust
 #[notwig_ext_impl(BottomPanelExtension)]
@@ -280,6 +281,97 @@ Rust dispatcher is not enough because the `Store` is borrowed during the wait.
 | Host `notwig_ext_invoke` for typed descriptors/draw/execute (native/WASM) | Implemented synchronously |
 | Package-to-package typed calls on runtime threads | Pending |
 | Browser typed invoke | Pending; browser keeps the legacy path |
+
+### 5.4 Tasks and async-only methods
+
+Every `#[notwig_ext_trait]` method is asynchronous. Both macros reject
+synchronous methods. `#[notwig_ext_trait]` lowers each `async fn` to an
+object-safe `fn -> Task<Result<T, ExtensionError>>`, and `#[notwig_ext_impl]`
+wraps the author body in a task. Real-time DSP does not use an extension trait;
+it stays on the synchronous `DeviceExtension` block ABI.
+
+```rust
+#[notwig_ext_trait(id = "com.example.editor@2", version = 2)]
+pub trait EditorActions {
+    async fn descriptor(&self) -> Result<Descriptor, ExtensionError>;
+
+    async fn duplicate_selection(
+        &self,
+        request: Duplicate,
+    ) -> Result<EditBatch, ExtensionError>;
+}
+```
+
+An implementation may inject `&Cx` after `&self`. `Cx` is an owned, cloneable
+handle to the current task:
+
+```rust
+#[notwig_ext_impl(EditorActions)]
+impl MyEditor {
+    async fn duplicate_selection(
+        &self,
+        cx: &Cx,
+        request: Duplicate,
+    ) -> Result<EditBatch, ExtensionError> {
+        let snapshot = cx
+            .handle_for::<dyn SelectionExtension>("notwig.core.selection")
+            .snapshot()
+            .await?;
+        cx.yield_now().await;
+        Ok(snapshot.duplicate(&request))
+    }
+}
+```
+
+UI extension traits also declare async `descriptor` and `draw` methods. The
+current UI adapter still runs the egui frame synchronously and returns an
+already-ready task, because immediate-mode drawing cannot suspend mid-frame;
+authors keep writing the egui draw body on the inherent impl. Making the frame
+itself await (with a last-frame fallback) is a later host/UI change.
+
+`Task` never crosses an ABI. The future lives in its runtime table and only
+handles and encoded payloads cross boundaries. The core is
+`notwig-ext-api::task`:
+
+```mermaid
+flowchart TD
+  Call["cx.call / handle method"] -->|start at front| Ready["ready queue"]
+  Ready -->|pop front| Poll["poll task"]
+  Poll -->|Pending| Park["park until woken"]
+  Poll -->|Ready| Complete["store reply + wake parent at front"]
+  External["external wake / spawn"] -->|push back| Ready
+  Park -->|waker| External
+```
+
+Queue discipline:
+
+- a new call starts a child at the front, so nested calls are depth-first;
+- a completed child resumes its parent at the front;
+- external wakeups and `cx.spawn` go to the back so they cannot starve;
+- `cx.yield_now` re-queues the current task at the back;
+- `TaskRuntime::run(budget)` stops after `budget` polls and returns
+  `RunOutcome::BudgetExhausted`, so the UI can finish the frame.
+
+Ownership and safety rules:
+
+- async methods take `&self`; do not hold a `MutexGuard`, `RefMut`, or other
+  borrow across `.await`;
+- request and response payloads are owned bytes (bitcode), never borrowed across
+  `Pending`;
+- a dropped task cancels its outstanding calls; unload cancels the runtime
+  before instances are dropped;
+- task ids are runtime-local and monotonically increasing; a wake for a
+  finished or cancelled task is ignored;
+- `RpcTransport::invoke_task` defaults to the synchronous `invoke` for legacy
+  transports; `TaskTransport` turns a call into a child task;
+- async methods are not allowed on the audio callback. Device DSP stays on the
+  dedicated synchronous block ABI.
+
+The legacy package host still calls `notwig_ext_invoke` synchronously. The guest
+drives async interfaces with `notwig_ext_api::block_on`, which is a compatibility
+bridge, not an author API. Methods that inject `&Cx` require the task ABI rather
+than that bridge. Guest `notwig_task_*` exports and host-side polling are the
+next step.
 
 ## 6. UI embedding model
 
@@ -411,8 +503,8 @@ WASM uses a fixed 1 MiB bump heap; JSON results use packed `(ptr, len)` in a
   serialize; different handles do not share a lock.
 - Audio and panel instances are separate; a panel never shares mutable guest
   state with its processor.
-- Typed handles are synchronous. A future package scheduler must not hold a
-  registry lock while invoking guest code.
+- Typed handles return tasks. The synchronous bridge must not drive a future
+  that awaits a shared task runtime; that path needs the task ABI.
 - The engine never calls generic interface RPC. Only compiled device processors
   enter the callback.
 
@@ -438,7 +530,9 @@ panics.
 
 - Package typed RPC is not routed through per-extension runtime threads yet.
   Host calls to typed descriptors/draw/execute use the synchronous
-  `notwig_ext_invoke` export. There is no cross-package WASM/native call test.
+  `notwig_ext_invoke` export. The in-process task runtime and async-only trait lowering are implemented,
+  but the guest `notwig_task_*` exports and host polling of them are not wired. There is no cross-package WASM/native call
+  test.
 - `BottomPanelHost`/`AudioSubEditorHost` are still the UI-thread adapters; they
   can be replaced by generated handles once the runtime transport is wired.
 - `get_extensions(EP)`/`get_extension(EP)` and `CoreExtensionRegistry` still use
@@ -463,8 +557,10 @@ panics.
 - `extension_point.rs`: point keys and cardinality.
 - `extension.rs`: guest runtime, registration, erased instances, invoke dispatch.
 - `registry.rs`: `CoreExtensionRegistry` and `ExtensionContext`.
+- `task.rs`: `Task`, `Cx`, `TaskRuntime`, `TaskDispatch`, task ids, ready-queue
+  scheduling, wakers, cancellation, and `TaskTransport`.
 - `rpc.rs`: `ExtensionTrait`, `ExtensionInstance<T>`, `ErasedExtensionInstance`,
-  `RpcTransport`, `RemoteTarget`.
+  `RpcTransport`, `RemoteTarget`, and `invoke_task`.
 - `runtime.rs`: `RuntimeRequest`/`RuntimeResponse` wire types.
 - `lifecycle.rs`: phase builders and registration adapters.
 - `registration.rs`: runtime manifest descriptors.
@@ -475,8 +571,10 @@ panics.
 `notwig-ext-macros`:
 
 - `expand/load.rs`: lifecycle and ABI generation.
-- `trait_macro.rs`: interface handle/request/response/dispatcher generation.
-- `impl_macro.rs`: data and UI implementation dispatch generation.
+- `trait_macro.rs`: interface handle/request/response/dispatcher generation,
+  including lowering `async fn` to `Task`-returning object-safe methods.
+- `impl_macro.rs`: data and UI implementation dispatch generation, including
+  task dispatch and `&Cx` injection.
 
 `notwig-ext`:
 

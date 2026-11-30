@@ -18,6 +18,27 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     let dispatcher_ident = format_ident!("{}Dispatcher", trait_ident);
     let trait_id_lit = &trait_id_lit;
 
+    let mut emitted = item.clone();
+    for trait_item in &mut emitted.items {
+        let TraitItem::Fn(method) = trait_item else {
+            continue;
+        };
+        if method.sig.asyncness.is_none() {
+            continue;
+        }
+        let ReturnType::Type(_, ty) = &method.sig.output else {
+            return syn::Error::new_spanned(
+                &method.sig.output,
+                "async trait methods must return Result<T, ExtensionError>",
+            )
+            .to_compile_error()
+            .into();
+        };
+        let ty = ty.clone();
+        method.sig.asyncness = None;
+        method.sig.output = syn::parse_quote!(-> ::notwig_ext_api::Task<#ty>);
+    }
+
     let mut request_variants = Vec::new();
     let mut response_variants = Vec::new();
     let mut handle_methods = Vec::new();
@@ -39,6 +60,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
                     receiver,
                     args,
                     ret,
+                    is_async,
                 } = parsed;
                 let method_name = ident.to_string();
                 let request_fields = args.iter().map(|(name, ty)| quote!(#name: #ty));
@@ -59,29 +81,73 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
                     let fields = args.iter().map(|(name, _)| quote!(#name));
                     quote!(#request_ident::#ident { #(#fields),* })
                 };
-                handle_methods.push(quote! {
-                    fn #ident(#receiver #(, #arg_decls)*) -> ::core::result::Result<#ret, ::notwig_ext_api::ExtensionError> {
-                        let request = #request_init;
-                        let payload = ::notwig_ext_api::bitcode::serialize(&request)
-                            .map_err(|error| ::notwig_ext_api::ExtensionError::new(
-                                format!("encode {} request: {error}", #method_name)
-                            ))?;
-                        let response = self.transport.invoke(
-                            &self.target,
-                            #trait_id_lit,
-                            #method_name,
-                            &payload,
-                        )?;
-                        let response: #response_ident = ::notwig_ext_api::bitcode::deserialize::<#response_ident>(&response)
-                            .map_err(|error| ::notwig_ext_api::ExtensionError::new(
-                                format!("decode {} response: {error}", #method_name)
-                            ))?;
-                        match response {
-                            #response_ident::#ident(result) => result,
-                            _ => Err(::notwig_ext_api::ExtensionError::new("response method mismatch")),
+                if is_async {
+                    handle_methods.push(quote! {
+                        fn #ident(#receiver #(, #arg_decls)*) -> ::notwig_ext_api::Task<
+                            ::core::result::Result<#ret, ::notwig_ext_api::ExtensionError>
+                        > {
+                            let request = #request_init;
+                            let payload = match ::notwig_ext_api::bitcode::serialize(&request) {
+                                Ok(payload) => payload,
+                                Err(error) => return ::notwig_ext_api::Task::ready(Err(
+                                    ::notwig_ext_api::ExtensionError::new(
+                                        format!("encode {} request: {error}", #method_name)
+                                    )
+                                )),
+                            };
+                            let response = self.transport.invoke_task(
+                                &self.target,
+                                #trait_id_lit,
+                                #method_name,
+                                &payload,
+                            );
+                            ::notwig_ext_api::Task::new(async move {
+                                let response = response.await?;
+                                let response: #response_ident =
+                                    ::notwig_ext_api::bitcode::deserialize::<#response_ident>(&response)
+                                        .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                                            format!("decode {} response: {error}", #method_name)
+                                        ))?;
+                                match response {
+                                    #response_ident::#ident(result) => result,
+                                    _ => Err(::notwig_ext_api::ExtensionError::new(
+                                        "response method mismatch"
+                                    )),
+                                }
+                            })
                         }
-                    }
-                });
+                    });
+                } else {
+                    handle_methods.push(quote! {
+                        fn #ident(#receiver #(, #arg_decls)*) -> ::core::result::Result<
+                            #ret,
+                            ::notwig_ext_api::ExtensionError
+                        > {
+                            let request = #request_init;
+                            let payload = ::notwig_ext_api::bitcode::serialize(&request)
+                                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                                    format!("encode {} request: {error}", #method_name)
+                                ))?;
+                            let response = self.transport.invoke(
+                                &self.target,
+                                #trait_id_lit,
+                                #method_name,
+                                &payload,
+                            )?;
+                            let response: #response_ident =
+                                ::notwig_ext_api::bitcode::deserialize::<#response_ident>(&response)
+                                    .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                                        format!("decode {} response: {error}", #method_name)
+                                    ))?;
+                            match response {
+                                #response_ident::#ident(result) => result,
+                                _ => Err(::notwig_ext_api::ExtensionError::new(
+                                    "response method mismatch"
+                                )),
+                            }
+                        }
+                    });
+                }
                 method_names.push(method_name);
             }
             Err(error) => return error.to_compile_error().into(),
@@ -89,7 +155,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     }
 
     let expanded = quote! {
-        #item
+        #emitted
 
         /// Wire request for a generated extension interface.
         #[derive(::notwig_ext_api::serde::Serialize, ::notwig_ext_api::serde::Deserialize)]
@@ -143,13 +209,23 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
 
         /// Server-side dispatcher for a generated extension interface.
         pub trait #dispatcher_ident: Send + Sync {
-            /// Dispatches one bitcode-encoded method call.
+            /// Dispatches one synchronous method call.
             fn dispatch_extension(
                 &self,
                 context: &::notwig_ext_api::ExtensionContext<'_>,
                 method: &str,
                 payload: &[u8],
             ) -> ::core::result::Result<Vec<u8>, ::notwig_ext_api::ExtensionError>;
+
+            /// Dispatches one method call as a task.
+            fn dispatch_task(
+                self: ::std::sync::Arc<Self>,
+                context: &::notwig_ext_api::ExtensionContext<'_>,
+                method: &str,
+                payload: &[u8],
+            ) -> ::notwig_ext_api::Task<
+                ::core::result::Result<Vec<u8>, ::notwig_ext_api::ExtensionError>,
+            >;
         }
 
         impl ::notwig_ext_api::ExtensionTrait for dyn #trait_ident {
@@ -174,14 +250,15 @@ struct Method {
     receiver: syn::Receiver,
     args: Vec<(syn::Ident, Type)>,
     ret: Type,
+    is_async: bool,
 }
 
 fn parse_method(method: &TraitItemFn) -> syn::Result<Method> {
     let sig = &method.sig;
-    if sig.asyncness.is_some() {
+    if sig.asyncness.is_none() {
         return Err(syn::Error::new_spanned(
             sig.fn_token,
-            "async trait methods are not supported",
+            "extension trait methods must be async",
         ));
     }
     if sig.unsafety.is_some() || sig.abi.is_some() {
@@ -228,10 +305,19 @@ fn parse_method(method: &TraitItemFn) -> syn::Result<Method> {
         receiver: receiver.clone(),
         args,
         ret,
+        is_async: sig.asyncness.is_some(),
     })
 }
 
 pub(crate) fn is_extension_context(ty: &Type) -> bool {
+    is_named_reference(ty, "ExtensionContext")
+}
+
+pub(crate) fn is_task_context(ty: &Type) -> bool {
+    is_named_reference(ty, "Cx")
+}
+
+fn is_named_reference(ty: &Type, name: &str) -> bool {
     let Type::Reference(reference) = ty else {
         return false;
     };
@@ -241,7 +327,7 @@ pub(crate) fn is_extension_context(ty: &Type) -> bool {
     path.path
         .segments
         .last()
-        .is_some_and(|segment| segment.ident == "ExtensionContext")
+        .is_some_and(|segment| segment.ident == name)
 }
 
 pub(crate) fn result_type(output: &ReturnType) -> syn::Result<Type> {

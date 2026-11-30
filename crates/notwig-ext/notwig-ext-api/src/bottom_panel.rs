@@ -98,10 +98,10 @@ impl BottomPanelFrame {
 #[notwig_ext_api::notwig_ext_trait("notwig.bottom_panel@1")]
 pub trait BottomPanelExtension {
     /// Returns the panel metadata used by the host shell.
-    fn descriptor(&self) -> Result<BottomPanelDescriptor, ExtensionError>;
+    async fn descriptor(&self) -> Result<BottomPanelDescriptor, ExtensionError>;
 
     /// Draws the panel and returns requested host edits.
-    fn draw(&self, context: BottomPanelContext) -> Result<BottomPanelFrame, ExtensionError>;
+    async fn draw(&self, context: BottomPanelContext) -> Result<BottomPanelFrame, ExtensionError>;
 }
 
 /// Host-side drawer for extension bottom panels.

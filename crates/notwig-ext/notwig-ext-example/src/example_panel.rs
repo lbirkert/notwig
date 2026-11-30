@@ -2,8 +2,7 @@
 
 use notwig_ext_api::{
     BottomPanelContext, BottomPanelDescriptor, BottomPanelResponse, CommandContext,
-    CommandDescriptor, CommandEffect, CommandUiRequest, ExtensionContext, ExtensionError,
-    notwig_ext_impl,
+    CommandDescriptor, CommandEffect, CommandUiRequest, ExtensionError, notwig_ext_impl,
 };
 
 /// Stable id for the example bottom panel.
@@ -54,10 +53,16 @@ impl ExampleBottomPanel {
 #[derive(Default)]
 pub struct OpenExamplePanelCommandExtension;
 
-#[allow(clippy::unnecessary_wraps, clippy::unused_self)]
+#[allow(
+    clippy::unnecessary_wraps,
+    clippy::unused_self,
+    clippy::unused_async,
+    clippy::unused_async_trait_impl
+)]
 #[notwig_ext_impl(notwig_ext_api::CommandExtension)]
 impl OpenExamplePanelCommandExtension {
-    pub fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> {
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+    pub async fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> {
         Ok(CommandDescriptor {
             id: OPEN_EXAMPLE_PANEL_COMMAND_ID.into(),
             title: "Open Example Bottom Panel".into(),
@@ -69,11 +74,8 @@ impl OpenExamplePanelCommandExtension {
         })
     }
 
-    pub fn execute(
-        &self,
-        _context: &ExtensionContext<'_>,
-        context: CommandContext,
-    ) -> Result<CommandEffect, ExtensionError> {
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+    pub async fn execute(&self, context: CommandContext) -> Result<CommandEffect, ExtensionError> {
         let _ = context;
         Ok(CommandEffect::Apply {
             edits: Vec::new(),

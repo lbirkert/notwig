@@ -1,16 +1,17 @@
 #![cfg(feature = "native")]
+#![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 
 use std::sync::Arc;
 
 use notwig_ext::{ExtensionRuntime, RuntimeDispatch, RuntimeRouter};
 use notwig_ext_api::{
     ExtensionContext, ExtensionError, RemoteTarget, RuntimeRequest, RuntimeResponse,
-    SharedRpcTransport, notwig_ext_impl, notwig_ext_trait,
+    SharedRpcTransport, block_on, notwig_ext_impl, notwig_ext_trait,
 };
 
 #[notwig_ext_trait("test.runtime.echo@1")]
 pub trait Echo {
-    fn call(&self, route: Vec<String>) -> Result<String, ExtensionError>;
+    async fn call(&self, route: Vec<String>) -> Result<String, ExtensionError>;
 }
 
 struct Node {
@@ -27,19 +28,16 @@ impl Node {
     }
 }
 
+#[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 #[notwig_ext_impl(Echo)]
 impl Node {
-    fn call(
-        &self,
-        _context: &ExtensionContext<'_>,
-        mut route: Vec<String>,
-    ) -> Result<String, ExtensionError> {
+    async fn call(&self, mut route: Vec<String>) -> Result<String, ExtensionError> {
         if route.is_empty() {
             return Ok(self.id.clone());
         }
         let target = route.remove(0);
         let handle = EchoHandle::new(self.transport.clone(), RemoteTarget::new(target, 1));
-        handle.call(route)
+        handle.call(route).await
     }
 }
 
@@ -76,7 +74,7 @@ fn self_call_is_pumped() {
     let (router, transport) = router();
     let _runtime = spawn_node(&router, &transport, "a");
     let handle = EchoHandle::new(transport, RemoteTarget::new("a", 1));
-    assert_eq!(handle.call(vec!["a".into()]).unwrap(), "a");
+    assert_eq!(block_on(handle.call(vec!["a".into()])).unwrap(), "a");
 }
 
 #[test]
@@ -85,5 +83,8 @@ fn call_cycle_is_pumped() {
     let _a = spawn_node(&router, &transport, "a");
     let _b = spawn_node(&router, &transport, "b");
     let handle = EchoHandle::new(transport, RemoteTarget::new("a", 1));
-    assert_eq!(handle.call(vec!["b".into(), "a".into()]).unwrap(), "a");
+    assert_eq!(
+        block_on(handle.call(vec!["b".into(), "a".into()])).unwrap(),
+        "a"
+    );
 }

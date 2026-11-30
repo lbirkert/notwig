@@ -45,12 +45,13 @@ attribute is an alias for `#[notwig_ext(load)]`.
 ```rust
 #[notwig_ext_trait("com.example.echo@1")]
 pub trait Echo {
-    fn echo(&self, value: String) -> Result<String, notwig_ext_api::ExtensionError>;
+    async fn echo(&self, value: String) -> Result<String, notwig_ext_api::ExtensionError>;
 }
 ```
 
-Interface methods take `&self` followed by their wire arguments, have no
-generics/lifetimes, and return `Result<T, ExtensionError>`. Arguments and return
+Interface methods are `async`, take `&self` followed by their wire arguments,
+have no generics/lifetimes, and return `Result<T, ExtensionError>`. The macro
+lowers each one to an object-safe `Task`-returning method. Arguments and return
 values are bitcode encoded. The identical string passed to the macro is
 `TRAIT_ID`; `@version` is a convention, not split by the runtime.
 
@@ -62,12 +63,12 @@ generates `ExtensionInstance<dyn Trait>` and the dispatch/erasure glue:
 ```rust
 #[notwig_ext_impl(Echo)]
 impl MyEcho {
-    fn echo(
+    async fn echo(
         &self,
-        context: &notwig_ext_api::ExtensionContext<'_>,
+        cx: &notwig_ext_api::Cx,
         value: String,
     ) -> Result<String, notwig_ext_api::ExtensionError> {
-        let _ = context;
+        cx.yield_now().await;
         Ok(value)
     }
 }
@@ -80,9 +81,11 @@ pub fn load(extension: &mut ExtensionBuilder) {
 }
 ```
 
-The data form may inject `&ExtensionContext<'_>` after `&self`; it is not part
-of the wire request. The UI form is recognized for bottom panels and audio
-sub-editors and owns the guest egui context:
+The data form may inject `&Cx` after `&self`; it is not part of the wire request.
+The UI form is recognized for bottom panels and audio sub-editors and owns the
+guest egui context. UI trait methods are async too, but authors still write the
+egui draw body on the inherent impl; the generated adapter runs the frame
+synchronously and returns a ready task:
 
 ```rust
 #[notwig_ext_impl(notwig_ext_api::BottomPanelExtension)]

@@ -1,16 +1,17 @@
+#![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 use std::sync::Arc;
 
 use notwig_ext_api::{
     CoreExtensionRegistry, Extension, ExtensionContext, ExtensionError, ExtensionInstance,
-    ExtensionPoint, ExtensionTrait, RemoteTarget, RpcTransport, SharedRpcTransport,
+    ExtensionPoint, ExtensionTrait, RemoteTarget, RpcTransport, SharedRpcTransport, block_on,
     notwig_ext_impl, notwig_ext_trait,
 };
 
 #[notwig_ext_trait("test.echo@1")]
 pub trait Echo {
-    fn echo(&self, value: String) -> Result<String, ExtensionError>;
-    fn fail(&self, message: String) -> Result<(), ExtensionError>;
-    fn ping(&self) -> Result<u32, ExtensionError>;
+    async fn echo(&self, value: String) -> Result<String, ExtensionError>;
+    async fn fail(&self, message: String) -> Result<(), ExtensionError>;
+    async fn ping(&self) -> Result<u32, ExtensionError>;
 }
 
 const ECHO_POINT: ExtensionPoint<dyn Echo> = ExtensionPoint::typed("test.echo.point");
@@ -21,25 +22,26 @@ struct Echoer;
 
 #[notwig_ext_trait("test.debug.echo@1")]
 pub trait DebugEcho: std::fmt::Debug {
-    fn value(&self) -> Result<u32, ExtensionError>;
+    async fn value(&self) -> Result<u32, ExtensionError>;
 }
 
-#[allow(clippy::unnecessary_wraps, clippy::unused_self)]
+#[allow(
+    clippy::unnecessary_wraps,
+    clippy::unused_self,
+    clippy::unused_async,
+    clippy::unused_async_trait_impl
+)]
 #[notwig_ext_impl(Echo)]
 impl Echoer {
-    fn echo(
-        &self,
-        _context: &ExtensionContext<'_>,
-        value: String,
-    ) -> Result<String, ExtensionError> {
+    async fn echo(&self, value: String) -> Result<String, ExtensionError> {
         Ok(format!("echo:{value}"))
     }
 
-    fn fail(&self, _context: &ExtensionContext<'_>, message: String) -> Result<(), ExtensionError> {
+    async fn fail(&self, message: String) -> Result<(), ExtensionError> {
         Err(ExtensionError::new(message))
     }
 
-    fn ping(&self, _context: &ExtensionContext<'_>) -> Result<u32, ExtensionError> {
+    async fn ping(&self) -> Result<u32, ExtensionError> {
         Ok(42)
     }
 }
@@ -103,7 +105,7 @@ fn generated_handle_round_trips_method_calls() {
     });
     let handle = EchoHandle::new(transport, RemoteTarget::new("test.echoer", 7));
     let registry = CoreExtensionRegistry::new();
-    assert_eq!(handle.echo("hi".into()).unwrap(), "echo:hi");
+    assert_eq!(block_on(handle.echo("hi".into())).unwrap(), "echo:hi");
     let scheduler_context = ExtensionContext::with_scheduler(
         &registry,
         Arc::new(TestTransport {
@@ -112,10 +114,12 @@ fn generated_handle_round_trips_method_calls() {
         7,
     );
     assert_eq!(
-        scheduler_context
-            .get_extension_handle(ECHO_SINGLE_POINT)
-            .echo("ctx".into())
-            .unwrap(),
+        block_on(
+            scheduler_context
+                .get_extension_handle(ECHO_SINGLE_POINT)
+                .echo("ctx".into()),
+        )
+        .unwrap(),
         "echo:ctx"
     );
     let debug_handle = DebugEchoHandle::new(
@@ -126,10 +130,10 @@ fn generated_handle_round_trips_method_calls() {
     );
     assert!(format!("{debug_handle:?}").contains("DebugEchoHandle"));
     assert_eq!(
-        handle.fail("nope".into()).unwrap_err(),
+        block_on(handle.fail("nope".into())).unwrap_err(),
         ExtensionError::new("nope")
     );
-    assert_eq!(handle.ping().unwrap(), 42);
+    assert_eq!(block_on(handle.ping()).unwrap(), 42);
 }
 
 #[test]
@@ -142,7 +146,7 @@ fn generated_interface_bridge_creates_handles_and_processes_calls() {
     let registry = CoreExtensionRegistry::new();
     let context = ExtensionContext::new(&registry);
     assert_eq!(<dyn Echo as ExtensionTrait>::TRAIT_ID, EchoHandle::TRAIT_ID);
-    assert_eq!(handle.echo("hi".into()).unwrap(), "echo:hi");
+    assert_eq!(block_on(handle.echo("hi".into())).unwrap(), "echo:hi");
 
     let request = EchoRequest::echo {
         value: "direct".into(),

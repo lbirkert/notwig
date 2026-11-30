@@ -3,6 +3,8 @@
 //! Implementations live in modules. This crate root only wires exports and
 //! keeps lifecycle entrypoints last.
 
+#![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+
 mod example_panel;
 mod humanize;
 mod pan;
