@@ -239,47 +239,58 @@ sequenceDiagram
   participant Caller as Caller (guest or host)
   participant H as Generated Handle
   participant T as RpcTransport
-  participant R as Target Runtime
+  participant RT as Caller TaskRuntime
+  participant R as Target TaskRuntime
   participant I as Erased Implementation
 
   Caller->>H: method(args)
   H->>H: bitcode::serialize(Request::method)
-  H->>T: invoke(target, TRAIT_ID, "method", payload)
-  T->>R: enqueue RuntimeRequest
-  R->>I: process(&ExtensionContext, method, payload)
-  I->>I: generated dispatcher -> author method
-  I-->>R: encoded Response
-  R-->>T: RuntimeResponse
-  T-->>H: response bytes
-  H-->>Caller: Result<T, ExtensionError>
+  H->>T: invoke_task(target, TRAIT_ID, method, payload)
+  T->>RT: start child task at front
+  H-->>Caller: Task returning Result
+  RT->>R: route and poll target task
+  R->>I: process_task(context, method, payload)
+  I->>I: generated dispatcher -> async author method
+  alt author awaits another call
+    I-->>R: Pending; child task starts at front
+    R->>R: park parent and poll child
+  else author completes
+    I-->>R: encoded Response
+  end
+  R-->>RT: reply bytes
+  RT->>RT: store reply and wake parent at front
+  RT-->>H: reply bytes
+  H-->>Caller: Task resolves with the reply
 ```
 
 The implementation object never leaves its runtime. Only stable ids, the method,
-the context, and bitcode bytes cross the boundary.
+the context, and bitcode bytes cross the boundary. The legacy synchronous host
+path calls `RpcTransport::invoke`, which drives `process_task` to completion with
+`block_on`; that is a compatibility bridge, not the call model.
 
-### 5.2 Runtime queues and reentrant pumping
+### 5.2 Task runtime and the call queue
 
-Each runtime owns its implementations on a dedicated thread. A request carries
-`RemoteTarget` (implementation id + generation), trait id, method, and payload.
+Each task runtime owns its implementations and a ready queue. Calls are tasks,
+not blocking calls. A call starts a child task at the front, a completing child
+stores its reply and wakes its parent at the front, and external wakeups or
+spawned work go to the back. The runtime polls one task at a time with a budget;
+see [5.4](#54-tasks-and-async-only-methods) for the queue diagram and rules.
 
-If an implementation calls another extension, its runtime waits for the reply
-but keeps draining its own queue. On a self-call or an A→B→A cycle, the waiting
-runtime re-enters the guest dispatch instead of deadlocking. Data methods take
-`&self` so re-entry is sound; UI implementations are held behind a mutex because
-their author methods take `&mut self`.
-
-A runtime must never hold a registry or queue lock while invoking guest code.
-The package-side scheduler must pump WASM through the active `Caller`; a generic
-Rust dispatcher is not enough because the `Store` is borrowed during the wait.
+The legacy `notwig-ext::runtime` thread-per-extension router with reentrant
+pumping remains for the synchronous package path. It is not the new call model;
+package calls move to the task ABI next.
 
 ### 5.3 Current call integration
 
 | Path | Status |
 | --- | --- |
-| Interface handles, dispatchers, bitcode request/response | Implemented |
-| In-process runtime, queue, reentrant pumping | Implemented and tested |
-| Host `notwig_ext_invoke` for typed descriptors/draw/execute (native/WASM) | Implemented synchronously |
-| Package-to-package typed calls on runtime threads | Pending |
+| Async handles, dispatchers, bitcode request/response | Implemented |
+| In-process `TaskRuntime`, ready queue, wakers, cancellation | Implemented and tested |
+| Legacy thread-per-extension router and reentrant pumping | Implemented; compatibility bridge |
+| Synchronous host `notwig_ext_invoke` driving tasks with `block_on` | Implemented; compatibility bridge |
+| Guest `notwig_task_*` exports and host polling | Pending |
+| Package-to-package task calls | Pending |
+| Async UI draw polling with last-frame fallback | Pending |
 | Browser typed invoke | Pending; browser keeps the legacy path |
 
 ### 5.4 Tasks and async-only methods
@@ -382,7 +393,7 @@ tessellates, and returns a validated frame.
 ```mermaid
 flowchart LR
   A["Host UI frame"] --> B["BottomPanelHost / AudioSubEditorHost"]
-  B --> C["Typed invoke: draw(context)"]
+  B --> C["Async draw task"]
   C --> D["Guest UI object"]
   D --> E["Mutex instance and egui context"]
   E --> F["panel_frame::run_frame"]
@@ -391,6 +402,10 @@ flowchart LR
   H --> B
   B --> I["Host composites meshes and textures"]
 ```
+
+The interface method is async. The current adapter runs `panel_frame::run_frame`
+and completes the draw task in the same frame; waiting across frames with a
+last-frame fallback is pending.
 
 Host adapters:
 
@@ -505,6 +520,8 @@ WASM uses a fixed 1 MiB bump heap; JSON results use packed `(ptr, len)` in a
   state with its processor.
 - Typed handles return tasks. The synchronous bridge must not drive a future
   that awaits a shared task runtime; that path needs the task ABI.
+- Task runtimes are driven on the UI or host load thread, never from the audio
+  callback.
 - The engine never calls generic interface RPC. Only compiled device processors
   enter the callback.
 
@@ -528,11 +545,12 @@ panics.
 
 ## 11. Current gaps
 
-- Package typed RPC is not routed through per-extension runtime threads yet.
-  Host calls to typed descriptors/draw/execute use the synchronous
-  `notwig_ext_invoke` export. The in-process task runtime and async-only trait lowering are implemented,
-  but the guest `notwig_task_*` exports and host polling of them are not wired. There is no cross-package WASM/native call
-  test.
+- Package typed RPC is not routed through the task ABI yet. Host calls to typed
+  descriptors/draw/execute use the synchronous `notwig_ext_invoke` bridge, which
+  drives async interfaces with `block_on`. The in-process task runtime and
+  async-only trait lowering are implemented, but the guest `notwig_task_*`
+  exports and host polling of them are not wired. There is no cross-package
+  WASM/native call test.
 - `BottomPanelHost`/`AudioSubEditorHost` are still the UI-thread adapters; they
   can be replaced by generated handles once the runtime transport is wired.
 - `get_extensions(EP)`/`get_extension(EP)` and `CoreExtensionRegistry` still use
@@ -580,7 +598,7 @@ panics.
 
 - `host.rs`, `compiled.rs`, `contributions.rs`: discovery, loading, resolution,
   descriptor queries, and target maps.
-- `runtime.rs`: per-extension runtime threads, routing, reentrant pumping.
+- `runtime.rs`: legacy per-extension runtime threads, routing, reentrant pumping.
 - `abi/`, `native.rs`: native/WASM execution.
 - `web/`: browser host.
 - `bottom_panel.rs`, `sub_editor.rs`, `panel.rs`, `device.rs`: host adapters.
