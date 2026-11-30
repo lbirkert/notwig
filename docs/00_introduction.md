@@ -51,11 +51,14 @@ distribution.
 
 ### Developing Notwig
 
-Start with [Architecture](03_development/00_architecture.md), then
-[Code Structure](03_development/01_code_structure.md). The development section
-describes the layering rules, state flow, audio thread contract, editing
-algebra, test strategy, and roadmap. These pages are the design contract for
-the codebase; when a design changes, update the page that describes it.
+Start with [Architecture](03_development/00_architecture.md), then the
+[Extension System](03_development/19_extension_system.md),
+[Audio Processing](03_development/02_audio_processing.md), and
+[Plugins](03_development/16_plugins.md) pages. The development section is a
+small set of core system references: layering, extension registration and
+calls, real-time audio, plugin/extension hosting, logging, and the roadmap.
+These pages are the design contract for the codebase; when a design changes,
+update the page that describes it.
 
 ## Documentation rules
 

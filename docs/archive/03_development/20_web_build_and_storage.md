@@ -79,7 +79,7 @@ Paths are slash-separated relative strings. Read and write helpers split on `/`,
 ignore empty segments, and create intermediate directories on write. Browser
 logs are appended through a keep-existing-data writable stream; the frame loop
 flushes the bounded in-memory log buffer into `notwig/logs` with an async local
-task. See [`Logging and Diagnostics`](22_logging.md).
+task. See [`Logging and Diagnostics`](22_logging_and_diagnostics.md).
 
 Project names replace `/`, `\`, NUL, and control characters with `-`, trim spaces
 and dots, and fall back to `Untitled`; no `.notwig` suffix is added. Opened projects

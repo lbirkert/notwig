@@ -139,9 +139,11 @@ The documentation is an mdBook under `docs/`, organized by audience:
   arranging, audio and MIDI editing, devices, rendering, and settings.
 - [`docs/02_extensions/`](docs/02_extensions/) — extension quickstart, package
   format, device API, panel API, and distribution.
-- [`docs/03_development/`](docs/03_development/) — architecture, extension system,
-  audio processing, plugins, logging, editing, testing, roadmap, and crate
-  reference.
+- [`docs/03_development/`](docs/03_development/) — the core system references:
+  architecture, extension system, audio processing, plugins, logging,
+  engine process supervision, platform support, and roadmap. Older internal
+  design pages live under [`docs/archive/03_development/`](docs/archive/03_development/)
+  and are intentionally outside the book.
 
 Each crate has its own `README.md` describing its exact responsibility and
 boundaries. Install `mdbook` and the `mdbook-mermaid-ssr` preprocessor

@@ -2,7 +2,7 @@
 
 Status: implemented DSP, benchmark harness added.
 
-Related: [`Audio Processing`](02_audio_engine.md),
+Related: [`Audio Processing`](02_audio_processing.md),
 [`Code Structure`](01_code_structure.md), and
 `crates/notwig-core/README.md`.
 

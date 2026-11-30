@@ -159,7 +159,7 @@ bypassed devices. Bypassed devices keep their planned latency so toggling them
 does not shift the mix. Deactivated devices are not instantiated and contribute
 no latency until they are activated again. Inactive tracks are excluded from
 processing, and a track that is re-enabled rejoins the compensated mix. See
-[Routing and Delay Compensation](../03_development/21_routing_and_pdc.md) for
-the latency labels and the known limits.
+[Audio Processing](../03_development/02_audio_processing.md) for the latency
+labels and the known limits.
 
 Next: [Transport, Loop, and Render](08_transport_and_render.md).

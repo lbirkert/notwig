@@ -4,7 +4,7 @@ Status: implemented in the domain and engine; routing controls are not exposed i
 the UI. This page describes how tracks reach the master, how sends and nested
 groups are mixed, how device latency is aligned, and what the current limits are.
 
-Related: [`Audio Processing`](02_audio_engine.md) for the control exchange and
+Related: [`Audio Processing`](02_audio_processing.md) for the control exchange and
 monitoring path, [`DSP Implementation and Performance`](08_dsp_performance.md)
 for device internals, and [`Code Structure`](01_code_structure.md) for the
 module map.
@@ -208,7 +208,7 @@ path, along with flat latent tracks, nested group latency, and bypassed devices.
 | Latency changes need a rebuild | Plan labels are computed at compile time; a host that changes latency without a spec change is not re-aligned mid-playback. |
 | No lookahead/negative delay | PDC can only delay earlier paths; a connection cannot pull a path earlier than `0`. All labels are saturating `u32`. |
 | Track inactive is not mute | An inactive track still routes unprocessed audio to its output; use mute to silence it. |
-| PDC is sample-based | It compensates plan/device latency only. Driver, converter, and monitoring latency are separate (see [`Audio Processing` §9](02_audio_engine.md#9-monitoring-latency-and-recording-capture)). |
+| PDC is sample-based | It compensates plan/device latency only. Driver, converter, and monitoring latency are separate (see [`Audio Processing` §9](02_audio_processing.md#9-monitoring-latency-and-recording-capture)). |
 
 ## 8. Tests
 

@@ -33,31 +33,12 @@
 
 - [Architecture](03_development/00_architecture.md)
 - [Extension System](03_development/19_extension_system.md)
-- [Audio Processing](03_development/02_audio_engine.md)
-- [Plugins](03_development/16_plugin_hosting.md)
-- [ARA Hosting](03_development/25_ara_hosting.md)
-- [Plugin Format Parity Scan](03_development/26_plugin_format_parity.md)
-- [Logging and Diagnostics](03_development/22_logging.md)
-
-## Implementation
-
-- [Code Structure](03_development/01_code_structure.md)
-- [Crate Reference](03_development/07_crate_reference.md)
-- [DSP Implementation and Performance](03_development/08_dsp_performance.md)
+- [Audio Processing](03_development/02_audio_processing.md)
+- [Plugins](03_development/16_plugins.md)
+- [Logging and Diagnostics](03_development/22_logging_and_diagnostics.md)
 - [Engine Process and Supervision](03_development/15_engine_process_and_supervision.md)
-- [Routing and Delay Compensation](03_development/21_routing_and_pdc.md)
-- [Persistence and Recovery](03_development/14_persistence_and_recovery.md)
-- [Editing](03_development/03_editing.md)
-- [Editing Testing](03_development/04_editing_testing.md)
-- [Supported Editing Operations](03_development/11_supported_editing_operations.md)
-- [Command Application and Undo](03_development/13_command_application_and_undo.md)
-- [UI Contracts and Coordinates](03_development/17_ui_contracts_and_coordinates.md)
-- [Audio Import and Analysis Performance](03_development/09_audio_import_performance.md)
-- [Waveform Rendering](03_development/10_waveform_rendering.md)
 
 ## Project and Release
 
-- [Testing](03_development/05_testing.md)
-- [Web Build and Storage](03_development/20_web_build_and_storage.md)
 - [Platform Support](03_development/27_platform_support.md)
 - [Roadmap](03_development/06_roadmap.md)

@@ -6,9 +6,9 @@ instances, state, and native editor windows. `notwig-engine` bridges instances
 into the device graph. Native desktop builds compile VST3, VST2, CLAP, LV2, AU,
 and AU3, though AU/AU3 register only on Apple; the browser has an empty catalog.
 
-Related: [`Audio Processing`](02_audio_engine.md),
+Related: [`Audio Processing`](02_audio_processing.md),
 [`Engine Process and Supervision`](15_engine_process_and_supervision.md), and
-[`Crate Reference`](07_crate_reference.md).
+[`Logging and Diagnostics`](22_logging_and_diagnostics.md).
 
 ## Vendored notwig-rack
 
@@ -145,7 +145,7 @@ The scan and probe children write diagnostics to `stderr`, never to the metadata
 `debug` into the app log, and logs the scan duration and descriptor count at
 `info`. Per-plugin skip messages from the vendored rack scanners use `tracing`
 instead of writing directly to the terminal. See
-[`Logging and Diagnostics`](22_logging.md).
+[`Logging and Diagnostics`](22_logging_and_diagnostics.md).
 
 ## 3. Scan and load threading
 
@@ -270,7 +270,7 @@ previously closed.
 | LV2 | feature `lv2` | registry (paths ignored) | `reportsLatency` control port | lilv state string | Control ports exposed as parameters. |
 | AU | feature `au` + Apple target | registry (paths ignored) | AU latency property | yes | macOS editor. |
 | AU3 | feature `au3` + Apple target | registry (paths ignored) | delegates to AU v2 | yes | Load reuses the AU v2 loader. |
-| ARA (CLAP/VST3/AU) | feature `ara` | per companion format | host runtime | per plugin | Framework-level only; see [`ARA Hosting`](25_ara_hosting.md). |
+| ARA (CLAP/VST3/AU) | feature `ara` | per companion format | host runtime | per plugin | Framework-level only; Notwig does not yet map clips to ARA sources. |
 
 `notwig-plugins` has no default format features; the native app enables all six.
 Adapter registration is feature-gated, and AU/AU3 are additionally gated to Apple
@@ -284,8 +284,8 @@ their companion discovery/binding entry points behind the `ara` feature; AU3
 forwards to AU. `PluginInfo::supports_ara` carries scan-time capability.
 `notwig-plugins` forwards the feature and exposes `supports_ara` on descriptors
 and capabilities; the app, engine, and UI do not yet map clips to ARA sources or
-host ARA editors. See
-[`ARA Hosting`](25_ara_hosting.md) for lifecycle, providers, and ordering rules.
+host ARA editors. The ARA host runtime lives in the vendored
+`notwig-rack-ara` crate.
 
 ## 8. Real-time constraints and gaps
 

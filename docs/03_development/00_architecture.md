@@ -118,11 +118,9 @@ pointer gesture
 
 The UI never mutates `ProjectDoc` directly. `notwig-app::Workspace` applies
 commands, records undo history, and decides whether the engine needs a full
-rebuild or a lightweight synchronization message. See
-[`Command Application and Undo`](13_command_application_and_undo.md) for the
-apply, batch, delta, and history contracts, and
-[`UI Contracts and Coordinates`](17_ui_contracts_and_coordinates.md) for the
-view/intent boundary.
+rebuild or a lightweight synchronization message. Command apply, batching,
+deltas, and undo history live in `notwig-core::apply` and the app history; the
+view/intent boundary lives in the UI and app layers.
 
 ### Engine builds
 
@@ -147,7 +145,7 @@ high-block configuration the `Engine` runs on a dedicated render worker and the
 callback consumes pre-rendered rings; when project and device blocks are equal,
 the engine runs directly in the device callback. In both cases the audio thread
 does not share a mutex with the UI. Instead the app publishes control data
-through the exchange described in [`Audio Processing`](02_audio_engine.md):
+through the exchange described in [`Audio Processing`](02_audio_processing.md):
 
 - the app owns a `Box<EngineData>` and modifies it without locks;
 - `EngineControl::flush` swaps it into `Mutex<(Option<Box<EngineData>>, bool)>`;
@@ -195,9 +193,9 @@ state blobs are written under `state/`; `peaks/` and `cache/` remain reserved.
 The app creates
 `session.lock` when a bundle is opened or saved and removes it on clean exit.
 When a lock and autosave snapshots are both present, the app offers to recover
-the latest autosave or discard it before continuing. See
-[`Persistence and Recovery`](14_persistence_and_recovery.md) for the manifest,
-schema, atomic-write, autosave-selection, and recovery behaviour.
+the latest autosave or discard it before continuing. `notwig-project` validates
+the schema, normalizes volatile fields, and owns the atomic-write and recovery
+rules.
 
 User settings are stored separately from projects. Shortcut bindings and the
 audio driver, device, and block size live in per-user config files; the sample
@@ -221,9 +219,9 @@ Platform edges are selected by target:
   milestone.
 
 The browser bundle is static output. It needs no server headers and is deployed
-under `/app/` beside the mdBook documentation. See
-[`Web Build and Storage`](20_web_build_and_storage.md) for the OPFS layout,
-storage keys, gesture gate, and deployment assumptions.
+under `/app/` beside the mdBook documentation. The browser runtime keeps the
+same workspace views and substitutes OPFS storage and an in-process audio
+engine.
 
 ## Crates at a glance
 
@@ -272,7 +270,7 @@ The engine process handshake, message families, build queue, prepared-runtime
 swap, and restart policy are specified in
 [`Engine Process and Supervision`](15_engine_process_and_supervision.md). The
 plugin adapter and editor contract is in
-[`Plugins`](16_plugin_hosting.md). Startup and shutdown ordering live in the app
+[`Plugins`](16_plugins.md). Startup and shutdown ordering live in the app
 entrypoint and `Workspace`; the engine process lifecycle is in
 [`Engine Process and Supervision`](15_engine_process_and_supervision.md).
 

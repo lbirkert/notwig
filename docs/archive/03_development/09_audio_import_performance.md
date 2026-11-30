@@ -5,7 +5,7 @@ encoded WAV bytes before writing instead of reading the file back, and the dev
 profile optimizes the audio-heavy dependencies so debug imports stay usable.
 
 Related: [`Code Structure`](01_code_structure.md),
-[`Audio Processing`](02_audio_engine.md), `crates/notwig-project/README.md`, and
+[`Audio Processing`](02_audio_processing.md), `crates/notwig-project/README.md`, and
 `crates/notwig-app/src/workspace/assets.rs`.
 
 ## 1. What "audio analysis" means in Notwig today

@@ -15,5 +15,4 @@ edit-url-template = "https://github.com/lbirkert/notwig/edit/main/{path}"
 
 [preprocessor.mermaid-ssr]
 command = "mdbook-mermaid-ssr"
-chrome-path = "/tmp/opencode/chrome-wrapper"
 on-error = "fail"

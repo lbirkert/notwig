@@ -4,7 +4,7 @@
 inside the vendored `notwig-rack` workspace. It is deliberately separate from
 `notwig-app`, `notwig-engine`, and the UI: the framework can build and bind ARA
 documents, but Notwig does not yet map arranger clips to ARA sources or host ARA
-editors. Related: [`Plugins`](16_plugin_hosting.md) and
+editors. Related: [`Plugins`](16_plugins.md) and
 [`Crate Reference`](07_crate_reference.md).
 
 ## 1. Scope and layout

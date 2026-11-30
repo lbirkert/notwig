@@ -6,7 +6,7 @@ what the app, engine, plugins, and extensions did without asking the user to
 reproduce the problem.
 
 Related: [`Engine Process and Supervision`](15_engine_process_and_supervision.md),
-[`Plugins`](16_plugin_hosting.md), and
+[`Plugins`](16_plugins.md), and
 [`Extension System`](19_extension_system.md).
 
 ## 1. Mental model

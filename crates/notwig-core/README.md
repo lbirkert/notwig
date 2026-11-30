@@ -95,4 +95,4 @@ magnitude response, and pan gains:
 cargo bench -p notwig-core
 ```
 
-See [`docs/03_development/03_editing.md`](../../docs/03_development/03_editing.md) for the editing contract.
+See the archived [`docs/archive/03_development/03_editing.md`](../../docs/archive/03_development/03_editing.md) for the editing contract.

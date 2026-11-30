@@ -3,9 +3,9 @@
 The native desktop app runs the audio engine in a child process. The UI owns
 `ProjectDoc`, undo history, persistence, and the plugin catalog; the `engine-host`
 child owns CPAL, the engine, plugin DSP instances, and native editor windows.
-Related: [`Audio Processing`](02_audio_engine.md),
-[`Plugins`](16_plugin_hosting.md), [`Architecture`](00_architecture.md),
-and [`Logging and Diagnostics`](22_logging.md).
+Related: [`Audio Processing`](02_audio_processing.md),
+[`Plugins`](16_plugins.md), [`Architecture`](00_architecture.md),
+and [`Logging and Diagnostics`](22_logging_and_diagnostics.md).
 
 ## 1. Process boundary
 
