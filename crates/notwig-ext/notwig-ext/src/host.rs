@@ -789,7 +789,11 @@ fn load_runtime(
             .map_err(|error| ExtensionError::Wasm(format!("compile wasm: {error}")))?;
         Ok(ExtensionRuntime::Wasm(module))
     } else {
-        NativeLibrary::load(entry_path).map(ExtensionRuntime::Native)
+        NativeLibrary::load(
+            entry_path,
+            Arc::new(crate::call_state::HostCallState::default()),
+        )
+        .map(ExtensionRuntime::Native)
     }
 }
 

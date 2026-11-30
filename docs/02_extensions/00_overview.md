@@ -15,7 +15,7 @@ API. An extension can provide:
 - bottom panels drawn with the guest egui API and opened by command;
 - typed interfaces and UI implementations registered on extension points;
 - asynchronous typed-interface methods that can suspend while calling another
-  extension (package task ABI wiring is still landing).
+  extension (the task ABI is in place; host call-site wiring is still landing).
 
 All typed-interface methods are `async fn` and can await other extensions. Methods
 receive an owned `&Cx` for `get_extension` and `get_extensions`; the host owns

@@ -117,4 +117,4 @@ pub use rpc::{
 pub use runtime::{RuntimeRequest, RuntimeResponse};
 pub use serde;
 pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};
-pub use task::{Cx, HostCalls, Task, TaskPoll, block_on};
+pub use task::{Cx, HostApi, HostCallRequest, HostCalls, Task, TaskPoll, block_on};

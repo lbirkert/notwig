@@ -1,15 +1,18 @@
 //! WASM instance lifecycle: instantiation and per-export ABI calls.
 
+use std::sync::Arc;
+
 use notwig_core::ParamValue;
 use notwig_ext_api::{
     ABI_VERSION, AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext, BottomPanelFrame,
     CommandContext, CommandEffect, DeviceDrawContext, ExtensionRegistrations, MAX_COMMAND_EDITS,
-    MAX_OUTPUT_BYTES, MAX_PANEL_FRAME_BYTES, PanelFrame, RuntimeRequest, RuntimeResponse,
+    MAX_OUTPUT_BYTES, MAX_PANEL_FRAME_BYTES, PanelFrame, RuntimeRequest, RuntimeResponse, TaskPoll,
 };
 use wasmtime::{Engine, Instance, Linker, Memory, Module, Store, StoreLimitsBuilder, TypedFunc};
 
 use super::host::{self, HostState};
 use super::{FUEL_PER_CALL, WASM_MEMORY_LIMIT};
+use crate::call_state::{HostCallState, QueuedCall};
 use crate::error::{ExtensionError, wasm_err};
 use crate::wire::{check_status, param_wire};
 
@@ -36,6 +39,9 @@ pub(crate) struct ExtensionInstance {
     bottom_panel_draw: Option<TypedFunc<(i32, i32, i32), i64>>,
     command: Option<TypedFunc<(i32, i32, i32, i32), i64>>,
     invoke: Option<TypedFunc<(i32, i32), i64>>,
+    task_start: Option<TypedFunc<(i32, i32, i32), i32>>,
+    task_poll: Option<TypedFunc<i32, i64>>,
+    task_release: Option<TypedFunc<i32, ()>>,
     preload: Option<TypedFunc<(), i32>>,
     load: Option<TypedFunc<(), i32>>,
     unload: Option<TypedFunc<(), i32>>,
@@ -47,8 +53,9 @@ impl ExtensionInstance {
         engine: &Engine,
         module: &Module,
         extension_id: &str,
+        calls: Arc<HostCallState>,
     ) -> Result<Self, ExtensionError> {
-        let mut instance = Self::create(engine, module, extension_id)?;
+        let mut instance = Self::create(engine, module, extension_id, calls)?;
         instance.preload_phase()?;
         instance.load_phase()?;
         Ok(instance)
@@ -58,8 +65,9 @@ impl ExtensionInstance {
         engine: &Engine,
         module: &Module,
         extension_id: &str,
+        calls: Arc<HostCallState>,
     ) -> Result<Self, ExtensionError> {
-        let mut instance = Self::create(engine, module, extension_id)?;
+        let mut instance = Self::create(engine, module, extension_id, calls)?;
         instance.preload_phase()?;
         Ok(instance)
     }
@@ -68,6 +76,7 @@ impl ExtensionInstance {
         engine: &Engine,
         module: &Module,
         extension_id: &str,
+        calls: Arc<HostCallState>,
     ) -> Result<Self, ExtensionError> {
         let limits = StoreLimitsBuilder::new()
             .memory_size(WASM_MEMORY_LIMIT)
@@ -77,6 +86,7 @@ impl ExtensionInstance {
             HostState {
                 extension_id: extension_id.to_owned(),
                 limits,
+                calls,
             },
         );
         store.limiter(|state| &mut state.limits);
@@ -135,6 +145,15 @@ impl ExtensionInstance {
         let invoke = instance
             .get_typed_func::<(i32, i32), i64>(&mut store, "notwig_ext_invoke")
             .ok();
+        let task_start = instance
+            .get_typed_func::<(i32, i32, i32), i32>(&mut store, "notwig_task_start")
+            .ok();
+        let task_poll = instance
+            .get_typed_func::<i32, i64>(&mut store, "notwig_task_poll")
+            .ok();
+        let task_release = instance
+            .get_typed_func::<i32, ()>(&mut store, "notwig_task_release")
+            .ok();
         let preload = instance
             .get_typed_func::<(), i32>(&mut store, "notwig_ext_preload")
             .ok();
@@ -169,6 +188,9 @@ impl ExtensionInstance {
             bottom_panel_draw,
             command,
             invoke,
+            task_start,
+            task_poll,
+            task_release,
             preload,
             load,
             unload,
@@ -214,6 +236,69 @@ impl ExtensionInstance {
         serde_json::from_slice(&bytes)
             .map(Some)
             .map_err(|error| ExtensionError::Abi(format!("parse registrations: {error}")))
+    }
+
+    /// Starts a guest task.
+    pub(crate) fn start_task(
+        &mut self,
+        host_task: u64,
+        request: &RuntimeRequest,
+    ) -> Result<u64, ExtensionError> {
+        let Some(task_start) = self.task_start.clone() else {
+            return Err(ExtensionError::MissingExport("notwig_task_start".into()));
+        };
+        let host_task = i32::try_from(host_task)
+            .map_err(|_| ExtensionError::Abi("host task id does not fit in i32".into()))?;
+        let bytes = notwig_ext_api::bitcode::serialize(request)
+            .map_err(|error| ExtensionError::Abi(format!("encode task request: {error}")))?;
+        let (ptr, len) = self.write_input(&bytes)?;
+        let task = task_start
+            .call(&mut self.store, (host_task, ptr, len))
+            .map_err(wasm_err);
+        self.free_input(ptr, len);
+        let task = task?;
+        if task < 0 {
+            return Err(ExtensionError::Abi("guest task start failed".into()));
+        }
+        Ok(u64::try_from(task).unwrap_or(0))
+    }
+
+    /// Polls a guest task.
+    pub(crate) fn poll_task(&mut self, task: u64) -> Result<TaskPoll, ExtensionError> {
+        let Some(task_poll) = self.task_poll.clone() else {
+            return Err(ExtensionError::MissingExport("notwig_task_poll".into()));
+        };
+        let task = i32::try_from(task)
+            .map_err(|_| ExtensionError::Abi("task id does not fit in i32".into()))?;
+        let packed = task_poll.call(&mut self.store, task).map_err(wasm_err)?;
+        let bytes = self.read_packed_bytes(packed, MAX_OUTPUT_BYTES)?;
+        notwig_ext_api::bitcode::deserialize(&bytes)
+            .map_err(|error| ExtensionError::Abi(format!("decode task poll: {error}")))
+    }
+
+    /// Releases a guest task.
+    pub(crate) fn release_task(&mut self, task: u64) {
+        let Some(task_release) = self.task_release.clone() else {
+            return;
+        };
+        if let Ok(task) = i32::try_from(task) {
+            let _ = task_release.call(&mut self.store, task);
+        }
+    }
+
+    /// Returns the shared host call table.
+    pub(crate) fn host_calls(&self) -> Arc<HostCallState> {
+        Arc::clone(&self.store.data().calls)
+    }
+
+    /// Drains queued guest calls.
+    pub(crate) fn take_host_calls(&self) -> Vec<QueuedCall> {
+        self.store.data().calls.take_requests()
+    }
+
+    /// Completes one queued guest call.
+    pub(crate) fn complete_host_call(&self, call: u64, reply: TaskPoll) {
+        self.store.data().calls.complete(call, reply);
     }
 
     fn reset_fuel(&mut self) -> Result<(), ExtensionError> {

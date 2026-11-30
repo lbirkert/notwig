@@ -5,10 +5,11 @@ use notwig_core::{ParamId, ParamValue};
 use notwig_ext_api::{
     AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext, BottomPanelFrame,
     CommandContext, CommandEffect, DeviceDrawContext, ExtensionRegistrations, PanelFrame,
-    RuntimeRequest, RuntimeResponse,
+    RuntimeRequest, RuntimeResponse, TaskPoll,
 };
 
 use crate::abi::{ExtensionEngines, ExtensionInstance as WasmInstance};
+use crate::call_state::{HostCallState, QueuedCall};
 use crate::compiled::ExtensionRuntime;
 use crate::error::ExtensionError;
 use crate::native::NativeInstance;
@@ -30,6 +31,7 @@ impl ExtensionInstance {
                 engines.engine(),
                 module,
                 extension_id,
+                std::sync::Arc::new(HostCallState::default()),
             )?)),
             ExtensionRuntime::Native(library) => {
                 Ok(Self::Native(NativeInstance::new(Arc::clone(library))))
@@ -143,6 +145,58 @@ impl ExtensionInstance {
         match self {
             Self::Wasm(instance) => instance.invoke(request),
             Self::Native(instance) => instance.invoke(request),
+        }
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn start_task(
+        &mut self,
+        host_task: u64,
+        request: &RuntimeRequest,
+    ) -> Result<u64, ExtensionError> {
+        match self {
+            Self::Wasm(instance) => instance.start_task(host_task, request),
+            Self::Native(instance) => instance.start_task(host_task, request),
+        }
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn poll_task(&mut self, task: u64) -> Result<TaskPoll, ExtensionError> {
+        match self {
+            Self::Wasm(instance) => instance.poll_task(task),
+            Self::Native(instance) => instance.poll_task(task),
+        }
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn release_task(&mut self, task: u64) {
+        match self {
+            Self::Wasm(instance) => instance.release_task(task),
+            Self::Native(instance) => instance.release_task(task),
+        }
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn host_calls(&self) -> std::sync::Arc<HostCallState> {
+        match self {
+            Self::Wasm(instance) => instance.host_calls(),
+            Self::Native(instance) => instance.host_calls(),
+        }
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn take_host_calls(&self) -> Vec<QueuedCall> {
+        match self {
+            Self::Wasm(instance) => instance.take_host_calls(),
+            Self::Native(instance) => instance.take_host_calls(),
+        }
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn complete_host_call(&self, call: u64, reply: TaskPoll) {
+        match self {
+            Self::Wasm(instance) => instance.complete_host_call(call, reply),
+            Self::Native(instance) => instance.complete_host_call(call, reply),
         }
     }
 

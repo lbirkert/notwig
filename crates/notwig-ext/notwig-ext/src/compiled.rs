@@ -10,6 +10,7 @@ use notwig_ext_api::{
 use wasmtime::Module;
 
 use crate::abi::{ExtensionEngines, ExtensionInstance as WasmInstance};
+use crate::call_state::HostCallState;
 use crate::contributions;
 use crate::error::ExtensionError;
 use crate::native::NativeLibrary;
@@ -30,7 +31,12 @@ impl ExtensionRuntime {
                 // `instantiate_preload` already runs the preload phase. The
                 // throwaway instance validates it before activation creates a
                 // fresh instance for the load phase.
-                WasmInstance::instantiate_preload(engines.engine(), module, extension_id)?;
+                WasmInstance::instantiate_preload(
+                    engines.engine(),
+                    module,
+                    extension_id,
+                    Arc::new(HostCallState::default()),
+                )?;
                 Ok(())
             }
             Self::Native(library) => library.preload(),

@@ -81,6 +81,347 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             })
         }
     };
+    let wasm_host_calls = quote! {
+        struct WasmHostCalls;
+
+        #[link(wasm_import_module = "notwig.host")]
+        unsafe extern "C" {
+            #[link_name = "call_start"]
+            fn host_call_start(caller: i32, ptr: i32, len: i32) -> i32;
+            #[link_name = "call_poll"]
+            fn host_call_poll(call: i32, out_ptr: i32, out_cap: i32) -> i32;
+            #[link_name = "targets"]
+            fn host_targets(
+                point_ptr: i32,
+                point_len: i32,
+                trait_hash: i64,
+                abi_version: i32,
+                out_ptr: i32,
+                out_cap: i32,
+            ) -> i32;
+        }
+
+        impl notwig_ext_api::HostCalls for WasmHostCalls {
+            fn call_start(
+                &self,
+                caller: u64,
+                target: &notwig_ext_api::RemoteTarget,
+                trait_hash: u64,
+                abi_version: u32,
+                method: &'static str,
+                payload: &[u8],
+            ) -> Result<u64, notwig_ext_api::ExtensionError> {
+                let request = notwig_ext_api::HostCallRequest {
+                    target: target.clone(),
+                    trait_hash,
+                    abi_version,
+                    method: method.to_owned(),
+                    payload: payload.to_vec(),
+                };
+                let bytes = notwig_ext_api::bitcode::serialize(&request).map_err(|error| {
+                    notwig_ext_api::ExtensionError::new(format!("encode host call: {error}"))
+                })?;
+                let caller = i32::try_from(caller).map_err(|_| {
+                    notwig_ext_api::ExtensionError::new("caller task id does not fit in i32")
+                })?;
+                let ptr = i32::try_from(bytes.as_ptr() as usize).map_err(|_| {
+                    notwig_ext_api::ExtensionError::new("host call request pointer does not fit")
+                })?;
+                let len = i32::try_from(bytes.len()).map_err(|_| {
+                    notwig_ext_api::ExtensionError::new("host call request is too large")
+                })?;
+                let call = unsafe { host_call_start(caller, ptr, len) };
+                if call < 0 {
+                    Err(notwig_ext_api::ExtensionError::new(
+                        "host rejected the extension call",
+                    ))
+                } else {
+                    Ok(u64::try_from(call).unwrap_or(0))
+                }
+            }
+
+            fn call_poll(&self, call: u64) -> notwig_ext_api::TaskPoll {
+                let Ok(call) = i32::try_from(call) else {
+                    return notwig_ext_api::TaskPoll::Error(
+                        notwig_ext_api::ExtensionError::new("call id does not fit in i32"),
+                    );
+                };
+                let mut out = vec![0_u8; notwig_ext_api::MAX_OUTPUT_BYTES];
+                let len = unsafe { host_call_poll(call, out.as_mut_ptr() as i32, out.len() as i32) };
+                if len < 0 {
+                    return notwig_ext_api::TaskPoll::Error(
+                        notwig_ext_api::ExtensionError::new("host call poll failed"),
+                    );
+                }
+                let Ok(len) = usize::try_from(len) else {
+                    return notwig_ext_api::TaskPoll::Error(
+                        notwig_ext_api::ExtensionError::new("host call result is invalid"),
+                    );
+                };
+                out.truncate(len);
+                notwig_ext_api::bitcode::deserialize(&out).unwrap_or_else(|error| {
+                    notwig_ext_api::TaskPoll::Error(notwig_ext_api::ExtensionError::new(format!(
+                        "decode host call result: {error}"
+                    )))
+                })
+            }
+
+            fn targets(
+                &self,
+                point_id: &str,
+                trait_hash: u64,
+                abi_version: u32,
+            ) -> Result<Vec<notwig_ext_api::RemoteTarget>, notwig_ext_api::ExtensionError> {
+                let point = point_id.as_bytes();
+                let ptr = i32::try_from(point.as_ptr() as usize).map_err(|_| {
+                    notwig_ext_api::ExtensionError::new("point id pointer does not fit")
+                })?;
+                let len = i32::try_from(point.len()).map_err(|_| {
+                    notwig_ext_api::ExtensionError::new("point id is too large")
+                })?;
+                let hash = i64::try_from(trait_hash).unwrap_or(0);
+                let abi = i32::try_from(abi_version).unwrap_or(-1);
+                let mut out = vec![0_u8; notwig_ext_api::MAX_OUTPUT_BYTES];
+                let written = unsafe {
+                    host_targets(
+                        ptr,
+                        len,
+                        hash,
+                        abi,
+                        out.as_mut_ptr() as i32,
+                        out.len() as i32,
+                    )
+                };
+                if written < 0 {
+                    return Err(notwig_ext_api::ExtensionError::new(
+                        "host target resolution failed",
+                    ));
+                }
+                let Ok(written) = usize::try_from(written) else {
+                    return Err(notwig_ext_api::ExtensionError::new(
+                        "host target result is invalid",
+                    ));
+                };
+                out.truncate(written);
+                notwig_ext_api::bitcode::deserialize(&out).map_err(|error| {
+                    notwig_ext_api::ExtensionError::new(format!(
+                        "decode host targets: {error}"
+                    ))
+                })
+            }
+        }
+    };
+
+    let native_host_calls = quote! {
+        struct NativeHostCalls {
+            api: notwig_ext_api::HostApi,
+        }
+
+        unsafe impl Send for NativeHostCalls {}
+        unsafe impl Sync for NativeHostCalls {}
+
+        impl notwig_ext_api::HostCalls for NativeHostCalls {
+            fn call_start(
+                &self,
+                caller: u64,
+                target: &notwig_ext_api::RemoteTarget,
+                trait_hash: u64,
+                abi_version: u32,
+                method: &'static str,
+                payload: &[u8],
+            ) -> Result<u64, notwig_ext_api::ExtensionError> {
+                let request = notwig_ext_api::HostCallRequest {
+                    target: target.clone(),
+                    trait_hash,
+                    abi_version,
+                    method: method.to_owned(),
+                    payload: payload.to_vec(),
+                };
+                let bytes = notwig_ext_api::bitcode::serialize(&request).map_err(|error| {
+                    notwig_ext_api::ExtensionError::new(format!("encode host call: {error}"))
+                })?;
+                let call = unsafe {
+                    (self.api.call_start)(
+                        self.api.context,
+                        caller,
+                        bytes.as_ptr(),
+                        bytes.len(),
+                    )
+                };
+                if call == 0 {
+                    Err(notwig_ext_api::ExtensionError::new(
+                        "host rejected the extension call",
+                    ))
+                } else {
+                    Ok(call)
+                }
+            }
+
+            fn call_poll(&self, call: u64) -> notwig_ext_api::TaskPoll {
+                let mut out = vec![0_u8; notwig_ext_api::MAX_OUTPUT_BYTES];
+                let len = unsafe {
+                    (self.api.call_poll)(
+                        self.api.context,
+                        call,
+                        out.as_mut_ptr(),
+                        out.len(),
+                    )
+                };
+                if len < 0 {
+                    return notwig_ext_api::TaskPoll::Error(
+                        notwig_ext_api::ExtensionError::new("host call poll failed"),
+                    );
+                }
+                let Ok(len) = usize::try_from(len) else {
+                    return notwig_ext_api::TaskPoll::Error(
+                        notwig_ext_api::ExtensionError::new("host call result is invalid"),
+                    );
+                };
+                out.truncate(len);
+                notwig_ext_api::bitcode::deserialize(&out).unwrap_or_else(|error| {
+                    notwig_ext_api::TaskPoll::Error(notwig_ext_api::ExtensionError::new(format!(
+                        "decode host call result: {error}"
+                    )))
+                })
+            }
+
+            fn targets(
+                &self,
+                point_id: &str,
+                trait_hash: u64,
+                abi_version: u32,
+            ) -> Result<Vec<notwig_ext_api::RemoteTarget>, notwig_ext_api::ExtensionError> {
+                let point = point_id.as_bytes();
+                let mut out = vec![0_u8; notwig_ext_api::MAX_OUTPUT_BYTES];
+                let written = unsafe {
+                    (self.api.targets)(
+                        self.api.context,
+                        point.as_ptr(),
+                        point.len(),
+                        trait_hash,
+                        abi_version,
+                        out.as_mut_ptr(),
+                        out.len(),
+                    )
+                };
+                if written < 0 {
+                    return Err(notwig_ext_api::ExtensionError::new(
+                        "host target resolution failed",
+                    ));
+                }
+                let Ok(written) = usize::try_from(written) else {
+                    return Err(notwig_ext_api::ExtensionError::new(
+                        "host target result is invalid",
+                    ));
+                };
+                out.truncate(written);
+                notwig_ext_api::bitcode::deserialize(&out).map_err(|error| {
+                    notwig_ext_api::ExtensionError::new(format!(
+                        "decode host targets: {error}"
+                    ))
+                })
+            }
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn notwig_host_install(
+            api: *const notwig_ext_api::HostApi,
+        ) -> i32 {
+            catch_value(-1, || {
+                if api.is_null() {
+                    return -1;
+                }
+                let api = unsafe { *api };
+                extension().set_host_calls(std::sync::Arc::new(NativeHostCalls { api }));
+                0
+            })
+        }
+    };
+
+    let wasm_task_exports = quote! {
+        #[unsafe(no_mangle)]
+        pub extern "C" fn notwig_task_start(
+            host_task: i32,
+            req_ptr: i32,
+            req_len: i32,
+        ) -> i32 {
+            catch_value(-1, || {
+                with_bytes(req_ptr, req_len, |bytes| {
+                    let request = match notwig_ext_api::bitcode::deserialize::<
+                        notwig_ext_api::RuntimeRequest,
+                    >(bytes) {
+                        Ok(request) => request,
+                        Err(_) => return -1,
+                    };
+                    let Ok(host_task) = u64::try_from(host_task) else {
+                        return -1;
+                    };
+                    extension()
+                        .start_task(host_task, &request)
+                        .map_or(-1, |task| i32::try_from(task).unwrap_or(-1))
+                })
+                .unwrap_or(-1)
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn notwig_task_poll(task: i32) -> i64 {
+            catch_value(0, || {
+                let Ok(task) = u64::try_from(task) else {
+                    return 0;
+                };
+                extension().poll_task_pointer(task)
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn notwig_task_release(task: u64) {
+            catch_unit(|| extension().release_task(task));
+        }
+    };
+
+    let native_task_exports = quote! {
+        #[unsafe(no_mangle)]
+        pub extern "C" fn notwig_task_start(
+            host_task: u64,
+            req_ptr: *const u8,
+            req_len: usize,
+        ) -> i32 {
+            catch_value(-1, || {
+                unsafe {
+                    with_bytes_ptr(req_ptr, req_len, |bytes| {
+                        let request = match notwig_ext_api::bitcode::deserialize::<
+                            notwig_ext_api::RuntimeRequest,
+                        >(bytes) {
+                            Ok(request) => request,
+                            Err(_) => return -1,
+                        };
+                        extension()
+                            .start_task(host_task, &request)
+                            .map_or(-1, |task| i32::try_from(task).unwrap_or(-1))
+                    })
+                }
+                .unwrap_or(-1)
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn notwig_task_poll(task: u64) -> NotwigNativeBytes {
+            catch_value(NotwigNativeBytes::empty(), || {
+                extension()
+                    .poll_task_result(task)
+                    .map_or_else(NotwigNativeBytes::empty, |(ptr, len)| {
+                        NotwigNativeBytes { ptr, len }
+                    })
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn notwig_task_release(task: u64) {
+            catch_unit(|| extension().release_task(task));
+        }
+    };
+
     let panic_guards = quote! {
         fn catch_status(f: impl FnOnce() -> i32) -> i32 {
             match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
@@ -113,12 +454,15 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             use notwig_ext_api::{ABI_VERSION, AbiStatus, Extension, ExtensionBuilder, NOTE_EVENT_BYTES};
 
             fn load_extension(extension: &mut ExtensionBuilder) {
+                extension.set_host_calls(std::sync::Arc::new(WasmHostCalls));
                 super::#entrypoint(extension);
             }
 
             fn extension() -> &'static Extension {
                 notwig_ext_api::lifecycle::ensure_loaded(load_extension)
             }
+
+            #wasm_host_calls
 
             #panic_guards
 
@@ -261,6 +605,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             }
            #wasm_draw_exports
            #wasm_invoke_exports
+           #wasm_task_exports
         }
 
         #[cfg(not(target_arch = "wasm32"))]
@@ -281,6 +626,8 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             fn extension() -> &'static Extension {
                 notwig_ext_api::lifecycle::ensure_loaded(load_extension)
             }
+
+            #native_host_calls
 
             #panic_guards
 
@@ -463,6 +810,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             }
            #native_draw_exports
            #native_invoke_exports
+           #native_task_exports
         }
     };
     expanded.into()

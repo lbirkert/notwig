@@ -4,10 +4,13 @@
 //! the host to start or poll calls. A task returns `Pending` only after it has
 //! enqueued exactly one host call.
 
+use std::ffi::c_void;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
+
+use serde::{Deserialize, Serialize};
 
 use crate::extension_point::ExtensionPoint;
 use crate::rpc::{ExtensionError, ExtensionTrait, RemoteTarget, RpcTransport, SharedRpcTransport};
@@ -56,8 +59,23 @@ impl<T> std::fmt::Debug for Task<T> {
     }
 }
 
+/// One host call request sent from a guest task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HostCallRequest {
+    /// Target implementation.
+    pub target: RemoteTarget,
+    /// Structural interface hash.
+    pub trait_hash: u64,
+    /// Caller ABI version.
+    pub abi_version: u32,
+    /// Method id.
+    pub method: String,
+    /// Bitcode-encoded request payload.
+    pub payload: Vec<u8>,
+}
+
 /// Result of polling a guest task or a host call.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TaskPoll {
     /// The operation is still suspended.
     Pending,
@@ -241,6 +259,21 @@ impl Future for CallFuture {
             Err(error) => Poll::Ready(Err(error)),
         }
     }
+}
+
+/// Function table installed into a native extension library.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HostApi {
+    /// Host call state pointer.
+    pub context: *const c_void,
+    /// Queues one call and returns its id.
+    pub call_start: unsafe extern "C" fn(*const c_void, u64, *const u8, usize) -> u64,
+    /// Polls one call and writes serialized `TaskPoll` bytes.
+    pub call_poll: unsafe extern "C" fn(*const c_void, u64, *mut u8, usize) -> i32,
+    /// Resolves point targets and writes serialized `Vec<RemoteTarget>` bytes.
+    pub targets:
+        unsafe extern "C" fn(*const c_void, *const u8, usize, u64, u32, *mut u8, usize) -> i32,
 }
 
 /// Drives a future to completion on the current thread.

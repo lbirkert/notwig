@@ -1,8 +1,8 @@
 # Polling Migration
 
-Status: Phase 1 (host-global scheduler) and Phase 2 (guest task storage +
-`HostCalls`) are implemented. Phase 3 (guest ABI exports / host imports) is
-next.
+Status: Phases 1-3 are implemented: host-global scheduler, guest task storage,
+and the WASM/native task exports and host-call imports. Phase 4 (move host call
+sites onto the scheduler) is next.
 
 ## Target invariants
 

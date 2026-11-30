@@ -156,6 +156,11 @@ impl ExtensionBuilder {
     pub fn register_device_extension<D: crate::DeviceExtension>(&mut self, instance: D) {
         self.extension.register_device_extension(instance);
     }
+
+    /// Installs the host call interface used by guest tasks.
+    pub fn set_host_calls(&mut self, calls: std::sync::Arc<dyn crate::HostCalls>) {
+        self.extension.set_host_calls(calls);
+    }
 }
 
 impl Default for ExtensionBuilder {

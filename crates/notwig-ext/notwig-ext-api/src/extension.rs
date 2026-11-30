@@ -163,6 +163,7 @@ pub struct Extension {
     instances: DeviceStore<DeviceSlot>,
     host_calls: OnceLock<Arc<dyn HostCalls>>,
     tasks: Mutex<BTreeMap<u64, GuestTask>>,
+    last_task_bytes: Mutex<Vec<u8>>,
     next_task: AtomicU64,
 }
 
@@ -184,6 +185,7 @@ impl Extension {
             instances: DeviceStore::new(),
             host_calls: OnceLock::new(),
             tasks: Mutex::new(BTreeMap::new()),
+            last_task_bytes: Mutex::new(Vec::new()),
             next_task: AtomicU64::new(0),
         }
     }
@@ -384,6 +386,31 @@ impl Extension {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(&task);
+    }
+
+    /// Polls one guest task and returns serialized `TaskPoll` bytes.
+    ///
+    /// The buffer stays valid until the next poll on this extension.
+    #[must_use]
+    pub fn poll_task_result(&self, task: u64) -> Option<(*const u8, usize)> {
+        let poll = self.poll_task(task);
+        let bytes = crate::bitcode::serialize(&poll).ok()?;
+        if bytes.len() > crate::abi::MAX_OUTPUT_BYTES {
+            return None;
+        }
+        let mut buffer = self
+            .last_task_bytes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *buffer = bytes;
+        Some((buffer.as_ptr(), buffer.len()))
+    }
+
+    /// Polls one guest task and returns a packed native pointer.
+    #[must_use]
+    pub fn poll_task_pointer(&self, task: u64) -> i64 {
+        self.poll_task_result(task)
+            .map_or(0, |(ptr, len)| pack_native_ptr_len(ptr as usize, len))
     }
 
     /// Declares one extension point.

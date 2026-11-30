@@ -1,5 +1,6 @@
 #![allow(unsafe_code)]
 
+use std::ffi::c_void;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -7,10 +8,12 @@ use libloading::Library;
 use notwig_core::ParamValue;
 use notwig_ext_api::{
     ABI_VERSION, AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext, BottomPanelFrame,
-    CommandContext, CommandEffect, DeviceDrawContext, ExtensionRegistrations, MAX_COMMAND_EDITS,
-    MAX_OUTPUT_BYTES, MAX_PANEL_FRAME_BYTES, PanelFrame,
+    CommandContext, CommandEffect, DeviceDrawContext, ExtensionRegistrations, HostApi,
+    HostCallRequest, MAX_COMMAND_EDITS, MAX_OUTPUT_BYTES, MAX_PANEL_FRAME_BYTES, PanelFrame,
+    RemoteTarget, TaskPoll,
 };
 
+use crate::call_state::{HostCallState, QueuedCall};
 use crate::error::ExtensionError;
 use crate::wire::{check_status_with, param_wire};
 
@@ -38,6 +41,10 @@ type CommandFn = unsafe extern "C" fn(*const u8, usize, *const u8, usize) -> Nat
 type InvokeFn = unsafe extern "C" fn(*const u8, usize) -> NativeBytes;
 type PhaseFn = unsafe extern "C" fn() -> i32;
 type RegistrationsFn = unsafe extern "C" fn() -> NativeBytes;
+type TaskStartFn = unsafe extern "C" fn(u64, *const u8, usize) -> i32;
+type TaskPollFn = unsafe extern "C" fn(u64) -> NativeBytes;
+type TaskReleaseFn = unsafe extern "C" fn(u64);
+type HostInstallFn = unsafe extern "C" fn(*const HostApi) -> i32;
 
 /// A loaded native extension shared library.
 pub(crate) struct NativeLibrary {
@@ -62,10 +69,18 @@ pub(crate) struct NativeLibrary {
     load: Option<PhaseFn>,
     unload: Option<PhaseFn>,
     registrations: Option<RegistrationsFn>,
+    task_start: Option<TaskStartFn>,
+    task_poll: Option<TaskPollFn>,
+    task_release: Option<TaskReleaseFn>,
+    host_install: Option<HostInstallFn>,
+    calls: Arc<HostCallState>,
 }
 
 impl NativeLibrary {
-    pub(crate) fn load(path: &Path) -> Result<Arc<Self>, ExtensionError> {
+    pub(crate) fn load(
+        path: &Path,
+        calls: Arc<HostCallState>,
+    ) -> Result<Arc<Self>, ExtensionError> {
         let library = unsafe { Library::new(path) }
             .map_err(|error| ExtensionError::Native(format!("load {}: {error}", path.display())))?;
         unsafe {
@@ -153,8 +168,36 @@ impl NativeLibrary {
                     .get::<RegistrationsFn>(b"notwig_ext_registrations\0")
                     .ok()
                     .map(|function| *function),
+                task_start: library
+                    .get::<TaskStartFn>(b"notwig_task_start\0")
+                    .ok()
+                    .map(|function| *function),
+                task_poll: library
+                    .get::<TaskPollFn>(b"notwig_task_poll\0")
+                    .ok()
+                    .map(|function| *function),
+                task_release: library
+                    .get::<TaskReleaseFn>(b"notwig_task_release\0")
+                    .ok()
+                    .map(|function| *function),
+                host_install: library
+                    .get::<HostInstallFn>(b"notwig_host_install\0")
+                    .ok()
+                    .map(|function| *function),
+                calls: Arc::clone(&calls),
                 _library: library,
             });
+            if let Some(install) = loaded.host_install {
+                let api = HostApi {
+                    context: Arc::as_ptr(&calls).cast::<c_void>(),
+                    call_start: native_call_start,
+                    call_poll: native_call_poll,
+                    targets: native_targets,
+                };
+                if install(&raw const api) != 0 {
+                    return Err(ExtensionError::Abi("native host API install failed".into()));
+                }
+            }
             Ok(loaded)
         }
     }
@@ -363,6 +406,51 @@ impl NativeInstance {
             .map_err(|error| ExtensionError::Abi(format!("decode invoke response: {error}")))
     }
 
+    pub(crate) fn start_task(
+        &mut self,
+        host_task: u64,
+        request: &notwig_ext_api::RuntimeRequest,
+    ) -> Result<u64, ExtensionError> {
+        let Some(task_start) = self.library.task_start else {
+            return Err(ExtensionError::MissingExport("notwig_task_start".into()));
+        };
+        let bytes = notwig_ext_api::bitcode::serialize(request)
+            .map_err(|error| ExtensionError::Abi(format!("encode task request: {error}")))?;
+        let task = unsafe { task_start(host_task, bytes.as_ptr(), bytes.len()) };
+        if task < 0 {
+            return Err(ExtensionError::Abi("native task start failed".into()));
+        }
+        Ok(u64::try_from(task).unwrap_or(0))
+    }
+
+    pub(crate) fn poll_task(&mut self, task: u64) -> Result<TaskPoll, ExtensionError> {
+        let Some(task_poll) = self.library.task_poll else {
+            return Err(ExtensionError::MissingExport("notwig_task_poll".into()));
+        };
+        let bytes = unsafe { task_poll(task) };
+        let bytes = read_bytes(bytes)?;
+        notwig_ext_api::bitcode::deserialize(&bytes)
+            .map_err(|error| ExtensionError::Abi(format!("decode task poll: {error}")))
+    }
+
+    pub(crate) fn release_task(&mut self, task: u64) {
+        if let Some(task_release) = self.library.task_release {
+            unsafe { task_release(task) };
+        }
+    }
+
+    pub(crate) fn host_calls(&self) -> Arc<HostCallState> {
+        Arc::clone(&self.library.calls)
+    }
+
+    pub(crate) fn take_host_calls(&self) -> Vec<QueuedCall> {
+        self.library.calls.take_requests()
+    }
+
+    pub(crate) fn complete_host_call(&self, call: u64, reply: TaskPoll) {
+        self.library.calls.complete(call, reply);
+    }
+
     pub(crate) fn execute_command(
         &mut self,
         id: &str,
@@ -451,6 +539,80 @@ impl NativeInstance {
     }
 }
 
+unsafe extern "C" fn native_call_start(
+    context: *const c_void,
+    caller: u64,
+    ptr: *const u8,
+    len: usize,
+) -> u64 {
+    if context.is_null() || (ptr.is_null() && len != 0) {
+        return 0;
+    }
+    let state = unsafe { &*context.cast::<HostCallState>() };
+    let bytes = if len == 0 {
+        &[][..]
+    } else {
+        unsafe { std::slice::from_raw_parts(ptr, len) }
+    };
+    let Ok(request) = notwig_ext_api::bitcode::deserialize::<HostCallRequest>(bytes) else {
+        return 0;
+    };
+    state.start(caller, request)
+}
+
+unsafe extern "C" fn native_call_poll(
+    context: *const c_void,
+    call: u64,
+    out_ptr: *mut u8,
+    out_cap: usize,
+) -> i32 {
+    if context.is_null() || out_ptr.is_null() {
+        return -1;
+    }
+    let state = unsafe { &*context.cast::<HostCallState>() };
+    let poll = state.poll(call);
+    let Ok(bytes) = notwig_ext_api::bitcode::serialize(&poll) else {
+        return -1;
+    };
+    if bytes.len() > out_cap {
+        return -2;
+    }
+    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, bytes.len()) };
+    i32::try_from(bytes.len()).unwrap_or(-2)
+}
+
+unsafe extern "C" fn native_targets(
+    context: *const c_void,
+    point_ptr: *const u8,
+    point_len: usize,
+    trait_hash: u64,
+    abi_version: u32,
+    out_ptr: *mut u8,
+    out_cap: usize,
+) -> i32 {
+    if context.is_null() || out_ptr.is_null() || (point_ptr.is_null() && point_len != 0) {
+        return -1;
+    }
+    let state = unsafe { &*context.cast::<HostCallState>() };
+    let point = if point_len == 0 {
+        &[][..]
+    } else {
+        unsafe { std::slice::from_raw_parts(point_ptr, point_len) }
+    };
+    let Ok(point) = std::str::from_utf8(point) else {
+        return -1;
+    };
+    let targets: Vec<RemoteTarget> = state.targets(point, trait_hash, abi_version);
+    let Ok(bytes) = notwig_ext_api::bitcode::serialize(&targets) else {
+        return -1;
+    };
+    if bytes.len() > out_cap {
+        return -2;
+    }
+    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, bytes.len()) };
+    i32::try_from(bytes.len()).unwrap_or(-2)
+}
+
 fn read_bytes(bytes: NativeBytes) -> Result<Vec<u8>, ExtensionError> {
     read_bytes_with_limit(bytes, MAX_OUTPUT_BYTES)
 }
@@ -468,4 +630,58 @@ fn read_bytes_with_limit(bytes: NativeBytes, max: usize) -> Result<Vec<u8>, Exte
 
 fn check_status(status: i32) -> Result<(), ExtensionError> {
     check_status_with(status, ExtensionError::Native)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use notwig_ext_api::{HostCallRequest, RemoteTarget, TaskPoll};
+
+    fn request() -> HostCallRequest {
+        HostCallRequest {
+            target: RemoteTarget::new("impl", 1),
+            trait_hash: 1,
+            abi_version: 2,
+            method: "run".to_owned(),
+            payload: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn native_host_call_api_round_trips() {
+        let state = HostCallState::default();
+        let context = (&raw const state).cast::<c_void>();
+        let bytes = notwig_ext_api::bitcode::serialize(&request()).expect("encode request");
+        let call = unsafe { native_call_start(context, 7, bytes.as_ptr(), bytes.len()) };
+        assert_ne!(call, 0);
+        assert_eq!(state.take_requests().len(), 1);
+
+        state.complete(call, TaskPoll::Ready(b"ok".to_vec()));
+        let mut out = vec![0_u8; 1024];
+        let len = unsafe { native_call_poll(context, call, out.as_mut_ptr(), out.len()) };
+        assert!(len > 0);
+        out.truncate(usize::try_from(len).expect("length"));
+        let poll: TaskPoll = notwig_ext_api::bitcode::deserialize(&out).expect("decode poll");
+        assert_eq!(poll, TaskPoll::Ready(b"ok".to_vec()));
+
+        state.set_targets("point", 1, 2, vec![RemoteTarget::new("impl", 1)]);
+        let point = b"point";
+        let mut out = vec![0_u8; 1024];
+        let len = unsafe {
+            native_targets(
+                context,
+                point.as_ptr(),
+                point.len(),
+                1,
+                2,
+                out.as_mut_ptr(),
+                out.len(),
+            )
+        };
+        assert!(len > 0);
+        out.truncate(usize::try_from(len).expect("length"));
+        let targets: Vec<RemoteTarget> =
+            notwig_ext_api::bitcode::deserialize(&out).expect("decode targets");
+        assert_eq!(targets.len(), 1);
+    }
 }

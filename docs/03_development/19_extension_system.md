@@ -2,11 +2,11 @@
 
 Status: package loading, lifecycle phases, extension points, typed interfaces,
 device DSP, commands, audio sub-editors, bottom panels, the clipboard provider,
-the cooperative task runtime for async extension traits, structural trait hashes,
-host-side contract validation, and the in-process runtime/transport core are
-implemented. The package host uses synchronous
-`notwig_ext_invoke` calls for typed descriptors and UI draws; guest `notwig_task_*`
-exports and package-to-package task calls remain open.
+the host-global task scheduler, guest task storage and task/host-call ABI,
+structural trait hashes, host-side contract validation, and the in-process
+runtime/transport core are implemented. Host descriptors, commands, and UI draws
+still use the synchronous `notwig_ext_invoke` bridge; wiring those call sites and
+package-to-package task calls through the scheduler remains open.
 
 This is the development reference for the extension system. Author-facing
 recipes live in [`02_extensions`](../02_extensions/00_overview.md).
@@ -303,7 +303,7 @@ uses the scheduler.
 | --- | --- |
 | Host-global `Frame` stack, call table, `process` loop | Implemented |
 | Guest task table + `HostCalls` start/poll/targets | Implemented |
-| Guest `notwig_task_*` exports and host imports | Pending |
+| Guest `notwig_task_*` exports and host call imports | Implemented |
 | Host call sites driven through the scheduler | Pending |
 | Synchronous `notwig_ext_invoke` / `block_on` bridge | Implemented; temporary |
 | Package-to-package task calls | Pending |
@@ -385,8 +385,10 @@ Rules:
 - async methods are not allowed on the audio callback. Device DSP stays on the
   dedicated synchronous block ABI.
 
-The package host still calls `notwig_ext_invoke` synchronously as a temporary
-bridge. Guest `notwig_task_*` exports and host-side polling are the next step.
+The guest task exports and host call imports are in place for WASM and native
+packages. Host descriptors, commands, and UI draws still use the synchronous
+`notwig_ext_invoke` bridge; moving those call sites onto the scheduler is the
+next step.
 
 ## 6. UI embedding model
 
@@ -484,6 +486,10 @@ contract requires a bump.
 | `notwig_ext_unload()` | instance drop | `AbiStatus`; optional cleanup |
 | `notwig_alloc` / `notwig_free` | WASM calls | bump-heap pointer |
 | `notwig_ext_invoke(request)` | typed descriptor/draw/execute | bitcode `RuntimeResponse` |
+| `notwig_task_start(host_task, request)` | start a guest task | guest task id |
+| `notwig_task_poll(task)` | poll a guest task | packed serialized `TaskPoll` |
+| `notwig_task_release(task)` | release a guest task | removes it |
+| `notwig_host_install(api)` | native extension load | installs host call functions |
 | `notwig_device_describe(type)` | package load | serialized `DeviceSpec` |
 | `notwig_device_create(type)` | engine build / panel draw | handle or failure |
 | `notwig_device_prepare(handle, rate, block, channels)` | before processing | `AbiStatus` |
@@ -497,7 +503,9 @@ Legacy `notwig_command_execute` and `notwig_audio_sub_editor_*` /
 `notwig_bottom_panel_*` exports are still accepted from older packages but new
 macros emit `notwig_ext_invoke` for those points.
 
-WASM imports are limited to `notwig.host.log` and `notwig.host.notify` today.
+WASM imports are `notwig.host.log`, `notwig.host.notify`, `call_start`,
+`call_poll`, and `targets`. Native packages receive the same call functions
+through `notwig_host_install`.
 WASM uses a fixed 1 MiB bump heap; JSON results use packed `(ptr, len)` in a
 `u64`; native uses a two-word struct. `AbiStatus` values are `Ok = 0`,
 `Error = -1`, `BufferTooSmall = -2`, `UnknownDevice = -3`,
@@ -552,10 +560,10 @@ panics.
 - Cross-package point-contract validation uses the declaring package's point and
   the built-in host points. A package registering against another package's
   custom point still needs the shared point map.
-- Package typed RPC is not routed through the task ABI yet. The host scheduler
-  and guest task storage/host-call interface are implemented, but the guest
-  `notwig_task_*` exports and host imports are not wired. Host descriptors/draws/
-  commands still use the synchronous `notwig_ext_invoke` bridge.
+- Package typed RPC is not routed through the scheduler yet. The guest
+  `notwig_task_*` exports and host call imports are implemented, but host
+  descriptors/draws/commands still use the synchronous `notwig_ext_invoke`
+  bridge. Package-to-package task calls need Phase 4 host wiring.
 - `BottomPanelHost`/`AudioSubEditorHost` are still the UI-thread adapters; they
   can be replaced by generated handles once the runtime transport is wired.
 - `get_extensions(EP)`/`get_extension(EP)` and `CoreExtensionRegistry` still use
@@ -603,7 +611,10 @@ panics.
 
 - `host.rs`, `compiled.rs`, `contributions.rs`: discovery, loading, resolution,
   descriptor queries, and target maps.
+- `abi/host.rs`: WASM host imports for logs, host calls, and target resolution.
+- `native.rs`: native task exports and host call function table.
 - `scheduler.rs`: host-global `Frame` stack, call table, and `process` loop.
+- `call_state.rs`: host call queue/reply table shared with guest imports.
 - `runtime.rs`: legacy per-extension runtime threads, routing, reentrant pumping.
 - `abi/`, `native.rs`: native/WASM execution.
 - `web/`: browser host.
