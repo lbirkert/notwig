@@ -3,11 +3,10 @@ use notwig_core::TrackId;
 use crate::widgets::SnapSettings;
 
 mod notifications;
-mod selection;
 mod viewport;
 
 pub use notifications::{Notification, NotificationKind};
-pub use selection::{Selection, SelectionGroup, TimeSelection};
+pub use notwig_core::selection::{ArrangerSelection as Selection, SelectionGroup, TimeSelection};
 pub use viewport::Viewport;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

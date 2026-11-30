@@ -106,11 +106,13 @@ that needs them; most cross-layer types live in `notwig-core`.
 | --- | --- | --- |
 | `S_doc` | Canonical project document | Serializable and undoable |
 | `S_rt` | Engine-owned transport, meters, and playback state | Not persisted |
-| `S_ui` | Ephemeral view state: selection, drags, open panels, drafts | Not persisted |
+| `S_sel` | Canonical selection held by `Workspace`; arranger selection is restored with undo/redo | Not persisted |
+| `S_ui` | Ephemeral view state: drags, open panels, drafts, and editor-local selection still being migrated | Not persisted |
 
 `ProjectDoc` is the single source of truth for tracks, clips, devices, assets,
-transport locates, and mixer/device parameter values. UI views are projections
-of `S_doc` plus `S_rt` observations.
+transport locates, and mixer/device parameter values. `ProjectSelection` is a
+separate canonical session value, not part of the serialized document. UI views
+are projections of `S_doc`, `S_sel`, and `S_rt` observations.
 
 The engine owns the authoritative playhead during playback. The document stores
 the locate/last-saved playhead. Stop returns to the play start captured when

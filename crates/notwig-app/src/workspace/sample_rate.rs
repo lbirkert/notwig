@@ -53,6 +53,7 @@ impl Workspace {
         }
 
         self.doc.meta.sample_rate = rate;
+        self.bump_edit_epoch();
         self.dirty = true;
         self.prepare_asset();
         self.request_engine_rebuild();

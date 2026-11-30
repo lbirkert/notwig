@@ -98,6 +98,8 @@ impl Workspace {
             .map_err(|err| err.to_string())?
             .ok_or_else(|| "no autosave snapshots are available".to_string())?;
         self.doc = doc;
+        self.selection = notwig_core::ProjectSelection::default();
+        self.bump_edit_epoch();
         self.dirty = true;
         self.recovery_offered = false;
         self.play_start = None;

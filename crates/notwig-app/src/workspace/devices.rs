@@ -368,6 +368,7 @@ impl Workspace {
                 encoding: PLUGIN_STATE_ENCODING.into(),
             });
         }
+        self.bump_edit_epoch();
         self.dirty = true;
     }
 

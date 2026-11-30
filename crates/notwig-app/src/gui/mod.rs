@@ -723,13 +723,24 @@ impl eframe::App for NotwigApp {
         for spec in self.workspace.extension_specs() {
             self.ui.registry.register(spec.clone());
         }
+        self.ui.state.selection = self.workspace.selection.arranger.clone();
         let intents = self.ui.show(ctx, &self.workspace.doc, &runtime);
+        self.workspace
+            .set_arranger_selection(self.ui.state.selection.clone());
+        let mut selection_restored = false;
         for intent in intents {
+            selection_restored |= matches!(&intent, UiIntent::Undo | UiIntent::Redo);
             if matches!(intent, UiIntent::Quit) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             } else {
                 self.handle_intent(intent);
             }
+        }
+        if selection_restored {
+            self.ui.state.selection = self.workspace.selection.arranger.clone();
+        } else {
+            self.workspace
+                .set_arranger_selection(self.ui.state.selection.clone());
         }
         self.show_recovery_dialog(ctx);
         if let Some(opacity) = self.startup_splash.opacity() {

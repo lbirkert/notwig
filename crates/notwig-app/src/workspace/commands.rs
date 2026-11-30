@@ -33,10 +33,12 @@ impl Workspace {
                 | CommandPayload::Pause
                 | CommandPayload::Stop
         );
-        let before = record_undo.then(|| self.doc.clone());
+        let before = record_undo.then(|| (self.doc.clone(), self.selection.clone()));
         match apply(&self.doc, &Command::new(payload)) {
             Ok(result) => {
                 self.doc = result.doc;
+                self.selection.prune(&self.doc);
+                self.bump_edit_epoch();
                 self.dirty = true;
                 tracing::debug!(
                     revision = self.doc.revision,
@@ -44,8 +46,9 @@ impl Workspace {
                     undo = record_undo,
                     "applied project command"
                 );
-                if let Some(before) = before {
-                    self.history.record(before, structural);
+                if let Some((before, selection)) = before {
+                    self.history
+                        .record_with_selection(before, selection, structural);
                 }
                 if structural {
                     self.request_engine_rebuild();
@@ -69,10 +72,16 @@ impl Workspace {
     }
 
     pub fn undo(&mut self) -> Result<(), String> {
-        let Some(entry) = self.history.undo(&self.doc) else {
+        let Some(entry) = self
+            .history
+            .undo_with_selection(&self.doc, self.selection.clone())
+        else {
             return Ok(());
         };
         self.doc = entry.doc;
+        self.selection = entry.selection;
+        self.selection.prune(&self.doc);
+        self.bump_edit_epoch();
         self.dirty = true;
         tracing::debug!(revision = self.doc.revision, "undid project command");
         if entry.structural {
@@ -85,10 +94,16 @@ impl Workspace {
     }
 
     pub fn redo(&mut self) -> Result<(), String> {
-        let Some(entry) = self.history.redo(&self.doc) else {
+        let Some(entry) = self
+            .history
+            .redo_with_selection(&self.doc, self.selection.clone())
+        else {
             return Ok(());
         };
         self.doc = entry.doc;
+        self.selection = entry.selection;
+        self.selection.prune(&self.doc);
+        self.bump_edit_epoch();
         self.dirty = true;
         tracing::debug!(revision = self.doc.revision, "redid project command");
         if entry.structural {
@@ -211,6 +226,7 @@ impl Workspace {
         }
         let command_count = payloads.len();
         let before = self.doc.clone();
+        let before_selection = self.selection.clone();
         let mut doc = self.doc.clone();
         let mut structural = false;
         let mut engine_msgs = Vec::new();
@@ -221,6 +237,8 @@ impl Workspace {
             engine_msgs.extend(result.engine_msgs);
         }
         self.doc = doc;
+        self.selection.prune(&self.doc);
+        self.bump_edit_epoch();
         self.dirty = true;
         tracing::debug!(
             revision = self.doc.revision,
@@ -228,7 +246,8 @@ impl Workspace {
             structural,
             "applied project command batch"
         );
-        self.history.record(before, structural);
+        self.history
+            .record_with_selection(before, before_selection, structural);
         if structural {
             self.request_engine_rebuild();
         } else {

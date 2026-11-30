@@ -7,7 +7,9 @@ use crate::protocol::{
     AffectedSet, Command, CommandPayload, DocChange, EngineMsg, PlaybackSchedule, StateDelta,
 };
 
-use super::{ApplyResult, assets, automation, clips, devices, notes, tracks, transport};
+use super::{
+    ApplyOutcome, ApplyResult, assets, automation, clips, devices, notes, tracks, transport,
+};
 
 #[derive(Default)]
 pub(super) struct Changes {
@@ -33,22 +35,32 @@ impl Changes {
 
 pub fn apply(doc: &ProjectDoc, command: &Command) -> Result<ApplyResult, CoreError> {
     let mut next = doc.clone();
-    let mut changes = Changes::default();
-    let engine_msgs = apply_payload(&mut next, &command.payload, &mut changes)?;
+    let outcome = apply_in_place(&mut next, command)?;
     // The apply boundary is the single place that guarantees the returned
     // document is internally consistent. Commands may perform narrower checks
     // while mutating, but no command may hand back a document that fails the
     // document-wide contracts.
-    next.validate()?;
-    let rev = next.allocate_revision();
-    next.meta.modified_utc = next.meta.modified_utc.max(next.meta.created_utc);
+    let rev = super::finalize(&mut next)?;
     Ok(ApplyResult {
         doc: next,
         delta: StateDelta {
             rev,
-            changes: changes.changes,
-            affected: changes.affected,
+            changes: outcome.changes,
+            affected: outcome.affected,
         },
+        engine_msgs: outcome.engine_msgs,
+    })
+}
+
+pub(crate) fn apply_in_place(
+    doc: &mut ProjectDoc,
+    command: &Command,
+) -> Result<ApplyOutcome, CoreError> {
+    let mut changes = Changes::default();
+    let engine_msgs = apply_payload(doc, &command.payload, &mut changes)?;
+    Ok(ApplyOutcome {
+        changes: changes.changes,
+        affected: changes.affected,
         engine_msgs,
     })
 }

@@ -7,7 +7,10 @@ use crate::engine_build::EngineBuild;
 use crate::history::History;
 use crate::plugins::{PluginCatalog, plugin_entries};
 use notwig_core::dsp::{DeviceFactory, DeviceSpec, MonitorRegistry};
-use notwig_core::{AssetId, AudioAssetBuffer, DeviceId, Id, Meta, ProjectDoc, SampleRate};
+use notwig_core::{
+    ArrangerSelection, AssetId, AudioAssetBuffer, DeviceId, Id, Meta, ProjectDoc, ProjectSelection,
+    SampleRate,
+};
 use notwig_engine::EngineControl;
 use notwig_ext_api::{CoreExtensionRegistry, EP_NOTWIG_CLIPBOARD};
 use notwig_plugins::{PluginDescriptor, PluginState};
@@ -43,6 +46,7 @@ const OFFLINE_BLOCK_SIZE: usize = 4096;
 
 pub struct Workspace {
     pub doc: ProjectDoc,
+    pub selection: ProjectSelection,
     pub bundle: Option<PathBuf>,
     pub dirty: bool,
     pub assets: BTreeMap<AssetId, Arc<AudioAssetBuffer>>,
@@ -72,6 +76,7 @@ pub struct Workspace {
     extensions: CoreExtensionRegistry,
     device_clipboard: Option<device_clipboard::DeviceClipboard>,
     history: History,
+    edit_epoch: u64,
     engine_build: EngineBuild,
     #[cfg(not(target_arch = "wasm32"))]
     engine_process: Option<EngineClientHandle>,
@@ -142,6 +147,7 @@ impl Workspace {
         let engine_control = EngineControl::new();
         let mut workspace = Self {
             doc,
+            selection: ProjectSelection::default(),
             bundle,
             dirty,
             assets: BTreeMap::new(),
@@ -180,6 +186,7 @@ impl Workspace {
             },
             device_clipboard: None,
             history: History::default(),
+            edit_epoch: 0,
             engine_build: EngineBuild::new(),
             #[cfg(not(target_arch = "wasm32"))]
             engine_process: None,
@@ -192,6 +199,27 @@ impl Workspace {
         workspace.load_plugin_states();
         workspace.request_engine_rebuild();
         workspace
+    }
+}
+
+impl Workspace {
+    pub fn set_arranger_selection(&mut self, selection: ArrangerSelection) {
+        self.selection.arranger = selection;
+        self.selection.prune(&self.doc);
+    }
+
+    pub fn set_selection(&mut self, selection: ProjectSelection) {
+        self.selection = selection;
+        self.selection.prune(&self.doc);
+    }
+
+    #[must_use]
+    pub fn edit_epoch(&self) -> u64 {
+        self.edit_epoch
+    }
+
+    pub(super) fn bump_edit_epoch(&mut self) {
+        self.edit_epoch = self.edit_epoch.saturating_add(1);
     }
 }
 

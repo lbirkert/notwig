@@ -48,7 +48,8 @@ or commands uses the types in this crate.
 | `time.rs` | `TimeMus`, `TimeAudio`, `RangeMus`, `Rational`, `TempoMap`, units |
 | `tracks.rs` | Track kinds, mixer, routing, `TrackForest` |
 | `sequencer.rs` | `ClipEntity`, `MidiClipData`, `AudioClipData`, `AudioSlice`, audio gain curves |
-| `curve.rs` | Ordered time/value curves, curvature interpolation, and validation |
+| `curve.rs` | Ordered time/value curves, curvature interpolation, validation, and stable curve fingerprints |
+| `selection.rs` | Canonical arranger/editor selection types and stale-reference pruning |
 | `clipboard.rs` | Shared arranger, audio-clip, curve, and device clipboard payloads |
 | `protocol/` | Commands, deltas, queries, plans, schedules, engine messages, RT events |
 | `apply/` | Command application by family: transport, tracks, clips, notes, devices, assets, audio; `apply` enforces an end-state document validation |
@@ -79,7 +80,8 @@ Integration tests live in `tests/`:
 - `tempo_audio.rs` — sample-locked audio rescaling and lane overlap resolution.
 - `midi_notes.rs` — MIDI note command validation and editing.
 - `schedule_emission.rs` — playback schedule extraction from the document.
-- `curve.rs` — ordering, validation, and curvature interpolation.
+- `curve.rs` — ordering, validation, curvature interpolation, and curve fingerprints.
+- `selection.rs` — canonical arranger/editor selection state and pruning.
 - `recording.rs` — record-arm, input selection, monitoring, and recording state.
 - `dsp_stock.rs` — stock device behavior, including allocation-free chain blocks.
 - `dsp_graph.rs` — bypass, nested-chain, latency, and registry version selection.

@@ -97,6 +97,28 @@ impl Curve {
         self.points.is_empty()
     }
 
+    /// Returns a stable fingerprint of the current point values.
+    ///
+    /// Selection stores this fingerprint so index-based curve selections can be
+    /// invalidated when the curve changes without a matching selection update.
+    #[must_use]
+    pub fn fingerprint(&self) -> u64 {
+        const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+        const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
+        let mut hash = FNV_OFFSET;
+        for point in &self.points {
+            for bits in [
+                point.time.as_f64().to_bits(),
+                point.value.to_bits(),
+                point.curvature.to_bits(),
+            ] {
+                hash ^= bits;
+                hash = hash.wrapping_mul(FNV_PRIME);
+            }
+        }
+        hash
+    }
+
     /// Returns the number of points.
     #[must_use]
     pub fn len(&self) -> usize {

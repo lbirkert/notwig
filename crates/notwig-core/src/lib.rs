@@ -9,11 +9,12 @@ pub mod dsp;
 pub mod edit;
 pub mod ids;
 pub mod protocol;
+pub mod selection;
 pub mod sequencer;
 pub mod time;
 pub mod tracks;
 
-pub use apply::{ApplyResult, apply};
+pub use apply::{ApplyOutcome, ApplyResult, apply, apply_in_place, finalize};
 pub use automation::{AutomationLane, AutomationState, AutomationTarget, TrackParam};
 pub use clipboard::{ClipLane, Clipboard};
 pub use curve::{Curve, CurvePoint, MAX_CURVATURE, MIN_CURVATURE, shape_ratio};
@@ -28,6 +29,10 @@ pub use ids::{
 pub use protocol::{
     AffectedSet, Command, CommandPayload, DocChange, EngineMsg, PlanHandle, PlaybackSchedule,
     Query, QueryResult, RtEvent, StateDelta,
+};
+pub use selection::{
+    ArrangerSelection, AudioSelection, AutomationSelection, CurveSelection, EditorSelection,
+    MidiSelection, ProjectSelection, SelectionGroup, TimeSelection,
 };
 pub use sequencer::{
     ArrangerState, AudioClipData, ClipEntity, ClipKind, ClipPayload, ExprValue, FadeShape, Lane,
