@@ -261,8 +261,8 @@ sequenceDiagram
   Host-->>UI: EditorOpened
   UI->>Host: SetParam / Focus / Close
   Host->>Window: set_parameter / focus / save_state
-  Host-->>UI: EditorParam (50 ms poll)
   Window-->>Host: poll_changes
+  Host-->>UI: EditorParam (50 ms poll)
   Host-->>UI: EditorClosed { state }
   UI->>UI: store_plugin_state -> state/<device>.json
 ```

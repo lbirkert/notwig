@@ -150,8 +150,9 @@ boundaries. Install `mdbook` and the `mdbook-mermaid-ssr` preprocessor
 (`cargo install mdbook mdbook-mermaid-ssr`), ensure Chromium or Chrome is
 available, then run `mdbook build` from the repository root. Set
 `CHROME=./scripts/chrome-no-sandbox` when the build environment cannot use the
-Chrome sandbox (containers and CI). The preprocessor
-renders Mermaid diagrams to SVG during the build.
+Chrome sandbox (containers and CI). The preprocessor renders Mermaid diagrams
+to SVG during the build. `docs/theme/mermaid.css` gives those inline SVGs a
+light background so they stay readable in dark mdBook themes.
 
 ## Inspiration
 

@@ -27,6 +27,12 @@ question instead of reading top to bottom.
 
 ```mermaid
 flowchart LR
+  subgraph Loader thread
+    P[CompiledPlan] --> F[Instantiate stock, plugin, extension processors]
+    F --> L[Prepare and allocate]
+    L --> PR[PreparedRuntime]
+  end
+
   subgraph Audio thread
     T[Transport + schedule] --> C[Clip and note playback]
     C --> B[Per-track stereo buffer]
@@ -35,12 +41,6 @@ flowchart LR
     G --> R[Main routing and sends]
     R --> M[Master chain]
     M --> O[Output and meters]
-  end
-
-  subgraph Loader thread
-    P[CompiledPlan] --> F[Instantiate stock, plugin, extension processors]
-    F --> L[Prepare and allocate]
-    L --> PR[PreparedRuntime]
   end
 
   PR -.->|swap at sync point| D
@@ -272,7 +272,7 @@ sequenceDiagram
   Factory->>Host: instantiate extension instance
   Host->>Guest: notwig_device_create(type_id)
   Guest-->>Host: device handle
-  Plan->>Guest: notwig_device_prepare(handle, rate, block, channels)
+  Factory->>Guest: notwig_device_prepare(handle, rate, block, channels)
   Audio->>Guest: notwig_device_process(handle, audio, frames, events)
   Guest-->>Audio: processed block + status
 ```
@@ -322,7 +322,7 @@ order, then each track is multiplied by its gain and pan and routed to its main
 output and active sends.
 
 ```mermaid
-flowchart TD
+flowchart LR
   A[Track clip buffer] --> B[Device chain]
   B --> C[Gain and pan]
   C --> D[Main output path]
@@ -394,7 +394,7 @@ milliseconds = frames / sample_rate * 1000
 A monitored input sample crosses two independent device buffers:
 
 ```mermaid
-flowchart TD
+flowchart LR
   In["Input device: capture block n and n+1"] --> Publish["Input callback publishes block n"]
   Publish --> Bus["InputBus: block n"]
   Bus --> Drain["Next output callback drains block n"]
@@ -483,7 +483,7 @@ All DSP, including the low monitor chain, runs inside the device callback.
 #### Worker path
 
 ```mermaid
-flowchart TD
+flowchart LR
   IC["Input callback"] --> Q["InputBus monitor queues"]
   Q --> R["notwig-project-render"]
   R --> H["High project steps"]
@@ -564,7 +564,7 @@ device. Named mono and stereo inputs are aliases for channels on that device. Ea
 armed track receives one preallocated slot in `notwig-engine::InputBus`.
 
 ```mermaid
-flowchart TD
+flowchart LR
   IC["Input callback"] --> TS["Timestamp capture"]
   TS --> CH["Select mono/stereo channels"]
   CH --> MQ["Monitor queue"]

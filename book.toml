@@ -12,6 +12,7 @@ create-missing = false
 site-url = "https://notwig.lbirkert.com/"
 git-repository-url = "https://github.com/lbirkert/notwig"
 edit-url-template = "https://github.com/lbirkert/notwig/edit/main/{path}"
+additional-css = ["docs/theme/mermaid.css"]
 
 [preprocessor.mermaid-ssr]
 command = "mdbook-mermaid-ssr"

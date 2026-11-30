@@ -121,7 +121,7 @@ manifest.
 ### 4.3 Lifecycle
 
 ```mermaid
-flowchart TD
+flowchart LR
   A[Scan package directories] --> B[Parse and validate manifests]
   B --> C[Preload each runnable entrypoint]
   C --> D[Load each runnable entrypoint]

@@ -20,22 +20,22 @@ control thread, a loader thread, and a main loop that owns editor windows
 sequenceDiagram
   participant UI as UI process
   participant Client as EngineClient reader
-  participant Reader as IPC reader (stdin)
+  participant IPC as IPC reader/writer
   participant Worker as EngineWorker control loop
   participant Audio as AudioService / CPAL
   participant Loader as Loader thread
-  participant Writer as IPC writer (stdout)
-  participant Editor as EditorHost windows
+  participant Editor as EditorHost (main loop)
 
   UI->>UI: compile plan on build thread
-  UI->>Reader: WireBuild (length-prefixed postcard)
-  Reader->>Worker: build request
+  UI->>IPC: WireBuild / control / editor requests
+  IPC->>Worker: build/control request
   Worker->>Audio: transport and control
   Worker->>Loader: prepare runtime and plugins
-  Worker-->>Writer: snapshots, build/editor/recording
-  Writer-->>Client: stdout messages
+  Worker-->>IPC: snapshots, build/editor/recording
+  IPC-->>Client: stdout messages
   Client-->>UI: snapshots and editor events
-  Editor->>Editor: native plugin windows
+  IPC->>Editor: open/focus/close editor requests
+  Editor-->>IPC: editor state/events
 ```
 
 ## 2. Framing and handshake
@@ -81,6 +81,7 @@ Both build stages keep at most one follow-up request:
 
 ```mermaid
 stateDiagram-v2
+  direction LR
   [*] --> Idle
   Idle --> Building: Build
   Building --> Queued: Build (replace older queued)
