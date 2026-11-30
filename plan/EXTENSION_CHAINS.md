@@ -16,7 +16,7 @@ Related:
 
 - `DeviceSpec::container: Option<ContainerSpec>` in `notwig-core`. This was an
   additive field, but it changed the spec wire layout; the current
-  `ABI_VERSION` is `9`.
+  `ABI_VERSION` is `10`.
 - `ContainerSpec { routing, wet_param }`:
   - `ContainerRouting::StageThenChildren` (default): stage, then child chain.
   - `ContainerRouting::ChildrenThenStage`: child chain, then stage.

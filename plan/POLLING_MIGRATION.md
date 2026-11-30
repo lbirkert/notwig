@@ -1,10 +1,10 @@
 # Polling Migration
 
-Status: Phases 1-4 are implemented for typed commands and typed UI draws:
-host-global scheduler, guest task storage, WASM/native task exports and host-call
-imports, and the host scheduler bridge. Descriptor queries and legacy manifest
-panel paths still use the synchronous bridge. Phase 5 is cleanup, cross-package
-tests, and the ABI bump.
+Status: complete. The host-global scheduler, guest task storage, WASM/native
+task exports and host-call imports, the host scheduler bridge, typed commands,
+descriptors, and UI draws, the ABI `10` bump, and a cross-package WASM task ABI
+test are implemented. Legacy `notwig_ext_invoke` guest exports remain for older
+packages but the host does not use them.
 
 ## Target invariants
 
@@ -162,13 +162,16 @@ Commit: `refactor: drive host extension calls through the scheduler`
 
 ### Phase 5: Cleanup, docs, ABI bump
 
+Status: implemented. Legacy host command/panel paths and the legacy thread router
+were removed; guest legacy exports remain for compatibility.
+
 Deliver:
 
 - Remove `TaskRuntime`, `TaskTransport`, `TaskDispatch`, `spawn`,
   `yield_now`, `cancel`, `block_on`, and the legacy router.
 - Update `docs/03_development/19_extension_system.md`, API/macro READMEs, and
   the call graphs.
-- Bump `ABI_VERSION` (9 → 10), rebuild tracked extension ZIPs in CI, update
+- Bump `ABI_VERSION` (10), rebuild tracked extension ZIPs in CI, update
   manifests and tests.
 - Cross-package tests: WASM/native A→B→C, immediate completion, errors,
   reentrancy, target resolution.

@@ -3,7 +3,7 @@
   "name": "Notwig Stock Devices",
   "vendor": "Notwig",
   "version": "0.2.0",
-  "api_version": 9,
+  "api_version": 10,
   "capabilities": [
     "device",
     "ui.panel"

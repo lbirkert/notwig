@@ -15,8 +15,8 @@ API. An extension can provide:
 - bottom panels drawn with the guest egui API and opened by command;
 - typed interfaces and UI implementations registered on extension points;
 - asynchronous typed-interface methods that can suspend while calling another
-  extension (typed commands and typed UI draws already run through the host
-  scheduler; descriptor queries are still being migrated).
+  extension (typed commands, descriptors, and UI draws run through the host
+  scheduler).
 
 All typed-interface methods are `async fn` and can await other extensions. Methods
 receive an owned `&Cx` for `get_extension` and `get_extensions`; the host owns
@@ -97,7 +97,7 @@ flowchart LR
   artifact, manifest, icon, and extra files.
 
 The extension ABI is versioned separately from the package manifest. The current
-ABI version is `9`. The manifest layout is versioned separately: device-only
+ABI version is `10`. The manifest layout is versioned separately: device-only
 packages may omit `manifest_version`, while command and audio sub-editor
 contributions require version `2`. The WASM and native ABIs are different
 transport layers around the same Rust API.

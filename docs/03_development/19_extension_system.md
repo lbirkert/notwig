@@ -4,9 +4,10 @@ Status: package loading, lifecycle phases, extension points, typed interfaces,
 device DSP, commands, audio sub-editors, bottom panels, the clipboard provider,
 the host-global task scheduler, guest task storage and task/host-call ABI,
 structural trait hashes, host-side contract validation, and the in-process
-runtime/transport core are implemented. Typed commands and typed UI draws run
-through the host scheduler; descriptor queries, legacy panel paths, and device
-DSP still use their synchronous bridges.
+runtime/transport core are implemented. Typed commands, descriptors, and typed
+UI draws run through the host scheduler at ABI `10`; device DSP stays on the
+synchronous device ABI. Legacy guest `notwig_ext_invoke` exports remain for older
+packages, but the host no longer uses them.
 
 This is the development reference for the extension system. Author-facing
 recipes live in [`02_extensions`](../02_extensions/00_overview.md).
@@ -304,14 +305,13 @@ uses the scheduler.
 | Host-global `Frame` stack, call table, `process` loop | Implemented |
 | Guest task table + `HostCalls` start/poll/targets | Implemented |
 | Guest `notwig_task_*` exports and host call imports | Implemented |
-| Commands and typed UI draws through the scheduler | Implemented |
-| Descriptors and legacy panel paths through the scheduler | Pending |
-| Synchronous `notwig_ext_invoke` / `block_on` bridge | Implemented; temporary |
-| Package-to-package task calls | Pending |
-| Async UI draw polling with last-frame fallback | Pending |
-| Browser typed invoke | Pending; browser keeps the legacy path |
+| Typed commands, descriptors, and UI draws through the scheduler | Implemented |
+| Cross-package WASM task ABI test (WAT guests) | Implemented |
+| Rust-authored cross-package integration test | Pending |
+| Legacy `notwig_ext_invoke` guest exports | Retained; host unused |
+| Browser typed task invoke | Pending; browser keeps the legacy path |
 
-### 5.4 Tasks and async-only methods
+### 5.4 Async-only extension traits
 
 Every `#[notwig_ext_trait]` method is asynchronous. Both macros reject
 synchronous methods. `#[notwig_ext_trait]` lowers each `async fn` to an
@@ -331,8 +331,7 @@ pub trait EditorActions {
 }
 ```
 
-An implementation may inject `&Cx` after `&self`. `Cx` is an owned, cloneable
-handle to the current host task:
+An implementation may inject `&Cx` after `&self`:
 
 ```rust
 #[notwig_ext_impl(EditorActions)]
@@ -353,43 +352,13 @@ impl MyEditor {
 
 `cx.get_extension(EP_...)` resolves the single active implementation of a point;
 `cx.get_extensions(EP_...)` resolves all active targets through the host. There
-is no `spawn`, `yield_now`, or `cancel`.
+is no `spawn`, `yield_now`, or `cancel`. UI traits also declare async
+`descriptor`/`draw`; the current egui adapter runs the frame synchronously and
+returns a ready task.
 
-UI extension traits also declare async `descriptor` and `draw` methods. The
-current UI adapter still runs the egui frame synchronously and returns an
-already-ready task, because immediate-mode drawing cannot suspend mid-frame;
-authors keep writing the egui draw body on the inherent impl. Making the frame
-itself await (with a last-frame fallback) is a later host/UI change.
-
-`Task` never crosses an ABI. The future stays in its guest task table and only
-handles, call ids, and encoded payloads cross boundaries:
-
-```mermaid
-flowchart TD
-  Guest["Guest task"] -->|host_call_start| Call["Frame::Call"]
-  Call -->|start callee| Task["Frame::Task(callee)"]
-  Task -->|poll: Pending with call| Call
-  Task -->|poll: Ready| Reply["store reply in call table"]
-  Reply -->|pop callee| Caller["caller Frame::Task"]
-  Caller -->|host_call_poll| Caller
-```
-
-Rules:
-
-- async methods take `&self`; do not hold a `MutexGuard`, `RefMut`, or other
-  borrow across `.await`;
-- request and response payloads are owned bytes (bitcode), never borrowed across
-  `Pending`;
-- a failed call stores an error in the call table and the caller unwinds;
-- no task is dropped mid-chain; a root call runs to completion;
-- `RpcTransport::invoke_task` on the guest uses the host call interface;
-- async methods are not allowed on the audio callback. Device DSP stays on the
-  dedicated synchronous block ABI.
-
-The guest task exports and host call imports are in place for WASM and native
-packages. Typed commands and typed bottom-panel/audio-sub-editor draws run
-through the scheduler; descriptor queries and legacy panel paths still use the
-synchronous `notwig_ext_invoke` bridge.
+See [`Task Runtime and Polling ABI`](30_task_runtime.md) for the frame stack,
+call table, scheduler loop, guest task exports, host call imports, wire types,
+and a full cross-package sequence.
 
 ## 6. UI embedding model
 
@@ -473,14 +442,14 @@ are not wired through discovery yet.
 
 ## 8. Package ABI and hosts
 
-`ABI_VERSION` is `9`. The host requires an exact match in the manifest
+`ABI_VERSION` is `10`. The host requires an exact match in the manifest
 `api_version`, index entry, and the module's `notwig_abi_version` export. There
 is no negotiation. Changing an export signature, wire layout, or documented
 contract requires a bump.
 
 | Export | Phase / call | Result |
 | --- | --- | --- |
-| `notwig_abi_version()` | module load | must equal `9` |
+| `notwig_abi_version()` | module load | must equal `10` |
 | `notwig_ext_preload()` | before load | `AbiStatus`; optional point declarations |
 | `notwig_ext_load()` | after preload | `AbiStatus`; main contributions |
 | `notwig_ext_registrations()` | after load, once | JSON registration manifest |
@@ -561,17 +530,18 @@ panics.
 - Cross-package point-contract validation uses the declaring package's point and
   the built-in host points. A package registering against another package's
   custom point still needs the shared point map.
-- Typed commands and typed UI draws now run through the scheduler. Descriptor
-  queries and legacy manifest contribution paths still use the synchronous
-  `notwig_ext_invoke` bridge. A cross-package task-call integration test is still
-  missing.
+- Typed commands, descriptors, and UI draws now run through the scheduler. A
+  Rust-authored package-to-package integration test is still missing; the
+  current cross-package test uses WAT guests to exercise the real ABI.
+- Prebuilt extension ZIPs must be rebuilt for ABI `10`.
+- Legacy `notwig_ext_invoke` guest exports remain for older packages.
 - `BottomPanelHost`/`AudioSubEditorHost` are still the UI-thread adapters; they
   can be replaced by generated handles once the runtime transport is wired.
 - `get_extensions(EP)`/`get_extension(EP)` and `CoreExtensionRegistry` still use
   host implementations/`Arc<T>`; the route-and-handle registry is not wired into
   the app.
-- Many-cardinality `Cx::get_extensions` needs a transport that can resolve point
-  targets; `Cx::get_extension` is the single-provider path.
+- `Cx::get_extensions` resolves targets from the host call table; the table is
+  populated from typed interface registrations.
 - The browser host still uses the legacy command/panel path; typed invoke is not
   wired there.
 - Package clipboard contributions are not discovered or installed.

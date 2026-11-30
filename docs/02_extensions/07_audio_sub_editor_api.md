@@ -21,7 +21,7 @@ the load phase:
   "name": "Clip Tools",
   "vendor": "Example",
   "version": "0.1.0",
-  "api_version": 9,
+  "api_version": 10,
   "capabilities": ["audio_editor"]
 }
 ```

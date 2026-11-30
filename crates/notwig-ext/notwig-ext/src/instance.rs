@@ -20,6 +20,7 @@ pub(crate) enum ExtensionInstance {
     Native(NativeInstance),
 }
 
+#[allow(dead_code)] // Legacy synchronous ABI methods remain for older packages.
 impl ExtensionInstance {
     pub(crate) fn instantiate(
         runtime: &ExtensionRuntime,
@@ -175,6 +176,20 @@ impl ExtensionInstance {
     }
 
     #[allow(dead_code)]
+    pub(crate) fn run_task(&mut self, request: &RuntimeRequest) -> Result<Vec<u8>, ExtensionError> {
+        let task = self.start_task(0, request)?;
+        let result = match self.poll_task(task) {
+            Ok(TaskPoll::Ready(bytes)) => Ok(bytes),
+            Ok(TaskPoll::Error(error)) => Err(ExtensionError::Abi(error.message)),
+            Ok(TaskPoll::Pending) => Err(ExtensionError::Abi(
+                "descriptor task attempted a host call".into(),
+            )),
+            Err(error) => Err(error),
+        };
+        self.release_task(task);
+        result
+    }
+
     pub(crate) fn poll_task(&mut self, task: u64) -> Result<TaskPoll, ExtensionError> {
         match self {
             Self::Wasm(instance) => instance.poll_task(task),

@@ -52,6 +52,7 @@ impl ExtensionHost {
         let report = discovery::discover(root)?;
         let mut by_id = BTreeMap::new();
         let mut by_implementation = BTreeMap::new();
+        let mut targets: BTreeMap<(String, u64, u32), Vec<RemoteTarget>> = BTreeMap::new();
         let mut by_type = BTreeMap::new();
         let mut by_command = BTreeMap::new();
         let mut by_command_target = BTreeMap::new();
@@ -100,6 +101,7 @@ impl ExtensionHost {
                     bottom_panel_targets: BTreeMap::new(),
                     points: Vec::new(),
                     typed_implementations: Vec::new(),
+                    typed_interfaces: Vec::new(),
                     status: ExtensionStatus::Disabled,
                     error: None,
                 })));
@@ -143,6 +145,12 @@ impl ExtensionHost {
             if extension.status == ExtensionStatus::Loaded {
                 for implementation in &extension.typed_implementations {
                     by_implementation.insert(implementation.clone(), extension.manifest.id.clone());
+                }
+                for typed in &extension.typed_interfaces {
+                    targets
+                        .entry((typed.point.clone(), typed.hash, typed.abi_version))
+                        .or_default()
+                        .push(RemoteTarget::new(typed.implementation_id.clone(), 1));
                 }
                 for spec in &extension.specs {
                     if by_type.contains_key(&spec.type_id) {
@@ -214,6 +222,9 @@ impl ExtensionHost {
             }
         }
 
+        for ((point, hash, abi), targets) in targets {
+            calls.set_targets(point, hash, abi, targets);
+        }
         let loaded = Arc::new(LoadedExtensions {
             engines,
             by_id,
@@ -326,13 +337,9 @@ impl ExtensionHost {
             };
             return result.map_err(|error| ExtensionError::Abi(error.to_string()));
         }
-        let runtime = extension
-            .runtime
-            .as_ref()
-            .ok_or_else(|| ExtensionError::Disabled(extension.manifest.id.clone()))?;
-        let mut instance =
-            ExtensionInstance::instantiate(runtime, &self.loaded.engines, &extension.manifest.id)?;
-        instance.execute_command(id, context)
+        Err(ExtensionError::Abi(format!(
+            "command `{id}` has no typed implementation target"
+        )))
     }
 
     /// Returns `true` when a loaded extension provides `type_id`.
@@ -470,7 +477,7 @@ fn activate_prepared(
                 typed_commands,
                 typed_sub_editors,
                 typed_bottom_panels,
-                typed_implementations,
+                typed_interfaces,
             )) => {
                 let mut commands = resolved.commands;
                 let mut command_targets = BTreeMap::new();
@@ -490,6 +497,10 @@ fn activate_prepared(
                     bottom_panel_targets.insert(descriptor.id.clone(), implementation_id);
                     bottom_panels.push(descriptor);
                 }
+                let typed_implementations = typed_interfaces
+                    .iter()
+                    .map(|typed| typed.implementation_id.clone())
+                    .collect();
                 return LoadedExtension {
                     dir: prepared.dir,
                     manifest: prepared.manifest,
@@ -504,6 +515,7 @@ fn activate_prepared(
                     bottom_panel_targets,
                     points: resolved.points,
                     typed_implementations,
+                    typed_interfaces,
                     status: ExtensionStatus::Loaded,
                     error: None,
                 };
@@ -529,7 +541,7 @@ type ActivatedExtension = (
     Vec<(CommandDescriptor, String)>,
     Vec<(AudioSubEditorDescriptor, String)>,
     Vec<(BottomPanelDescriptor, String)>,
-    Vec<String>,
+    Vec<notwig_ext_api::TypedInterfaceDescriptor>,
 );
 
 fn builtin_contract(id: &str) -> Option<(u64, u32)> {
@@ -657,11 +669,8 @@ fn activate_candidate(
             method: "descriptor".to_owned(),
             payload,
         };
-        let response = instance
-            .invoke(&request)
-            .map_err(|error| format!("query command descriptor: {error}"))?;
-        let payload = response
-            .into_result()
+        let payload = instance
+            .run_task(&request)
             .map_err(|error| format!("query command descriptor: {error}"))?;
         let response: CommandExtensionResponse = notwig_ext_api::bitcode::deserialize(&payload)
             .map_err(|error| format!("decode command descriptor response: {error}"))?;
@@ -700,11 +709,8 @@ fn activate_candidate(
             method: "descriptor".to_owned(),
             payload,
         };
-        let response = instance
-            .invoke(&request)
-            .map_err(|error| format!("query sub-editor descriptor: {error}"))?;
-        let payload = response
-            .into_result()
+        let payload = instance
+            .run_task(&request)
             .map_err(|error| format!("query sub-editor descriptor: {error}"))?;
         let response: AudioSubEditorExtensionResponse =
             notwig_ext_api::bitcode::deserialize(&payload)
@@ -743,11 +749,8 @@ fn activate_candidate(
             method: "descriptor".to_owned(),
             payload,
         };
-        let response = instance
-            .invoke(&request)
-            .map_err(|error| format!("query bottom panel descriptor: {error}"))?;
-        let payload = response
-            .into_result()
+        let payload = instance
+            .run_task(&request)
             .map_err(|error| format!("query bottom panel descriptor: {error}"))?;
         let response: BottomPanelExtensionResponse = notwig_ext_api::bitcode::deserialize(&payload)
             .map_err(|error| format!("decode bottom panel descriptor response: {error}"))?;
@@ -781,10 +784,7 @@ fn activate_candidate(
         typed_commands,
         typed_sub_editors,
         typed_bottom_panels,
-        typed_interfaces
-            .iter()
-            .map(|typed| typed.implementation_id.clone())
-            .collect(),
+        typed_interfaces,
     ))
 }
 
@@ -860,6 +860,7 @@ fn failed(
         bottom_panel_targets: BTreeMap::new(),
         points: Vec::new(),
         typed_implementations: Vec::new(),
+        typed_interfaces: Vec::new(),
         status: ExtensionStatus::Failed,
         error: Some(error.to_string()),
     }

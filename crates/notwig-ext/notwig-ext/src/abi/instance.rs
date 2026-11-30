@@ -18,6 +18,7 @@ use crate::wire::{check_status, param_wire};
 
 type ProcessFn = TypedFunc<(i32, i32, i32, i32, i32, i64, i32), i32>;
 
+#[allow(dead_code)] // Legacy command/panel exports remain for older packages.
 pub(crate) struct ExtensionInstance {
     pub(super) store: Store<HostState>,
     pub(super) memory: Memory,
@@ -48,6 +49,7 @@ pub(crate) struct ExtensionInstance {
     registrations: Option<TypedFunc<(), i64>>,
 }
 
+#[allow(dead_code)] // Legacy synchronous ABI methods remain for older packages.
 impl ExtensionInstance {
     pub(crate) fn instantiate(
         engine: &Engine,

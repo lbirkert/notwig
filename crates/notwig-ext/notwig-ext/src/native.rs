@@ -47,6 +47,7 @@ type TaskReleaseFn = unsafe extern "C" fn(u64);
 type HostInstallFn = unsafe extern "C" fn(*const HostApi) -> i32;
 
 /// A loaded native extension shared library.
+#[allow(dead_code)] // Legacy command/panel exports remain for older packages.
 pub(crate) struct NativeLibrary {
     _library: Library,
     describe: DescribeFn,
@@ -257,6 +258,7 @@ impl Drop for NativeInstance {
     }
 }
 
+#[allow(dead_code)] // Legacy synchronous ABI methods remain for older packages.
 impl NativeInstance {
     pub(crate) fn new(library: Arc<NativeLibrary>) -> Self {
         Self { library, handle: 0 }

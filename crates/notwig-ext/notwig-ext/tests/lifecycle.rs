@@ -7,7 +7,7 @@ fn preload_once_module() -> String {
     r#"(module
   (memory (export "memory") 1)
   (global $preloads (mut i32) (i32.const 0))
-  (func (export "notwig_abi_version") (result i32) i32.const 9)
+  (func (export "notwig_abi_version") (result i32) i32.const 10)
   (func (export "notwig_alloc") (param i32) (result i32) i32.const 4096)
   (func (export "notwig_free") (param i32 i32))
   (func (export "notwig_ext_preload") (result i32)
@@ -42,7 +42,7 @@ fn preload_phase_runs_once_per_wasm_instance() {
         "name": "Lifecycle",
         "vendor": "Test",
         "version": "0.1.0",
-        "api_version": 9,
+        "api_version": 10,
         "entrypoints": [{ "entrypoint": "extension.wasm", "target": "wasm" }]
     });
     std::fs::write(

@@ -65,6 +65,7 @@ pub(crate) struct LoadedExtension {
     pub(crate) bottom_panel_targets: BTreeMap<String, String>,
     pub(crate) points: Vec<ExtensionPointDescriptor>,
     pub(crate) typed_implementations: Vec<String>,
+    pub(crate) typed_interfaces: Vec<notwig_ext_api::TypedInterfaceDescriptor>,
     pub(crate) status: ExtensionStatus,
     pub(crate) error: Option<String>,
 }

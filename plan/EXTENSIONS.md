@@ -5,7 +5,7 @@ Status: superseded. The authoritative design is
 
 The earlier v1 plan described JSON wire messages, command draw IR, and a single
 `#[notwig_extension]` entrypoint. Those descriptions are obsolete. The current
-system uses ABI version 9, preload/load/unload phases, runtime registration
+system uses ABI version 10, preload/load/unload phases, runtime registration
 manifests, typed `#[notwig_ext_trait]` interfaces with bitcode RPC, guest egui
 panels, bottom panels, and a replaceable clipboard point.
 
