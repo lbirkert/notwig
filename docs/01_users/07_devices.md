@@ -3,6 +3,12 @@
 Devices process a track in a chain. Notwig ships three stock devices and can
 host VST3, VST2, CLAP, LV2, AU (v2/v3), and WASM or native extension devices.
 
+```mermaid
+flowchart LR
+  In["Track input"] --> A["Device 1"] --> B["Device 2"] --> Out["Track output"]
+  B -.-> Chain["Nested Chain<br/>own devices + dry/wet"]
+```
+
 ## The device editor
 
 Open the device editor in any of these ways:

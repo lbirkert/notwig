@@ -11,6 +11,13 @@ clip editor.
 Open the audio clip editor by double-clicking an audio clip, or select the clip
 and use the clip editor button in the status bar.
 
+```mermaid
+flowchart LR
+  Range["Clip range<br/>what plays"] --> Events["Audio events<br/>source windows"]
+  Events --> Playback["Playback clips each event<br/>to the clip range"]
+  Events --> Outside["Events outside the range<br/>remain editable but silent"]
+```
+
 ## The clip and its events
 
 The clip range is the part of the timeline occupied by the clip. Events are

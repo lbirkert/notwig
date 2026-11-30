@@ -23,10 +23,10 @@ Notwig can:
 - record and monitor linear audio from per-track inputs;
 - loop playback and render an offline mixdown to several audio formats.
 
-Notwig cannot record MIDI, write automation modes or automation clips, warp
-audio, or use take lanes or monitoring modes yet. The
-[Roadmap](03_development/06_roadmap.md) records the exact status of every
-feature.
+Notwig cannot record MIDI, use automation write/touch/latch modes or automation
+clips, warp audio, or use take lanes or comping yet. Automation read playback and
+input monitoring are implemented. The [Roadmap](03_development/06_roadmap.md)
+records the exact status of every feature.
 
 ## Documentation paths
 
@@ -44,15 +44,16 @@ does without assuming knowledge of the Rust code.
 Start with the [Extension Overview](02_extensions/00_overview.md) and the
 [Quickstart](02_extensions/01_quickstart.md). Extensions are Rust crates
 written against `notwig-ext-api` and built as WebAssembly modules or native
-shared libraries. They add devices and their DSP, custom panels, commands,
+shared libraries. They add devices and their DSP, device panels, commands,
 audio sub-editors, and bottom panels. The guide covers the package format,
-device and panel APIs, contribution APIs, host limits, testing, and
+device and panel APIs, async typed interfaces, host limits, testing, and
 distribution.
 
 ### Developing Notwig
 
 Start with [Architecture](03_development/00_architecture.md), then the
 [Extension System](03_development/19_extension_system.md),
+[Task Runtime](03_development/30_task_runtime.md),
 [Audio Processing](03_development/02_audio_processing.md), and
 [Plugins](03_development/16_plugins.md) pages. The development section is a
 small set of core system references: layering, extension registration and

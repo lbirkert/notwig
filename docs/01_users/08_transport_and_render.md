@@ -89,6 +89,14 @@ project.
 - Time signature is one numerator and denominator for the whole project.
 - Time signature changes and markers are not implemented.
 
+```mermaid
+flowchart LR
+  Arrangement["Arrangement + devices"] --> Engine["Offline engine"]
+  Engine --> Master["Master chain"]
+  Master --> Mix["Stereo mixdown"]
+  Master --> Stems["Optional stems"]
+```
+
 ## Render mixdown
 
 Open **FILE > Render Mixdown…** to render offline. The dialog sets:

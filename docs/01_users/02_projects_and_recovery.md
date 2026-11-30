@@ -1,5 +1,16 @@
 # Projects and Recovery
 
+```mermaid
+flowchart LR
+  Open["Open bundle"] --> Lock["Create session.lock"]
+  Lock --> Autosave["Autosave dirty snapshots"]
+  Autosave --> Clean["Clean exit<br/>remove lock"]
+  Autosave --> Crash["Unclean exit"]
+  Crash --> Offer["Next open offers recovery"]
+  Offer --> Recover["Recover latest autosave"]
+  Offer --> Discard["Discard snapshots + lock"]
+```
+
 ## Project bundles
 
 A project is a directory ending in `.notwig`. The directory keeps the document,

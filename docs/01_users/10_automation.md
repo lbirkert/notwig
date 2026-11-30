@@ -3,6 +3,13 @@
 Automation is whole-lane, track-mode automation. Each automation lane targets one
 parameter and contains a time/value curve over the arrangement timeline.
 
+```mermaid
+flowchart LR
+  Target["Track mixer or<br/>device parameter"] --> Lane["Automation lane<br/>one curve"]
+  Lane --> Evaluate["Evaluate at each<br/>audio block"]
+  Evaluate --> Apply["Apply value to<br/>track or device"]
+```
+
 ## Add automation
 
 - Right-click a device parameter and choose **Show automation**.

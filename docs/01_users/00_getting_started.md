@@ -23,6 +23,15 @@ full-screen **NOTWIG** wordmark fades in and out while the workspace and audio
 engine start underneath. The rest of this page assumes the application is
 already running.
 
+```mermaid
+flowchart LR
+  Start["Create or open project"] --> Track["Add a track"]
+  Track --> Clip["Create or import a clip"]
+  Clip --> Edit["Edit in the clip editor"]
+  Edit --> Mix["Mix with devices"]
+  Mix --> Save["Save or render"]
+```
+
 ## Create or open a project
 
 A Notwig project is a directory bundle ending in `.notwig`. Use the **FILE**
@@ -56,20 +65,10 @@ The vertical play-start marker in the arranger is where playback begins. Click
 the ruler to move it. The playhead moves during playback and returns to the play
 start when you stop.
 
-## A quick tour
+## Find your way around
 
-- The **app bar** shows the project name card and the centered Notwig title.
-- The **top bar** below it contains the file menu, transport controls, tempo and
-  time signature, playhead position, CPU load, and master meter.
-- The **arranger** is the main timeline. Track headers are on the left, clip
-  lanes and the timeline are on the right.
-- The **info panel** on the left shows the current selection: a track, clip,
-  device, time range, or file.
-- The **device editor** opens from the status bar or by double-clicking a track
-  header. It shows the selected track's device chain.
-- The **clip editor** opens at the bottom for the selected audio or MIDI clip.
-- The **status bar** toggles the info panel and editors.
-- **Settings** contains audio, shortcuts, and extensions.
+The [Workspace Overview](01_workspace_overview.md) maps the app bar, transport,
+info panel, arranger, editor, and status bar.
 
 ## If something goes wrong
 
