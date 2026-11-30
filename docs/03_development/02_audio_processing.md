@@ -43,7 +43,7 @@ flowchart LR
     L --> PR[PreparedRuntime]
   end
 
-  PR -. swap at sync point .-> D
+  PR -.->|swap at sync point| D
 ```
 
 The rest of this page explains the exchange that feeds this path, how extension
@@ -69,13 +69,22 @@ thread.
 
 ## 2. Exchange shape
 
-```text
-app side                                      audio side
-Box<EngineData> engine_data                   Box<EngineData> control_data
-        |                                             ^
-        | flush                                       | periodic sync
-        v                                             |
-Mutex<(Option<Box<EngineData>>, updated: bool)> ------+
+```mermaid
+flowchart LR
+  subgraph App["App side"]
+    A["EngineControl app box<br/>Box(EngineData)"]
+  end
+  subgraph Slot["Shared exchange slot"]
+    S["Mutex: Option Box EngineData, updated flag"]
+  end
+  subgraph Audio["Audio side"]
+    B["ControlHandle audio box<br/>Box(EngineData)"]
+  end
+
+  A -- flush --> S
+  S -- "periodic sync / try_lock" --> B
+  B -- "retired box" --> S
+  S -- "returned box" --> A
 ```
 
 On the native desktop app the exchange runs inside the **engine process**:
@@ -125,14 +134,24 @@ freed while the callback holds the audio data.
 
 ## 3. Native process boundary
 
-```text
-UI process                                  engine process
-Workspace / EngineControl remote sink  ───►  IPC request writer
-        │                                       │
-        │  EngineClient                         ▼
-        │                                  EngineControl -> local exchange -> audio thread
-        │                                       │
-        ◄──── snapshots / editor events ────────┘
+```mermaid
+sequenceDiagram
+  participant UI as UI process
+  participant Sink as Workspace / EngineControl sink
+  participant Client as EngineClient
+  participant Writer as IPC request writer
+  participant Control as EngineControl
+  participant Audio as Audio thread
+
+  UI->>Sink: compile and publish control
+  Sink->>Client: EngineControl update
+  Client->>Writer: length-prefixed postcard
+  Writer->>Control: request
+  Control->>Audio: local exchange
+  Audio-->>Control: snapshots / meters
+  Control-->>Writer: snapshots / editor events
+  Writer-->>Client: stdout response
+  Client-->>UI: snapshots / editor events
 ```
 
 - The UI process sends `Build`, `Control`, and editor commands over a
@@ -374,21 +393,13 @@ milliseconds = frames / sample_rate * 1000
 
 A monitored input sample crosses two independent device buffers:
 
-```text
-time ──────────────────────────────────────────────────────────────►
-
-input device       [ capture block n ][ capture block n + 1 ]
-                              │
-                              │ input callback publishes block n
-                              ▼
-InputBus                      [ block n ]
-                              │
-                              │ next output callback drains block n
-                              ▼
-output device                  [ output block n ][ output block n + 1 ]
-                                                   │
-                                                   ▼
-                                                 speaker
+```mermaid
+flowchart TD
+  In["Input device: capture block n and n+1"] --> Publish["Input callback publishes block n"]
+  Publish --> Bus["InputBus: block n"]
+  Bus --> Drain["Next output callback drains block n"]
+  Drain --> Out["Output device: output block n and n+1"]
+  Out --> Speaker["Speaker"]
 ```
 
 There are two block-sized waits:
@@ -457,11 +468,13 @@ settings.low_latency_monitoring && device_block < project_frames
 
 #### Inline path
 
-```text
-input callback ──► InputBus ──► output callback ──► device
-                                      │
-                                      ├─ project graph and Enabled monitoring
-                                      └─ Low Latency monitor chain
+```mermaid
+flowchart LR
+  IC["Input callback"] --> Bus["InputBus"]
+  Bus --> OC["Output callback"]
+  OC --> Dev["Device"]
+  OC --> Proj["Project graph and Enabled monitoring"]
+  OC --> Low["Low Latency monitor chain"]
 ```
 
 The output callback owns the engine. There are no rings and no worker handoff.
@@ -469,20 +482,17 @@ All DSP, including the low monitor chain, runs inside the device callback.
 
 #### Worker path
 
-```text
-input callback ──► InputBus monitor queues
-                              │
-                              ▼
-                    notwig-project-render
-                    │                   │
-                    │ high project      │ low monitor chain
-                    │ steps             │ (duplicate track devices)
-                    ▼                   ▼
-                 high ring           low ring
-                    │                   │
-                    └────────┬──────────┘
-                             ▼
-                    output callback ──► device
+```mermaid
+flowchart TD
+  IC["Input callback"] --> Q["InputBus monitor queues"]
+  Q --> R["notwig-project-render"]
+  R --> H["High project steps"]
+  R --> L["Low monitor chain<br/>duplicate track devices"]
+  H --> HR["High ring"]
+  L --> LR["Low ring"]
+  HR --> OC["Output callback"]
+  LR --> OC
+  OC --> Dev["Device"]
 ```
 
 The high ring is filled to the device block plus one high block. Project audio
@@ -553,14 +563,16 @@ The app opens one input stream per selected device and restricts a session to on
 device. Named mono and stereo inputs are aliases for channels on that device. Each
 armed track receives one preallocated slot in `notwig-engine::InputBus`.
 
-```text
-input callback
-    │  timestamp capture
-    │  select mono/stereo channels
-    ▼
-monitor queue ──► live monitor path (bounded backlog)
-    │
-record queue ───► writer thread ──► temporary take ──► WAV asset and clip
+```mermaid
+flowchart TD
+  IC["Input callback"] --> TS["Timestamp capture"]
+  TS --> CH["Select mono/stereo channels"]
+  CH --> MQ["Monitor queue"]
+  MQ --> Live["Live monitor path<br/>bounded backlog"]
+  CH --> RQ["Record queue"]
+  RQ --> Writer["Writer thread"]
+  Writer --> Take["Temporary take"]
+  Take --> Asset["WAV asset and clip"]
 ```
 
 Key behaviors:

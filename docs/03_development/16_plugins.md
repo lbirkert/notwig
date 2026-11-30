@@ -122,15 +122,26 @@ adapter uses its platform defaults, and writes the cache; the UI swaps in the
 list when the child finishes. Scan roots are the normal macOS, Linux, and Windows
 VST3/CLAP/VST2 locations plus the LV2 path and AU registry.
 
-```text
-UI PluginCatalog                         child processes
-  load cache JSON
-  spawn scan-plugins ──────────────────► PluginHost::scan -> adapters
-  poll descriptor list ◄──────────────── cache JSON written
-  ensure_plugin_spec
-  probe_metadata ──────────────────────► load-plugin (descriptor JSON on stdin)
-                                           load plugin, print metadata line
-  metadata ◄──────────────────────────── NOTWIG_PLUGIN_METADATA:{...}
+```mermaid
+sequenceDiagram
+  participant UI as UI PluginCatalog
+  participant Scan as scan-plugins child
+  participant Host as PluginHost
+  participant Adapters as Format adapters
+  participant Load as load-plugin child
+
+  UI->>UI: load cache JSON
+  UI->>Scan: spawn scan-plugins
+  Scan->>Host: scan
+  Host->>Adapters: scan paths / registry
+  Adapters-->>Host: descriptors
+  Host-->>Scan: descriptors
+  Scan-->>UI: cache JSON written
+  UI->>UI: poll descriptor list
+  UI->>Load: probe_metadata (descriptor JSON on stdin)
+  Load->>Host: load plugin
+  Host-->>Load: metadata
+  Load-->>UI: NOTWIG_PLUGIN_METADATA:{...}
 ```
 
 The UI-side host installs `SubprocessProbe`, which caches by format, type ID,
@@ -238,17 +249,22 @@ window explicitly enables its standard traffic-light buttons and activates the
 accessory app after ordering a plugin window front, so close, minimize, and zoom
 remain usable in the engine child process.
 
-```text
-UI process                               engine-host child (main thread)
-open_plugin_window
-  OpenEditor(descriptor,state,params) ──► EditorHost::open
-                                           NativePluginWindow::open
-                                           load_state + set_parameter
-  EditorOpened ◄───────────────────────────
-  SetParam / Focus / Close ───────────────► set_parameter / focus / save_state
-  EditorParam (50 ms poll) ◄─────────────── poll_changes
-  EditorClosed { state } ◄────────────────── save_state on close
-  store_plugin_state -> state/<device>.json
+```mermaid
+sequenceDiagram
+  participant UI as UI process
+  participant Host as engine-host EditorHost
+  participant Window as NativePluginWindow
+
+  UI->>Host: OpenEditor(descriptor, state, params)
+  Host->>Window: open
+  Window->>Window: load_state + set_parameter
+  Host-->>UI: EditorOpened
+  UI->>Host: SetParam / Focus / Close
+  Host->>Window: set_parameter / focus / save_state
+  Host-->>UI: EditorParam (50 ms poll)
+  Window-->>Host: poll_changes
+  Host-->>UI: EditorClosed { state }
+  UI->>UI: store_plugin_state -> state/<device>.json
 ```
 
 The UI applies an `EditorParam` as a document `SetParam`, publishes it to the DSP,

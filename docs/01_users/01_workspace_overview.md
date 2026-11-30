@@ -3,19 +3,23 @@
 The window is split into a fixed app bar, a transport toolbar, a central
 arranger, an optional bottom editor, and a status bar.
 
-```text
-┌──────────────────────────────────────────────────────────────┐
-│ project card             NOTWIG              native controls  │
-├──────────────────────────────────────────────────────────────┤
-│ FILE  transport  tempo  time signature  position  meter        │
-├───────────────┬──────────────────────────────────────────────┤
-│ info panel    │ arranger                                     │
-│ (optional)    │  track headers | timeline and clip lanes      │
-├───────────────┴──────────────────────────────────────────────┤
-│ device editor or clip editor (optional)                      │
-├──────────────────────────────────────────────────────────────┤
-│ status bar                                                   │
-└──────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+  subgraph Header["Header"]
+    Project["Project card"] --- Brand["NOTWIG"] --- Controls["Native controls"]
+  end
+  subgraph Toolbar["Toolbar"]
+    File["FILE"] --- Transport["Transport"] --- Tempo["Tempo"]
+    TimeSig["Time signature"] --- Position["Position"] --- Meter["Meter"]
+  end
+  subgraph Body["Main area"]
+    Info["Info panel (optional)"] --- Arranger["Arranger<br/>track headers, timeline, clip lanes"]
+  end
+  subgraph Editor["Editor"]
+    DeviceEditor["Device editor or clip editor (optional)"]
+  end
+  Status["Status bar"]
+  Header --> Toolbar --> Body --> Editor --> Status
 ```
 
 | Region | What it shows | Read more |

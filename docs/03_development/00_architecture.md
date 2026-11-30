@@ -7,18 +7,27 @@ instead of mutating documents directly, and the real-time engine owns playback.
 
 ## Layers
 
-```text
-notwig-app
-  |  composition, workspace policy, audio I/O, history, dialogs
-  v
-notwig-ui          notwig-engine
-  |  egui views      |  real-time execution
-  v                  v
-notwig-core::dsp <-- notwig-plugins
-  |  device plans    |  hosted instruments/effects
-  v                  v
-notwig-core  <-----  notwig-project
-   domain, protocol     bundles, assets, audio import/export
+```mermaid
+flowchart TB
+  App["notwig-app<br/>composition, workspace policy,<br/>audio I/O, history, dialogs"]
+  UI["notwig-ui<br/>egui views"]
+  Engine["notwig-engine<br/>real-time execution"]
+  DSP["notwig-core::dsp<br/>device plans"]
+  Plugins["notwig-plugins<br/>hosted instruments/effects"]
+  Core["notwig-core<br/>domain, protocol"]
+  Project["notwig-project<br/>bundles, assets,<br/>audio import/export"]
+
+  App --> UI
+  App --> Engine
+  App --> Project
+  UI --> Core
+  UI -.->|optional| Project
+  UI --> DSP
+  Engine --> DSP
+  Engine --> Plugins
+  Plugins --> DSP
+  DSP --> Core
+  Project --> Core
 ```
 
 Dependency direction is inward:
@@ -40,28 +49,34 @@ The edges below come from the workspace `Cargo.toml` files. An edge means the
 crate names the other crate in `[dependencies]`; feature-gated, optional, and
 target-specific edges are marked.
 
-```text
-notwig-web
-  └─> notwig-app                         (wasm32 target; default-features = false)
-        ├─> notwig-ui
-        │     ├─> notwig-core
-        │     ├─> notwig-project         (optional, "app" feature) -> notwig-core
-        │     └─> notwig-ext-api         (optional, "app" feature) -> notwig-core,
-        │                                                          notwig-ext-macros
-        ├─> notwig-project -> notwig-core
-        ├─> notwig-engine
-        │     ├─> notwig-core
-        │     └─> notwig-plugins -> notwig-core
-        │                        └─> notwig-rack   (optional, separate workspace)
-        ├─> notwig-plugins -> notwig-core
-        ├─> notwig-ext
-        │     ├─> notwig-core
-        │     └─> notwig-ext-api -> notwig-core, notwig-ext-macros
-        ├─> notwig-ext-api -> notwig-core, notwig-ext-macros
-        └─> notwig-core
+```mermaid
+flowchart TD
+  Web["notwig-web"] --> App["notwig-app"]
+  App --> UI["notwig-ui"]
+  App --> Project["notwig-project"]
+  App --> Engine["notwig-engine"]
+  App --> Plugins["notwig-plugins"]
+  App --> Ext["notwig-ext"]
+  App --> Api["notwig-ext-api"]
+  App --> Core["notwig-core"]
 
-notwig-ext-devices -> notwig-core, notwig-ext-api, notwig-ui (default-features = false)
-cargo-notwig-ext   -> notwig-ext-api
+  UI --> Core
+  UI -.->|optional app| Project
+  UI -.->|optional app| Api
+  Project --> Core
+  Engine --> Core
+  Engine --> Plugins
+  Plugins --> Core
+  Plugins -.->|optional| Rack["notwig-rack"]
+  Ext --> Core
+  Ext --> Api
+  Api --> Core
+  Api --> Macros["notwig-ext-macros"]
+
+  Devices["notwig-ext-devices"] --> Core
+  Devices --> Api
+  Devices --> UI
+  Cargo["cargo-notwig-ext"] --> Api
 ```
 
 Edges in detail:
@@ -87,11 +102,11 @@ that needs them; most cross-layer types live in `notwig-core`.
 
 ## State model
 
-```text
-S_doc   canonical project document (serializable, undoable)
-S_rt    engine-owned transport, meters, playback state (not persisted)
-S_ui    ephemeral view state (selection, drags, open panels, drafts)
-```
+| State | Meaning | Persistence |
+| --- | --- | --- |
+| `S_doc` | Canonical project document | Serializable and undoable |
+| `S_rt` | Engine-owned transport, meters, and playback state | Not persisted |
+| `S_ui` | Ephemeral view state: selection, drags, open panels, drafts | Not persisted |
 
 `ProjectDoc` is the single source of truth for tracks, clips, devices, assets,
 transport locates, and mixer/device parameter values. UI views are projections
@@ -105,15 +120,17 @@ playback began; looping does not change that return position.
 
 ### Editing
 
-```text
-pointer gesture
-  -> UI selection / edit operation
-  -> notwig-core::edit algebra (pure plan)
-  -> notwig-app::edit_lowering (IDs + CommandPayload)
-  -> CommandPayload
-  -> notwig_core::apply
-  -> new ProjectDoc + EngineMsg / RtEvent
-  -> Workspace updates document and engine
+```mermaid
+flowchart LR
+  G["Pointer gesture"] --> UI["UI selection / edit operation"]
+  UI --> Algebra["notwig-core::edit algebra<br/>pure plan"]
+  Algebra --> Lower["notwig-app::edit_lowering<br/>IDs + CommandPayload"]
+  Lower --> Payload["CommandPayload"]
+  Payload --> Apply["notwig_core::apply"]
+  Apply --> Doc["New ProjectDoc"]
+  Apply --> Msg["EngineMsg / RtEvent"]
+  Doc --> Workspace["Workspace updates document and engine"]
+  Msg --> Workspace
 ```
 
 The UI never mutates `ProjectDoc` directly. `notwig-app::Workspace` applies

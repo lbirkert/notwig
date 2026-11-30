@@ -22,15 +22,41 @@ returns validated tessellated meshes, texture deltas, and parameter actions.
 
 ## Architecture
 
-```text
-extension (wasm or native)      notwig-ext host              notwig-ui
-──────────────────────────      ────────────────              ─────────
-DeviceExtension::spec  ──────►  DeviceSpec validation  ───►  device chain
-DeviceExtension::process ────►  audio buffers          ───►  engine
-DeviceExtension::draw ──►  PanelFrame + actions    ───►  panels
-CommandExtension       ──►  bounded context/effect  ───►  command palette
-AudioSubEditorExtension ─►  bounded clip context    ───►  audio editor
-BottomPanelExtension   ──►  bounded panel context   ───►  bottom panel
+```mermaid
+flowchart LR
+  subgraph Extension["extension (WASM or native)"]
+    Spec["DeviceExtension::spec"]
+    Proc["DeviceExtension::process"]
+    Draw["DeviceExtension::draw"]
+    Cmd["CommandExtension"]
+    Audio["AudioSubEditorExtension"]
+    Panel["BottomPanelExtension"]
+  end
+
+  subgraph Host["notwig-ext host"]
+    Validate["DeviceSpec validation"]
+    Buffers["audio buffers"]
+    Frame["PanelFrame + actions"]
+    Ctx["bounded context / effect"]
+    Clip["bounded clip context"]
+    PanelCtx["bounded panel context"]
+  end
+
+  subgraph UI["notwig-ui"]
+    Chain["device chain"]
+    Engine["engine"]
+    Panels["panels"]
+    Palette["command palette"]
+    AudioEditor["audio editor"]
+    BottomPanel["bottom panel"]
+  end
+
+  Spec --> Validate --> Chain
+  Proc --> Buffers --> Engine
+  Draw --> Frame --> Panels
+  Cmd --> Ctx --> Palette
+  Audio --> Clip --> AudioEditor
+  Panel --> PanelCtx --> BottomPanel
 ```
 
 - `notwig-ext-api` is the author-facing SDK. It has no `wasmtime`, `libloading`,

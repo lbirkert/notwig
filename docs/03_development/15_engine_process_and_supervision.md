@@ -16,19 +16,26 @@ the host loop. The child runs an IPC reader, an IPC writer, an `EngineWorker`
 control thread, a loader thread, and a main loop that owns editor windows
 (main-thread AppKit requirement).
 
-```text
-UI process                                  engine-host child
-Workspace / ProjectDoc                      IPC reader (stdin)
-  │  compile plan on build thread               │
-  │  WireBuild ─────── length-prefixed ────────►│
-  │                                             ▼
-  │                                        EngineWorker control loop
-  │                                          ├─ AudioService / CPAL
-  │                                          ├─ Engine + plugin DSP
-  │                                          └─ loader thread (prepare)
-  │◄──── snapshots, build/editor/recording ─────┤ IPC writer (stdout)
-  │                                             │
-EngineClient reader thread                 main loop: EditorHost windows
+```mermaid
+sequenceDiagram
+  participant UI as UI process
+  participant Client as EngineClient reader
+  participant Reader as IPC reader (stdin)
+  participant Worker as EngineWorker control loop
+  participant Audio as AudioService / CPAL
+  participant Loader as Loader thread
+  participant Writer as IPC writer (stdout)
+  participant Editor as EditorHost windows
+
+  UI->>UI: compile plan on build thread
+  UI->>Reader: WireBuild (length-prefixed postcard)
+  Reader->>Worker: build request
+  Worker->>Audio: transport and control
+  Worker->>Loader: prepare runtime and plugins
+  Worker-->>Writer: snapshots, build/editor/recording
+  Writer-->>Client: stdout messages
+  Client-->>UI: snapshots and editor events
+  Editor->>Editor: native plugin windows
 ```
 
 ## 2. Framing and handshake
@@ -72,12 +79,15 @@ A build without a device fails immediately with `BuildFinished(Err(...))`.
 
 Both build stages keep at most one follow-up request:
 
-```text
-idle ──Build──► building ──Build──► queued (replace any older queued build)
-                   │
-                   ├─ done, current, nothing queued ──► install runtime, reply Ok
-                   ├─ done, superseded ──────────────► discard result, no reply
-                   └─ done or disconnected ──────────► start queued if present
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Building: Build
+  Building --> Queued: Build (replace older queued)
+  Building --> Idle: done, current (install + reply Ok)
+  Building --> Idle: done, superseded (discard, no reply)
+  Queued --> Building: start queued
+  Building --> Idle: disconnected
 ```
 
 The UI-side `EngineProcessBuild` thread compiles the plan and schedule into

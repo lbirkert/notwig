@@ -74,7 +74,6 @@ impl AudioSubEditorExtension for PanSubEditor {
             value_min: -1.0,
             value_max: 1.0,
             baseline: Some(0.0),
-            fill_baseline: Some(0.0),
             min_time: None,
             max_time: None,
             format_value: Some(format_pan),
