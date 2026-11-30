@@ -4,8 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use notwig_core::dsp::DeviceSpec;
 use notwig_ext_api::{
-    AudioSubEditorDescriptor, BottomPanelDescriptor, CommandDescriptor,
-    DeviceRegistrationDescriptor, EP_NOTWIG_DEVICES, ExtensionManifest, ExtensionPointDescriptor,
+    ABI_VERSION, AudioSubEditorDescriptor, BottomPanelDescriptor, CommandDescriptor,
+    DeviceRegistrationDescriptor, EP_COMMANDS, EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR,
+    EP_NOTWIG_BOTTOM_PANEL, EP_NOTWIG_DEVICES, ExtensionManifest, ExtensionPointDescriptor,
     ExtensionRegistrations, MAX_COMMAND_DESCRIPTION_BYTES, REGISTRATION_MANIFEST_VERSION,
     validate_when,
 };
@@ -121,6 +122,87 @@ pub(crate) fn resolve(
             })
             .collect(),
     })
+}
+
+#[allow(dead_code)]
+pub(crate) fn validate_contracts(
+    registrations: &ExtensionRegistrations,
+) -> Result<(), ExtensionError> {
+    for point in &registrations.points {
+        match (point.hash, point.abi_version) {
+            (Some(hash), Some(abi)) => {
+                if abi != ABI_VERSION {
+                    return Err(ExtensionError::Abi(format!(
+                        "point `{}` declares ABI {abi}, host requires {ABI_VERSION}",
+                        point.id
+                    )));
+                }
+                if let Some((expected_hash, expected_abi)) = builtin_contract(&point.id)
+                    && (hash != expected_hash || abi != expected_abi)
+                {
+                    return Err(ExtensionError::Abi(format!(
+                        "point `{}` contract {:016x}/{abi} does not match host {:016x}/{expected_abi}",
+                        point.id, hash, expected_hash
+                    )));
+                }
+            }
+            (None, None) => {}
+            _ => {
+                return Err(ExtensionError::Abi(format!(
+                    "point `{}` declares a partial hash/ABI contract",
+                    point.id
+                )));
+            }
+        }
+    }
+    for typed in &registrations.typed_interfaces {
+        if typed.abi_version != ABI_VERSION {
+            return Err(ExtensionError::Abi(format!(
+                "implementation `{}` declares ABI {}, host requires {ABI_VERSION}",
+                typed.implementation_id, typed.abi_version
+            )));
+        }
+        if let Some(point) = registrations
+            .points
+            .iter()
+            .find(|point| point.id == typed.point)
+            && (point.hash != Some(typed.hash) || point.abi_version != Some(typed.abi_version))
+        {
+            return Err(ExtensionError::Abi(format!(
+                "implementation `{}` contract does not match point `{}`",
+                typed.implementation_id, typed.point
+            )));
+        }
+        if let Some((expected_hash, expected_abi)) = builtin_contract(&typed.point)
+            && (typed.hash != expected_hash || typed.abi_version != expected_abi)
+        {
+            return Err(ExtensionError::Abi(format!(
+                "implementation `{}` contract does not match host point `{}`",
+                typed.implementation_id, typed.point
+            )));
+        }
+    }
+    Ok(())
+}
+
+#[allow(dead_code)]
+fn builtin_contract(id: &str) -> Option<(u64, u32)> {
+    let (hash, abi) = if id == EP_COMMANDS.id() {
+        (EP_COMMANDS.hash()?, EP_COMMANDS.abi_version()?)
+    } else if id == EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR.id() {
+        (
+            EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR.hash()?,
+            EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR.abi_version()?,
+        )
+    } else if id == EP_NOTWIG_BOTTOM_PANEL.id() {
+        (
+            EP_NOTWIG_BOTTOM_PANEL.hash()?,
+            EP_NOTWIG_BOTTOM_PANEL.abi_version()?,
+        )
+    } else {
+        return None;
+    };
+    Some((hash, abi))
 }
 
 pub(crate) fn deduplicated_specs<'a>(

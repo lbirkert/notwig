@@ -338,6 +338,78 @@ impl WebExtensionInstance {
         Ok(effect)
     }
 
+    pub(crate) fn start_task(
+        &mut self,
+        host_task: u64,
+        request: &notwig_ext_api::RuntimeRequest,
+    ) -> Result<u64, ExtensionError> {
+        let Some(start) = self.task_start.clone() else {
+            return Err(ExtensionError::MissingExport("notwig_task_start".into()));
+        };
+        let host_task = i32::try_from(host_task)
+            .map_err(|_| ExtensionError::Abi("host task id does not fit in i32".into()))?;
+        let bytes = notwig_ext_api::bitcode::serialize(request)
+            .map_err(|error| ExtensionError::Abi(format!("encode task request: {error}")))?;
+        let (ptr, len) = self.write_input(&bytes)?;
+        let task = call_i32(
+            &start,
+            &[
+                JsValue::from(host_task),
+                JsValue::from(ptr),
+                JsValue::from(len),
+            ],
+        );
+        self.free_input(ptr, len);
+        let task = task?;
+        if task < 0 {
+            return Err(ExtensionError::Abi("guest task start failed".into()));
+        }
+        Ok(u64::try_from(task).unwrap_or(0))
+    }
+
+    pub(crate) fn poll_task(
+        &mut self,
+        task: u64,
+    ) -> Result<notwig_ext_api::TaskPoll, ExtensionError> {
+        let Some(poll) = self.task_poll.clone() else {
+            return Err(ExtensionError::MissingExport("notwig_task_poll".into()));
+        };
+        let task = i32::try_from(task)
+            .map_err(|_| ExtensionError::Abi("task id does not fit in i32".into()))?;
+        let packed = call_u64(&poll, &[JsValue::from(task)])?;
+        let bytes = self.read_packed_bytes(packed, MAX_OUTPUT_BYTES)?;
+        notwig_ext_api::bitcode::deserialize(&bytes)
+            .map_err(|error| ExtensionError::Abi(format!("decode task poll: {error}")))
+    }
+
+    pub(crate) fn release_task(&mut self, task: u64) {
+        let Some(release) = self.task_release.clone() else {
+            return;
+        };
+        if let Ok(task) = i32::try_from(task) {
+            let _ = release.call1(&JsValue::UNDEFINED, &JsValue::from(task));
+        }
+    }
+
+    pub(crate) fn run_task(
+        &mut self,
+        request: &notwig_ext_api::RuntimeRequest,
+    ) -> Result<Vec<u8>, ExtensionError> {
+        let task = self.start_task(0, request)?;
+        let result = match self.poll_task(task) {
+            Ok(notwig_ext_api::TaskPoll::Ready(bytes)) => Ok(bytes),
+            Ok(notwig_ext_api::TaskPoll::Pending) => Err(ExtensionError::Abi(
+                "browser task suspended without a host scheduler".into(),
+            )),
+            Ok(notwig_ext_api::TaskPoll::Error(error)) => {
+                Err(ExtensionError::Abi(error.to_string()))
+            }
+            Err(error) => Err(error),
+        };
+        self.release_task(task);
+        result
+    }
+
     pub(crate) fn alloc_audio(&mut self, bytes: usize) -> Result<i32, ExtensionError> {
         let len = i32::try_from(bytes)
             .map_err(|_| ExtensionError::Abi("audio buffer is too large".into()))?;
@@ -363,7 +435,7 @@ pub(super) fn call_i32(function: &Function, args: &[JsValue]) -> Result<i32, Ext
         .ok_or_else(|| ExtensionError::Abi("extension returned a non-number".into()))
 }
 
-fn call_u64(function: &Function, args: &[JsValue]) -> Result<u64, ExtensionError> {
+pub(super) fn call_u64(function: &Function, args: &[JsValue]) -> Result<u64, ExtensionError> {
     let value = call_value(function, args)?;
     let bigint = BigInt::new(&value).map_err(|error| ExtensionError::Abi(format!("{error:?}")))?;
     u64::try_from(bigint)

@@ -4,10 +4,13 @@
 //! to the guest buffer, [`abi`] performs exported calls, and [`status`] converts
 //! JS errors.
 
+use std::sync::Arc;
+
 use js_sys::{Function, Reflect};
 use notwig_ext_api::ABI_VERSION;
 use wasm_bindgen::{JsCast, JsValue};
 
+use crate::call_state::HostCallState;
 use crate::error::ExtensionError;
 
 mod abi;
@@ -42,14 +45,17 @@ pub(crate) struct WebExtensionInstance {
     load: Option<Function>,
     unload: Option<Function>,
     registrations: Option<Function>,
-    host_global: String,
+    task_start: Option<Function>,
+    task_poll: Option<Function>,
+    task_release: Option<Function>,
+    glue: HostGlue,
 }
 
 impl Drop for WebExtensionInstance {
     fn drop(&mut self) {
         self.run_unload();
         let global = js_sys::global();
-        let _ = Reflect::delete_property(&global, &JsValue::from_str(&self.host_global));
+        let _ = Reflect::delete_property(&global, &JsValue::from_str(&self.glue.global_name));
     }
 }
 
@@ -58,17 +64,26 @@ impl WebExtensionInstance {
         module: &js_sys::WebAssembly::Module,
         extension_id: &str,
     ) -> Result<Self, ExtensionError> {
-        let mut instance = Self::create(module, extension_id)?;
+        Self::instantiate_with_calls(module, extension_id, Arc::new(HostCallState::default()))
+    }
+
+    pub(crate) fn instantiate_with_calls(
+        module: &js_sys::WebAssembly::Module,
+        extension_id: &str,
+        calls: Arc<HostCallState>,
+    ) -> Result<Self, ExtensionError> {
+        let mut instance = Self::create(module, extension_id, calls)?;
         instance.preload_phase()?;
         instance.load_phase()?;
         Ok(instance)
     }
 
-    pub(crate) fn instantiate_preload(
+    pub(crate) fn instantiate_preload_with_calls(
         module: &js_sys::WebAssembly::Module,
         extension_id: &str,
+        calls: Arc<HostCallState>,
     ) -> Result<Self, ExtensionError> {
-        let mut instance = Self::create(module, extension_id)?;
+        let mut instance = Self::create(module, extension_id, calls)?;
         instance.preload_phase()?;
         Ok(instance)
     }
@@ -76,8 +91,9 @@ impl WebExtensionInstance {
     fn create(
         module: &js_sys::WebAssembly::Module,
         extension_id: &str,
+        calls: Arc<HostCallState>,
     ) -> Result<Self, ExtensionError> {
-        let (glue, imports) = HostGlue::new(extension_id)?;
+        let (glue, imports) = HostGlue::new(extension_id, calls)?;
         let instance = js_sys::WebAssembly::Instance::new(module, &imports).map_err(js_error)?;
         let exports = instance.exports();
         let memory: js_sys::WebAssembly::Memory =
@@ -160,8 +176,17 @@ impl WebExtensionInstance {
             registrations: Reflect::get(&exports, &JsValue::from_str("notwig_ext_registrations"))
                 .ok()
                 .and_then(|value| value.dyn_into().ok()),
+            task_start: Reflect::get(&exports, &JsValue::from_str("notwig_task_start"))
+                .ok()
+                .and_then(|value| value.dyn_into().ok()),
+            task_poll: Reflect::get(&exports, &JsValue::from_str("notwig_task_poll"))
+                .ok()
+                .and_then(|value| value.dyn_into().ok()),
+            task_release: Reflect::get(&exports, &JsValue::from_str("notwig_task_release"))
+                .ok()
+                .and_then(|value| value.dyn_into().ok()),
             memory,
-            host_global: glue.global_name,
+            glue,
         };
         Ok(runtime)
     }

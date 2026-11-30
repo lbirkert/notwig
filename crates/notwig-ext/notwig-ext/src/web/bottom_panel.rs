@@ -1,9 +1,14 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use notwig_ext_api::{BottomPanelContext, BottomPanelFrame, BottomPanelHost, ExtensionCapability};
+use notwig_ext_api::{
+    BottomPanelContext, BottomPanelExtensionRequest, BottomPanelExtensionResponse,
+    BottomPanelFrame, BottomPanelHost, EP_NOTWIG_BOTTOM_PANEL, ExtensionCapability, RemoteTarget,
+    RuntimeRequest,
+};
 
 use crate::web::compiled::WebLoadedExtensions;
+use crate::web::host_runtime::WebRuntime;
 use crate::web::instance::WebExtensionInstance;
 
 struct UiInstance {
@@ -19,13 +24,15 @@ impl Drop for UiInstance {
 
 pub(crate) struct WebExtensionBottomPanelHost {
     loaded: Arc<WebLoadedExtensions>,
+    runtime: WebRuntime,
     instances: BTreeMap<String, UiInstance>,
 }
 
 impl WebExtensionBottomPanelHost {
-    pub(crate) fn new(loaded: Arc<WebLoadedExtensions>) -> Self {
+    pub(crate) fn new(loaded: Arc<WebLoadedExtensions>, runtime: WebRuntime) -> Self {
         Self {
             loaded,
+            runtime,
             instances: BTreeMap::new(),
         }
     }
@@ -48,6 +55,31 @@ impl BottomPanelHost for WebExtensionBottomPanelHost {
             .bottom_panels
             .iter()
             .find(|panel| panel.id == panel_id)?;
+        if let Some(implementation_id) = self.loaded.by_bottom_panel_target.get(panel_id) {
+            let payload = notwig_ext_api::bitcode::serialize(&BottomPanelExtensionRequest::draw {
+                context: context.clone(),
+            })
+            .ok()?;
+            let request = RuntimeRequest {
+                target: RemoteTarget::new(implementation_id.clone(), 1),
+                trait_hash: EP_NOTWIG_BOTTOM_PANEL.hash()?,
+                abi_version: EP_NOTWIG_BOTTOM_PANEL.abi_version()?,
+                method: "draw".to_owned(),
+                payload,
+            };
+            let payload = self
+                .runtime
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .start_root(&extension.manifest.id, request)
+                .ok()?;
+            let response: BottomPanelExtensionResponse =
+                notwig_ext_api::bitcode::deserialize(&payload).ok()?;
+            let BottomPanelExtensionResponse::draw(result) = response else {
+                return None;
+            };
+            return result.ok();
+        }
         if !self.instances.contains_key(panel_id) {
             let mut instance =
                 WebExtensionInstance::instantiate(&extension.module, &extension.manifest.id)

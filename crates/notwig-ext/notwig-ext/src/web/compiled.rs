@@ -17,14 +17,23 @@ pub(crate) struct WebLoadedExtension {
     pub(crate) audio_sub_editors: Vec<AudioSubEditorDescriptor>,
     pub(crate) bottom_panels: Vec<BottomPanelDescriptor>,
     pub(crate) points: Vec<ExtensionPointDescriptor>,
+    pub(crate) typed_implementations: Vec<String>,
+    pub(crate) command_targets: BTreeMap<String, String>,
+    pub(crate) audio_sub_editor_targets: BTreeMap<String, String>,
+    pub(crate) bottom_panel_targets: BTreeMap<String, String>,
     pub(crate) info: ExtensionInfo,
 }
 
 pub(crate) struct WebLoadedExtensions {
+    pub(crate) by_id: BTreeMap<String, Arc<WebLoadedExtension>>,
+    pub(crate) by_implementation: BTreeMap<String, String>,
     pub(crate) by_type: BTreeMap<String, Arc<WebLoadedExtension>>,
     pub(crate) by_command: BTreeMap<String, Arc<WebLoadedExtension>>,
+    pub(crate) by_command_target: BTreeMap<String, String>,
     pub(crate) by_audio_sub_editor: BTreeMap<String, Arc<WebLoadedExtension>>,
+    pub(crate) by_audio_sub_editor_target: BTreeMap<String, String>,
     pub(crate) by_bottom_panel: BTreeMap<String, Arc<WebLoadedExtension>>,
+    pub(crate) by_bottom_panel_target: BTreeMap<String, String>,
     pub(crate) commands: BTreeMap<String, CommandDescriptor>,
     pub(crate) audio_sub_editors: BTreeMap<String, AudioSubEditorDescriptor>,
     pub(crate) bottom_panels: BTreeMap<String, BottomPanelDescriptor>,
