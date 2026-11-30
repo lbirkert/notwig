@@ -1,4 +1,4 @@
-svg[role="graphics-document"][aria-roledescription] {
+svg[role="graphics-document document"][aria-roledescription] {
   background-color: #fff;
   border-radius: 6px;
 }
