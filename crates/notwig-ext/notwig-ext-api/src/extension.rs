@@ -1,5 +1,9 @@
 use std::collections::BTreeMap;
-use std::sync::{Mutex, OnceLock};
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::task::{Context, Poll, Waker};
 
 use notwig_core::ParamId;
 use notwig_core::dsp::DeviceSpec;
@@ -20,6 +24,7 @@ use crate::rpc::{
     SharedRpcTransport,
 };
 use crate::runtime::{RuntimeRequest, RuntimeResponse};
+use crate::task::{Cx, HostCalls, TaskPoll};
 
 /// Built-in extension point for device implementations.
 pub const EP_NOTWIG_DEVICES: ExtensionPoint<dyn DeviceExtension> =
@@ -156,7 +161,13 @@ pub struct Extension {
     last_registration_bytes: Mutex<Vec<u8>>,
     last_invoke_bytes: Mutex<Vec<u8>>,
     instances: DeviceStore<DeviceSlot>,
+    host_calls: OnceLock<Arc<dyn HostCalls>>,
+    tasks: Mutex<BTreeMap<u64, GuestTask>>,
+    next_task: AtomicU64,
 }
+
+type TaskReply = Result<Vec<u8>, ExtensionError>;
+type GuestTask = Pin<Box<dyn Future<Output = TaskReply> + Send + 'static>>;
 
 impl Extension {
     /// Creates an empty extension runtime.
@@ -171,6 +182,9 @@ impl Extension {
             last_registration_bytes: Mutex::new(Vec::new()),
             last_invoke_bytes: Mutex::new(Vec::new()),
             instances: DeviceStore::new(),
+            host_calls: OnceLock::new(),
+            tasks: Mutex::new(BTreeMap::new()),
+            next_task: AtomicU64::new(0),
         }
     }
 
@@ -295,26 +309,81 @@ impl Extension {
         RuntimeResponse::from(call.process(&context, &request.method, &request.payload))
     }
 
-    /// Builds the task for one request on a task runtime.
+    /// Installs the host call interface used by guest tasks.
     ///
-    /// Returns `None` when the implementation is missing or the runtime does not
-    /// support tasks.
-    #[must_use]
-    pub fn invoke_task(
+    /// Only the first interface is retained.
+    pub fn set_host_calls(&self, calls: Arc<dyn HostCalls>) {
+        let _ = self.host_calls.set(calls);
+    }
+
+    /// Starts one guest task.
+    ///
+    /// The guest stores the future; the host polls it with [`poll_task`](Self::poll_task)
+    /// and releases it with [`release_task`](Self::release_task).
+    pub fn start_task(
         &self,
+        host_task: u64,
         request: &RuntimeRequest,
-        runtime: &crate::TaskRuntime,
-        task: crate::TaskId,
-    ) -> Option<crate::Task<crate::TaskReply>> {
-        let call = self.find_typed(
-            &request.target.implementation_id,
-            request.trait_hash,
-            request.abi_version,
-        )?;
+    ) -> Result<u64, ExtensionError> {
+        let call = self
+            .find_typed(
+                &request.target.implementation_id,
+                request.trait_hash,
+                request.abi_version,
+            )
+            .ok_or_else(|| {
+                ExtensionError::new(format!(
+                    "no typed implementation `{}` for trait hash {:016x}",
+                    request.target.implementation_id, request.trait_hash
+                ))
+            })?;
         let context =
-            ExtensionContext::with_transport(runtime.transport(), request.target.generation)
-                .with_task_runtime(runtime.clone(), task);
-        Some(call.process_task(&context, &request.method, &request.payload))
+            match self.host_calls.get().cloned() {
+                Some(calls) => ExtensionContext::empty(request.target.generation)
+                    .with_task(Cx::new(host_task, calls, request.target.generation)),
+                None => ExtensionContext::empty(request.target.generation),
+            };
+        let future = call.process_task(&context, &request.method, &request.payload);
+        let task = self.next_task.fetch_add(1, Ordering::Relaxed) + 1;
+        self.tasks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(task, Box::pin(future));
+        Ok(task)
+    }
+
+    /// Polls one guest task. The host re-polls only after a call completes.
+    #[must_use]
+    pub fn poll_task(&self, task: u64) -> TaskPoll {
+        let mut tasks = self
+            .tasks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some(mut future) = tasks.remove(&task) else {
+            return TaskPoll::Error(ExtensionError::new("guest task is missing"));
+        };
+        drop(tasks);
+        let mut context = Context::from_waker(Waker::noop());
+        let poll = future.as_mut().poll(&mut context);
+        match poll {
+            Poll::Ready(reply) => TaskPoll::from(reply),
+            Poll::Pending => {
+                self.tasks
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .insert(task, future);
+                TaskPoll::Pending
+            }
+        }
+    }
+
+    /// Releases one guest task.
+    pub fn release_task(&self, task: u64) {
+        let _ = self
+            .tasks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&task);
     }
 
     /// Declares one extension point.

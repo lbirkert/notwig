@@ -1,8 +1,8 @@
 # Polling Migration
 
-Status: planned. This page is the migration plan for the host-driven extension
-task/polling API. The design discussion is settled; implementation starts with
-the host-global scheduler.
+Status: Phase 1 (host-global scheduler) and Phase 2 (guest task storage +
+`HostCalls`) are implemented. Phase 3 (guest ABI exports / host imports) is
+next.
 
 ## Target invariants
 
@@ -91,7 +91,9 @@ Deliver:
 
 - Keep `Task<T>` as the boxed future type.
 - Remove the guest `TaskRuntime`, ready queue, wakers, `TaskTransport`,
-  `TaskDispatch`, `spawn`, `yield_now`, `cancel`, and `block_on`.
+  `TaskDispatch`, `spawn`, `yield_now`, and `cancel`.
+- Keep a hidden `block_on` only for the temporary synchronous host bridge until
+  Phase 4 moves all host call sites to the scheduler.
 - Add a `HostCalls` interface: call start, call poll, and target resolution.
 - `Cx` holds the host task id and `HostCalls`; keep only
   `get_extension`/`get_extensions`.

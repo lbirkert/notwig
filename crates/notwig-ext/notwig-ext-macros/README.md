@@ -70,7 +70,6 @@ impl MyEcho {
         cx: &notwig_ext_api::Cx,
         value: String,
     ) -> Result<String, notwig_ext_api::ExtensionError> {
-        cx.yield_now().await;
         Ok(value)
     }
 }

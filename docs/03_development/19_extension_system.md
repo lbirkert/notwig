@@ -24,8 +24,8 @@ The extension system uses a small vocabulary deliberately. In particular, an
 | Extension point | A typed key, `ExtensionPoint<T>`, with a stable point id and cardinality. | `EP_NOTWIG_DEVICES`, `EP_COMMANDS`, `EP_NOTWIG_BOTTOM_PANEL` |
 | Implementation | The concrete type registered on a point. | `GainDevice`, `HumanizeCommandExtension`, `ExampleBottomPanel` |
 | Handle | Generated proxy that turns an interface method call into a runtime request. | `CommandExtensionHandle`, `BottomPanelExtensionHandle` |
-| Runtime | The per-extension task owner that stores implementations and polls requests. | `TaskRuntime`, `notwig-ext::runtime` |
-| Transport | Routes handles to the owning runtime. | `TaskTransport`, `RuntimeRouter`, the host invoke adapter |
+| Runtime | The host-global task owner and execution stack. | `notwig_ext::scheduler::ExtensionRuntime` |
+| Transport | Routes handles to the host call interface. | `HostCallTransport`, `RuntimeRouter`, the host invoke adapter |
 
 Rules:
 
@@ -268,27 +268,44 @@ the context, and bitcode bytes cross the boundary. The legacy synchronous host
 path calls `RpcTransport::invoke`, which drives `process_task` to completion with
 `block_on`; that is a compatibility bridge, not the call model.
 
-### 5.2 Task runtime and the call queue
+### 5.2 Host-global execution stack
 
-Each task runtime owns its implementations and a ready queue. Calls are tasks,
-not blocking calls. A call starts a child task at the front, a completing child
-stores its reply and wakes its parent at the front, and external wakeups or
-spawned work go to the back. The runtime polls one task at a time with a budget;
-see [5.4](#54-tasks-and-async-only-methods) for the queue diagram and rules.
+The host owns one `ExtensionRuntime` shared by all extensions. It keeps a single
+execution stack of frames:
 
-The legacy `notwig-ext::runtime` thread-per-extension router with reentrant
-pumping remains for the synchronous package path. It is not the new call model;
-package calls move to the task ABI next.
+```rust
+enum Frame {
+    Task(TaskId), // a suspended or running guest task
+    Call(CallId), // a call waiting to start its callee
+}
+```
+
+A guest task returns `Pending` only after enqueuing exactly one call. The host
+loop processes the top frame:
+
+- `Frame::Call` starts the callee guest task and replaces the call frame with a
+  callee task frame, or stores the reply immediately if the callee completes
+  synchronously.
+- `Frame::Task` polls the guest task. On completion it pops the frame and stores
+  the reply in the call table; the caller is now the top frame and is re-polled.
+- Calls are strict LIFO and the host runs the chain to completion. There is no
+  `spawn`, `yield_now`, cancellation, timers, host I/O, parallel calls, or poll
+  budget.
+- A `Pending` task without an enqueued call is an invariant violation.
+
+The legacy synchronous host path and `block_on` bridge remain temporarily for
+descriptors, commands, and UI draws. They are removed once every host call site
+uses the scheduler.
 
 ### 5.3 Current call integration
 
 | Path | Status |
 | --- | --- |
-| Async handles, dispatchers, bitcode request/response | Implemented |
-| In-process `TaskRuntime`, ready queue, wakers, cancellation | Implemented and tested |
-| Legacy thread-per-extension router and reentrant pumping | Implemented; compatibility bridge |
-| Synchronous host `notwig_ext_invoke` driving tasks with `block_on` | Implemented; compatibility bridge |
-| Guest `notwig_task_*` exports and host polling | Pending |
+| Host-global `Frame` stack, call table, `process` loop | Implemented |
+| Guest task table + `HostCalls` start/poll/targets | Implemented |
+| Guest `notwig_task_*` exports and host imports | Pending |
+| Host call sites driven through the scheduler | Pending |
+| Synchronous `notwig_ext_invoke` / `block_on` bridge | Implemented; temporary |
 | Package-to-package task calls | Pending |
 | Async UI draw polling with last-frame fallback | Pending |
 | Browser typed invoke | Pending; browser keeps the legacy path |
@@ -314,7 +331,7 @@ pub trait EditorActions {
 ```
 
 An implementation may inject `&Cx` after `&self`. `Cx` is an owned, cloneable
-handle to the current task:
+handle to the current host task:
 
 ```rust
 #[notwig_ext_impl(EditorActions)]
@@ -334,8 +351,8 @@ impl MyEditor {
 ```
 
 `cx.get_extension(EP_...)` resolves the single active implementation of a point;
-`cx.get_extensions(EP_...)` returns every active target when the transport can
-resolve point targets.
+`cx.get_extensions(EP_...)` resolves all active targets through the host. There
+is no `spawn`, `yield_now`, or `cancel`.
 
 UI extension traits also declare async `descriptor` and `draw` methods. The
 current UI adapter still runs the egui frame synchronously and returns an
@@ -343,51 +360,33 @@ already-ready task, because immediate-mode drawing cannot suspend mid-frame;
 authors keep writing the egui draw body on the inherent impl. Making the frame
 itself await (with a last-frame fallback) is a later host/UI change.
 
-`Task` never crosses an ABI. The future lives in its runtime table and only
-handles and encoded payloads cross boundaries. The core is
-`notwig-ext-api::task`:
+`Task` never crosses an ABI. The future stays in its guest task table and only
+handles, call ids, and encoded payloads cross boundaries:
 
 ```mermaid
 flowchart TD
-  Call["cx.call / handle method"] -->|start at front| Ready["ready queue"]
-  Ready -->|pop front| Poll["poll task"]
-  Poll -->|Pending| Park["park until woken"]
-  Poll -->|Ready| Complete["store reply + wake parent at front"]
-  External["external wake / spawn"] -->|push back| Ready
-  Park -->|waker| External
+  Guest["Guest task"] -->|host_call_start| Call["Frame::Call"]
+  Call -->|start callee| Task["Frame::Task(callee)"]
+  Task -->|poll: Pending with call| Call
+  Task -->|poll: Ready| Reply["store reply in call table"]
+  Reply -->|pop callee| Caller["caller Frame::Task"]
+  Caller -->|host_call_poll| Caller
 ```
 
-Queue discipline:
-
-- a new call starts a child at the front, so nested calls are depth-first;
-- a completed child resumes its parent at the front;
-- external wakeups and `cx.spawn` go to the back so they cannot starve;
-- `cx.yield_now` re-queues the current task at the back; it is optional and only
-  useful in long loops or batch work to let other ready tasks run, because
-  awaiting a call already suspends the current task;
-- `TaskRuntime::run(budget)` stops after `budget` polls and returns
-  `RunOutcome::BudgetExhausted`, so the UI can finish the frame.
-
-Ownership and safety rules:
+Rules:
 
 - async methods take `&self`; do not hold a `MutexGuard`, `RefMut`, or other
   borrow across `.await`;
 - request and response payloads are owned bytes (bitcode), never borrowed across
   `Pending`;
-- a dropped task cancels its outstanding calls; unload cancels the runtime
-  before instances are dropped;
-- task ids are runtime-local and monotonically increasing; a wake for a
-  finished or cancelled task is ignored;
-- `RpcTransport::invoke_task` defaults to the synchronous `invoke` for legacy
-  transports; `TaskTransport` turns a call into a child task;
+- a failed call stores an error in the call table and the caller unwinds;
+- no task is dropped mid-chain; a root call runs to completion;
+- `RpcTransport::invoke_task` on the guest uses the host call interface;
 - async methods are not allowed on the audio callback. Device DSP stays on the
   dedicated synchronous block ABI.
 
-The legacy package host still calls `notwig_ext_invoke` synchronously. The guest
-drives async interfaces with `notwig_ext_api::block_on`, which is a compatibility
-bridge, not an author API. Methods that inject `&Cx` require the task ABI rather
-than that bridge. Guest `notwig_task_*` exports and host-side polling are the
-next step.
+The package host still calls `notwig_ext_invoke` synchronously as a temporary
+bridge. Guest `notwig_task_*` exports and host-side polling are the next step.
 
 ## 6. UI embedding model
 
@@ -553,12 +552,10 @@ panics.
 - Cross-package point-contract validation uses the declaring package's point and
   the built-in host points. A package registering against another package's
   custom point still needs the shared point map.
-- Package typed RPC is not routed through the task ABI yet. Host calls to typed
-  descriptors/draw/execute use the synchronous `notwig_ext_invoke` bridge, which
-  drives async interfaces with `block_on`. The in-process task runtime and
-  async-only trait lowering are implemented, but the guest `notwig_task_*`
-  exports and host polling of them are not wired. There is no cross-package
-  WASM/native call test.
+- Package typed RPC is not routed through the task ABI yet. The host scheduler
+  and guest task storage/host-call interface are implemented, but the guest
+  `notwig_task_*` exports and host imports are not wired. Host descriptors/draws/
+  commands still use the synchronous `notwig_ext_invoke` bridge.
 - `BottomPanelHost`/`AudioSubEditorHost` are still the UI-thread adapters; they
   can be replaced by generated handles once the runtime transport is wired.
 - `get_extensions(EP)`/`get_extension(EP)` and `CoreExtensionRegistry` still use
@@ -583,8 +580,8 @@ panics.
 - `extension_point.rs`: point keys and cardinality.
 - `extension.rs`: guest runtime, registration, erased instances, invoke dispatch.
 - `registry.rs`: `CoreExtensionRegistry` and `ExtensionContext`.
-- `task.rs`: `Task`, `Cx`, `TaskRuntime`, `TaskDispatch`, task ids, ready-queue
-  scheduling, wakers, cancellation, and `TaskTransport`.
+- `task.rs`: `Task`, `Cx`, `HostCalls`, `TaskPoll`, host-call futures, and
+  the temporary `block_on` bridge.
 - `rpc.rs`: `ExtensionTrait`, `ExtensionInstance<T>`, `ErasedExtensionInstance`,
   `RpcTransport`, `RemoteTarget`, and `invoke_task`.
 - `runtime.rs`: `RuntimeRequest`/`RuntimeResponse` wire types.
@@ -606,6 +603,7 @@ panics.
 
 - `host.rs`, `compiled.rs`, `contributions.rs`: discovery, loading, resolution,
   descriptor queries, and target maps.
+- `scheduler.rs`: host-global `Frame` stack, call table, and `process` loop.
 - `runtime.rs`: legacy per-extension runtime threads, routing, reentrant pumping.
 - `abi/`, `native.rs`: native/WASM execution.
 - `web/`: browser host.

@@ -18,10 +18,9 @@ API. An extension can provide:
   extension (package task ABI wiring is still landing).
 
 All typed-interface methods are `async fn` and can await other extensions. Methods
-receive an owned `&Cx` for `get_extension`, `get_extensions`, `yield_now`,
-`spawn`, and `cancel`; the runtime drives them through
-`notwig_ext_api::TaskRuntime`. Real-time DSP is a separate synchronous
-`DeviceExtension` contract, not a typed interface.
+receive an owned `&Cx` for `get_extension` and `get_extensions`; the host owns
+the task stack and drives the call chain to completion. Real-time DSP is a
+separate synchronous `DeviceExtension` contract, not a typed interface.
 
 Extensions never receive the host `egui::Context`, host pointers to application
 state, or the project document. The extension runs a private egui context and

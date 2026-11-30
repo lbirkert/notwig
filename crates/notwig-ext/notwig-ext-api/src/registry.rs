@@ -203,8 +203,7 @@ pub struct ExtensionContext<'a> {
     registry: Option<&'a CoreExtensionRegistry>,
     transport: Option<crate::SharedRpcTransport>,
     generation: u64,
-    tasks: Option<crate::TaskRuntime>,
-    task: Option<crate::TaskId>,
+    task: Option<crate::Cx>,
 }
 
 impl<'a> ExtensionContext<'a> {
@@ -215,7 +214,6 @@ impl<'a> ExtensionContext<'a> {
             registry: Some(registry),
             transport: None,
             generation: 0,
-            tasks: None,
             task: None,
         }
     }
@@ -230,7 +228,6 @@ impl<'a> ExtensionContext<'a> {
             registry: None,
             transport: Some(transport),
             generation,
-            tasks: None,
             task: None,
         }
     }
@@ -245,7 +242,6 @@ impl<'a> ExtensionContext<'a> {
             registry: None,
             transport: None,
             generation,
-            tasks: None,
             task: None,
         }
     }
@@ -261,28 +257,21 @@ impl<'a> ExtensionContext<'a> {
             registry: Some(registry),
             transport: Some(transport),
             generation,
-            tasks: None,
             task: None,
         }
     }
 
-    /// Attaches the task runtime and current task id.
+    /// Attaches the current task context.
     #[must_use]
-    pub fn with_task_runtime(mut self, runtime: crate::TaskRuntime, task: crate::TaskId) -> Self {
-        self.tasks = Some(runtime);
+    pub fn with_task(mut self, task: crate::Cx) -> Self {
         self.task = Some(task);
         self
     }
 
-    /// Returns an owned task context when the runtime is available.
+    /// Returns the current task context, when one is attached.
     #[must_use]
     pub fn task_cx(&self) -> Option<crate::Cx> {
-        Some(crate::Cx::new(
-            self.tasks.clone()?,
-            self.task?,
-            self.transport.clone(),
-            self.generation,
-        ))
+        self.task.clone()
     }
 
     /// Creates the generated handle for a single-provider point.

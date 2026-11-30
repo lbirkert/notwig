@@ -31,8 +31,8 @@ modules. The host uses the same wire types to validate and composite panels.
   delivering note events before each processed block;
 - `ExtensionTrait` handles, `ExtensionInstance<T>` implementation dispatch,
   `#[notwig_ext_trait]`/`#[notwig_ext_impl]` generation, and bitcode RPC;
-- the cooperative task runtime (`Task`, `Cx`, `TaskRuntime`, `TaskDispatch`),
-  ready-queue scheduling, wakers, cancellation, and `RpcTransport::invoke_task`.
+- guest task storage (`Task`, `TaskPoll`), the `Cx`/`HostCalls` host-call
+  interface, and `RpcTransport::invoke_task`.
 - `CoreExtensionRegistry` for host/core points;
 - `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`,
   `ClipboardProvider`, and their point contracts;
@@ -67,16 +67,15 @@ impl MyExtension {
     async fn descriptor(&self) -> Result<MyDescriptor, ExtensionError> { /* ... */ }
 
     async fn refresh(&self, cx: &Cx) -> Result<MyState, ExtensionError> {
-        cx.yield_now().await;
-        Ok(/* ... */)
+        let other = cx.get_extension(EP_OTHER);
+        other.refresh().await
     }
 }
 ```
 
-The task runtime keeps futures inside their owner and polls them from a ready
-queue; a call starts a child at the front and completion resumes the parent.
-Real-time DSP does not use a typed interface and stays synchronous on
-`DeviceExtension`.
+The host owns the execution stack; the guest keeps only task futures and asks the
+host to start or poll calls. Real-time DSP does not use a typed interface and
+stays synchronous on `DeviceExtension`.
 
 Device authors implement `DeviceExtension` for their device type and register it
 from the load phase:
