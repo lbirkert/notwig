@@ -274,16 +274,16 @@ Dependencies worth planning around:
 | Extension commands | ✅ Implemented | ⭐⭐⭐⭐ | Typed command interface on `EP_COMMANDS`, bounded command context, host edit families, command palette (F1 / Cmd+Shift+P) with muted unavailable commands, string-keyed bindings, WASM/native execution through typed invoke, and the `notwig-ext-example` humanize command. |
 | Audio sub-editors | ✅ Implemented | ⭐⭐⭐⭐ | Typed `AudioSubEditorExtension` interface with bounded clip context, guest-owned egui/per-clip state, shared curve clipboard, revision checks, and one undo batch per edit. |
 | Bottom panels | ✅ Implemented | ⭐⭐⭐⭐ | Typed `BottomPanelExtension` interface registered on `EP_NOTWIG_BOTTOM_PANEL`; the shell keeps one open and selects by stable id. A command opens a package panel. |
-| Extension points and typed interfaces | 🧪 Partial | ⭐⭐⭐⭐ | Runtime point declarations, manifests, `CoreExtensionRegistry`, async-only `#[notwig_ext_trait]`, generated bitcode task handles, `ExtensionInstance` dispatch, the in-process `TaskRuntime`/`Cx` scheduler with ready-queue calls, cancellation, and a synchronous `block_on` host bridge are implemented. Guest `notwig_task_*` exports, package-side task scheduling, async UI draw polling, and many-point handle targeting remain. |
+| Extension points and typed interfaces | 🧪 Partial | ⭐⭐⭐⭐ | Runtime point declarations, manifests, `CoreExtensionRegistry`, async-only `#[notwig_ext_trait]`, generated bitcode task handles, `ExtensionInstance` dispatch, the host-global cooperative scheduler, guest task exports, host-call imports, package-to-package calls, many-point handles, and typed command/descriptor/UI-draw migration are implemented at ABI `10`. Async UI draw polling and Rust-authored cross-package integration coverage remain. |
 | Clipboard provider point | 🧪 Partial | ⭐⭐⭐ | `EP_NOTWIG_CLIPBOARD` and a replaceable core provider are implemented. Package clipboard contributions are not wired through discovery or the runtime manifest. |
 | General drawing hooks | 📋 Planned | ⭐⭐⭐ | Arranger clips, track headers, lanes, and editors on the shared draw IR. |
 | Official extension index | 🧪 Partial | ⭐⭐⭐ | `docs/extensions.csv` builds `docs/extensions.json` with per-target URLs and SHA-256 hashes; CI packages macOS Apple Silicon and WASM builds and publishes via GitHub Pages. |
 
 The registry now backs commands, audio sub-editors, bottom panels, devices, and
 the replaceable clipboard provider. Extension-trait methods run through the
-cooperative task runtime; package-to-package task calls, guest task exports, and
-full resolution (replacement edges, user load order, and generations) remain
-open.
+host-global cooperative scheduler; package-to-package calls, guest task exports,
+and many-point handles are implemented. Async UI draw polling and full resolution
+(replacement edges, user load order, and generations) remain open.
 The authoritative design and gap list are in
 [`Extension System`](19_extension_system.md).
 
