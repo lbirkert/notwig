@@ -257,7 +257,7 @@ sequenceDiagram
   R->>I: process_task(context, method, payload)
   I->>I: generated dispatcher -> async author method
   I-->>R: encoded Response, or Pending after starting a child task
-  R->>R: poll child at front; wake parent on completion
+  R->>R: poll child at front, then wake parent on completion
   R-->>T: reply bytes
   T-->>H: reply bytes
   H-->>Caller: Task resolves to Result
