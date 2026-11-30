@@ -33,12 +33,16 @@ book/
   index.html, 01_users/, 02_extensions/, 03_development/   mdBook docs
 ```
 
-The workflow (`.github/workflows/pages.yml`) builds extension ZIPs for wasm,
-runs `scripts/build-extensions.sh`, `mdbook build`, and `wasm-pack`, copies
-`docs/extensions.json` and extension assets, writes the CNAME, and deploys.
-macOS extension builds are temporarily disabled to keep CI runtime down; the
-matrix entry and the macOS rows in `docs/extensions.csv` are kept commented so
-they can be restored together.
+CI splits the site into three reusable build workflows:
+`build-docs.yml` runs `mdbook build`, `build-web.yml` runs `wasm-pack`, and
+`build-extensions.yml` builds wasm extension ZIPs and runs
+`scripts/build-extensions.sh`. `pages.yml` assembles their artifacts, writes
+the CNAME, and deploys. If the web app or extension build fails, the deploy
+falls back to the most recent cached successful build for that part, so docs
+can still publish. A failed docs build skips the deploy entirely. macOS
+extension builds are temporarily disabled to keep CI runtime down; the matrix
+entry and the macOS rows in `docs/extensions.csv` are kept commented so they
+can be restored together.
 
 ## eframe and WebRunner entry
 

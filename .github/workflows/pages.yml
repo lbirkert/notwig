@@ -18,128 +18,73 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  docs:
+    uses: ./.github/workflows/build-docs.yml
+
+  web:
+    uses: ./.github/workflows/build-web.yml
+
   extensions:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            target: wasm
-            slug: wasm
-            rust_targets: wasm32-unknown-unknown
-          # Temporarily disabled: macOS extension builds cost too much runner time.
-          # Re-enable this entry together with the macOS rows in docs/extensions.csv.
-          # - os: macos-15
-          #   target: macos-aarch64
-          #   slug: macos-arm64
-          #   rust_targets: aarch64-apple-darwin
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
+    uses: ./.github/workflows/build-extensions.yml
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.rust_targets }}
-
-      - uses: Swatinem/rust-cache@v2
-
-      # This job is also a minimal recipe for building an extension in CI:
-      # 1. install the packaging CLI from this workspace
-      # 2. build one target entrypoint on the matching runner
-      # 3. package the artifacts present in target/ into the publishable ZIP
-      - name: Install cargo-notwig-ext
-        run: cargo install --path crates/notwig-ext/cargo-notwig-ext --locked
-
-      - name: Build extension entrypoint
-        run: >-
-          cargo notwig-ext build --entrypoint "${{ matrix.target }}"
-          --path crates/notwig-ext/notwig-ext-devices
-
-      - name: Package stock extension
-        run: >-
-          cargo notwig-ext build --package "${{ matrix.target }}"
-          --path crates/notwig-ext/notwig-ext-devices
-          --out-dir docs/extensions
-          --name "ext-devices-${{ matrix.slug }}"
-
-      - name: Build example extension entrypoint
-        run: >-
-          cargo notwig-ext build --entrypoint "${{ matrix.target }}"
-          --path crates/notwig-ext/notwig-ext-example
-
-      - name: Package example extension
-        run: >-
-          cargo notwig-ext build --package "${{ matrix.target }}"
-          --path crates/notwig-ext/notwig-ext-example
-          --out-dir docs/extensions
-          --name "ext-example-${{ matrix.slug }}"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: extension-${{ matrix.target }}
-          path: docs/extensions/*.zip
-          if-no-files-found: error
-
-  build:
-    needs: extensions
+  deploy:
+    needs: [docs, web, extensions]
+    # Docs are the site itself, so a failed docs build is fatal. Web app and
+    # extension failures fall back to their last cached successful build.
+    if: ${{ always() && needs.docs.result == 'success' }}
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-
-      - uses: Swatinem/rust-cache@v2
-
       - uses: actions/download-artifact@v4
         with:
-          pattern: extension-*
-          path: docs/extensions
-          merge-multiple: true
+          name: docs-book
+          path: book
 
-      - name: Build extension index
-        run: ./scripts/build-extensions.sh
-
-      - uses: taiki-e/install-action@v2
+      - name: Download web app
+        if: needs.web.result == 'success'
+        uses: actions/download-artifact@v4
         with:
-          tool: mdbook
+          name: web-app
+          path: web-app
 
-      - uses: taiki-e/install-action@v2
+      - name: Restore last successful web app
+        if: needs.web.result != 'success'
+        uses: actions/cache/restore@v4
         with:
-          tool: mdbook-mermaid-ssr
+          path: web-app
+          key: web-app-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            web-app-
+          fail-on-cache-miss: true
 
-      - uses: taiki-e/install-action@v2
+      - name: Download extension assets
+        if: needs.extensions.result == 'success'
+        uses: actions/download-artifact@v4
         with:
-          tool: wasm-pack
+          name: extensions
+          path: ext-artifact
 
-      - name: Build docs
-        env:
-          CHROME: ${{ github.workspace }}/scripts/chrome-no-sandbox
-        run: mdbook build
+      - name: Restore last successful extension assets
+        if: needs.extensions.result != 'success'
+        uses: actions/cache/restore@v4
+        with:
+          path: ext-artifact
+          key: extensions-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            extensions-
+          fail-on-cache-miss: true
 
-      - name: Build web app
+      - name: Assemble site
         run: |
           mkdir -p book/app
-          wasm-pack build crates/notwig-web \
-            --target web \
-            --release \
-            --out-dir "$GITHUB_WORKSPACE/book/app/pkg" \
-            --out-name notwig_web
-          cp package/web/index.html book/app/index.html
-          cp package/web/styles.css book/app/styles.css
-          cp package/web/favicon.svg book/app/favicon.svg
-          cp package/web/favicon.png book/app/favicon.png
-
-      - name: Add extension assets
-        run: |
+          cp -a web-app/. book/app/
+          cp ext-artifact/extensions.json book/extensions.json
           mkdir -p book/extensions
-          cp docs/extensions.json book/extensions.json
-          cp docs/extensions/*.zip book/extensions/
-          cp docs/extensions/*.png book/extensions/
-
-      - name: Add Pages metadata
-        run: |
+          for asset in ext-artifact/*.zip ext-artifact/*.png; do
+            if [ -e "$asset" ]; then cp "$asset" book/extensions/; fi
+          done
           printf 'notwig.lbirkert.com\n' > book/CNAME
           touch book/.nojekyll
 
@@ -147,12 +92,5 @@ jobs:
         with:
           path: book
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
       - id: deployment
         uses: actions/deploy-pages@v4

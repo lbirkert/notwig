@@ -1,0 +1,109 @@
+name: Build extensions
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: wasm
+            slug: wasm
+            rust_targets: wasm32-unknown-unknown
+          # Temporarily disabled: macOS extension builds cost too much runner time.
+          # Re-enable this entry together with the macOS rows in docs/extensions.csv.
+          # - os: macos-15
+          #   target: macos-aarch64
+          #   slug: macos-arm64
+          #   rust_targets: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      # This job is also a minimal recipe for building an extension in CI:
+      # 1. install the packaging CLI from this workspace
+      # 2. build one target entrypoint on the matching runner
+      # 3. package the artifacts present in target/ into the publishable ZIP
+      - name: Install cargo-notwig-ext
+        run: cargo install --path crates/notwig-ext/cargo-notwig-ext --locked
+
+      - name: Build extension entrypoint
+        run: >-
+          cargo notwig-ext build --entrypoint "${{ matrix.target }}"
+          --path crates/notwig-ext/notwig-ext-devices
+
+      - name: Package stock extension
+        run: >-
+          cargo notwig-ext build --package "${{ matrix.target }}"
+          --path crates/notwig-ext/notwig-ext-devices
+          --out-dir docs/extensions
+          --name "ext-devices-${{ matrix.slug }}"
+
+      - name: Build example extension entrypoint
+        run: >-
+          cargo notwig-ext build --entrypoint "${{ matrix.target }}"
+          --path crates/notwig-ext/notwig-ext-example
+
+      - name: Package example extension
+        run: >-
+          cargo notwig-ext build --package "${{ matrix.target }}"
+          --path crates/notwig-ext/notwig-ext-example
+          --out-dir docs/extensions
+          --name "ext-example-${{ matrix.slug }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-${{ matrix.target }}
+          path: docs/extensions/*.zip
+          if-no-files-found: error
+
+  index:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: extension-*
+          path: docs/extensions
+          merge-multiple: true
+
+      - name: Build extension index
+        run: ./scripts/build-extensions.sh
+
+      - name: Assemble publishable extension assets
+        run: |
+          mkdir -p ext-artifact
+          cp docs/extensions.json ext-artifact/
+          cp docs/extensions/*.zip ext-artifact/
+          for icon in docs/extensions/*.png; do
+            if [ -e "$icon" ]; then cp "$icon" ext-artifact/; fi
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extensions
+          path: ext-artifact
+          if-no-files-found: error
+
+      # Keep the last successful build for the Pages deploy fallback.
+      - name: Cache extension assets
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: ext-artifact
+          key: extensions-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}

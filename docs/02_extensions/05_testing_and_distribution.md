@@ -102,11 +102,12 @@ contain several entrypoints; the host picks the first supported target. Missing
 Rust targets are installed with `rustup target add` for `--entrypoint` builds by
 default.
 
-The Pages workflow uses the same commands for the stock extension. It installs
-the CLI with `cargo install --path crates/notwig-ext/cargo-notwig-ext --locked`,
-builds one target entrypoint on each runner, and packages that artifact into a
-ZIP. Add new targets to the CLI target table and to the CI matrix when you are
-ready to publish them.
+The `build-extensions.yml` CI workflow uses the same commands for the stock
+extension. It installs the CLI with
+`cargo install --path crates/notwig-ext/cargo-notwig-ext --locked`, builds one
+target entrypoint on each runner, and packages that artifact into a ZIP. Add new
+targets to the CLI target table and to the CI matrix when you are ready to
+publish them.
 
 ## Publish an index
 
@@ -128,7 +129,7 @@ docs/extensions/ext-devices-wasm.zip,
 docs/extensions/ext-example-wasm.zip,
 ```
 
-The Pages workflow publishes both the stock device pack and the command API
+The Pages deploy publishes both the stock device pack and the command API
 example for WASM. macOS extension builds are temporarily disabled to keep CI
 runtime down. Install `Notwig Extension Examples` from the index to test the
 `Humanize Notes` command.

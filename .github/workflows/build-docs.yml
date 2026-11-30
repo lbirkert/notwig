@@ -1,0 +1,33 @@
+name: Build docs
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: mdbook
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: mdbook-mermaid-ssr
+
+      - name: Build docs
+        env:
+          CHROME: ${{ github.workspace }}/scripts/chrome-no-sandbox
+        run: mdbook build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs-book
+          path: book
+          if-no-files-found: error

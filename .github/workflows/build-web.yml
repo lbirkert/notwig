@@ -1,0 +1,52 @@
+name: Build web app
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
+
+      - name: Build web app
+        run: |
+          mkdir -p web-app
+          wasm-pack build crates/notwig-web \
+            --target web \
+            --release \
+            --out-dir "$GITHUB_WORKSPACE/web-app/pkg" \
+            --out-name notwig_web
+          cp package/web/index.html web-app/index.html
+          cp package/web/styles.css web-app/styles.css
+          cp package/web/favicon.svg web-app/favicon.svg
+          cp package/web/favicon.png web-app/favicon.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-app
+          path: web-app
+          if-no-files-found: error
+
+      # Keep the last successful build so the Pages deploy can still publish
+      # the app when this build fails. restore-keys picks the newest entry.
+      - name: Cache web app
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: web-app
+          key: web-app-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
