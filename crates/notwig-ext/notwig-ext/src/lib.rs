@@ -20,6 +20,7 @@ mod archive;
 mod bottom_panel;
 mod contributions;
 mod error;
+pub mod scheduler;
 #[cfg(any(feature = "native", all(feature = "web", target_arch = "wasm32")))]
 mod wire;
 
@@ -27,6 +28,7 @@ pub use archive::{
     ExtensionArchive, MAX_ARCHIVE_BYTES, read_archive, read_extension_files, validate_extension_id,
 };
 pub use error::ExtensionError;
+pub use scheduler::{CallId, CallSink, Frame, HostExtension, TaskId, TaskPoll};
 
 #[cfg(feature = "native")]
 mod abi;
