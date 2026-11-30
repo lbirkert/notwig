@@ -26,12 +26,26 @@ impl ExtensionInstance {
         engines: &ExtensionEngines,
         extension_id: &str,
     ) -> Result<Self, ExtensionError> {
+        Self::instantiate_with_calls(
+            runtime,
+            engines,
+            extension_id,
+            std::sync::Arc::new(HostCallState::default()),
+        )
+    }
+
+    pub(crate) fn instantiate_with_calls(
+        runtime: &ExtensionRuntime,
+        engines: &ExtensionEngines,
+        extension_id: &str,
+        calls: std::sync::Arc<HostCallState>,
+    ) -> Result<Self, ExtensionError> {
         match runtime {
             ExtensionRuntime::Wasm(module) => Ok(Self::Wasm(WasmInstance::instantiate(
                 engines.engine(),
                 module,
                 extension_id,
-                std::sync::Arc::new(HostCallState::default()),
+                calls,
             )?)),
             ExtensionRuntime::Native(library) => {
                 Ok(Self::Native(NativeInstance::new(Arc::clone(library))))

@@ -8,6 +8,7 @@ use notwig_ext_api::{
 };
 
 use crate::compiled::LoadedExtensions;
+use crate::host_runtime::HostRuntime;
 use crate::instance::ExtensionInstance;
 
 struct UiInstance {
@@ -24,16 +25,16 @@ impl Drop for UiInstance {
 /// Host-side drawer for extension-rendered bottom panels.
 pub struct ExtensionBottomPanelHost {
     loaded: Arc<LoadedExtensions>,
+    runtime: HostRuntime,
     instances: BTreeMap<String, UiInstance>,
-    typed_instances: BTreeMap<String, ExtensionInstance>,
 }
 
 impl ExtensionBottomPanelHost {
-    pub(crate) fn new(loaded: Arc<LoadedExtensions>) -> Self {
+    pub(crate) fn new(loaded: Arc<LoadedExtensions>, runtime: HostRuntime) -> Self {
         Self {
             loaded,
+            runtime,
             instances: BTreeMap::new(),
-            typed_instances: BTreeMap::new(),
         }
     }
 }
@@ -56,7 +57,6 @@ impl BottomPanelHost for ExtensionBottomPanelHost {
             .iter()
             .find(|panel| panel.id == panel_id)?;
         if let Some(implementation_id) = self.loaded.by_bottom_panel_target.get(panel_id) {
-            let runtime = extension.runtime.as_ref()?;
             let trait_hash = EP_NOTWIG_BOTTOM_PANEL.hash()?;
             let abi_version = EP_NOTWIG_BOTTOM_PANEL.abi_version()?;
             let payload = notwig_ext_api::bitcode::serialize(&BottomPanelExtensionRequest::draw {
@@ -70,28 +70,12 @@ impl BottomPanelHost for ExtensionBottomPanelHost {
                 method: "draw".to_owned(),
                 payload,
             };
-            let instance = match self.typed_instances.entry(extension.manifest.id.clone()) {
-                std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
-                std::collections::btree_map::Entry::Vacant(entry) => {
-                    let instance = ExtensionInstance::instantiate(
-                        runtime,
-                        &self.loaded.engines,
-                        &extension.manifest.id,
-                    )
-                    .map_err(|error| {
-                        tracing::warn!(
-                            extension = %extension.manifest.id,
-                            panel = panel_id,
-                            error = %error,
-                            "could not create typed bottom panel instance"
-                        );
-                        error
-                    })
-                    .ok()?;
-                    entry.insert(instance)
-                }
-            };
-            let payload = instance.invoke(&request).ok()?.into_result().ok()?;
+            let payload = self
+                .runtime
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .start_root(&extension.manifest.id, request)
+                .ok()?;
             let response: BottomPanelExtensionResponse =
                 notwig_ext_api::bitcode::deserialize(&payload).ok()?;
             let BottomPanelExtensionResponse::draw(result) = response else {

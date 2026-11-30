@@ -4,9 +4,9 @@ Status: package loading, lifecycle phases, extension points, typed interfaces,
 device DSP, commands, audio sub-editors, bottom panels, the clipboard provider,
 the host-global task scheduler, guest task storage and task/host-call ABI,
 structural trait hashes, host-side contract validation, and the in-process
-runtime/transport core are implemented. Host descriptors, commands, and UI draws
-still use the synchronous `notwig_ext_invoke` bridge; wiring those call sites and
-package-to-package task calls through the scheduler remains open.
+runtime/transport core are implemented. Typed commands and typed UI draws run
+through the host scheduler; descriptor queries, legacy panel paths, and device
+DSP still use their synchronous bridges.
 
 This is the development reference for the extension system. Author-facing
 recipes live in [`02_extensions`](../02_extensions/00_overview.md).
@@ -304,7 +304,8 @@ uses the scheduler.
 | Host-global `Frame` stack, call table, `process` loop | Implemented |
 | Guest task table + `HostCalls` start/poll/targets | Implemented |
 | Guest `notwig_task_*` exports and host call imports | Implemented |
-| Host call sites driven through the scheduler | Pending |
+| Commands and typed UI draws through the scheduler | Implemented |
+| Descriptors and legacy panel paths through the scheduler | Pending |
 | Synchronous `notwig_ext_invoke` / `block_on` bridge | Implemented; temporary |
 | Package-to-package task calls | Pending |
 | Async UI draw polling with last-frame fallback | Pending |
@@ -386,9 +387,9 @@ Rules:
   dedicated synchronous block ABI.
 
 The guest task exports and host call imports are in place for WASM and native
-packages. Host descriptors, commands, and UI draws still use the synchronous
-`notwig_ext_invoke` bridge; moving those call sites onto the scheduler is the
-next step.
+packages. Typed commands and typed bottom-panel/audio-sub-editor draws run
+through the scheduler; descriptor queries and legacy panel paths still use the
+synchronous `notwig_ext_invoke` bridge.
 
 ## 6. UI embedding model
 
@@ -560,10 +561,10 @@ panics.
 - Cross-package point-contract validation uses the declaring package's point and
   the built-in host points. A package registering against another package's
   custom point still needs the shared point map.
-- Package typed RPC is not routed through the scheduler yet. The guest
-  `notwig_task_*` exports and host call imports are implemented, but host
-  descriptors/draws/commands still use the synchronous `notwig_ext_invoke`
-  bridge. Package-to-package task calls need Phase 4 host wiring.
+- Typed commands and typed UI draws now run through the scheduler. Descriptor
+  queries and legacy manifest contribution paths still use the synchronous
+  `notwig_ext_invoke` bridge. A cross-package task-call integration test is still
+  missing.
 - `BottomPanelHost`/`AudioSubEditorHost` are still the UI-thread adapters; they
   can be replaced by generated handles once the runtime transport is wired.
 - `get_extensions(EP)`/`get_extension(EP)` and `CoreExtensionRegistry` still use
@@ -614,6 +615,8 @@ panics.
 - `abi/host.rs`: WASM host imports for logs, host calls, and target resolution.
 - `native.rs`: native task exports and host call function table.
 - `scheduler.rs`: host-global `Frame` stack, call table, and `process` loop.
+- `host_runtime.rs`: connects the scheduler to stable extension instances and
+  the shared guest call state.
 - `call_state.rs`: host call queue/reply table shared with guest imports.
 - `runtime.rs`: legacy per-extension runtime threads, routing, reentrant pumping.
 - `abi/`, `native.rs`: native/WASM execution.

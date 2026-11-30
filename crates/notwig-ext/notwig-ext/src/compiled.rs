@@ -64,12 +64,15 @@ pub(crate) struct LoadedExtension {
     pub(crate) bottom_panels: Vec<BottomPanelDescriptor>,
     pub(crate) bottom_panel_targets: BTreeMap<String, String>,
     pub(crate) points: Vec<ExtensionPointDescriptor>,
+    pub(crate) typed_implementations: Vec<String>,
     pub(crate) status: ExtensionStatus,
     pub(crate) error: Option<String>,
 }
 
 pub(crate) struct LoadedExtensions {
     pub(crate) engines: Arc<ExtensionEngines>,
+    pub(crate) by_id: BTreeMap<String, Arc<LoadedExtension>>,
+    pub(crate) by_implementation: BTreeMap<String, String>,
     pub(crate) by_type: BTreeMap<String, Arc<LoadedExtension>>,
     pub(crate) by_command: BTreeMap<String, Arc<LoadedExtension>>,
     pub(crate) by_command_target: BTreeMap<String, String>,

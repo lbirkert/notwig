@@ -34,6 +34,7 @@ use crate::sub_editor::ExtensionAudioSubEditorHost;
 /// panels. Loaded extensions are shared behind an `Arc`.
 pub struct ExtensionHost {
     loaded: Arc<LoadedExtensions>,
+    runtime: crate::host_runtime::HostRuntime,
 }
 
 impl ExtensionHost {
@@ -47,7 +48,10 @@ impl ExtensionHost {
         settings: &BTreeMap<String, ExtensionSettings>,
     ) -> Result<Self, ExtensionError> {
         let engines = Arc::new(ExtensionEngines::new()?);
+        let calls = Arc::new(crate::call_state::HostCallState::default());
         let report = discovery::discover(root)?;
+        let mut by_id = BTreeMap::new();
+        let mut by_implementation = BTreeMap::new();
         let mut by_type = BTreeMap::new();
         let mut by_command = BTreeMap::new();
         let mut by_command_target = BTreeMap::new();
@@ -77,7 +81,7 @@ impl ExtensionHost {
         for discovered in report.extensions {
             let id = discovered.manifest.id.clone();
             if notwig_ext_api::config::is_enabled(settings, &id) {
-                match prepare_enabled(&engines, discovered) {
+                match prepare_enabled(&engines, discovered, Arc::clone(&calls)) {
                     Ok(prepared) => pending.push(Some(PendingExtension::Prepared(prepared))),
                     Err(failed) => pending.push(Some(PendingExtension::Loaded(*failed))),
                 }
@@ -95,6 +99,7 @@ impl ExtensionHost {
                     bottom_panels: Vec::new(),
                     bottom_panel_targets: BTreeMap::new(),
                     points: Vec::new(),
+                    typed_implementations: Vec::new(),
                     status: ExtensionStatus::Disabled,
                     error: None,
                 })));
@@ -110,7 +115,7 @@ impl ExtensionHost {
             *slot = Some(match item {
                 PendingExtension::Loaded(loaded) => PendingExtension::Loaded(loaded),
                 PendingExtension::Prepared(prepared) => {
-                    match preload_prepared(&engines, prepared) {
+                    match preload_prepared(&engines, prepared, Arc::clone(&calls)) {
                         Ok(prepared) => PendingExtension::Prepared(prepared),
                         Err(failed) => PendingExtension::Loaded(*failed),
                     }
@@ -125,14 +130,20 @@ impl ExtensionHost {
             };
             extensions.push(match item {
                 PendingExtension::Loaded(loaded) => loaded,
-                PendingExtension::Prepared(prepared) => activate_prepared(&engines, prepared),
+                PendingExtension::Prepared(prepared) => {
+                    activate_prepared(&engines, prepared, Arc::clone(&calls))
+                }
             });
         }
 
         for extension in extensions {
             let extension = Arc::new(extension);
             infos.push(info_from(&extension, settings));
+            by_id.insert(extension.manifest.id.clone(), Arc::clone(&extension));
             if extension.status == ExtensionStatus::Loaded {
+                for implementation in &extension.typed_implementations {
+                    by_implementation.insert(implementation.clone(), extension.manifest.id.clone());
+                }
                 for spec in &extension.specs {
                     if by_type.contains_key(&spec.type_id) {
                         tracing::warn!(
@@ -203,23 +214,26 @@ impl ExtensionHost {
             }
         }
 
-        Ok(Self {
-            loaded: Arc::new(LoadedExtensions {
-                engines,
-                by_type,
-                by_command,
-                by_command_target,
-                by_audio_sub_editor,
-                by_audio_sub_editor_target,
-                by_bottom_panel,
-                by_bottom_panel_target,
-                commands,
-                audio_sub_editors,
-                bottom_panels,
-                points,
-                infos,
-            }),
-        })
+        let loaded = Arc::new(LoadedExtensions {
+            engines,
+            by_id,
+            by_implementation,
+            by_type,
+            by_command,
+            by_command_target,
+            by_audio_sub_editor,
+            by_audio_sub_editor_target,
+            by_bottom_panel,
+            by_bottom_panel_target,
+            commands,
+            audio_sub_editors,
+            bottom_panels,
+            points,
+            infos,
+        });
+        let runtime =
+            crate::host_runtime::new_host_runtime(Arc::clone(&loaded), Arc::clone(&calls));
+        Ok(Self { loaded, runtime })
     }
 
     /// Returns the status of every discovered extension, including failures.
@@ -257,6 +271,7 @@ impl ExtensionHost {
     pub fn bottom_panel_host(&self) -> Box<dyn BottomPanelHost> {
         Box::new(crate::bottom_panel::ExtensionBottomPanelHost::new(
             Arc::clone(&self.loaded),
+            Arc::clone(&self.runtime),
         ))
     }
 
@@ -276,12 +291,6 @@ impl ExtensionHost {
             .loaded
             .find_command(id)
             .ok_or_else(|| ExtensionError::UnknownCommand(id.to_owned()))?;
-        let runtime = extension
-            .runtime
-            .as_ref()
-            .ok_or_else(|| ExtensionError::Disabled(extension.manifest.id.clone()))?;
-        let mut instance =
-            ExtensionInstance::instantiate(runtime, &self.loaded.engines, &extension.manifest.id)?;
         if let Some(implementation_id) = self.loaded.by_command_target.get(id) {
             let trait_hash = EP_COMMANDS
                 .hash()
@@ -300,9 +309,11 @@ impl ExtensionHost {
                 method: "execute".to_owned(),
                 payload,
             };
-            let payload = instance
-                .invoke(&request)?
-                .into_result()
+            let payload = self
+                .runtime
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .start_root(&extension.manifest.id, request)
                 .map_err(|error| ExtensionError::Abi(error.to_string()))?;
             let response: CommandExtensionResponse = notwig_ext_api::bitcode::deserialize(&payload)
                 .map_err(|error| {
@@ -315,6 +326,12 @@ impl ExtensionHost {
             };
             return result.map_err(|error| ExtensionError::Abi(error.to_string()));
         }
+        let runtime = extension
+            .runtime
+            .as_ref()
+            .ok_or_else(|| ExtensionError::Disabled(extension.manifest.id.clone()))?;
+        let mut instance =
+            ExtensionInstance::instantiate(runtime, &self.loaded.engines, &extension.manifest.id)?;
         instance.execute_command(id, context)
     }
 
@@ -339,7 +356,10 @@ impl ExtensionHost {
     /// Creates a host that keeps per-clip extension sub-editor UI state.
     #[must_use]
     pub fn audio_sub_editor_host(&self) -> Box<dyn AudioSubEditorHost> {
-        Box::new(ExtensionAudioSubEditorHost::new(Arc::clone(&self.loaded)))
+        Box::new(ExtensionAudioSubEditorHost::new(
+            Arc::clone(&self.loaded),
+            Arc::clone(&self.runtime),
+        ))
     }
 }
 
@@ -358,6 +378,7 @@ enum PendingExtension {
 fn prepare_enabled(
     engines: &Arc<ExtensionEngines>,
     discovered: discovery::DiscoveredExtension,
+    calls: Arc<crate::call_state::HostCallState>,
 ) -> Result<PreparedExtension, Box<LoadedExtension>> {
     let discovery::DiscoveredExtension {
         manifest,
@@ -368,7 +389,7 @@ fn prepare_enabled(
     let mut candidates: VecDeque<_> = candidates.into();
     let mut last_error = "no supported entrypoint".to_owned();
     while let Some((target, entry_path)) = candidates.pop_front() {
-        match load_runtime(engines, &entry_path, &target) {
+        match load_runtime(engines, &entry_path, &target, Arc::clone(&calls)) {
             Ok(runtime) => {
                 return Ok(PreparedExtension {
                     dir,
@@ -394,6 +415,7 @@ fn prepare_enabled(
 fn preload_prepared(
     engines: &Arc<ExtensionEngines>,
     mut prepared: PreparedExtension,
+    calls: Arc<crate::call_state::HostCallState>,
 ) -> Result<PreparedExtension, Box<LoadedExtension>> {
     loop {
         match prepared.runtime.preload(engines, &prepared.manifest.id) {
@@ -404,7 +426,7 @@ fn preload_prepared(
                     error = %error,
                     "extension preload failed; trying the next target"
                 );
-                if !advance_runtime(engines, &mut prepared) {
+                if !advance_runtime(engines, &mut prepared, Arc::clone(&calls)) {
                     return Err(Box::new(failed(
                         prepared.manifest,
                         prepared.dir,
@@ -419,6 +441,7 @@ fn preload_prepared(
 fn activate_prepared(
     engines: &Arc<ExtensionEngines>,
     mut prepared: PreparedExtension,
+    calls: Arc<crate::call_state::HostCallState>,
 ) -> LoadedExtension {
     let mut preloaded = true;
     loop {
@@ -429,14 +452,26 @@ fn activate_prepared(
                     error = %error,
                     "fallback extension preload failed; trying the next target"
                 );
-                if !advance_runtime(engines, &mut prepared) {
+                if !advance_runtime(engines, &mut prepared, Arc::clone(&calls)) {
                     return failed(prepared.manifest, prepared.dir, error.to_string());
                 }
                 continue;
             }
         }
-        match activate_candidate(engines, &prepared.runtime, &prepared.manifest) {
-            Ok((specs, resolved, typed_commands, typed_sub_editors, typed_bottom_panels)) => {
+        match activate_candidate(
+            engines,
+            &prepared.runtime,
+            &prepared.manifest,
+            Arc::clone(&calls),
+        ) {
+            Ok((
+                specs,
+                resolved,
+                typed_commands,
+                typed_sub_editors,
+                typed_bottom_panels,
+                typed_implementations,
+            )) => {
                 let mut commands = resolved.commands;
                 let mut command_targets = BTreeMap::new();
                 for (descriptor, implementation_id) in typed_commands {
@@ -468,6 +503,7 @@ fn activate_prepared(
                     bottom_panels,
                     bottom_panel_targets,
                     points: resolved.points,
+                    typed_implementations,
                     status: ExtensionStatus::Loaded,
                     error: None,
                 };
@@ -478,7 +514,7 @@ fn activate_prepared(
                     error = %error,
                     "extension activation failed; trying the next target"
                 );
-                if !advance_runtime(engines, &mut prepared) {
+                if !advance_runtime(engines, &mut prepared, Arc::clone(&calls)) {
                     return failed(prepared.manifest, prepared.dir, error);
                 }
                 preloaded = false;
@@ -493,6 +529,7 @@ type ActivatedExtension = (
     Vec<(CommandDescriptor, String)>,
     Vec<(AudioSubEditorDescriptor, String)>,
     Vec<(BottomPanelDescriptor, String)>,
+    Vec<String>,
 );
 
 fn builtin_contract(id: &str) -> Option<(u64, u32)> {
@@ -576,10 +613,12 @@ fn activate_candidate(
     engines: &Arc<ExtensionEngines>,
     runtime: &ExtensionRuntime,
     manifest: &ExtensionManifest,
+    calls: Arc<crate::call_state::HostCallState>,
 ) -> Result<ActivatedExtension, String> {
     runtime.load().map_err(|error| error.to_string())?;
-    let mut instance = ExtensionInstance::instantiate(runtime, engines, &manifest.id)
-        .map_err(|error| error.to_string())?;
+    let mut instance =
+        ExtensionInstance::instantiate_with_calls(runtime, engines, &manifest.id, calls)
+            .map_err(|error| error.to_string())?;
     let registrations = instance
         .registrations()
         .map_err(|error| error.to_string())?;
@@ -742,13 +781,21 @@ fn activate_candidate(
         typed_commands,
         typed_sub_editors,
         typed_bottom_panels,
+        typed_interfaces
+            .iter()
+            .map(|typed| typed.implementation_id.clone())
+            .collect(),
     ))
 }
 
-fn advance_runtime(engines: &Arc<ExtensionEngines>, prepared: &mut PreparedExtension) -> bool {
+fn advance_runtime(
+    engines: &Arc<ExtensionEngines>,
+    prepared: &mut PreparedExtension,
+    calls: Arc<crate::call_state::HostCallState>,
+) -> bool {
     let mut last_error = None;
     while let Some((target, entry_path)) = prepared.remaining.pop_front() {
-        match load_runtime(engines, &entry_path, &target) {
+        match load_runtime(engines, &entry_path, &target, Arc::clone(&calls)) {
             Ok(runtime) => {
                 prepared.runtime = runtime;
                 return true;
@@ -774,6 +821,7 @@ fn load_runtime(
     engines: &ExtensionEngines,
     entry_path: &Path,
     target: &str,
+    calls: Arc<crate::call_state::HostCallState>,
 ) -> Result<ExtensionRuntime, ExtensionError> {
     if target::is_wasm(target) {
         let wasm = std::fs::read(entry_path).map_err(|error| {
@@ -789,11 +837,7 @@ fn load_runtime(
             .map_err(|error| ExtensionError::Wasm(format!("compile wasm: {error}")))?;
         Ok(ExtensionRuntime::Wasm(module))
     } else {
-        NativeLibrary::load(
-            entry_path,
-            Arc::new(crate::call_state::HostCallState::default()),
-        )
-        .map(ExtensionRuntime::Native)
+        NativeLibrary::load(entry_path, calls).map(ExtensionRuntime::Native)
     }
 }
 
@@ -815,6 +859,7 @@ fn failed(
         bottom_panels: Vec::new(),
         bottom_panel_targets: BTreeMap::new(),
         points: Vec::new(),
+        typed_implementations: Vec::new(),
         status: ExtensionStatus::Failed,
         error: Some(error.to_string()),
     }

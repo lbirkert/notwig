@@ -19,6 +19,10 @@ impl TaskId {
     pub const fn get(self) -> u64 {
         self.0
     }
+
+    pub(crate) const fn from_raw(id: u64) -> Self {
+        Self(id)
+    }
 }
 
 /// Stable call identifier.
@@ -30,6 +34,10 @@ impl CallId {
     #[must_use]
     pub const fn get(self) -> u64 {
         self.0
+    }
+
+    pub(crate) const fn from_raw(id: u64) -> Self {
+        Self(id)
     }
 }
 
@@ -58,6 +66,15 @@ pub trait CallSink {
     /// Enqueues a call and returns its id.
     fn enqueue(&mut self, caller: TaskId, extension: &str, request: RuntimeRequest) -> CallId;
 
+    /// Enqueues a call with a preassigned id.
+    fn enqueue_at(
+        &mut self,
+        call: CallId,
+        caller: TaskId,
+        extension: &str,
+        request: RuntimeRequest,
+    );
+
     /// Takes a completed call reply, if any.
     fn take_reply(&mut self, call: CallId) -> Option<Result<Vec<u8>, ExtensionError>>;
 }
@@ -78,6 +95,9 @@ pub trait HostExtension {
 
     /// Releases a guest task after completion.
     fn release_task(&mut self, extension: &str, guest_task: u64);
+
+    /// Reports a completed call back to the host call table.
+    fn call_completed(&mut self, _call: CallId, _reply: &Result<Vec<u8>, ExtensionError>) {}
 
     /// Resolves the active targets of a point.
     fn targets(
@@ -114,8 +134,19 @@ impl CallSink for Sink<'_> {
     fn enqueue(&mut self, caller: TaskId, extension: &str, request: RuntimeRequest) -> CallId {
         let id = CallId(*self.next_call);
         *self.next_call += 1;
+        self.enqueue_at(id, caller, extension, request);
+        id
+    }
+
+    fn enqueue_at(
+        &mut self,
+        call: CallId,
+        caller: TaskId,
+        extension: &str,
+        request: RuntimeRequest,
+    ) {
         self.calls.insert(
-            id,
+            call,
             CallState {
                 caller,
                 extension: extension.to_owned(),
@@ -123,9 +154,8 @@ impl CallSink for Sink<'_> {
                 reply: None,
             },
         );
-        self.stack.push(Frame::Call(id));
+        self.stack.push(Frame::Call(call));
         self.enqueued += 1;
-        id
     }
 
     fn take_reply(&mut self, call: CallId) -> Option<Result<Vec<u8>, ExtensionError>> {
@@ -269,6 +299,7 @@ impl<H: HostExtension> ExtensionRuntime<H> {
                 }
             }
             Err(error) => {
+                self.host.call_completed(call, &Err(error.clone()));
                 if let Some(state) = self.calls.get_mut(&call) {
                     state.reply = Some(Err(error));
                 }
@@ -331,6 +362,7 @@ impl<H: HostExtension> ExtensionRuntime<H> {
         };
         self.host.release_task(&entry.extension, entry.guest_task);
         if let Some(call) = entry.caller_call {
+            self.host.call_completed(call, &reply);
             if let Some(state) = self.calls.get_mut(&call) {
                 state.reply = Some(reply);
             }

@@ -1,8 +1,10 @@
 # Polling Migration
 
-Status: Phases 1-3 are implemented: host-global scheduler, guest task storage,
-and the WASM/native task exports and host-call imports. Phase 4 (move host call
-sites onto the scheduler) is next.
+Status: Phases 1-4 are implemented for typed commands and typed UI draws:
+host-global scheduler, guest task storage, WASM/native task exports and host-call
+imports, and the host scheduler bridge. Descriptor queries and legacy manifest
+panel paths still use the synchronous bridge. Phase 5 is cleanup, cross-package
+tests, and the ABI bump.
 
 ## Target invariants
 
@@ -137,6 +139,10 @@ Rules:
 Commits: WASM task ABI, then native task ABI.
 
 ### Phase 4: Move host call sites onto the scheduler
+
+Status: implemented for typed commands and typed bottom-panel/audio-sub-editor
+draws. Descriptor queries and legacy manifest contribution paths remain
+synchronous.
 
 Files:
 

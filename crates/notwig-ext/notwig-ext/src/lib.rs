@@ -42,6 +42,8 @@ mod discovery;
 #[cfg(feature = "native")]
 mod host;
 #[cfg(feature = "native")]
+mod host_runtime;
+#[cfg(feature = "native")]
 mod install;
 #[cfg(feature = "native")]
 mod instance;
