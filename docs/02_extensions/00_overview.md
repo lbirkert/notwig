@@ -141,18 +141,13 @@ Install native extensions only from trusted sources.
 1. [Quickstart](01_quickstart.md) builds and installs a working device.
 2. [Package and Manifest](02_package_and_manifest.md) defines the installable
    layout and target selection.
-3. [Device API](03_device_api.md) covers `DeviceExtension`, parameters, ports,
-   DSP, and latency.
-4. [Panel API](04_panel_api.md) covers the guest panel, shared components,
-   input, and actions.
-5. [Testing and Distribution](05_testing_and_distribution.md) covers tests,
-   the bundled compressor, clipper, delay, chorus, transient, dynamics, reverb,
-   synth, and gain devices, packaging, and index publishing.
-6. [Command API](06_command_api.md) covers the typed `CommandExtension`
+3. [Device and Panel API](03_device_api.md) covers `DeviceExtension`,
+   parameters, ports, DSP, latency, and device panels.
+4. [Command API](06_command_api.md) covers the typed `CommandExtension`
    interface, the bounded context, host edit families, the palette, and
    keybindings.
-7. [Audio Sub-editor API](07_audio_sub_editor_api.md) covers
-   extension-rendered editors in the audio editor, including the shared curve
-   editor and waveform underlay.
-8. [Bottom Panel API](08_bottom_panel_api.md) covers extension-drawn editor
-   bottom panels and command-based opening.
+5. [Editor Surfaces](07_audio_sub_editor_api.md) covers extension-rendered
+   audio sub-editors and editor bottom panels, including the shared curve editor
+   and waveform underlay.
+6. [Testing and Distribution](05_testing_and_distribution.md) covers tests,
+   the bundled devices, packaging, and index publishing.

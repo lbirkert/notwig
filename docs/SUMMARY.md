@@ -22,10 +22,8 @@
 - [Quickstart](02_extensions/01_quickstart.md)
 - [Package and Manifest](02_extensions/02_package_and_manifest.md)
 - [Command API](02_extensions/06_command_api.md)
-- [Device API](02_extensions/03_device_api.md)
-- [Panel API](02_extensions/04_panel_api.md)
-- [Audio Sub-editor API](02_extensions/07_audio_sub_editor_api.md)
-- [Bottom Panel API](02_extensions/08_bottom_panel_api.md)
+- [Device and Panel API](02_extensions/03_device_api.md)
+- [Editor Surfaces](02_extensions/07_audio_sub_editor_api.md)
 - [Testing and Distribution](02_extensions/05_testing_and_distribution.md)
 
 # Notwig Development
