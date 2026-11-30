@@ -230,9 +230,9 @@ the host.
 
 ## 3. Extension point catalog
 
-Cardinality is the number of registered implementations the point accepts.
-`1` means replace-in-place; `many` allows decorators. "Exposes" lists the points
-a component resolves for its own content, so a replacement can stay small.
+The count column is the point's numeric `maxCount`: `0` means unbounded, `1`
+means replace-in-place, and `N` bounds decorators. "Exposes" lists the points a
+component resolves for its own content, so a replacement can stay small.
 
 ### 3.1 Shell and layout
 
