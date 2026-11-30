@@ -325,7 +325,279 @@ Do not model filesystem work as a document transaction.
 - Do not move canonical state into UI.
 - Do not preserve `requires_plan_rebuild` as a second classification.
 
-## 3. Other opportunities
+## 3. Pre-migration decisions for the first target
+
+These decisions should be settled before changing code. The recommendations
+below are proposals, not hidden defaults.
+
+### 3.1 Blocking decisions
+
+**D1 — First-migration scope.** In scope: the core in-place apply path,
+`DocumentEdit`, `UndoPolicy`, `EngineEffect`, conversion of multi-step document
+helpers, no-op handling, stale-edit detection, extension-effect batching, and
+the related tests. Out of scope for the first pass: async asset-import staging,
+project-save transactions, plugin metadata jobs, and the engine backend/session
+abstraction. Add a narrowly scoped import rollback fix separately if the pending
+import bug needs to be addressed before that later work.
+
+**D2 — Core API shape.** Add:
+
+- `apply_in_place(&mut ProjectDoc, &CommandPayload) -> Result<ApplyOutcome, CoreError>`;
+- `finalize(&mut ProjectDoc) -> Result<u64, CoreError>`;
+- keep `apply(&ProjectDoc, &Command) -> Result<ApplyResult, CoreError>` as a
+  compatibility wrapper.
+
+`apply_in_place` must not clone the document, allocate a revision, or add a new
+full-document validation pass. Existing command-local validation inside apply
+functions remains. `finalize` performs the full validation, preserves the
+current `modified_utc` behavior, and allocates the one transaction revision. Do
+not introduce a clock in `notwig-core`.
+
+A provisional outcome shape is:
+
+```rust
+pub struct ApplyOutcome {
+    pub changes: Vec<DocChange>,
+    pub affected: AffectedSet,
+    pub engine: EngineEffect,
+    pub messages: Vec<EngineMsg>,
+}
+```
+
+The app uses `engine`; `messages`, `changes`, and `affected` remain available
+for the compatibility wrapper and future delta consumers.
+
+**D3 — Validation policy.** Do not validate the whole document after every
+command. Rely on existing command-local checks, validate once in `finalize`, and
+add targeted tests for intermediate states that matter. A debug-only
+`validate()` after each apply is acceptable in tests, not in the normal path.
+
+**D4 — Engine effect taxonomy.** Replace the app-level structural match with a
+core-produced effect:
+
+```rust
+pub enum EngineEffect {
+    None,
+    Sync,
+    Transport { all_notes_off: bool },
+    Metronome,
+    Structural,
+}
+```
+
+Recommended meanings:
+
+- `Structural`: request one engine rebuild.
+- `Transport`: publish transport from the final document; `all_notes_off` comes
+  from stop/pause semantics.
+- `Metronome`: publish only the metronome state.
+- `Sync`: publish schedule, track state, parameters, and automation without a
+  transport update.
+- `None`: no engine publish.
+
+Aggregation for a transaction: `Structural` wins; otherwise `Transport` wins;
+otherwise `Sync`; `Metronome` only when every effect is `Metronome`/`None`;
+otherwise `None`. `SetTransport` that only changes the metronome emits
+`Metronome`; other transport edits emit `Transport`. `SetRecording` emits
+`Sync`. The existing `EngineMsg` values can remain in `ApplyOutcome` for
+compatibility and tests, but the app must use `EngineEffect`.
+
+**D5 — Structural classification.** Move the current
+`CommandPayload::requires_plan_rebuild` list into the core command dispatch so
+each command states its `EngineEffect`. Remove the app's use of
+`requires_plan_rebuild`; deprecate or delete the payload method after tests are
+updated. Do not keep a second structural classification in the app.
+
+**D6 — Revision and stale edits.** One changed transaction allocates one
+`ProjectDoc` revision. A no-op allocates none. Do not change the current
+historical behavior of `ProjectDoc.revision` across undo/redo in the first pass.
+Instead add a non-persisted, monotonic `Workspace::edit_epoch` that increments
+on every committed edit, undo, and redo. `DocumentEdit` captures the epoch and
+rejects commit if it changed. Do not bump the epoch for the per-frame
+`sync_playhead_for_save` update while playback runs, or long-running extension
+commands would always be rejected during playback. Long term, extension contexts
+should use the epoch for stale checks instead of `doc.revision`.
+
+**D7 — Undo and dirty policy.** Use an explicit
+
+```rust
+pub enum UndoPolicy {
+    Record,
+    Skip,
+    // Coalesce(EditGroupId) is reserved for later drag/parameter work.
+}
+```
+
+`Dirty` is independent of undo: a changed `Skip` edit still dirties the project,
+matching current transport behavior. Transport, seek, loop, metronome, recording,
+and preview-like edits use `Skip`; content edits use `Record`. Do not infer undo
+policy from the payload variant.
+
+**D8 — No-op handling.** At commit, compare the draft against the current
+canonical document (`ProjectDoc` implements `PartialEq`). If equal, skip dirty,
+history, revision, and engine publication, and return the caller's outcome.
+This centralizes no-op detection and avoids extra command-specific flags.
+
+**D9 — Error model.** Use a small internal error at the session boundary:
+
+```rust
+pub enum EditError {
+    Stale,
+    Core(notwig_core::CoreError),
+}
+```
+
+An error poisons the session; later `apply` calls and commit fail. Public
+`Workspace` wrappers may still map to `String` in the first migration to avoid a
+broad API break. Do not silently continue after a failed apply.
+
+**D10 — Helper and API ownership.** The session owns the draft document only.
+It does not hold `&Workspace`, because helpers need to read workspace state while
+mutating the session. Use:
+
+```rust
+let mut edit = self.begin_edit(UndoPolicy::Record);
+self.duplicate_track_into(&mut edit, track_id)?;
+self.commit_edit(edit, outcome)?;
+```
+
+Helpers become `Workspace` methods taking `&mut DocumentEdit`. Do not expose
+`doc_mut`; all document mutation goes through `DocumentEdit::apply`. Do not nest
+`begin_edit` calls. If a helper needs another helper, it calls the `_into`
+variant.
+
+**D11 — Direct document mutations.** Keep `sync_playhead_for_save`,
+`set_sample_rate`, `store_plugin_state`, recovery assignment, and similar
+external-state paths out of the first transaction migration. `set_sample_rate`
+and recovery must bump `edit_epoch`; plugin state should do so when it changes
+the document's state ref. Do not bump the epoch for the playhead-only save sync
+during playback. `set_sample_rate` and save/plugin state will get their own
+staged-resource design later.
+
+**D12 — Assets and plugin state.** Asset-map publication is currently separate
+from document apply (`prepare_asset`). For the first migration, keep
+`prepare_asset` as an explicit post-commit call, or add a narrow
+`CommitPolicy::publish_assets` flag; do not silently fold file/state I/O into
+`DocumentEdit`. Plugin state blobs remain external. The async import staging
+design is deferred, except for a rollback fix if needed.
+
+**D13 — State delta.** Decide whether `DocumentEdit` accumulates a `StateDelta`.
+Recommendation: accumulate `DocChange`s and `AffectedSet`s from
+`ApplyOutcome`, then produce one `StateDelta` with the final revision at commit.
+This preserves the existing semantic output without requiring a consumer today.
+If that adds too much first-pass surface, omit it from `DocumentEdit` and keep it
+only on the one-command compatibility wrapper.
+
+**D14 — Compatibility.** Keep `Workspace::apply` and `Workspace::apply_batch`
+signatures during migration, implemented through `DocumentEdit`. Keep
+`notwig-core::apply` and `ApplyResult` unchanged for existing tests and one-shot
+callers. Remove helper calls to public `apply` only after their `_into` variants
+exist.
+
+**D15 — Documentation.** After the implementation lands, update the editing flow
+in `docs/03_development/00_architecture.md` and either restore a stable
+`03_editing.md` page or add a focused "document commit" development page. The
+current editing pages live under `docs/archive/` and should not be treated as
+current guidance.
+
+### 3.2 Draft API contract
+
+```rust
+pub struct DocumentEdit {
+    base_epoch: u64,
+    draft: ProjectDoc,
+    changes: Vec<DocChange>,
+    affected: AffectedSet,
+    engine: EngineEffect,
+    undo: UndoPolicy,
+    poisoned: bool,
+}
+
+pub struct CommitPolicy {
+    pub undo: UndoPolicy,
+    pub preserve_playhead: bool,
+    pub publish_assets: bool,
+}
+
+impl DocumentEdit {
+    pub fn apply(&mut self, payload: CommandPayload)
+        -> Result<ApplyOutcome, EditError>;
+    pub fn doc(&self) -> &ProjectDoc;
+}
+
+impl Workspace {
+    pub fn begin_edit(&self, undo: UndoPolicy) -> DocumentEdit;
+    pub fn commit_edit<T>(
+        &mut self,
+        edit: DocumentEdit,
+        outcome: T,
+    ) -> Result<T, EditError>;
+}
+```
+
+`commit_edit` order:
+
+1. reject a poisoned session or a stale `base_epoch`;
+2. compare `draft` with `self.doc` and return early on no-op;
+3. call `finalize` (validate, allocate one revision);
+4. apply the one engine decision:
+   `Structural` -> rebuild, `Transport`/`Metronome`/`Sync` -> one publish,
+   `None` -> no publish;
+5. record one history entry using `UndoPolicy` and the structural flag;
+6. set `self.doc`, `dirty`, and `edit_epoch`;
+7. return the caller's outcome.
+
+### 3.3 Migration phases
+
+1. **Core scaffolding.** Split `apply` into `apply_in_place`/`finalize`, add
+   `ApplyOutcome` and `EngineEffect`, keep the wrapper, and add core tests for
+   effect classification and one-revision finalization.
+2. **Session scaffolding.** Add `DocumentEdit`, `CommitPolicy`, `UndoPolicy`,
+   `EditError`, `Workspace::begin_edit`/`commit_edit`, and no-op/stale handling.
+   Implement `Workspace::apply` and `apply_batch` through the session.
+3. **Track workflows.** Convert `create_track_with_parent` usage,
+   `group_tracks`, and `duplicate_track` to `_into` helpers. Assert one undo and
+   one rebuild per action.
+4. **Device and clipboard workflows.** Convert `duplicate_chain_devices`,
+   `set_devices_active`, `cut_devices`, and `paste_devices`. Plugin-state maps
+   stay external and are rolled back on failure.
+5. **Clip and recording workflows.** Convert `add_audio_slice`,
+   `complete_audio_import`, and `finish_audio_recording`. Preserve the external
+   file/state operations and commit the document once.
+6. **Extension effects.** Route `apply_command_effect` through one session;
+   apply `CommandUiRequest`s only after a successful commit; keep the existing
+   revision checks until the epoch migration.
+7. **Cleanup.** Remove app use of `requires_plan_rebuild`, remove helper calls
+   to public `apply`, and update the docs.
+
+### 3.4 Acceptance tests
+
+- `duplicate_track` creates one undo entry and at most one rebuild.
+- `group_tracks` creates one undo entry.
+- `duplicate_chain_devices` creates one undo entry for the whole subtree.
+- `add_audio_slice` creates one undo entry, not one for entering slice mode and
+  another for appending.
+- `complete_audio_import` commits the asset and clip-range updates together.
+- A failing later payload leaves document, history, epoch, engine state, and
+  dirty flag unchanged.
+- A no-op edit leaves revision, history, engine requests, and dirty unchanged.
+- A stale edit is rejected.
+- `EngineEffect` aggregation covers structural, transport, metronome, sync, and
+  none cases.
+- Existing `core::apply` and `ApplyResult` tests continue to pass.
+- Existing extension command and batch undo tests continue to pass.
+
+### 3.5 Deferred until after the first migration
+
+- Async import staging and UI ghost/pending clip behavior.
+- Save transaction and background autosave.
+- Plugin metadata asynchronous probing.
+- Engine backend/session abstraction.
+- Undo coalescing for drags and parameter changes.
+- Migrating extension contexts from `doc.revision` to `edit_epoch`.
+- Generic `StateDelta` consumers or collaboration/replication.
+
+## 4. Other opportunities
 
 ### 3.1 Engine control protocol
 
@@ -389,7 +661,7 @@ pairs well with typed job results.
 domain edits, shell actions, and job starts after the document and job
 protocols are stable.
 
-## 4. Recommended order
+## 5. Recommended order
 
 1. Document edit session, core in-place apply, explicit engine effect.
 2. Engine control command batch.
