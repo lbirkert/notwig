@@ -122,14 +122,14 @@ playback began; looping does not change that return position.
 
 ```mermaid
 flowchart LR
-  G["Pointer gesture"] --> UI["UI selection / edit operation"]
-  UI --> Algebra["notwig-core::edit algebra<br/>pure plan"]
-  Algebra --> Lower["notwig-app::edit_lowering<br/>IDs + CommandPayload"]
+  G["Gesture"] --> UI["UI edit"]
+  UI --> Algebra["core::edit<br/>pure plan"]
+  Algebra --> Lower["app: lower<br/>IDs + payload"]
   Lower --> Payload["CommandPayload"]
-  Payload --> Apply["notwig_core::apply"]
+  Payload --> Apply["core::apply"]
   Apply --> Doc["New ProjectDoc"]
-  Apply --> Msg["EngineMsg / RtEvent"]
-  Doc --> Workspace["Workspace updates document and engine"]
+  Apply --> Msg["Engine effects"]
+  Doc --> Workspace["Workspace commit"]
   Msg --> Workspace
 ```
 

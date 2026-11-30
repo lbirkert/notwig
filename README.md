@@ -152,7 +152,9 @@ available, then run `mdbook build` from the repository root. Set
 `CHROME=./scripts/chrome-no-sandbox` when the build environment cannot use the
 Chrome sandbox (containers and CI). The preprocessor renders Mermaid diagrams
 to SVG during the build. `docs/theme/mermaid.css` gives those inline SVGs a
-light background so they stay readable in dark mdBook themes.
+light background so they stay readable in dark mdBook themes. Flowchart HTML
+labels are disabled in `book.toml` so node sizes follow SVG text metrics instead
+of a build-machine HTML layout that can clip in other browsers.
 
 ## Inspiration
 

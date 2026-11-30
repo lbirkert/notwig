@@ -28,17 +28,15 @@ question instead of reading top to bottom.
 ```mermaid
 flowchart LR
   subgraph Loader thread
-    P[CompiledPlan] --> F[Instantiate stock, plugin, extension processors]
+    P[CompiledPlan] --> F[Instantiate processors]
     F --> L[Prepare and allocate]
     L --> PR[PreparedRuntime]
   end
 
   subgraph Audio thread
-    T[Transport + schedule] --> C[Clip and note playback]
-    C --> B[Per-track stereo buffer]
-    B --> D[Device chain]
-    D --> G[Gain and pan]
-    G --> R[Main routing and sends]
+    T[Transport + schedule] --> C[Clips and notes]
+    C --> D[Device chains]
+    D --> R[Gain, pan, sends]
     R --> M[Master chain]
     M --> O[Output and meters]
   end
@@ -323,18 +321,18 @@ output and active sends.
 
 ```mermaid
 flowchart LR
-  A[Track clip buffer] --> B[Device chain]
-  B --> C[Gain and pan]
-  C --> D[Main output path]
-  C --> E[Send path]
-  D --> F[Pad to target input latency]
-  E --> G[Pre/post-fader tap and send gain]
-  G --> H[Pad to target input latency]
-  F --> I[Add to target track buffer]
+  A[Clip buffer] --> B[Devices]
+  B --> C[Gain/pan]
+  C --> D[Main]
+  C --> E[Sends]
+  D --> F[Latency pad]
+  E --> G[Tap + send gain]
+  G --> H[Latency pad]
+  F --> I[Target buffer]
   H --> I
-  I --> J[Next track in topological order]
-  J --> K[Master chain]
-  K --> L[Final output clip]
+  I --> J[Next track]
+  J --> K[Master]
+  K --> L[Output]
 ```
 
 - `processing_order` topologically sorts tracks by main-output and send edges.
