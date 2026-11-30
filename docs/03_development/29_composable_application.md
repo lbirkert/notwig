@@ -319,7 +319,8 @@ Proposed shape:
 pub struct ExtensionPoint<T: ?Sized> {
     id: &'static str,
     max_count: usize,
-    trait_id: Option<&'static str>,
+    hash: Option<u64>,
+    abi_version: Option<u32>,
     marker: PhantomData<fn() -> T>,
 }
 ```

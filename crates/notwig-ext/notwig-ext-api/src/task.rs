@@ -534,28 +534,26 @@ impl Cx {
             .unwrap_or_else(|| self.runtime.transport())
     }
 
-    /// Creates a generated handle for a single-provider point.
+    /// Resolves the single active implementation of a typed point.
     #[must_use]
-    pub fn get_extension_handle<T: ExtensionTrait + ?Sized>(
-        &self,
-        point: ExtensionPoint<T>,
-    ) -> T::Handle {
+    pub fn get_extension<T: ExtensionTrait + ?Sized>(&self, point: ExtensionPoint<T>) -> T::Handle {
         T::create_handle(
             self.transport(),
             RemoteTarget::new(point.id(), self.generation),
         )
     }
 
-    /// Creates a generated handle for one implementation id.
-    #[must_use]
-    pub fn handle_for<T: ExtensionTrait + ?Sized>(
+    /// Resolves every active implementation of a typed point.
+    pub fn get_extensions<T: ExtensionTrait + ?Sized>(
         &self,
-        implementation_id: impl Into<String>,
-    ) -> T::Handle {
-        T::create_handle(
-            self.transport(),
-            RemoteTarget::new(implementation_id, self.generation),
-        )
+        point: ExtensionPoint<T>,
+    ) -> Result<Vec<T::Handle>, ExtensionError> {
+        let transport = self.transport();
+        let targets = transport.targets(point.id(), T::HASH, T::ABI_VERSION)?;
+        Ok(targets
+            .into_iter()
+            .map(|target| T::create_handle(transport.clone(), target))
+            .collect())
     }
 
     /// Spawns a detached task and returns a task that completes with it.
@@ -656,7 +654,8 @@ impl RpcTransport for TaskTransport {
     fn invoke(
         &self,
         target: &RemoteTarget,
-        trait_id: &'static str,
+        trait_hash: u64,
+        abi_version: u32,
         method: &'static str,
         payload: &[u8],
     ) -> Result<Vec<u8>, ExtensionError> {
@@ -667,7 +666,8 @@ impl RpcTransport for TaskTransport {
         }
         let request = RuntimeRequest {
             target: target.clone(),
-            trait_id: trait_id.to_owned(),
+            trait_hash,
+            abi_version,
             method: method.to_owned(),
             payload: payload.to_vec(),
         };
@@ -689,16 +689,18 @@ impl RpcTransport for TaskTransport {
     fn invoke_task(
         &self,
         target: &RemoteTarget,
-        trait_id: &'static str,
+        trait_hash: u64,
+        abi_version: u32,
         method: &'static str,
         payload: &[u8],
     ) -> Task<Result<Vec<u8>, ExtensionError>> {
         let Some(current) = TaskRuntime::current() else {
-            return Task::ready(self.invoke(target, trait_id, method, payload));
+            return Task::ready(self.invoke(target, trait_hash, abi_version, method, payload));
         };
         let request = RuntimeRequest {
             target: target.clone(),
-            trait_id: trait_id.to_owned(),
+            trait_hash,
+            abi_version,
             method: method.to_owned(),
             payload: payload.to_vec(),
         };

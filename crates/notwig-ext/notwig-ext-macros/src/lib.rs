@@ -104,9 +104,9 @@ pub fn notwig_ext(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// Generates an RPC handle, wire request/response types, and a dispatcher for a trait.
 ///
 /// ```ignore
-/// #[notwig_ext_trait("com.example.echo@1")]
+/// #[notwig_ext_trait]
 /// pub trait Echo {
-///     fn echo(&self, value: String) -> Result<String, notwig_ext_api::ExtensionError>;
+///     async fn echo(&self, value: String) -> Result<String, notwig_ext_api::ExtensionError>;
 /// }
 /// ```
 ///

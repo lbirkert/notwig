@@ -38,12 +38,13 @@ attribute is an alias for `#[notwig_ext(load)]`.
 
 ## Interfaces
 
-`#[notwig_ext_trait("interface.id@version")]` generates a typed interface:
+`#[notwig_ext_trait]` generates a typed interface:
 `TraitHandle`, request/response enums, a dispatcher, and
-`impl ExtensionTrait for dyn Trait` with `const TRAIT_ID`.
+`impl ExtensionTrait for dyn Trait` with `const HASH` and
+`const ABI_VERSION`.
 
 ```rust
-#[notwig_ext_trait("com.example.echo@1")]
+#[notwig_ext_trait]
 pub trait Echo {
     async fn echo(&self, value: String) -> Result<String, notwig_ext_api::ExtensionError>;
 }
@@ -52,8 +53,9 @@ pub trait Echo {
 Interface methods are `async`, take `&self` followed by their wire arguments,
 have no generics/lifetimes, and return `Result<T, ExtensionError>`. The macro
 lowers each one to an object-safe `Task`-returning method. Arguments and return
-values are bitcode encoded. The identical string passed to the macro is
-`TRAIT_ID`; `@version` is a convention, not split by the runtime.
+values are bitcode encoded. `HASH` is derived from the canonical method
+signatures, so declaration order does not matter; `ABI_VERSION` is the current
+SDK ABI.
 
 ## Implementations
 

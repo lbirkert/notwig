@@ -57,14 +57,16 @@ impl BottomPanelHost for ExtensionBottomPanelHost {
             .find(|panel| panel.id == panel_id)?;
         if let Some(implementation_id) = self.loaded.by_bottom_panel_target.get(panel_id) {
             let runtime = extension.runtime.as_ref()?;
-            let trait_id = EP_NOTWIG_BOTTOM_PANEL.trait_id()?;
+            let trait_hash = EP_NOTWIG_BOTTOM_PANEL.hash()?;
+            let abi_version = EP_NOTWIG_BOTTOM_PANEL.abi_version()?;
             let payload = notwig_ext_api::bitcode::serialize(&BottomPanelExtensionRequest::draw {
                 context: context.clone(),
             })
             .ok()?;
             let request = RuntimeRequest {
                 target: RemoteTarget::new(implementation_id.clone(), 1),
-                trait_id: trait_id.to_owned(),
+                trait_hash,
+                abi_version,
                 method: "draw".to_owned(),
                 payload,
             };

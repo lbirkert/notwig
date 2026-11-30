@@ -290,13 +290,15 @@ impl RpcTransport for RouterTransport {
     fn invoke(
         &self,
         target: &RemoteTarget,
-        trait_id: &'static str,
+        trait_hash: u64,
+        abi_version: u32,
         method: &'static str,
         payload: &[u8],
     ) -> Result<Vec<u8>, ExtensionError> {
         let request = RuntimeRequest {
             target: target.clone(),
-            trait_id: trait_id.to_owned(),
+            trait_hash,
+            abi_version,
             method: method.to_owned(),
             payload: payload.to_vec(),
         };

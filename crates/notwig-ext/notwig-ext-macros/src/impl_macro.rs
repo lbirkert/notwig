@@ -283,7 +283,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
                     #(#process_arms),*,
                     _ => Err(::notwig_ext_api::ExtensionError::new(format!(
                         "unknown {} method: {method}",
-                        <dyn #trait_path as ::notwig_ext_api::ExtensionTrait>::TRAIT_ID
+                        <dyn #trait_path as ::notwig_ext_api::ExtensionTrait>::HASH
                     ))),
                 }
             }
@@ -301,7 +301,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
                     _ => ::notwig_ext_api::Task::ready(Err(
                         ::notwig_ext_api::ExtensionError::new(format!(
                             "unknown {} method: {method}",
-                            <dyn #trait_path as ::notwig_ext_api::ExtensionTrait>::TRAIT_ID
+                            <dyn #trait_path as ::notwig_ext_api::ExtensionTrait>::HASH
                         ))
                     )),
                 }
@@ -473,8 +473,12 @@ fn expand_ui(
         }
 
         impl ::notwig_ext_api::ErasedExtensionInstance for #ui_object_ident {
-            fn trait_id(&self) -> &'static str {
-                <dyn #trait_path as ::notwig_ext_api::ExtensionTrait>::TRAIT_ID
+            fn hash(&self) -> u64 {
+                <dyn #trait_path as ::notwig_ext_api::ExtensionTrait>::HASH
+            }
+
+            fn abi_version(&self) -> u32 {
+                <dyn #trait_path as ::notwig_ext_api::ExtensionTrait>::ABI_VERSION
             }
 
             fn process(

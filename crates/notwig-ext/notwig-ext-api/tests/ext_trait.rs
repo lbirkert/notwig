@@ -7,7 +7,7 @@ use notwig_ext_api::{
     notwig_ext_impl, notwig_ext_trait,
 };
 
-#[notwig_ext_trait("test.echo@1")]
+#[notwig_ext_trait]
 pub trait Echo {
     async fn echo(&self, value: String) -> Result<String, ExtensionError>;
     async fn fail(&self, message: String) -> Result<(), ExtensionError>;
@@ -20,7 +20,7 @@ const ECHO_SINGLE_POINT: ExtensionPoint<dyn Echo> = ExtensionPoint::typed_single
 #[derive(Default)]
 struct Echoer;
 
-#[notwig_ext_trait("test.debug.echo@1")]
+#[notwig_ext_trait]
 pub trait DebugEcho: std::fmt::Debug {
     async fn value(&self) -> Result<u32, ExtensionError>;
 }
@@ -54,12 +54,14 @@ impl RpcTransport for TestTransport {
     fn invoke(
         &self,
         target: &RemoteTarget,
-        trait_id: &'static str,
+        trait_hash: u64,
+        abi_version: u32,
         method: &'static str,
         payload: &[u8],
     ) -> Result<Vec<u8>, ExtensionError> {
         assert_eq!(target.implementation_id, "test.echoer");
-        assert_eq!(trait_id, EchoHandle::TRAIT_ID);
+        assert_eq!(trait_hash, EchoHandle::HASH);
+        assert_eq!(abi_version, EchoHandle::ABI_VERSION);
         assert!(EchoHandle::METHOD_IDS.contains(&method));
         let registry = CoreExtensionRegistry::new();
         let context = ExtensionContext::new(&registry);
@@ -74,7 +76,8 @@ fn registration_keeps_the_instance_inside_the_guest() {
     extension.register_extension(ECHO_POINT, Echoer).unwrap();
     let calls: Vec<_> = extension.extension_calls(ECHO_POINT.id()).collect();
     assert_eq!(calls.len(), 1);
-    assert_eq!(calls[0].1.trait_id(), EchoHandle::TRAIT_ID);
+    assert_eq!(calls[0].1.hash(), EchoHandle::HASH);
+    assert_eq!(calls[0].1.abi_version(), EchoHandle::ABI_VERSION);
 }
 
 #[test]
@@ -83,19 +86,27 @@ fn registration_describes_the_compiled_trait() {
     extension.register_extension(ECHO_POINT, Echoer).unwrap();
     let typed = extension.typed_registrations();
     assert_eq!(typed.len(), 1);
-    assert_eq!(typed[0].trait_id, EchoHandle::TRAIT_ID);
+    assert_eq!(typed[0].hash, EchoHandle::HASH);
+    assert_eq!(typed[0].abi_version, EchoHandle::ABI_VERSION);
     assert_eq!(typed[0].implementation_id, "ext_trait::Echoer");
 }
 
 #[test]
-fn registration_rejects_a_different_trait_id() {
-    const MISMATCH_POINT: ExtensionPoint<dyn Echo> =
-        ExtensionPoint::with_trait_id("test.echo.point", "test.echo@2");
+fn registration_records_the_compiled_contract_for_host_validation() {
+    const MISMATCH_POINT: ExtensionPoint<dyn Echo> = ExtensionPoint::with_trait_hash(
+        "test.echo.point",
+        EchoHandle::HASH.wrapping_add(1),
+        EchoHandle::ABI_VERSION,
+    );
 
     let mut extension = Extension::new();
-    let result = extension.register_extension(MISMATCH_POINT, Echoer);
-    assert!(result.is_err());
-    assert!(extension.registration_error().is_some());
+    extension
+        .register_extension(MISMATCH_POINT, Echoer)
+        .unwrap();
+    let typed = extension.typed_registrations();
+    assert_eq!(typed.len(), 1);
+    assert_eq!(typed[0].hash, EchoHandle::HASH);
+    assert!(extension.registration_error().is_none());
 }
 
 #[test]
@@ -145,7 +156,11 @@ fn generated_interface_bridge_creates_handles_and_processes_calls() {
         <dyn Echo as ExtensionTrait>::create_handle(transport, RemoteTarget::new("test.echoer", 7));
     let registry = CoreExtensionRegistry::new();
     let context = ExtensionContext::new(&registry);
-    assert_eq!(<dyn Echo as ExtensionTrait>::TRAIT_ID, EchoHandle::TRAIT_ID);
+    assert_eq!(<dyn Echo as ExtensionTrait>::HASH, EchoHandle::HASH);
+    assert_eq!(
+        <dyn Echo as ExtensionTrait>::ABI_VERSION,
+        EchoHandle::ABI_VERSION
+    );
     assert_eq!(block_on(handle.echo("hi".into())).unwrap(), "echo:hi");
 
     let request = EchoRequest::echo {

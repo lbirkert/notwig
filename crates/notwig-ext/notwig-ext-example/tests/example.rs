@@ -84,7 +84,8 @@ impl RpcTransport for NoopTransport {
     fn invoke(
         &self,
         _target: &RemoteTarget,
-        _trait_id: &'static str,
+        _trait_hash: u64,
+        _abi_version: u32,
         _method: &'static str,
         _payload: &[u8],
     ) -> Result<Vec<u8>, ExtensionError> {
@@ -106,10 +107,12 @@ fn draw_pan_editor(extension: &Extension, context: &AudioSubEditorContext) -> Au
     .expect("encode draw request");
     let response = extension.invoke(&RuntimeRequest {
         target: RemoteTarget::new(std::any::type_name::<PanSubEditor>(), 1),
-        trait_id: EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR
-            .trait_id()
-            .expect("typed point")
-            .to_owned(),
+        trait_hash: EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR
+            .hash()
+            .expect("typed point"),
+        abi_version: EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR
+            .abi_version()
+            .expect("typed point"),
         method: "draw".into(),
         payload,
     });
@@ -150,10 +153,12 @@ fn runtime_registration_describes_contributions() {
         .filter(|typed| typed.point == EP_COMMANDS.id())
         .collect();
     assert_eq!(commands.len(), 2);
+    let command_hash = EP_COMMANDS.hash().expect("typed command point");
+    let command_abi = EP_COMMANDS.abi_version().expect("typed command point");
     assert!(
         commands
             .iter()
-            .all(|typed| typed.trait_id == "notwig.commands@1")
+            .all(|typed| typed.hash == command_hash && typed.abi_version == command_abi)
     );
     let sub_editors: Vec<_> = registrations
         .typed_interfaces
@@ -161,14 +166,32 @@ fn runtime_registration_describes_contributions() {
         .filter(|typed| typed.point == EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR.id())
         .collect();
     assert_eq!(sub_editors.len(), 1);
-    assert_eq!(sub_editors[0].trait_id, "notwig.audio_editor.sub_editor@1");
+    assert_eq!(
+        sub_editors[0].hash,
+        EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR
+            .hash()
+            .expect("typed point")
+    );
+    assert_eq!(
+        sub_editors[0].abi_version,
+        EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR
+            .abi_version()
+            .expect("typed point")
+    );
     let bottom_panels: Vec<_> = registrations
         .typed_interfaces
         .iter()
         .filter(|typed| typed.point == EP_NOTWIG_BOTTOM_PANEL.id())
         .collect();
     assert_eq!(bottom_panels.len(), 1);
-    assert_eq!(bottom_panels[0].trait_id, "notwig.bottom_panel@1");
+    assert_eq!(
+        bottom_panels[0].hash,
+        EP_NOTWIG_BOTTOM_PANEL.hash().expect("typed point")
+    );
+    assert_eq!(
+        bottom_panels[0].abi_version,
+        EP_NOTWIG_BOTTOM_PANEL.abi_version().expect("typed point")
+    );
     let _ = PAN_SUB_EDITOR_ID;
     let _ = EXAMPLE_PANEL_ID;
 }
@@ -200,10 +223,8 @@ fn example_bottom_panel_draws_a_frame() {
     .expect("encode draw request");
     let response = extension.invoke(&RuntimeRequest {
         target: RemoteTarget::new(std::any::type_name::<ExampleBottomPanel>(), 1),
-        trait_id: EP_NOTWIG_BOTTOM_PANEL
-            .trait_id()
-            .expect("typed point")
-            .to_owned(),
+        trait_hash: EP_NOTWIG_BOTTOM_PANEL.hash().expect("typed point"),
+        abi_version: EP_NOTWIG_BOTTOM_PANEL.abi_version().expect("typed point"),
         method: "draw".into(),
         payload,
     });

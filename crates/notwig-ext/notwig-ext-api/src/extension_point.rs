@@ -8,7 +8,8 @@ use std::marker::PhantomData;
 pub struct ExtensionPoint<T: ?Sized> {
     id: &'static str,
     cardinality: Cardinality,
-    trait_id: Option<&'static str>,
+    hash: Option<u64>,
+    abi_version: Option<u32>,
     marker: PhantomData<fn() -> T>,
 }
 
@@ -34,7 +35,8 @@ impl<T: ?Sized> ExtensionPoint<T> {
         Self {
             id,
             cardinality: Cardinality::Many,
-            trait_id: None,
+            hash: None,
+            abi_version: None,
             marker: PhantomData,
         }
     }
@@ -45,7 +47,8 @@ impl<T: ?Sized> ExtensionPoint<T> {
         Self {
             id,
             cardinality: Cardinality::Single,
-            trait_id: None,
+            hash: None,
+            abi_version: None,
             marker: PhantomData,
         }
     }
@@ -71,7 +74,8 @@ impl<T: ?Sized> ExtensionPoint<T> {
         Self {
             id,
             cardinality: Cardinality::Many,
-            trait_id: Some(T::TRAIT_ID),
+            hash: Some(T::HASH),
+            abi_version: Some(T::ABI_VERSION),
             marker: PhantomData,
         }
     }
@@ -85,33 +89,36 @@ impl<T: ?Sized> ExtensionPoint<T> {
         Self {
             id,
             cardinality: Cardinality::Single,
-            trait_id: Some(T::TRAIT_ID),
+            hash: Some(T::HASH),
+            abi_version: Some(T::ABI_VERSION),
             marker: PhantomData,
         }
     }
 
-    /// Creates a multi-implementation point with an explicit accepted trait id.
+    /// Creates a multi-implementation point with an explicit accepted contract.
     ///
-    /// Root engines use this when the trait id they accept is not the id
-    /// compiled into `T` in the declaring crate.
+    /// Root engines use this when the hash and ABI version they accept are not
+    /// the ones compiled into `T` in the declaring crate.
     #[must_use]
-    pub const fn with_trait_id(id: &'static str, trait_id: &'static str) -> Self {
+    pub const fn with_trait_hash(id: &'static str, hash: u64, abi_version: u32) -> Self {
         Self {
             id,
             cardinality: Cardinality::Many,
-            trait_id: Some(trait_id),
+            hash: Some(hash),
+            abi_version: Some(abi_version),
             marker: PhantomData,
         }
     }
 
     /// Creates a single-active-implementation point with an explicit accepted
-    /// trait id.
+    /// contract.
     #[must_use]
-    pub const fn with_trait_id_single(id: &'static str, trait_id: &'static str) -> Self {
+    pub const fn with_trait_hash_single(id: &'static str, hash: u64, abi_version: u32) -> Self {
         Self {
             id,
             cardinality: Cardinality::Single,
-            trait_id: Some(trait_id),
+            hash: Some(hash),
+            abi_version: Some(abi_version),
             marker: PhantomData,
         }
     }
@@ -128,10 +135,16 @@ impl<T: ?Sized> ExtensionPoint<T> {
         self.id
     }
 
-    /// Returns the trait id recorded for this point, if it is typed.
+    /// Returns the structural hash recorded for this point, if it is typed.
     #[must_use]
-    pub const fn trait_id(&self) -> Option<&'static str> {
-        self.trait_id
+    pub const fn hash(&self) -> Option<u64> {
+        self.hash
+    }
+
+    /// Returns the ABI version recorded for this point, if it is typed.
+    #[must_use]
+    pub const fn abi_version(&self) -> Option<u32> {
+        self.abi_version
     }
 }
 

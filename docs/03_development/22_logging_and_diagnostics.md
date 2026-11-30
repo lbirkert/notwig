@@ -93,7 +93,7 @@ grep or filter by entity:
 | `extension` | Extension id, for example `notwig.ext.devices` |
 | `point` | Extension point id |
 | `implementation` | Implementation id or device type id |
-| `trait_id` | Interface/trait id, for example `notwig.commands@1` |
+| `trait_hash` / `abi_version` | Structural interface hash and ABI version |
 | `plugin` / `format` / `type_id` | Hosted plugin identity |
 | `device` | Device instance id/type |
 | `track` / `clip` / `asset` | Project entities |

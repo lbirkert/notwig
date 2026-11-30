@@ -333,7 +333,7 @@ impl CommandEffect {
 /// Implementations use `#[notwig_ext_impl(CommandExtension)]` on an inherent impl block.
 /// The host owns validation, lowering, selection, and undo; commands only read
 /// a bounded [`CommandContext`] and return a [`CommandEffect`].
-#[notwig_ext_api::notwig_ext_trait("notwig.commands@1")]
+#[notwig_ext_api::notwig_ext_trait]
 pub trait CommandExtension {
     /// Returns the command metadata used in the palette and shortcut editor.
     async fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError>;

@@ -55,7 +55,11 @@ through `notwig_ext_api::ABI_VERSION` (currently `9`). Extensions register typed
 
 Every typed-interface method is async. The trait macro lowers methods to
 object-safe `Task`-returning methods and the impl macro wraps the author body in
-`Task::new`. Implementations can inject `&Cx` after `&self`:
+`Task::new`. Each interface has a structural `HASH` over its method signatures
+and the current `ABI_VERSION`; because `dyn`-compatible traits cannot carry
+associated constants, the contract is read as
+`<dyn Trait as ExtensionTrait>::HASH`. Implementations can inject `&Cx` after
+`&self`:
 
 ```rust
 #[notwig_ext_impl(MyExtension)]

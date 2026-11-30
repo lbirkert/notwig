@@ -18,7 +18,7 @@ API. An extension can provide:
   extension (package task ABI wiring is still landing).
 
 All typed-interface methods are `async fn` and can await other extensions. Methods
-receive an owned `&Cx` for `handle_for`, `get_extension_handle`, `yield_now`,
+receive an owned `&Cx` for `get_extension`, `get_extensions`, `yield_now`,
 `spawn`, and `cancel`; the runtime drives them through
 `notwig_ext_api::TaskRuntime`. Real-time DSP is a separate synchronous
 `DeviceExtension` contract, not a typed interface.
@@ -84,7 +84,8 @@ flowchart LR
   as `EP_NOTWIG_DEVICES`, `EP_COMMANDS`,
   `EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR`, `EP_NOTWIG_BOTTOM_PANEL`, and
   `EP_NOTWIG_CLIPBOARD`. Extension traits are registered on points; interfaces
-  add a generated `Handle`, `TRAIT_ID`, and typed request/response payloads.
+  add a generated `Handle`, structural `HASH` + `ABI_VERSION`, and typed
+  request/response payloads.
   Extension-trait methods are async. The host still uses the synchronous
   `notwig_ext_invoke` export as a compatibility bridge for descriptors, commands,
   and UI draws; guest task exports and package-to-package scheduling are still

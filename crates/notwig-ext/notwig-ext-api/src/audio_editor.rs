@@ -355,7 +355,7 @@ impl AudioSubEditorFrame {
 /// per-clip state, then return host-owned edits. Return
 /// [`CommandEffect::None`] on frames that do not commit an edit; the host
 /// applies an `Apply` effect as one undo batch.
-#[notwig_ext_api::notwig_ext_trait("notwig.audio_editor.sub_editor@1")]
+#[notwig_ext_api::notwig_ext_trait]
 pub trait AudioSubEditorExtension {
     /// Returns the sub-editor metadata used by the editor selector.
     async fn descriptor(&self) -> Result<AudioSubEditorDescriptor, ExtensionError>;

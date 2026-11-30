@@ -157,7 +157,8 @@ fn command_runtime_rejects_unknown_implementations() {
         .expect("encode request");
     let response = extension.invoke(&RuntimeRequest {
         target: RemoteTarget::new("missing", 1),
-        trait_id: "notwig.commands@1".into(),
+        trait_hash: EP_COMMANDS.hash().expect("typed point"),
+        abi_version: EP_COMMANDS.abi_version().expect("typed point"),
         method: "descriptor".into(),
         payload,
     });

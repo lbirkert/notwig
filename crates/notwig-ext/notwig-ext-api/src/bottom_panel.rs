@@ -95,7 +95,7 @@ impl BottomPanelFrame {
 ///
 /// Implementations own their egui context and any panel state, then return the
 /// validated frame and requested host edits.
-#[notwig_ext_api::notwig_ext_trait("notwig.bottom_panel@1")]
+#[notwig_ext_api::notwig_ext_trait]
 pub trait BottomPanelExtension {
     /// Returns the panel metadata used by the host shell.
     async fn descriptor(&self) -> Result<BottomPanelDescriptor, ExtensionError>;

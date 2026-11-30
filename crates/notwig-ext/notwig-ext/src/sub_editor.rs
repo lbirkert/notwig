@@ -60,7 +60,8 @@ impl AudioSubEditorHost for ExtensionAudioSubEditorHost {
             .find(|editor| editor.id == editor_id)?;
         if let Some(implementation_id) = self.loaded.by_audio_sub_editor_target.get(editor_id) {
             let runtime = extension.runtime.as_ref()?;
-            let trait_id = EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR.trait_id()?;
+            let trait_hash = EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR.hash()?;
+            let abi_version = EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR.abi_version()?;
             let payload =
                 notwig_ext_api::bitcode::serialize(&AudioSubEditorExtensionRequest::draw {
                     context: context.clone(),
@@ -68,7 +69,8 @@ impl AudioSubEditorHost for ExtensionAudioSubEditorHost {
                 .ok()?;
             let request = RuntimeRequest {
                 target: RemoteTarget::new(implementation_id.clone(), 1),
-                trait_id: trait_id.to_owned(),
+                trait_hash,
+                abi_version,
                 method: "draw".to_owned(),
                 payload,
             };

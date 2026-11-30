@@ -1,10 +1,8 @@
 //! Wire types for calls queued on an extension runtime.
 //!
-//! A runtime owns its instances on a dedicated thread. Callers never touch an
-//! instance directly; generated handles enqueue a [`RuntimeRequest`] and wait
-//! for one [`RuntimeResponse`]. The runtime processes its own queue while it
-//! waits for an outbound call to finish, so self-calls and call cycles resolve
-//! without deadlocking.
+//! Generated handles start a child task on the caller runtime. The task runtime
+//! routes a [`RuntimeRequest`] to the target implementation and returns one
+//! [`RuntimeResponse`] through the task reply.
 
 use serde::{Deserialize, Serialize};
 
@@ -15,8 +13,10 @@ use crate::rpc::{ExtensionError, RemoteTarget};
 pub struct RuntimeRequest {
     /// Implementation the call targets.
     pub target: RemoteTarget,
-    /// Stable trait id, such as `com.notwig.api.panel@1`.
-    pub trait_id: String,
+    /// Structural hash of the target interface.
+    pub trait_hash: u64,
+    /// ABI version compiled into the caller's interface.
+    pub abi_version: u32,
     /// Stable method id.
     pub method: String,
     /// Bitcode-encoded request payload.
@@ -27,7 +27,8 @@ impl Default for RuntimeRequest {
     fn default() -> Self {
         Self {
             target: RemoteTarget::new(String::new(), 0),
-            trait_id: String::new(),
+            trait_hash: 0,
+            abi_version: 0,
             method: String::new(),
             payload: Vec::new(),
         }

@@ -48,7 +48,8 @@ impl RpcTransport for NoopTransport {
     fn invoke(
         &self,
         _target: &RemoteTarget,
-        _trait_id: &'static str,
+        _trait_hash: u64,
+        _abi_version: u32,
         _method: &'static str,
         _payload: &[u8],
     ) -> Result<Vec<u8>, ExtensionError> {
@@ -132,10 +133,12 @@ fn registered_audio_sub_editor_draws_a_frame_with_edits() {
         .unwrap();
     let response = extension.invoke(&RuntimeRequest {
         target: RemoteTarget::new(std::any::type_name::<TestEditor>(), 1),
-        trait_id: EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR
-            .trait_id()
-            .expect("typed point")
-            .to_owned(),
+        trait_hash: EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR
+            .hash()
+            .expect("typed point"),
+        abi_version: EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR
+            .abi_version()
+            .expect("typed point"),
         method: "draw".into(),
         payload,
     });

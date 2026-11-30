@@ -6,13 +6,13 @@ use notwig_core::dsp::DeviceFactory;
 use notwig_core::dsp::{DeviceSpec, DeviceUiSpec};
 use notwig_ext_api::command::{CommandExtensionRequest, CommandExtensionResponse};
 use notwig_ext_api::{
-    AudioSubEditorDescriptor, AudioSubEditorExtensionRequest, AudioSubEditorExtensionResponse,
-    AudioSubEditorHost, BottomPanelDescriptor, BottomPanelExtensionRequest,
-    BottomPanelExtensionResponse, BottomPanelHost, CommandContext, CommandDescriptor,
-    CommandEffect, DevicePanelHost, EP_COMMANDS, EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR,
-    EP_NOTWIG_BOTTOM_PANEL, EP_NOTWIG_DEVICES, ExtensionInfo, ExtensionManifest,
-    ExtensionPointDescriptor, ExtensionSettings, ExtensionStatus, RemoteTarget, RuntimeRequest,
-    target,
+    ABI_VERSION, AudioSubEditorDescriptor, AudioSubEditorExtensionRequest,
+    AudioSubEditorExtensionResponse, AudioSubEditorHost, BottomPanelDescriptor,
+    BottomPanelExtensionRequest, BottomPanelExtensionResponse, BottomPanelHost, CommandContext,
+    CommandDescriptor, CommandEffect, DevicePanelHost, EP_COMMANDS,
+    EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, EP_NOTWIG_BOTTOM_PANEL, EP_NOTWIG_DEVICES, ExtensionInfo,
+    ExtensionManifest, ExtensionPointDescriptor, ExtensionRegistrations, ExtensionSettings,
+    ExtensionStatus, RemoteTarget, RuntimeRequest, target,
 };
 use wasmtime::Module;
 
@@ -63,7 +63,8 @@ impl ExtensionHost {
             EP_NOTWIG_DEVICES.id().to_owned(),
             ExtensionPointDescriptor {
                 id: EP_NOTWIG_DEVICES.id().to_owned(),
-                trait_id: None,
+                hash: None,
+                abi_version: None,
             },
         );
         let mut infos = Vec::new();
@@ -282,8 +283,11 @@ impl ExtensionHost {
         let mut instance =
             ExtensionInstance::instantiate(runtime, &self.loaded.engines, &extension.manifest.id)?;
         if let Some(implementation_id) = self.loaded.by_command_target.get(id) {
-            let trait_id = EP_COMMANDS
-                .trait_id()
+            let trait_hash = EP_COMMANDS
+                .hash()
+                .ok_or_else(|| ExtensionError::Abi("command point is not typed".into()))?;
+            let abi_version = EP_COMMANDS
+                .abi_version()
                 .ok_or_else(|| ExtensionError::Abi("command point is not typed".into()))?;
             let payload = notwig_ext_api::bitcode::serialize(&CommandExtensionRequest::execute {
                 context: context.clone(),
@@ -291,7 +295,8 @@ impl ExtensionHost {
             .map_err(|error| ExtensionError::Abi(format!("encode command request: {error}")))?;
             let request = RuntimeRequest {
                 target: RemoteTarget::new(implementation_id.clone(), 1),
-                trait_id: trait_id.to_owned(),
+                trait_hash,
+                abi_version,
                 method: "execute".to_owned(),
                 payload,
             };
@@ -490,6 +495,83 @@ type ActivatedExtension = (
     Vec<(BottomPanelDescriptor, String)>,
 );
 
+fn builtin_contract(id: &str) -> Option<(u64, u32)> {
+    let (hash, abi) = if id == EP_COMMANDS.id() {
+        (EP_COMMANDS.hash()?, EP_COMMANDS.abi_version()?)
+    } else if id == EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR.id() {
+        (
+            EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR.hash()?,
+            EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR.abi_version()?,
+        )
+    } else if id == EP_NOTWIG_BOTTOM_PANEL.id() {
+        (
+            EP_NOTWIG_BOTTOM_PANEL.hash()?,
+            EP_NOTWIG_BOTTOM_PANEL.abi_version()?,
+        )
+    } else {
+        return None;
+    };
+    Some((hash, abi))
+}
+
+fn validate_contracts(registrations: &ExtensionRegistrations) -> Result<(), String> {
+    for point in &registrations.points {
+        match (point.hash, point.abi_version) {
+            (Some(hash), Some(abi)) => {
+                if abi != ABI_VERSION {
+                    return Err(format!(
+                        "point `{}` declares ABI {abi}, host requires {ABI_VERSION}",
+                        point.id
+                    ));
+                }
+                if let Some((expected_hash, expected_abi)) = builtin_contract(&point.id)
+                    && (hash != expected_hash || abi != expected_abi)
+                {
+                    return Err(format!(
+                        "point `{}` contract {:016x}/{abi} does not match host {:016x}/{expected_abi}",
+                        point.id, hash, expected_hash
+                    ));
+                }
+            }
+            (None, None) => {}
+            _ => {
+                return Err(format!(
+                    "point `{}` declares a partial hash/ABI contract",
+                    point.id
+                ));
+            }
+        }
+    }
+    for typed in &registrations.typed_interfaces {
+        if typed.abi_version != ABI_VERSION {
+            return Err(format!(
+                "implementation `{}` declares ABI {}, host requires {ABI_VERSION}",
+                typed.implementation_id, typed.abi_version
+            ));
+        }
+        if let Some(point) = registrations
+            .points
+            .iter()
+            .find(|point| point.id == typed.point)
+            && (point.hash != Some(typed.hash) || point.abi_version != Some(typed.abi_version))
+        {
+            return Err(format!(
+                "implementation `{}` contract does not match point `{}`",
+                typed.implementation_id, typed.point
+            ));
+        }
+        if let Some((expected_hash, expected_abi)) = builtin_contract(&typed.point)
+            && (typed.hash != expected_hash || typed.abi_version != expected_abi)
+        {
+            return Err(format!(
+                "implementation `{}` contract does not match host point `{}`",
+                typed.implementation_id, typed.point
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn activate_candidate(
     engines: &Arc<ExtensionEngines>,
     runtime: &ExtensionRuntime,
@@ -501,31 +583,38 @@ fn activate_candidate(
     let registrations = instance
         .registrations()
         .map_err(|error| error.to_string())?;
+    if let Some(registrations) = &registrations {
+        validate_contracts(registrations)?;
+    }
     let typed_interfaces = registrations
         .as_ref()
         .map(|registrations| registrations.typed_interfaces.clone())
         .unwrap_or_default();
     let resolved =
         contributions::resolve(manifest, registrations).map_err(|error| error.to_string())?;
-    let command_trait_id = EP_COMMANDS
-        .trait_id()
+    let command_hash = EP_COMMANDS
+        .hash()
+        .ok_or_else(|| "command point is not typed".to_owned())?;
+    let command_abi = EP_COMMANDS
+        .abi_version()
         .ok_or_else(|| "command point is not typed".to_owned())?;
     let mut typed_commands = Vec::new();
     for typed in typed_interfaces
         .iter()
         .filter(|typed| typed.point == EP_COMMANDS.id())
     {
-        if typed.trait_id != command_trait_id {
+        if typed.hash != command_hash || typed.abi_version != command_abi {
             return Err(format!(
-                "command trait `{}` does not match host trait `{command_trait_id}`",
-                typed.trait_id
+                "command trait hash {:016x}/abi {} does not match host {:016x}/{}",
+                typed.hash, typed.abi_version, command_hash, command_abi
             ));
         }
         let payload = notwig_ext_api::bitcode::serialize(&CommandExtensionRequest::descriptor)
             .map_err(|error| format!("encode command descriptor request: {error}"))?;
         let request = RuntimeRequest {
             target: RemoteTarget::new(typed.implementation_id.clone(), 1),
-            trait_id: typed.trait_id.clone(),
+            trait_hash: typed.hash,
+            abi_version: typed.abi_version,
             method: "descriptor".to_owned(),
             payload,
         };
@@ -545,18 +634,21 @@ fn activate_candidate(
         descriptor.extension_id = Some(manifest.id.clone());
         typed_commands.push((descriptor, typed.implementation_id.clone()));
     }
-    let sub_editor_trait_id = EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR
-        .trait_id()
+    let sub_editor_hash = EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR
+        .hash()
+        .ok_or_else(|| "audio sub-editor point is not typed".to_owned())?;
+    let sub_editor_abi = EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR
+        .abi_version()
         .ok_or_else(|| "audio sub-editor point is not typed".to_owned())?;
     let mut typed_sub_editors = Vec::new();
     for typed in typed_interfaces
         .iter()
         .filter(|typed| typed.point == EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR.id())
     {
-        if typed.trait_id != sub_editor_trait_id {
+        if typed.hash != sub_editor_hash || typed.abi_version != sub_editor_abi {
             return Err(format!(
-                "audio sub-editor trait `{}` does not match host trait `{sub_editor_trait_id}`",
-                typed.trait_id
+                "audio sub-editor trait hash {:016x}/abi {} does not match host {:016x}/{}",
+                typed.hash, typed.abi_version, sub_editor_hash, sub_editor_abi
             ));
         }
         let payload =
@@ -564,7 +656,8 @@ fn activate_candidate(
                 .map_err(|error| format!("encode sub-editor descriptor request: {error}"))?;
         let request = RuntimeRequest {
             target: RemoteTarget::new(typed.implementation_id.clone(), 1),
-            trait_id: typed.trait_id.clone(),
+            trait_hash: typed.hash,
+            abi_version: typed.abi_version,
             method: "descriptor".to_owned(),
             payload,
         };
@@ -585,25 +678,29 @@ fn activate_candidate(
         descriptor.extension_id = Some(manifest.id.clone());
         typed_sub_editors.push((descriptor, typed.implementation_id.clone()));
     }
-    let bottom_panel_trait_id = EP_NOTWIG_BOTTOM_PANEL
-        .trait_id()
+    let bottom_panel_hash = EP_NOTWIG_BOTTOM_PANEL
+        .hash()
+        .ok_or_else(|| "bottom panel point is not typed".to_owned())?;
+    let bottom_panel_abi = EP_NOTWIG_BOTTOM_PANEL
+        .abi_version()
         .ok_or_else(|| "bottom panel point is not typed".to_owned())?;
     let mut typed_bottom_panels = Vec::new();
     for typed in typed_interfaces
         .iter()
         .filter(|typed| typed.point == EP_NOTWIG_BOTTOM_PANEL.id())
     {
-        if typed.trait_id != bottom_panel_trait_id {
+        if typed.hash != bottom_panel_hash || typed.abi_version != bottom_panel_abi {
             return Err(format!(
-                "bottom panel trait `{}` does not match host trait `{bottom_panel_trait_id}`",
-                typed.trait_id
+                "bottom panel trait hash {:016x}/abi {} does not match host {:016x}/{}",
+                typed.hash, typed.abi_version, bottom_panel_hash, bottom_panel_abi
             ));
         }
         let payload = notwig_ext_api::bitcode::serialize(&BottomPanelExtensionRequest::descriptor)
             .map_err(|error| format!("encode bottom panel descriptor request: {error}"))?;
         let request = RuntimeRequest {
             target: RemoteTarget::new(typed.implementation_id.clone(), 1),
-            trait_id: typed.trait_id.clone(),
+            trait_hash: typed.hash,
+            abi_version: typed.abi_version,
             method: "descriptor".to_owned(),
             payload,
         };

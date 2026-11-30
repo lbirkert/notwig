@@ -2,8 +2,9 @@
 
 Status: package loading, lifecycle phases, extension points, typed interfaces,
 device DSP, commands, audio sub-editors, bottom panels, the clipboard provider,
-the cooperative task runtime for async extension traits, and the in-process
-runtime/transport core are implemented. The package host uses synchronous
+the cooperative task runtime for async extension traits, structural trait hashes,
+host-side contract validation, and the in-process runtime/transport core are
+implemented. The package host uses synchronous
 `notwig_ext_invoke` calls for typed descriptors and UI draws; guest `notwig_task_*`
 exports and package-to-package task calls remain open.
 
@@ -18,13 +19,13 @@ The extension system uses a small vocabulary deliberately. In particular, an
 | Term | Meaning | Examples |
 | --- | --- | --- |
 | Extension trait | The author-facing trait registered on a point. It defines the implementation surface. | `DeviceExtension`, `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`, a custom `Echo` trait |
-| Interface | An extension trait whose trait object implements the base `ExtensionTrait` contract (`dyn T: ExtensionTrait`): stable `TRAIT_ID`, generated `Handle`, and typed request/response payloads. | `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`, `#[notwig_ext_trait]` traits |
-| `ExtensionTrait` | The base trait that turns a trait object into a callable interface: `TRAIT_ID`, `type Handle`, `create_handle`. | Implemented for `dyn CommandExtension`, `dyn Echo`, … |
+| Interface | An extension trait whose trait object implements the base `ExtensionTrait` contract (`dyn T: ExtensionTrait`): structural `HASH`, `ABI_VERSION`, generated `Handle`, and typed request/response payloads. | `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`, `#[notwig_ext_trait]` traits |
+| `ExtensionTrait` | The base trait that turns a trait object into a callable interface: `HASH`, `ABI_VERSION`, `type Handle`, `create_handle`. | Implemented for `dyn CommandExtension`, `dyn Echo`, … |
 | Extension point | A typed key, `ExtensionPoint<T>`, with a stable point id and cardinality. | `EP_NOTWIG_DEVICES`, `EP_COMMANDS`, `EP_NOTWIG_BOTTOM_PANEL` |
 | Implementation | The concrete type registered on a point. | `GainDevice`, `HumanizeCommandExtension`, `ExampleBottomPanel` |
 | Handle | Generated proxy that turns an interface method call into a runtime request. | `CommandExtensionHandle`, `BottomPanelExtensionHandle` |
-| Runtime | The per-extension owner that stores implementations and processes requests. | `notwig-ext::runtime` |
-| Transport | Routes handles to the owning runtime. | `RuntimeRouter`, the host invoke adapter |
+| Runtime | The per-extension task owner that stores implementations and polls requests. | `TaskRuntime`, `notwig-ext::runtime` |
+| Transport | Routes handles to the owning runtime. | `TaskTransport`, `RuntimeRouter`, the host invoke adapter |
 
 Rules:
 
@@ -32,11 +33,11 @@ Rules:
   `ExtensionPoint<dyn CommandExtension>`.
 - Not every extension trait is an interface. `DeviceExtension` uses the
   dedicated real-time ABI and deliberately has no generated handle.
-- Interfaces are stable ABI surfaces. Their `TRAIT_ID` is the exact string passed
-  to `#[notwig_ext_trait]`, for example `notwig.commands@1`. `@version` is a
-  convention, not parsed by the runtime.
-- A point records the trait id it accepts; registration rejects a mismatched
-  implementation before it can be used.
+- Interfaces are stable ABI surfaces. `HASH` is a structural hash of the method
+  signatures; declaration order does not matter. `ABI_VERSION` is the current
+  [`ABI_VERSION`] compiled into the interface.
+- A point records the accepted hash and ABI version. The host runtime validates
+  point declarations and implementations; the guest only records them.
 - Extension code never receives `ProjectDoc`, the host `egui::Context`, or host
   pointers. It receives bounded snapshots and returns validated edits, frames,
   or actions.
@@ -77,17 +78,22 @@ stock UI panels) use the same points but are owned by the fixed
 
 ## 4. Registration model
 
-### 4.1 Points and trait ids
+### 4.1 Points and contracts
 
 `ExtensionPoint<T>` is only a typed key. It stores:
 
 - a stable point id;
 - a `Cardinality` (`Many` or `Single`);
-- an optional accepted `TRAIT_ID` for typed points.
+- an optional accepted `HASH` and `ABI_VERSION` for typed points.
 
 Typed points are created with `ExtensionPoint::typed`, `typed_many`, or
-`typed_single`. They record `T::TRAIT_ID`. A root engine that accepts a
-different compiled version can use `with_trait_id`. Untyped points keep `None`.
+`typed_single`. They record `T::HASH` and `T::ABI_VERSION`. A root engine that
+accepts a different compiled contract can use `with_trait_hash`. Untyped points
+keep `None`.
+
+Rust does not permit associated constants on a `dyn`-compatible trait, so the
+contract is exposed as `<dyn Trait as ExtensionTrait>::HASH` / `ABI_VERSION` and
+on the generated handle. The author trait itself stays object-safe.
 
 The built-in points are:
 
@@ -110,9 +116,11 @@ the other points are request/response interfaces.
 | Device extension | `register_device_extension(instance)` | Device factory and `DeviceSpec` under the device type id | Device DSP and device panels |
 | Clipboard | Host registry | `Arc<dyn ClipboardProvider>` | Core clipboard and programmatic replacement |
 
-`register_extension` checks `T::TRAIT_ID` against the point's recorded trait id
-and returns `RegistrationError` on a mismatch. A mismatch also marks the load as
-failed, so a package compiled against an incompatible interface is rejected.
+The guest records each implementation's `HASH` and `ABI_VERSION` in the
+registration manifest. The host runtime validates declared points and typed
+interfaces: point ABI versions must match the host, and each implementation hash
+and ABI version must match the host point contract. The guest does not reject
+these mismatches itself.
 
 Implementation ids are `module_path!()` plus the concrete type name. They are
 stable for routing within one loaded extension and are recorded in the runtime
@@ -169,12 +177,11 @@ sequenceDiagram
   participant Host as Host resolver
 
   Guest->>Point: register_extension_point(point)
-  Point-->>Ext: record point id + TRAIT_ID
+  Point-->>Ext: record point id + HASH + ABI_VERSION
   Guest->>Ext: register_extension(point, instance)
-  Ext->>Ext: check T::TRAIT_ID == point TRAIT_ID
-  Ext->>Ext: erase instance under implementation_id
-  Ext-->>Host: registrations() typed_interfaces[]
-  Host->>Host: reject mismatched trait ids
+  Ext-->>Host: registrations() points[] + typed_interfaces[]
+  Host->>Host: check point ABI_VERSION
+  Host->>Host: check interface HASH + ABI_VERSION
   Host->>Host: build implementation_id -> target route
 ```
 
@@ -182,9 +189,9 @@ The runtime registration manifest is JSON. Important descriptors:
 
 | Descriptor | Fields |
 | --- | --- |
-| `ExtensionPointDescriptor` | `id`, optional `trait_id` |
+| `ExtensionPointDescriptor` | `id`, optional `hash` + `abi_version` |
 | `DeviceRegistrationDescriptor` | `point`, `type_id` |
-| `TypedInterfaceDescriptor` | `point`, `implementation_id`, `trait_id` |
+| `TypedInterfaceDescriptor` | `point`, `implementation_id`, `hash`, `abi_version` |
 | Legacy command/panel descriptors | Compatibility fallback from manifest `contributes` |
 
 New typed commands, sub-editors, and panels appear in `typed_interfaces`; their
@@ -239,28 +246,21 @@ sequenceDiagram
   participant Caller as Caller (guest or host)
   participant H as Generated Handle
   participant T as RpcTransport
-  participant RT as Caller TaskRuntime
-  participant R as Target TaskRuntime
+  participant R as Target Runtime
   participant I as Erased Implementation
 
   Caller->>H: method(args)
   H->>H: bitcode::serialize(Request::method)
-  H->>T: invoke_task(target, TRAIT_ID, method, payload)
-  T->>RT: start child task at front
-  H-->>Caller: Task returning Result
-  RT->>R: route and poll target task
+  H->>T: invoke_task(target, HASH, ABI_VERSION, "method", payload)
+  T->>R: start child task at front
+  H-->>Caller: Task
   R->>I: process_task(context, method, payload)
   I->>I: generated dispatcher -> async author method
-  alt author awaits another call
-    I-->>R: Pending; child task starts at front
-    R->>R: park parent and poll child
-  else author completes
-    I-->>R: encoded Response
-  end
-  R-->>RT: reply bytes
-  RT->>RT: store reply and wake parent at front
-  RT-->>H: reply bytes
-  H-->>Caller: Task resolves with the reply
+  I-->>R: encoded Response, or Pending after starting a child task
+  R->>R: poll child at front; wake parent on completion
+  R-->>T: reply bytes
+  T-->>H: reply bytes
+  H-->>Caller: Task resolves to Result
 ```
 
 The implementation object never leaves its runtime. Only stable ids, the method,
@@ -302,7 +302,7 @@ wraps the author body in a task. Real-time DSP does not use an extension trait;
 it stays on the synchronous `DeviceExtension` block ABI.
 
 ```rust
-#[notwig_ext_trait(id = "com.example.editor@2", version = 2)]
+#[notwig_ext_trait]
 pub trait EditorActions {
     async fn descriptor(&self) -> Result<Descriptor, ExtensionError>;
 
@@ -325,14 +325,17 @@ impl MyEditor {
         request: Duplicate,
     ) -> Result<EditBatch, ExtensionError> {
         let snapshot = cx
-            .handle_for::<dyn SelectionExtension>("notwig.core.selection")
+            .get_extension(EP_NOTWIG_SELECTION)
             .snapshot()
             .await?;
-        cx.yield_now().await;
         Ok(snapshot.duplicate(&request))
     }
 }
 ```
+
+`cx.get_extension(EP_...)` resolves the single active implementation of a point;
+`cx.get_extensions(EP_...)` returns every active target when the transport can
+resolve point targets.
 
 UI extension traits also declare async `descriptor` and `draw` methods. The
 current UI adapter still runs the egui frame synchronously and returns an
@@ -359,7 +362,9 @@ Queue discipline:
 - a new call starts a child at the front, so nested calls are depth-first;
 - a completed child resumes its parent at the front;
 - external wakeups and `cx.spawn` go to the back so they cannot starve;
-- `cx.yield_now` re-queues the current task at the back;
+- `cx.yield_now` re-queues the current task at the back; it is optional and only
+  useful in long loops or batch work to let other ready tasks run, because
+  awaiting a call already suspends the current task;
 - `TaskRuntime::run(budget)` stops after `budget` polls and returns
   `RunOutcome::BudgetExhausted`, so the UI can finish the frame.
 
@@ -545,6 +550,9 @@ panics.
 
 ## 11. Current gaps
 
+- Cross-package point-contract validation uses the declaring package's point and
+  the built-in host points. A package registering against another package's
+  custom point still needs the shared point map.
 - Package typed RPC is not routed through the task ABI yet. Host calls to typed
   descriptors/draw/execute use the synchronous `notwig_ext_invoke` bridge, which
   drives async interfaces with `block_on`. The in-process task runtime and
@@ -556,8 +564,8 @@ panics.
 - `get_extensions(EP)`/`get_extension(EP)` and `CoreExtensionRegistry` still use
   host implementations/`Arc<T>`; the route-and-handle registry is not wired into
   the app.
-- Many-cardinality handle targeting needs an explicit implementation id; the
-  current `get_extension_handle` is single-provider only.
+- Many-cardinality `Cx::get_extensions` needs a transport that can resolve point
+  targets; `Cx::get_extension` is the single-provider path.
 - The browser host still uses the legacy command/panel path; typed invoke is not
   wired there.
 - Package clipboard contributions are not discovered or installed.

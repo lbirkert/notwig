@@ -9,7 +9,7 @@ use notwig_ext_api::{
     SharedRpcTransport, block_on, notwig_ext_impl, notwig_ext_trait,
 };
 
-#[notwig_ext_trait("test.runtime.echo@1")]
+#[notwig_ext_trait]
 pub trait Echo {
     async fn call(&self, route: Vec<String>) -> Result<String, ExtensionError>;
 }

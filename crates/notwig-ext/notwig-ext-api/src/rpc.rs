@@ -60,20 +60,37 @@ pub trait RpcTransport: Send + Sync {
     fn invoke(
         &self,
         target: &RemoteTarget,
-        trait_id: &'static str,
+        trait_hash: u64,
+        abi_version: u32,
         method: &'static str,
         payload: &[u8],
     ) -> Result<Vec<u8>, ExtensionError>;
+
+    /// Resolves the active targets of a point.
+    ///
+    /// In-process and host transports override this; legacy transports report
+    /// that target resolution is unsupported.
+    fn targets(
+        &self,
+        _point_id: &str,
+        _trait_hash: u64,
+        _abi_version: u32,
+    ) -> Result<Vec<RemoteTarget>, ExtensionError> {
+        Err(ExtensionError::new(
+            "target resolution is not supported by this transport",
+        ))
+    }
 
     /// Invokes one method as a task. The default wraps the synchronous call.
     fn invoke_task(
         &self,
         target: &RemoteTarget,
-        trait_id: &'static str,
+        trait_hash: u64,
+        abi_version: u32,
         method: &'static str,
         payload: &[u8],
     ) -> crate::Task<Result<Vec<u8>, ExtensionError>> {
-        crate::Task::ready(self.invoke(target, trait_id, method, payload))
+        crate::Task::ready(self.invoke(target, trait_hash, abi_version, method, payload))
     }
 }
 
@@ -82,14 +99,17 @@ pub type SharedRpcTransport = Arc<dyn RpcTransport>;
 
 /// Base trait for generated extension interfaces.
 ///
-/// Implemented for `dyn Trait` by `#[notwig_ext_trait]`. `TRAIT_ID` is the
-/// exact string passed to the macro; `@version` is only a convention.
+/// Implemented for `dyn Trait` by `#[notwig_ext_trait]`. `HASH` is derived from
+/// the canonical method signatures; `ABI_VERSION` is the current SDK ABI.
 pub trait ExtensionTrait {
     /// Generated handle proxy for this interface.
     type Handle;
 
-    /// Stable trait id compiled into this interface.
-    const TRAIT_ID: &'static str;
+    /// Structural hash of the interface method signatures.
+    const HASH: u64;
+
+    /// ABI version compiled into this interface.
+    const ABI_VERSION: u32;
 
     /// Creates a handle that schedules calls through `transport`.
     fn create_handle(transport: SharedRpcTransport, target: RemoteTarget) -> Self::Handle;
@@ -143,8 +163,11 @@ pub trait ExtensionInstance<T: ExtensionTrait + ?Sized + 'static>: Send + Sync +
 
 /// Type-erased registered typed instance used by the guest runtime.
 pub trait ErasedExtensionInstance: Send + Sync {
-    /// Trait id compiled into the registered instance.
-    fn trait_id(&self) -> &'static str;
+    /// Structural hash of the interface compiled into the registered instance.
+    fn hash(&self) -> u64;
+
+    /// ABI version compiled into the registered instance.
+    fn abi_version(&self) -> u32;
 
     /// Processes one bitcode-encoded method request.
     fn process(
@@ -173,8 +196,12 @@ struct RegisteredInstance<T: ExtensionTrait + ?Sized + 'static, I: ExtensionInst
 impl<T: ExtensionTrait + ?Sized + 'static, I: ExtensionInstance<T>> ErasedExtensionInstance
     for RegisteredInstance<T, I>
 {
-    fn trait_id(&self) -> &'static str {
-        T::TRAIT_ID
+    fn hash(&self) -> u64 {
+        T::HASH
+    }
+
+    fn abi_version(&self) -> u32 {
+        T::ABI_VERSION
     }
 
     fn process(

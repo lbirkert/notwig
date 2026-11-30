@@ -188,7 +188,6 @@ impl Extension {
         T: ExtensionTrait + ?Sized + 'static,
         I: ExtensionInstance<T> + 'static,
     {
-        self.check_trait(point, T::TRAIT_ID)?;
         let implementation_id = std::any::type_name::<I>().to_owned();
         self.typed_extensions
             .entry(point.id().to_owned())
@@ -204,40 +203,6 @@ impl Extension {
     pub fn register_device_extension<D: DeviceExtension>(&mut self, instance: D) {
         drop(instance);
         self.register_device_at::<D>(EP_NOTWIG_DEVICES.id());
-    }
-
-    fn check_trait<T: ExtensionTrait + ?Sized>(
-        &mut self,
-        point: ExtensionPoint<T>,
-        trait_id: &'static str,
-    ) -> Result<(), RegistrationError> {
-        if let Some(point_trait) = point.trait_id() {
-            if point_trait != trait_id {
-                return Err(self.trait_mismatch(point.id(), point_trait, trait_id));
-            }
-        }
-        if let Some(declared) = self.extension_points.get(point.id()).cloned() {
-            if let Some(declared_id) = declared.trait_id.as_deref() {
-                if declared_id != trait_id {
-                    return Err(self.trait_mismatch(point.id(), declared_id, trait_id));
-                }
-            }
-        }
-        Ok(())
-    }
-
-    fn trait_mismatch(
-        &mut self,
-        point_id: &str,
-        expected: &str,
-        actual: &str,
-    ) -> RegistrationError {
-        let error = RegistrationError::new(format!(
-            "implementation trait `{actual}` does not match extension point {point_id} \
-             trait `{expected}`"
-        ));
-        self.record_registration_error(error.message.clone());
-        error
     }
 
     fn record_registration_error(&mut self, message: impl Into<String>) {
@@ -283,7 +248,8 @@ impl Extension {
                     .map(move |(implementation_id, call)| TypedInterfaceDescriptor {
                         point: point.clone(),
                         implementation_id: implementation_id.clone(),
-                        trait_id: call.trait_id().to_owned(),
+                        hash: call.hash(),
+                        abi_version: call.abi_version(),
                     })
             })
             .collect()
@@ -292,12 +258,13 @@ impl Extension {
     fn find_typed(
         &self,
         implementation_id: &str,
-        trait_id: &str,
+        trait_hash: u64,
+        abi_version: u32,
     ) -> Option<&dyn ErasedExtensionInstance> {
         self.typed_extensions.values().find_map(|calls| {
             calls
                 .get(implementation_id)
-                .filter(|call| call.trait_id() == trait_id)
+                .filter(|call| call.hash() == trait_hash && call.abi_version() == abi_version)
                 .map(std::convert::AsRef::as_ref)
         })
     }
@@ -309,11 +276,14 @@ impl Extension {
     /// waiting.
     #[must_use]
     pub fn invoke(&self, request: &RuntimeRequest) -> RuntimeResponse {
-        let Some(call) = self.find_typed(&request.target.implementation_id, &request.trait_id)
-        else {
+        let Some(call) = self.find_typed(
+            &request.target.implementation_id,
+            request.trait_hash,
+            request.abi_version,
+        ) else {
             return RuntimeResponse::Err(ExtensionError::new(format!(
-                "no typed implementation `{}` for trait {}",
-                request.target.implementation_id, request.trait_id
+                "no typed implementation `{}` for trait hash {:016x}",
+                request.target.implementation_id, request.trait_hash
             )));
         };
         let context = match self.transport.get().cloned() {
@@ -336,7 +306,11 @@ impl Extension {
         runtime: &crate::TaskRuntime,
         task: crate::TaskId,
     ) -> Option<crate::Task<crate::TaskReply>> {
-        let call = self.find_typed(&request.target.implementation_id, &request.trait_id)?;
+        let call = self.find_typed(
+            &request.target.implementation_id,
+            request.trait_hash,
+            request.abi_version,
+        )?;
         let context =
             ExtensionContext::with_transport(runtime.transport(), request.target.generation)
                 .with_task_runtime(runtime.clone(), task);
@@ -350,7 +324,8 @@ impl Extension {
     pub fn register_extension_point<T: ?Sized>(&mut self, point: ExtensionPoint<T>) {
         let descriptor = ExtensionPointDescriptor {
             id: point.id().to_owned(),
-            trait_id: point.trait_id().map(str::to_owned),
+            hash: point.hash(),
+            abi_version: point.abi_version(),
         };
         let existing = self.extension_points.get(point.id()).cloned();
         if let Some(existing) = existing {

@@ -12,7 +12,8 @@ fn registration_module() -> String {
         version: notwig_ext_api::REGISTRATION_MANIFEST_VERSION,
         points: vec![ExtensionPointDescriptor {
             id: "com.test.runtime.point".into(),
-            trait_id: None,
+            hash: None,
+            abi_version: None,
         }],
         devices: vec![DeviceRegistrationDescriptor {
             point: "notwig.devices".into(),

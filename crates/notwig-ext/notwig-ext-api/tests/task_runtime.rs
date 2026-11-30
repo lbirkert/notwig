@@ -8,7 +8,7 @@ use notwig_ext_api::{
     notwig_ext_impl, notwig_ext_trait,
 };
 
-#[notwig_ext_trait("test.tasks.echo@2")]
+#[notwig_ext_trait]
 pub trait EchoTasks {
     async fn name(&self) -> Result<String, ExtensionError>;
 
@@ -48,7 +48,7 @@ impl Node {
             return Ok(self.id.clone());
         }
         let next = values.remove(0);
-        let handle = cx.handle_for::<dyn EchoTasks>(next);
+        let handle = EchoTasksHandle::new(cx.runtime().transport(), RemoteTarget::new(next, 0));
         handle.echo(values, 0).await
     }
 

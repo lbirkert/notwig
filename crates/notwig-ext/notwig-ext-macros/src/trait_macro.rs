@@ -1,22 +1,18 @@
 use proc_macro::TokenStream;
-use quote::{format_ident, quote};
+use quote::{ToTokens, format_ident, quote};
 use syn::{
-    FnArg, GenericArgument, ItemTrait, LitStr, Pat, PatType, PathArguments, ReturnType, TraitItem,
+    FnArg, GenericArgument, ItemTrait, Pat, PatType, PathArguments, ReturnType, TraitItem,
     TraitItemFn, Type,
 };
 
-pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let trait_id_lit: LitStr = match syn::parse(attr) {
-        Ok(lit) => lit,
-        Err(error) => return error.to_compile_error().into(),
-    };
+pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let item: ItemTrait = syn::parse_macro_input!(item as ItemTrait);
     let trait_ident = &item.ident;
     let handle_ident = format_ident!("{}Handle", trait_ident);
     let request_ident = format_ident!("{}Request", trait_ident);
     let response_ident = format_ident!("{}Response", trait_ident);
     let dispatcher_ident = format_ident!("{}Dispatcher", trait_ident);
-    let trait_id_lit = &trait_id_lit;
+    let mut signatures = Vec::new();
 
     let mut emitted = item.clone();
     for trait_item in &mut emitted.items {
@@ -61,7 +57,9 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
                     args,
                     ret,
                     is_async,
+                    canonical,
                 } = parsed;
+                signatures.push(canonical);
                 let method_name = ident.to_string();
                 let request_fields = args.iter().map(|(name, ty)| quote!(#name: #ty));
                 let request_variant = if args.is_empty() {
@@ -97,7 +95,8 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
                             };
                             let response = self.transport.invoke_task(
                                 &self.target,
-                                #trait_id_lit,
+                                Self::HASH,
+                                Self::ABI_VERSION,
                                 #method_name,
                                 &payload,
                             );
@@ -130,7 +129,8 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
                                 ))?;
                             let response = self.transport.invoke(
                                 &self.target,
-                                #trait_id_lit,
+                                Self::HASH,
+                                Self::ABI_VERSION,
                                 #method_name,
                                 &payload,
                             )?;
@@ -153,6 +153,8 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
             Err(error) => return error.to_compile_error().into(),
         }
     }
+
+    let hash = hash_signatures(&signatures);
 
     let expanded = quote! {
         #emitted
@@ -188,8 +190,10 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
                 Self { transport, target }
             }
 
-            /// Trait id carried by this handle.
-            pub const TRAIT_ID: &'static str = #trait_id_lit;
+            /// Structural hash of the interface method signatures.
+            pub const HASH: u64 = #hash;
+            /// ABI version compiled into this interface.
+            pub const ABI_VERSION: u32 = ::notwig_ext_api::ABI_VERSION;
             /// Stable method ids in declaration order.
             pub const METHOD_IDS: &'static [&'static str] = &[#(#method_names),*];
         }
@@ -197,7 +201,8 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
         impl ::core::fmt::Debug for #handle_ident {
             fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
                 f.debug_struct(stringify!(#handle_ident))
-                    .field("trait_id", &Self::TRAIT_ID)
+                    .field("hash", &Self::HASH)
+                    .field("abi_version", &Self::ABI_VERSION)
                     .field("target", &self.target)
                     .finish_non_exhaustive()
             }
@@ -231,7 +236,8 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
         impl ::notwig_ext_api::ExtensionTrait for dyn #trait_ident {
             type Handle = #handle_ident;
 
-            const TRAIT_ID: &'static str = #trait_id_lit;
+            const HASH: u64 = #hash;
+            const ABI_VERSION: u32 = ::notwig_ext_api::ABI_VERSION;
 
             fn create_handle(
                 transport: ::notwig_ext_api::SharedRpcTransport,
@@ -251,6 +257,7 @@ struct Method {
     args: Vec<(syn::Ident, Type)>,
     ret: Type,
     is_async: bool,
+    canonical: String,
 }
 
 fn parse_method(method: &TraitItemFn) -> syn::Result<Method> {
@@ -300,13 +307,47 @@ fn parse_method(method: &TraitItemFn) -> syn::Result<Method> {
         args.push((pat.ident.clone(), ty.as_ref().clone()));
     }
     let ret = result_type(&sig.output)?;
+    let mut canonical = String::new();
+    canonical.push_str(if sig.asyncness.is_some() {
+        "async"
+    } else {
+        "sync"
+    });
+    canonical.push_str("fn");
+    canonical.push_str(&sig.ident.to_string());
+    canonical.push('(');
+    for (name, ty) in &args {
+        canonical.push_str(&name.to_string());
+        canonical.push(':');
+        canonical.push_str(&ty.to_token_stream().to_string());
+        canonical.push(';');
+    }
+    canonical.push_str(")->");
+    canonical.push_str(&sig.output.to_token_stream().to_string());
+    canonical.retain(|c| !c.is_whitespace());
     Ok(Method {
         ident: sig.ident.clone(),
         receiver: receiver.clone(),
         args,
         ret,
         is_async: sig.asyncness.is_some(),
+        canonical,
     })
+}
+
+fn hash_signatures(signatures: &[String]) -> u64 {
+    let mut sorted = signatures.to_vec();
+    sorted.sort();
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    for signature in sorted {
+        for byte in signature.as_bytes() {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        hash ^= 0xff;
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
 }
 
 pub(crate) fn is_extension_context(ty: &Type) -> bool {
