@@ -9,9 +9,10 @@ mod pan;
 mod point;
 
 pub use example_panel::{
-    EXAMPLE_PANEL_ID, ExampleBottomPanel, OPEN_EXAMPLE_PANEL_COMMAND_ID, OpenExamplePanelCommand,
+    EXAMPLE_PANEL_ID, ExampleBottomPanel, OPEN_EXAMPLE_PANEL_COMMAND_ID,
+    OpenExamplePanelCommandExtension,
 };
-pub use humanize::{HUMANIZE_COMMAND_ID, HumanizeCommand};
+pub use humanize::{HUMANIZE_COMMAND_ID, HumanizeCommandExtension};
 pub use pan::{PAN_SUB_EDITOR_ID, PanSubEditor};
 pub use point::{EXAMPLE_POINT, ExamplePoint};
 
@@ -27,10 +28,18 @@ pub fn preload(extension: &mut PreloadBuilder) {
 
 #[notwig_ext(load)]
 pub fn load(extension: &mut ExtensionBuilder) {
-    extension.register_extension::<HumanizeCommand>(EP_COMMANDS);
-    extension.register_extension::<OpenExamplePanelCommand>(EP_COMMANDS);
-    extension.register_extension::<PanSubEditor>(EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR);
-    extension.register_extension::<ExampleBottomPanel>(EP_NOTWIG_BOTTOM_PANEL);
+    extension
+        .register_extension(EP_COMMANDS, HumanizeCommandExtension)
+        .expect("matching command trait");
+    extension
+        .register_extension(EP_COMMANDS, OpenExamplePanelCommandExtension)
+        .expect("matching command trait");
+    extension
+        .register_extension(EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, PanSubEditor::new())
+        .expect("matching sub-editor trait");
+    extension
+        .register_extension(EP_NOTWIG_BOTTOM_PANEL, ExampleBottomPanel::new())
+        .expect("matching bottom-panel trait");
 }
 
 #[notwig_ext(unload)]

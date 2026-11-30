@@ -1,8 +1,9 @@
 //! Example extension-defined bottom panel and the command that opens it.
 
 use notwig_ext_api::{
-    BottomPanelContext, BottomPanelDescriptor, BottomPanelExtension, BottomPanelResponse,
-    CommandContext, CommandDescriptor, CommandEffect, CommandExtension, CommandUiRequest,
+    BottomPanelContext, BottomPanelDescriptor, BottomPanelResponse, CommandContext,
+    CommandDescriptor, CommandEffect, CommandUiRequest, ExtensionContext, ExtensionError,
+    notwig_ext_impl,
 };
 
 /// Stable id for the example bottom panel.
@@ -11,18 +12,20 @@ pub const EXAMPLE_PANEL_ID: &str = "notwig.ext.example.notes";
 pub const OPEN_EXAMPLE_PANEL_COMMAND_ID: &str = "notwig.ext.example.open_panel";
 
 /// Extension-drawn bottom panel.
-#[derive(Default, notwig_ext_api::ExtensionCall)]
-#[extension_call(BottomPanelExtension)]
+#[derive(Default)]
 pub struct ExampleBottomPanel {
     frames: u64,
 }
 
-impl BottomPanelExtension for ExampleBottomPanel {
-    fn new() -> Self {
+impl ExampleBottomPanel {
+    pub fn new() -> Self {
         Self::default()
     }
+}
 
-    fn descriptor() -> BottomPanelDescriptor {
+#[notwig_ext_impl(notwig_ext_api::BottomPanelExtension)]
+impl ExampleBottomPanel {
+    pub fn descriptor(&self) -> BottomPanelDescriptor {
         BottomPanelDescriptor {
             id: EXAMPLE_PANEL_ID.into(),
             title: "Example Notes".into(),
@@ -31,7 +34,7 @@ impl BottomPanelExtension for ExampleBottomPanel {
         }
     }
 
-    fn draw(
+    pub fn draw(
         &mut self,
         ui: &mut notwig_ext_api::egui::Ui,
         context: &BottomPanelContext,
@@ -48,17 +51,14 @@ impl BottomPanelExtension for ExampleBottomPanel {
 }
 
 /// Command that opens the example bottom panel.
-#[derive(Default, notwig_ext_api::ExtensionCall)]
-#[extension_call(CommandExtension)]
-pub struct OpenExamplePanelCommand;
+#[derive(Default)]
+pub struct OpenExamplePanelCommandExtension;
 
-impl CommandExtension for OpenExamplePanelCommand {
-    fn new() -> Self {
-        Self
-    }
-
-    fn descriptor() -> CommandDescriptor {
-        CommandDescriptor {
+#[allow(clippy::unnecessary_wraps, clippy::unused_self)]
+#[notwig_ext_impl(notwig_ext_api::CommandExtension)]
+impl OpenExamplePanelCommandExtension {
+    pub fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> {
+        Ok(CommandDescriptor {
             id: OPEN_EXAMPLE_PANEL_COMMAND_ID.into(),
             title: "Open Example Bottom Panel".into(),
             category: "View".into(),
@@ -66,15 +66,20 @@ impl CommandExtension for OpenExamplePanelCommand {
             when: None,
             default_bindings: Vec::new(),
             extension_id: None,
-        }
+        })
     }
 
-    fn execute(&mut self, _context: &CommandContext) -> CommandEffect {
-        CommandEffect::Apply {
+    pub fn execute(
+        &self,
+        _context: &ExtensionContext<'_>,
+        context: CommandContext,
+    ) -> Result<CommandEffect, ExtensionError> {
+        let _ = context;
+        Ok(CommandEffect::Apply {
             edits: Vec::new(),
             ui: vec![CommandUiRequest::OpenBottomPanel {
                 id: EXAMPLE_PANEL_ID.into(),
             }],
-        }
+        })
     }
 }

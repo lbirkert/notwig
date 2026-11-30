@@ -5,6 +5,7 @@ use notwig_core::{ParamId, ParamValue};
 use notwig_ext_api::{
     AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext, BottomPanelFrame,
     CommandContext, CommandEffect, DeviceDrawContext, ExtensionRegistrations, PanelFrame,
+    RuntimeRequest, RuntimeResponse,
 };
 
 use crate::abi::{ExtensionEngines, ExtensionInstance as WasmInstance};
@@ -132,6 +133,16 @@ impl ExtensionInstance {
         match self {
             Self::Wasm(instance) => instance.registrations(),
             Self::Native(instance) => instance.registrations(),
+        }
+    }
+
+    pub(crate) fn invoke(
+        &mut self,
+        request: &RuntimeRequest,
+    ) -> Result<RuntimeResponse, ExtensionError> {
+        match self {
+            Self::Wasm(instance) => instance.invoke(request),
+            Self::Native(instance) => instance.invoke(request),
         }
     }
 

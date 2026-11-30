@@ -1,32 +1,32 @@
 use std::sync::Arc;
 
 use notwig_ext_api::{
-    CoreExtensionRegistry, Extension, ExtensionCall, ExtensionContext, ExtensionError,
-    ExtensionHandle, ExtensionPoint, RemoteTarget, RpcTransport, SharedRpcTransport,
-    notwig_ext_trait,
+    CoreExtensionRegistry, Extension, ExtensionContext, ExtensionError, ExtensionInstance,
+    ExtensionPoint, ExtensionTrait, RemoteTarget, RpcTransport, SharedRpcTransport,
+    notwig_ext_impl, notwig_ext_trait,
 };
 
-#[notwig_ext_trait(id = "test.echo", version = 1)]
+#[notwig_ext_trait("test.echo@1")]
 pub trait Echo {
-    fn echo(&self, context: &ExtensionContext<'_>, value: String)
-    -> Result<String, ExtensionError>;
-    fn fail(&self, context: &ExtensionContext<'_>, message: String) -> Result<(), ExtensionError>;
-    fn ping(&self, context: &ExtensionContext<'_>) -> Result<u32, ExtensionError>;
+    fn echo(&self, value: String) -> Result<String, ExtensionError>;
+    fn fail(&self, message: String) -> Result<(), ExtensionError>;
+    fn ping(&self) -> Result<u32, ExtensionError>;
 }
 
-const ECHO_POINT: ExtensionPoint<dyn Echo> = ExtensionPoint::new("test.echo.point");
-const ECHO_SINGLE_POINT: ExtensionPoint<dyn Echo> = ExtensionPoint::single("test.echoer");
+const ECHO_POINT: ExtensionPoint<dyn Echo> = ExtensionPoint::typed("test.echo.point");
+const ECHO_SINGLE_POINT: ExtensionPoint<dyn Echo> = ExtensionPoint::typed_single("test.echoer");
 
-#[derive(Default, ExtensionCall)]
-#[extension_call(Echo)]
+#[derive(Default)]
 struct Echoer;
 
-#[notwig_ext_trait(id = "test.debug.echo", version = 1)]
+#[notwig_ext_trait("test.debug.echo@1")]
 pub trait DebugEcho: std::fmt::Debug {
-    fn value(&self, context: &ExtensionContext<'_>) -> Result<u32, ExtensionError>;
+    fn value(&self) -> Result<u32, ExtensionError>;
 }
 
-impl Echo for Echoer {
+#[allow(clippy::unnecessary_wraps, clippy::unused_self)]
+#[notwig_ext_impl(Echo)]
+impl Echoer {
     fn echo(
         &self,
         _context: &ExtensionContext<'_>,
@@ -52,36 +52,48 @@ impl RpcTransport for TestTransport {
     fn invoke(
         &self,
         target: &RemoteTarget,
-        context: &ExtensionContext<'_>,
-        interface_id: &'static str,
-        interface_version: u32,
+        trait_id: &'static str,
         method: &'static str,
         payload: &[u8],
     ) -> Result<Vec<u8>, ExtensionError> {
         assert_eq!(target.implementation_id, "test.echoer");
-        assert_eq!(interface_id, EchoHandle::INTERFACE_ID);
-        assert_eq!(interface_version, EchoHandle::INTERFACE_VERSION);
+        assert_eq!(trait_id, EchoHandle::TRAIT_ID);
         assert!(EchoHandle::METHOD_IDS.contains(&method));
-        self.dispatcher.dispatch_extension(context, method, payload)
+        let registry = CoreExtensionRegistry::new();
+        let context = ExtensionContext::new(&registry);
+        self.dispatcher
+            .dispatch_extension(&context, method, payload)
     }
 }
 
 #[test]
-fn generated_registration_keeps_the_instance_inside_the_guest() {
+fn registration_keeps_the_instance_inside_the_guest() {
     let mut extension = Extension::new();
-    extension.register_extension_instance(ECHO_POINT, Echoer);
-    let calls = extension.extension_calls(ECHO_POINT.id());
+    extension.register_extension(ECHO_POINT, Echoer).unwrap();
+    let calls: Vec<_> = extension.extension_calls(ECHO_POINT.id()).collect();
     assert_eq!(calls.len(), 1);
-    assert_eq!(calls[0].interface_id(), EchoHandle::INTERFACE_ID);
+    assert_eq!(calls[0].1.trait_id(), EchoHandle::TRAIT_ID);
 }
 
 #[test]
-fn default_registration_uses_the_instance_interface() {
+fn registration_describes_the_compiled_trait() {
     let mut extension = Extension::new();
-    extension.register_extension::<Echoer>(ECHO_POINT);
-    let calls = extension.extension_calls(ECHO_POINT.id());
-    assert_eq!(calls.len(), 1);
-    assert_eq!(calls[0].interface_id(), EchoHandle::INTERFACE_ID);
+    extension.register_extension(ECHO_POINT, Echoer).unwrap();
+    let typed = extension.typed_registrations();
+    assert_eq!(typed.len(), 1);
+    assert_eq!(typed[0].trait_id, EchoHandle::TRAIT_ID);
+    assert_eq!(typed[0].implementation_id, "ext_trait::Echoer");
+}
+
+#[test]
+fn registration_rejects_a_different_trait_id() {
+    const MISMATCH_POINT: ExtensionPoint<dyn Echo> =
+        ExtensionPoint::with_trait_id("test.echo.point", "test.echo@2");
+
+    let mut extension = Extension::new();
+    let result = extension.register_extension(MISMATCH_POINT, Echoer);
+    assert!(result.is_err());
+    assert!(extension.registration_error().is_some());
 }
 
 #[test]
@@ -91,8 +103,7 @@ fn generated_handle_round_trips_method_calls() {
     });
     let handle = EchoHandle::new(transport, RemoteTarget::new("test.echoer", 7));
     let registry = CoreExtensionRegistry::new();
-    let context = ExtensionContext::new(&registry);
-    assert_eq!(handle.echo(&context, "hi".into()).unwrap(), "echo:hi");
+    assert_eq!(handle.echo("hi".into()).unwrap(), "echo:hi");
     let scheduler_context = ExtensionContext::with_scheduler(
         &registry,
         Arc::new(TestTransport {
@@ -103,7 +114,7 @@ fn generated_handle_round_trips_method_calls() {
     assert_eq!(
         scheduler_context
             .get_extension_handle(ECHO_SINGLE_POINT)
-            .echo(&scheduler_context, "ctx".into())
+            .echo("ctx".into())
             .unwrap(),
         "echo:ctx"
     );
@@ -115,10 +126,10 @@ fn generated_handle_round_trips_method_calls() {
     );
     assert!(format!("{debug_handle:?}").contains("DebugEchoHandle"));
     assert_eq!(
-        handle.fail(&context, "nope".into()).unwrap_err(),
+        handle.fail("nope".into()).unwrap_err(),
         ExtensionError::new("nope")
     );
-    assert_eq!(handle.ping(&context).unwrap(), 42);
+    assert_eq!(handle.ping().unwrap(), 42);
 }
 
 #[test]
@@ -126,24 +137,21 @@ fn generated_interface_bridge_creates_handles_and_processes_calls() {
     let transport: SharedRpcTransport = Arc::new(TestTransport {
         dispatcher: Arc::new(Echoer),
     });
-    let handle = <dyn Echo as ExtensionHandle>::create_handle(
-        transport,
-        RemoteTarget::new("test.echoer", 7),
-    );
+    let handle =
+        <dyn Echo as ExtensionTrait>::create_handle(transport, RemoteTarget::new("test.echoer", 7));
     let registry = CoreExtensionRegistry::new();
     let context = ExtensionContext::new(&registry);
-    assert_eq!(
-        <dyn Echo as ExtensionHandle>::INTERFACE_ID,
-        EchoHandle::INTERFACE_ID
-    );
-    assert_eq!(handle.echo(&context, "hi".into()).unwrap(), "echo:hi");
+    assert_eq!(<dyn Echo as ExtensionTrait>::TRAIT_ID, EchoHandle::TRAIT_ID);
+    assert_eq!(handle.echo("hi".into()).unwrap(), "echo:hi");
 
     let request = EchoRequest::echo {
         value: "direct".into(),
     };
     let payload = notwig_ext_api::bitcode::serialize(&request).unwrap();
-    let mut call = Echoer;
-    let response = call.process(&context, "echo", &payload).unwrap();
+    let call = Echoer;
+    let response =
+        <Echoer as ExtensionInstance<dyn Echo>>::process(&call, &context, "echo", &payload)
+            .unwrap();
     let response: EchoResponse =
         notwig_ext_api::bitcode::deserialize::<EchoResponse>(&response).unwrap();
     assert!(matches!(response, EchoResponse::echo(Ok(value)) if value == "echo:direct"));

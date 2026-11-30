@@ -2,13 +2,17 @@ use notwig_core::Curve;
 use notwig_core::Norm01;
 use notwig_core::time::TimeMus;
 use notwig_ext_api::{
-    AudioSubEditorContext, AudioSubEditorExtension, AudioSubEditorResponse, BottomPanelContext,
-    CommandContext, CommandEdit, CommandEffect, CommandExtension, EP_COMMANDS,
-    EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, EP_NOTWIG_BOTTOM_PANEL, Extension,
+    AudioSubEditorContext, AudioSubEditorExtensionRequest, AudioSubEditorExtensionResponse,
+    AudioSubEditorFrame, BottomPanelContext, BottomPanelExtensionRequest,
+    BottomPanelExtensionResponse, CommandContext, CommandEdit, CommandEffect,
+    CoreExtensionRegistry, EP_COMMANDS, EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, EP_NOTWIG_BOTTOM_PANEL,
+    Extension, ExtensionContext, ExtensionError, RemoteTarget, RpcTransport, RuntimeRequest,
+    SharedRpcTransport,
 };
 use notwig_ext_example::{
-    EXAMPLE_PANEL_ID, ExampleBottomPanel, HUMANIZE_COMMAND_ID, HumanizeCommand,
-    OPEN_EXAMPLE_PANEL_COMMAND_ID, OpenExamplePanelCommand, PAN_SUB_EDITOR_ID, PanSubEditor,
+    EXAMPLE_PANEL_ID, ExampleBottomPanel, HUMANIZE_COMMAND_ID, HumanizeCommandExtension,
+    OPEN_EXAMPLE_PANEL_COMMAND_ID, OpenExamplePanelCommandExtension, PAN_SUB_EDITOR_ID,
+    PanSubEditor,
 };
 
 fn pan_context() -> AudioSubEditorContext {
@@ -75,25 +79,48 @@ fn pan_context() -> AudioSubEditorContext {
     }
 }
 
-fn draw_pan_editor(
-    editor: &mut PanSubEditor,
-    context: &AudioSubEditorContext,
-) -> AudioSubEditorResponse {
-    let ctx = notwig_ext_api::egui::Context::default();
-    let raw = notwig_ext_api::egui::RawInput {
-        screen_rect: Some(notwig_ext_api::egui::Rect::from_min_size(
-            notwig_ext_api::egui::Pos2::ZERO,
-            notwig_ext_api::egui::vec2(context.width, context.height),
-        )),
-        ..Default::default()
-    };
-    let mut response = AudioSubEditorResponse::none();
-    let _ = ctx.run(raw, |ctx| {
-        notwig_ext_api::egui::CentralPanel::default().show(ctx, |ui| {
-            response = editor.draw(ui, context);
-        });
+struct NoopTransport;
+
+impl RpcTransport for NoopTransport {
+    fn invoke(
+        &self,
+        _target: &RemoteTarget,
+        _trait_id: &'static str,
+        _method: &'static str,
+        _payload: &[u8],
+    ) -> Result<Vec<u8>, ExtensionError> {
+        Err(ExtensionError::new("no transport"))
+    }
+}
+
+fn guest_extension() -> Extension {
+    let extension = Extension::new();
+    let transport: SharedRpcTransport = std::sync::Arc::new(NoopTransport);
+    extension.set_transport(transport);
+    extension
+}
+
+fn draw_pan_editor(extension: &Extension, context: &AudioSubEditorContext) -> AudioSubEditorFrame {
+    let payload = notwig_ext_api::bitcode::serialize(&AudioSubEditorExtensionRequest::draw {
+        context: context.clone(),
+    })
+    .expect("encode draw request");
+    let response = extension.invoke(&RuntimeRequest {
+        target: RemoteTarget::new(std::any::type_name::<PanSubEditor>(), 1),
+        trait_id: EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR
+            .trait_id()
+            .expect("typed point")
+            .to_owned(),
+        method: "draw".into(),
+        payload,
     });
-    response
+    let payload = response.into_result().expect("draw response");
+    let response: AudioSubEditorExtensionResponse =
+        notwig_ext_api::bitcode::deserialize(&payload).expect("decode draw response");
+    let AudioSubEditorExtensionResponse::draw(result) = response else {
+        panic!("wrong response variant");
+    };
+    result.expect("draw frame")
 }
 
 #[test]
@@ -104,24 +131,47 @@ fn runtime_registration_describes_contributions() {
     assert_eq!(manifest.contributes.len(), 0);
 
     let mut extension = Extension::new();
-    extension.register_extension::<HumanizeCommand>(EP_COMMANDS);
-    extension.register_extension::<OpenExamplePanelCommand>(EP_COMMANDS);
-    extension.register_extension::<PanSubEditor>(EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR);
-    extension.register_extension::<ExampleBottomPanel>(EP_NOTWIG_BOTTOM_PANEL);
+    extension
+        .register_extension(EP_COMMANDS, HumanizeCommandExtension)
+        .unwrap();
+    extension
+        .register_extension(EP_COMMANDS, OpenExamplePanelCommandExtension)
+        .unwrap();
+    extension
+        .register_extension(EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, PanSubEditor::new())
+        .unwrap();
+    extension
+        .register_extension(EP_NOTWIG_BOTTOM_PANEL, ExampleBottomPanel::new())
+        .unwrap();
 
     let registrations = extension.registrations();
-    assert_eq!(registrations.commands.len(), 2);
+    let commands: Vec<_> = registrations
+        .typed_interfaces
+        .iter()
+        .filter(|typed| typed.point == EP_COMMANDS.id())
+        .collect();
+    assert_eq!(commands.len(), 2);
     assert!(
-        registrations
-            .commands
+        commands
             .iter()
-            .any(|command| command.id == HUMANIZE_COMMAND_ID)
+            .all(|typed| typed.trait_id == "notwig.commands@1")
     );
-    assert_eq!(registrations.audio_sub_editors.len(), 1);
-    assert_eq!(registrations.audio_sub_editors[0].id, PAN_SUB_EDITOR_ID);
-    assert_eq!(registrations.audio_sub_editors[0].order, 10);
-    assert_eq!(registrations.bottom_panels.len(), 1);
-    assert_eq!(registrations.bottom_panels[0].id, EXAMPLE_PANEL_ID);
+    let sub_editors: Vec<_> = registrations
+        .typed_interfaces
+        .iter()
+        .filter(|typed| typed.point == EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR.id())
+        .collect();
+    assert_eq!(sub_editors.len(), 1);
+    assert_eq!(sub_editors[0].trait_id, "notwig.audio_editor.sub_editor@1");
+    let bottom_panels: Vec<_> = registrations
+        .typed_interfaces
+        .iter()
+        .filter(|typed| typed.point == EP_NOTWIG_BOTTOM_PANEL.id())
+        .collect();
+    assert_eq!(bottom_panels.len(), 1);
+    assert_eq!(bottom_panels[0].trait_id, "notwig.bottom_panel@1");
+    let _ = PAN_SUB_EDITOR_ID;
+    let _ = EXAMPLE_PANEL_ID;
 }
 
 fn bottom_panel_context() -> BottomPanelContext {
@@ -141,21 +191,40 @@ fn bottom_panel_context() -> BottomPanelContext {
 
 #[test]
 fn example_bottom_panel_draws_a_frame() {
-    let mut extension = Extension::new();
-    extension.register_extension::<ExampleBottomPanel>(EP_NOTWIG_BOTTOM_PANEL);
-    let handle = extension.create_bottom_panel(EXAMPLE_PANEL_ID);
-    assert!(handle > 0);
-    let encoded = postcard::to_allocvec(&bottom_panel_context()).expect("encode context");
-    let frame = extension
-        .draw_bottom_panel_frame(handle, &encoded)
-        .expect("draw frame");
+    let mut extension = guest_extension();
+    extension
+        .register_extension(EP_NOTWIG_BOTTOM_PANEL, ExampleBottomPanel::new())
+        .unwrap();
+    let payload = notwig_ext_api::bitcode::serialize(&BottomPanelExtensionRequest::draw {
+        context: bottom_panel_context(),
+    })
+    .expect("encode draw request");
+    let response = extension.invoke(&RuntimeRequest {
+        target: RemoteTarget::new(std::any::type_name::<ExampleBottomPanel>(), 1),
+        trait_id: EP_NOTWIG_BOTTOM_PANEL
+            .trait_id()
+            .expect("typed point")
+            .to_owned(),
+        method: "draw".into(),
+        payload,
+    });
+    let payload = response.into_result().expect("draw response");
+    let response: BottomPanelExtensionResponse =
+        notwig_ext_api::bitcode::deserialize(&payload).expect("decode draw response");
+    let BottomPanelExtensionResponse::draw(result) = response else {
+        panic!("wrong response variant");
+    };
+    let frame = result.expect("draw frame");
     assert_ne!(frame.panel.primitives.len(), 0);
-    extension.destroy_bottom_panel(handle);
 }
 
 #[test]
 fn opening_bottom_panel_command_returns_ui_request() {
-    let effect = OpenExamplePanelCommand.execute(&command_context());
+    let registry = CoreExtensionRegistry::new();
+    let context = ExtensionContext::new(&registry);
+    let effect = OpenExamplePanelCommandExtension
+        .execute(&context, command_context())
+        .unwrap();
     let CommandEffect::Apply { ui, .. } = effect else {
         panic!("expected an apply effect");
     };
@@ -168,21 +237,24 @@ fn opening_bottom_panel_command_returns_ui_request() {
 
 #[test]
 fn pan_editor_selection_uses_shared_copy_and_paste() {
-    let mut editor = PanSubEditor::new();
+    let mut extension = guest_extension();
+    extension
+        .register_extension(EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, PanSubEditor::new())
+        .unwrap();
     let mut select_context = pan_context();
     select_context.actions.select_all = true;
-    draw_pan_editor(&mut editor, &select_context);
+    draw_pan_editor(&extension, &select_context);
 
     let mut copy_context = pan_context();
     copy_context.actions.copy = true;
-    let copied = draw_pan_editor(&mut editor, &copy_context).clipboard;
+    let copied = draw_pan_editor(&extension, &copy_context).clipboard;
     assert_eq!(copied.as_ref().map(Vec::len), Some(1));
 
     let mut paste_context = pan_context();
     paste_context.actions.paste = true;
     paste_context.actions.paste_at = TimeMus::new(2, 1);
     paste_context.clipboard = copied.expect("copied points");
-    let response = draw_pan_editor(&mut editor, &paste_context);
+    let response = draw_pan_editor(&extension, &paste_context);
     let CommandEffect::Apply { edits, .. } = response.effect else {
         panic!("expected a pan curve edit");
     };
@@ -199,25 +271,19 @@ fn pan_editor_selection_uses_shared_copy_and_paste() {
 #[test]
 fn pan_editor_draws_the_curve_and_waveform_underlay() {
     let context = pan_context();
-    let mut extension = Extension::new();
-    extension.register_extension::<PanSubEditor>(EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR);
-    let handle = extension.create_audio_sub_editor(PAN_SUB_EDITOR_ID);
-    assert!(handle > 0);
-    let encoded = postcard::to_allocvec(&context).expect("encode context");
-    let with_waveform = extension
-        .draw_audio_sub_editor_frame(handle, &encoded)
-        .expect("draw frame");
+    let mut extension = guest_extension();
+    extension
+        .register_extension(EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, PanSubEditor::new())
+        .unwrap();
+    let with_waveform = draw_pan_editor(&extension, &context);
     let mut empty_context = context;
     empty_context.waveform = notwig_ext_api::AudioWaveformPreview::default();
-    let encoded = postcard::to_allocvec(&empty_context).expect("encode context");
-    let without_waveform = extension
-        .draw_audio_sub_editor_frame(handle, &encoded)
-        .expect("draw frame");
+    let without_waveform = draw_pan_editor(&extension, &empty_context);
     assert!(
         !with_waveform.panel.primitives.is_empty(),
         "the pan editor should draw the curve editor"
     );
-    let vertices = |frame: &notwig_ext_api::AudioSubEditorFrame| {
+    let vertices = |frame: &AudioSubEditorFrame| {
         frame
             .panel
             .primitives
@@ -229,7 +295,6 @@ fn pan_editor_draws_the_curve_and_waveform_underlay() {
         vertices(&with_waveform) > vertices(&without_waveform),
         "the pan editor should add a waveform underlay"
     );
-    extension.destroy_audio_sub_editor(handle);
 }
 
 fn command_context() -> CommandContext {
@@ -260,7 +325,11 @@ fn command_context() -> CommandContext {
 
 #[test]
 fn humanize_returns_note_edits() {
-    let effect = HumanizeCommand.execute(&command_context());
+    let registry = CoreExtensionRegistry::new();
+    let context = ExtensionContext::new(&registry);
+    let effect = HumanizeCommandExtension
+        .execute(&context, command_context())
+        .unwrap();
     let CommandEffect::Apply { edits, .. } = effect else {
         panic!("expected an apply effect");
     };
@@ -275,6 +344,10 @@ fn humanize_returns_note_edits() {
 fn humanize_requires_midi_context() {
     let mut context = command_context();
     context.selection.notes.clear();
-    let effect = HumanizeCommand.execute(&context);
+    let registry = CoreExtensionRegistry::new();
+    let extension_context = ExtensionContext::new(&registry);
+    let effect = HumanizeCommandExtension
+        .execute(&extension_context, context)
+        .unwrap();
     assert!(matches!(effect, CommandEffect::Error { .. }));
 }

@@ -4,7 +4,7 @@ use notwig_core::ParamValue;
 use notwig_ext_api::{
     ABI_VERSION, AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext, BottomPanelFrame,
     CommandContext, CommandEffect, DeviceDrawContext, ExtensionRegistrations, MAX_COMMAND_EDITS,
-    MAX_OUTPUT_BYTES, MAX_PANEL_FRAME_BYTES, PanelFrame,
+    MAX_OUTPUT_BYTES, MAX_PANEL_FRAME_BYTES, PanelFrame, RuntimeRequest, RuntimeResponse,
 };
 use wasmtime::{Engine, Instance, Linker, Memory, Module, Store, StoreLimitsBuilder, TypedFunc};
 
@@ -35,6 +35,7 @@ pub(crate) struct ExtensionInstance {
     bottom_panel_destroy: Option<TypedFunc<i32, ()>>,
     bottom_panel_draw: Option<TypedFunc<(i32, i32, i32), i64>>,
     command: Option<TypedFunc<(i32, i32, i32, i32), i64>>,
+    invoke: Option<TypedFunc<(i32, i32), i64>>,
     preload: Option<TypedFunc<(), i32>>,
     load: Option<TypedFunc<(), i32>>,
     unload: Option<TypedFunc<(), i32>>,
@@ -131,6 +132,9 @@ impl ExtensionInstance {
         let command = instance
             .get_typed_func::<(i32, i32, i32, i32), i64>(&mut store, "notwig_command_execute")
             .ok();
+        let invoke = instance
+            .get_typed_func::<(i32, i32), i64>(&mut store, "notwig_ext_invoke")
+            .ok();
         let preload = instance
             .get_typed_func::<(), i32>(&mut store, "notwig_ext_preload")
             .ok();
@@ -164,6 +168,7 @@ impl ExtensionInstance {
             bottom_panel_destroy,
             bottom_panel_draw,
             command,
+            invoke,
             preload,
             load,
             unload,
@@ -329,6 +334,24 @@ impl ExtensionInstance {
             .ok()
             .and_then(|samples| u32::try_from(samples).ok())
             .unwrap_or(0)
+    }
+
+    pub(crate) fn invoke(
+        &mut self,
+        request: &RuntimeRequest,
+    ) -> Result<RuntimeResponse, ExtensionError> {
+        let Some(invoke) = self.invoke.clone() else {
+            return Err(ExtensionError::MissingExport("notwig_ext_invoke".into()));
+        };
+        let payload = notwig_ext_api::bitcode::serialize(request)
+            .map_err(|error| ExtensionError::Abi(format!("encode invoke request: {error}")))?;
+        let (ptr, len) = self.write_input(&payload)?;
+        self.reset_fuel()?;
+        let packed = invoke.call(&mut self.store, (ptr, len)).map_err(wasm_err);
+        self.free_input(ptr, len);
+        let bytes = self.read_packed_bytes(packed?, MAX_OUTPUT_BYTES)?;
+        notwig_ext_api::bitcode::deserialize::<RuntimeResponse>(&bytes)
+            .map_err(|error| ExtensionError::Abi(format!("decode invoke response: {error}")))
     }
 
     pub(crate) fn execute_command(

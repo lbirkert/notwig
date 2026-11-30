@@ -4,10 +4,14 @@ use std::sync::Arc;
 
 use notwig_core::dsp::DeviceFactory;
 use notwig_core::dsp::{DeviceSpec, DeviceUiSpec};
+use notwig_ext_api::command::{CommandExtensionRequest, CommandExtensionResponse};
 use notwig_ext_api::{
-    AudioSubEditorDescriptor, AudioSubEditorHost, BottomPanelDescriptor, BottomPanelHost,
-    CommandContext, CommandDescriptor, CommandEffect, DevicePanelHost, EP_NOTWIG_DEVICES,
-    ExtensionInfo, ExtensionManifest, ExtensionPointDescriptor, ExtensionSettings, ExtensionStatus,
+    AudioSubEditorDescriptor, AudioSubEditorExtensionRequest, AudioSubEditorExtensionResponse,
+    AudioSubEditorHost, BottomPanelDescriptor, BottomPanelExtensionRequest,
+    BottomPanelExtensionResponse, BottomPanelHost, CommandContext, CommandDescriptor,
+    CommandEffect, DevicePanelHost, EP_COMMANDS, EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR,
+    EP_NOTWIG_BOTTOM_PANEL, EP_NOTWIG_DEVICES, ExtensionInfo, ExtensionManifest,
+    ExtensionPointDescriptor, ExtensionSettings, ExtensionStatus, RemoteTarget, RuntimeRequest,
     target,
 };
 use wasmtime::Module;
@@ -46,16 +50,20 @@ impl ExtensionHost {
         let report = discovery::discover(root)?;
         let mut by_type = BTreeMap::new();
         let mut by_command = BTreeMap::new();
+        let mut by_command_target = BTreeMap::new();
         let mut commands = BTreeMap::new();
         let mut audio_sub_editors = BTreeMap::new();
         let mut by_audio_sub_editor = BTreeMap::new();
+        let mut by_audio_sub_editor_target = BTreeMap::new();
         let mut bottom_panels = BTreeMap::new();
         let mut by_bottom_panel = BTreeMap::new();
+        let mut by_bottom_panel_target = BTreeMap::new();
         let mut points = BTreeMap::new();
         points.insert(
             EP_NOTWIG_DEVICES.id().to_owned(),
             ExtensionPointDescriptor {
                 id: EP_NOTWIG_DEVICES.id().to_owned(),
+                trait_id: None,
             },
         );
         let mut infos = Vec::new();
@@ -80,8 +88,11 @@ impl ExtensionHost {
                     runtime: None,
                     specs: Vec::new(),
                     commands: Vec::new(),
+                    command_targets: BTreeMap::new(),
                     audio_sub_editors: Vec::new(),
+                    audio_sub_editor_targets: BTreeMap::new(),
                     bottom_panels: Vec::new(),
+                    bottom_panel_targets: BTreeMap::new(),
                     points: Vec::new(),
                     status: ExtensionStatus::Disabled,
                     error: None,
@@ -144,6 +155,15 @@ impl ExtensionHost {
                         by_command.insert(command.id.clone(), Arc::clone(&extension));
                     }
                 }
+                for (command_id, implementation_id) in &extension.command_targets {
+                    by_command_target.insert(command_id.clone(), implementation_id.clone());
+                }
+                for (editor_id, implementation_id) in &extension.audio_sub_editor_targets {
+                    by_audio_sub_editor_target.insert(editor_id.clone(), implementation_id.clone());
+                }
+                for (panel_id, implementation_id) in &extension.bottom_panel_targets {
+                    by_bottom_panel_target.insert(panel_id.clone(), implementation_id.clone());
+                }
                 for point in &extension.points {
                     if points.contains_key(&point.id) {
                         tracing::warn!(
@@ -187,8 +207,11 @@ impl ExtensionHost {
                 engines,
                 by_type,
                 by_command,
+                by_command_target,
                 by_audio_sub_editor,
+                by_audio_sub_editor_target,
                 by_bottom_panel,
+                by_bottom_panel_target,
                 commands,
                 audio_sub_editors,
                 bottom_panels,
@@ -258,6 +281,35 @@ impl ExtensionHost {
             .ok_or_else(|| ExtensionError::Disabled(extension.manifest.id.clone()))?;
         let mut instance =
             ExtensionInstance::instantiate(runtime, &self.loaded.engines, &extension.manifest.id)?;
+        if let Some(implementation_id) = self.loaded.by_command_target.get(id) {
+            let trait_id = EP_COMMANDS
+                .trait_id()
+                .ok_or_else(|| ExtensionError::Abi("command point is not typed".into()))?;
+            let payload = notwig_ext_api::bitcode::serialize(&CommandExtensionRequest::execute {
+                context: context.clone(),
+            })
+            .map_err(|error| ExtensionError::Abi(format!("encode command request: {error}")))?;
+            let request = RuntimeRequest {
+                target: RemoteTarget::new(implementation_id.clone(), 1),
+                trait_id: trait_id.to_owned(),
+                method: "execute".to_owned(),
+                payload,
+            };
+            let payload = instance
+                .invoke(&request)?
+                .into_result()
+                .map_err(|error| ExtensionError::Abi(error.to_string()))?;
+            let response: CommandExtensionResponse = notwig_ext_api::bitcode::deserialize(&payload)
+                .map_err(|error| {
+                    ExtensionError::Abi(format!("decode command response: {error}"))
+                })?;
+            let CommandExtensionResponse::execute(result) = response else {
+                return Err(ExtensionError::Abi(
+                    "command response method mismatch".into(),
+                ));
+            };
+            return result.map_err(|error| ExtensionError::Abi(error.to_string()));
+        }
         instance.execute_command(id, context)
     }
 
@@ -379,16 +431,37 @@ fn activate_prepared(
             }
         }
         match activate_candidate(engines, &prepared.runtime, &prepared.manifest) {
-            Ok((specs, resolved)) => {
+            Ok((specs, resolved, typed_commands, typed_sub_editors, typed_bottom_panels)) => {
+                let mut commands = resolved.commands;
+                let mut command_targets = BTreeMap::new();
+                for (descriptor, implementation_id) in typed_commands {
+                    command_targets.insert(descriptor.id.clone(), implementation_id);
+                    commands.push(descriptor);
+                }
+                let mut audio_sub_editors = resolved.audio_sub_editors;
+                let mut audio_sub_editor_targets = BTreeMap::new();
+                for (descriptor, implementation_id) in typed_sub_editors {
+                    audio_sub_editor_targets.insert(descriptor.id.clone(), implementation_id);
+                    audio_sub_editors.push(descriptor);
+                }
+                let mut bottom_panels = resolved.bottom_panels;
+                let mut bottom_panel_targets = BTreeMap::new();
+                for (descriptor, implementation_id) in typed_bottom_panels {
+                    bottom_panel_targets.insert(descriptor.id.clone(), implementation_id);
+                    bottom_panels.push(descriptor);
+                }
                 return LoadedExtension {
                     dir: prepared.dir,
                     manifest: prepared.manifest,
                     enabled: true,
                     runtime: Some(prepared.runtime),
                     specs,
-                    commands: resolved.commands,
-                    audio_sub_editors: resolved.audio_sub_editors,
-                    bottom_panels: resolved.bottom_panels,
+                    commands,
+                    command_targets,
+                    audio_sub_editors,
+                    audio_sub_editor_targets,
+                    bottom_panels,
+                    bottom_panel_targets,
                     points: resolved.points,
                     status: ExtensionStatus::Loaded,
                     error: None,
@@ -409,19 +482,147 @@ fn activate_prepared(
     }
 }
 
+type ActivatedExtension = (
+    Vec<DeviceSpec>,
+    contributions::ResolvedContributions,
+    Vec<(CommandDescriptor, String)>,
+    Vec<(AudioSubEditorDescriptor, String)>,
+    Vec<(BottomPanelDescriptor, String)>,
+);
+
 fn activate_candidate(
     engines: &Arc<ExtensionEngines>,
     runtime: &ExtensionRuntime,
     manifest: &ExtensionManifest,
-) -> Result<(Vec<DeviceSpec>, contributions::ResolvedContributions), String> {
+) -> Result<ActivatedExtension, String> {
     runtime.load().map_err(|error| error.to_string())?;
     let mut instance = ExtensionInstance::instantiate(runtime, engines, &manifest.id)
         .map_err(|error| error.to_string())?;
     let registrations = instance
         .registrations()
         .map_err(|error| error.to_string())?;
+    let typed_interfaces = registrations
+        .as_ref()
+        .map(|registrations| registrations.typed_interfaces.clone())
+        .unwrap_or_default();
     let resolved =
         contributions::resolve(manifest, registrations).map_err(|error| error.to_string())?;
+    let command_trait_id = EP_COMMANDS
+        .trait_id()
+        .ok_or_else(|| "command point is not typed".to_owned())?;
+    let mut typed_commands = Vec::new();
+    for typed in typed_interfaces
+        .iter()
+        .filter(|typed| typed.point == EP_COMMANDS.id())
+    {
+        if typed.trait_id != command_trait_id {
+            return Err(format!(
+                "command trait `{}` does not match host trait `{command_trait_id}`",
+                typed.trait_id
+            ));
+        }
+        let payload = notwig_ext_api::bitcode::serialize(&CommandExtensionRequest::descriptor)
+            .map_err(|error| format!("encode command descriptor request: {error}"))?;
+        let request = RuntimeRequest {
+            target: RemoteTarget::new(typed.implementation_id.clone(), 1),
+            trait_id: typed.trait_id.clone(),
+            method: "descriptor".to_owned(),
+            payload,
+        };
+        let response = instance
+            .invoke(&request)
+            .map_err(|error| format!("query command descriptor: {error}"))?;
+        let payload = response
+            .into_result()
+            .map_err(|error| format!("query command descriptor: {error}"))?;
+        let response: CommandExtensionResponse = notwig_ext_api::bitcode::deserialize(&payload)
+            .map_err(|error| format!("decode command descriptor response: {error}"))?;
+        let CommandExtensionResponse::descriptor(result) = response else {
+            return Err("command descriptor response method mismatch".to_owned());
+        };
+        let mut descriptor =
+            result.map_err(|error| format!("query command descriptor: {error}"))?;
+        descriptor.extension_id = Some(manifest.id.clone());
+        typed_commands.push((descriptor, typed.implementation_id.clone()));
+    }
+    let sub_editor_trait_id = EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR
+        .trait_id()
+        .ok_or_else(|| "audio sub-editor point is not typed".to_owned())?;
+    let mut typed_sub_editors = Vec::new();
+    for typed in typed_interfaces
+        .iter()
+        .filter(|typed| typed.point == EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR.id())
+    {
+        if typed.trait_id != sub_editor_trait_id {
+            return Err(format!(
+                "audio sub-editor trait `{}` does not match host trait `{sub_editor_trait_id}`",
+                typed.trait_id
+            ));
+        }
+        let payload =
+            notwig_ext_api::bitcode::serialize(&AudioSubEditorExtensionRequest::descriptor)
+                .map_err(|error| format!("encode sub-editor descriptor request: {error}"))?;
+        let request = RuntimeRequest {
+            target: RemoteTarget::new(typed.implementation_id.clone(), 1),
+            trait_id: typed.trait_id.clone(),
+            method: "descriptor".to_owned(),
+            payload,
+        };
+        let response = instance
+            .invoke(&request)
+            .map_err(|error| format!("query sub-editor descriptor: {error}"))?;
+        let payload = response
+            .into_result()
+            .map_err(|error| format!("query sub-editor descriptor: {error}"))?;
+        let response: AudioSubEditorExtensionResponse =
+            notwig_ext_api::bitcode::deserialize(&payload)
+                .map_err(|error| format!("decode sub-editor descriptor response: {error}"))?;
+        let AudioSubEditorExtensionResponse::descriptor(result) = response else {
+            return Err("sub-editor descriptor response method mismatch".to_owned());
+        };
+        let mut descriptor =
+            result.map_err(|error| format!("query sub-editor descriptor: {error}"))?;
+        descriptor.extension_id = Some(manifest.id.clone());
+        typed_sub_editors.push((descriptor, typed.implementation_id.clone()));
+    }
+    let bottom_panel_trait_id = EP_NOTWIG_BOTTOM_PANEL
+        .trait_id()
+        .ok_or_else(|| "bottom panel point is not typed".to_owned())?;
+    let mut typed_bottom_panels = Vec::new();
+    for typed in typed_interfaces
+        .iter()
+        .filter(|typed| typed.point == EP_NOTWIG_BOTTOM_PANEL.id())
+    {
+        if typed.trait_id != bottom_panel_trait_id {
+            return Err(format!(
+                "bottom panel trait `{}` does not match host trait `{bottom_panel_trait_id}`",
+                typed.trait_id
+            ));
+        }
+        let payload = notwig_ext_api::bitcode::serialize(&BottomPanelExtensionRequest::descriptor)
+            .map_err(|error| format!("encode bottom panel descriptor request: {error}"))?;
+        let request = RuntimeRequest {
+            target: RemoteTarget::new(typed.implementation_id.clone(), 1),
+            trait_id: typed.trait_id.clone(),
+            method: "descriptor".to_owned(),
+            payload,
+        };
+        let response = instance
+            .invoke(&request)
+            .map_err(|error| format!("query bottom panel descriptor: {error}"))?;
+        let payload = response
+            .into_result()
+            .map_err(|error| format!("query bottom panel descriptor: {error}"))?;
+        let response: BottomPanelExtensionResponse = notwig_ext_api::bitcode::deserialize(&payload)
+            .map_err(|error| format!("decode bottom panel descriptor response: {error}"))?;
+        let BottomPanelExtensionResponse::descriptor(result) = response else {
+            return Err("bottom panel descriptor response method mismatch".to_owned());
+        };
+        let mut descriptor =
+            result.map_err(|error| format!("query bottom panel descriptor: {error}"))?;
+        descriptor.extension_id = Some(manifest.id.clone());
+        typed_bottom_panels.push((descriptor, typed.implementation_id.clone()));
+    }
     let mut specs = Vec::new();
     for device in &resolved.devices {
         let mut spec = instance
@@ -438,7 +639,13 @@ fn activate_candidate(
         }
         specs.push(spec);
     }
-    Ok((specs, resolved))
+    Ok((
+        specs,
+        resolved,
+        typed_commands,
+        typed_sub_editors,
+        typed_bottom_panels,
+    ))
 }
 
 fn advance_runtime(engines: &Arc<ExtensionEngines>, prepared: &mut PreparedExtension) -> bool {
@@ -501,8 +708,11 @@ fn failed(
         runtime: None,
         specs: Vec::new(),
         commands: Vec::new(),
+        command_targets: BTreeMap::new(),
         audio_sub_editors: Vec::new(),
+        audio_sub_editor_targets: BTreeMap::new(),
         bottom_panels: Vec::new(),
+        bottom_panel_targets: BTreeMap::new(),
         points: Vec::new(),
         status: ExtensionStatus::Failed,
         error: Some(error.to_string()),

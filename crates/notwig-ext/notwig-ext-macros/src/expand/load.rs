@@ -30,72 +30,6 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             })
         }
     };
-    let wasm_sub_editor_exports = quote! {
-        #[unsafe(no_mangle)]
-        pub extern "C" fn notwig_audio_sub_editor_create(
-            renderer_ptr: i32,
-            renderer_len: i32,
-        ) -> i32 {
-            catch_value(-1, || {
-                with_str(renderer_ptr, renderer_len, |renderer| {
-                    extension().create_audio_sub_editor(renderer)
-                })
-                .unwrap_or(-1)
-            })
-        }
-
-        #[unsafe(no_mangle)]
-        pub extern "C" fn notwig_audio_sub_editor_destroy(handle: i32) {
-            catch_unit(|| extension().destroy_audio_sub_editor(handle));
-        }
-
-        #[unsafe(no_mangle)]
-        pub extern "C" fn notwig_audio_sub_editor_draw(
-            handle: i32,
-            ctx_ptr: i32,
-            ctx_len: i32,
-        ) -> i64 {
-            catch_value(0, || {
-                with_bytes(ctx_ptr, ctx_len, |bytes| {
-                    extension().draw_audio_sub_editor_pointer(handle, bytes)
-                })
-                .unwrap_or(0)
-            })
-        }
-    };
-    let wasm_bottom_panel_exports = quote! {
-        #[unsafe(no_mangle)]
-        pub extern "C" fn notwig_bottom_panel_create(
-            panel_ptr: i32,
-            panel_len: i32,
-        ) -> i32 {
-            catch_value(-1, || {
-                with_str(panel_ptr, panel_len, |panel| {
-                    extension().create_bottom_panel(panel)
-                })
-                .unwrap_or(-1)
-            })
-        }
-
-        #[unsafe(no_mangle)]
-        pub extern "C" fn notwig_bottom_panel_destroy(handle: i32) {
-            catch_unit(|| extension().destroy_bottom_panel(handle));
-        }
-
-        #[unsafe(no_mangle)]
-        pub extern "C" fn notwig_bottom_panel_draw(
-            handle: i32,
-            ctx_ptr: i32,
-            ctx_len: i32,
-        ) -> i64 {
-            catch_value(0, || {
-                with_bytes(ctx_ptr, ctx_len, |bytes| {
-                    extension().draw_bottom_panel_pointer(handle, bytes)
-                })
-                .unwrap_or(0)
-            })
-        }
-    };
     let native_draw_exports = quote! {
         #[unsafe(no_mangle)]
         pub extern "C" fn notwig_device_draw(
@@ -117,126 +51,30 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             })
         }
     };
-    let wasm_command_exports = quote! {
+    let wasm_invoke_exports = quote! {
         #[unsafe(no_mangle)]
-        pub extern "C" fn notwig_command_execute(
-            command_ptr: i32,
-            command_len: i32,
-            context_ptr: i32,
-            context_len: i32,
-        ) -> i64 {
+        pub extern "C" fn notwig_ext_invoke(req_ptr: i32, req_len: i32) -> i64 {
             catch_value(0, || {
-                with_str(command_ptr, command_len, |id| {
-                    with_bytes(context_ptr, context_len, |context| {
-                        extension().execute_command_pointer(id, context)
-                    })
-                    .unwrap_or(0)
+                with_bytes(req_ptr, req_len, |bytes| {
+                    extension().invoke_pointer(bytes)
                 })
                 .unwrap_or(0)
             })
         }
     };
-    let native_sub_editor_exports = quote! {
+    let native_invoke_exports = quote! {
         #[unsafe(no_mangle)]
-        pub extern "C" fn notwig_audio_sub_editor_create(
-            renderer_ptr: *const u8,
-            renderer_len: usize,
-        ) -> i32 {
-            catch_value(-1, || {
-                unsafe {
-                    with_str_ptr(renderer_ptr, renderer_len, |renderer| {
-                        extension().create_audio_sub_editor(renderer)
-                    })
-                }
-                .unwrap_or(-1)
-            })
-        }
-
-        #[unsafe(no_mangle)]
-        pub extern "C" fn notwig_audio_sub_editor_destroy(handle: i32) {
-            catch_unit(|| extension().destroy_audio_sub_editor(handle));
-        }
-
-        #[unsafe(no_mangle)]
-        pub extern "C" fn notwig_audio_sub_editor_draw(
-            handle: i32,
-            ctx_ptr: *const u8,
-            ctx_len: usize,
+        pub extern "C" fn notwig_ext_invoke(
+            req_ptr: *const u8,
+            req_len: usize,
         ) -> NotwigNativeBytes {
             catch_value(NotwigNativeBytes::empty(), || {
                 unsafe {
-                    with_bytes_ptr(ctx_ptr, ctx_len, |bytes| {
-                        extension()
-                            .draw_audio_sub_editor_bytes(handle, bytes)
-                            .map_or_else(NotwigNativeBytes::empty, |(ptr, len)| {
-                                NotwigNativeBytes { ptr, len }
-                            })
-                    })
-                }
-                .unwrap_or_else(NotwigNativeBytes::empty)
-            })
-        }
-    };
-    let native_command_exports = quote! {
-        #[unsafe(no_mangle)]
-        pub extern "C" fn notwig_command_execute(
-            command_ptr: *const u8,
-            command_len: usize,
-            context_ptr: *const u8,
-            context_len: usize,
-        ) -> NotwigNativeBytes {
-            catch_value(NotwigNativeBytes::empty(), || {
-                unsafe {
-                    with_str_ptr(command_ptr, command_len, |id| {
-                        with_bytes_ptr(context_ptr, context_len, |context| {
-                            extension()
-                                .execute_command_result(id, context)
-                                .map_or_else(NotwigNativeBytes::empty, |(ptr, len)| {
-                                    NotwigNativeBytes { ptr: ptr as *const u8, len }
-                                })
-                        })
-                        .unwrap_or_else(NotwigNativeBytes::empty)
-                    })
-                }
-                .unwrap_or_else(NotwigNativeBytes::empty)
-            })
-        }
-    };
-    let native_bottom_panel_exports = quote! {
-        #[unsafe(no_mangle)]
-        pub extern "C" fn notwig_bottom_panel_create(
-            panel_ptr: *const u8,
-            panel_len: usize,
-        ) -> i32 {
-            catch_value(-1, || {
-                unsafe {
-                    with_str_ptr(panel_ptr, panel_len, |panel| {
-                        extension().create_bottom_panel(panel)
-                    })
-                }
-                .unwrap_or(-1)
-            })
-        }
-
-        #[unsafe(no_mangle)]
-        pub extern "C" fn notwig_bottom_panel_destroy(handle: i32) {
-            catch_unit(|| extension().destroy_bottom_panel(handle));
-        }
-
-        #[unsafe(no_mangle)]
-        pub extern "C" fn notwig_bottom_panel_draw(
-            handle: i32,
-            ctx_ptr: *const u8,
-            ctx_len: usize,
-        ) -> NotwigNativeBytes {
-            catch_value(NotwigNativeBytes::empty(), || {
-                unsafe {
-                    with_bytes_ptr(ctx_ptr, ctx_len, |bytes| {
-                        extension()
-                            .draw_bottom_panel_bytes(handle, bytes)
-                            .map_or_else(NotwigNativeBytes::empty, |(ptr, len)| {
-                                NotwigNativeBytes { ptr, len }
-                            })
+                    with_bytes_ptr(req_ptr, req_len, |bytes| {
+                        extension().invoke_result(bytes).map_or_else(
+                            NotwigNativeBytes::empty,
+                            |(ptr, len)| NotwigNativeBytes { ptr, len },
+                        )
                     })
                 }
                 .unwrap_or_else(NotwigNativeBytes::empty)
@@ -422,9 +260,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                 })
             }
            #wasm_draw_exports
-           #wasm_sub_editor_exports
-           #wasm_bottom_panel_exports
-           #wasm_command_exports
+           #wasm_invoke_exports
         }
 
         #[cfg(not(target_arch = "wasm32"))]
@@ -626,9 +462,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                 })
             }
            #native_draw_exports
-           #native_sub_editor_exports
-           #native_bottom_panel_exports
-           #native_command_exports
+           #native_invoke_exports
         }
     };
     expanded.into()

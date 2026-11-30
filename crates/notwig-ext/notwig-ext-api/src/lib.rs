@@ -9,7 +9,7 @@
 //! `#[notwig_ext(load)]`, or `#[notwig_ext(unload)]`.
 //!
 //! ```text
-//! use notwig_ext_api::{EP_NOTWIG_DEVICES, DeviceExtension, ExtensionBuilder, notwig_ext};
+//! use notwig_ext_api::{DeviceExtension, ExtensionBuilder, notwig_ext};
 //!
 //! struct MyDevice;
 //! impl DeviceExtension for MyDevice {
@@ -21,7 +21,7 @@
 //!
 //! #[notwig_ext(load)]
 //! pub fn load(extension: &mut ExtensionBuilder) {
-//!     extension.register_extension::<MyDevice>(EP_NOTWIG_DEVICES);
+//!     extension.register_device_extension(MyDevice::new());
 //! }
 //! ```
 //!
@@ -29,6 +29,9 @@
 //! signature, wire layout, or documented contract requires bumping that value.
 
 #![deny(unsafe_code)]
+
+// Lets proc-macro expansions inside this crate refer to `::notwig_ext_api`.
+extern crate self as notwig_ext_api;
 
 pub mod abi;
 pub mod audio_editor;
@@ -50,26 +53,32 @@ pub mod panel_frame;
 pub mod registration;
 pub mod registry;
 pub mod rpc;
+pub mod runtime;
 pub mod status;
 pub mod target;
 
 pub use abi::{ABI_VERSION, AbiStatus, MAX_OUTPUT_BYTES, pack_ptr_len, unpack_ptr_len};
 pub use audio_editor::{
     AUDIO_SUB_EDITOR_CONTRACT, AUDIO_SUB_EDITOR_POINT, AudioSubEditorClip, AudioSubEditorContext,
-    AudioSubEditorDescriptor, AudioSubEditorExtension, AudioSubEditorFrame, AudioSubEditorHost,
-    AudioSubEditorResponse, AudioSubEditorSelectionActions, AudioWaveformColumn,
-    AudioWaveformPreview, CurveTarget, EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR,
-    MAX_AUDIO_SUB_EDITOR_CLIPBOARD_POINTS, MAX_AUDIO_SUB_EDITOR_TITLE_BYTES,
+    AudioSubEditorDescriptor, AudioSubEditorExtension, AudioSubEditorExtensionDispatcher,
+    AudioSubEditorExtensionHandle, AudioSubEditorExtensionRequest, AudioSubEditorExtensionResponse,
+    AudioSubEditorFrame, AudioSubEditorHost, AudioSubEditorResponse,
+    AudioSubEditorSelectionActions, AudioWaveformColumn, AudioWaveformPreview, CurveTarget,
+    EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, MAX_AUDIO_SUB_EDITOR_CLIPBOARD_POINTS,
+    MAX_AUDIO_SUB_EDITOR_TITLE_BYTES,
 };
 pub use bitcode;
 pub use bottom_panel::{
-    BottomPanelContext, BottomPanelDescriptor, BottomPanelExtension, BottomPanelFrame,
-    BottomPanelHost, BottomPanelResponse, EP_NOTWIG_BOTTOM_PANEL, MAX_BOTTOM_PANEL_TITLE_BYTES,
+    BottomPanelContext, BottomPanelDescriptor, BottomPanelExtension,
+    BottomPanelExtensionDispatcher, BottomPanelExtensionHandle, BottomPanelExtensionRequest,
+    BottomPanelExtensionResponse, BottomPanelFrame, BottomPanelHost, BottomPanelResponse,
+    EP_NOTWIG_BOTTOM_PANEL, MAX_BOTTOM_PANEL_TITLE_BYTES,
 };
 pub use clipboard::{ClipboardProvider, EP_NOTWIG_CLIPBOARD};
 pub use command::{
     COMMAND_CONTRACT, COMMAND_POINT, CommandContext, CommandDescriptor, CommandEdit, CommandEffect,
-    CommandExtension, CommandFocus, CommandId, CommandSelection, CommandTimeSelection,
+    CommandExtension, CommandExtensionDispatcher, CommandExtensionHandle, CommandExtensionRequest,
+    CommandExtensionResponse, CommandFocus, CommandId, CommandSelection, CommandTimeSelection,
     CommandUiRequest, EP_COMMANDS, MAX_COMMAND_CONTEXT_NOTES, MAX_COMMAND_CONTEXT_SLICES,
     MAX_COMMAND_DESCRIPTION_BYTES, MAX_COMMAND_EDITS, WhenError, evaluate_when, validate_when,
 };
@@ -87,7 +96,7 @@ pub use manifest::{
     ExtensionEntryPoint, ExtensionInclude, ExtensionManifest, ManifestError,
 };
 pub use note::{NOTE_EVENT_BYTES, NoteEvent, NoteKind, decode_note_event, encode_note_event};
-pub use notwig_ext_macros::{ExtensionCall, notwig_ext, notwig_ext_trait, notwig_extension};
+pub use notwig_ext_macros::{notwig_ext, notwig_ext_impl, notwig_ext_trait, notwig_extension};
 pub use panel::{DevicePanelHost, PanelAction};
 pub use panel_frame::{
     MAX_PANEL_FRAME_BYTES, PanelEvent, PanelFrame, PanelImage, PanelInput, PanelMesh,
@@ -97,12 +106,13 @@ pub use panel_frame::{
 pub use postcard;
 pub use registration::{
     CORE_EXTENSION_ID, CORE_EXTENSION_NAME, DeviceRegistrationDescriptor, ExtensionPointDescriptor,
-    ExtensionRegistrations, REGISTRATION_MANIFEST_VERSION,
+    ExtensionRegistrations, REGISTRATION_MANIFEST_VERSION, TypedInterfaceDescriptor,
 };
 pub use registry::{CoreExtensionRegistry, ExtensionContext, RegistryError};
 pub use rpc::{
-    ExtensionCall, ExtensionError, ExtensionHandle, ExtensionInstance, RemoteTarget, RpcTransport,
-    SharedRpcTransport,
+    ErasedExtensionInstance, ExtensionError, ExtensionInstance, ExtensionTrait, RegistrationError,
+    RemoteTarget, RpcTransport, SharedRpcTransport,
 };
+pub use runtime::{RuntimeRequest, RuntimeResponse};
 pub use serde;
 pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};

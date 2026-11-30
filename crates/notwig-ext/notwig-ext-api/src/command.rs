@@ -5,6 +5,7 @@
 //! and undo. Commands never receive the project document or a mutable UI.
 
 use crate::extension_point::ExtensionPoint;
+use crate::rpc::ExtensionError;
 use notwig_core::sequencer::{AudioSlice, NoteEntity};
 use notwig_core::{
     ClipId, Db, DeviceId, NoteId, Pan, ParamId, ParamValue, RangeMus, TimeMus, TrackId, time::Color,
@@ -13,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 /// Built-in extension point for command implementations.
 pub const EP_COMMANDS: ExtensionPoint<dyn CommandExtension> =
-    ExtensionPoint::new("notwig.commands");
+    ExtensionPoint::typed("notwig.commands");
 
 /// Legacy manifest point id used for command contributions.
 pub const COMMAND_POINT: &str = "notwig.command";
@@ -327,23 +328,21 @@ impl CommandEffect {
     }
 }
 
-/// Author-facing command implementation.
-pub trait CommandExtension: Send + 'static {
-    /// Creates a command instance.
-    fn new() -> Self
-    where
-        Self: Sized;
-
+/// Command extension interface registered on [`EP_COMMANDS`].
+///
+/// Implementations use `#[notwig_ext_impl(CommandExtension)]` on an inherent impl block.
+/// The host owns validation, lowering, selection, and undo; commands only read
+/// a bounded [`CommandContext`] and return a [`CommandEffect`].
+#[notwig_ext_api::notwig_ext_trait("notwig.commands@1")]
+pub trait CommandExtension {
     /// Returns the command metadata used in the palette and shortcut editor.
-    fn descriptor() -> CommandDescriptor
-    where
-        Self: Sized;
+    fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError>;
 
     /// Executes the command against a bounded context.
     ///
     /// The handler must be deterministic for the supplied context unless it
     /// explicitly carries a user seed. It must not perform I/O or block.
-    fn execute(&mut self, context: &CommandContext) -> CommandEffect;
+    fn execute(&self, context: CommandContext) -> Result<CommandEffect, ExtensionError>;
 }
 
 /// Validation failure for a declarative `when` expression.

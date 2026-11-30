@@ -140,8 +140,7 @@ impl ChorusMode {
 }
 
 /// Stereo chorus/flanger device.
-#[derive(Debug, Clone, notwig_ext_api::ExtensionCall)]
-#[extension_call(DeviceExtension)]
+#[derive(Debug, Clone)]
 pub struct ChorusDevice {
     sample_rate: f64,
     mode: ChorusMode,

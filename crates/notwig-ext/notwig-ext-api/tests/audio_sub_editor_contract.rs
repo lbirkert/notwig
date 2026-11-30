@@ -1,22 +1,20 @@
 use notwig_core::sequencer::AudioClipData;
 use notwig_core::{AssetId, ClipId, Curve, CurvePoint, Db, FadeShape, RangeMus, TimeMus, TrackId};
 use notwig_ext_api::{
-    AudioSubEditorContext, AudioSubEditorDescriptor, AudioSubEditorExtension,
-    AudioSubEditorResponse, CommandEdit, CommandEffect, EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR,
-    Extension, PanelInput, ThemeSnapshot,
+    AudioSubEditorContext, AudioSubEditorDescriptor, AudioSubEditorExtensionRequest,
+    AudioSubEditorExtensionResponse, AudioSubEditorResponse, CommandEdit, CommandEffect,
+    EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, Extension, ExtensionError, PanelInput, RemoteTarget,
+    RpcTransport, RuntimeRequest, SharedRpcTransport, ThemeSnapshot, notwig_ext_impl,
 };
 use uuid::Uuid;
 
-#[derive(Default, notwig_ext_api::ExtensionCall)]
-#[extension_call(AudioSubEditorExtension)]
+#[derive(Default)]
 struct TestEditor;
 
-impl AudioSubEditorExtension for TestEditor {
-    fn new() -> Self {
-        Self
-    }
-
-    fn descriptor() -> AudioSubEditorDescriptor {
+#[allow(clippy::unused_self)]
+#[notwig_ext_impl(notwig_ext_api::AudioSubEditorExtension)]
+impl TestEditor {
+    fn descriptor(&self) -> AudioSubEditorDescriptor {
         AudioSubEditorDescriptor {
             id: "com.test.renderer".into(),
             title: "Test Editor".into(),
@@ -41,6 +39,20 @@ impl AudioSubEditorExtension for TestEditor {
             }],
             ui: Vec::new(),
         })
+    }
+}
+
+struct NoopTransport;
+
+impl RpcTransport for NoopTransport {
+    fn invoke(
+        &self,
+        _target: &RemoteTarget,
+        _trait_id: &'static str,
+        _method: &'static str,
+        _payload: &[u8],
+    ) -> Result<Vec<u8>, ExtensionError> {
+        Err(ExtensionError::new("no transport"))
     }
 }
 
@@ -96,9 +108,10 @@ fn context() -> AudioSubEditorContext {
 #[test]
 fn registered_audio_sub_editor_draws_a_frame_with_edits() {
     let mut extension = Extension::new();
-    extension.register_extension::<TestEditor>(EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR);
-    let handle = extension.create_audio_sub_editor("com.test.renderer");
-    assert!(handle > 0);
+    extension
+        .register_extension(EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, TestEditor)
+        .unwrap();
+
     let ctx = context();
     let encoded_clip = postcard::to_allocvec(&ctx.clip).expect("clip");
     let _: notwig_ext_api::AudioSubEditorClip =
@@ -107,10 +120,32 @@ fn registered_audio_sub_editor_draws_a_frame_with_edits() {
     let _: PanelInput = postcard::from_bytes(&encoded_input).expect("decode input");
     let encoded_range = postcard::to_allocvec(&ctx.clip_range).expect("range");
     let _: RangeMus = postcard::from_bytes(&encoded_range).expect("decode range");
-    let context = postcard::to_allocvec(&ctx).expect("encode context");
-    let frame = extension
-        .draw_audio_sub_editor_frame(handle, &context)
-        .expect("draw frame");
+
+    let payload =
+        notwig_ext_api::bitcode::serialize(&AudioSubEditorExtensionRequest::draw { context: ctx })
+            .expect("encode request");
+    let mut extension = Extension::new();
+    let transport: SharedRpcTransport = std::sync::Arc::new(NoopTransport);
+    extension.set_transport(transport);
+    extension
+        .register_extension(EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, TestEditor)
+        .unwrap();
+    let response = extension.invoke(&RuntimeRequest {
+        target: RemoteTarget::new(std::any::type_name::<TestEditor>(), 1),
+        trait_id: EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR
+            .trait_id()
+            .expect("typed point")
+            .to_owned(),
+        method: "draw".into(),
+        payload,
+    });
+    let response = response.into_result().expect("draw response");
+    let response: AudioSubEditorExtensionResponse =
+        notwig_ext_api::bitcode::deserialize(&response).expect("decode response");
+    let AudioSubEditorExtensionResponse::draw(result) = response else {
+        panic!("wrong response variant");
+    };
+    let frame = result.expect("draw frame");
     frame.validate().expect("valid frame");
     let CommandEffect::Apply { edits, .. } = frame.effect else {
         panic!("expected apply effect");
@@ -122,6 +157,4 @@ fn registered_audio_sub_editor_draws_a_frame_with_edits() {
             ..
         }]
     ));
-    assert_eq!(extension.create_audio_sub_editor("missing"), -1);
-    extension.destroy_audio_sub_editor(handle);
 }

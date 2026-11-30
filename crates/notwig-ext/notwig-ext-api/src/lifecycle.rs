@@ -34,7 +34,11 @@ pub fn run_preload(f: impl FnOnce(&mut PreloadBuilder)) -> Result<(), AbiStatus>
     }
     let mut builder = PreloadBuilder::new();
     f(&mut builder);
-    *slot = Some(builder.into_extension());
+    let extension = builder.into_extension();
+    if extension.registration_error().is_some() {
+        return Err(AbiStatus::Error);
+    }
+    *slot = Some(extension);
     Ok(())
 }
 
@@ -46,9 +50,11 @@ pub fn run_preload(f: impl FnOnce(&mut PreloadBuilder)) -> Result<(), AbiStatus>
 pub fn run_load(f: impl FnOnce(&mut ExtensionBuilder)) -> Result<(), AbiStatus> {
     let mut builder = ExtensionBuilder::from_extension(take_preloaded());
     f(&mut builder);
-    LOADED
-        .set(builder.into_extension())
-        .map_err(|_| AbiStatus::Error)
+    let extension = builder.into_extension();
+    if extension.registration_error().is_some() {
+        return Err(AbiStatus::Error);
+    }
+    LOADED.set(extension).map_err(|_| AbiStatus::Error)
 }
 
 /// Ensures the load phase has run and returns the initialized runtime.
@@ -129,24 +135,26 @@ impl ExtensionBuilder {
         self.extension
     }
 
-    /// Registers one extension instance on `point`.
+    /// Registers one typed implementation on `point`.
     ///
     /// The instance stays inside the guest runtime; only its descriptors cross
-    /// the ABI.
-    pub fn register_extension_instance<T: crate::rpc::ExtensionInstance>(
+    /// the ABI. The compiled trait id must match the point's preload
+    /// declaration.
+    pub fn register_extension<T, I>(
         &mut self,
-        point: ExtensionPoint<T::Interface>,
-        instance: T,
-    ) {
-        self.extension.register_extension_instance(point, instance);
+        point: ExtensionPoint<T>,
+        instance: I,
+    ) -> Result<(), crate::RegistrationError>
+    where
+        T: crate::ExtensionTrait + ?Sized + 'static,
+        I: crate::ExtensionInstance<T> + 'static,
+    {
+        self.extension.register_extension(point, instance)
     }
 
-    /// Registers a default-constructed implementation on its point.
-    pub fn register_extension<T>(&mut self, point: ExtensionPoint<T::Interface>)
-    where
-        T: Default + crate::rpc::ExtensionInstance,
-    {
-        self.extension.register_extension::<T>(point);
+    /// Registers a device extension implementation.
+    pub fn register_device_extension<D: crate::DeviceExtension>(&mut self, instance: D) {
+        self.extension.register_device_extension(instance);
     }
 }
 

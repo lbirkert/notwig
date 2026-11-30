@@ -118,8 +118,7 @@ impl DetectorMode {
 }
 
 /// Transient shaper device.
-#[derive(Debug, Clone, notwig_ext_api::ExtensionCall)]
-#[extension_call(DeviceExtension)]
+#[derive(Debug, Clone)]
 pub struct TransientDevice {
     sample_rate: f64,
     attack_gain_db: f64,

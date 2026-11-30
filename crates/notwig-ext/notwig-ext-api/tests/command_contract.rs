@@ -1,20 +1,20 @@
+use notwig_ext_api::command::{CommandExtensionRequest, CommandExtensionResponse};
 use notwig_ext_api::{
     AUDIO_SUB_EDITOR_CONTRACT, AUDIO_SUB_EDITOR_POINT, COMMAND_CONTRACT, COMMAND_POINT,
-    CommandContext, CommandDescriptor, CommandEdit, CommandEffect, CommandExtension, CommandFocus,
-    CommandSelection, EP_COMMANDS, Extension, ExtensionManifest, evaluate_when, validate_when,
+    CommandContext, CommandDescriptor, CommandEdit, CommandEffect, CommandExtension,
+    CommandExtensionDispatcher, CommandFocus, CommandSelection, CoreExtensionRegistry, EP_COMMANDS,
+    Extension, ExtensionContext, ExtensionError, ExtensionInstance, ExtensionManifest,
+    RemoteTarget, RuntimeRequest, RuntimeResponse, evaluate_when, notwig_ext_impl, validate_when,
 };
 
-#[derive(Default, notwig_ext_api::ExtensionCall)]
-#[extension_call(CommandExtension)]
+#[derive(Default)]
 struct EchoCommand;
 
-impl CommandExtension for EchoCommand {
-    fn new() -> Self {
-        Self
-    }
-
-    fn descriptor() -> CommandDescriptor {
-        CommandDescriptor {
+#[allow(clippy::unnecessary_wraps, clippy::unused_self)]
+#[notwig_ext_impl(CommandExtension)]
+impl EchoCommand {
+    fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> {
+        Ok(CommandDescriptor {
             id: "com.example.humanize".into(),
             title: "Echo".into(),
             category: "Test".into(),
@@ -22,18 +22,22 @@ impl CommandExtension for EchoCommand {
             when: None,
             default_bindings: Vec::new(),
             extension_id: None,
-        }
+        })
     }
 
-    fn execute(&mut self, context: &CommandContext) -> CommandEffect {
-        CommandEffect::Apply {
+    fn execute(
+        &self,
+        _context: &ExtensionContext<'_>,
+        context: CommandContext,
+    ) -> Result<CommandEffect, ExtensionError> {
+        Ok(CommandEffect::Apply {
             edits: vec![CommandEdit::MidiNotes {
                 clip_id: context.active_clip.expect("clip"),
-                notes: context.selection.notes.clone(),
+                notes: context.selection.notes,
                 removed: Vec::new(),
             }],
             ui: Vec::new(),
-        }
+        })
     }
 }
 
@@ -114,31 +118,48 @@ fn contributions_require_manifest_v2() {
 }
 
 #[test]
-fn command_runtime_executes_a_registered_handler() {
+fn command_runtime_registers_and_dispatches_typed_commands() {
     let mut extension = Extension::new();
-    extension.register_extension::<EchoCommand>(EP_COMMANDS);
-    let mut context = CommandContext {
+    extension
+        .register_extension(EP_COMMANDS, EchoCommand)
+        .unwrap();
+
+    let context = CommandContext {
         active_clip: Some(notwig_core::ClipId::from_uuid(uuid::Uuid::from_u128(2))),
+        selection: CommandSelection::default(),
         ..Default::default()
     };
-    context.selection = CommandSelection::default();
-    let bytes = postcard::to_allocvec(&context).expect("encode context");
-    let result = extension
-        .execute_command_bytes("com.example.humanize", &bytes)
-        .expect("command result");
-    let effect: CommandEffect = postcard::from_bytes(&result).expect("decode effect");
-    assert!(matches!(effect, CommandEffect::Apply { .. }));
+    let payload =
+        notwig_ext_api::bitcode::serialize(&CommandExtensionRequest::execute { context }).unwrap();
+    let registry = CoreExtensionRegistry::new();
+    let dispatch_context = ExtensionContext::new(&registry);
+    let response = <EchoCommand as ExtensionInstance<dyn CommandExtension>>::process(
+        &EchoCommand,
+        &dispatch_context,
+        "execute",
+        &payload,
+    )
+    .unwrap();
+    let response: CommandExtensionResponse =
+        notwig_ext_api::bitcode::deserialize(&response).unwrap();
+    let CommandExtensionResponse::execute(result) = response else {
+        panic!("wrong response variant");
+    };
+    assert!(matches!(result.unwrap(), CommandEffect::Apply { .. }));
 }
 
 #[test]
-fn command_runtime_rejects_unknown_ids() {
+fn command_runtime_rejects_unknown_implementations() {
     let extension = Extension::new();
-    let bytes = postcard::to_allocvec(&CommandContext::default()).expect("encode context");
-    assert!(
-        extension
-            .execute_command_bytes("com.example.missing", &bytes)
-            .is_none()
-    );
+    let payload = notwig_ext_api::bitcode::serialize(&CommandExtensionRequest::descriptor)
+        .expect("encode request");
+    let response = extension.invoke(&RuntimeRequest {
+        target: RemoteTarget::new("missing", 1),
+        trait_id: "notwig.commands@1".into(),
+        method: "descriptor".into(),
+        payload,
+    });
+    assert!(matches!(response, RuntimeResponse::Err(_)));
 }
 
 #[test]

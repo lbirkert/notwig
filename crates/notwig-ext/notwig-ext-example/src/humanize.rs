@@ -3,7 +3,8 @@
 use notwig_core::Norm01;
 use notwig_core::time::TimeMus;
 use notwig_ext_api::{
-    CommandContext, CommandDescriptor, CommandEdit, CommandEffect, CommandExtension,
+    CommandContext, CommandDescriptor, CommandEdit, CommandEffect, ExtensionContext,
+    ExtensionError, notwig_ext_impl,
 };
 
 /// Humanize command id.
@@ -24,29 +25,30 @@ pub fn descriptor() -> CommandDescriptor {
 }
 
 /// Nudges selected note timing and velocity deterministically.
-#[derive(Default, notwig_ext_api::ExtensionCall)]
-#[extension_call(CommandExtension)]
-pub struct HumanizeCommand;
+#[derive(Default)]
+pub struct HumanizeCommandExtension;
 
-impl CommandExtension for HumanizeCommand {
-    fn new() -> Self {
-        Self
+#[allow(clippy::unnecessary_wraps, clippy::unused_self)]
+#[notwig_ext_impl(notwig_ext_api::CommandExtension)]
+impl HumanizeCommandExtension {
+    pub fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> {
+        Ok(descriptor())
     }
 
-    fn descriptor() -> CommandDescriptor {
-        descriptor()
-    }
-
-    fn execute(&mut self, context: &CommandContext) -> CommandEffect {
+    pub fn execute(
+        &self,
+        _context: &ExtensionContext<'_>,
+        context: CommandContext,
+    ) -> Result<CommandEffect, ExtensionError> {
         let Some(clip_id) = context.active_clip else {
-            return CommandEffect::Error {
+            return Ok(CommandEffect::Error {
                 message: "Open a MIDI clip before running Humanize Notes.".into(),
-            };
+            });
         };
         if context.selection.notes.is_empty() {
-            return CommandEffect::Error {
+            return Ok(CommandEffect::Error {
                 message: "Select MIDI notes to humanize.".into(),
-            };
+            });
         }
         let notes = context
             .selection
@@ -64,14 +66,14 @@ impl CommandExtension for HumanizeCommand {
                 note
             })
             .collect();
-        CommandEffect::Apply {
+        Ok(CommandEffect::Apply {
             edits: vec![CommandEdit::MidiNotes {
                 clip_id,
                 notes,
                 removed: Vec::new(),
             }],
             ui: Vec::new(),
-        }
+        })
     }
 }
 

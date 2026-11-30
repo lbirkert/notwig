@@ -1,9 +1,11 @@
 //! Extension-drawn clip pan sub-editor.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use notwig_core::Curve;
 use notwig_ext_api::{
-    AudioSubEditorContext, AudioSubEditorDescriptor, AudioSubEditorExtension,
-    AudioSubEditorResponse, CommandEdit, CommandEffect,
+    AudioSubEditorContext, AudioSubEditorDescriptor, AudioSubEditorResponse, CommandEdit,
+    CommandEffect, notwig_ext_impl,
 };
 
 /// Clip pan sub-editor id.
@@ -21,99 +23,101 @@ pub fn descriptor() -> AudioSubEditorDescriptor {
     }
 }
 
-/// Extension-drawn clip pan sub-editor.
-#[derive(notwig_ext_api::ExtensionCall)]
-#[extension_call(AudioSubEditorExtension)]
-pub struct PanSubEditor {
-    selected: std::collections::BTreeSet<usize>,
+#[derive(Default)]
+struct PanState {
+    selected: BTreeSet<usize>,
     time_selection: Option<notwig_core::RangeMus>,
     state: notwig_ui::extension_ui::LineEditorState,
 }
 
-impl Default for PanSubEditor {
-    fn default() -> Self {
-        Self::new()
+/// Extension-drawn clip pan sub-editor.
+#[derive(Default)]
+pub struct PanSubEditor {
+    states: BTreeMap<notwig_core::ClipId, PanState>,
+}
+
+impl PanSubEditor {
+    pub fn new() -> Self {
+        Self::default()
     }
 }
 
-impl AudioSubEditorExtension for PanSubEditor {
-    fn new() -> Self {
-        Self {
-            selected: std::collections::BTreeSet::new(),
-            time_selection: None,
-            state: notwig_ui::extension_ui::LineEditorState::default(),
-        }
-    }
-
-    fn descriptor() -> AudioSubEditorDescriptor {
+#[notwig_ext_impl(notwig_ext_api::AudioSubEditorExtension)]
+impl PanSubEditor {
+    pub fn descriptor(&self) -> AudioSubEditorDescriptor {
         descriptor()
     }
 
-    fn draw(
+    pub fn draw(
         &mut self,
         ui: &mut notwig_ext_api::egui::Ui,
         context: &AudioSubEditorContext,
     ) -> AudioSubEditorResponse {
-        let mut curve = context.clip.pan_curve.clone().unwrap_or_default();
-        let edit = notwig_ui::extension_ui::apply_curve_edit_actions(
-            &mut curve,
-            &mut self.selected,
-            &mut self.time_selection,
-            &context.actions,
-            &context.clipboard,
-        );
-        let timeline = notwig_ui::extension_ui::TimelineGrid {
-            start: context.viewport_start - context.clip_range.start,
-            pixels_per_beat: context.pixels_per_beat,
-            bar_length: context.bar_length,
-            beat_length: context.beat_length,
-            step: context.grid,
-            snap_enabled: context.snap_enabled,
-        };
-        let config = notwig_ui::extension_ui::LineEditorConfig {
-            value_min: -1.0,
-            value_max: 1.0,
-            baseline: Some(0.0),
-            fill_baseline: Some(0.0),
-            min_time: None,
-            max_time: None,
-            format_value: Some(format_pan),
-        };
-        let rect = notwig_ext_api::egui::Rect::from_min_size(
-            notwig_ext_api::egui::Pos2::ZERO,
-            notwig_ext_api::egui::vec2(context.width, context.height),
-        );
-        let response = notwig_ui::extension_ui::show_with_background(
-            ui,
-            rect,
-            notwig_ext_api::egui::Id::new((
-                "notwig.audio-sub-editor",
-                context.editor_id.as_str(),
-                context.clip_id,
-            )),
-            timeline,
-            &config,
-            &mut curve,
-            &mut self.selected,
-            &mut self.time_selection,
-            &mut self.state,
-            &mut |ui, _curve| {
-                notwig_ui::extension_ui::draw_waveform_preview(
-                    ui.painter(),
-                    rect,
-                    &context.waveform,
-                );
-            },
-        );
-        let effect = if edit.changed || response.committed {
-            pan_effect(context, &curve)
-        } else {
-            CommandEffect::None
-        };
-        AudioSubEditorResponse {
-            effect,
-            clipboard: edit.copied,
-        }
+        let state = self.states.entry(context.clip_id).or_default();
+        render(ui, context, state)
+    }
+}
+
+fn render(
+    ui: &mut notwig_ext_api::egui::Ui,
+    context: &AudioSubEditorContext,
+    state: &mut PanState,
+) -> AudioSubEditorResponse {
+    let mut curve = context.clip.pan_curve.clone().unwrap_or_default();
+    let edit = notwig_ui::extension_ui::apply_curve_edit_actions(
+        &mut curve,
+        &mut state.selected,
+        &mut state.time_selection,
+        &context.actions,
+        &context.clipboard,
+    );
+    let timeline = notwig_ui::extension_ui::TimelineGrid {
+        start: context.viewport_start - context.clip_range.start,
+        pixels_per_beat: context.pixels_per_beat,
+        bar_length: context.bar_length,
+        beat_length: context.beat_length,
+        step: context.grid,
+        snap_enabled: context.snap_enabled,
+    };
+    let config = notwig_ui::extension_ui::LineEditorConfig {
+        value_min: -1.0,
+        value_max: 1.0,
+        baseline: Some(0.0),
+        fill_baseline: Some(0.0),
+        min_time: None,
+        max_time: None,
+        format_value: Some(format_pan),
+    };
+    let rect = notwig_ext_api::egui::Rect::from_min_size(
+        notwig_ext_api::egui::Pos2::ZERO,
+        notwig_ext_api::egui::vec2(context.width, context.height),
+    );
+    let response = notwig_ui::extension_ui::show_with_background(
+        ui,
+        rect,
+        notwig_ext_api::egui::Id::new((
+            "notwig.audio-sub-editor",
+            context.editor_id.as_str(),
+            context.clip_id,
+        )),
+        timeline,
+        &config,
+        &mut curve,
+        &mut state.selected,
+        &mut state.time_selection,
+        &mut state.state,
+        &mut |ui, _curve| {
+            notwig_ui::extension_ui::draw_waveform_preview(ui.painter(), rect, &context.waveform);
+        },
+    );
+    let effect = if edit.changed || response.committed {
+        pan_effect(context, &curve)
+    } else {
+        CommandEffect::None
+    };
+    AudioSubEditorResponse {
+        effect,
+        clipboard: edit.copied,
     }
 }
 

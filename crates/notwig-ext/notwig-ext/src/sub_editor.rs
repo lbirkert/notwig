@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use notwig_ext_api::{
-    AudioSubEditorContext, AudioSubEditorFrame, AudioSubEditorHost, ExtensionCapability,
+    AudioSubEditorContext, AudioSubEditorExtensionRequest, AudioSubEditorExtensionResponse,
+    AudioSubEditorFrame, AudioSubEditorHost, EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR,
+    ExtensionCapability, RemoteTarget, RuntimeRequest,
 };
 
 use crate::compiled::LoadedExtensions;
@@ -26,6 +28,7 @@ impl Drop for UiInstance {
 pub struct ExtensionAudioSubEditorHost {
     loaded: Arc<LoadedExtensions>,
     instances: BTreeMap<String, UiInstance>,
+    typed_instances: BTreeMap<String, ExtensionInstance>,
 }
 
 impl ExtensionAudioSubEditorHost {
@@ -33,6 +36,7 @@ impl ExtensionAudioSubEditorHost {
         Self {
             loaded,
             instances: BTreeMap::new(),
+            typed_instances: BTreeMap::new(),
         }
     }
 }
@@ -54,6 +58,49 @@ impl AudioSubEditorHost for ExtensionAudioSubEditorHost {
             .audio_sub_editors
             .iter()
             .find(|editor| editor.id == editor_id)?;
+        if let Some(implementation_id) = self.loaded.by_audio_sub_editor_target.get(editor_id) {
+            let runtime = extension.runtime.as_ref()?;
+            let trait_id = EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR.trait_id()?;
+            let payload =
+                notwig_ext_api::bitcode::serialize(&AudioSubEditorExtensionRequest::draw {
+                    context: context.clone(),
+                })
+                .ok()?;
+            let request = RuntimeRequest {
+                target: RemoteTarget::new(implementation_id.clone(), 1),
+                trait_id: trait_id.to_owned(),
+                method: "draw".to_owned(),
+                payload,
+            };
+            let instance = match self.typed_instances.entry(extension.manifest.id.clone()) {
+                std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    let instance = ExtensionInstance::instantiate(
+                        runtime,
+                        &self.loaded.engines,
+                        &extension.manifest.id,
+                    )
+                    .map_err(|error| {
+                        tracing::warn!(
+                            extension = %extension.manifest.id,
+                            editor = editor_id,
+                            error = %error,
+                            "could not create typed audio sub-editor instance"
+                        );
+                        error
+                    })
+                    .ok()?;
+                    entry.insert(instance)
+                }
+            };
+            let payload = instance.invoke(&request).ok()?.into_result().ok()?;
+            let response: AudioSubEditorExtensionResponse =
+                notwig_ext_api::bitcode::deserialize(&payload).ok()?;
+            let AudioSubEditorExtensionResponse::draw(result) = response else {
+                return None;
+            };
+            return result.ok();
+        }
         let runtime = extension.runtime.as_ref()?;
         let key = format!("{}:{}", context.clip_id, editor_id);
         if !self.instances.contains_key(&key) {

@@ -1,2 +1,2 @@
 - also support clap and lv2
-- think about whether AAX is possible
+- AAX: researched; technically possible but deferred (C++ SDK, GPL3/commercial license, PACE signing, no Linux). See [AAX.md](AAX.md).

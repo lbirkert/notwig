@@ -223,8 +223,7 @@ fn gain_norm(db: f64) -> f32 {
     ((db - MIN_GAIN_DB) / (MAX_GAIN_DB - MIN_GAIN_DB)) as f32
 }
 
-#[derive(Debug, Clone, notwig_ext_api::ExtensionCall)]
-#[extension_call(DeviceExtension)]
+#[derive(Debug, Clone)]
 pub struct MyDevice {
     gain_db: f64,
     gain: f32,
@@ -320,11 +319,11 @@ mod device;
 
 pub use device::*;
 
-use notwig_ext_api::{EP_NOTWIG_DEVICES, ExtensionBuilder, UnloadContext, notwig_ext};
+use notwig_ext_api::{DeviceExtension, ExtensionBuilder, UnloadContext, notwig_ext};
 
 #[notwig_ext(load)]
 pub fn load(extension: &mut ExtensionBuilder) {
-    extension.register_extension::<MyDevice>(EP_NOTWIG_DEVICES);
+    extension.register_device_extension(MyDevice::new());
 }
 
 #[notwig_ext(unload)]

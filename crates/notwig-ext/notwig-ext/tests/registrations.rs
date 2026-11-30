@@ -12,6 +12,7 @@ fn registration_module() -> String {
         version: notwig_ext_api::REGISTRATION_MANIFEST_VERSION,
         points: vec![ExtensionPointDescriptor {
             id: "com.test.runtime.point".into(),
+            trait_id: None,
         }],
         devices: vec![DeviceRegistrationDescriptor {
             point: "notwig.devices".into(),
@@ -39,6 +40,7 @@ fn registration_module() -> String {
             order: 5,
             extension_id: None,
         }],
+        typed_interfaces: Vec::new(),
     };
     let bytes = serde_json::to_vec(&registrations).unwrap();
     let mut escaped = String::with_capacity(bytes.len() * 4);

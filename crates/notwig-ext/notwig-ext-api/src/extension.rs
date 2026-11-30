@@ -1,5 +1,5 @@
-use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Mutex;
+use std::collections::BTreeMap;
+use std::sync::{Mutex, OnceLock};
 
 use notwig_core::ParamId;
 use notwig_core::dsp::DeviceSpec;
@@ -7,20 +7,19 @@ use notwig_core::dsp::DeviceSpec;
 use crate::abi::{
     AbiStatus, DeviceStore, pack_ptr_len, packed_pointer, with_audio_frames, with_audio_frames_ptr,
 };
-use crate::audio_editor::{
-    AudioSubEditorContext, AudioSubEditorExtension, AudioSubEditorFrame, AudioSubEditorResponse,
-};
-use crate::bottom_panel::{
-    BottomPanelContext, BottomPanelExtension, BottomPanelFrame, BottomPanelResponse,
-};
-use crate::command::{CommandContext, CommandDescriptor, CommandEffect, CommandExtension};
 use crate::context::{DeviceDrawContext, DeviceMeterSnapshot};
 use crate::extension_point::ExtensionPoint;
 use crate::note::{NOTE_EVENT_BYTES, NoteEvent, decode_note_event};
 use crate::registration::{
     DeviceRegistrationDescriptor, ExtensionPointDescriptor, ExtensionRegistrations,
+    TypedInterfaceDescriptor,
 };
-use crate::rpc::{ExtensionCall, ExtensionInstance};
+use crate::registry::ExtensionContext;
+use crate::rpc::{
+    ErasedExtensionInstance, ExtensionError, ExtensionInstance, ExtensionTrait, RegistrationError,
+    SharedRpcTransport,
+};
+use crate::runtime::{RuntimeRequest, RuntimeResponse};
 
 /// Built-in extension point for device implementations.
 pub const EP_NOTWIG_DEVICES: ExtensionPoint<dyn DeviceExtension> =
@@ -130,67 +129,10 @@ impl<T: DeviceExtension> DeviceInstance for T {
     }
 }
 
-trait SubEditorInstance: Send {
-    fn draw(
-        &mut self,
-        ui: &mut egui::Ui,
-        context: &AudioSubEditorContext,
-    ) -> AudioSubEditorResponse;
-}
-
-impl<T: AudioSubEditorExtension> SubEditorInstance for T {
-    fn draw(
-        &mut self,
-        ui: &mut egui::Ui,
-        context: &AudioSubEditorContext,
-    ) -> AudioSubEditorResponse {
-        AudioSubEditorExtension::draw(self, ui, context)
-    }
-}
-
-trait CommandInstance: Send {
-    fn execute(&mut self, context: &CommandContext) -> CommandEffect;
-}
-
-trait BottomPanelInstance: Send {
-    fn draw(&mut self, ui: &mut egui::Ui, context: &BottomPanelContext) -> BottomPanelResponse;
-}
-
-impl<T: BottomPanelExtension> BottomPanelInstance for T {
-    fn draw(&mut self, ui: &mut egui::Ui, context: &BottomPanelContext) -> BottomPanelResponse {
-        BottomPanelExtension::draw(self, ui, context)
-    }
-}
-
-impl<T: CommandExtension> CommandInstance for T {
-    fn execute(&mut self, context: &CommandContext) -> CommandEffect {
-        CommandExtension::execute(self, context)
-    }
-}
-
-struct RegisteredCommand {
-    create: fn() -> Box<dyn CommandInstance>,
-    descriptor: CommandDescriptor,
-}
-
-fn create_command<C: CommandExtension>() -> Box<dyn CommandInstance> {
-    Box::new(C::new())
-}
-
 struct RegisteredDevice {
     point: String,
     spec_json: Vec<u8>,
     create: fn() -> Box<dyn DeviceInstance>,
-}
-
-struct RegisteredAudioSubEditor {
-    create: fn() -> Box<dyn SubEditorInstance>,
-    descriptor: crate::audio_editor::AudioSubEditorDescriptor,
-}
-
-struct RegisteredBottomPanel {
-    create: fn() -> Box<dyn BottomPanelInstance>,
-    descriptor: crate::bottom_panel::BottomPanelDescriptor,
 }
 
 struct DeviceSlot {
@@ -200,43 +142,20 @@ struct DeviceSlot {
     last_panel_bytes: Vec<u8>,
 }
 
-struct SubEditorSlot {
-    instance: Box<dyn SubEditorInstance>,
-    panel_context: Option<egui::Context>,
-    last_frame_bytes: Vec<u8>,
-}
-
-struct BottomPanelSlot {
-    instance: Box<dyn BottomPanelInstance>,
-    panel_context: Option<egui::Context>,
-    last_frame_bytes: Vec<u8>,
-}
-
 fn create_instance<D: DeviceExtension>() -> Box<dyn DeviceInstance> {
     Box::new(D::new())
 }
 
-fn create_sub_editor<T: AudioSubEditorExtension>() -> Box<dyn SubEditorInstance> {
-    Box::new(T::new())
-}
-
-fn create_bottom_panel<T: BottomPanelExtension>() -> Box<dyn BottomPanelInstance> {
-    Box::new(T::new())
-}
-
 /// Extension runtime shared by the generated ABI exports.
 pub struct Extension {
-    extension_points: BTreeSet<String>,
-    typed_extensions: BTreeMap<String, Vec<Box<dyn ExtensionCall>>>,
+    extension_points: BTreeMap<String, ExtensionPointDescriptor>,
+    typed_extensions: BTreeMap<String, BTreeMap<String, Box<dyn ErasedExtensionInstance>>>,
+    registration_error: Option<String>,
+    transport: OnceLock<SharedRpcTransport>,
     devices: BTreeMap<String, RegisteredDevice>,
-    audio_sub_editors: BTreeMap<String, RegisteredAudioSubEditor>,
-    bottom_panels: BTreeMap<String, RegisteredBottomPanel>,
-    commands: BTreeMap<String, RegisteredCommand>,
-    last_command_bytes: Mutex<Vec<u8>>,
     last_registration_bytes: Mutex<Vec<u8>>,
+    last_invoke_bytes: Mutex<Vec<u8>>,
     instances: DeviceStore<DeviceSlot>,
-    sub_editor_instances: DeviceStore<SubEditorSlot>,
-    bottom_panel_instances: DeviceStore<BottomPanelSlot>,
 }
 
 impl Extension {
@@ -244,45 +163,156 @@ impl Extension {
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            extension_points: BTreeSet::new(),
+            extension_points: BTreeMap::new(),
             typed_extensions: BTreeMap::new(),
+            registration_error: None,
+            transport: OnceLock::new(),
             devices: BTreeMap::new(),
-            audio_sub_editors: BTreeMap::new(),
-            bottom_panels: BTreeMap::new(),
-            commands: BTreeMap::new(),
-            last_command_bytes: Mutex::new(Vec::new()),
             last_registration_bytes: Mutex::new(Vec::new()),
+            last_invoke_bytes: Mutex::new(Vec::new()),
             instances: DeviceStore::new(),
-            sub_editor_instances: DeviceStore::new(),
-            bottom_panel_instances: DeviceStore::new(),
         }
     }
 
-    /// Registers one extension instance on `point`.
-    pub fn register_extension_instance<T: ExtensionInstance>(
+    /// Registers one typed implementation on `point`.
+    ///
+    /// The trait id compiled into `T` must match the trait id recorded for the
+    /// point during preload. A mismatch marks the extension load as failed
+    /// instead of accepting an incompatible implementation.
+    pub fn register_extension<T, I>(
         &mut self,
-        point: ExtensionPoint<T::Interface>,
-        instance: T,
-    ) {
-        instance.register_instance(self, point.id());
-    }
-
-    /// Registers one callable typed extension instance in the guest runtime.
-    #[doc(hidden)]
-    pub fn register_extension_call(&mut self, point_id: &str, extension: Box<dyn ExtensionCall>) {
+        point: ExtensionPoint<T>,
+        instance: I,
+    ) -> Result<(), RegistrationError>
+    where
+        T: ExtensionTrait + ?Sized + 'static,
+        I: ExtensionInstance<T> + 'static,
+    {
+        self.check_trait(point, T::TRAIT_ID)?;
+        let implementation_id = std::any::type_name::<I>().to_owned();
         self.typed_extensions
-            .entry(point_id.to_owned())
+            .entry(point.id().to_owned())
             .or_default()
-            .push(extension);
+            .insert(implementation_id, instance.into_erased());
+        Ok(())
     }
 
-    /// Returns registered typed extensions for `point_id`.
+    /// Registers a device extension implementation.
+    ///
+    /// The type selects the implementation; the runtime constructs device
+    /// instances with [`DeviceExtension::new`]. DSP stays on the dedicated ABI.
+    pub fn register_device_extension<D: DeviceExtension>(&mut self, instance: D) {
+        drop(instance);
+        self.register_device_at::<D>(EP_NOTWIG_DEVICES.id());
+    }
+
+    fn check_trait<T: ExtensionTrait + ?Sized>(
+        &mut self,
+        point: ExtensionPoint<T>,
+        trait_id: &'static str,
+    ) -> Result<(), RegistrationError> {
+        if let Some(point_trait) = point.trait_id() {
+            if point_trait != trait_id {
+                return Err(self.trait_mismatch(point.id(), point_trait, trait_id));
+            }
+        }
+        if let Some(declared) = self.extension_points.get(point.id()).cloned() {
+            if let Some(declared_id) = declared.trait_id.as_deref() {
+                if declared_id != trait_id {
+                    return Err(self.trait_mismatch(point.id(), declared_id, trait_id));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn trait_mismatch(
+        &mut self,
+        point_id: &str,
+        expected: &str,
+        actual: &str,
+    ) -> RegistrationError {
+        let error = RegistrationError::new(format!(
+            "implementation trait `{actual}` does not match extension point {point_id} \
+             trait `{expected}`"
+        ));
+        self.record_registration_error(error.message.clone());
+        error
+    }
+
+    fn record_registration_error(&mut self, message: impl Into<String>) {
+        if self.registration_error.is_none() {
+            self.registration_error = Some(message.into());
+        }
+    }
+
+    /// Returns the first registration incompatibility, if any.
+    #[doc(hidden)]
     #[must_use]
-    pub fn extension_calls(&self, point_id: &str) -> &[Box<dyn ExtensionCall>] {
+    pub fn registration_error(&self) -> Option<&str> {
+        self.registration_error.as_deref()
+    }
+
+    /// Installs the transport that routes outbound typed calls.
+    ///
+    /// Only the first transport is retained; the runtime owns it for the
+    /// lifetime of the loaded extension.
+    pub fn set_transport(&self, transport: SharedRpcTransport) {
+        let _ = self.transport.set(transport);
+    }
+
+    /// Returns registered typed extensions for `point_id` in id order.
+    pub fn extension_calls(
+        &self,
+        point_id: &str,
+    ) -> impl Iterator<Item = (&str, &Box<dyn ErasedExtensionInstance>)> {
         self.typed_extensions
             .get(point_id)
-            .map(Vec::as_slice)
-            .unwrap_or_default()
+            .into_iter()
+            .flat_map(|calls| calls.iter().map(|(id, call)| (id.as_str(), call)))
+    }
+
+    /// Returns typed interface descriptors registered during load.
+    #[must_use]
+    pub fn typed_registrations(&self) -> Vec<TypedInterfaceDescriptor> {
+        self.typed_extensions
+            .iter()
+            .flat_map(|(point, calls)| {
+                calls
+                    .iter()
+                    .map(move |(implementation_id, call)| TypedInterfaceDescriptor {
+                        point: point.clone(),
+                        implementation_id: implementation_id.clone(),
+                        trait_id: call.trait_id().to_owned(),
+                    })
+            })
+            .collect()
+    }
+
+    /// Dispatches one queued runtime request to a local typed implementation.
+    ///
+    /// The runtime calls this reentrantly when pumping its queue, so the
+    /// implementation must tolerate a nested call while an outbound request is
+    /// waiting.
+    #[must_use]
+    pub fn invoke(&self, request: &RuntimeRequest) -> RuntimeResponse {
+        let Some(call) = self.typed_extensions.values().find_map(|calls| {
+            calls
+                .get(&request.target.implementation_id)
+                .filter(|call| call.trait_id() == request.trait_id)
+        }) else {
+            return RuntimeResponse::Err(ExtensionError::new(format!(
+                "no typed implementation `{}` for trait {}",
+                request.target.implementation_id, request.trait_id
+            )));
+        };
+        let context = match self.transport.get().cloned() {
+            Some(transport) => {
+                ExtensionContext::with_transport(transport, request.target.generation)
+            }
+            None => ExtensionContext::empty(request.target.generation),
+        };
+        RuntimeResponse::from(call.process(&context, &request.method, &request.payload))
     }
 
     /// Declares one extension point.
@@ -290,27 +320,30 @@ impl Extension {
     /// Point declarations belong to the preload phase, before contributors can
     /// register implementations.
     pub fn register_extension_point<T: ?Sized>(&mut self, point: ExtensionPoint<T>) {
-        self.extension_points.insert(point.id().to_owned());
+        let descriptor = ExtensionPointDescriptor {
+            id: point.id().to_owned(),
+            trait_id: point.trait_id().map(str::to_owned),
+        };
+        let existing = self.extension_points.get(point.id()).cloned();
+        if let Some(existing) = existing {
+            if existing != descriptor {
+                self.record_registration_error(format!(
+                    "extension point {} was declared with a conflicting interface version",
+                    point.id()
+                ));
+                return;
+            }
+        }
+        self.extension_points
+            .insert(descriptor.id.clone(), descriptor);
     }
 
     /// Returns the declared extension point ids in stable order.
     pub fn extension_points(&self) -> impl Iterator<Item = &str> {
-        self.extension_points.iter().map(String::as_str)
+        self.extension_points.keys().map(String::as_str)
     }
 
-    /// Registers a default-constructed implementation on its point.
-    ///
-    /// `T` selects the implementation and the point interface; the point value
-    /// must match that interface.
-    pub fn register_extension<T>(&mut self, point: ExtensionPoint<T::Interface>)
-    where
-        T: Default + ExtensionInstance,
-    {
-        self.register_extension_instance(point, T::default());
-    }
-
-    #[doc(hidden)]
-    pub fn register_device_at<D: DeviceExtension>(&mut self, point: &str) {
+    fn register_device_at<D: DeviceExtension>(&mut self, point: &str) {
         let spec = D::spec();
         let type_id = spec.type_id.clone();
         let spec_json = serde_json::to_vec(&spec).unwrap_or_default();
@@ -324,61 +357,12 @@ impl Extension {
         );
     }
 
-    /// Registers an audio sub-editor renderer with runtime metadata.
-    #[doc(hidden)]
-    pub fn register_audio_sub_editor_with_descriptor<T: AudioSubEditorExtension>(
-        &mut self,
-        descriptor: crate::audio_editor::AudioSubEditorDescriptor,
-    ) {
-        self.audio_sub_editors.insert(
-            descriptor.id.clone(),
-            RegisteredAudioSubEditor {
-                create: create_sub_editor::<T>,
-                descriptor,
-            },
-        );
-    }
-
-    /// Registers a bottom panel with runtime metadata.
-    #[doc(hidden)]
-    pub fn register_bottom_panel_with_descriptor<T: BottomPanelExtension>(
-        &mut self,
-        descriptor: crate::bottom_panel::BottomPanelDescriptor,
-    ) {
-        self.bottom_panels.insert(
-            descriptor.id.clone(),
-            RegisteredBottomPanel {
-                create: create_bottom_panel::<T>,
-                descriptor,
-            },
-        );
-    }
-
-    /// Registers a command implementation with runtime metadata.
-    #[doc(hidden)]
-    pub fn register_command_with_descriptor<C: CommandExtension>(
-        &mut self,
-        descriptor: CommandDescriptor,
-    ) {
-        self.commands.insert(
-            descriptor.id.clone(),
-            RegisteredCommand {
-                create: create_command::<C>,
-                descriptor,
-            },
-        );
-    }
-
     /// Returns the bounded runtime registration manifest.
     #[must_use]
     pub fn registrations(&self) -> ExtensionRegistrations {
         ExtensionRegistrations {
             version: crate::registration::REGISTRATION_MANIFEST_VERSION,
-            points: self
-                .extension_points
-                .iter()
-                .map(|id| ExtensionPointDescriptor { id: id.clone() })
-                .collect(),
+            points: self.extension_points.values().cloned().collect(),
             devices: self
                 .devices
                 .iter()
@@ -387,21 +371,10 @@ impl Extension {
                     type_id: type_id.clone(),
                 })
                 .collect(),
-            commands: self
-                .commands
-                .values()
-                .map(|command| command.descriptor.clone())
-                .collect(),
-            audio_sub_editors: self
-                .audio_sub_editors
-                .values()
-                .map(|editor| editor.descriptor.clone())
-                .collect(),
-            bottom_panels: self
-                .bottom_panels
-                .values()
-                .map(|panel| panel.descriptor.clone())
-                .collect(),
+            commands: Vec::new(),
+            audio_sub_editors: Vec::new(),
+            bottom_panels: Vec::new(),
+            typed_interfaces: self.typed_registrations(),
         }
     }
 
@@ -426,39 +399,29 @@ impl Extension {
             .map_or(0, |(ptr, len)| pack_native_ptr_len(ptr, len))
     }
 
-    /// Executes a command with a postcard-encoded context.
+    /// Dispatches a bitcode-encoded [`RuntimeRequest`] and stores the encoded
+    /// [`RuntimeResponse`].
     ///
-    /// Returns `None` for an unknown command, malformed context, or an effect
-    /// that exceeds the host edit budget. The returned bytes contain a
-    /// postcard-encoded [`CommandEffect`].
+    /// Returns a pointer/length pair into extension-owned memory, or `None` for
+    /// malformed input or an oversized response.
     #[must_use]
-    pub fn execute_command_bytes(&self, id: &str, context_bytes: &[u8]) -> Option<Vec<u8>> {
-        let command = self.commands.get(id)?;
-        let context = postcard::from_bytes::<CommandContext>(context_bytes).ok()?;
-        let mut instance = (command.create)();
-        let effect = instance.execute(&context);
-        effect.validate_limits().ok()?;
-        postcard::to_allocvec(&effect).ok()
-    }
-
-    /// Executes a command and retains the serialized result in the runtime.
-    ///
-    /// The returned pointer stays valid until the next command execution. The
-    /// host must copy the bytes before invoking another command.
-    #[must_use]
-    pub fn execute_command_result(&self, id: &str, context_bytes: &[u8]) -> Option<(usize, usize)> {
-        let bytes = self.execute_command_bytes(id, context_bytes)?;
-        let mut buffer = self.last_command_bytes.lock().ok()?;
+    pub fn invoke_result(&self, bytes: &[u8]) -> Option<(*const u8, usize)> {
+        let request = bitcode::deserialize::<RuntimeRequest>(bytes).ok()?;
+        let response = self.invoke(&request);
+        let bytes = bitcode::serialize(&response).ok()?;
+        if bytes.len() > crate::abi::MAX_OUTPUT_BYTES {
+            return None;
+        }
+        let mut buffer = self.last_invoke_bytes.lock().ok()?;
         *buffer = bytes;
-        Some((buffer.as_ptr() as usize, buffer.len()))
+        Some((buffer.as_ptr(), buffer.len()))
     }
 
-    /// Executes a command and returns a packed pointer/len result for the WASM
-    /// ABI.
+    /// Dispatches a packed runtime request and returns a packed response.
     #[must_use]
-    pub fn execute_command_pointer(&self, id: &str, context_bytes: &[u8]) -> i64 {
-        self.execute_command_result(id, context_bytes)
-            .map_or(0, |(ptr, len)| pack_native_ptr_len(ptr, len))
+    pub fn invoke_pointer(&self, bytes: &[u8]) -> i64 {
+        self.invoke_result(bytes)
+            .map_or(0, |(ptr, len)| pack_native_ptr_len(ptr as usize, len))
     }
 
     /// Returns a packed pointer to the serialized spec for `type_id`.
@@ -590,172 +553,6 @@ impl Extension {
         self.instances
             .with(handle, |slot| slot.instance.latency())
             .unwrap_or(0)
-    }
-
-    /// Creates an audio sub-editor instance and returns its nonzero handle, or
-    /// `-1` when `renderer` is unknown.
-    pub fn create_audio_sub_editor(&self, renderer: &str) -> i32 {
-        let Some(editor) = self.audio_sub_editors.get(renderer) else {
-            return -1;
-        };
-        let instance = (editor.create)();
-        self.sub_editor_instances.create(SubEditorSlot {
-            instance,
-            panel_context: None,
-            last_frame_bytes: Vec::new(),
-        })
-    }
-
-    /// Destroys an audio sub-editor instance.
-    pub fn destroy_audio_sub_editor(&self, handle: i32) {
-        let _ = self.sub_editor_instances.remove(handle);
-    }
-
-    /// Creates a bottom panel instance, or `-1` when `panel_id` is unknown.
-    pub fn create_bottom_panel(&self, panel_id: &str) -> i32 {
-        let Some(panel) = self.bottom_panels.get(panel_id) else {
-            return -1;
-        };
-        let instance = (panel.create)();
-        self.bottom_panel_instances.create(BottomPanelSlot {
-            instance,
-            panel_context: None,
-            last_frame_bytes: Vec::new(),
-        })
-    }
-
-    /// Destroys a bottom panel instance.
-    pub fn destroy_bottom_panel(&self, handle: i32) {
-        let _ = self.bottom_panel_instances.remove(handle);
-    }
-
-    /// Draws a bottom panel and returns a packed pointer to its frame.
-    #[must_use]
-    pub fn draw_bottom_panel_pointer(&self, handle: i32, context_bytes: &[u8]) -> i64 {
-        let Some((ptr, len)) = self.draw_bottom_panel_bytes(handle, context_bytes) else {
-            return 0;
-        };
-        pack_native_ptr_len(ptr as usize, len)
-    }
-
-    /// Draws a bottom panel and returns its validated frame.
-    #[must_use]
-    pub fn draw_bottom_panel_frame(
-        &self,
-        handle: i32,
-        context_bytes: &[u8],
-    ) -> Option<BottomPanelFrame> {
-        let context = postcard::from_bytes::<BottomPanelContext>(context_bytes).ok()?;
-        context.input.validate().ok()?;
-        self.bottom_panel_instances
-            .with(handle, move |slot| {
-                let BottomPanelSlot {
-                    instance,
-                    panel_context,
-                    ..
-                } = slot;
-                let panel_context = panel_context.get_or_insert_with(egui::Context::default);
-                let mut response = BottomPanelResponse::none();
-                let panel = crate::panel_frame::run_frame(
-                    panel_context,
-                    context.input.clone(),
-                    &context.theme,
-                    |ui| {
-                        response = instance.draw(ui, &context);
-                    },
-                );
-                let frame = BottomPanelFrame {
-                    panel,
-                    effect: response.effect,
-                };
-                frame.validate().ok()?;
-                Some(frame)
-            })
-            .ok()
-            .flatten()
-    }
-
-    /// Draws a bottom panel and returns a pointer/length pair to its frame.
-    #[must_use]
-    pub fn draw_bottom_panel_bytes(
-        &self,
-        handle: i32,
-        context_bytes: &[u8],
-    ) -> Option<(*const u8, usize)> {
-        let frame = self.draw_bottom_panel_frame(handle, context_bytes)?;
-        let bytes = postcard::to_allocvec(&frame).ok()?;
-        self.bottom_panel_instances
-            .with(handle, move |slot| {
-                slot.last_frame_bytes = bytes;
-                (slot.last_frame_bytes.as_ptr(), slot.last_frame_bytes.len())
-            })
-            .ok()
-    }
-
-    /// Draws an audio sub-editor and returns a packed pointer to the serialized
-    /// [`AudioSubEditorFrame`].
-    #[must_use]
-    pub fn draw_audio_sub_editor_pointer(&self, handle: i32, context_bytes: &[u8]) -> i64 {
-        let Some((ptr, len)) = self.draw_audio_sub_editor_bytes(handle, context_bytes) else {
-            return 0;
-        };
-        pack_native_ptr_len(ptr as usize, len)
-    }
-
-    /// Draws an audio sub-editor and returns its validated frame.
-    #[must_use]
-    pub fn draw_audio_sub_editor_frame(
-        &self,
-        handle: i32,
-        context_bytes: &[u8],
-    ) -> Option<AudioSubEditorFrame> {
-        let context = postcard::from_bytes::<AudioSubEditorContext>(context_bytes).ok()?;
-        context.input.validate().ok()?;
-        self.sub_editor_instances
-            .with(handle, move |slot| {
-                let SubEditorSlot {
-                    instance,
-                    panel_context,
-                    ..
-                } = slot;
-                let panel_context = panel_context.get_or_insert_with(egui::Context::default);
-                let mut response = AudioSubEditorResponse::none();
-                let panel = crate::panel_frame::run_frame(
-                    panel_context,
-                    context.input.clone(),
-                    &context.theme,
-                    |ui| {
-                        response = instance.draw(ui, &context);
-                    },
-                );
-                let frame = AudioSubEditorFrame {
-                    panel,
-                    effect: response.effect,
-                    clipboard: response.clipboard,
-                };
-                frame.validate().ok()?;
-                Some(frame)
-            })
-            .ok()
-            .flatten()
-    }
-
-    /// Draws an audio sub-editor and returns a pointer/length pair to the
-    /// serialized [`AudioSubEditorFrame`].
-    #[must_use]
-    pub fn draw_audio_sub_editor_bytes(
-        &self,
-        handle: i32,
-        context_bytes: &[u8],
-    ) -> Option<(*const u8, usize)> {
-        let frame = self.draw_audio_sub_editor_frame(handle, context_bytes)?;
-        let bytes = postcard::to_allocvec(&frame).ok()?;
-        self.sub_editor_instances
-            .with(handle, move |slot| {
-                slot.last_frame_bytes = bytes;
-                (slot.last_frame_bytes.as_ptr(), slot.last_frame_bytes.len())
-            })
-            .ok()
     }
 
     /// Draws a device panel and returns a packed pointer to the serialized

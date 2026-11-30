@@ -1,19 +1,19 @@
 //! Extension-defined editor bottom panels.
 
-use crate::egui;
 use serde::{Deserialize, Serialize};
 
 use crate::command::CommandEffect;
 use crate::context::ThemeSnapshot;
 use crate::extension_point::ExtensionPoint;
 use crate::panel_frame::{PanelFrame, PanelInput};
+use crate::rpc::ExtensionError;
 
 /// Extension point for editor bottom panels.
 ///
 /// The shell keeps at most one bottom panel open at a time, selected by a
 /// stable panel id.
 pub const EP_NOTWIG_BOTTOM_PANEL: ExtensionPoint<dyn BottomPanelExtension> =
-    ExtensionPoint::new("notwig.bottom_panel");
+    ExtensionPoint::typed("notwig.bottom_panel");
 
 /// Maximum length of a bottom-panel title.
 pub const MAX_BOTTOM_PANEL_TITLE_BYTES: usize = 64;
@@ -92,19 +92,16 @@ impl BottomPanelFrame {
 }
 
 /// Author-facing extension-drawn bottom panel.
-pub trait BottomPanelExtension: Send + 'static {
-    /// Creates one bottom-panel instance.
-    fn new() -> Self
-    where
-        Self: Sized;
-
+///
+/// Implementations own their egui context and any panel state, then return the
+/// validated frame and requested host edits.
+#[notwig_ext_api::notwig_ext_trait("notwig.bottom_panel@1")]
+pub trait BottomPanelExtension {
     /// Returns the panel metadata used by the host shell.
-    fn descriptor() -> BottomPanelDescriptor
-    where
-        Self: Sized;
+    fn descriptor(&self) -> Result<BottomPanelDescriptor, ExtensionError>;
 
     /// Draws the panel and returns requested host edits.
-    fn draw(&mut self, ui: &mut egui::Ui, context: &BottomPanelContext) -> BottomPanelResponse;
+    fn draw(&self, context: BottomPanelContext) -> Result<BottomPanelFrame, ExtensionError>;
 }
 
 /// Host-side drawer for extension bottom panels.

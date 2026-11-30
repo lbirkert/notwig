@@ -8,6 +8,7 @@ use std::marker::PhantomData;
 pub struct ExtensionPoint<T: ?Sized> {
     id: &'static str,
     cardinality: Cardinality,
+    trait_id: Option<&'static str>,
     marker: PhantomData<fn() -> T>,
 }
 
@@ -33,6 +34,7 @@ impl<T: ?Sized> ExtensionPoint<T> {
         Self {
             id,
             cardinality: Cardinality::Many,
+            trait_id: None,
             marker: PhantomData,
         }
     }
@@ -43,6 +45,73 @@ impl<T: ?Sized> ExtensionPoint<T> {
         Self {
             id,
             cardinality: Cardinality::Single,
+            trait_id: None,
+            marker: PhantomData,
+        }
+    }
+
+    /// Creates a typed multi-implementation point.
+    ///
+    /// The point records the trait id compiled into `T` so a load can reject an
+    /// implementation built against a different trait version.
+    #[must_use]
+    pub const fn typed(id: &'static str) -> Self
+    where
+        T: crate::ExtensionTrait,
+    {
+        Self::typed_many(id)
+    }
+
+    /// Creates a typed multi-implementation point.
+    #[must_use]
+    pub const fn typed_many(id: &'static str) -> Self
+    where
+        T: crate::ExtensionTrait,
+    {
+        Self {
+            id,
+            cardinality: Cardinality::Many,
+            trait_id: Some(T::TRAIT_ID),
+            marker: PhantomData,
+        }
+    }
+
+    /// Creates a typed single-active-implementation point.
+    #[must_use]
+    pub const fn typed_single(id: &'static str) -> Self
+    where
+        T: crate::ExtensionTrait,
+    {
+        Self {
+            id,
+            cardinality: Cardinality::Single,
+            trait_id: Some(T::TRAIT_ID),
+            marker: PhantomData,
+        }
+    }
+
+    /// Creates a multi-implementation point with an explicit accepted trait id.
+    ///
+    /// Root engines use this when the trait id they accept is not the id
+    /// compiled into `T` in the declaring crate.
+    #[must_use]
+    pub const fn with_trait_id(id: &'static str, trait_id: &'static str) -> Self {
+        Self {
+            id,
+            cardinality: Cardinality::Many,
+            trait_id: Some(trait_id),
+            marker: PhantomData,
+        }
+    }
+
+    /// Creates a single-active-implementation point with an explicit accepted
+    /// trait id.
+    #[must_use]
+    pub const fn with_trait_id_single(id: &'static str, trait_id: &'static str) -> Self {
+        Self {
+            id,
+            cardinality: Cardinality::Single,
+            trait_id: Some(trait_id),
             marker: PhantomData,
         }
     }
@@ -57,6 +126,12 @@ impl<T: ?Sized> ExtensionPoint<T> {
     #[must_use]
     pub const fn id(&self) -> &'static str {
         self.id
+    }
+
+    /// Returns the trait id recorded for this point, if it is typed.
+    #[must_use]
+    pub const fn trait_id(&self) -> Option<&'static str> {
+        self.trait_id
     }
 }
 

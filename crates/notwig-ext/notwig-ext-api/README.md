@@ -14,8 +14,9 @@ modules. The host uses the same wire types to validate and composite panels.
 
 - Guest panel frames (`PanelFrame`, `PanelInput`, meshes, texture deltas) and
   their limits/validation.
-- the `#[notwig_ext(preload/load/unload)]` ABI generator and
-  `#[notwig_ext_trait]` typed-interface generator, re-exported from
+- the `#[notwig_ext(preload/load/unload)]` ABI generator, the
+  `#[notwig_ext_trait]` typed-interface generator, and the
+  `#[notwig_ext_impl]` typed-dispatch generator, re-exported from
   `notwig-ext-macros`;
 - `PreloadBuilder`, `ExtensionBuilder`, and `UnloadContext` for the three
   extension lifecycle phases;
@@ -28,7 +29,8 @@ modules. The host uses the same wire types to validate and composite panels.
   extensions;
 - `DeviceExtension` and `Extension` for registering device implementations and
   delivering note events before each processed block;
-- `#[notwig_ext_trait]` handles and `ExtensionCall` dispatch, with bitcode RPC;
+- `ExtensionTrait` handles, `ExtensionInstance<T>` implementation dispatch,
+  `#[notwig_ext_trait]`/`#[notwig_ext_impl]` generation, and bitcode RPC;
 - `CoreExtensionRegistry` for host/core points;
 - `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`,
   `ClipboardProvider`, and their point contracts;
@@ -47,7 +49,7 @@ no render-neutral command IR. Extension panels should use the shared components
 from `notwig-ui` for knobs, meters, labels, sections, toggles, and dropdowns.
 
 This crate has no `wasmtime` and no I/O. Keep wire-format changes versioned
-through `notwig_ext_api::ABI_VERSION` (currently `9`). Extensions can register `AudioSubEditorExtension` renderers for custom audio-editor sub-editors and `BottomPanelExtension` renderers for editor bottom panels.
+through `notwig_ext_api::ABI_VERSION` (currently `9`). Extensions register typed `AudioSubEditorExtension` and `BottomPanelExtension` interfaces for custom audio-editor sub-editors and editor bottom panels; implementations own their egui context and state.
 
 Device authors implement `DeviceExtension` for their device type and register it
 from the load phase:
@@ -57,7 +59,7 @@ use notwig_ext_api::{EP_NOTWIG_DEVICES, DeviceExtension, ExtensionBuilder, notwi
 
 #[notwig_ext(load)]
 pub fn load(extension: &mut ExtensionBuilder) {
-    extension.register_extension::<MyDevice>(EP_NOTWIG_DEVICES);
+    extension.register_device_extension(MyDevice::new());
 }
 ```
 

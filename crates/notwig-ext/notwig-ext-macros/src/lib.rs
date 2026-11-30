@@ -2,15 +2,16 @@
 //!
 //! This crate provides [`notwig_ext`] for lifecycle phases, the legacy
 //! [`notwig_extension`] alias for the load phase, [`notwig_ext_trait`] for typed
-//! RPC interfaces, and [`ExtensionCall`] for registering an implementation on
-//! its interface point. It is re-exported by `notwig-ext-api`; extension authors
-//! normally use that re-export.
+//! interface traits, and [`notwig_ext_impl`] for typed implementation dispatch.
+//! It is re-exported by `notwig-ext-api`; extension authors normally use that
+//! re-export.
 
 #![forbid(unsafe_code)]
 
 use proc_macro::TokenStream;
 
 mod expand;
+mod impl_macro;
 mod trait_macro;
 
 use expand::{Phase, expand_load, expand_phase};
@@ -23,7 +24,9 @@ use expand::{Phase, expand_load, expand_phase};
 /// ```ignore
 /// #[notwig_extension]
 /// pub fn extension(extension: &mut notwig_ext_api::ExtensionBuilder) {
-///     extension.register_extension::<MyDevice>(notwig_ext_api::EP_NOTWIG_DEVICES);
+///     extension.register_device_extension(
+///         <MyDevice as notwig_ext_api::DeviceExtension>::new(),
+///     );
 /// }
 /// ```
 ///
@@ -47,11 +50,8 @@ use expand::{Phase, expand_load, expand_phase};
 /// `notwig_ext_registrations`,
 /// `notwig_device_describe`, `notwig_device_create`, `notwig_device_destroy`,
 /// `notwig_device_prepare`, `notwig_device_set_param`, `notwig_device_process`,
-/// `notwig_device_latency`, `notwig_device_draw`,
-/// `notwig_audio_sub_editor_create`, `notwig_audio_sub_editor_destroy`,
-/// `notwig_audio_sub_editor_draw`, `notwig_bottom_panel_create`,
-/// `notwig_bottom_panel_destroy`, `notwig_bottom_panel_draw`, and
-/// `notwig_command_execute`. The WASM build additionally exports `notwig_alloc`
+/// `notwig_device_latency`, `notwig_device_draw`, and `notwig_ext_invoke`.
+/// The WASM build additionally exports `notwig_alloc`
 /// and `notwig_free` for the host scratch heap.
 ///
 /// # ABI and panics
@@ -104,32 +104,43 @@ pub fn notwig_ext(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// Generates an RPC handle, wire request/response types, and a dispatcher for a trait.
 ///
 /// ```ignore
-/// #[notwig_ext_trait(id = "com.example.echo", version = 1)]
+/// #[notwig_ext_trait("com.example.echo@1")]
 /// pub trait Echo {
-///     fn echo(
-///         &self,
-///         context: &notwig_ext_api::ExtensionContext<'_>,
-///         value: String,
-///     ) -> Result<String, notwig_ext_api::ExtensionError>;
+///     fn echo(&self, value: String) -> Result<String, notwig_ext_api::ExtensionError>;
 /// }
 /// ```
 ///
-/// Methods must take `&self` followed by `&ExtensionContext<'_>`, have no
-/// generics or lifetime parameters, and return `Result<T, ExtensionError>`.
-/// Arguments and return values must be bitcode-serializable.
+/// The attribute argument is an `"interface.id@version"` string. Methods take
+/// `&self` followed by their wire arguments, have no generics or lifetime
+/// parameters, and return `Result<T, ExtensionError>`. Arguments and return
+/// values must be bitcode-serializable. The runtime context is injected into
+/// implementations, not into this interface.
 #[proc_macro_attribute]
 pub fn notwig_ext_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
     trait_macro::expand(attr, item)
 }
 
-/// Derives guest-side callable-object registration for an extension trait.
+/// Generates typed dispatch for an inherent implementation block.
 ///
 /// ```ignore
-/// #[derive(ExtensionCall)]
-/// #[extension_call(Echo)]
-/// struct Echoer;
+/// #[notwig_ext_impl(Echo)]
+/// impl Echoer {
+///     fn echo(
+///         &self,
+///         context: &notwig_ext_api::ExtensionContext<'_>,
+///         value: String,
+///     ) -> Result<String, notwig_ext_api::ExtensionError> {
+///         Ok(value)
+///     }
+/// }
 /// ```
-#[proc_macro_derive(ExtensionCall, attributes(extension_call))]
-pub fn derive_extension_call(item: TokenStream) -> TokenStream {
-    trait_macro::expand_derive(item)
+///
+/// The implementation method may take `&ExtensionContext<'_>` immediately after
+/// `&self`; that parameter is injected by the runtime and is not part of the
+/// wire request. Remaining parameters must match the interface method's
+/// arguments by name and type. The implementation id is `module_path!()` plus
+/// the implementing type name.
+#[proc_macro_attribute]
+pub fn notwig_ext_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
+    impl_macro::expand(attr, item)
 }

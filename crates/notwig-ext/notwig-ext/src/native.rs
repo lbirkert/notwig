@@ -35,6 +35,7 @@ type SubEditorCreateFn = unsafe extern "C" fn(*const u8, usize) -> i32;
 type SubEditorDestroyFn = unsafe extern "C" fn(i32);
 type SubEditorDrawFn = unsafe extern "C" fn(i32, *const u8, usize) -> NativeBytes;
 type CommandFn = unsafe extern "C" fn(*const u8, usize, *const u8, usize) -> NativeBytes;
+type InvokeFn = unsafe extern "C" fn(*const u8, usize) -> NativeBytes;
 type PhaseFn = unsafe extern "C" fn() -> i32;
 type RegistrationsFn = unsafe extern "C" fn() -> NativeBytes;
 
@@ -56,6 +57,7 @@ pub(crate) struct NativeLibrary {
     bottom_panel_destroy: Option<SubEditorDestroyFn>,
     bottom_panel_draw: Option<SubEditorDrawFn>,
     command: Option<CommandFn>,
+    invoke: Option<InvokeFn>,
     preload: Option<PhaseFn>,
     load: Option<PhaseFn>,
     unload: Option<PhaseFn>,
@@ -131,6 +133,10 @@ impl NativeLibrary {
                     .get::<CommandFn>(b"notwig_command_execute\0")
                     .ok()
                     .map(|command| *command),
+                invoke: library
+                    .get::<InvokeFn>(b"notwig_ext_invoke\0")
+                    .ok()
+                    .map(|invoke| *invoke),
                 preload: library
                     .get::<PhaseFn>(b"notwig_ext_preload\0")
                     .ok()
@@ -340,6 +346,21 @@ impl NativeInstance {
             .map_err(|error| ExtensionError::Abi(format!("decode bottom panel frame: {error}")))?;
         frame.validate().map_err(ExtensionError::Abi)?;
         Ok(frame)
+    }
+
+    pub(crate) fn invoke(
+        &mut self,
+        request: &notwig_ext_api::RuntimeRequest,
+    ) -> Result<notwig_ext_api::RuntimeResponse, ExtensionError> {
+        let Some(invoke) = self.library.invoke else {
+            return Err(ExtensionError::MissingExport("notwig_ext_invoke".into()));
+        };
+        let payload = notwig_ext_api::bitcode::serialize(request)
+            .map_err(|error| ExtensionError::Abi(format!("encode invoke request: {error}")))?;
+        let bytes = unsafe { invoke(payload.as_ptr(), payload.len()) };
+        let bytes = read_bytes(bytes)?;
+        notwig_ext_api::bitcode::deserialize::<notwig_ext_api::RuntimeResponse>(&bytes)
+            .map_err(|error| ExtensionError::Abi(format!("decode invoke response: {error}")))
     }
 
     pub(crate) fn execute_command(

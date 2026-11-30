@@ -242,8 +242,7 @@ impl Allpass {
 }
 
 /// Stereo algorithmic reverb with a host-owned wet FX chain.
-#[derive(Debug, Clone, notwig_ext_api::ExtensionCall)]
-#[extension_call(DeviceExtension)]
+#[derive(Debug, Clone)]
 pub struct ReverbDevice {
     sample_rate: f64,
     reverb_type: ReverbType,

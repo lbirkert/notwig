@@ -13,12 +13,13 @@ use crate::command::CommandEffect;
 use crate::context::ThemeSnapshot;
 use crate::extension_point::ExtensionPoint;
 use crate::panel_frame::{PanelFrame, PanelInput};
+use crate::rpc::ExtensionError;
 
 /// Extension point used for audio-editor sub-editor contributions.
 pub const AUDIO_SUB_EDITOR_POINT: &str = "notwig.audio_editor.sub_editor";
 /// Built-in typed extension point for audio sub-editor implementations.
 pub const EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR: ExtensionPoint<dyn AudioSubEditorExtension> =
-    ExtensionPoint::new(AUDIO_SUB_EDITOR_POINT);
+    ExtensionPoint::typed(AUDIO_SUB_EDITOR_POINT);
 /// Contract id and major version for audio-editor sub-editor contributions.
 pub const AUDIO_SUB_EDITOR_CONTRACT: &str = "notwig.audio_editor.sub_editor@1";
 /// Maximum length of a sub-editor title.
@@ -350,29 +351,18 @@ impl AudioSubEditorFrame {
 /// Author-facing extension-drawn audio-editor sub-editor.
 ///
 /// The host owns the surrounding editor, time mapping, playhead, snap, focus,
-/// validation, and undo. Implementations draw only inside their panel and
-/// return host-owned edits. Return [`CommandEffect::None`] on frames that do
-/// not commit an edit; the host applies an `Apply` effect as one undo batch.
-/// Clipboard changes travel in [`AudioSubEditorResponse::clipboard`].
-pub trait AudioSubEditorExtension: Send + 'static {
-    /// Creates a sub-editor instance. One instance is retained per clip and
-    /// contribution id while the extension host is loaded.
-    fn new() -> Self
-    where
-        Self: Sized;
-
+/// validation, and undo. Implementations own their egui context and any
+/// per-clip state, then return host-owned edits. Return
+/// [`CommandEffect::None`] on frames that do not commit an edit; the host
+/// applies an `Apply` effect as one undo batch.
+#[notwig_ext_api::notwig_ext_trait("notwig.audio_editor.sub_editor@1")]
+pub trait AudioSubEditorExtension {
     /// Returns the sub-editor metadata used by the editor selector.
-    fn descriptor() -> AudioSubEditorDescriptor
-    where
-        Self: Sized;
+    fn descriptor(&self) -> Result<AudioSubEditorDescriptor, ExtensionError>;
 
     /// Draws the sub-editor panel and returns requested host edits and
     /// clipboard updates.
-    fn draw(
-        &mut self,
-        ui: &mut egui::Ui,
-        context: &AudioSubEditorContext,
-    ) -> AudioSubEditorResponse;
+    fn draw(&self, context: AudioSubEditorContext) -> Result<AudioSubEditorFrame, ExtensionError>;
 }
 
 /// Host-side sink for extension-drawn audio sub-editors.

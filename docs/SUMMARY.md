@@ -33,6 +33,7 @@
 
 - [Architecture](03_development/00_architecture.md)
 - [Extension System](03_development/19_extension_system.md)
+- [Composable Application](03_development/29_composable_application.md)
 - [Audio Processing](03_development/02_audio_processing.md)
 - [Plugins](03_development/16_plugins.md)
 - [Logging and Diagnostics](03_development/22_logging_and_diagnostics.md)

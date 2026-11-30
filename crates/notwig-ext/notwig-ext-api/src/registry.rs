@@ -200,7 +200,7 @@ impl CoreExtensionRegistry {
 /// It is a borrowed view of the active host registry and can resolve other
 /// extension points without retaining registry locks.
 pub struct ExtensionContext<'a> {
-    registry: &'a CoreExtensionRegistry,
+    registry: Option<&'a CoreExtensionRegistry>,
     transport: Option<crate::SharedRpcTransport>,
     generation: u64,
 }
@@ -210,9 +210,35 @@ impl<'a> ExtensionContext<'a> {
     #[must_use]
     pub fn new(registry: &'a CoreExtensionRegistry) -> Self {
         Self {
-            registry,
+            registry: Some(registry),
             transport: None,
             generation: 0,
+        }
+    }
+
+    /// Creates a context with a transport but no host registry.
+    ///
+    /// Guest runtime dispatch uses this when it only needs to build outbound
+    /// handles.
+    #[must_use]
+    pub fn with_transport(transport: crate::SharedRpcTransport, generation: u64) -> Self {
+        Self {
+            registry: None,
+            transport: Some(transport),
+            generation,
+        }
+    }
+
+    /// Creates a context with no host registry or transport.
+    ///
+    /// Host-driven typed calls use this when the extension has no outbound
+    /// transport yet; implementations that call other points will fail.
+    #[must_use]
+    pub fn empty(generation: u64) -> Self {
+        Self {
+            registry: None,
+            transport: None,
+            generation,
         }
     }
 
@@ -224,7 +250,7 @@ impl<'a> ExtensionContext<'a> {
         generation: u64,
     ) -> Self {
         Self {
-            registry,
+            registry: Some(registry),
             transport: Some(transport),
             generation,
         }
@@ -236,7 +262,7 @@ impl<'a> ExtensionContext<'a> {
     ///
     /// Panics when the context was created without a scheduler.
     #[must_use]
-    pub fn get_extension_handle<T: crate::ExtensionHandle + ?Sized>(
+    pub fn get_extension_handle<T: crate::ExtensionTrait + ?Sized>(
         &self,
         point: ExtensionPoint<T>,
     ) -> T::Handle {
@@ -253,17 +279,21 @@ impl<'a> ExtensionContext<'a> {
     /// Returns all active implementations for a point.
     #[must_use]
     pub fn get_extensions<T: ?Sized + 'static>(&self, point: ExtensionPoint<T>) -> Vec<Arc<T>> {
-        self.registry.get_extensions(point)
+        self.registry
+            .map_or_else(Vec::new, |registry| registry.get_extensions(point))
     }
 
     /// Returns the single active implementation for a point.
     ///
     /// # Panics
     ///
-    /// Panics when zero or more than one implementation is active.
+    /// Panics when the context has no registry or when zero or more than one
+    /// implementation is active.
     #[must_use]
     pub fn get_extension<T: ?Sized + 'static>(&self, point: ExtensionPoint<T>) -> Arc<T> {
-        self.registry.get_extension(point)
+        self.registry
+            .expect("ExtensionContext has no registry")
+            .get_extension(point)
     }
 
     /// Returns the single active implementation for a point.
@@ -271,7 +301,10 @@ impl<'a> ExtensionContext<'a> {
         &self,
         point: ExtensionPoint<T>,
     ) -> Result<Arc<T>, RegistryError> {
-        self.registry.try_get_extension(point)
+        let Some(registry) = self.registry else {
+            return Err(RegistryError::Missing { point: point.id() });
+        };
+        registry.try_get_extension(point)
     }
 }
 

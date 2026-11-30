@@ -112,8 +112,7 @@ impl DcBlocker {
 }
 
 /// Soft clipper with tilt tone control.
-#[derive(Debug, Clone, notwig_ext_api::ExtensionCall)]
-#[extension_call(DeviceExtension)]
+#[derive(Debug, Clone)]
 pub struct ClipperDevice {
     drive: f64,
     knee: f64,

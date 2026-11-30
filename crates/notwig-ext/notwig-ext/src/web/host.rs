@@ -43,6 +43,7 @@ impl WebExtensionHost {
             EP_NOTWIG_DEVICES.id().to_owned(),
             ExtensionPointDescriptor {
                 id: EP_NOTWIG_DEVICES.id().to_owned(),
+                trait_id: None,
             },
         );
         let mut infos = Vec::new();
