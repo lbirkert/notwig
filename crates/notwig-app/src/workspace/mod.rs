@@ -26,6 +26,7 @@ mod clips;
 mod commands;
 mod device_clipboard;
 mod devices;
+mod document_edit;
 mod engine;
 mod persistence;
 #[cfg(not(target_arch = "wasm32"))]
@@ -36,6 +37,8 @@ mod render;
 mod sample_rate;
 mod tracks;
 mod transport;
+
+pub use document_edit::{DocumentEdit, EditError, UndoPolicy};
 
 pub use render::RenderSession;
 #[cfg(not(target_arch = "wasm32"))]

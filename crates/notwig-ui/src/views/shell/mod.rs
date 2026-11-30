@@ -24,6 +24,7 @@ mod drag_drop;
 mod help;
 mod layout;
 mod overlays;
+mod selection;
 mod shortcuts;
 mod splash;
 mod status_bar;

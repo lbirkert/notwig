@@ -27,8 +27,8 @@ pub use ids::{
     SendId, SliceId, TrackId,
 };
 pub use protocol::{
-    AffectedSet, Command, CommandPayload, DocChange, EngineMsg, PlanHandle, PlaybackSchedule,
-    Query, QueryResult, RtEvent, StateDelta,
+    AffectedSet, Command, CommandPayload, DocChange, EngineEffect, EngineMsg, PlanHandle,
+    PlaybackSchedule, Query, QueryResult, RtEvent, StateDelta,
 };
 pub use selection::{
     ArrangerSelection, AudioSelection, AutomationSelection, CurveSelection, EditorSelection,

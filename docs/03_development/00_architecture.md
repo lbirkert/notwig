@@ -106,8 +106,8 @@ that needs them; most cross-layer types live in `notwig-core`.
 | --- | --- | --- |
 | `S_doc` | Canonical project document | Serializable and undoable |
 | `S_rt` | Engine-owned transport, meters, and playback state | Not persisted |
-| `S_sel` | Canonical selection held by `Workspace`; arranger selection is restored with undo/redo | Not persisted |
-| `S_ui` | Ephemeral view state: drags, open panels, drafts, and editor-local selection still being migrated | Not persisted |
+| `S_sel` | Canonical arranger and editor selection held by `Workspace`; restored with undo/redo | Not persisted |
+| `S_ui` | Ephemeral view state: drags, open panels, drafts, and the per-frame selection working copy | Not persisted |
 
 `ProjectDoc` is the single source of truth for tracks, clips, devices, assets,
 transport locates, and mixer/device parameter values. `ProjectSelection` is a
@@ -137,9 +137,14 @@ flowchart LR
 
 The UI never mutates `ProjectDoc` directly. `notwig-app::Workspace` applies
 commands, records undo history, and decides whether the engine needs a full
-rebuild or a lightweight synchronization message. Command apply, batching,
+rebuild or a lightweight synchronization message. Multi-command actions use a
+`DocumentEdit` draft: commands apply in place, one commit validates the draft,
+allocates one revision, records one undo entry, restores or updates the
+canonical selection, and publishes one engine effect. Command apply primitives,
 deltas, and undo history live in `notwig-core::apply` and the app history; the
-view/intent boundary lives in the UI and app layers.
+view/intent boundary lives in the UI and app layers. Selection is canonical
+session state, not serialized project data, and is synchronized through the UI
+working copy each frame.
 
 ### Engine builds
 

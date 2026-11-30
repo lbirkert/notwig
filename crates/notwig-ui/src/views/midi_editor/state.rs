@@ -240,6 +240,20 @@ impl MidiEditorState {
     }
 
     #[doc(hidden)]
+    pub(crate) fn selection_snapshot(&self) -> (SelectionGroup<NoteId>, Option<RangeMus>) {
+        (self.selected.clone(), self.time_selection)
+    }
+
+    pub(crate) fn apply_selection_snapshot(
+        &mut self,
+        selected: SelectionGroup<NoteId>,
+        time: Option<RangeMus>,
+    ) {
+        self.selected = selected;
+        self.time_selection = time;
+        self.time_selection_explicit = time.is_some();
+    }
+
     pub fn selection_mode(&self) -> Option<notwig_core::edit::SelectionMode> {
         self.selection().mode()
     }

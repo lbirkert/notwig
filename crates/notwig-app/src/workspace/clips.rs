@@ -7,7 +7,7 @@ use notwig_core::{AssetId, ClipId, ClipPayload, Db, Id, TrackId};
 use notwig_ui::Clipboard;
 use uuid::Uuid;
 
-use super::Workspace;
+use super::{DocumentEdit, UndoPolicy, Workspace};
 
 impl Workspace {
     pub fn create_midi_clip(
@@ -137,8 +137,19 @@ impl Workspace {
         asset_id: AssetId,
         start: notwig_core::TimeMus,
     ) -> Result<(), String> {
-        let entry = self
-            .doc
+        let mut edit = self.begin_edit(UndoPolicy::Record);
+        Self::insert_audio_clip_at_into(&mut edit, track_id, asset_id, start)?;
+        self.commit_edit(edit).map_err(|err| err.to_string())
+    }
+
+    pub(super) fn insert_audio_clip_at_into(
+        edit: &mut DocumentEdit,
+        track_id: TrackId,
+        asset_id: AssetId,
+        start: notwig_core::TimeMus,
+    ) -> Result<(), String> {
+        let doc = edit.doc();
+        let entry = doc
             .assets
             .assets
             .get(&asset_id)
@@ -147,11 +158,11 @@ impl Workspace {
         let duration = entry
             .duration_samples
             .ok_or_else(|| "asset has no duration".to_string())?;
-        let length = self.doc.tempo_map().samples_to_mus(duration);
+        let length = doc.tempo_map().samples_to_mus(duration);
         let range =
             notwig_core::RangeMus::new(start, start + length).map_err(|err| err.to_string())?;
         let id = Id::<ClipMarker>::from_uuid(Uuid::new_v4());
-        let payloads = vec![CommandPayload::CreateClip {
+        edit.apply(CommandPayload::CreateClip {
             id,
             track_id,
             kind: notwig_core::ClipKind::Audio,
@@ -169,8 +180,9 @@ impl Workspace {
                 slices: Vec::new(),
                 slices_enabled: false,
             }),
-        }];
-        self.apply_batch(payloads)
+        })
+        .map_err(|err| err.to_string())?;
+        Ok(())
     }
 
     pub fn relocate_clips(

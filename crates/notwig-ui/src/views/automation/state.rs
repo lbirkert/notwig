@@ -18,6 +18,19 @@ pub struct AutomationEditorState {
 }
 
 impl AutomationEditorState {
+    pub(crate) fn selection_snapshot(&self) -> (BTreeSet<usize>, Option<RangeMus>) {
+        (self.selected.clone(), self.time_selection)
+    }
+
+    pub(crate) fn apply_selection_snapshot(
+        &mut self,
+        selected: BTreeSet<usize>,
+        time: Option<RangeMus>,
+    ) {
+        self.selected = selected;
+        self.time_selection = time;
+    }
+
     #[must_use]
     pub fn new(lane_id: AutomationLaneId, curve: Curve) -> Self {
         Self {

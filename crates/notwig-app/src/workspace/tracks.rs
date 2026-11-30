@@ -5,7 +5,7 @@ use notwig_core::protocol::CommandPayload;
 use notwig_core::{ClipPayload, Db, Id, TrackId, TrackKind};
 use uuid::Uuid;
 
-use super::Workspace;
+use super::{DocumentEdit, UndoPolicy, Workspace};
 
 impl Workspace {
     pub fn create_track(&mut self, kind: TrackKind) -> Result<TrackId, String> {
@@ -26,13 +26,26 @@ impl Workspace {
         parent: Option<TrackId>,
         index: Option<usize>,
     ) -> Result<TrackId, String> {
+        let mut edit = self.begin_edit(UndoPolicy::Record);
+        let track = Self::create_track_with_parent_into(&mut edit, kind, parent, index)?;
+        self.commit_edit(edit).map_err(|err| err.to_string())?;
+        Ok(track)
+    }
+
+    fn create_track_with_parent_into(
+        edit: &mut DocumentEdit,
+        kind: TrackKind,
+        parent: Option<TrackId>,
+        index: Option<usize>,
+    ) -> Result<TrackId, String> {
         let track = Id::<TrackMarker>::from_uuid(Uuid::new_v4());
         let chain = Id::<DeviceChainMarker>::from_uuid(Uuid::new_v4());
+        let count = edit.doc().tracks.len();
         let name = match kind {
-            TrackKind::Group => format!("Group {}", self.doc.tracks.len()),
-            _ => format!("{} {}", kind.name(), self.doc.tracks.len()),
+            TrackKind::Group => format!("Group {count}"),
+            _ => format!("{} {count}", kind.name()),
         };
-        self.apply(CommandPayload::CreateTrack {
+        edit.apply(CommandPayload::CreateTrack {
             id: track,
             chain_id: chain,
             kind,
@@ -40,7 +53,8 @@ impl Workspace {
             parent,
             index,
             color: None,
-        })?;
+        })
+        .map_err(|err| err.to_string())?;
         Ok(track)
     }
 
@@ -82,20 +96,24 @@ impl Workspace {
             .iter()
             .position(|id| *id == first)
             .unwrap_or(siblings.len());
-        let group = self.create_track_with_parent(TrackKind::Group, parent, Some(index))?;
+        let mut edit = self.begin_edit(UndoPolicy::Record);
+        let group =
+            Self::create_track_with_parent_into(&mut edit, TrackKind::Group, parent, Some(index))?;
         for track in selected {
-            let next = self
-                .doc
+            let next = edit
+                .doc()
                 .track_order
                 .children
                 .get(&group)
                 .map_or(0, Vec::len);
-            self.apply(CommandPayload::MoveTrack {
+            edit.apply(CommandPayload::MoveTrack {
                 id: track,
                 parent: Some(group),
                 index: next,
-            })?;
+            })
+            .map_err(|err| err.to_string())?;
         }
+        self.commit_edit(edit).map_err(|err| err.to_string())?;
         Ok(group)
     }
 
@@ -124,37 +142,43 @@ impl Workspace {
             .iter()
             .position(|id| *id == track_id)
             .map_or(siblings.len(), |index| index + 1);
-        let new_track = self.create_track_with_parent(track.kind, parent, Some(index))?;
-        self.apply(CommandPayload::RenameTrack {
+        let mut edit = self.begin_edit(UndoPolicy::Record);
+        let new_track =
+            Self::create_track_with_parent_into(&mut edit, track.kind, parent, Some(index))?;
+        edit.apply(CommandPayload::RenameTrack {
             id: new_track,
             name: format!("{} copy", track.name),
-        })?;
-        self.apply(CommandPayload::SetTrackMixer {
+        })
+        .map_err(|err| err.to_string())?;
+        edit.apply(CommandPayload::SetTrackMixer {
             id: new_track,
             volume_db: Some(track.mixer.volume_db),
             pan: Some(track.mixer.pan),
             mute: Some(track.mixer.mute),
             solo: Some(track.mixer.solo),
-        })?;
+        })
+        .map_err(|err| err.to_string())?;
         if !track.active {
-            self.apply(CommandPayload::SetTrackActive {
+            edit.apply(CommandPayload::SetTrackActive {
                 id: new_track,
                 active: false,
-            })?;
+            })
+            .map_err(|err| err.to_string())?;
         }
         if track.io.audio_out != notwig_core::tracks::TrackOutput::Default {
-            self.apply(CommandPayload::SetTrackRoute {
+            edit.apply(CommandPayload::SetTrackRoute {
                 id: new_track,
                 audio_out: track.io.audio_out,
-            })?;
+            })
+            .map_err(|err| err.to_string())?;
         }
-        let new_chain = self
-            .doc
+        let new_chain = edit
+            .doc()
             .tracks
             .get(&new_track)
             .ok_or_else(|| "duplicated track missing".to_string())?
             .main_chain;
-        self.duplicate_chain_devices(track.main_chain, new_chain)?;
+        self.duplicate_chain_devices_into(&mut edit, track.main_chain, new_chain)?;
 
         let clips: Vec<notwig_core::ClipEntity> = self
             .doc
@@ -173,14 +197,16 @@ impl Workspace {
                     note.id = Id::<NoteMarker>::from_uuid(Uuid::new_v4());
                 }
             }
-            self.apply(CommandPayload::CreateClip {
+            edit.apply(CommandPayload::CreateClip {
                 id: Id::<ClipMarker>::from_uuid(Uuid::new_v4()),
                 track_id: new_track,
                 kind: clip.kind,
                 range: clip.range,
                 payload,
-            })?;
+            })
+            .map_err(|err| err.to_string())?;
         }
+        self.commit_edit(edit).map_err(|err| err.to_string())?;
         Ok(new_track)
     }
 

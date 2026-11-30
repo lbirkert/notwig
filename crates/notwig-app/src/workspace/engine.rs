@@ -289,7 +289,7 @@ impl Workspace {
         }
     }
 
-    fn transport_update(&self, playhead_samples: u64) -> TransportUpdate {
+    pub(super) fn transport_update(&self, playhead_samples: u64) -> TransportUpdate {
         let map = self.doc.tempo_map();
         let (loop_start, loop_end) = self.doc.transport.loop_range.map_or((None, None), |range| {
             (

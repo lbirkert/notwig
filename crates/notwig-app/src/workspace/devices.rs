@@ -11,11 +11,12 @@ use notwig_core::{
 use notwig_plugins::{PluginDescriptor, PluginState};
 use uuid::Uuid;
 
-use super::{PLUGIN_STATE_ENCODING, Workspace};
+use super::{DocumentEdit, PLUGIN_STATE_ENCODING, Workspace};
 
 impl Workspace {
-    pub(super) fn duplicate_chain_devices(
-        &mut self,
+    pub(super) fn duplicate_chain_devices_into(
+        &self,
+        edit: &mut DocumentEdit,
         from_chain: DeviceChainId,
         to_chain: DeviceChainId,
     ) -> Result<(), String> {
@@ -35,7 +36,7 @@ impl Workspace {
                 .iter()
                 .map(|_| Id::<DeviceChainMarker>::from_uuid(Uuid::new_v4()))
                 .collect();
-            self.apply(CommandPayload::InsertDevice {
+            edit.apply(CommandPayload::InsertDevice {
                 id: new_device,
                 type_id: device.type_id.clone(),
                 version: Some(device.version),
@@ -44,33 +45,38 @@ impl Workspace {
                 index: Some(index),
                 child_chain_ids: child_chains.clone(),
                 name: device.name.clone(),
-            })?;
+            })
+            .map_err(|err| err.to_string())?;
             for (old_child, new_child) in device.child_chains.iter().zip(&child_chains) {
-                self.duplicate_chain_devices(*old_child, *new_child)?;
+                self.duplicate_chain_devices_into(edit, *old_child, *new_child)?;
             }
             if device.bypass {
-                self.apply(CommandPayload::SetDeviceBypass {
+                edit.apply(CommandPayload::SetDeviceBypass {
                     device_id: new_device,
                     bypass: true,
-                })?;
+                })
+                .map_err(|err| err.to_string())?;
             }
             if !device.active {
-                self.apply(CommandPayload::SetDeviceActive {
+                edit.apply(CommandPayload::SetDeviceActive {
                     device_id: new_device,
                     active: false,
-                })?;
+                })
+                .map_err(|err| err.to_string())?;
             }
-            self.apply(CommandPayload::SetDeviceState {
+            edit.apply(CommandPayload::SetDeviceState {
                 device_id: new_device,
                 state_ref: device.state_ref.clone(),
-            })?;
+            })
+            .map_err(|err| err.to_string())?;
             for (param_id, value) in device.param_values {
-                self.apply(CommandPayload::SetParam {
+                edit.apply(CommandPayload::SetParam {
                     device_id: new_device,
                     param_id,
                     value,
                     ramp: None,
-                })?;
+                })
+                .map_err(|err| err.to_string())?;
             }
         }
         Ok(())

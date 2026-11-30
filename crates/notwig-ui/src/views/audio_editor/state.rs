@@ -167,6 +167,27 @@ impl ClipEditorState {
     }
 
     #[doc(hidden)]
+    pub(crate) fn selection_snapshot(
+        &self,
+    ) -> (SelectionGroup<SliceId>, Option<RangeMus>, BTreeSet<usize>) {
+        (
+            self.selected.clone(),
+            self.bar_selection,
+            self.curve_selection.clone(),
+        )
+    }
+
+    pub(crate) fn apply_selection_snapshot(
+        &mut self,
+        selected: SelectionGroup<SliceId>,
+        time: Option<RangeMus>,
+        curve: BTreeSet<usize>,
+    ) {
+        self.selected = selected;
+        self.bar_selection = time;
+        self.curve_selection = curve;
+    }
+
     pub fn selection_mode(&self) -> Option<notwig_core::edit::SelectionMode> {
         let selection = if self.selected.is_empty() {
             self.bar_selection.map_or_else(Selection::default, |range| {

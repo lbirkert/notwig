@@ -8,7 +8,7 @@ use notwig_core::{
 use notwig_ui::AudioWaveform;
 use uuid::Uuid;
 
-use super::Workspace;
+use super::{DocumentEdit, UndoPolicy, Workspace};
 
 impl Workspace {
     pub(super) fn insert_waveform(&mut self, asset_id: AssetId, buffer: Arc<AudioAssetBuffer>) {
@@ -358,16 +358,25 @@ impl Workspace {
             original_sample_rate: Some(probe.sample_rate),
             original_channels: Some(probe.channels),
         };
-        self.apply(CommandPayload::RegisterAsset { asset_id, entry })?;
+        let mut edit = self.begin_edit(UndoPolicy::Record);
+        if let Err(err) = edit.apply(CommandPayload::RegisterAsset { asset_id, entry }) {
+            if pending {
+                self.pending_import_dirs.remove(&asset_id);
+                let _ = std::fs::remove_dir_all(&target);
+            }
+            return Err(err.to_string());
+        }
         let placed = match placement {
             AudioImportPlacement::Clip { track_id, start } => {
-                self.insert_audio_clip_at(track_id, asset_id, start)
+                Self::insert_audio_clip_at_into(&mut edit, track_id, asset_id, start)
             }
             AudioImportPlacement::Slice { clip_id, at } => {
-                self.add_audio_slice(clip_id, asset_id, at)
+                Self::add_audio_slice_into(&mut edit, clip_id, asset_id, at)
             }
         };
-        if let Err(err) = placed {
+        if let Err(err) =
+            placed.and_then(|()| self.commit_edit(edit).map_err(|err| err.to_string()))
+        {
             if pending {
                 self.pending_import_dirs.remove(&asset_id);
                 let _ = std::fs::remove_dir_all(&target);
@@ -391,10 +400,12 @@ impl Workspace {
         let buffer = Arc::new(imported.buffer);
         self.insert_waveform(asset_id, Arc::clone(&buffer));
         self.assets.insert(asset_id, buffer);
-        self.apply(CommandPayload::ReplaceAsset {
+        let mut edit = self.begin_edit(UndoPolicy::Record);
+        edit.apply(CommandPayload::ReplaceAsset {
             asset_id,
             entry: imported.entry,
-        })?;
+        })
+        .map_err(|err| err.to_string())?;
         let map = self.doc.tempo_map();
         let clip_ids: Vec<ClipId> = self
             .doc
@@ -414,7 +425,7 @@ impl Workspace {
             };
             let end = clip.range.start + map.samples_to_mus(duration);
             if let Ok(range) = notwig_core::RangeMus::new(clip.range.start, end) {
-                self.apply(CommandPayload::EditClip {
+                edit.apply(CommandPayload::EditClip {
                     clip_id,
                     range: Some(range),
                     name: None,
@@ -428,9 +439,11 @@ impl Workspace {
                         fade_in_samples: None,
                         fade_out_samples: None,
                     }),
-                })?;
+                })
+                .map_err(|err| err.to_string())?;
             }
         }
+        self.commit_edit(edit).map_err(|err| err.to_string())?;
         self.prepare_asset();
         self.status = Some("Audio import finished.".into());
         Ok(())
@@ -444,8 +457,21 @@ impl Workspace {
         asset_id: AssetId,
         at: notwig_core::TimeMus,
     ) -> Result<(), String> {
-        let clip = self
-            .doc
+        let mut edit = self.begin_edit(UndoPolicy::Record);
+        Self::add_audio_slice_into(&mut edit, clip_id, asset_id, at)?;
+        self.commit_edit(edit).map_err(|err| err.to_string())?;
+        self.status = Some("Added audio event.".into());
+        Ok(())
+    }
+
+    pub(super) fn add_audio_slice_into(
+        edit: &mut DocumentEdit,
+        clip_id: ClipId,
+        asset_id: AssetId,
+        at: notwig_core::TimeMus,
+    ) -> Result<(), String> {
+        let doc = edit.doc();
+        let clip = doc
             .arranger
             .clips
             .get(&clip_id)
@@ -454,16 +480,16 @@ impl Workspace {
         let ClipPayload::Audio(audio) = &clip.payload else {
             return Err("clip is not an audio clip".into());
         };
-        let duration = self
-            .doc
+        let duration = doc
             .assets
             .assets
             .get(&asset_id)
             .ok_or_else(|| "asset not found".to_string())?
             .duration_samples
             .ok_or_else(|| "asset has no duration".to_string())?;
-        let entering_slice_mode = !audio.uses_slices();
-        let mut slices = if entering_slice_mode {
+        let mut slices = if audio.uses_slices() {
+            audio.slices.clone()
+        } else {
             vec![notwig_core::sequencer::AudioSlice {
                 id: notwig_core::SliceId::from_uuid(Uuid::new_v4()),
                 start: notwig_core::TimeMus::zero(),
@@ -473,15 +499,7 @@ impl Workspace {
                 gain_db: audio.gain_db,
                 asset_id: None,
             }]
-        } else {
-            audio.slices.clone()
         };
-        if entering_slice_mode {
-            self.apply(CommandPayload::SetClipSlices {
-                clip_id,
-                slices: slices.clone(),
-            })?;
-        }
         let start = at.max(notwig_core::TimeMus::zero());
         slices.push(notwig_core::sequencer::AudioSlice {
             id: notwig_core::SliceId::from_uuid(Uuid::new_v4()),
@@ -492,8 +510,8 @@ impl Workspace {
             gain_db: Db(0.0),
             asset_id: Some(asset_id),
         });
-        self.apply(CommandPayload::SetClipSlices { clip_id, slices })?;
-        self.status = Some("Added audio event.".into());
+        edit.apply(CommandPayload::SetClipSlices { clip_id, slices })
+            .map_err(|err| err.to_string())?;
         Ok(())
     }
 }

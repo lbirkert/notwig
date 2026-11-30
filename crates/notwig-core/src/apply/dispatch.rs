@@ -4,7 +4,8 @@ use crate::CoreError;
 use crate::domain::ProjectDoc;
 use crate::ids::{DeviceId, TrackId};
 use crate::protocol::{
-    AffectedSet, Command, CommandPayload, DocChange, EngineMsg, PlaybackSchedule, StateDelta,
+    AffectedSet, Command, CommandPayload, DocChange, EngineEffect, EngineMsg, PlaybackSchedule,
+    StateDelta,
 };
 
 use super::{
@@ -58,11 +59,42 @@ pub(crate) fn apply_in_place(
 ) -> Result<ApplyOutcome, CoreError> {
     let mut changes = Changes::default();
     let engine_msgs = apply_payload(doc, &command.payload, &mut changes)?;
+    let engine = engine_effect(&command.payload, &engine_msgs);
     Ok(ApplyOutcome {
         changes: changes.changes,
         affected: changes.affected,
         engine_msgs,
+        engine,
     })
+}
+
+fn engine_effect(payload: &CommandPayload, messages: &[EngineMsg]) -> EngineEffect {
+    if payload.requires_plan_rebuild() {
+        return EngineEffect::Structural;
+    }
+    if matches!(
+        payload,
+        CommandPayload::SetTransport {
+            playing: None,
+            playhead: None,
+            loop_enabled: None,
+            loop_range: None,
+            metronome: Some(_),
+        }
+    ) {
+        return EngineEffect::Metronome;
+    }
+    if matches!(
+        payload,
+        CommandPayload::SetTransport { .. } | CommandPayload::Pause | CommandPayload::Stop
+    ) {
+        return EngineEffect::Transport {
+            all_notes_off: messages
+                .iter()
+                .any(|message| matches!(message, EngineMsg::AllNotesOff)),
+        };
+    }
+    EngineEffect::Sync
 }
 
 fn apply_payload(

@@ -9,7 +9,7 @@ mod tracks;
 mod transport;
 
 use crate::domain::ProjectDoc;
-use crate::protocol::{AffectedSet, DocChange, EngineMsg, StateDelta};
+use crate::protocol::{AffectedSet, DocChange, EngineEffect, EngineMsg, StateDelta};
 
 pub(crate) use audio::audio_slice_window_set;
 pub use dispatch::apply;
@@ -28,6 +28,7 @@ pub struct ApplyOutcome {
     pub changes: Vec<DocChange>,
     pub affected: AffectedSet,
     pub engine_msgs: Vec<EngineMsg>,
+    pub engine: EngineEffect,
 }
 
 /// Applies one command in place.
