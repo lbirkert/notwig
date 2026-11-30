@@ -302,9 +302,10 @@ loop processes the top frame:
   budget.
 - A `Pending` task without an enqueued call is an invariant violation.
 
-The legacy synchronous host path and `block_on` bridge remain temporarily for
-descriptors, commands, and UI draws. They are removed once every host call site
-uses the scheduler.
+The host uses the task path for descriptors, commands, and typed UI draws on
+both native and browser targets. Legacy `notwig_ext_invoke` guest exports and the
+guest-side `block_on` bridge remain for older packages and author compatibility,
+not as the host call model.
 
 ### 5.3 Current call integration
 
@@ -317,7 +318,7 @@ uses the scheduler.
 | Cross-package WASM task ABI test (WAT guests) | Implemented |
 | Rust-authored cross-package integration test | Pending |
 | Legacy `notwig_ext_invoke` guest exports | Retained; host unused |
-| Browser typed task invoke | Pending; browser keeps the legacy path |
+| Browser typed task invoke | Implemented through the same scheduler and host-call imports |
 
 ### 5.4 Async-only extension traits
 
@@ -550,8 +551,9 @@ panics.
   the app.
 - `Cx::get_extensions` resolves targets from the host call table; the table is
   populated from typed extension trait registrations.
-- The browser host still uses the legacy command/panel path; typed invoke is not
-  wired there.
+- The browser host now uses the typed scheduler for descriptors, commands,
+  sub-editors, and bottom panels. Legacy `notwig_command_execute`/panel exports
+  remain only as a fallback for older packages.
 - Package clipboard contributions are not discovered or installed.
 - Panel IME, accessibility trees, overlay windows, host font sharing, and
   per-frame performance budgets remain open.
@@ -596,9 +598,8 @@ panics.
 - `host_runtime.rs`: connects the scheduler to stable extension instances and
   the shared guest call state.
 - `call_state.rs`: host call queue/reply table shared with guest imports.
-- `runtime.rs`: legacy per-extension runtime threads, routing, reentrant pumping.
 - `abi/`, `native.rs`: native/WASM execution.
-- `web/`: browser host.
+- `web/`: browser host, scheduler bridge, JS host-call glue, and typed ABI.
 - `bottom_panel.rs`, `sub_editor.rs`, `panel.rs`, `device.rs`: host adapters.
 
 `notwig-ui` / `notwig-app`:

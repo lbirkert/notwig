@@ -86,11 +86,11 @@ flowchart LR
   `EP_NOTWIG_CLIPBOARD`. Extension traits are registered on points; interfaces
   add a generated `Handle`, structural `HASH` + `ABI_VERSION`, and typed
   request/response payloads.
-  Extension-trait methods are async. The host still uses the synchronous
-  `notwig_ext_invoke` export as a compatibility bridge for descriptors, commands,
-  and UI draws; guest task exports and package-to-package scheduling are still
-  being wired. The development design is in
-  [`Extension System`](../03_development/19_extension_system.md).
+  Extension-trait methods are async. Native and browser hosts run typed
+  descriptors, commands, and UI draws through the task scheduler; guest task
+  exports and package-to-package scheduling are implemented. The legacy
+  `notwig_ext_invoke` export remains for older packages. The development design
+  is in [`Extension System`](../03_development/19_extension_system.md).
 - `cargo notwig-ext` scaffolds extensions and builds target-specific ZIPs. It
   reads a source `extension.json` without `entrypoints`, adds the selected
   entrypoint, filters `includes` by target, removes `includes`, and bundles the

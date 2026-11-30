@@ -1,9 +1,9 @@
 # Task Runtime and Polling ABI
 
-Status: implemented for typed interfaces at ABI version `10`. Typed commands,
-descriptors, bottom panels, and audio sub-editors run through the host scheduler.
-Legacy `notwig_ext_invoke` exports remain for older packages, but the host no
-longer uses them.
+Status: implemented for typed interfaces at ABI version `10` on native and
+browser targets. Typed commands, descriptors, bottom panels, and audio
+sub-editors run through the host scheduler. Legacy `notwig_ext_invoke` exports
+remain for older packages, but the host no longer uses them.
 
 This page is the implementation reference for the host scheduler, the guest task
 table, and the polling ABI. Author-facing recipes live in
@@ -47,8 +47,10 @@ flowchart LR
 ```
 
 The guest exports `notwig_task_start`, `notwig_task_poll`, and
-`notwig_task_release`. WASM guests import the host calls directly; native guests
-receive a `HostApi` function table through `notwig_host_install`.
+`notwig_task_release`. Native WASM guests import the host calls through
+wasmtime; browser guests receive equivalent JavaScript imports backed by the same
+`HostCallState`. Native shared libraries receive a `HostApi` function table
+through `notwig_host_install`.
 
 ## 3. Frame stack
 
@@ -208,5 +210,7 @@ queries, and typed UI draws call it from the host.
 - Legacy `notwig_ext_invoke` guest exports remain for compatibility, but the
   host no longer uses them for typed commands, descriptors, or UI draws.
 - Prebuilt extension ZIPs must be rebuilt for ABI `10`.
+- Browser tasks are driven synchronously on the UI thread. The browser has no
+  separate worker scheduler or fuel metering.
 - The cross-package test uses WAT guests to exercise the real WASM task ABI and
   host calls. A Rust-authored package-to-package test is still desirable.
