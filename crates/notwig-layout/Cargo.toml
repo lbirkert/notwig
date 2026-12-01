@@ -1,0 +1,16 @@
+[package]
+name = "notwig-layout"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emath = "0.32"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+egui = { workspace = true }

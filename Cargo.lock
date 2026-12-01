@@ -2689,6 +2689,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "notwig-layout"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "emath",
+]
+
+[[package]]
 name = "notwig-plugins"
 version = "0.1.0"
 dependencies = [
