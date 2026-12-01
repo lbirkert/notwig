@@ -55,7 +55,7 @@ dispatchers are implemented in `notwig-ext-api` and ready for that host wiring.
 | `web/instance/mod.rs` | Browser WASM instance and export lookups |
 | `web/instance/host.rs` | JS host object and bounded `log/notify` glue |
 | `web/instance/memory.rs` | Browser typed-array memory access |
-| `ui_host.rs` | Host-owned UI builder sessions, scope floors, checkpoints, and operation budgets |
+| `ui_host.rs` | Host-owned UI builder sessions, nested child frames, rollback, and operation budgets |
 | `web/instance/abi.rs` | Browser exported ABI calls |
 | `web/instance/status.rs` | Browser JS error conversion |
 

@@ -1,5 +1,5 @@
 use notwig_ext_api::{
-    Cx, ExtensionError, UiHandle, UiSurfaceDescriptor, UiSurfaceExtension,
+    Cx, ExtensionError, UiContext, UiHandle, UiSurfaceDescriptor, UiSurfaceExtension,
     UiSurfaceExtensionDispatcher, UiSurfaceExtensionRequest, UiSurfaceExtensionResponse,
     notwig_ext_impl,
 };
@@ -19,13 +19,24 @@ impl ExampleSurface {
         })
     }
 
-    async fn draw(&self, _cx: &Cx, ui: UiHandle) -> Result<(), ExtensionError> {
-        let _ = ui;
+    async fn draw(&self, _cx: &Cx, context: UiContext, ui: UiHandle) -> Result<(), ExtensionError> {
+        let _ = (context, ui);
         Ok(())
     }
 }
 
 #[test]
-fn surface_impl_compiles_with_injected_cx() {
+fn surface_impl_compiles_with_injected_cx_and_context() {
     let _ = ExampleSurface;
+}
+
+#[test]
+fn descriptor_rejects_invalid_extension_id() {
+    let descriptor = UiSurfaceDescriptor {
+        id: "surface".into(),
+        title: "Surface".into(),
+        default_size: [100.0, 80.0],
+        extension_id: Some(String::new()),
+    };
+    assert!(descriptor.validate().is_err());
 }

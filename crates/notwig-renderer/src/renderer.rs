@@ -1,5 +1,5 @@
 use egui::Context;
-use emath::{Rect, Vec2};
+use emath::Vec2;
 
 use crate::{Scene, Theme, UiNode};
 
@@ -41,10 +41,5 @@ impl Renderer {
 
     pub fn paint(&self, scene: &Scene, painter: &egui::Painter) {
         scene.paint(painter, &self.theme);
-    }
-
-    #[must_use]
-    pub fn layout_rect(&self, root: &UiNode, rect: Rect) -> Scene {
-        self.layout(root, rect.size())
     }
 }

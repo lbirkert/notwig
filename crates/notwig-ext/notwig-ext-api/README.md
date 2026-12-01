@@ -33,8 +33,9 @@ modules. The host uses the same wire types to validate and composite panels.
   `#[notwig_ext_trait]`/`#[notwig_ext_impl]` generation, and bitcode RPC;
 - guest task storage (`Task`, `TaskPoll`), the `Cx`/`HostCalls` host-call
   interface, and `RpcTransport::invoke_task`;
-- host-owned UI builder tokens and operations (`UiHandle`, `UiOp`, `UiLayout`,
-  `UiContext`).
+- host-owned UI builder tokens, operations, context, and surface contract
+  (`UiHandle`, `UiOp`, `UiLayout`, `UiPadding`, `UiContext`, `UiSurfaceExtension`,
+  `UiSurfaceDescriptor`, `EP_NOTWIG_UI_SURFACE`).
 - `CoreExtensionRegistry` for host/core points;
 - `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`,
   `ClipboardProvider`, and their point contracts;
@@ -47,10 +48,21 @@ modules. The host uses the same wire types to validate and composite panels.
   guest-managed offset. The native `*_ptr` helpers are `unsafe fn` with explicit
   `# Safety` contracts; callers must guarantee pointer validity and alignment.
 
-Panel rendering is egui-only. The guest runs a private `egui::Context`; the
-host only receives validated, tessellated meshes and texture deltas. There is
-no render-neutral command IR. Extension panels should use the shared components
-from `notwig-ui` for knobs, meters, labels, sections, toggles, and dropdowns.
+There are two extension UI paths:
+
+- **Guest-egui panels.** The existing device panels, audio sub-editors, and
+  bottom panels run a private `egui::Context`; the host receives validated,
+  tessellated meshes and texture deltas. These panels should use the shared
+  components from `notwig-ui`.
+- **Host-owned UI surfaces.** `UiSurfaceExtension` receives a bounded
+  `UiContext` and a `UiHandle` token, then emits `UiOp` operations. The host
+  owns validation, layout, painting, and composition; the portable operation
+  log is render-neutral and does not contain egui paint data. A guest-egui leaf
+  remains available for complex custom painting.
+
+The host-owned surface contract is scaffolded but package registration, host
+`ui_op` imports, and renderer wiring are not complete yet, so it is not listed
+as an authoring recipe.
 
 This crate has no `wasmtime` and no I/O. Keep wire-format changes versioned
 through `notwig_ext_api::ABI_VERSION` (currently `10`). Extensions register typed `AudioSubEditorExtension` and `BottomPanelExtension` interfaces for custom audio-editor sub-editors and editor bottom panels; implementations own their egui context and state.

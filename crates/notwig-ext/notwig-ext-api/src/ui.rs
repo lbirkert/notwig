@@ -35,14 +35,68 @@ impl UiHandle {
     }
 }
 
+/// Padding in points, in visual order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct UiPadding {
+    pub left: f32,
+    pub right: f32,
+    pub top: f32,
+    pub bottom: f32,
+}
+
+impl UiPadding {
+    pub const ZERO: Self = Self {
+        left: 0.0,
+        right: 0.0,
+        top: 0.0,
+        bottom: 0.0,
+    };
+
+    #[must_use]
+    pub const fn all(value: f32) -> Self {
+        Self {
+            left: value,
+            right: value,
+            top: value,
+            bottom: value,
+        }
+    }
+
+    pub fn validate(self) -> Result<(), String> {
+        if [self.left, self.right, self.top, self.bottom]
+            .iter()
+            .any(|v| !v.is_finite() || *v < 0.0)
+        {
+            return Err("invalid layout padding".into());
+        }
+        Ok(())
+    }
+}
+
 /// Container kind opened by [`UiOp::Begin`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum UiLayout {
-    Column,
-    Row,
-    Stack,
+    Column { gap: f32, padding: UiPadding },
+    Row { gap: f32, padding: UiPadding },
+    Stack { padding: UiPadding },
     ScrollVertical,
     ScrollHorizontal,
+}
+
+impl UiLayout {
+    pub fn validate(self) -> Result<(), String> {
+        match self {
+            Self::Column { gap, padding } | Self::Row { gap, padding } => {
+                if !gap.is_finite() || gap < 0.0 {
+                    return Err("invalid layout gap".into());
+                }
+                padding.validate()?;
+            }
+            Self::Stack { padding } => padding.validate()?,
+            Self::ScrollVertical | Self::ScrollHorizontal => {}
+        }
+        Ok(())
+    }
 }
 
 /// One host-owned UI builder operation.
@@ -50,8 +104,6 @@ pub enum UiLayout {
 pub enum UiOp {
     Begin {
         layout: UiLayout,
-        gap: f32,
-        padding: [f32; 4],
     },
     End,
     Label {
@@ -76,11 +128,7 @@ impl UiOp {
     /// Validates text and nested payloads for one op.
     pub fn validate(&self) -> Result<(), String> {
         match self {
-            Self::Begin { gap, padding, .. } => {
-                if !gap.is_finite() || padding.iter().any(|v| !v.is_finite()) {
-                    return Err("invalid layout geometry".into());
-                }
-            }
+            Self::Begin { layout } => layout.validate()?,
             Self::Label { text } => {
                 if text.len() > 64 * 1024 {
                     return Err("label text is too long".into());
@@ -94,7 +142,15 @@ impl UiOp {
                     return Err("button label is too long".into());
                 }
             }
-            Self::Spacer { size } | Self::GuestEgui { size, .. } => {
+            Self::Spacer { size } => {
+                if size.iter().any(|v| !v.is_finite() || *v < 0.0) {
+                    return Err("invalid size".into());
+                }
+            }
+            Self::GuestEgui { key, size } => {
+                if key.is_empty() || key.len() > 256 {
+                    return Err("guest egui key is invalid".into());
+                }
                 if size.iter().any(|v| !v.is_finite() || *v < 0.0) {
                     return Err("invalid size".into());
                 }
@@ -153,6 +209,11 @@ impl UiSurfaceDescriptor {
         if self.default_size.iter().any(|v| !v.is_finite() || *v < 0.0) {
             return Err("surface default size is invalid".into());
         }
+        if let Some(extension_id) = &self.extension_id {
+            if extension_id.is_empty() || extension_id.len() > 256 {
+                return Err("surface extension id is invalid".into());
+            }
+        }
         Ok(())
     }
 }
@@ -165,5 +226,5 @@ impl UiSurfaceDescriptor {
 pub trait UiSurfaceExtension {
     async fn descriptor(&self) -> Result<UiSurfaceDescriptor, ExtensionError>;
 
-    async fn draw(&self, ui: UiHandle) -> Result<(), ExtensionError>;
+    async fn draw(&self, context: UiContext, ui: UiHandle) -> Result<(), ExtensionError>;
 }

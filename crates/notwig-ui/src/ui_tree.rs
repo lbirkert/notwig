@@ -1,8 +1,8 @@
 //! Conversion from extension UI operations to the host renderer tree.
 
 use egui::emath::vec2;
-use notwig_ext_api::{UiLayout, UiOp};
-use notwig_renderer::{Axis, Padding, Renderer, Scene, UiNode};
+use notwig_ext_api::{UiLayout, UiOp, UiPadding};
+use notwig_renderer::{Axis, Padding, UiNode};
 
 /// Errors produced while converting a host UI op log into a renderer tree.
 #[derive(Debug, thiserror::Error, Clone, PartialEq, Eq)]
@@ -11,14 +11,10 @@ pub enum UiTreeError {
     UnexpectedEnd,
     #[error("UI op log has unclosed scopes")]
     UnclosedScope,
-    #[error("scroll scope contains no child")]
-    EmptyScroll,
 }
 
 struct Frame {
     layout: UiLayout,
-    gap: f32,
-    padding: Padding,
     children: Vec<UiNode>,
 }
 
@@ -29,21 +25,15 @@ pub fn tree_from_ops(ops: &[UiOp]) -> Result<UiNode, UiTreeError> {
 
     for op in ops {
         match op {
-            UiOp::Begin {
-                layout,
-                gap,
-                padding,
-            } => stack.push(Frame {
+            UiOp::Begin { layout } => stack.push(Frame {
                 layout: *layout,
-                gap: *gap,
-                padding: Padding::new(padding[0], padding[1], padding[2], padding[3]),
                 children: Vec::new(),
             }),
             UiOp::End => {
                 let Some(frame) = stack.pop() else {
                     return Err(UiTreeError::UnexpectedEnd);
                 };
-                let node = finish_frame(frame)?;
+                let node = finish_frame(frame);
                 if let Some(parent) = stack.last_mut() {
                     parent.children.push(node);
                 } else {
@@ -78,15 +68,6 @@ pub fn tree_from_ops(ops: &[UiOp]) -> Result<UiNode, UiTreeError> {
     Ok(root_node(root))
 }
 
-/// Builds a renderer scene directly from a host op log.
-pub fn scene_from_ops(
-    renderer: &Renderer,
-    ops: &[UiOp],
-    available: egui::emath::Vec2,
-) -> Result<Scene, UiTreeError> {
-    Ok(renderer.layout(&tree_from_ops(ops)?, available))
-}
-
 fn leaf(stack: &mut [Frame], root: &mut Vec<UiNode>, node: UiNode) {
     if let Some(parent) = stack.last_mut() {
         parent.children.push(node);
@@ -95,31 +76,33 @@ fn leaf(stack: &mut [Frame], root: &mut Vec<UiNode>, node: UiNode) {
     }
 }
 
-fn finish_frame(frame: Frame) -> Result<UiNode, UiTreeError> {
+fn finish_frame(frame: Frame) -> UiNode {
     match frame.layout {
-        UiLayout::Column => Ok(UiNode::column(frame.children)
-            .with_gap(frame.gap)
-            .with_padding(frame.padding)),
-        UiLayout::Row => Ok(UiNode::row(frame.children)
-            .with_gap(frame.gap)
-            .with_padding(frame.padding)),
-        UiLayout::Stack => Ok(UiNode::stack(frame.children).with_padding(frame.padding)),
-        UiLayout::ScrollVertical => {
-            let child = scroll_child(frame.children)?;
-            Ok(UiNode::scroll(Axis::Vertical, child))
+        UiLayout::Column { gap, padding } => UiNode::column(frame.children)
+            .with_gap(gap)
+            .with_padding(renderer_padding(padding)),
+        UiLayout::Row { gap, padding } => UiNode::row(frame.children)
+            .with_gap(gap)
+            .with_padding(renderer_padding(padding)),
+        UiLayout::Stack { padding } => {
+            UiNode::stack(frame.children).with_padding(renderer_padding(padding))
         }
+        UiLayout::ScrollVertical => UiNode::scroll(Axis::Vertical, scroll_child(frame.children)),
         UiLayout::ScrollHorizontal => {
-            let child = scroll_child(frame.children)?;
-            Ok(UiNode::scroll(Axis::Horizontal, child))
+            UiNode::scroll(Axis::Horizontal, scroll_child(frame.children))
         }
     }
 }
 
-fn scroll_child(mut children: Vec<UiNode>) -> Result<UiNode, UiTreeError> {
+fn renderer_padding(padding: UiPadding) -> Padding {
+    Padding::new(padding.left, padding.right, padding.top, padding.bottom)
+}
+
+fn scroll_child(mut children: Vec<UiNode>) -> UiNode {
     match children.len() {
-        0 => Err(UiTreeError::EmptyScroll),
-        1 => Ok(children.remove(0)),
-        _ => Ok(UiNode::column(children)),
+        0 => UiNode::spacer(egui::emath::Vec2::ZERO),
+        1 => children.remove(0),
+        _ => UiNode::column(children),
     }
 }
 

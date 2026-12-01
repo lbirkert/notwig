@@ -31,7 +31,7 @@ pub use archive::{
 };
 pub use error::ExtensionError;
 pub use scheduler::{CallId, CallSink, Frame, HostExtension, TaskId, TaskPoll};
-pub use ui_host::{UiCheckpoint, UiHostError, UiSession};
+pub use ui_host::{UiHostError, UiSession};
 
 #[cfg(feature = "native")]
 mod abi;

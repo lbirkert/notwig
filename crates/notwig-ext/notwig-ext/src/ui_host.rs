@@ -2,7 +2,7 @@
 //!
 //! The session validates builder tokens, scope nesting, operation budgets, and
 //! child-call boundaries. It stores a flat operation log; rendering and layout
-//! are owned by `notwig-renderer`.
+//! are owned by the host renderer.
 
 use notwig_ext_api::{UiHandle, UiOp};
 
@@ -32,6 +32,7 @@ pub struct UiSession {
     generation: u32,
     ops: Vec<UiOp>,
     stack: Vec<notwig_ext_api::UiLayout>,
+    children: Vec<UiChildFrame>,
 }
 
 impl UiSession {
@@ -42,6 +43,7 @@ impl UiSession {
             generation,
             ops: Vec::new(),
             stack: Vec::new(),
+            children: Vec::new(),
         }
     }
 
@@ -65,8 +67,19 @@ impl UiSession {
         self.stack.len()
     }
 
-    /// Applies one operation while enforcing a child-call scope floor.
-    pub fn apply(&mut self, handle: UiHandle, floor: usize, op: UiOp) -> Result<(), UiHostError> {
+    /// Marks the start of a direct child draw.
+    ///
+    /// While a child frame is active, operations cannot close scopes opened by
+    /// the parent. Child frames nest, so a child can call another extension.
+    pub fn begin_child(&mut self) {
+        self.children.push(UiChildFrame {
+            floor: self.stack.len(),
+            checkpoint: self.checkpoint(),
+        });
+    }
+
+    /// Applies one operation inside the current child frame.
+    pub fn apply(&mut self, handle: UiHandle, op: UiOp) -> Result<(), UiHostError> {
         if handle.builder() != self.builder || handle.generation() != self.generation {
             return Err(UiHostError::Stale);
         }
@@ -84,7 +97,7 @@ impl UiSession {
                 self.ops.push(op);
             }
             UiOp::End => {
-                if self.stack.len() <= floor {
+                if self.stack.len() <= self.floor() {
                     return Err(UiHostError::Scope);
                 }
                 self.stack.pop();
@@ -95,48 +108,60 @@ impl UiSession {
         Ok(())
     }
 
-    /// Returns the current scope floor for a child extension draw.
-    #[must_use]
-    pub fn child_floor(&self) -> usize {
-        self.stack.len()
+    /// Completes a child frame and verifies that it restored the parent scope.
+    ///
+    /// An unbalanced child is rolled back before the error is returned.
+    pub fn finish_child(&mut self) -> Result<(), UiHostError> {
+        let frame = self.children.pop().ok_or(UiHostError::Scope)?;
+        if self.stack.len() == frame.floor {
+            Ok(())
+        } else {
+            self.rollback(frame.checkpoint);
+            Err(UiHostError::Unbalanced)
+        }
     }
 
-    /// Verifies that a child draw restored the scope it started with.
-    pub fn finish_child(&self, floor: usize) -> Result<(), UiHostError> {
-        if self.stack.len() == floor {
-            Ok(())
+    /// Completes a failed child frame and restores its checkpoint.
+    pub fn abort_child(&mut self) -> Result<(), UiHostError> {
+        let frame = self.children.pop().ok_or(UiHostError::Scope)?;
+        self.rollback(frame.checkpoint);
+        Ok(())
+    }
+
+    /// Completes the root session and returns its operation log.
+    pub fn finish(self) -> Result<Vec<UiOp>, UiHostError> {
+        if self.children.is_empty() && self.stack.is_empty() {
+            Ok(self.ops)
         } else {
             Err(UiHostError::Unbalanced)
         }
     }
 
-    /// Creates a rollback point for a child draw.
-    #[must_use]
-    pub fn checkpoint(&self) -> UiCheckpoint {
+    fn floor(&self) -> usize {
+        self.children.last().map_or(0, |child| child.floor)
+    }
+
+    fn checkpoint(&self) -> UiCheckpoint {
         UiCheckpoint {
             ops_len: self.ops.len(),
             stack_len: self.stack.len(),
         }
     }
 
-    /// Restores a checkpoint after a failed child draw.
-    pub fn rollback(&mut self, checkpoint: UiCheckpoint) {
+    fn rollback(&mut self, checkpoint: UiCheckpoint) {
         self.ops.truncate(checkpoint.ops_len);
         self.stack.truncate(checkpoint.stack_len);
-    }
-
-    /// Completes the root session and returns its operation log.
-    pub fn finish(self) -> Result<Vec<UiOp>, UiHostError> {
-        if self.stack.is_empty() {
-            Ok(self.ops)
-        } else {
-            Err(UiHostError::Unbalanced)
-        }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UiCheckpoint {
+struct UiChildFrame {
+    floor: usize,
+    checkpoint: UiCheckpoint,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct UiCheckpoint {
     ops_len: usize,
     stack_len: usize,
 }

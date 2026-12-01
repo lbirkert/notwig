@@ -38,9 +38,9 @@ Dependency direction is inward:
   `notwig-core::dsp`; core stays free of I/O, UI, and real-time execution.
 - `notwig-plugins` depends on core (including DSP contracts).
 - `notwig-engine` depends on core and plugins.
-- `notwig-ui` depends on core, project, and the extension API; it does not
-  depend on engine internals. Its dependency-light `components` module is shared
-  with extension devices.
+- `notwig-ui` depends on core, project, the extension API, and the host
+  renderer; it does not depend on engine internals. Its dependency-light
+  `components` module is shared with extension devices.
 - `notwig-app` composes everything and owns process-level concerns.
 
 ### Crate dependency graph
@@ -63,6 +63,7 @@ flowchart TD
   UI --> Core
   UI -.->|optional app| Project
   UI -.->|optional app| Api
+  UI -.->|optional app| Renderer["notwig-renderer"]
   Project --> Core
   Engine --> Core
   Engine --> Plugins
@@ -92,7 +93,8 @@ Edges in detail:
 | `cargo-notwig-ext` | `notwig-ext-api` | Scaffolding and packaging. |
 | `notwig-engine` | `notwig-core`, `notwig-plugins` | Real-time execution. |
 | `notwig-plugins` | `notwig-core`; optional `notwig-rack` | Format adapters are feature-gated. |
-| `notwig-ui` | `notwig-core`; optional `notwig-project`, `notwig-ext-api` | The `app` feature enables the optional edges. |
+| `notwig-renderer` | none (external `egui`/`emath`) | Host-owned visual tree, layout, scenes, and painting; no extension dependency. |
+| `notwig-ui` | `notwig-core`; optional `notwig-project`, `notwig-ext-api`, `notwig-renderer` | The `app` feature enables the optional edges. |
 | `notwig-app` | `notwig-core`, `notwig-project`, `notwig-ext-api`, `notwig-ext`, `notwig-engine`, `notwig-plugins`, `notwig-ui` | Native and wasm targets add their own platform dependencies. |
 | `notwig-web` | `notwig-app` | Browser entry point. |
 | `notwig-rack` | none (separate workspace) | Vendored plugin wrappers consumed by `notwig-plugins`. |
@@ -253,14 +255,15 @@ engine.
 |---|---|---|
 | `notwig-core` | Domain types, IDs, time, tracks, sequencer, command protocol, edit algebra, DSP contracts/plans/stock devices | I/O, UI, real-time execution, ID allocation |
 | `notwig-project` | Bundle read/write, autosave/recovery, audio probe/import/decode/resample/export | UI, real-time processing |
-| `notwig-ext-api` | Extension SDK, guest panel wire types/runner, note-event wire types, manifests, targets, ABI helpers | `wasmtime`, `libloading`, I/O, canonical state |
+| `notwig-ext-api` | Extension SDK, guest panel wire types/runner, host-owned UI operation and surface types, note-event wire types, manifests, targets, ABI helpers | `wasmtime`, `libloading`, I/O, canonical state |
 | `notwig-ext-macros` | `#[notwig_ext(preload/load/unload)]` proc macro that generates WASM and native exports | Runtime host behavior |
 | `notwig-ext` | Extension discovery, target selection, native wasmtime/WASM and shared-library hosts, device DSP, panel host | UI layout, canonical state, audio-callback compilation |
 | `notwig-ext-devices` | Example and stock extension devices built against the SDK and shared `notwig-ui` components | Host behavior or app UI code |
 | `cargo-notwig-ext` | Scaffolding and target-specific extension ZIP packaging | UI or runtime host behavior |
 | `notwig-engine` | Real-time playback, plan application, scheduling, transport, meters | Mutating `ProjectDoc`, blocking the audio callback |
 | `notwig-plugins` | Plugin discovery/cache, host adapters, instance/state/editor lifecycle | Leaking format-specific types across the crate boundary |
-| `notwig-ui` | `egui` shell, views, editors, interaction, intents, runtime projection, shared extension components, guest panel compositing | Canonical state, engine internals, blocking work |
+| `notwig-ui` | `egui` shell, views, editors, interaction, intents, runtime projection, shared extension components, guest panel compositing, extension-op tree conversion | Canonical state, engine internals, blocking work |
+| `notwig-renderer` | Host-side visual tree, egui-backed layout, scenes, core-widget painting, guest-leaf discovery | Extension API/runtime state, project state, input |
 | `notwig-app` | Composition, workspace policy, audio I/O, thread wiring, dialogs, history | Reusable domain/DSP logic |
 | `notwig-web` | Browser entry point, wasm-bindgen handle, WebRunner startup | UI/domain/DSP behavior |
 | `notwig-rack` | Vendored VST3/VST2/CLAP/LV2/AU/AU3 wrapper crates outside the workspace | Notwig domain or UI behavior |
@@ -323,12 +326,16 @@ entrypoint and `Workspace`; the engine process lifecycle is in
   shared ABI/panel types in `notwig-ext-api`. Source manifests omit
   `entrypoints`; `cargo notwig-ext` adds the built target entrypoint and filters
   `includes`. Device specs, DSP, and panels come from the extension;
-  Notwig owns validation, resource limits, and rendering. Panels run a private
-  guest egui context and send validated meshes/texture deltas for the host to
-  composite. The point/registry model, typed call path, lifecycle, ABI, hosts,
-  panels, and current gaps are all documented in
-  [`Extension System`](19_extension_system.md). General clip/track drawing hooks
-  remain future work.
+  Notwig owns validation, resource limits, and rendering. Existing device
+  panels, audio sub-editors, and bottom panels run a private guest egui context
+  and send validated meshes/texture deltas for the host to composite. The newer
+  host-owned surface path instead receives a bounded `UiContext` and emits
+  `UiOp` operations; `notwig-ui` converts them into a `notwig-renderer` tree,
+  and complex painting remains an explicit guest-egui leaf. Surface host
+  registration and UI-op imports are still in progress. The point/registry
+  model, typed call path, lifecycle, ABI, hosts, panels, and current gaps are
+  all documented in [`Extension System`](19_extension_system.md). General
+  clip/track drawing hooks remain future work.
 - **Keyboard shortcuts**: add a command spec in `notwig-ui::commands` and
   handle it in the focused view. Bindings are edited in Settings and persisted
   by `notwig-app`.

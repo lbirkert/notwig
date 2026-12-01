@@ -7,7 +7,10 @@ structural trait hashes, host-side contract validation, and the in-process
 runtime/transport core are implemented. Typed commands, descriptors, and typed
 UI draws run through the host scheduler at ABI `10`; device DSP stays on the
 synchronous device ABI. Legacy guest `notwig_ext_invoke` exports remain for older
-packages, but the host no longer uses them.
+packages, but the host no longer uses them. The host-owned UI surface contract,
+`UiOp` wire model, builder sessions, and renderer tree conversion are scaffolded;
+surface host registration, `ui_op` imports, and app rendering are still in
+progress.
 
 This is the development reference for the extension system. Author-facing
 recipes live in [`02_extensions`](../02_extensions/00_overview.md).
@@ -19,8 +22,8 @@ The extension system uses a small vocabulary deliberately. In particular, an
 
 | Term | Meaning | Examples |
 | --- | --- | --- |
-| Extension trait | The author-facing trait registered on a point. It defines the implementation surface. | `DeviceExtension`, `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`, a custom `Echo` trait |
-| `ExtensionTrait` | The base trait implemented for a callable extension trait object (`dyn T: ExtensionTrait`): structural `HASH`, `ABI_VERSION`, generated `Handle`, and typed request/response payloads via `create_handle`. | Implemented for `dyn CommandExtension`, `dyn AudioSubEditorExtension`, `dyn BottomPanelExtension`, `dyn Echo`, … |
+| Extension trait | The author-facing trait registered on a point. It defines the implementation surface. | `DeviceExtension`, `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`, `UiSurfaceExtension`, a custom `Echo` trait |
+| `ExtensionTrait` | The base trait implemented for a callable extension trait object (`dyn T: ExtensionTrait`): structural `HASH`, `ABI_VERSION`, generated `Handle`, and typed request/response payloads via `create_handle`. | Implemented for `dyn CommandExtension`, `dyn AudioSubEditorExtension`, `dyn BottomPanelExtension`, `dyn UiSurfaceExtension`, `dyn Echo`, … |
 | Extension point | A typed key, `ExtensionPoint<T>`, with a stable point id and cardinality. | `EP_NOTWIG_DEVICES`, `EP_COMMANDS`, `EP_NOTWIG_BOTTOM_PANEL` |
 | Implementation | The concrete type registered on a point. | `GainDevice`, `HumanizeCommandExtension`, `ExampleBottomPanel` |
 | Handle | Generated proxy that turns an `ExtensionTrait` method call into a runtime request. | `CommandExtensionHandle`, `BottomPanelExtensionHandle` |
@@ -69,7 +72,8 @@ stock UI panels) use the same points but are owned by the fixed
 | `notwig-ext` | Discovery, native/WASM/browser loading, runtime core, host adapters, contribution descriptors |
 | `notwig-ext-devices` | Bundled device extension pack |
 | `cargo-notwig-ext` | Scaffolding and target-specific packaging |
-| `notwig-ui` | Panel compositing, shared controls, core panels, clipboard call sites |
+| `notwig-renderer` | Host-side visual tree, egui-backed layout, scenes, and painting |
+| `notwig-ui` | Panel compositing, UI-op tree conversion, shared controls, core panels, clipboard call sites |
 | `notwig-app` | Composition, extension manager UI, workspace clipboard provider, command dispatch |
 | `notwig-core` | Shared domain types such as `Clipboard`, `DeviceSpec`, and `CommandEffect` |
 
@@ -103,6 +107,7 @@ The built-in points are:
 | `EP_COMMANDS` | `notwig.commands` | Many | Command descriptor and execute |
 | `EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR` | `notwig.audio_editor.sub_editor` | Many | Audio-editor sub-editor descriptor and draw |
 | `EP_NOTWIG_BOTTOM_PANEL` | `notwig.bottom_panel` | Many, one open | Bottom-panel descriptor and draw |
+| `EP_NOTWIG_UI_SURFACE` | `notwig.ui.surface` | Many, scaffold | Host-owned surface descriptor and UI-op draw |
 | `EP_NOTWIG_CLIPBOARD` | `notwig.clipboard` | Single | Clipboard provider |
 
 ### 4.2 The two registration paths
@@ -112,7 +117,7 @@ the other points are request/response extension traits.
 
 | Path | Call | Stores | Used by |
 | --- | --- | --- | --- |
-| Typed extension trait | `register_extension(point, instance)` | Erased implementation under a stable implementation id | Commands, audio sub-editors, bottom panels, custom extension traits |
+| Typed extension trait | `register_extension(point, instance)` | Erased implementation under a stable implementation id | Commands, audio sub-editors, bottom panels, host-owned surfaces, custom extension traits |
 | Device extension | `register_device_extension(instance)` | Device factory and `DeviceSpec` under the device type id | Device DSP and device panels |
 | Clipboard | Host registry | `Arc<dyn ClipboardProvider>` | Core clipboard and programmatic replacement |
 
@@ -217,10 +222,10 @@ impl MyCommand {
 }
 ```
 
-**UI extension trait.** `BottomPanelExtension` and `AudioSubEditorExtension` accept a
-UI-style draw. The trait method is async; the generated adapter runs the egui
-frame synchronously and returns a ready task. The macro owns the guest egui
-context and instance mutex:
+**Guest-egui UI extension trait.** `BottomPanelExtension` and
+`AudioSubEditorExtension` accept a UI-style draw. The trait method is async; the
+generated adapter runs the egui frame synchronously and returns a ready task.
+The macro owns the guest egui context and instance mutex:
 
 ```rust
 #[notwig_ext_impl(BottomPanelExtension)]
@@ -236,6 +241,12 @@ impl NotesPanel {
 ```
 
 No author code manages `egui::Context`, frame tessellation, or frame validation.
+
+**Host-owned UI surface trait.** `UiSurfaceExtension` is a typed trait whose
+`draw` receives an owned `UiContext` and a `UiHandle` builder token; the
+implementation may inject `&Cx`. It returns no paint data. The host owns the
+operation log, validation, layout, and painting. This contract is scaffolded;
+it is not yet registered or rendered by package hosts.
 
 ## 5. Calling another extension
 
@@ -441,6 +452,43 @@ Both are UI extension traits. `descriptor` returns the id/title/order metadata;
 `draw` receives the bounded context and returns a validated frame. Audio
 sub-editor state is keyed by `context.clip_id` inside the registered instance.
 Bottom panels are selected by stable panel id and at most one is open.
+
+### Host-owned UI surfaces
+
+`EP_NOTWIG_UI_SURFACE` is the typed point for host-laid-out surfaces. The
+author-facing contract is `UiSurfaceExtension`:
+
+```rust
+async fn descriptor(&self) -> Result<UiSurfaceDescriptor, ExtensionError>;
+async fn draw(&self, context: UiContext, ui: UiHandle) -> Result<(), ExtensionError>;
+```
+
+`UiContext` is bounded and carries the document revision, surface size, theme
+snapshot, and opaque surface data. `UiHandle` is a `Copy` host builder token; it
+does not contain UI state. The host validates the token, operation budget, depth,
+and scope nesting in `notwig-ext::ui_host::UiSession`.
+
+The operation log is `UiOp`: begin a column/row/stack/scroll, end a scope, and
+emit labels, separators, spacers, buttons, or guest-egui leaves. `notwig-ui`
+converts a validated log into `notwig-renderer::UiNode`; `notwig-renderer` owns
+layout, scene construction, text measurement, and core-widget painting. Neither
+`notwig-ext-api` nor `notwig-ext` depends on the renderer.
+
+Direct child draws use nested child frames. A parent opens a child frame before
+calling another surface's generated handle. Operations inside that frame cannot
+close the parent's scopes. The parent either finishes the frame, which requires
+the child to restore the parent stack, or aborts it, which rolls back all ops and
+scopes created by the child. A child receives its own `UiHandle`/`UiContext` and
+can nest another child frame.
+
+Guest-egui leaves are the escape hatch for complex painting such as waveforms:
+the surface emits a bounded key and size, the host reserves a viewport, and the
+existing panel-frame compositor paints the guest texture into that viewport.
+
+Current gaps: host-side surface discovery/registration, native and browser
+`ui_op` imports, guest `UiHandle` builder methods, input/action routing, and app
+rendering are not wired yet. Until those land, package extensions should use the
+existing guest-egui panels.
 
 ### Clipboard
 
