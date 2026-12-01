@@ -1,19 +1,27 @@
-//! Standalone, egui-compatible layout engine.
+//! Standalone, egui-compatible layout and paint tree.
+//!
+//! The layout and placer behavior is ported from egui 0.32. This crate owns
+//! cursor movement, wrapping, alignment, justification, min/max sizing,
+//! available-space calculation, a host-side visual tree, and egui-backed text
+//! measurement/painting.
+
 #![allow(
     clippy::manual_midpoint,
     clippy::trivially_copy_pass_by_ref,
     clippy::unnecessary_semicolon
 )]
-//!
-//! The layout and placer behavior is ported from egui 0.32. This crate owns
-//! cursor movement, wrapping, alignment, justification, min/max sizing, and
-//! available-space calculations. It does not depend on egui or perform painting.
 
 mod layout;
 mod placer;
+mod renderer;
+mod theme;
+mod tree;
 
 pub use layout::{Direction, Layout, Region};
 pub use placer::Placer;
+pub use renderer::Renderer;
+pub use theme::Theme;
+pub use tree::{Axis, Length, Padding, PlacedKind, PlacedNode, Scene, SizePolicy, UiKind, UiNode};
 
 use emath::{Pos2, Rect, Vec2, vec2};
 

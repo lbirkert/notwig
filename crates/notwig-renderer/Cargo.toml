@@ -1,5 +1,5 @@
 [package]
-name = "notwig-layout"
+name = "notwig-renderer"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,9 +8,7 @@ repository.workspace = true
 
 [dependencies]
 emath = "0.32"
+egui = { workspace = true }
 
 [lints]
 workspace = true
-
-[dev-dependencies]
-egui = { workspace = true }

@@ -1,5 +1,5 @@
 use emath::{Rect, Vec2, pos2, vec2};
-use notwig_layout::{Direction, Layout, LayoutUi, Spacing};
+use notwig_renderer::{Direction, Layout, LayoutUi, Spacing};
 
 fn to_egui_layout(layout: Layout) -> egui::Layout {
     egui::Layout {

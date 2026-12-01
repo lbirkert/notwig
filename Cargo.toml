@@ -3,7 +3,7 @@ resolver = "2"
 members = [
   "crates/notwig-core",
   "crates/notwig-project",
-  "crates/notwig-layout",
+  "crates/notwig-renderer",
   "crates/notwig-ext/notwig-ext-api",
   "crates/notwig-ext/cargo-notwig-ext",
   "crates/notwig-ext/notwig-ext-devices",
