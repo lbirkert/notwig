@@ -13,9 +13,14 @@ design and must be removed.
 - The host calls one root `AppExtension::draw` and does not know or enumerate
   individual extension draw methods.
 - The shell recursively calls other extensions' named draw methods.
-- UI draw methods move an owned `UiBuilder`; there is no `UiHandle` token.
-- A child can resize and mutate the parent layout because it operates on the
-  parent's current `UiBuilder`.
+- UI draw methods take and return an owned `UiBuilder`; there is no `UiHandle`
+  token.
+- `UiBuilder::child()` creates a constrained child builder at the parent's
+  current layout point. The parent builder is not moved.
+- `UiBuilder::add(child)` merges a returned child builder into the parent and
+  advances/expands the parent by the child's returned size.
+- A child can resize its parent through its returned size, but it cannot mutate
+  the parent's existing cursor, siblings, or layout stack.
 - `UiBuilder` is compact wire data: layout state, placed geometry, IDs,
   text/style references, and cursor/stack state only. It never carries font
   bytes, theme bytes, galleys, meshes, or textures.
@@ -38,7 +43,9 @@ draw. The core shell implementation calls child extensions through generated
 typed handles:
 
 ```rust
-let ui = cx.extension(EP_CHILD).draw_child(ui).await?;
+let child = ui.child();
+let child = cx.extension(EP_CHILD).draw_child(child).await?;
+ui.add(child);
 ```
 
 `Cx::get_extension` is renamed to `Cx::extension`; `Cx::get_extensions` is
@@ -61,9 +68,10 @@ For now:
 Result<UiBuilder, ExtensionError>
 ```
 
-An error aborts the frame and consumes the builder. A future
-`(UiBuilder, Result<(), ExtensionError>)` reply can preserve partial frames if
-needed, but that is not part of this implementation.
+A child draw error discards only the child builder; the parent builder remains
+valid. A root app draw error aborts the frame. A future
+`(UiBuilder, Result<(), ExtensionError>)` reply can preserve partial child
+frames if needed, but that is not part of this implementation.
 
 ## Guest layout engine
 
@@ -101,38 +109,40 @@ The guest layout engine caches these assets. They are not sent with each draw.
 
 ## Child composition
 
-The parent passes its current `UiBuilder` to the child; the child returns the
-updated builder. This mirrors egui's shared layout behavior and lets the child
-resize the parent without a separate measurement pass.
+The parent retains its builder and creates a constrained child at the current
+layout point:
 
-```text
-Parent
-  owns UiBuilder with current cursor/min_rect/layout stack
-  calls child.draw_child(ui)
-    child mutates layout and returns ui
-  parent continues with the returned builder
+```rust
+let child = ui.child();
+let child = cx.extension(EP_CHILD).draw_child(child).await?;
+ui.add(child);
 ```
 
-The builder remains owned by exactly one task at a time. There is no aliasing
-and no host-side builder.
+`child()` snapshots the child frame from the parent's current layout state:
+`max_rect`, layout, generated id salt, style/theme references, clip rect, and
+spacing. The child lays out in that frame and returns its builder with its
+placed nodes and `min_rect`.
 
-## Why not a child-seeded builder + merge?
+`add(child)` merges the child's nodes at the insertion point and advances the
+parent cursor by the child's returned size. If the child overflowed the frame,
+the parent's `min_rect`/`max_rect` expand. This is egui's `scope` behavior:
+intrinsic sizing, one layout call, no separate measurement pass.
 
-A child-seeded `UiBuilder` would receive only the child frame constraints
-(`max_rect`, layout, id, style) and return its own builder/min_rect. The parent
-would then advance its cursor by the child's returned size. This is exactly how
-egui `scope` works, and it does **not** require a separate measurement pass.
+The parent builder always stays owned by the parent task. The child builder is
+moved to the child and moved back as the return value. There is no aliasing and
+no host-side builder.
 
-It gives the same behavior for normal egui child layout, including a child
-resizing its parent through its returned min rect. It does **not** give the child
-arbitrary access to the parent's current builder state, siblings, or layout
-stack. If that arbitrary mutation is required, the whole builder must move.
+## Alternative: whole-builder transfer
 
-The locked design chooses whole-builder transfer because it preserves the most
-egui-like behavior and allows a child to modify the parent builder directly. The
-cost is serializing the current layout state on each named child draw, so
-`UiBuilder` must stay compact and draws must be named/composed, never per
-element.
+Passing the parent's current `UiBuilder` into the child and returning it would
+let the child mutate the parent's existing cursor, siblings, and layout stack
+directly. That is more powerful than egui child scopes, but it serializes the
+full accumulated builder on each named child draw.
+
+The locked design chooses the smaller child-seeded builder plus `add()` merge.
+It preserves normal egui child layout and parent resizing without a separate
+measurement pass. Whole-builder transfer is only needed if arbitrary parent tree
+mutation becomes a real requirement.
 
 ## Removals
 
@@ -156,8 +166,8 @@ bottom panels remains.
 2. Add guest text measurement and `update_assets()` to the ABI, native/browser
    hosts, and macro exports.
 3. Add `EP_NOTWIG_APP` / `AppExtension`; rename the `Cx` getters.
-4. Move the shell to the app contract and convert child draws to moving
-   `UiBuilder`.
+4. Move the shell to the app contract and add `UiBuilder::child()` /
+   `UiBuilder::add()` child composition.
 5. Paint the returned builder with the host renderer; re-shape text from wire
    data.
 6. Remove the old operation-import path and update tests/docs.
@@ -166,8 +176,9 @@ bottom panels remains.
 
 ## Tests
 
-- Builder move and resize semantics.
+- Child builder seed and `add()` merge semantics.
 - Child min-rect expansion of parent.
+- Parent builder remains valid when a child draw fails.
 - Nested named child draws.
 - Font/theme asset versioning and guest measurement parity.
 - Text re-shaping on the host.
