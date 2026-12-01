@@ -14,6 +14,8 @@ mod runtime;
 #[cfg(feature = "app")]
 mod state;
 #[cfg(feature = "app")]
+pub mod ui_tree;
+#[cfg(feature = "app")]
 mod views;
 #[cfg(feature = "app")]
 mod waveform;

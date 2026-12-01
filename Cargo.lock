@@ -2873,6 +2873,7 @@ dependencies = [
  "notwig-core",
  "notwig-ext-api",
  "notwig-project",
+ "notwig-renderer",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

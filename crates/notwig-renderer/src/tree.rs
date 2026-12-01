@@ -31,6 +31,16 @@ impl Padding {
     };
 
     #[must_use]
+    pub const fn new(left: f32, right: f32, top: f32, bottom: f32) -> Self {
+        Self {
+            left,
+            right,
+            top,
+            bottom,
+        }
+    }
+
+    #[must_use]
     pub const fn same(value: f32) -> Self {
         Self {
             left: value,
@@ -174,6 +184,7 @@ pub enum UiKind {
         color: Option<Color32>,
     },
     Button {
+        id: String,
         label: String,
         enabled: bool,
     },
@@ -261,8 +272,14 @@ impl UiNode {
 
     #[must_use]
     pub fn button(label: impl Into<String>) -> Self {
+        Self::button_with_id("", label)
+    }
+
+    #[must_use]
+    pub fn button_with_id(id: impl Into<String>, label: impl Into<String>) -> Self {
         Self {
             kind: UiKind::Button {
+                id: id.into(),
                 label: label.into(),
                 enabled: true,
             },
@@ -524,7 +541,7 @@ impl UiNode {
                     children: Vec::new(),
                 }
             }
-            UiKind::Button { label, enabled } => {
+            UiKind::Button { id, label, enabled } => {
                 let color = if *enabled {
                     theme.text
                 } else {
@@ -541,6 +558,7 @@ impl UiNode {
                     rect,
                     clip_rect,
                     kind: PlacedKind::Button {
+                        id: id.clone(),
                         galley,
                         color,
                         enabled: *enabled,
@@ -596,6 +614,7 @@ pub enum PlacedKind {
         color: Color32,
     },
     Button {
+        id: String,
         galley: Arc<Galley>,
         color: Color32,
         enabled: bool,
@@ -664,6 +683,7 @@ fn paint_node(painter: &egui::Painter, node: &PlacedNode, theme: &Theme) {
             painter.galley(node.rect.min, galley.clone(), *color);
         }
         PlacedKind::Button {
+            id: _,
             galley,
             color,
             enabled,

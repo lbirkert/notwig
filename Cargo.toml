@@ -37,6 +37,7 @@ repository = "https://github.com/lbirkert/notwig"
 [workspace.dependencies]
 notwig-core = { path = "crates/notwig-core" }
 notwig-project = { path = "crates/notwig-project" }
+notwig-renderer = { path = "crates/notwig-renderer" }
 notwig-ext-api = { path = "crates/notwig-ext/notwig-ext-api" }
 notwig-ext-devices = { path = "crates/notwig-ext/notwig-ext-devices" }
 notwig-ext-macros = { path = "crates/notwig-ext/notwig-ext-macros" }
