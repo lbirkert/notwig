@@ -119,4 +119,8 @@ pub use runtime::{RuntimeRequest, RuntimeResponse};
 pub use serde;
 pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};
 pub use task::{Cx, HostApi, HostCallRequest, HostCalls, Task, TaskPoll, block_on};
-pub use ui::{UiContext, UiHandle, UiLayout, UiOp};
+pub use ui::{
+    EP_NOTWIG_UI_SURFACE, UiContext, UiHandle, UiLayout, UiOp, UiSurfaceDescriptor,
+    UiSurfaceExtension, UiSurfaceExtensionDispatcher, UiSurfaceExtensionHandle,
+    UiSurfaceExtensionRequest, UiSurfaceExtensionResponse,
+};

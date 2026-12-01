@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::context::ThemeSnapshot;
+use crate::extension_point::ExtensionPoint;
+use crate::rpc::ExtensionError;
 
 /// Opaque host builder token. The host constructs it; extensions only pass it on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -123,4 +125,45 @@ impl UiContext {
         }
         Ok(())
     }
+}
+
+/// Extension point for host-laid-out UI surfaces.
+pub const EP_NOTWIG_UI_SURFACE: ExtensionPoint<dyn UiSurfaceExtension> =
+    ExtensionPoint::typed("notwig.ui.surface");
+
+/// Resolved metadata for an embeddable UI surface.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct UiSurfaceDescriptor {
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub default_size: [f32; 2],
+    #[serde(default)]
+    pub extension_id: Option<String>,
+}
+
+impl UiSurfaceDescriptor {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.id.is_empty() || self.id.len() > 256 {
+            return Err("surface id is invalid".into());
+        }
+        if self.title.len() > 256 {
+            return Err("surface title is too long".into());
+        }
+        if self.default_size.iter().any(|v| !v.is_finite() || *v < 0.0) {
+            return Err("surface default size is invalid".into());
+        }
+        Ok(())
+    }
+}
+
+/// A host-laid-out extension surface.
+///
+/// The host creates the `UiHandle` and owns the builder tree. The extension
+/// appends operations through `UiHandle`; drawing is performed by the host.
+#[notwig_ext_api::notwig_ext_trait]
+pub trait UiSurfaceExtension {
+    async fn descriptor(&self) -> Result<UiSurfaceDescriptor, ExtensionError>;
+
+    async fn draw(&self, ui: UiHandle) -> Result<(), ExtensionError>;
 }
