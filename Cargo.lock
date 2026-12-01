@@ -1418,6 +1418,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "45fd7bc25f769a3c198fe1cf183124bf4de3bd62ef7b4f1eaf6b08711a3af8db"
 dependencies = [
  "bytemuck",
+ "serde",
 ]
 
 [[package]]
@@ -2878,6 +2879,15 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "uuid",
+]
+
+[[package]]
+name = "notwig-ui-layout"
+version = "0.1.0"
+dependencies = [
+ "bitcode",
+ "emath",
+ "serde",
 ]
 
 [[package]]

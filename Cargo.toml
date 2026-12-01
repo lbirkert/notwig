@@ -4,6 +4,7 @@ members = [
   "crates/notwig-core",
   "crates/notwig-project",
   "crates/notwig-renderer",
+  "crates/notwig-ui-layout",
   "crates/notwig-ext/notwig-ext-api",
   "crates/notwig-ext/cargo-notwig-ext",
   "crates/notwig-ext/notwig-ext-devices",

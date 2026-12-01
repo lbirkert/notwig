@@ -44,7 +44,7 @@ typed handles:
 
 ```rust
 let child = ui.child();
-let child = cx.extension(EP_CHILD).draw_child(child).await?;
+let child = cx.extension(EP_CHILD).draw(child).await?;
 ui.add(child);
 ```
 
@@ -56,6 +56,9 @@ A named draw method is just a normal typed-trait method with the shape:
 ```rust
 async fn draw_<name>(&self, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 ```
+
+The shell uses whatever names the extension exposes, for example `draw`,
+`draw_inspector`, or `draw_region`. The name is not part of the host contract.
 
 The host does not need to identify this method specially. The shell knows which
 methods it calls, and the typed macro treats `UiBuilder` as ordinary wire data.
@@ -114,7 +117,7 @@ layout point:
 
 ```rust
 let child = ui.child();
-let child = cx.extension(EP_CHILD).draw_child(child).await?;
+let child = cx.extension(EP_CHILD).draw(child).await?;
 ui.add(child);
 ```
 
@@ -161,18 +164,61 @@ bottom panels remains.
 
 ## Implementation phases
 
-1. Add `UiBuilder` and the no-paint layout core; port the egui-compatible
-   measure/place behavior and serialization tests.
-2. Add guest text measurement and `update_assets()` to the ABI, native/browser
-   hosts, and macro exports.
-3. Add `EP_NOTWIG_APP` / `AppExtension`; rename the `Cx` getters.
-4. Move the shell to the app contract and add `UiBuilder::child()` /
-   `UiBuilder::add()` child composition.
-5. Paint the returned builder with the host renderer; re-shape text from wire
-   data.
-6. Remove the old operation-import path and update tests/docs.
-7. Add headless tests for parent/child resizing, font parity, nested named
-   draws, error abort, and app-shell recursion.
+### Stage 1: `notwig-ui-layout`
+
+Create the no-paint layout core:
+
+- serializable `UiNode`, `UiKind`, `PlacedNode`, `PlacedKind`, `UiColor`,
+  `UiFont`, and `UiTextStyle`;
+- `TextMeasurer` abstraction;
+- ported egui `Layout`, `Region`, `Placer`, and `LayoutUi`;
+- measure/place/scene construction without egui painter or host state;
+- tests for columns, rows, stacks, scroll, text metrics, padding, and guest
+  leaves.
+
+The crate has no `notwig-ext`, `notwig-ui`, project, or host dependency.
+
+### Stage 2: guest `UiBuilder`
+
+Add the guest-owned builder and reusable layout engine:
+
+- `UiBuilder::child()` and `UiBuilder::add(child)`;
+- layout/cursor/min-rect state and serializable builder snapshots;
+- immediate-mode operations for columns, rows, scopes, labels, buttons,
+  separators, spacers, and guest leaves;
+- one-time font/theme/scale asset state and guest text measurement;
+- tests for child min-rect expansion, add/merge, nested child builders, and
+  serialization round trips.
+
+### Stage 3: app ABI
+
+Add `EP_NOTWIG_APP` / `AppExtension`, rename the `Cx` getters to `extension` /
+`extensions`, and add the `update_assets(fonts, theme, pixels_per_point,
+version)` ABI method to native/browser hosts and macro exports.
+
+### Stage 4: shell composition
+
+Move the shell to the app contract. The host calls only the shell's `draw`.
+The shell uses `ui.child()` and `ui.add(cx.extension(EP_...).draw(child).await?)`
+for named child draws. Add headless parent/child resize and error-abort tests.
+
+### Stage 5: host paint
+
+Make `notwig-renderer` consume the no-paint layout output and paint it with
+egui. Re-shape text from the returned text/font/wrap/color data. Add paint and
+text-parity tests.
+
+### Stage 6: removal and docs
+
+Remove `UiHandle`, `UiSession`, `UiOp`, `UiSurfaceExtension`,
+`EP_NOTWIG_UI_SURFACE`, `ui_op` imports, `notwig-ui::ui_tree`, and the old
+surface documentation. Rewrite the UI development page around `UiBuilder` and
+the app shell call graph.
+
+### Stage 7: verification
+
+Add ABI coverage on native and browser hosts, plus parent/child resizing, font
+parity, nested named draws, error abort, and app-shell recursion tests.
 
 ## Tests
 
