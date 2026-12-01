@@ -32,7 +32,9 @@ modules. The host uses the same wire types to validate and composite panels.
 - `ExtensionTrait` handles, `ExtensionInstance<T>` implementation dispatch,
   `#[notwig_ext_trait]`/`#[notwig_ext_impl]` generation, and bitcode RPC;
 - guest task storage (`Task`, `TaskPoll`), the `Cx`/`HostCalls` host-call
-  interface, and `RpcTransport::invoke_task`.
+  interface, and `RpcTransport::invoke_task`;
+- host-owned UI builder tokens and operations (`UiHandle`, `UiOp`, `UiLayout`,
+  `UiContext`).
 - `CoreExtensionRegistry` for host/core points;
 - `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`,
   `ClipboardProvider`, and their point contracts;

@@ -22,6 +22,7 @@ mod call_state;
 mod contributions;
 mod error;
 pub mod scheduler;
+pub mod ui_host;
 #[cfg(any(feature = "native", all(feature = "web", target_arch = "wasm32")))]
 mod wire;
 
@@ -30,6 +31,7 @@ pub use archive::{
 };
 pub use error::ExtensionError;
 pub use scheduler::{CallId, CallSink, Frame, HostExtension, TaskId, TaskPoll};
+pub use ui_host::{UiCheckpoint, UiHostError, UiSession};
 
 #[cfg(feature = "native")]
 mod abi;
