@@ -488,7 +488,8 @@ existing panel-frame compositor paints the guest texture into that viewport.
 Current gaps: host-side surface discovery/registration, native and browser
 `ui_op` imports, guest `UiHandle` builder methods, input/action routing, and app
 rendering are not wired yet. Until those land, package extensions should use the
-existing guest-egui panels.
+existing guest-egui panels. See [`Host-Owned UI Surfaces`](31_host_owned_ui.md)
+for the layer boundaries, algorithms, and the parent/child call graph.
 
 ### Clipboard
 

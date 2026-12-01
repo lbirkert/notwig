@@ -12,7 +12,6 @@
 - [MIDI Clips](01_users/06_midi_clips.md)
 - [Tracks and Mixing](01_users/03_tracks_and_mixing.md)
 - [Devices](01_users/07_devices.md)
-- [Automation](01_users/10_automation.md)
 - [Transport, Loop, and Render](01_users/08_transport_and_render.md)
 - [Settings and Shortcuts](01_users/09_settings_and_shortcuts.md)
 
@@ -40,7 +39,7 @@
 ## Application Design
 
 - [Composable Application](03_development/29_composable_application.md)
-- [Automation](03_development/28_automation.md)
+- [Host-Owned UI Surfaces](03_development/31_host_owned_ui.md)
 
 ## Operations and Planning
 

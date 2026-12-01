@@ -62,7 +62,9 @@ There are two extension UI paths:
 
 The host-owned surface contract is scaffolded but package registration, host
 `ui_op` imports, and renderer wiring are not complete yet, so it is not listed
-as an authoring recipe.
+as an authoring recipe. See
+[`Host-Owned UI Surfaces`](../../../docs/03_development/31_host_owned_ui.md)
+for the pipeline and current gaps.
 
 This crate has no `wasmtime` and no I/O. Keep wire-format changes versioned
 through `notwig_ext_api::ABI_VERSION` (currently `10`). Extensions register typed `AudioSubEditorExtension` and `BottomPanelExtension` interfaces for custom audio-editor sub-editors and editor bottom panels; implementations own their egui context and state.

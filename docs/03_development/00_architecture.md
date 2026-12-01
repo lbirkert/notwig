@@ -334,8 +334,10 @@ entrypoint and `Workspace`; the engine process lifecycle is in
   and complex painting remains an explicit guest-egui leaf. Surface host
   registration and UI-op imports are still in progress. The point/registry
   model, typed call path, lifecycle, ABI, hosts, panels, and current gaps are
-  all documented in [`Extension System`](19_extension_system.md). General
-  clip/track drawing hooks remain future work.
+  documented in [`Extension System`](19_extension_system.md), and the
+  host-owned pipeline is documented in
+  [`Host-Owned UI Surfaces`](31_host_owned_ui.md). General clip/track drawing
+  hooks remain future work.
 - **Keyboard shortcuts**: add a command spec in `notwig-ui::commands` and
   handle it in the focused view. Bindings are edited in Settings and persisted
   by `notwig-app`.

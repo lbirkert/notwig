@@ -106,6 +106,36 @@ The engine supports internal track-to-track routing, but routing controls are
 not exposed in the UI. Sends, return tracks, and sidechains are not available.
 Mix with volume, pan, mute, solo, and the device chain.
 
+## Automation
+
+Automation is whole-lane, track-mode automation. Each lane targets one track
+mixer parameter or device parameter and stores a time/value curve.
+
+- Right-click a device parameter and choose **Show automation**, or use a
+  device-card menu and choose **Automate parameter**.
+- Right-click a track header and choose **Automate track parameter** for
+  Volume, Pan, Mute, or Solo.
+- The first lane starts at the current time selection, or with a four-bar range
+  at the play start when there is no selection. Its curve starts at the current
+  parameter value.
+
+The **...** button in a track header shows or hides active automation lanes.
+Double-click a lane row to open the automation editor. The editor uses the
+shared curve editor and paints the track's MIDI notes and audio waveforms
+behind the curve for timing reference.
+
+- Click the line to add a point and drag it.
+- Drag points or selected point groups.
+- Drag a segment to bend it; Command/Ctrl-drag moves it vertically.
+- Hold Shift to disable snapping.
+- The editor commits one undoable curve edit when a gesture ends.
+
+Pan and other ranges crossing zero use a bipolar display centered on zero;
+other parameters use a unipolar display. Playback evaluates automation at audio
+block boundaries and applies it to the target track or device parameter. Manual
+values remain the fallback when a lane is empty. Write/touch/latch modes and
+automation clips are not implemented.
+
 ## Audio format
 
 The engine and asset pipeline are stereo. Mono files and mono recordings are

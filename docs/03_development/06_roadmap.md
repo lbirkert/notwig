@@ -274,6 +274,7 @@ Dependencies worth planning around:
 | Extension commands | ✅ Implemented | ⭐⭐⭐⭐ | Typed command interface on `EP_COMMANDS`, bounded command context, host edit families, command palette (F1 / Cmd+Shift+P) with muted unavailable commands, string-keyed bindings, WASM/native/browser execution through the typed task scheduler, and the `notwig-ext-example` humanize command. |
 | Audio sub-editors | ✅ Implemented | ⭐⭐⭐⭐ | Typed `AudioSubEditorExtension` interface with bounded clip context, guest-owned egui/per-clip state, shared curve clipboard, revision checks, and one undo batch per edit. |
 | Bottom panels | ✅ Implemented | ⭐⭐⭐⭐ | Typed `BottomPanelExtension` interface registered on `EP_NOTWIG_BOTTOM_PANEL`; the shell keeps one open and selects by stable id. A command opens a package panel. |
+| Host-owned UI surfaces | 🧪 Partial | ⭐⭐⭐⭐ | `UiSurfaceExtension`, `UiOp`, `UiContext`, `UiSession`, op-to-tree conversion, and the egui renderer are implemented. Host registration, guest builder methods, `ui_op` imports, input routing, and app rendering remain. |
 | Extension points and typed interfaces | 🧪 Partial | ⭐⭐⭐⭐ | Runtime point declarations, manifests, `CoreExtensionRegistry`, async-only `#[notwig_ext_trait]`, generated bitcode task handles, `ExtensionInstance` dispatch, the host-global cooperative scheduler, guest task exports, host-call imports, package-to-package calls, many-point handles, and typed command/descriptor/UI-draw migration are implemented at ABI `10` on native and browser targets. Async UI draw polling and Rust-authored cross-package integration coverage remain. |
 | Clipboard provider point | 🧪 Partial | ⭐⭐⭐ | `EP_NOTWIG_CLIPBOARD` and a replaceable core provider are implemented. Package clipboard contributions are not wired through discovery or the runtime manifest. |
 | General drawing hooks | 📋 Planned | ⭐⭐⭐ | Arranger clips, track headers, lanes, and editors on the shared draw IR. |
@@ -298,7 +299,7 @@ The authoritative design and gap list are in
 | Audio editor | ✅ Implemented | ⭐⭐⭐⭐ | Audio Events, Gain, and extension-rendered sub-editors. Also see the Audio table. |
 | MIDI editor | ✅ Implemented | ⭐⭐⭐⭐⭐ | Opens for MIDI clips from the arranger and the clip editor toggle. |
 | Mixer view | 🚫 Not Planned | ⭐⭐ | Not required in core. Mixing works through track headers and the inspector. |
-| Automation editor | 📋 Planned | ⭐⭐⭐⭐⭐ |  |
+| Automation editor | ✅ Implemented | ⭐⭐⭐⭐⭐ | Whole-lane editor through the shared curve editor, with waveform/MIDI underlays, point/segment editing, snapping, and undo. Write modes and clip automation remain pending. |
 | Project and asset browser | 📋 Planned | ⭐⭐⭐ | Only the device browser exists. |
 | Settings | ✅ Implemented | ⭐⭐⭐⭐ | Audio, Shortcuts, and Extensions pages. |
 | DSP load window | ✅ Implemented | ⭐⭐ | Shows callback history, average and max load, deadline, jitter, and output latency. The window render is tested. |

@@ -352,6 +352,45 @@ flowchart LR
 - Track meters are measured from the post-gain buffer; device meters are measured
   around the device `process` call for extension panels.
 
+## 8.2 Automation playback
+
+Automation is stored in `ProjectDoc::automation` as whole-lane curves. Each
+`AutomationLane` has a caller-supplied `AutomationLaneId`, an owning `TrackId`,
+an `AutomationTarget` (track mixer parameter or device parameter), native
+`value_min`/`value_max`, a `bipolar` presentation flag, and one `Curve`.
+Track targets cover Volume, Pan, Mute, and Solo. Device targets use the visible,
+automatable parameters from the resolved `DeviceSpec`, including stock, plugin,
+and extension devices.
+
+Automation edits are canonical document commands:
+`CreateAutomationLane { lane }`, `SetAutomationCurve { lane_id, curve }`, and
+`DeleteAutomationLane { lane_id }`. Apply validates bounds, curve values,
+track/device ownership, duplicate lane ids, and duplicate targets. Deleting a
+track or device removes its lanes. The field is `serde(default)`, so older
+project documents load with no automation.
+
+Automation commands do not rebuild the engine plan. They publish a control
+update containing all lanes; the running engine replaces its automation set
+without reloading devices. `CompiledPlan::automation` carries the lanes into the
+prepared runtime. At each render block, `ActivePlan::apply_automation`
+evaluates every non-empty curve at the block start time:
+
+- track Volume/Pan/Mute update the runtime `PlanTrack`;
+- track Solo updates the raw solo flag and recomputes effective solo for the
+  group tree;
+- device targets call the normal runtime `set_param` path.
+
+Evaluation is at block boundaries, not sample-accurate. Empty lanes fall back to
+the document/plan value. Read playback is implemented; write/touch/latch modes
+are not.
+
+The UI builds the parameter registry from `DeviceSpec` metadata plus the four
+track mixer parameters. Right-clicking a parameter or using a device-card menu
+emits `CreateAutomationLane` with a default two-point curve (time selection,
+else four bars at play start, at the current native value). The automation
+editor edits the whole curve through the shared `widgets::line_editor`; lane
+rows show a compact read-only preview.
+
 ## 9. Monitoring latency and recording capture
 
 This section follows one monitored sample from the input device to the speaker,
