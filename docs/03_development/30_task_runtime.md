@@ -89,24 +89,23 @@ while let Some(frame) = self.stack.last().copied() {
 ```mermaid
 sequenceDiagram
   participant GA as Guest A
-  participant SA as Scheduler A task
+  participant RT as Extension Runtime
   participant Calls as HostCallState
-  participant SB as Scheduler B task
   participant GB as Guest B
 
-  SA->>GA: poll task A
+  RT->>GA: poll task A
   GA->>Calls: call_start(B, request)
-  GA-->>SA: Pending
-  SA->>Calls: take_requests
-  SA->>SA: enqueue Frame::Call(B)
-  SA->>GB: start_task(B)
-  SA->>GB: poll_task(B)
-  GB-->>SA: Ready(reply)
-  SA->>Calls: complete(call, reply)
-  SA->>GA: poll task A again
+  GA-->>RT: Pending
+  RT->>Calls: take_requests
+  RT->>RT: enqueue Frame::Call(B)
+  RT->>GB: start_task(B)
+  RT->>GB: poll_task(B)
+  GB-->>RT: Ready(reply)
+  RT->>Calls: complete(call, reply)
+  RT->>GA: poll task A again
   GA->>Calls: call_poll(call)
   Calls-->>GA: Ready(reply)
-  GA-->>SA: Ready(result)
+  GA-->>RT: Ready(result)
 ```
 
 The scheduler passes the guest’s original call id through
