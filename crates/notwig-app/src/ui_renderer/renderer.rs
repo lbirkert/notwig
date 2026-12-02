@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use egui::emath::{Pos2, Vec2};
 use egui::{Color32, Context, FontFamily, FontId, Painter};
@@ -13,6 +14,7 @@ use super::Theme;
 pub struct Renderer {
     context: Context,
     theme: Theme,
+    textures: Arc<Mutex<HashMap<String, egui::TextureHandle>>>,
 }
 
 impl Renderer {
@@ -21,12 +23,29 @@ impl Renderer {
         Self {
             context,
             theme: Theme::default(),
+            textures: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
     #[must_use]
     pub fn with_theme(context: Context, theme: Theme) -> Self {
-        Self { context, theme }
+        Self {
+            context,
+            theme,
+            textures: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    /// Uploads a host texture under a stable key.
+    pub fn register_texture(&self, key: impl Into<String>, image: egui::ColorImage) {
+        let key = key.into();
+        let handle = self
+            .context
+            .load_texture(&key, image, egui::TextureOptions::LINEAR);
+        self.textures
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(key, handle);
     }
 
     #[must_use]
@@ -47,7 +66,11 @@ impl Renderer {
 
     /// Paints a laid-out scene.
     pub fn paint(&self, scene: &Scene, painter: &Painter) {
-        paint_node(painter, &scene.root, &self.theme);
+        let textures = self
+            .textures
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        paint_node(painter, &scene.root, &self.theme, &textures);
     }
 }
 
@@ -85,14 +108,19 @@ fn layout_galley(
         .fonts(|fonts| fonts.layout(text.to_owned(), ui_font(font), color, wrap_width))
 }
 
-fn paint_node(painter: &Painter, node: &PlacedNode, theme: &Theme) {
+fn paint_node(
+    painter: &Painter,
+    node: &PlacedNode,
+    theme: &Theme,
+    textures: &HashMap<String, egui::TextureHandle>,
+) {
     let painter = painter.with_clip_rect(node.clip_rect);
     match &node.kind {
         PlacedKind::Container
         | PlacedKind::Scroll { .. }
         | PlacedKind::Spacer
         | PlacedKind::GuestEgui { .. } => {}
-        PlacedKind::Shape { shape } => paint_shape(&painter, node.rect.min, shape),
+        PlacedKind::Shape { shape } => paint_shape(&painter, node.rect.min, shape, textures),
         PlacedKind::Separator => {
             painter.line_segment(
                 [node.rect.left_center(), node.rect.right_center()],
@@ -134,11 +162,16 @@ fn paint_node(painter: &Painter, node: &PlacedNode, theme: &Theme) {
         }
     }
     for child in &node.children {
-        paint_node(&painter, child, theme);
+        paint_node(&painter, child, theme, textures);
     }
 }
 
-fn paint_shape(painter: &Painter, origin: Pos2, shape: &UiShape) {
+fn paint_shape(
+    painter: &Painter,
+    origin: Pos2,
+    shape: &UiShape,
+    textures: &HashMap<String, egui::TextureHandle>,
+) {
     let offset = origin.to_vec2();
     match shape {
         UiShape::Rect {
@@ -184,6 +217,17 @@ fn paint_shape(painter: &Painter, origin: Pos2, shape: &UiShape) {
             }
             if let Some((color, width)) = stroke {
                 painter.circle_stroke(center, *radius, egui::Stroke::new(*width, ui_color(*color)));
+            }
+        }
+        UiShape::Image { rect, key, tint } => {
+            if let Some(texture) = textures.get(key) {
+                let rect = rect.translate(offset);
+                painter.image(
+                    texture.id(),
+                    rect,
+                    egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                    ui_color(*tint),
+                );
             }
         }
         UiShape::Polygon {

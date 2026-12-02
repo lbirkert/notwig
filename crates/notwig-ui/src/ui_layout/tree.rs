@@ -272,6 +272,15 @@ pub enum UiShape {
         /// Optional stroke color and width.
         stroke: Option<(UiColor, f32)>,
     },
+    /// A host texture.
+    Image {
+        /// Local rectangle.
+        rect: Rect,
+        /// Host texture key.
+        key: String,
+        /// Tint color.
+        tint: UiColor,
+    },
 }
 
 /// A serializable visual tree node.

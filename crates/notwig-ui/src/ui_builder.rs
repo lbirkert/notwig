@@ -719,6 +719,19 @@ impl UiBuilder {
         )
     }
 
+    /// Adds a host texture in node-local coordinates.
+    pub fn image(&mut self, rect: Rect, key: impl Into<String>, tint: UiColor) -> Rect {
+        let size = rect.size();
+        self.shape(
+            UiShape::Image {
+                rect,
+                key: key.into(),
+                tint,
+            },
+            size,
+        )
+    }
+
     /// Adds a circle in node-local coordinates.
     pub fn circle(
         &mut self,

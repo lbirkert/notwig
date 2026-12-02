@@ -8,6 +8,10 @@ fn renderer_paints_shapes() {
     let context = egui::Context::default();
     let _ = context.run(egui::RawInput::default(), |_| {});
     let renderer = Renderer::new(context.clone());
+    renderer.register_texture(
+        "dot",
+        egui::ColorImage::filled([1, 1], egui::Color32::WHITE),
+    );
     let mut builder = UiBuilder::new(
         Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(120.0, 80.0)),
         UiInput::default(),
@@ -27,6 +31,11 @@ fn renderer_paints_shapes() {
         Some(UiColor::WHITE),
         None,
         egui::vec2(40.0, 40.0),
+    );
+    builder.image(
+        Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(8.0, 8.0)),
+        "dot",
+        UiColor::WHITE,
     );
     builder.shape(
         UiShape::Polygon {
