@@ -497,6 +497,20 @@ impl UiBuilder {
         self.add_node(node, size);
     }
 
+    /// Merges a child builder and returns the interaction response for its rect.
+    pub fn add_with_response(&mut self, mut child: Self, id: impl Into<String>) -> Response {
+        self.actions.append(&mut child.actions);
+        if child.cursor.is_some() {
+            self.cursor = child.cursor;
+        }
+        if let Some(focus) = child.focus_request.take() {
+            self.focus_request = Some(focus);
+        }
+        let (node, size) = child.finish_with_size();
+        let rect = self.add_node(node, size);
+        self.response(id.into(), rect)
+    }
+
     /// Creates a column child builder at the current layout point.
     #[must_use]
     pub fn column(&self, gap: f32, padding: Padding) -> Self {

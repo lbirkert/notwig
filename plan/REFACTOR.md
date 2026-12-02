@@ -15,7 +15,7 @@ soon as its builder implementation lands.
 
 - [x] Stage 1 — Interaction core
 - [x] Stage 2 — Drawing primitives
-- [ ] Stage 3 — Widget library
+- [~] Stage 3 — Widget library (button, checkbox, switch, slider, drag value, knob done; text edit, dropdown, popup, window, image/icon remaining)
 - [ ] Stage 4 — Region framework and host context
 - [ ] Stage 5 — Shell
 - [ ] Stage 6 — Sidebar / info

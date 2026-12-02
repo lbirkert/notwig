@@ -12,6 +12,7 @@ pub mod fine_drag;
 pub mod palette;
 pub mod ui_builder;
 pub mod ui_layout;
+pub mod widgets;
 
 pub use ui_builder::{
     Response, Theme, UiAction, UiAssets, UiBuilder, UiCursor, UiFontAsset, UiFontFamilyAsset,

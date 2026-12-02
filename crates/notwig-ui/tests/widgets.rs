@@ -1,0 +1,71 @@
+use egui::emath::{Pos2, Rect, vec2};
+use notwig_ui::widgets::{checkbox, drag_value, knob, slider, switch};
+use notwig_ui::{UiBuilder, UiInput};
+
+fn root(input: UiInput) -> UiBuilder {
+    UiBuilder::new(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0)), input)
+}
+
+#[test]
+fn checkbox_toggles_when_pressed() {
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(1.0, 1.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    let mut checked = false;
+    let response = checkbox(&mut ui, "check", "Enabled", &mut checked);
+    assert!(response.pressed());
+    assert!(checked);
+}
+
+#[test]
+fn switch_toggles_when_pressed() {
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(1.0, 1.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    let mut on = false;
+    let response = switch(&mut ui, "switch", "Power", &mut on);
+    assert!(response.pressed());
+    assert!(on);
+}
+
+#[test]
+fn slider_updates_from_pointer_position() {
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(60.0, 9.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    let mut value = 0.0_f32;
+    let _ = slider(&mut ui, "slider", &mut value, 0.0, 100.0, 120.0);
+    assert!((value - 50.0).abs() < 5.0, "value was {value}");
+}
+
+#[test]
+fn drag_value_uses_pointer_delta() {
+    let mut ui = root(UiInput {
+        pointer_down: true,
+        pointer_delta: vec2(10.0, 0.0),
+        active_id: Some("drag".into()),
+        ..Default::default()
+    });
+    let mut value = 0.0_f64;
+    let _ = drag_value(&mut ui, "drag", &mut value, 0.5);
+    assert!((value - 5.0).abs() < f64::EPSILON);
+}
+
+#[test]
+fn knob_uses_vertical_drag() {
+    let mut ui = root(UiInput {
+        pointer_down: true,
+        pointer_delta: vec2(0.0, -12.0),
+        active_id: Some("knob".into()),
+        ..Default::default()
+    });
+    let mut value = 0.0_f32;
+    let _ = knob(&mut ui, "knob", &mut value, 0.0, 100.0);
+    assert!((value - 10.0).abs() < 0.01, "value was {value}");
+}
