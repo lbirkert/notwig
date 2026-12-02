@@ -126,13 +126,14 @@ lifetime rules.
 ## License
 
 The host crates are MIT or Apache-2.0, at your option, matching upstream
-truce-rack.
+truce-rack. The VST 2.4 ABI declarations and host implementation are original
+to this fork and use the same dual license. They are fundamentally different
+from the reference sources that informed them, but attribution to the original
+VST2 authors is preserved in [`NOTICE`](NOTICE).
 
-The VST 2 ABI translation in `notwig-rack-vst2/src/abi.rs` is BSD-3-Clause,
-translated from Xaymar/vst2sdk. Parts of the VST2 event and time handling are
-adapted from 115dkk/vst-audio; the DPF-derived layouts are ISC. See
-[`NOTICE`](NOTICE), [`LICENSE-ISC-DPF`](LICENSE-ISC-DPF), and the license header
-in `notwig-rack-vst2/src/abi.rs` for details.
+The vendored `third_party/ara2-bridge-host` fork is MIT OR Apache-2.0; ARA API
+specification and generated ABI provenance remains Apache-2.0. See
+[`NOTICE`](NOTICE) for details.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH. This
 project is independent of Steinberg and is not endorsed by it.

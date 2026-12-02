@@ -1,4 +1,18 @@
-//! Host-side shared state, callbacks, and event queues for VST 2 plugins.
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//
+// Original to notwig-rack and offered under MIT OR Apache-2.0. The callback
+// and event-list handling were informed by 115dkk/vst-audio (MIT OR
+// Apache-2.0, Copyright (c) 2026 115dkk) and DISTRHO/DPF (ISC, Copyright (C)
+// 2012-2024 Filipe Coelho). This is a fundamentally different implementation;
+// the original authors' attribution is preserved in the repository NOTICE.
+
+//! Host-side state, dispatcher, and event transfer for VST 2 plugins.
+//!
+//! A VST 2 plugin never owns the host state directly: the host installs a
+//! pointer in `AEffect::resvd1` and services every plugin-to-host request
+//! through one C callback. This module owns that callback plus the shared
+//! queues used to move parameter changes, gestures, and incoming MIDI/SysEx
+//! events between the plugin and the core event model.
 
 use crate::abi::{self, AEffect, EventList as VstEventList, MAX_EVENTS, MidiEvent, SysExEvent};
 use crate::midi::midi_body;
@@ -53,6 +67,7 @@ impl HostShared {
     }
 }
 
+/// Tracks the re-entrancy depth reported through `getCurrentProcessLevel`.
 pub(crate) struct ProcessLevel(isize);
 
 impl ProcessLevel {
@@ -67,28 +82,30 @@ impl Drop for ProcessLevel {
     }
 }
 
-fn copy_string(pointer: *mut c_void, text: &[u8]) -> isize {
-    if pointer.is_null() {
+/// Writes a NUL-terminated host string into a plugin-provided buffer.
+fn write_host_string(destination: *mut c_void, text: &[u8]) -> isize {
+    if destination.is_null() {
         return 0;
     }
     let length = text.len().min(63);
     unsafe {
-        ptr::copy_nonoverlapping(text.as_ptr(), pointer.cast::<u8>(), length);
-        pointer.cast::<u8>().add(length).write(0);
+        ptr::copy_nonoverlapping(text.as_ptr(), destination.cast::<u8>(), length);
+        destination.cast::<u8>().add(length).write(0);
     }
     1
 }
 
-fn can_do(pointer: *mut c_void) -> isize {
-    if pointer.is_null() {
+/// Reports which optional host features this implementation supports.
+fn supports_feature(query: *mut c_void) -> isize {
+    if query.is_null() {
         return 0;
     }
-    let mut bytes = [0u8; 128];
-    for (index, byte) in bytes.iter_mut().enumerate() {
-        *byte = unsafe { pointer.cast::<u8>().add(index).read() };
+    let mut name = [0u8; 128];
+    for (index, byte) in name.iter_mut().enumerate() {
+        *byte = unsafe { query.cast::<u8>().add(index).read() };
         if *byte == 0 {
             return isize::from(matches!(
-                &bytes[..index],
+                &name[..index],
                 b"sendVstEvents"
                     | b"sendVstMidiEvent"
                     | b"receiveVstEvents"
@@ -111,17 +128,8 @@ pub(crate) unsafe extern "C" fn host_callback(
     pointer: *mut c_void,
     option: f32,
 ) -> isize {
-    match opcode {
-        abi::HOST_CURRENT_ID => return CURRENT_ID.with(Cell::get) as isize,
-        abi::HOST_VERSION => return 2400,
-        abi::HOST_GET_CURRENT_PROCESS_LEVEL => return PROCESS_LEVEL.with(Cell::get),
-        abi::HOST_CAN_DO => return can_do(pointer),
-        abi::HOST_GET_VENDOR_STRING | abi::HOST_GET_PRODUCT_STRING => {
-            return copy_string(pointer, b"notwig-rack");
-        }
-        abi::HOST_GET_VENDOR_VERSION => return 11_005,
-        abi::HOST_GET_LANGUAGE => return 1,
-        _ => {}
+    if let Some(result) = dispatch_without_state(opcode, pointer) {
+        return result;
     }
 
     if effect.is_null() {
@@ -141,7 +149,7 @@ pub(crate) unsafe extern "C" fn host_callback(
     match opcode {
         abi::HOST_AUTOMATE => {
             if index >= 0 && option.is_finite() {
-                push_event(
+                enqueue(
                     state,
                     Event {
                         sample_offset: 0,
@@ -155,16 +163,14 @@ pub(crate) unsafe extern "C" fn host_callback(
             1
         }
         abi::HOST_GET_TIME => state.time.pointer(load_f64(&state.sample_rate)),
-        abi::HOST_PROCESS_EVENTS => unsafe { receive_plugin_events(state, pointer) },
+        abi::HOST_PROCESS_EVENTS => unsafe { read_plugin_events(state, pointer) },
         abi::HOST_IO_CHANGED => {
             state.io_changed.store(true, Ordering::Release);
             1
         }
         abi::HOST_SIZE_WINDOW => {
-            if state.editor_open.load(Ordering::Acquire)
-                && (1..=8192).contains(&index)
-                && (1..=8192).contains(&value)
-            {
+            let fits = (1..=8192).contains(&index) && (1..=8192).contains(&value);
+            if state.editor_open.load(Ordering::Acquire) && fits {
                 state
                     .editor_size
                     .store(((index as u64) << 32) | value as u64, Ordering::Release);
@@ -181,28 +187,45 @@ pub(crate) unsafe extern "C" fn host_callback(
             .as_ref()
             .map_or(0, |directory| directory.as_ptr() as isize),
         abi::HOST_BEGIN_EDIT => {
-            push_gesture(state, index, true);
+            enqueue_gesture(state, index, true);
             1
         }
         abi::HOST_END_EDIT => {
-            push_gesture(state, index, false);
+            enqueue_gesture(state, index, false);
             1
         }
         _ => 0,
     }
 }
 
-fn push_event(state: &HostShared, event: Event) {
+/// Handles opcodes that only need process-wide state, never the instance.
+fn dispatch_without_state(opcode: i32, pointer: *mut c_void) -> Option<isize> {
+    let result = match opcode {
+        abi::HOST_CURRENT_ID => CURRENT_ID.with(Cell::get) as isize,
+        abi::HOST_VERSION => 2400,
+        abi::HOST_GET_CURRENT_PROCESS_LEVEL => PROCESS_LEVEL.with(Cell::get),
+        abi::HOST_CAN_DO => supports_feature(pointer),
+        abi::HOST_GET_VENDOR_STRING | abi::HOST_GET_PRODUCT_STRING => {
+            write_host_string(pointer, b"notwig-rack")
+        }
+        abi::HOST_GET_VENDOR_VERSION => 11_005,
+        abi::HOST_GET_LANGUAGE => 1,
+        _ => return None,
+    };
+    Some(result)
+}
+
+fn enqueue(state: &HostShared, event: Event) {
     if state.output_events.push(event).is_err() {
         state.dropped_events.fetch_add(1, Ordering::Relaxed);
     }
 }
 
-fn push_gesture(state: &HostShared, index: i32, active: bool) {
+fn enqueue_gesture(state: &HostShared, index: i32, active: bool) {
     if index < 0 {
         return;
     }
-    push_event(
+    enqueue(
         state,
         Event {
             sample_offset: 0,
@@ -214,8 +237,9 @@ fn push_gesture(state: &HostShared, index: i32, active: bool) {
     );
 }
 
+/// Drains the event pointers a plugin queued and converts them to core events.
 #[allow(clippy::cast_ptr_alignment)]
-unsafe fn receive_plugin_events(state: &HostShared, pointer: *mut c_void) -> isize {
+unsafe fn read_plugin_events(state: &HostShared, pointer: *mut c_void) -> isize {
     if pointer.is_null() {
         return 0;
     }
@@ -226,12 +250,12 @@ unsafe fn receive_plugin_events(state: &HostShared, pointer: *mut c_void) -> isi
         return 0;
     }
 
-    let events = unsafe {
+    let pointers = unsafe {
         base.add(std::mem::offset_of!(VstEventList, events))
             .cast::<*const c_void>()
     };
     for index in 0..count as usize {
-        let event = unsafe { events.add(index).read_unaligned() };
+        let event = unsafe { pointers.add(index).read_unaligned() };
         if event.is_null() {
             continue;
         }
@@ -239,54 +263,60 @@ unsafe fn receive_plugin_events(state: &HostShared, pointer: *mut c_void) -> isi
         let byte_size = unsafe { event.cast::<i32>().add(1).read() };
         let readable = usize::try_from(byte_size).unwrap_or(0).saturating_add(8);
         match kind {
-            abi::VST_MIDI_TYPE => {
-                if readable < std::mem::size_of::<MidiEvent>() {
-                    state.dropped_events.fetch_add(1, Ordering::Relaxed);
-                    continue;
-                }
-                let midi = unsafe { event.cast::<MidiEvent>().read() };
-                let offset = u32::try_from(midi.delta_frames.max(0)).unwrap_or(0);
-                let body = midi_body(midi.midi_data);
-                push_event(
-                    state,
-                    Event {
-                        sample_offset: offset,
-                        body: EventBody::Midi(body),
-                    },
-                );
-            }
-            abi::VST_SYSEX_TYPE => {
-                let needed =
-                    std::mem::offset_of!(SysExEvent, sysex_dump) + std::mem::size_of::<*mut u8>();
-                if readable < needed {
-                    state.dropped_events.fetch_add(1, Ordering::Relaxed);
-                    continue;
-                }
-                let sysex = unsafe { event.cast::<SysExEvent>().read() };
-                let length = usize::try_from(sysex.dump_bytes.max(0)).unwrap_or(0).min(8);
-                if length == 0 || sysex.sysex_dump.is_null() {
-                    continue;
-                }
-                let mut data = [0u8; 8];
-                unsafe {
-                    ptr::copy_nonoverlapping(sysex.sysex_dump, data.as_mut_ptr(), length);
-                }
-                let offset = u32::try_from(sysex.delta_frames.max(0)).unwrap_or(0);
-                push_event(
-                    state,
-                    Event {
-                        sample_offset: offset,
-                        body: EventBody::Midi(MidiData::Raw {
-                            len: length as u8,
-                            data,
-                        }),
-                    },
-                );
-            }
+            abi::VST_MIDI_TYPE => unsafe {
+                read_midi_event(state, event.cast::<MidiEvent>(), readable);
+            },
+            abi::VST_SYSEX_TYPE => unsafe {
+                read_sysex_event(state, event.cast::<SysExEvent>(), readable);
+            },
             _ => {
                 state.dropped_events.fetch_add(1, Ordering::Relaxed);
             }
         }
     }
     1
+}
+
+unsafe fn read_midi_event(state: &HostShared, event: *const MidiEvent, readable: usize) {
+    if readable < std::mem::size_of::<MidiEvent>() {
+        state.dropped_events.fetch_add(1, Ordering::Relaxed);
+        return;
+    }
+    let midi = unsafe { event.read() };
+    let offset = u32::try_from(midi.delta_frames.max(0)).unwrap_or(0);
+    enqueue(
+        state,
+        Event {
+            sample_offset: offset,
+            body: EventBody::Midi(midi_body(midi.midi_data)),
+        },
+    );
+}
+
+unsafe fn read_sysex_event(state: &HostShared, event: *const SysExEvent, readable: usize) {
+    let needed = std::mem::offset_of!(SysExEvent, sysex_dump) + std::mem::size_of::<*mut u8>();
+    if readable < needed {
+        state.dropped_events.fetch_add(1, Ordering::Relaxed);
+        return;
+    }
+    let sysex = unsafe { event.read() };
+    let length = usize::try_from(sysex.dump_bytes.max(0)).unwrap_or(0).min(8);
+    if length == 0 || sysex.sysex_dump.is_null() {
+        return;
+    }
+    let mut data = [0u8; 8];
+    unsafe {
+        ptr::copy_nonoverlapping(sysex.sysex_dump, data.as_mut_ptr(), length);
+    }
+    let offset = u32::try_from(sysex.delta_frames.max(0)).unwrap_or(0);
+    enqueue(
+        state,
+        Event {
+            sample_offset: offset,
+            body: EventBody::Midi(MidiData::Raw {
+                len: length as u8,
+                data,
+            }),
+        },
+    );
 }

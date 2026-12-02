@@ -1,5 +1,5 @@
 use egui::Context;
-use emath::{Rect, vec2};
+use egui::emath::{Rect, vec2};
 use notwig_ui_layout::{Layout, LayoutUi, Spacing};
 
 fn ui(ctx: &Context, layout: egui::Layout) -> egui::Ui {
@@ -8,7 +8,10 @@ fn ui(ctx: &Context, layout: egui::Layout) -> egui::Ui {
         ctx.clone(),
         egui::Id::new("parity"),
         egui::UiBuilder::new()
-            .max_rect(Rect::from_min_size(emath::Pos2::ZERO, vec2(200.0, 200.0)))
+            .max_rect(Rect::from_min_size(
+                egui::emath::Pos2::ZERO,
+                vec2(200.0, 200.0),
+            ))
             .layout(layout),
     )
 }
@@ -18,8 +21,8 @@ fn vertical_layout_matches_egui() {
     let ctx = Context::default();
     let mut ui = ui(&ctx, egui::Layout::top_down(egui::Align::LEFT));
     let mut layout = LayoutUi::new(
-        Rect::from_min_size(emath::Pos2::ZERO, vec2(200.0, 200.0)),
-        Layout::top_down(emath::Align::LEFT),
+        Rect::from_min_size(egui::emath::Pos2::ZERO, vec2(200.0, 200.0)),
+        Layout::top_down(egui::emath::Align::LEFT),
         Spacing::default(),
     );
     for _ in 0..3 {
@@ -34,8 +37,8 @@ fn horizontal_layout_matches_egui() {
     let ctx = Context::default();
     let mut ui = ui(&ctx, egui::Layout::left_to_right(egui::Align::TOP));
     let mut layout = LayoutUi::new(
-        Rect::from_min_size(emath::Pos2::ZERO, vec2(200.0, 200.0)),
-        Layout::left_to_right(emath::Align::TOP),
+        Rect::from_min_size(egui::emath::Pos2::ZERO, vec2(200.0, 200.0)),
+        Layout::left_to_right(egui::emath::Align::TOP),
         Spacing::default(),
     );
     for _ in 0..3 {

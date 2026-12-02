@@ -1,6 +1,6 @@
 use egui::Context;
-use emath::vec2;
-use notwig_renderer::Renderer;
+use egui::emath::vec2;
+use notwig_app::ui_renderer::Renderer;
 use notwig_ui_layout::{Length, Padding, PlacedKind, SizePolicy, UiNode};
 
 fn renderer() -> Renderer {
@@ -37,8 +37,8 @@ fn layout_core_padding_and_gap_are_preserved() {
     .with_gap(4.0);
     let scene = renderer().layout(&root, vec2(100.0, 100.0));
     assert_eq!(scene.size, vec2(100.0, 44.0));
-    assert_eq!(scene.root.children[0].rect.min, emath::pos2(5.0, 5.0));
-    assert_eq!(scene.root.children[1].rect.min, emath::pos2(5.0, 29.0));
+    assert_eq!(scene.root.children[0].rect.min, egui::emath::pos2(5.0, 5.0));
+    assert_eq!(scene.root.children[1].rect.min, egui::emath::pos2(5.0, 29.0));
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn scroll_keeps_content_larger_than_viewport() {
     assert_eq!(content_size.y, 100.0);
     assert_eq!(
         scene.root.children[0].clip_rect,
-        emath::Rect::from_min_size(emath::Pos2::ZERO, scene.size)
+        egui::emath::Rect::from_min_size(egui::emath::Pos2::ZERO, scene.size)
     );
 }
 

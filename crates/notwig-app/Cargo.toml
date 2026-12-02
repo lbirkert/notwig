@@ -28,6 +28,7 @@ notwig-ext = { workspace = true, default-features = false }
 notwig-engine.workspace = true
 notwig-plugins = { workspace = true, default-features = false }
 notwig-ui.workspace = true
+notwig-ui-layout.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true

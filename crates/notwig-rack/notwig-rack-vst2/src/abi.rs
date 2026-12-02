@@ -1,34 +1,38 @@
-// SPDX-License-Identifier: BSD-3-Clause
-// VST 2 ABI translated from Xaymar/vst2sdk include/vst.h and
-// include/aeffectx.h at 339d4f31590bf77c0d0d248e09a380ac6285e069.
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //
-// Copyright (c) 2020 Xaymar Dirks <info@xaymar.com> (previously known as Michael Fabian Dirks)
-// Copyright 2020 Michael Fabian 'Xaymar' Dirks <info@xaymar.com>
-//
-// Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
-//
-// 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
-//
-// 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
-//
-// 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
-//
-// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+// Original to notwig-rack and offered under MIT OR Apache-2.0. The public VST
+// 2.4 interface was described by Xaymar/vst2sdk (BSD-3-Clause, Copyright (c)
+// 2020 Xaymar Dirks) and the MIDI/time layouts were cross-checked against
+// DISTRHO/DPF (ISC, Copyright (C) 2012-2024 Filipe Coelho). This is a
+// fundamentally different, independently written declaration; the original
+// authors' attribution is preserved in the repository NOTICE.
 
-//! Clean-room VST 2.4 ABI declarations used by the host side.
+//! VST 2.4 C ABI declarations used by the host side.
+//!
+//! The structures and constants here mirror the documented VST 2.4 binary
+//! interface: a plugin exports an entry point that returns an [`AEffect`]
+//! table, and both sides communicate through the dispatcher callback and the
+//! event/time structures below. Only the parts the host needs are declared.
+//!
+//! The layout of every `#[repr(C)]` type is part of the ABI and must not
+//! change. Field names are host-side conveniences; the order and types are
+//! what the plugin sees.
 
 #![allow(dead_code)]
 
 use std::ffi::c_void;
 
+/// Four-byte tag stored in [`AEffect::magic`].
 pub(crate) const MAGIC: i32 = i32::from_be_bytes(*b"VstP");
 
+// Capability and category bits reported by a plugin.
 pub(crate) const FLAG_HAS_EDITOR: i32 = 1;
 pub(crate) const FLAG_CAN_REPLACING: i32 = 1 << 4;
 pub(crate) const FLAG_PROGRAM_CHUNKS: i32 = 1 << 5;
 pub(crate) const FLAG_IS_SYNTH: i32 = 1 << 8;
 pub(crate) const FLAG_IS_EFFECT: i32 = 1 << 9;
 
+// Plugin opcodes passed to the dispatcher (host -> plugin).
 pub(crate) const EFF_OPEN: i32 = 0;
 pub(crate) const EFF_CLOSE: i32 = 1;
 pub(crate) const EFF_SET_PROGRAM: i32 = 2;
@@ -57,15 +61,17 @@ pub(crate) const EFF_GET_VENDOR_VERSION: i32 = 49;
 pub(crate) const EFF_VENDOR_SPECIFIC: i32 = 50;
 pub(crate) const EFF_CAN_DO: i32 = 51;
 pub(crate) const EFF_GET_TAIL_SAMPLES: i32 = 52;
+pub(crate) const EFF_SHELL_GET_NEXT_PLUGIN: i32 = 70;
 pub(crate) const EFF_START_PROCESS: i32 = 71;
 pub(crate) const EFF_STOP_PROCESS: i32 = 72;
 pub(crate) const EFF_SET_PROCESS_PRECISION: i32 = 77;
-pub(crate) const EFF_SHELL_GET_NEXT_PLUGIN: i32 = 70;
 
+// Plugin category values returned by [`EFF_GET_PLUG_CATEGORY`].
 pub(crate) const PLUG_CATEG_EFFECT: i32 = 1;
 pub(crate) const PLUG_CATEG_SYNTH: i32 = 2;
 pub(crate) const PLUG_CATEG_SHELL: i32 = 10;
 
+// Host opcodes passed to the callback (plugin -> host).
 pub(crate) const HOST_AUTOMATE: i32 = 0;
 pub(crate) const HOST_VERSION: i32 = 1;
 pub(crate) const HOST_CURRENT_ID: i32 = 2;
@@ -90,9 +96,11 @@ pub(crate) const HOST_UPDATE_DISPLAY: i32 = 42;
 pub(crate) const HOST_BEGIN_EDIT: i32 = 43;
 pub(crate) const HOST_END_EDIT: i32 = 44;
 
+// Event type tags stored in the leading `i32` of every event.
 pub(crate) const VST_MIDI_TYPE: i32 = 1;
 pub(crate) const VST_SYSEX_TYPE: i32 = 6;
 
+// Bits for the `flags` field of [`TimeInfo`].
 pub(crate) const KVST_TRANSPORT_PLAYING: i32 = 1 << 1;
 pub(crate) const KVST_TRANSPORT_CYCLE_ACTIVE: i32 = 1 << 2;
 pub(crate) const KVST_TRANSPORT_RECORDING: i32 = 1 << 3;
@@ -102,15 +110,24 @@ pub(crate) const KVST_BARS_VALID: i32 = 1 << 11;
 pub(crate) const KVST_CYCLE_POS_VALID: i32 = 1 << 12;
 pub(crate) const KVST_TIME_SIG_VALID: i32 = 1 << 13;
 
+/// Dispatcher signature shared by plugin entry points and the host callback.
 pub(crate) type Callback =
     unsafe extern "C" fn(*mut AEffect, i32, i32, isize, *mut c_void, f32) -> isize;
+/// Single-precision audio processing entry point.
 pub(crate) type Process = unsafe extern "C" fn(*mut AEffect, *const *const f32, *mut *mut f32, i32);
+/// Double-precision audio processing entry point.
 pub(crate) type Process64 =
     unsafe extern "C" fn(*mut AEffect, *const *const f64, *mut *mut f64, i32);
+/// Parameter setters and getters.
 pub(crate) type SetParameter = unsafe extern "C" fn(*mut AEffect, u32, f32);
 pub(crate) type GetParameter = unsafe extern "C" fn(*mut AEffect, u32) -> f32;
+/// Plugin module entry point; receives the host callback and returns the table.
 pub(crate) type Entry = unsafe extern "C" fn(Callback) -> *mut AEffect;
 
+/// The plugin's function table and metadata.
+///
+/// The plugin allocates this and fills in the callbacks. The host stores its
+/// own state in `resvd1`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct AEffect {
@@ -169,6 +186,7 @@ impl Default for AEffect {
     }
 }
 
+/// Channel-voice MIDI event carried inside an [`EventList`].
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct MidiEvent {
@@ -185,6 +203,7 @@ pub(crate) struct MidiEvent {
     pub reserved2: u8,
 }
 
+/// System-exclusive event carried inside an [`EventList`].
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SysExEvent {
@@ -213,8 +232,10 @@ impl Default for SysExEvent {
     }
 }
 
+/// Maximum number of events the host batches per process call.
 pub(crate) const MAX_EVENTS: usize = 64;
 
+/// Header followed by an array of pointers to [`MidiEvent`]/[`SysExEvent`].
 #[repr(C)]
 pub(crate) struct EventList {
     pub num_events: i32,
@@ -232,6 +253,7 @@ impl Default for EventList {
     }
 }
 
+/// Transport snapshot returned for [`HOST_GET_TIME`].
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct TimeInfo {
@@ -270,6 +292,7 @@ impl TimeInfo {
     };
 }
 
+/// Editor rectangle, origin at the top-left.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Rect {

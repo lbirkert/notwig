@@ -2574,6 +2574,7 @@ dependencies = [
  "notwig-plugins",
  "notwig-project",
  "notwig-ui",
+ "notwig-ui-layout",
  "postcard",
  "rfd",
  "semver",
@@ -2856,15 +2857,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "vst3",
-]
-
-[[package]]
-name = "notwig-renderer"
-version = "0.1.0"
-dependencies = [
- "egui",
- "emath",
- "notwig-ui-layout",
 ]
 
 [[package]]

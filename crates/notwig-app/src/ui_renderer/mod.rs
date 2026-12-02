@@ -1,9 +1,7 @@
 //! Host-side painting for the no-paint UI layout core.
 //!
-//! Layout and scene construction live in `notwig-ui-layout`. This crate owns
+//! Layout and scene construction live in `notwig-ui-layout`. This module owns
 //! the egui painter adapter, font shaping for paint, and the host theme.
-
-#![forbid(unsafe_code)]
 
 mod renderer;
 mod theme;

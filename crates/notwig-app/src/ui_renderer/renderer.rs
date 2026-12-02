@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
+use egui::emath::Vec2;
 use egui::{Color32, Context, FontFamily, FontId, Painter};
-use emath::Vec2;
 use notwig_ui_layout::{
     PlacedKind, PlacedNode, Scene, TextMeasurer, UiColor, UiFont, UiFontFamily, UiNode,
 };
 
-use crate::Theme;
+use super::Theme;
 
 /// Host-owned egui painter for the no-paint layout core.
 #[derive(Clone)]

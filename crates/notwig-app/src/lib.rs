@@ -23,6 +23,7 @@ pub mod loopback;
 mod plugins;
 mod recording;
 mod shortcuts;
+pub mod ui_renderer;
 
 #[cfg(not(target_arch = "wasm32"))]
 #[doc(hidden)]

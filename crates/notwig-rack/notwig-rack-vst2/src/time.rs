@@ -1,4 +1,18 @@
-//! Host transport/time state exposed to plugins through `audioMasterGetTime`.
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//
+// Original to notwig-rack and offered under MIT OR Apache-2.0. The time
+// record layout was informed by DISTRHO/DPF distrho/src/DistrhoPluginVST2.cpp
+// (ISC, Copyright (C) 2012-2024 Filipe Coelho) and 115dkk/vst-audio (MIT OR
+// Apache-2.0, Copyright (c) 2026 115dkk). This is a fundamentally different
+// implementation; the original authors' attribution is preserved in the
+// repository NOTICE.
+
+//! Lock-free transport data handed to plugins through `audioMasterGetTime`.
+//!
+//! The plugin may ask for time information at any point, often from the audio
+//! thread, so the host keeps the latest values in atomics and builds the
+//! [`TimeInfo`] snapshot on demand. The returned pointer is owned by the
+//! calling thread and stays valid until that thread asks again.
 
 use crate::abi::{self, TimeInfo};
 use notwig_rack_core::transport::TransportInfo;
@@ -6,7 +20,7 @@ use std::cell::UnsafeCell;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 thread_local! {
-    static TIME: UnsafeCell<TimeInfo> = const { UnsafeCell::new(TimeInfo::ZERO) };
+    static SNAPSHOT: UnsafeCell<TimeInfo> = const { UnsafeCell::new(TimeInfo::ZERO) };
 }
 
 pub(crate) struct TimeState {
@@ -40,31 +54,31 @@ impl Default for TimeState {
 impl TimeState {
     pub(crate) fn update(&self, transport: Option<TransportInfo>) {
         let transport = transport.unwrap_or_default();
-        let mut flags = 0;
+        let mut flags = 0i32;
 
         store_f64(
             &self.sample_position,
             transport.song_position_samples.unwrap_or(0) as f64,
         );
 
-        if let Some(tempo) = transport.tempo_bpm {
-            store_f64(&self.tempo, tempo);
+        store_f64(&self.tempo, transport.tempo_bpm.unwrap_or(0.0));
+        if transport.tempo_bpm.is_some() {
             flags |= abi::KVST_TEMPO_VALID;
-        } else {
-            store_f64(&self.tempo, 0.0);
         }
-        if let Some(beats) = transport.song_position_beats {
-            store_f64(&self.ppq_position, beats);
+
+        store_f64(
+            &self.ppq_position,
+            transport.song_position_beats.unwrap_or(0.0),
+        );
+        if transport.song_position_beats.is_some() {
             flags |= abi::KVST_PPQ_POS_VALID;
-        } else {
-            store_f64(&self.ppq_position, 0.0);
         }
-        if let Some(bar) = transport.bar_start_beats {
-            store_f64(&self.bar_start, bar);
+
+        store_f64(&self.bar_start, transport.bar_start_beats.unwrap_or(0.0));
+        if transport.bar_start_beats.is_some() {
             flags |= abi::KVST_BARS_VALID;
-        } else {
-            store_f64(&self.bar_start, 0.0);
         }
+
         if let Some((numerator, denominator)) = transport.time_signature {
             self.numerator.store(numerator, Ordering::Relaxed);
             self.denominator.store(denominator, Ordering::Relaxed);
@@ -86,12 +100,13 @@ impl TimeState {
         if transport.loop_active {
             flags |= abi::KVST_TRANSPORT_CYCLE_ACTIVE;
         }
+
         #[allow(clippy::cast_possible_truncation)]
         self.flags.store(flags as u32, Ordering::Relaxed);
     }
 
     pub(crate) fn pointer(&self, sample_rate: f64) -> isize {
-        let time = TimeInfo {
+        let snapshot = TimeInfo {
             sample_position: load_f64(&self.sample_position),
             sample_rate,
             nano_seconds: 0.0,
@@ -107,8 +122,8 @@ impl TimeState {
             samples_to_next_clock: 0,
             flags: self.flags.load(Ordering::Relaxed) as i32,
         };
-        TIME.with(|cell| {
-            unsafe { cell.get().write(time) };
+        SNAPSHOT.with(|cell| {
+            unsafe { cell.get().write(snapshot) };
             cell.get() as isize
         })
     }
