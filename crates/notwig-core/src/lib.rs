@@ -54,7 +54,6 @@ pub use extension_command::{
 pub use extension_panel::context::DeviceMeterSnapshot;
 pub use extension_panel::context::*;
 pub use extension_panel::cursor::*;
-pub use extension_panel::geometry::*;
 pub use extension_panel::panel::DevicePanelHost;
 pub use extension_panel::panel::*;
 pub use extension_panel::panel_frame::PanelFrame;
