@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::clock::{Duration, Instant};
 use notwig_core::{AudioAssetBuffer, AudioInputRef, CommandPayload, TimeMus, TrackId, TrackKind};
-use notwig_ui::{AudioWaveform, RecordingTakeView};
+use notwig_ext_core::{AudioWaveform, RecordingTakeView};
 
 use super::NotwigApp;
 
@@ -26,11 +26,13 @@ pub(super) struct ActiveRecording {
 fn new_live_take(sample_rate: u32) -> LiveRecordingTake {
     LiveRecordingTake {
         samples: Vec::new(),
-        waveform: Arc::new(notwig_ui::AudioWaveform::new(Arc::new(AudioAssetBuffer {
-            sample_rate,
-            channels: 2,
-            samples: Vec::new(),
-        }))),
+        waveform: Arc::new(notwig_ext_core::AudioWaveform::new(Arc::new(
+            AudioAssetBuffer {
+                sample_rate,
+                channels: 2,
+                samples: Vec::new(),
+            },
+        ))),
         waveform_dirty: false,
         last_waveform_build: Instant::now(),
     }
@@ -298,11 +300,13 @@ impl NotwigApp {
             }
             take.last_waveform_build = now;
             take.waveform_dirty = false;
-            take.waveform = Arc::new(notwig_ui::AudioWaveform::new(Arc::new(AudioAssetBuffer {
-                sample_rate: active.sample_rate,
-                channels: 2,
-                samples: take.samples.clone(),
-            })));
+            take.waveform = Arc::new(notwig_ext_core::AudioWaveform::new(Arc::new(
+                AudioAssetBuffer {
+                    sample_rate: active.sample_rate,
+                    channels: 2,
+                    samples: take.samples.clone(),
+                },
+            )));
         }
     }
 

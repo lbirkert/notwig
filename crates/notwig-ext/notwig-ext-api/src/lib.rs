@@ -34,6 +34,7 @@
 extern crate self as notwig_ext_api;
 
 pub mod abi;
+pub mod area;
 pub mod audio_editor;
 pub mod bottom_panel;
 pub mod clipboard;
@@ -41,11 +42,15 @@ pub mod command;
 pub mod config;
 pub mod context;
 pub mod cursor;
+pub mod curve_selection;
+pub mod device;
 pub mod extension;
 pub mod extension_point;
+pub mod extension_ui;
 pub mod geometry;
 pub mod index;
 pub mod lifecycle;
+pub mod line_editor;
 pub mod manifest;
 pub mod note;
 pub mod panel;
@@ -54,10 +59,22 @@ pub mod registration;
 pub mod registry;
 pub mod rpc;
 pub mod runtime;
+pub mod snap;
 pub mod status;
 pub mod target;
 pub mod task;
+pub mod timeline_grid;
 pub mod ui_builder;
+
+use notwig_core::TimeMus;
+
+/// Converts a beat position to [`TimeMus`] on the shared micro-beat grid.
+///
+/// Quantizing every gesture and projection to `1e-6` beats keeps repeated
+/// conversions on the same rational grid instead of accumulating denominators.
+pub fn beats_to_time(beats: f64) -> TimeMus {
+    TimeMus::new((beats * 1_000_000.0).round() as i64, 1_000_000)
+}
 
 pub use abi::{ABI_VERSION, AbiStatus, MAX_OUTPUT_BYTES, pack_ptr_len, unpack_ptr_len};
 pub use audio_editor::{
@@ -76,7 +93,7 @@ pub use bottom_panel::{
     BottomPanelExtensionResponse, BottomPanelFrame, BottomPanelHost, BottomPanelResponse,
     EP_NOTWIG_BOTTOM_PANEL, MAX_BOTTOM_PANEL_TITLE_BYTES,
 };
-pub use clipboard::{ClipboardProvider, EP_NOTWIG_CLIPBOARD};
+pub use clipboard::{Clipboard, ClipboardProvider, EP_NOTWIG_CLIPBOARD};
 pub use command::{
     COMMAND_CONTRACT, COMMAND_POINT, CommandContext, CommandDescriptor, CommandEdit, CommandEffect,
     CommandExtension, CommandExtensionDispatcher, CommandExtensionHandle, CommandExtensionRequest,
@@ -117,8 +134,10 @@ pub use rpc::{
 };
 pub use runtime::{RuntimeRequest, RuntimeResponse};
 pub use serde;
+pub use snap::{SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, snap_step_label, snap_time};
 pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};
 pub use task::{Cx, HostApi, HostCallRequest, HostCalls, Task, TaskPoll, block_on};
+pub use timeline_grid::TimelineGrid;
 
 pub use ui_builder::{
     AppExtension, AppExtensionDispatcher, AppExtensionHandle, AppExtensionRequest,

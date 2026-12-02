@@ -67,17 +67,21 @@ stock UI panels) use the same points but are owned by the fixed
 
 | Crate | Owns |
 | --- | --- |
-| `notwig-ext-api` | Guest SDK, wire types, extension points, lifecycle builders, generated `ExtensionTrait` support, panel frames, ABI helpers |
+| `notwig-ext-api` | Extension SDK: native traits, extension points, typed-interface runtime (`ExtensionTrait`, `Task`, `CoreExtensionRegistry`), `UiBuilder`/`AppExtension`, note events, panel wire types, lifecycle builders, ABI helpers, manifests, host adapters, and extension-facing line/curve/timeline widgets |
+| `notwig-ext-core` | Built-in core extension: application shell, arranger, editors, panels, runtime projections, intents, commands UI, and widgets |
 | `notwig-ext-macros` | `#[notwig_ext(...)]`, `#[notwig_ext_trait]`, and `#[notwig_ext_impl]` expansion |
 | `notwig-ext` | Discovery, native/WASM/browser loading, runtime core, host adapters, contribution descriptors |
 | `notwig-ext-devices` | Bundled device extension pack |
 | `cargo-notwig-ext` | Scaffolding and target-specific packaging |
 | `notwig-app::ui_renderer` | Host egui paint adapter over the layout core |
-| `notwig-ui` | Standalone widgets, views, `UiBuilder`, and no-paint layout core |
+| `notwig-ui` | Pure egui drawing toolkit and no-paint layout core |
 | `notwig-app` | Composition, extension manager UI, workspace clipboard provider, command dispatch |
 | `notwig-core` | Shared domain types such as `Clipboard`, `DeviceSpec`, and `CommandEffect` |
 
 `notwig-ext-api` has no host I/O, `wasmtime`, `libloading`, or application state.
+It owns the extension SDK and the extension-facing shared widgets.
+`notwig-ext-core` is the built-in core extension implementation and depends on
+`notwig-ext-api`; it has no host loading or packaging.
 `notwig-ext` loads and executes extensions but does not own project policy.
 
 ## 4. Registration model
@@ -407,8 +411,8 @@ last-frame fallback is pending.
 Host adapters:
 
 - `BottomPanelHost` and `AudioSubEditorHost` are traits in `notwig-ext-api`.
-  They exist so `notwig-ui` can draw by stable id without depending on
-  `notwig-ext`, and so UI-thread-pinned guest instances can be cached.
+  They exist so `notwig-ext-core` views can draw by stable id without depending
+  on `notwig-ext`, and so UI-thread-pinned guest instances can be cached.
 - They are not the extension point. The point is
   `EP_NOTWIG_BOTTOM_PANEL` / `EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR`. The scheduler
   routes typed calls; these adapters remain for UI-thread instance caching and
@@ -551,11 +555,14 @@ panics.
 ## 10. Testing
 
 - `notwig-ext-api/tests/`: point/registry semantics, typed registration and
-  dispatch, lifecycle builders, panel wire and bridge.
+  dispatch, lifecycle builders, panel wire and bridge, `UiBuilder` assets, and
+  line/curve widgets.
+- `notwig-ext-core/tests/`: the built-in core extension views, panels, editors,
+  and runtime projections.
 - `notwig-ext/tests/`: native WASM ABI, target selection, bundles, commands,
   sub-editors, bottom panels, and device packages.
-- `notwig-ui/tests/extension_*.rs`: panel compositing, bottom-panel registry, and
-  clipboard replacement.
+- `notwig-ext-core/tests/extension_*.rs`: panel compositing, bottom-panel
+  registry, and clipboard replacement.
 - `notwig-app::web` and `notwig-ext/src/web/`: browser parity checks.
 - `notwig-ext-devices/tests/`: bundled device contracts and DSP.
 - `notwig-ext-example/tests/`: end-to-end registration, command execution, and UI
@@ -591,21 +598,34 @@ panics.
 
 ## 12. Implementation map
 
+`notwig-ext-core`:
+
+- `views/`, `widgets/`, `runtime.rs`, `state/`, `commands/`, `intent.rs`,
+  `automation.rs`, `waveform.rs`, `format.rs`: the built-in core extension views,
+  panels, editors, intents, and widgets.
+
 `notwig-ext-api`:
 
 - `extension_point.rs`: point keys and cardinality.
-- `extension.rs`: guest runtime, registration, erased instances, invoke dispatch.
 - `registry.rs`: `CoreExtensionRegistry` and `ExtensionContext`.
 - `task.rs`: `Task`, `Cx`, `HostCalls`, `TaskPoll`, host-call futures, and
   the temporary `block_on` bridge.
 - `rpc.rs`: `ExtensionTrait`, `ExtensionInstance<T>`, `ErasedExtensionInstance`,
   `RpcTransport`, `RemoteTarget`, and `invoke_task`.
+- `note.rs`: note events and the fixed-size wire format.
+- `command.rs`, `audio_editor.rs`, `bottom_panel.rs`, `clipboard.rs`, `device.rs`:
+  native point contracts and generated extension trait support.
+- `ui_builder.rs`: `UiBuilder`, `AppExtension`, and UI assets.
+- `extension_ui.rs`, `line_editor.rs`, `curve_selection.rs`, `timeline_grid.rs`,
+  `snap.rs`, `area.rs`: extension-facing musical-time and curve widgets.
+- `extension.rs`: guest runtime, registration, erased instances, and invoke
+  dispatch.
 - `runtime.rs`: `RuntimeRequest`/`RuntimeResponse` wire types.
 - `lifecycle.rs`: phase builders and registration adapters.
 - `registration.rs`: runtime manifest descriptors.
 - `panel_frame/`: frame wire, limits, validation, egui bridge.
-- `command.rs`, `audio_editor.rs`, `bottom_panel.rs`, `clipboard.rs`: point
-  contracts and generated extension trait support.
+- `abi/`, `config.rs`, `index.rs`, `manifest.rs`, `status.rs`, `target.rs`:
+  packaging, ABI, and host-facing metadata.
 
 `notwig-ext-macros`:
 
@@ -629,7 +649,7 @@ panics.
 - `web/`: browser host, scheduler bridge, JS host-call glue, and typed ABI.
 - `bottom_panel.rs`, `sub_editor.rs`, `panel.rs`, `device.rs`: host adapters.
 
-`notwig-ui` / `notwig-app`:
+`notwig-ext-core` / `notwig-app`:
 
 - `views/panel_registry.rs`: core bottom-panel descriptors.
 - `views/shell/mod.rs`: active bottom panel and dispatch.

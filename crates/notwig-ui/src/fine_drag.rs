@@ -60,7 +60,6 @@ impl FineDrag {
     }
 }
 
-#[cfg(feature = "app")]
 #[doc(hidden)]
 pub mod test_api {
     pub use super::{FineDrag, FineDragUpdate};

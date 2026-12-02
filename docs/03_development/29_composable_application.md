@@ -338,10 +338,10 @@ pub struct ExtensionPoint<T: ?Sized> {
 - The numeric form replaces `Cardinality::Many`/`Single`; `many`/`single`
   constructors are convenience shorthands for `max_count = 0` / `max_count = 1`.
 
-The core implementations live in `notwig-ui` (views and widgets) and
-`notwig-app` (services and composition). There is no separate core-extension
-crate: the fixed `notwig.core` owner is a manifest over those in-process
-implementations.
+The core extension implementations live in `notwig-ext-core` (views and
+widgets), generic drawing lives in `notwig-ui`, and services and composition
+live in `notwig-app`. There is no separate crate per core extension yet; the
+fixed `notwig.core` owner is a manifest over those in-process implementations.
 
 ## 5. Core extension visibility
 

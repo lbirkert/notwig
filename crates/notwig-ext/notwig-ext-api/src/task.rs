@@ -128,7 +128,9 @@ pub struct Cx {
 }
 
 impl Cx {
-    pub(crate) fn new(host_task: u64, calls: Arc<dyn HostCalls>, generation: u64) -> Self {
+    /// Creates a task context for one host call chain.
+    #[must_use]
+    pub fn new(host_task: u64, calls: Arc<dyn HostCalls>, generation: u64) -> Self {
         Self {
             host_task,
             calls,

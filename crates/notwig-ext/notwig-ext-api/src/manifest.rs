@@ -4,7 +4,7 @@ use std::path::{Component, Path};
 use notwig_core::SchemaVersion;
 use serde::{Deserialize, Serialize};
 
-use crate::abi::ABI_VERSION;
+use crate::ABI_VERSION;
 use crate::audio_editor::{
     AUDIO_SUB_EDITOR_CONTRACT, AUDIO_SUB_EDITOR_POINT, MAX_AUDIO_SUB_EDITOR_TITLE_BYTES,
 };

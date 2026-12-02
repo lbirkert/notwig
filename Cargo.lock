@@ -2572,8 +2572,8 @@ dependencies = [
  "notwig-engine",
  "notwig-ext",
  "notwig-ext-api",
+ "notwig-ext-core",
  "notwig-project",
- "notwig-ui",
  "postcard",
  "rfd",
  "semver",
@@ -2662,6 +2662,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "notwig-ext-core"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "image",
+ "notwig-core",
+ "notwig-ext-api",
+ "notwig-ui",
+ "serde",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "notwig-ext-devices"
 version = "0.1.0"
 dependencies = [
@@ -2678,7 +2692,6 @@ version = "0.1.0"
 dependencies = [
  "notwig-core",
  "notwig-ext-api",
- "notwig-ui",
  "postcard",
  "serde_json",
  "uuid",
@@ -2852,12 +2865,7 @@ version = "0.1.0"
 dependencies = [
  "egui",
  "emath",
- "image",
- "notwig-core",
  "serde",
- "serde_json",
- "thiserror 2.0.21",
- "uuid",
 ]
 
 [[package]]

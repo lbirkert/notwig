@@ -1,0 +1,75 @@
+#![forbid(unsafe_code)]
+
+//! The built-in Notwig core extension.
+//!
+//! This crate implements the core extension surfaces — the application shell,
+//! arranger, editors, panels, runtime projections, and their widgets — on top of
+//! the extension API in `notwig-ext-api` and the drawing toolkit in
+//! `notwig-ui`. It is conceptually a separate extension package; the code lives
+//! here until it is split into dedicated `notwig-ext-*` crates.
+
+pub use notwig_ui::*;
+
+pub mod automation;
+pub mod commands;
+pub mod format;
+pub mod intent;
+pub mod runtime;
+pub mod state;
+pub mod views;
+pub mod waveform;
+pub mod widgets;
+
+pub use notwig_ext_api::Clipboard;
+pub use notwig_ext_api::{
+    SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, area, beats_to_time, clipboard,
+    curve_selection, extension_ui, line_editor, snap_step_label, snap_time, timeline_grid,
+};
+
+pub use commands::{CommandRegistry, KeyChord, ShortcutCommand, Shortcuts};
+pub use format::{format_db, format_param};
+pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};
+pub use runtime::{
+    AudioChannelConfig, AudioChannelDirection, AudioChannelFormat, AudioDeviceView,
+    AudioDriverView, AudioInputView, AudioSettingsValue, AudioSettingsView, DspAnalysisView,
+    ExtensionIndexDeviceView, ExtensionIndexEntryView, ExtensionIndexUrlView, ExtensionInfoView,
+    ExtensionStatusView, MAX_AUDIO_BLOCK_SIZE, MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY,
+    MeterValues, PluginEntry, ProjectPickerAction, ProjectPickerView, RecentProjectView,
+    RecordingTakeView, RuntimeView,
+};
+pub use state::{
+    EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
+};
+pub use views::arranger::ClipDrag;
+pub use views::arranger::edit::{clamp_node_shift, paste_target};
+pub use views::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
+pub use views::midi_editor::MidiEditorState;
+pub use views::settings::SettingsCategory;
+pub use views::shell::NotwigUi;
+pub use waveform::{AudioWaveform, WaveformCache};
+pub use widgets::format_beats;
+pub use widgets::icons::Icon;
+
+pub(crate) use views::{arranger, settings, shell};
+pub(crate) use widgets::{drop_target, form, icons, theme, timeline};
+
+/// Installs the shared theme and fonts before the first frame is painted.
+pub fn configure(ctx: &egui::Context) {
+    widgets::theme::apply(ctx);
+}
+
+#[doc(hidden)]
+pub mod test_api {
+    pub use crate::fine_drag::test_api as fine_drag;
+    pub use crate::line_editor::test_api as line_editor;
+    pub use crate::views::audio_editor::test_api as audio_editor;
+    pub use crate::views::device_editor::test_api as device_editor;
+    pub use crate::views::midi_editor::test_api as midi_editor;
+    pub use crate::views::panel_registry::test_api as panel_registry;
+    pub use crate::views::settings::test_api as settings;
+    pub use crate::views::shell::test_api as shell;
+    pub use crate::waveform::test_api as waveform;
+    pub use crate::widgets::drop_target::test_api as drop_target;
+    pub use crate::widgets::test_api as widgets;
+    pub use crate::widgets::timeline::test_api as timeline;
+}

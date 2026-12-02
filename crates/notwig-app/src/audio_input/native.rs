@@ -222,7 +222,7 @@ where
         .map_err(|error| format!("build input stream: {error}"))
 }
 
-pub(crate) fn available_input_options() -> Vec<notwig_ui::AudioInputView> {
+pub(crate) fn available_input_options() -> Vec<notwig_ext_core::AudioInputView> {
     let mut inputs = Vec::new();
     for host_id in cpal::available_hosts() {
         let Ok(host) = cpal::host_from_id(host_id) else {
@@ -248,7 +248,7 @@ pub(crate) fn available_input_options() -> Vec<notwig_ui::AudioInputView> {
             if channels == 0 {
                 continue;
             }
-            inputs.push(notwig_ui::AudioInputView {
+            inputs.push(notwig_ext_core::AudioInputView {
                 driver: host_id.name().to_string(),
                 device: name.clone(),
                 label: name,

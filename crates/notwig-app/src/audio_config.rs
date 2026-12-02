@@ -24,7 +24,7 @@ struct PersistedAudioSettings {
     #[serde(default = "default_low_latency_monitoring")]
     low_latency_monitoring: bool,
     #[serde(default)]
-    channels: Vec<notwig_ui::AudioChannelConfig>,
+    channels: Vec<notwig_ext_core::AudioChannelConfig>,
     #[serde(default)]
     master_output: Option<String>,
 }
@@ -77,16 +77,17 @@ impl From<&AudioSettings> for PersistedAudioSettings {
 
 impl From<PersistedAudioSettings> for AudioSettings {
     fn from(settings: PersistedAudioSettings) -> Self {
-        let low_latency_block_size = settings
-            .low_latency_block_size
-            .clamp(16, notwig_ui::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY);
+        let low_latency_block_size = settings.low_latency_block_size.clamp(
+            16,
+            notwig_ext_core::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY,
+        );
         let block_size = if settings.block_size == 0 {
             DEFAULT_BLOCK_SIZE
         } else {
             settings.block_size
         };
         let block_size = block_size
-            .clamp(16, notwig_ui::MAX_AUDIO_BLOCK_SIZE)
+            .clamp(16, notwig_ext_core::MAX_AUDIO_BLOCK_SIZE)
             .max(low_latency_block_size);
         let driver = if settings.driver.is_empty() {
             crate::audio::default_driver_name()
@@ -154,7 +155,7 @@ pub fn save(settings: &AudioSettings) -> Result<(), String> {
 
 pub fn validated(
     mut settings: AudioSettings,
-    options: &[notwig_ui::AudioDriverView],
+    options: &[notwig_ext_core::AudioDriverView],
 ) -> AudioSettings {
     settings.sample_rate = None;
     let default_driver = crate::audio::default_driver_name();
@@ -220,20 +221,20 @@ pub fn validated(
             continue;
         };
         let available = match channel.direction {
-            notwig_ui::AudioChannelDirection::Input => device.input_channels,
-            notwig_ui::AudioChannelDirection::Output => device.output_channels,
+            notwig_ext_core::AudioChannelDirection::Input => device.input_channels,
+            notwig_ext_core::AudioChannelDirection::Output => device.output_channels,
         };
         if available == 0 {
             continue;
         }
         channel.left_channel = channel.left_channel.min(available - 1);
         match channel.format {
-            notwig_ui::AudioChannelFormat::Mono => channel.right_channel = None,
-            notwig_ui::AudioChannelFormat::Stereo if available < 2 => {
-                channel.format = notwig_ui::AudioChannelFormat::Mono;
+            notwig_ext_core::AudioChannelFormat::Mono => channel.right_channel = None,
+            notwig_ext_core::AudioChannelFormat::Stereo if available < 2 => {
+                channel.format = notwig_ext_core::AudioChannelFormat::Mono;
                 channel.right_channel = None;
             }
-            notwig_ui::AudioChannelFormat::Stereo => {
+            notwig_ext_core::AudioChannelFormat::Stereo => {
                 let mut right = channel
                     .right_channel
                     .unwrap_or_else(|| channel.left_channel.saturating_add(1))
@@ -248,19 +249,20 @@ pub fn validated(
     if settings.block_size == 0 {
         settings.block_size = DEFAULT_BLOCK_SIZE;
     }
-    settings.low_latency_block_size = settings
-        .low_latency_block_size
-        .clamp(16, notwig_ui::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY);
+    settings.low_latency_block_size = settings.low_latency_block_size.clamp(
+        16,
+        notwig_ext_core::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY,
+    );
     settings.block_size = settings
         .block_size
-        .clamp(16, notwig_ui::MAX_AUDIO_BLOCK_SIZE)
+        .clamp(16, notwig_ext_core::MAX_AUDIO_BLOCK_SIZE)
         .max(settings.low_latency_block_size);
     if cfg!(target_arch = "wasm32") {
         settings.low_latency_monitoring = false;
     }
     if settings.master_output.as_ref().is_some_and(|id| {
         !settings.channels.iter().any(|channel| {
-            channel.direction == notwig_ui::AudioChannelDirection::Output && channel.id == *id
+            channel.direction == notwig_ext_core::AudioChannelDirection::Output && channel.id == *id
         })
     }) {
         settings.master_output = None;

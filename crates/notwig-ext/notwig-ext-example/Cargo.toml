@@ -12,7 +12,6 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 notwig-core = { workspace = true, default-features = false }
 notwig-ext-api = { workspace = true, default-features = false }
-notwig-ui = { workspace = true, default-features = false, features = ["extension-ui"] }
 
 [dev-dependencies]
 postcard.workspace = true

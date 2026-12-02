@@ -7,7 +7,8 @@ proc macro, host runtime, example devices, and the packaging/scaffolding CLI.
 
 | Crate | Purpose |
 | --- | --- |
-| [`notwig-ext-api`](notwig-ext-api) | Author-facing SDK, device/command/audio sub-editor contracts, guest panel transport, note events, ABI helpers |
+| [`notwig-ext-core`](notwig-ext-core) | Built-in core extension: application shell, arranger, editors, panels, runtime projections, and widgets |
+| [`notwig-ext-api`](notwig-ext-api) | Author-facing SDK: native traits, extension points, typed-interface runtime, lifecycle builders, guest panel transport, manifests, ABI helpers, extension-facing widgets |
 | [`notwig-ext-macros`](notwig-ext-macros) | `#[notwig_ext(load)]` proc macro that generates WASM and native exports |
 | [`notwig-ext`](notwig-ext) | Discovery, WASM/native/browser host, typed task scheduler, DSP instances, frame validation, and panel host |
 | [`notwig-ext-devices`](notwig-ext-devices) | Bundled compressor, clipper, delay, chorus, transient, dynamics, reverb, synth, and gain devices |

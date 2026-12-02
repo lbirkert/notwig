@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::mpsc;
 
-use notwig_ui::NotificationKind;
+use notwig_ext_core::NotificationKind;
 
 use super::NotwigApp;
 
@@ -260,19 +260,21 @@ fn export_mime(format: notwig_project::ExportFormat) -> &'static str {
     }
 }
 
-pub(super) fn export_options(options: notwig_ui::ExportOptions) -> notwig_project::ExportOptions {
+pub(super) fn export_options(
+    options: notwig_ext_core::ExportOptions,
+) -> notwig_project::ExportOptions {
     notwig_project::ExportOptions {
         format: match options.format {
-            notwig_ui::ExportFormat::Wav => notwig_project::ExportFormat::Wav,
-            notwig_ui::ExportFormat::Aiff => notwig_project::ExportFormat::Aiff,
-            notwig_ui::ExportFormat::Flac => notwig_project::ExportFormat::Flac,
-            notwig_ui::ExportFormat::Mp3 => notwig_project::ExportFormat::Mp3,
-            notwig_ui::ExportFormat::Ogg => notwig_project::ExportFormat::Ogg,
+            notwig_ext_core::ExportFormat::Wav => notwig_project::ExportFormat::Wav,
+            notwig_ext_core::ExportFormat::Aiff => notwig_project::ExportFormat::Aiff,
+            notwig_ext_core::ExportFormat::Flac => notwig_project::ExportFormat::Flac,
+            notwig_ext_core::ExportFormat::Mp3 => notwig_project::ExportFormat::Mp3,
+            notwig_ext_core::ExportFormat::Ogg => notwig_project::ExportFormat::Ogg,
         },
         bit_depth: match options.bit_depth {
-            notwig_ui::ExportBitDepth::Int16 => notwig_project::ExportBitDepth::Int16,
-            notwig_ui::ExportBitDepth::Int24 => notwig_project::ExportBitDepth::Int24,
-            notwig_ui::ExportBitDepth::Float32 => notwig_project::ExportBitDepth::Float32,
+            notwig_ext_core::ExportBitDepth::Int16 => notwig_project::ExportBitDepth::Int16,
+            notwig_ext_core::ExportBitDepth::Int24 => notwig_project::ExportBitDepth::Int24,
+            notwig_ext_core::ExportBitDepth::Float32 => notwig_project::ExportBitDepth::Float32,
         },
         dither: options.dither,
         normalize: options.normalize,

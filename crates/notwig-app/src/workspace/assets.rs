@@ -5,7 +5,7 @@ use notwig_core::protocol::CommandPayload;
 use notwig_core::{
     AssetId, AudioAssetBuffer, ClipId, ClipPayload, Db, Id, RangeMus, TimeMus, TrackId,
 };
-use notwig_ui::AudioWaveform;
+use notwig_ext_core::AudioWaveform;
 use uuid::Uuid;
 
 use super::{DocumentEdit, UndoPolicy, Workspace};

@@ -49,7 +49,10 @@ Dependency direction:
 
 - `notwig-ui::ui_layout` is no-paint layout and has no extension or app
   dependency.
-- `notwig-ext-api` owns `UiBuilder`, `AppExtension`, fonts, and the guest engine.
+- `notwig-ext-api` owns `UiBuilder`, `AppExtension`, fonts, and the guest
+  engine.
+- `notwig-ext-core` is the built-in core extension and renders its views through
+  those contracts.
 - `notwig-ext` owns loading, asset delivery, and the extension runtime.
 - `notwig-app::ui_renderer` paints a placed scene and does not know extension traits.
 
@@ -274,7 +277,7 @@ viewport.
 
 ## 8. Current gaps
 
-- The application shell still renders through the existing `notwig-ui` views.
+- The application shell still renders through the existing `notwig-ext-core` views.
   It has not been moved to `AppExtension::draw`.
 - Input, focus, hover, and button hit testing are not wired.
 - Scroll offsets and clip-list interaction are not wired.

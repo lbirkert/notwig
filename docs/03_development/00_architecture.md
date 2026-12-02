@@ -10,19 +10,24 @@ instead of mutating documents directly, and the real-time engine owns playback.
 ```mermaid
 flowchart TB
   App["notwig-app<br/>composition, workspace policy,<br/>audio I/O, history, dialogs"]
-  UI["notwig-ui<br/>egui views"]
+  UI["notwig-ui<br/>pure egui drawing toolkit"]
+  ExtApi["notwig-ext-api<br/>extension SDK: traits, runtime, ABI"]
+  ExtCore["notwig-ext-core<br/>built-in core extension"]
   Engine["notwig-engine<br/>real-time execution"]
   DSP["notwig-core::dsp<br/>device plans"]
   Plugins["notwig-engine::plugins<br/>hosted instruments/effects"]
   Core["notwig-core<br/>domain, protocol"]
   Project["notwig-project<br/>bundles, assets,<br/>audio import/export"]
 
-  App --> UI
+  App --> ExtCore
+  App --> ExtApi
   App --> Engine
   App --> Project
-  UI --> Core
-  UI -.->|optional| Project
-  UI --> DSP
+  ExtCore --> ExtApi
+  ExtCore --> UI
+  ExtCore --> Core
+  ExtApi --> UI
+  ExtApi --> Core
   Engine --> DSP
   Engine --> Plugins
   Plugins --> DSP
@@ -38,9 +43,15 @@ Dependency direction is inward:
   `notwig-core::dsp`; core stays free of I/O, UI, and real-time execution.
 - `notwig-engine::plugins` depends on core DSP contracts and hosts plugin instances.
 - `notwig-engine` depends on core and plugins.
-- `notwig-ui` depends on core, project, the extension API, and the host
-  renderer; it does not depend on engine internals. Its dependency-light
-  `components` module is shared with extension devices.
+- `notwig-ui` is a pure drawing toolkit with no workspace dependencies. It owns
+  generic egui controls, the palette, drag helpers, and the no-paint layout core.
+- `notwig-ext-api` owns the extension SDK: native traits, extension points, the
+  typed-interface runtime, lifecycle, manifests, ABI, host adapters, and the
+  extension-facing UI builder and widgets.
+- `notwig-ext-core` is the built-in core extension. It implements the core
+  extension surfaces (shell, arranger, editors, panels, and widgets) and depends
+  on `notwig-ext-api` and `notwig-ui`. Its views will move to dedicated
+  `notwig-ext-*` crates later.
 - `notwig-app` composes everything and owns process-level concerns.
 
 ### Crate dependency graph
@@ -51,16 +62,16 @@ target-specific edges are marked.
 
 ```mermaid
 flowchart TD
-  App --> UI["notwig-ui"]
+  App --> ExtCore["notwig-ext-core"]
   App --> Project["notwig-project"]
   App --> Engine["notwig-engine"]
   App --> Ext["notwig-ext"]
   App --> Api["notwig-ext-api"]
   App --> Core["notwig-core"]
 
-  UI --> Core
-  UI -.->|optional app| Project
-  UI -.->|optional app| Api
+  ExtCore --> UI["notwig-ui"]
+  ExtCore --> Core
+  ExtCore --> Api
   Project --> Core
   Engine --> Core
   Engine --> Plugins
@@ -68,13 +79,15 @@ flowchart TD
   Plugins -.->|optional| Rack["notwig-rack"]
   Ext --> Core
   Ext --> Api
+  Api --> UI
   Api --> Core
   Api --> Macros["notwig-ext-macros"]
-  App --> Layout
 
   Devices["notwig-ext-devices"] --> Core
   Devices --> Api
   Devices --> UI
+  Example["notwig-ext-example"] --> Core
+  Example --> Api
   Cargo["cargo-notwig-ext"] --> Api
 ```
 
@@ -85,13 +98,15 @@ Edges in detail:
 | `notwig-core` | none | Lowest layer. |
 | `notwig-project` | `notwig-core` | Bundle and asset I/O. |
 | `notwig-ext-macros` | none | Proc-macro crate. |
-| `notwig-ext-api` | `notwig-core`, `notwig-ext-macros`, `notwig-ui` | Shared by hosts and guest devices. |
+| `notwig-ui` | none | Pure egui drawing toolkit: controls, palette, drag helpers, no-paint layout core. |
+| `notwig-ext-api` | `notwig-core`, `notwig-ui`, `notwig-ext-macros` | Extension SDK: native traits, extension points, typed-interface runtime, ABI, lifecycle, host adapters, extension-facing widgets. |
+| `notwig-ext-core` | `notwig-core`, `notwig-ui`, `notwig-ext-api` | Built-in core extension: application shell, arranger, editors, panels, runtime projections, and widgets. |
 | `notwig-ext` | `notwig-core`, `notwig-ext-api` | `native` (wasmtime/libloading) and `web` features. |
 | `notwig-ext-devices` | `notwig-core`, `notwig-ext-api`, `notwig-ui` | All without default features. |
+| `notwig-ext-example` | `notwig-core`, `notwig-ext-api` | Example extension UI. |
 | `cargo-notwig-ext` | `notwig-ext-api` | Scaffolding and packaging. |
 | `notwig-engine` | `notwig-core`; optional `notwig-rack`, `notwig-rack-editor` | Real-time execution and plugin hosting. |
-| `notwig-ui` | `notwig-core` | Standalone UI toolkit: widgets, views, `UiBuilder`, and layout core. |
-| `notwig-app` | `notwig-core`, `notwig-project`, `notwig-ext-api`, `notwig-ext`, `notwig-engine`, `notwig-ui` | Native binary and browser cdylib; renderer and web entry live here. |
+| `notwig-app` | `notwig-core`, `notwig-project`, `notwig-ext-core`, `notwig-ext-api`, `notwig-ext`, `notwig-engine` | Native binary and browser cdylib; renderer and web entry live here. |
 | `notwig-rack` | none (separate workspace) | Vendored plugin wrappers consumed by `notwig-engine::plugins`. |
 
 The graph must stay acyclic. Shared boundary types belong in the lowest crate
@@ -250,7 +265,8 @@ engine.
 |---|---|---|
 | `notwig-core` | Domain types, IDs, time, tracks, sequencer, command protocol, edit algebra, DSP contracts/plans/stock devices | I/O, UI, real-time execution, ID allocation |
 | `notwig-project` | Bundle read/write, autosave/recovery, audio probe/import/decode/resample/export | UI, real-time processing |
-| `notwig-ext-api` | Extension SDK, guest panel wire types/runner, `UiBuilder`/`AppExtension`/UI assets, note-event wire types, manifests, targets, ABI helpers | `wasmtime`, `libloading`, I/O, canonical state |
+| `notwig-ext-api` | Extension SDK: native traits (`DeviceExtension`, `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`, `AppExtension`, `ClipboardProvider`), extension points, typed-interface handles/dispatchers, RPC/task/registry runtime, `UiBuilder`/UI assets, panel/note wire types, manifests, ABI, lifecycle, host adapters, and extension-facing line/curve/timeline widgets | Concrete extension implementations, canonical state |
+| `notwig-ext-core` | Built-in core extension: application shell, arranger, audio/MIDI/device/info/settings views, runtime projections, intents, commands UI, widgets | The extension SDK, generic toolkit, canonical project state |
 | `notwig-ext-macros` | `#[notwig_ext(preload/load/unload)]` proc macro that generates WASM and native exports | Runtime host behavior |
 | `notwig-ext` | Extension discovery, target selection, native wasmtime/WASM and shared-library hosts, device DSP, panel host | UI layout, canonical state, audio-callback compilation |
 | `notwig-ext-devices` | Example and stock extension devices built against the SDK and shared `notwig-ui` components | Host behavior or app UI code |
@@ -258,7 +274,7 @@ engine.
 | `notwig-engine` | Real-time playback, plan application, scheduling, transport, meters | Mutating `ProjectDoc`, blocking the audio callback |
 | `notwig-engine::plugins` | Plugin discovery/cache, host adapters, instance/state/editor lifecycle | Leaking format-specific types across the module boundary |
 | `notwig-app::ui_renderer` | Host egui paint adapter, text re-shaping, core-widget theme, guest-leaf discovery | Extension API/runtime state, project state, input |
-| `notwig-ui` | `egui` shell, views, editors, interaction, intents, widgets, `UiBuilder`, no-paint layout core | ext-api/project dependencies, canonical state, engine internals |
+| `notwig-ui` | Pure `egui` controls, palette, drag helpers, no-paint layout core | Workspace dependencies, domain or extension types, canonical state |
 | `notwig-app` | Composition, workspace policy, audio I/O, thread wiring, dialogs, history | Reusable domain/DSP logic |
 | `notwig-app` | Browser entry point, wasm-bindgen handle, WebRunner startup | UI/domain/DSP behavior |
 | `notwig-rack` | Vendored VST3/VST2/CLAP/LV2/AU/AU3 wrapper crates outside the workspace | Notwig domain or UI behavior |

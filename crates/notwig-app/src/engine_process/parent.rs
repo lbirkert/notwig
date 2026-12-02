@@ -334,7 +334,7 @@ impl EngineClient {
         self.events.try_iter().collect()
     }
 
-    pub(crate) fn available_options() -> Vec<notwig_ui::AudioDriverView> {
+    pub(crate) fn available_options() -> Vec<notwig_ext_core::AudioDriverView> {
         AudioService::available_options()
     }
 }

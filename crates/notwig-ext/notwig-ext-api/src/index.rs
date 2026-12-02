@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::abi::ABI_VERSION;
+use crate::ABI_VERSION;
 use crate::manifest::{ExtensionCapability, ManifestError, is_package_relative_path};
 use crate::target;
 

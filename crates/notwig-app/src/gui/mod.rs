@@ -18,7 +18,7 @@ use crate::engine_process::{EngineClient, EngineEvent};
 use eframe::egui;
 use notwig_core::protocol::CommandPayload;
 use notwig_core::{AssetId, DeviceId, TimeMus};
-use notwig_ui::{DropAudioTarget, NotwigUi, RecentProjectView, RuntimeView, UiIntent};
+use notwig_ext_core::{DropAudioTarget, NotwigUi, RecentProjectView, RuntimeView, UiIntent};
 
 #[cfg(target_arch = "wasm32")]
 use crate::web::storage::{ProjectHandle, StorageEvent};
@@ -59,7 +59,7 @@ pub fn run(initial: Option<PathBuf>) -> Result<(), String> {
         "Notwig",
         options,
         Box::new(move |cc| {
-            notwig_ui::configure(&cc.egui_ctx);
+            notwig_ext_core::configure(&cc.egui_ctx);
             Ok(Box::new(NotwigApp::new(initial)))
         }),
     )
@@ -112,7 +112,7 @@ pub struct NotwigApp {
     #[cfg(target_arch = "wasm32")]
     audio: Option<AudioService>,
     audio_settings: crate::audio::AudioSettings,
-    audio_options: Vec<notwig_ui::AudioDriverView>,
+    audio_options: Vec<notwig_ext_core::AudioDriverView>,
     recording: Option<ActiveRecording>,
     fallback_playhead: f64,
     meter_smoother: MeterSmoother,
@@ -336,7 +336,7 @@ impl NotwigApp {
     }
 
     pub fn configure(&mut self, ctx: &egui::Context) {
-        notwig_ui::configure(ctx);
+        notwig_ext_core::configure(ctx);
     }
 
     pub fn enable_audio(&mut self) {
@@ -344,11 +344,13 @@ impl NotwigApp {
         self.restart_audio();
     }
 
-    fn extension_info_view(info: &notwig_ext_api::ExtensionInfo) -> notwig_ui::ExtensionInfoView {
+    fn extension_info_view(
+        info: &notwig_ext_api::ExtensionInfo,
+    ) -> notwig_ext_core::ExtensionInfoView {
         use notwig_ext_api::ExtensionStatus;
-        use notwig_ui::ExtensionStatusView;
+        use notwig_ext_core::ExtensionStatusView;
 
-        notwig_ui::ExtensionInfoView {
+        notwig_ext_core::ExtensionInfoView {
             id: info.id.clone(),
             name: info.name.clone(),
             vendor: info.vendor.clone(),
@@ -371,8 +373,8 @@ impl NotwigApp {
 
     fn extension_index_view(
         entry: &notwig_ext_api::ExtensionIndexEntry,
-    ) -> notwig_ui::ExtensionIndexEntryView {
-        notwig_ui::ExtensionIndexEntryView {
+    ) -> notwig_ext_core::ExtensionIndexEntryView {
+        notwig_ext_core::ExtensionIndexEntryView {
             id: entry.id.clone(),
             name: entry.name.clone(),
             vendor: entry.vendor.clone(),
@@ -380,7 +382,7 @@ impl NotwigApp {
             urls: entry
                 .urls
                 .iter()
-                .map(|url| notwig_ui::ExtensionIndexUrlView {
+                .map(|url| notwig_ext_core::ExtensionIndexUrlView {
                     url: url.url.clone(),
                     hash: url.hash.clone(),
                     size: url.size,
@@ -390,7 +392,7 @@ impl NotwigApp {
             devices: entry
                 .devices
                 .iter()
-                .map(|device| notwig_ui::ExtensionIndexDeviceView {
+                .map(|device| notwig_ext_core::ExtensionIndexDeviceView {
                     name: device.name.clone(),
                     type_id: device.type_id.clone(),
                 })
@@ -431,17 +433,17 @@ impl NotwigApp {
             snapshot.error.clone(),
         );
         #[cfg(target_arch = "wasm32")]
-        let project_picker = self
-            .web_picker
-            .as_ref()
-            .map(|picker| notwig_ui::ProjectPickerView {
-                epoch: picker.epoch,
-                action: picker.action,
-                projects: picker.projects.clone(),
-                loading: picker.loading,
-                error: picker.error.clone(),
-                suggested_name: picker.suggested_name.clone(),
-            });
+        let project_picker =
+            self.web_picker
+                .as_ref()
+                .map(|picker| notwig_ext_core::ProjectPickerView {
+                    epoch: picker.epoch,
+                    action: picker.action,
+                    projects: picker.projects.clone(),
+                    loading: picker.loading,
+                    error: picker.error.clone(),
+                    suggested_name: picker.suggested_name.clone(),
+                });
         #[cfg(not(target_arch = "wasm32"))]
         let project_picker = None;
         RuntimeView {

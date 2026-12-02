@@ -1,6 +1,6 @@
 //! Replaceable clipboard extension point.
 
-use notwig_core::Clipboard;
+pub use notwig_core::Clipboard;
 
 use crate::extension_point::ExtensionPoint;
 

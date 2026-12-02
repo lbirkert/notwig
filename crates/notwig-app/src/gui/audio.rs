@@ -4,7 +4,7 @@ use crate::clock::{Duration, Instant};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::engine_process::EngineClient;
 use notwig_core::AssetId;
-use notwig_ui::NotificationKind;
+use notwig_ext_core::NotificationKind;
 
 use super::NotwigApp;
 
@@ -26,14 +26,14 @@ const AUDIO_RESTART_MAX_DELAY: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
 pub(super) struct MeterSmoother {
-    values: std::collections::BTreeMap<notwig_core::TrackId, notwig_ui::MeterValues>,
+    values: std::collections::BTreeMap<notwig_core::TrackId, notwig_ext_core::MeterValues>,
     last: Option<Instant>,
 }
 
 impl MeterSmoother {
     pub(super) fn update(
         &mut self,
-        target: &std::collections::BTreeMap<notwig_core::TrackId, notwig_ui::MeterValues>,
+        target: &std::collections::BTreeMap<notwig_core::TrackId, notwig_ext_core::MeterValues>,
         now: Instant,
     ) {
         let dt = self
@@ -50,7 +50,7 @@ impl MeterSmoother {
             let current = self.values.get(track_id).copied().unwrap_or_default();
             next.insert(
                 *track_id,
-                notwig_ui::MeterValues {
+                notwig_ext_core::MeterValues {
                     peak_l: smooth_meter(current.peak_l, target.peak_l, release),
                     peak_r: smooth_meter(current.peak_r, target.peak_r, release),
                     rms_l: smooth_meter(current.rms_l, target.rms_l, release),
@@ -63,7 +63,7 @@ impl MeterSmoother {
 
     pub(super) fn values(
         &self,
-    ) -> &std::collections::BTreeMap<notwig_core::TrackId, notwig_ui::MeterValues> {
+    ) -> &std::collections::BTreeMap<notwig_core::TrackId, notwig_ext_core::MeterValues> {
         &self.values
     }
 }
@@ -170,7 +170,7 @@ impl NotwigApp {
             self.audio_restart_backoff = AUDIO_RESTART_INITIAL_DELAY;
             self.audio_restart_at = Some(Instant::now() + AUDIO_RESTART_INITIAL_DELAY);
             if self.workspace.doc.transport.playing || self.recording.is_some() {
-                self.handle_intent(notwig_ui::UiIntent::Pause);
+                self.handle_intent(notwig_ext_core::UiIntent::Pause);
             }
             self.rescan_audio_devices();
             self.workspace.error = None;

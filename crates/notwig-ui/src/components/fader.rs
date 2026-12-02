@@ -7,6 +7,15 @@ pub const DB_MIN: f32 = -60.0;
 /// Maximum decibel value for track volume faders.
 pub const DB_MAX: f32 = 6.0;
 
+/// Formats a decibel value for compact display.
+fn format_db(value: f32) -> String {
+    if value <= -95.0 {
+        "-inf".into()
+    } else {
+        format!("{value:+.1} dB")
+    }
+}
+
 /// Draws a horizontal decibel fader and handles drag interaction.
 ///
 /// Returns the new decibel value when it changed.
@@ -20,7 +29,7 @@ pub fn volume_fader(
 ) -> Option<f32> {
     let response = ui
         .interact(rect, id, Sense::click_and_drag())
-        .on_hover_text(super::format_db(notwig_core::Db(db)));
+        .on_hover_text(format_db(db));
     if response.hovered() || response.dragged() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
     }

@@ -5,7 +5,7 @@ use notwig_core::ids::{Asset as AssetMarker, Clip as ClipMarker, Note as NoteMar
 use notwig_core::protocol::CommandPayload;
 use notwig_core::sequencer::NoteEntity;
 use notwig_core::{ClipKind, ClipPayload, Db, DeviceKind, Id, Norm01, Rational, TrackKind};
-use notwig_ui::{NotwigUi, RuntimeView, UiIntent};
+use notwig_ext_core::{NotwigUi, RuntimeView, UiIntent};
 use uuid::Uuid;
 
 fn temp_dir() -> PathBuf {
@@ -301,7 +301,7 @@ fn audio_editor_copy_replaces_the_arranger_clipboard() {
     assert_eq!(workspace.copy_clips(&[midi_clip]), 1);
     assert!(matches!(
         workspace.clipboard(),
-        notwig_ui::Clipboard::Arranger(_)
+        notwig_ext_core::Clipboard::Arranger(_)
     ));
 
     workspace.create_track(TrackKind::Audio).unwrap();
@@ -408,7 +408,7 @@ fn audio_editor_copy_replaces_the_arranger_clipboard() {
     workspace.set_clipboard(clipboard);
     assert!(matches!(
         workspace.clipboard(),
-        notwig_ui::Clipboard::AudioClip(_)
+        notwig_ext_core::Clipboard::AudioClip(_)
     ));
 
     let err = workspace
@@ -2548,16 +2548,16 @@ fn device_bypass_does_not_request_an_engine_rebuild() {
 
 #[derive(Default)]
 struct TestClipboardProvider {
-    data: std::sync::Mutex<notwig_ui::Clipboard>,
+    data: std::sync::Mutex<notwig_ext_core::Clipboard>,
     text: std::sync::Mutex<Option<String>>,
 }
 
 impl notwig_ext_api::ClipboardProvider for TestClipboardProvider {
-    fn get(&self) -> notwig_ui::Clipboard {
+    fn get(&self) -> notwig_ext_core::Clipboard {
         self.data.lock().unwrap().clone()
     }
 
-    fn set(&self, clipboard: notwig_ui::Clipboard) {
+    fn set(&self, clipboard: notwig_ext_core::Clipboard) {
         *self.data.lock().unwrap() = clipboard;
     }
 
@@ -2574,11 +2574,11 @@ impl notwig_ext_api::ClipboardProvider for TestClipboardProvider {
 fn clipboard_provider_can_be_replaced() {
     let mut workspace = Workspace::new_empty().unwrap();
     workspace.set_clipboard_provider(Box::new(TestClipboardProvider::default()));
-    workspace.set_clipboard(notwig_ui::Clipboard::Curve(vec![
+    workspace.set_clipboard(notwig_ext_core::Clipboard::Curve(vec![
         notwig_core::CurvePoint::new(notwig_core::TimeMus::zero(), 0.5),
     ]));
     assert!(matches!(
         workspace.clipboard(),
-        notwig_ui::Clipboard::Curve(points) if points.len() == 1
+        notwig_ext_core::Clipboard::Curve(points) if points.len() == 1
     ));
 }

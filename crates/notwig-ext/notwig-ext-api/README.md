@@ -4,43 +4,36 @@ Author-facing SDK and shared boundary types for Notwig extensions.
 
 ## Purpose
 
-`notwig-ext-api` defines the stable extension contract: devices, typed
-interfaces, points, lifecycle phases, commands, audio sub-editors, bottom
-panels, the clipboard provider, guest panel transport, note events, manifests,
-target matching, ABI constants, and the helpers generated into extension
-modules. The host uses the same wire types to validate and composite panels.
+`notwig-ext-api` defines the stable extension SDK: native traits, extension
+points, the typed-interface runtime, lifecycle phases, panel transport,
+manifests, target matching, ABI constants, and the helpers generated into
+extension modules. It also provides the extension-facing UI builder and shared
+musical-time/curve widgets.
 
 ## Owns
 
 - Guest panel frames (`PanelFrame`, `PanelInput`, meshes, texture deltas) and
   their limits/validation.
+- Native traits: `DeviceExtension`, `CommandExtension`,
+  `AudioSubEditorExtension`, `BottomPanelExtension`, `AppExtension`, and
+  `ClipboardProvider`.
+- Extension point keys (`ExtensionPoint`, `Cardinality`), built-in `EP_*`
+  constants, the typed registry, `Task`/`Cx`, and bitcode RPC.
+- `UiBuilder`, UI assets, note events, and extension-facing line/curve/timeline
+  widgets.
 - the `#[notwig_ext(preload/load/unload)]` ABI generator, the
   `#[notwig_ext_trait]` typed-interface generator, and the
   `#[notwig_ext_impl]` typed-dispatch generator, re-exported from
   `notwig-ext-macros`;
 - `PreloadBuilder`, `ExtensionBuilder`, and `UnloadContext` for the three
   extension lifecycle phases;
-- `ExtensionPoint<T>` typed extension-point keys, `Cardinality`, and preload
-  declaration storage; built-in point constants use the `EP_*` naming
-  convention;
 - runtime registration descriptors and the bounded post-load registration
   manifest;
 - the fixed `notwig.core` / `Notwig Core` ownership id for built-in, in-code
   extensions;
-- `DeviceExtension` and `Extension` for registering device implementations and
-  delivering note events before each processed block;
-- `ExtensionTrait` handles, `ExtensionInstance<T>` implementation dispatch,
-  `#[notwig_ext_trait]`/`#[notwig_ext_impl]` generation, and bitcode RPC;
-- guest task storage (`Task`, `TaskPoll`), the `Cx`/`HostCalls` host-call
-  interface, and `RpcTransport::invoke_task`;
-- guest-owned UI builder (`UiBuilder`) and root app contract (`AppExtension`,
-  `EP_NOTWIG_APP`);
-- one-time host UI assets (`UiAssets`, `UiFontAsset`, `UiFontFamilyAsset`) and
-  `update_assets` wire data.
-- `CoreExtensionRegistry` for host/core points;
-- `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`,
-  `ClipboardProvider`, and their point contracts;
-- note events (`NoteEvent`, `NoteKind`) and their fixed-size ABI wire format;
+- `Extension` for registering device implementations and delivering note events
+  before each processed block;
+- guest-owned UI builder re-exports and the `update_assets` ABI entrypoint;
 - extension manifest types, ordered entrypoints, target matching, and ABI
   constants;
 - reusable ABI helpers: a stable bump heap, handle-keyed `DeviceStore` with

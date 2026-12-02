@@ -14,7 +14,7 @@ use notwig_core::{
 use notwig_engine::EngineControl;
 use notwig_engine::plugins::{PluginDescriptor, PluginState};
 use notwig_ext_api::{CoreExtensionRegistry, EP_NOTWIG_CLIPBOARD};
-use notwig_ui::{PluginEntry, WaveformCache};
+use notwig_ext_core::{PluginEntry, WaveformCache};
 use uuid::Uuid;
 
 #[cfg(not(target_arch = "wasm32"))]

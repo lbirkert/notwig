@@ -6,7 +6,7 @@ Application composition, runtime wiring, and the `notwig` binary.
 
 `notwig-app` is the top layer. It opens projects, owns the workspace and undo
 history, starts the audio stream, builds engines off-thread, handles dialogs and
-file drops, and connects `notwig-ui` intents to `notwig-core` commands. Reusable
+file drops, and connects `notwig-ext-core` intents to `notwig-core` commands. Reusable
 domain or DSP logic belongs in lower crates, not here.
 
 ## Owns
@@ -63,7 +63,7 @@ cargo test -p notwig-app --no-default-features --features native
 - Device contracts or graph compilation (see `notwig-core::dsp`).
 - Real-time processing (see `notwig-engine`).
 - Plugin format adapters (see `notwig-engine::plugins`).
-- Reusable views or widgets (see `notwig-ui`).
+- Reusable views or widgets (see `notwig-ext-core` or `notwig-ui`).
 
 ## Module map
 

@@ -27,7 +27,7 @@ pub fn descriptor() -> AudioSubEditorDescriptor {
 struct PanState {
     selected: BTreeSet<usize>,
     time_selection: Option<notwig_core::RangeMus>,
-    state: notwig_ui::extension_ui::LineEditorState,
+    state: notwig_ext_api::extension_ui::LineEditorState,
 }
 
 /// Extension-drawn clip pan sub-editor.
@@ -64,14 +64,14 @@ fn render(
     state: &mut PanState,
 ) -> AudioSubEditorResponse {
     let mut curve = context.clip.pan_curve.clone().unwrap_or_default();
-    let edit = notwig_ui::extension_ui::apply_curve_edit_actions(
+    let edit = notwig_ext_api::extension_ui::apply_curve_edit_actions(
         &mut curve,
         &mut state.selected,
         &mut state.time_selection,
         &context.actions,
         &context.clipboard,
     );
-    let timeline = notwig_ui::extension_ui::TimelineGrid {
+    let timeline = notwig_ext_api::extension_ui::TimelineGrid {
         start: context.viewport_start - context.clip_range.start,
         pixels_per_beat: context.pixels_per_beat,
         bar_length: context.bar_length,
@@ -79,7 +79,7 @@ fn render(
         step: context.grid,
         snap_enabled: context.snap_enabled,
     };
-    let config = notwig_ui::extension_ui::LineEditorConfig {
+    let config = notwig_ext_api::extension_ui::LineEditorConfig {
         value_min: -1.0,
         value_max: 1.0,
         baseline: Some(0.0),
@@ -92,7 +92,7 @@ fn render(
         notwig_ext_api::egui::Pos2::ZERO,
         notwig_ext_api::egui::vec2(context.width, context.height),
     );
-    let response = notwig_ui::extension_ui::show_with_background(
+    let response = notwig_ext_api::extension_ui::show_with_background(
         ui,
         rect,
         notwig_ext_api::egui::Id::new((
@@ -107,7 +107,11 @@ fn render(
         &mut state.time_selection,
         &mut state.state,
         &mut |ui, _curve| {
-            notwig_ui::extension_ui::draw_waveform_preview(ui.painter(), rect, &context.waveform);
+            notwig_ext_api::extension_ui::draw_waveform_preview(
+                ui.painter(),
+                rect,
+                &context.waveform,
+            );
         },
     );
     let effect = if edit.changed || response.committed {
