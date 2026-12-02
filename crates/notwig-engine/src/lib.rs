@@ -4,6 +4,7 @@ mod control;
 mod engine;
 mod factory;
 mod input;
+pub mod plugins;
 mod runtime;
 
 pub use control::{

@@ -6,9 +6,9 @@ use std::sync::Arc;
 use notwig_core::dsp::CompiledPlan;
 use notwig_core::protocol::PlaybackSchedule;
 use notwig_core::{AssetId, AudioAssetBuffer, AudioInputRef, DeviceId, ParamId, TrackId};
+use notwig_engine::plugins::{PluginDescriptor, PluginState};
 use notwig_engine::{EngineConfig, EngineControlUpdate};
 use notwig_ext_api::ExtensionSettings;
-use notwig_plugins::{PluginDescriptor, PluginState};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 

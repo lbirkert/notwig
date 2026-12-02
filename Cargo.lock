@@ -2572,7 +2572,6 @@ dependencies = [
  "notwig-engine",
  "notwig-ext",
  "notwig-ext-api",
- "notwig-plugins",
  "notwig-project",
  "notwig-ui",
  "notwig-ui-layout",
@@ -2615,8 +2614,11 @@ name = "notwig-engine"
 version = "0.1.0"
 dependencies = [
  "crossbeam-queue",
+ "hound",
+ "image",
  "notwig-core",
- "notwig-plugins",
+ "notwig-rack",
+ "notwig-rack-editor",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -2690,21 +2692,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "notwig-plugins"
-version = "0.1.0"
-dependencies = [
- "hound",
- "image",
- "notwig-core",
- "notwig-rack",
- "notwig-rack-editor",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "uuid",
 ]
 
 [[package]]

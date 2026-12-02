@@ -2134,8 +2134,8 @@ fn plugin_state_round_trips_through_the_bundle() {
         .find(|(_, device)| device.type_id == notwig_core::dsp::stock::TOOL_TYPE_ID)
         .map(|(id, _)| id)
         .unwrap();
-    let state = notwig_plugins::PluginState {
-        format: notwig_plugins::PluginFormat::Vst3,
+    let state = notwig_engine::plugins::PluginState {
+        format: notwig_engine::plugins::PluginFormat::Vst3,
         plugin_uid: "test-plugin".into(),
         plugin_version: "1.0".into(),
         blob: vec![1, 2, 3, 4],

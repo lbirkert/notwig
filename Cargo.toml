@@ -10,7 +10,6 @@ members = [
   "crates/notwig-ext/notwig-ext-example",
   "crates/notwig-ext/notwig-ext-macros",
   "crates/notwig-engine",
-  "crates/notwig-plugins",
   "crates/notwig-ext/notwig-ext",
   "crates/notwig-ui",
   "crates/notwig-app",
@@ -41,7 +40,6 @@ notwig-ext-api = { path = "crates/notwig-ext/notwig-ext-api" }
 notwig-ext-devices = { path = "crates/notwig-ext/notwig-ext-devices" }
 notwig-ext-macros = { path = "crates/notwig-ext/notwig-ext-macros" }
 notwig-engine = { path = "crates/notwig-engine" }
-notwig-plugins = { path = "crates/notwig-plugins" }
 notwig-ext = { path = "crates/notwig-ext/notwig-ext" }
 notwig-ui = { path = "crates/notwig-ui" }
 notwig-app = { path = "crates/notwig-app" }

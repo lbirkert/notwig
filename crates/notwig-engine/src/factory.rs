@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
+use crate::plugins::{PluginDescriptor, PluginHost, PluginInstance, PluginState};
 use notwig_core::dsp::{
     AudioMonitor, CompiledPlan, DeviceFactory, DeviceProcessor, Latency, MonitorRegistry,
     NoteEvent, PlanDevice, ProcessContext, ProcessStatus, RenderConfig, StockDeviceFactory,
 };
 use notwig_core::{DeviceId, ParamId, ParamValue};
-use notwig_plugins::{PluginDescriptor, PluginHost, PluginInstance, PluginState};
 
 pub struct PluginDeviceFactory {
     host: Mutex<PluginHost>,

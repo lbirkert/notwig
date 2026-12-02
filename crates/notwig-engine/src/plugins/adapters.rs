@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 use std::time::UNIX_EPOCH;
 
-use crate::host::HostAdapter;
-use crate::rack::RackPluginInstance;
-use crate::types::{PluginDescriptor, PluginError, PluginFormat, PluginInstance};
+use crate::plugins::host::HostAdapter;
+use crate::plugins::rack::RackPluginInstance;
+use crate::plugins::types::{PluginDescriptor, PluginError, PluginFormat, PluginInstance};
 
 fn descriptor_from_info(
     format: PluginFormat,

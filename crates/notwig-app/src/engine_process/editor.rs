@@ -4,16 +4,16 @@ use std::sync::{Arc, mpsc};
 
 use notwig_core::dsp::MonitorRegistry;
 use notwig_core::{DeviceId, ParamId};
-use notwig_plugins::{NativePluginWindow, WindowHost};
+use notwig_engine::plugins::{NativePluginWindow, WindowHost};
 
 use super::protocol::EngineReply;
 
 pub(super) enum EditorCommand {
     Open {
         device_id: DeviceId,
-        descriptor: notwig_plugins::PluginDescriptor,
+        descriptor: notwig_engine::plugins::PluginDescriptor,
         sample_rate: u32,
-        state: Option<notwig_plugins::PluginState>,
+        state: Option<notwig_engine::plugins::PluginState>,
         params: Vec<(ParamId, f64)>,
     },
     Close {
@@ -68,9 +68,9 @@ impl EditorHost {
     pub(super) fn open(
         &mut self,
         device_id: DeviceId,
-        descriptor: notwig_plugins::PluginDescriptor,
+        descriptor: notwig_engine::plugins::PluginDescriptor,
         sample_rate: u32,
-        state: Option<notwig_plugins::PluginState>,
+        state: Option<notwig_engine::plugins::PluginState>,
         params: Vec<(ParamId, f64)>,
     ) {
         if let Some(window) = self.windows.get(&device_id) {

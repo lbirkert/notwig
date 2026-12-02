@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use notwig_core::dsp::{DeviceProcessor, ParamSpec, ProcessContext, RenderConfig, TransportInfo};
-use notwig_plugins::{
+use notwig_engine::plugins::{
     PluginDescriptor, PluginError, PluginFormat, PluginHost, PluginInstance, PluginState,
 };
 
@@ -25,7 +25,7 @@ pub fn fixture_bundles() -> PathBuf {
             let workspace = manifest
                 .parent()
                 .and_then(Path::parent)
-                .expect("notwig-plugins lives under crates/");
+                .expect("notwig-engine lives under crates/");
             workspace.join("target/plugin-fixtures/bundles")
         },
         PathBuf::from,

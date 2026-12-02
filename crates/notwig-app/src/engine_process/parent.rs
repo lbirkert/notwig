@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use notwig_core::{AudioAssetBuffer, AudioInputRef, DeviceId, ParamId, TrackId};
-use notwig_plugins::{PluginDescriptor, PluginState};
+use notwig_engine::plugins::{PluginDescriptor, PluginState};
 
 use super::protocol::{
     EngineReply, EngineRequest, PROTOCOL_VERSION, WireBuild, read_frame, write_frame,

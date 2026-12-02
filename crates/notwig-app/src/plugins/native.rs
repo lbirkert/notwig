@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, OnceLock, mpsc};
 use std::time::{Duration, Instant};
 
 use notwig_core::DeviceKind;
-use notwig_plugins::{
+use notwig_engine::plugins::{
     PluginCache, PluginDescriptor, PluginError, PluginHost, PluginMetadata, PluginProbe,
 };
 use notwig_ui::PluginEntry;
@@ -141,7 +141,9 @@ impl SubprocessProbe {
         let metadata = output
             .split(|byte| *byte == b'\n')
             .rev()
-            .find_map(|line| line.strip_prefix(notwig_plugins::PLUGIN_METADATA_PREFIX.as_bytes()))
+            .find_map(|line| {
+                line.strip_prefix(notwig_engine::plugins::PLUGIN_METADATA_PREFIX.as_bytes())
+            })
             .ok_or_else(|| {
                 PluginError::Load(format!(
                     "plugin probe did not report metadata for {}",

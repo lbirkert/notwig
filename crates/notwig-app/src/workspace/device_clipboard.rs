@@ -6,7 +6,7 @@ use notwig_core::{
     DeviceChainId, DeviceId, DeviceInstance, DeviceKind, Id, ParamId, ParamValue, SchemaVersion,
     StateBlobRef,
 };
-use notwig_plugins::PluginState;
+use notwig_engine::plugins::PluginState;
 use uuid::Uuid;
 
 use super::{PLUGIN_STATE_ENCODING, Workspace};

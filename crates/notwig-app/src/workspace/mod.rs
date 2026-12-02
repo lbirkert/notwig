@@ -12,8 +12,8 @@ use notwig_core::{
     SampleRate,
 };
 use notwig_engine::EngineControl;
+use notwig_engine::plugins::{PluginDescriptor, PluginState};
 use notwig_ext_api::{CoreExtensionRegistry, EP_NOTWIG_CLIPBOARD};
-use notwig_plugins::{PluginDescriptor, PluginState};
 use notwig_ui::{PluginEntry, WaveformCache};
 use uuid::Uuid;
 

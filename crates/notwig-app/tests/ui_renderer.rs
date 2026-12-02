@@ -38,7 +38,10 @@ fn layout_core_padding_and_gap_are_preserved() {
     let scene = renderer().layout(&root, vec2(100.0, 100.0));
     assert_eq!(scene.size, vec2(100.0, 44.0));
     assert_eq!(scene.root.children[0].rect.min, egui::emath::pos2(5.0, 5.0));
-    assert_eq!(scene.root.children[1].rect.min, egui::emath::pos2(5.0, 29.0));
+    assert_eq!(
+        scene.root.children[1].rect.min,
+        egui::emath::pos2(5.0, 29.0)
+    );
 }
 
 #[test]

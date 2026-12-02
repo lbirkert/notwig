@@ -3,7 +3,7 @@ use std::sync::Arc;
 use notwig_core::dsp::{AudioMonitor, MonitorBlock};
 use notwig_rack_editor::{EditorWindow, WindowHost};
 
-use crate::types::{PluginDescriptor, PluginError, PluginFormat, PluginState};
+use crate::plugins::types::{PluginDescriptor, PluginError, PluginFormat, PluginState};
 
 /// Notwig-owned adapter around the format-agnostic rack editor window.
 ///
@@ -26,7 +26,7 @@ impl NativePluginWindow {
         sample_rate: u32,
         monitor: Option<Arc<AudioMonitor>>,
     ) -> Result<Self, PluginError> {
-        let plugin = crate::adapters::load_plugin(descriptor)?;
+        let plugin = crate::plugins::adapters::load_plugin(descriptor)?;
         let inner = EditorWindow::open(
             host,
             plugin,

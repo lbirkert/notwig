@@ -18,10 +18,10 @@ required-features = ["native"]
 [features]
 default = ["native", "au", "clap", "vst"]
 native = []
-au = ["notwig-plugins/au", "notwig-plugins/au3"]
-clap = ["notwig-plugins/clap"]
-vst = ["notwig-plugins/vst2", "notwig-plugins/vst3"]
-lv2 = ["notwig-plugins/lv2"]
+au = ["notwig-engine/au", "notwig-engine/au3"]
+clap = ["notwig-engine/clap"]
+vst = ["notwig-engine/vst2", "notwig-engine/vst3"]
+lv2 = ["notwig-engine/lv2"]
 web = []
 
 [dependencies]
@@ -30,7 +30,6 @@ notwig-project.workspace = true
 notwig-ext-api.workspace = true
 notwig-ext = { workspace = true, default-features = false }
 notwig-engine.workspace = true
-notwig-plugins = { workspace = true, default-features = false }
 notwig-ui.workspace = true
 notwig-ui-layout.workspace = true
 semver.workspace = true

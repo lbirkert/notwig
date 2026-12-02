@@ -29,7 +29,7 @@ mod support;
         feature = "au3"
     )
 ))]
-use notwig_plugins::{NativePluginWindow, PluginFormat, PluginHost, WindowHost};
+use notwig_engine::plugins::{NativePluginWindow, PluginFormat, PluginHost, WindowHost};
 #[cfg(all(
     any(target_os = "macos", target_os = "linux", target_os = "windows"),
     any(

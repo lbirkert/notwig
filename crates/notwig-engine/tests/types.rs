@@ -1,4 +1,4 @@
-use notwig_plugins::{PluginDescriptor, PluginFormat};
+use notwig_engine::plugins::{PluginDescriptor, PluginFormat};
 
 #[test]
 fn format_prefixes_are_stable() {

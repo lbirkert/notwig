@@ -22,7 +22,7 @@
 mod support;
 
 use notwig_core::ParamValue;
-use notwig_plugins::{PluginFormat, PluginHost, PluginInstance, PluginState};
+use notwig_engine::plugins::{PluginFormat, PluginHost, PluginInstance, PluginState};
 use support::{
     BLOCK_SIZE, SAMPLE_RATE, assert_close, assert_incompatible_state, check_fixture_descriptor,
     check_params, config, descriptor, expected_latency, fixture_bundles, gain_db, param, prepare,
@@ -167,7 +167,7 @@ fn check_parameter_processing(
 fn check_state_round_trip(
     format: PluginFormat,
     host: &mut PluginHost,
-    descriptor: &notwig_plugins::PluginDescriptor,
+    descriptor: &notwig_engine::plugins::PluginDescriptor,
     instance: &mut dyn PluginInstance,
 ) -> Box<dyn PluginInstance> {
     let params = instance.describe_parameters();

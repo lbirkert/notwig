@@ -8,7 +8,7 @@ use notwig_core::protocol::CommandPayload;
 use notwig_core::{
     DeviceChainId, DeviceId, DeviceKind, Id, SchemaVersion, StateBlobRef, TrackKind,
 };
-use notwig_plugins::{PluginDescriptor, PluginState};
+use notwig_engine::plugins::{PluginDescriptor, PluginState};
 use uuid::Uuid;
 
 use super::{DocumentEdit, PLUGIN_STATE_ENCODING, Workspace};

@@ -12,7 +12,7 @@ use notwig_rack::core::{
 };
 use uuid::Uuid;
 
-use crate::types::{
+use crate::plugins::types::{
     PluginCapabilities, PluginDescriptor, PluginError, PluginInstance, PluginState,
 };
 

@@ -182,8 +182,8 @@ fn recovered_autosave_reloads_plugin_state_blobs() {
         .find(|(_, device)| device.type_id == notwig_core::dsp::stock::TOOL_TYPE_ID)
         .map(|(id, _)| id)
         .unwrap();
-    let state = notwig_plugins::PluginState {
-        format: notwig_plugins::PluginFormat::Vst3,
+    let state = notwig_engine::plugins::PluginState {
+        format: notwig_engine::plugins::PluginFormat::Vst3,
         plugin_uid: "recovered-plugin".into(),
         plugin_version: "2.0".into(),
         blob: vec![5, 6, 7, 8],

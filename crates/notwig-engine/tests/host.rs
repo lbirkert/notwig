@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use notwig_plugins::{
+use notwig_engine::plugins::{
     HostAdapter, PluginCapabilities, PluginDescriptor, PluginError, PluginFormat, PluginHost,
     PluginInstance, UnavailableAdapter,
 };
@@ -110,13 +110,13 @@ fn probe_runs_before_in_process_load_and_is_cached() {
     struct CountingProbe {
         calls: Arc<AtomicUsize>,
     }
-    impl notwig_plugins::PluginProbe for CountingProbe {
+    impl notwig_engine::plugins::PluginProbe for CountingProbe {
         fn probe(
             &self,
             _descriptor: &PluginDescriptor,
-        ) -> Result<notwig_plugins::PluginMetadata, PluginError> {
+        ) -> Result<notwig_engine::plugins::PluginMetadata, PluginError> {
             self.calls.fetch_add(1, Ordering::SeqCst);
-            Ok(notwig_plugins::PluginMetadata {
+            Ok(notwig_engine::plugins::PluginMetadata {
                 capabilities: PluginCapabilities::default(),
                 params: Vec::new(),
             })
@@ -169,11 +169,11 @@ fn failed_probe_prevents_in_process_load() {
         }
     }
     struct FailingProbe;
-    impl notwig_plugins::PluginProbe for FailingProbe {
+    impl notwig_engine::plugins::PluginProbe for FailingProbe {
         fn probe(
             &self,
             _descriptor: &PluginDescriptor,
-        ) -> Result<notwig_plugins::PluginMetadata, PluginError> {
+        ) -> Result<notwig_engine::plugins::PluginMetadata, PluginError> {
             Err(PluginError::Load("probe crashed".into()))
         }
     }
@@ -194,7 +194,7 @@ fn failed_probe_prevents_in_process_load() {
 
 #[test]
 fn stale_cache_schema_is_discarded() {
-    use notwig_plugins::PluginCache;
+    use notwig_engine::plugins::PluginCache;
 
     let path = std::env::temp_dir().join(format!(
         "notwig-plugin-cache-schema-{}.json",

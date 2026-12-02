@@ -4,9 +4,9 @@ use std::time::{Duration, Instant};
 use notwig_core::dsp::{
     CompositeDeviceFactory, DeviceFactory, MonitorRegistry, StockDeviceFactory,
 };
+use notwig_engine::plugins::PluginHost;
 use notwig_engine::{Engine, EngineControl, EngineControlUpdate, PluginDeviceFactory};
 use notwig_ext::ExtensionHost;
-use notwig_plugins::PluginHost;
 
 use super::protocol::{EngineReply, WireBuild};
 use crate::audio::{AudioService, AudioSettings};

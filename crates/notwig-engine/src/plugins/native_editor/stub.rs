@@ -1,4 +1,4 @@
-use crate::types::{PluginDescriptor, PluginError, PluginState};
+use crate::plugins::types::{PluginDescriptor, PluginError, PluginState};
 
 pub struct NativePluginWindow;
 

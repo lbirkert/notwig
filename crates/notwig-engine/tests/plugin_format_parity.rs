@@ -70,7 +70,7 @@ mod desktop {
 
     use notwig_core::dsp::{ParamSpec, ProcessContext, ProcessStatus, RenderConfig, TransportInfo};
     use notwig_core::{Norm01, ParamValue};
-    use notwig_plugins::{
+    use notwig_engine::plugins::{
         NativePluginWindow, PluginCapabilities, PluginDescriptor, PluginFormat, PluginHost,
         PluginInstance, WindowHost,
     };

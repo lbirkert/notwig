@@ -11,9 +11,9 @@ use notwig_core::dsp::{
 };
 use notwig_core::protocol::PlaybackSchedule;
 use notwig_core::{AssetId, AudioAssetBuffer, DeviceId, ProjectDoc};
+use notwig_engine::plugins::{PluginDescriptor, PluginState};
 use notwig_engine::{Engine, EngineConfig, PluginDeviceFactory, PreparedRuntime, TransportRuntime};
 use notwig_ext_api::ExtensionSettings;
-use notwig_plugins::{PluginDescriptor, PluginState};
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::engine_process::WireBuild;

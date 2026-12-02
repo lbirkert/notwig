@@ -28,8 +28,8 @@ pub mod ui_renderer;
 #[cfg(not(target_arch = "wasm32"))]
 #[doc(hidden)]
 pub fn probe_plugin_metadata(
-    descriptor: &notwig_plugins::PluginDescriptor,
-) -> Result<notwig_plugins::PluginMetadata, notwig_plugins::PluginError> {
+    descriptor: &notwig_engine::plugins::PluginDescriptor,
+) -> Result<notwig_engine::plugins::PluginMetadata, notwig_engine::plugins::PluginError> {
     plugins::new_plugin_host().probe_metadata(descriptor)
 }
 #[cfg(target_arch = "wasm32")]

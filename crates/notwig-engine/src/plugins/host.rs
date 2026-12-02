@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::cache::PluginCache;
-use crate::types::{
+use crate::plugins::cache::PluginCache;
+use crate::plugins::types::{
     PluginDescriptor, PluginError, PluginFormat, PluginInstance, PluginMetadata, PluginState,
 };
 
@@ -96,17 +96,17 @@ impl PluginHost {
         #[allow(unused_mut)]
         let mut host = Self::empty();
         #[cfg(feature = "vst3")]
-        host.register_adapter(Box::new(crate::adapters::Vst3Adapter));
+        host.register_adapter(Box::new(crate::plugins::adapters::Vst3Adapter));
         #[cfg(feature = "vst2")]
-        host.register_adapter(Box::new(crate::adapters::Vst2Adapter));
+        host.register_adapter(Box::new(crate::plugins::adapters::Vst2Adapter));
         #[cfg(all(feature = "au", target_vendor = "apple"))]
-        host.register_adapter(Box::new(crate::adapters::AuAdapter));
+        host.register_adapter(Box::new(crate::plugins::adapters::AuAdapter));
         #[cfg(feature = "clap")]
-        host.register_adapter(Box::new(crate::adapters::ClapAdapter));
+        host.register_adapter(Box::new(crate::plugins::adapters::ClapAdapter));
         #[cfg(feature = "lv2")]
-        host.register_adapter(Box::new(crate::adapters::Lv2Adapter));
+        host.register_adapter(Box::new(crate::plugins::adapters::Lv2Adapter));
         #[cfg(all(feature = "au3", target_vendor = "apple"))]
-        host.register_adapter(Box::new(crate::adapters::Au3Adapter));
+        host.register_adapter(Box::new(crate::plugins::adapters::Au3Adapter));
         host
     }
 

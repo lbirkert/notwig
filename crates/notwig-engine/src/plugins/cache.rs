@@ -3,7 +3,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::types::{PluginDescriptor, PluginError};
+use crate::plugins::types::{PluginDescriptor, PluginError};
 
 /// Persisted scan result for one plugin.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

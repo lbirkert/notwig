@@ -392,7 +392,7 @@ fn render_bundle(
 
 fn scan_plugins(cache_path: &Path) -> Result<(), AppError> {
     let started = std::time::Instant::now();
-    let mut host = notwig_plugins::PluginHost::new();
+    let mut host = notwig_engine::plugins::PluginHost::new();
     let descriptors = host.scan(&[]);
     host.save_cache(cache_path)
         .map_err(|err| AppError::Gui(err.to_string()))?;
@@ -409,7 +409,7 @@ fn load_plugin_probe(use_probe: bool) -> Result<(), AppError> {
     std::io::stdin()
         .read_to_string(&mut text)
         .map_err(AppError::Io)?;
-    let descriptor: notwig_plugins::PluginDescriptor =
+    let descriptor: notwig_engine::plugins::PluginDescriptor =
         serde_json::from_str(&text).map_err(|err| AppError::Argument(err.to_string()))?;
     tracing::debug!(
         plugin = %descriptor.name,
@@ -421,18 +421,18 @@ fn load_plugin_probe(use_probe: bool) -> Result<(), AppError> {
         notwig_app::probe_plugin_metadata(&descriptor)
             .map_err(|err| AppError::Gui(err.to_string()))?
     } else {
-        let mut host = notwig_plugins::PluginHost::new();
+        let mut host = notwig_engine::plugins::PluginHost::new();
         let instance = host
             .load(&descriptor)
             .map_err(|err| AppError::Gui(err.to_string()))?;
-        notwig_plugins::PluginMetadata {
+        notwig_engine::plugins::PluginMetadata {
             capabilities: instance.capabilities(),
             params: instance.describe_parameters(),
         }
     };
     println!(
         "{}{}",
-        notwig_plugins::PLUGIN_METADATA_PREFIX,
+        notwig_engine::plugins::PLUGIN_METADATA_PREFIX,
         serde_json::to_string(&metadata).map_err(|err| AppError::Argument(err.to_string()))?
     );
     tracing::debug!(plugin = %descriptor.name, "plugin helper finished");
@@ -468,7 +468,7 @@ fn render_doc(
     };
     let plan = notwig_core::dsp::compile(doc, &notwig_core::dsp::stock_registry(), caps)?;
     let config = EngineConfig::new(sample_rate, 512);
-    let mut plugins = notwig_plugins::PluginHost::new();
+    let mut plugins = notwig_engine::plugins::PluginHost::new();
     let descriptors = if doc.devices.values().any(|device| {
         device.type_id.starts_with("vst3.")
             || device.type_id.starts_with("vst2.")
