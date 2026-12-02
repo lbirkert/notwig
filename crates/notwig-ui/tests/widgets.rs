@@ -114,3 +114,30 @@ fn tooltip_does_not_panic() {
     };
     notwig_ui::widgets::tooltip(&mut ui, &response, "tip");
 }
+
+#[test]
+fn scrollbar_updates_offset() {
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(5.0, 120.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    let mut offset = 0.0_f32;
+    let _ = notwig_ui::widgets::scrollbar(&mut ui, "scroll", &mut offset, 100.0, 400.0, 200.0);
+    assert!(offset > 0.0);
+}
+
+#[test]
+fn window_draws_and_drags() {
+    let mut ui = root(UiInput {
+        pointer_down: true,
+        pointer_delta: vec2(8.0, 4.0),
+        active_id: Some("window.title".into()),
+        ..Default::default()
+    });
+    let mut rect = Rect::from_min_size(Pos2::new(20.0, 20.0), vec2(200.0, 120.0));
+    notwig_ui::widgets::window(&mut ui, "window", &mut rect, "Window", |ui| {
+        ui.label("Body");
+    });
+    assert_eq!(rect.min, Pos2::new(28.0, 24.0));
+}

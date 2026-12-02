@@ -275,3 +275,70 @@ pub fn tooltip(ui: &mut UiBuilder, response: &Response, text: &str) {
     tip.label_with_style(text, label_style(theme));
     ui.overlay(tip, rect);
 }
+
+/// Draws a vertical scrollbar over `0..=max_offset`.
+pub fn scrollbar(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    offset: &mut f32,
+    viewport: f32,
+    content: f32,
+    height: f32,
+) -> Response {
+    let theme = Theme::default();
+    let size = vec2(10.0, height);
+    let mut stack = ui.stack(Padding::ZERO);
+    let track = Rect::from_min_size(Pos2::ZERO, size);
+    stack.rect_filled(track, theme.panel_light, 5.0);
+    let visible = (viewport / content.max(1.0)).clamp(0.0, 1.0);
+    let thumb_height = (height * visible).max(24.0).min(height);
+    let max_offset = (content - viewport).max(0.0);
+    let t = if max_offset > 0.0 {
+        (*offset / max_offset).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let thumb_top = (height - thumb_height) * t;
+    stack.rect_filled(
+        Rect::from_min_size(Pos2::new(0.0, thumb_top), vec2(10.0, thumb_height)),
+        theme.text_muted,
+        5.0,
+    );
+    let response = ui.add_with_response(stack, id);
+    if (response.dragged() || response.pressed())
+        && let Some(pointer) = ui.input().pointer_pos
+        && height > thumb_height
+        && max_offset > 0.0
+    {
+        let t = ((pointer.y - response.rect.top()) / (height - thumb_height)).clamp(0.0, 1.0);
+        *offset = t * max_offset;
+    }
+    response
+}
+
+/// Draws a movable window overlay. The caller owns the screen rect.
+pub fn window(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    rect: &mut Rect,
+    title: &str,
+    build: impl FnOnce(&mut UiBuilder),
+) {
+    let theme = Theme::default();
+    let id = id.into();
+    let mut panel = ui.child_at(*rect);
+    let size = rect.size();
+    let background = Rect::from_min_size(Pos2::ZERO, size);
+    panel.rect_filled(background, theme.panel, 4.0);
+    panel.rect_stroke(background, theme.grid, 1.0, 4.0);
+    let mut title_row = panel.row(6.0, Padding::same(6.0));
+    title_row.label_with_style(title, label_style(theme));
+    let response = panel.add_with_response(title_row, format!("{id}.title"));
+    if response.dragged() {
+        *rect = rect.translate(response.drag_delta());
+    }
+    let mut content = panel.column(4.0, Padding::same(6.0));
+    build(&mut content);
+    panel.add(content);
+    ui.overlay(panel, *rect);
+}
