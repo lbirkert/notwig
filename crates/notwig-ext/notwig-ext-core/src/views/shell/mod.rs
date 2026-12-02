@@ -24,6 +24,7 @@ mod drag_drop;
 mod help;
 mod layout;
 mod overlays;
+mod region;
 mod selection;
 mod shortcuts;
 mod splash;
@@ -31,6 +32,7 @@ mod status_bar;
 mod top_bar;
 
 pub(crate) use layout::track_depth;
+pub use region::{BODY_LEAF, BuilderShellRegion};
 
 pub struct NotwigUi {
     pub state: UiState,
@@ -118,6 +120,7 @@ pub struct NotwigUi {
     pub analyzer_tilt: f32,
     pub analyzer_range: (f32, f32),
     initialized: bool,
+    skip_status_bar: bool,
 }
 
 impl Default for NotwigUi {
@@ -206,6 +209,7 @@ impl Default for NotwigUi {
             analyzer_tilt: 4.5,
             analyzer_range: (-100.0, 0.0),
             initialized: false,
+            skip_status_bar: false,
         }
     }
 }
@@ -247,6 +251,27 @@ impl NotwigUi {
         doc: &ProjectDoc,
         runtime: &RuntimeView,
     ) -> Vec<UiIntent> {
+        self.show_inner(ctx, doc, runtime, false)
+    }
+
+    /// Draws the application without the status bar.
+    pub fn show_without_status(
+        &mut self,
+        ctx: &egui::Context,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+    ) -> Vec<UiIntent> {
+        self.show_inner(ctx, doc, runtime, true)
+    }
+
+    fn show_inner(
+        &mut self,
+        ctx: &egui::Context,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+        skip_status_bar: bool,
+    ) -> Vec<UiIntent> {
+        self.skip_status_bar = skip_status_bar;
         if !self.initialized {
             theme::apply(ctx);
             self.initialized = true;

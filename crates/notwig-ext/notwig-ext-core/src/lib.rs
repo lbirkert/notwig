@@ -34,6 +34,16 @@ pub use app_extension::{AppExtension, LEGACY_APP_LEAF, LegacyShellRegion};
 
 /// Builds the command context for the current selection and runtime view.
 #[must_use]
+/// Draws the application without the status bar.
+pub fn show_without_status(
+    ui: &mut NotwigUi,
+    ctx: &egui::Context,
+    doc: &notwig_core::ProjectDoc,
+    runtime: &RuntimeView,
+) -> Vec<UiIntent> {
+    ui.show_without_status(ctx, doc, runtime)
+}
+
 pub fn command_context(
     ui: &NotwigUi,
     doc: &notwig_core::ProjectDoc,
@@ -65,7 +75,7 @@ pub use views::arranger::edit::{clamp_node_shift, paste_target};
 pub use views::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
 pub use views::midi_editor::MidiEditorState;
 pub use views::settings::SettingsCategory;
-pub use views::shell::NotwigUi;
+pub use views::shell::{BODY_LEAF, BuilderShellRegion, NotwigUi};
 pub use waveform::{AudioWaveform, WaveformCache};
 pub use widgets::format_beats;
 pub use widgets::icons::Icon;

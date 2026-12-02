@@ -14,7 +14,7 @@ use notwig_core::{
 use notwig_engine::EngineControl;
 use notwig_engine::plugins::{PluginDescriptor, PluginState};
 use notwig_ext_api::{CoreExtensionRegistry, EP_NOTWIG_CLIPBOARD};
-use notwig_ext_core::{EP_CORE_SHELL, LegacyShellRegion, PluginEntry, ShellRegion, WaveformCache};
+use notwig_ext_core::{BuilderShellRegion, EP_CORE_SHELL, PluginEntry, ShellRegion, WaveformCache};
 use uuid::Uuid;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -189,7 +189,7 @@ impl Workspace {
                     .register(
                         EP_CORE_SHELL,
                         "notwig.core.shell",
-                        Arc::new(LegacyShellRegion) as Arc<dyn ShellRegion>,
+                        Arc::new(BuilderShellRegion) as Arc<dyn ShellRegion>,
                     )
                     .expect("core shell registration");
                 extensions

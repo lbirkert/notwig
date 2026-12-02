@@ -97,7 +97,11 @@ impl UiHost {
         rect: Rect,
         app: &notwig_ext_core::AppExtension,
         state: &mut notwig_ext_core::CoreUiState<'_>,
-    ) -> (Vec<UiAction>, Vec<(String, Rect)>) {
+    ) -> (
+        Vec<UiAction>,
+        Vec<(String, Rect)>,
+        notwig_ext_core::ui_layout::Scene,
+    ) {
         let input = Self::input(context);
         let builder = UiBuilder::new(rect, input);
         let mut builder = match block_on(app.draw_with(state, builder)) {
@@ -106,14 +110,18 @@ impl UiHost {
         };
         let actions = builder.take_actions();
         let scene = self.renderer.layout(&builder.finish(), rect.size());
-        let painter =
-            context.layer_painter(LayerId::new(Order::Background, Id::new("notwig.ui_host")));
-        self.renderer.paint(&scene, &painter);
         let leaves = scene
             .guest_leaves()
             .map(|(key, rect)| (key.to_owned(), rect))
             .collect();
-        (actions, leaves)
+        (actions, leaves, scene)
+    }
+
+    /// Paints a laid-out application scene.
+    pub fn paint_scene(&self, context: &Context, scene: &notwig_ext_core::ui_layout::Scene) {
+        let painter =
+            context.layer_painter(LayerId::new(Order::Background, Id::new("notwig.ui_host")));
+        self.renderer.paint(scene, &painter);
     }
 
     /// Draws the root extension, renders guest leaves, and returns actions.

@@ -796,7 +796,7 @@ impl eframe::App for NotwigApp {
             notwig_ext_core::AppExtension::from_registry(self.workspace.core_extensions());
         let ui_host = crate::ui_host::UiHost::new(ctx.clone());
         let mut intents = Vec::new();
-        let (actions, leaves) = {
+        let (actions, leaves, scene) = {
             let ui = &mut self.ui;
             let doc = &self.workspace.doc;
             let mut state = notwig_ext_core::CoreUiState {
@@ -809,8 +809,16 @@ impl eframe::App for NotwigApp {
         for (key, _rect) in leaves {
             if key == notwig_ext_core::LEGACY_APP_LEAF {
                 intents = self.ui.show(ctx, &self.workspace.doc, &runtime);
+            } else if key == notwig_ext_core::BODY_LEAF {
+                intents = notwig_ext_core::show_without_status(
+                    &mut self.ui,
+                    ctx,
+                    &self.workspace.doc,
+                    &runtime,
+                );
             }
         }
+        ui_host.paint_scene(ctx, &scene);
         for action in actions {
             if let Some(command_id) = action.id.strip_prefix("command:") {
                 let context =

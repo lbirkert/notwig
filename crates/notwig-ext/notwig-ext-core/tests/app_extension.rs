@@ -5,8 +5,8 @@ use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
 use notwig_ext_api::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_ext_core::{
-    AppExtension, ArrangerRegion, CoreUiState, EP_CORE_ARRANGER, EP_CORE_SHELL, NotwigUi,
-    RuntimeView, ShellRegion,
+    AppExtension, ArrangerRegion, BODY_LEAF, BuilderShellRegion, CoreUiState, EP_CORE_ARRANGER,
+    EP_CORE_SHELL, NotwigUi, RuntimeView, ShellRegion,
 };
 use uuid::Uuid;
 
@@ -104,4 +104,28 @@ fn core_app_without_regions_draws_the_legacy_leaf() {
     };
     let ui = block_on(app.draw_with(&mut state, root())).unwrap();
     assert!(ui.size().y > 0.0);
+}
+
+#[test]
+fn builder_shell_emits_the_body_leaf() {
+    let mut registry = notwig_ext_api::CoreExtensionRegistry::new();
+    registry
+        .register(
+            EP_CORE_SHELL,
+            "test.builder-shell",
+            Arc::new(BuilderShellRegion) as Arc<dyn ShellRegion>,
+        )
+        .unwrap();
+    let app = AppExtension::from_registry(&registry);
+    let mut ui_state = NotwigUi::default();
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+    };
+    let ui = block_on(app.draw_with(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    assert!(scene.guest_leaves().any(|(key, _)| key == BODY_LEAF));
 }

@@ -252,9 +252,11 @@ impl GuestLayoutEngine {
 impl TextMeasurer for GuestLayoutEngine {
     fn measure(&self, text: &str, font: &UiFont, wrap_width: f32) -> Vec2 {
         let family = match &font.family {
-            UiFontFamily::Proportional => FontFamily::Proportional,
             UiFontFamily::Monospace => FontFamily::Monospace,
-            UiFontFamily::Name(name) => FontFamily::Name(Arc::from(name.as_str())),
+            UiFontFamily::Name(name) if self.assets_version.is_some() => {
+                FontFamily::Name(Arc::from(name.as_str()))
+            }
+            UiFontFamily::Proportional | UiFontFamily::Name(_) => FontFamily::Proportional,
         };
         let font_id = FontId::new(font.size, family);
         self.context
