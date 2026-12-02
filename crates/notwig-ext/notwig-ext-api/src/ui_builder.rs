@@ -25,13 +25,17 @@ fn with_engine<R>(f: impl FnOnce(&GuestLayoutEngine) -> R) -> R {
 
 struct GuestLayoutEngine {
     context: egui::Context,
+    assets_version: Option<u64>,
 }
 
 impl GuestLayoutEngine {
     fn new() -> Self {
         let context = egui::Context::default();
         let _ = context.run(egui::RawInput::default(), |_| {});
-        Self { context }
+        Self {
+            context,
+            assets_version: None,
+        }
     }
 }
 
@@ -89,6 +93,9 @@ pub struct UiAssets {
 
 impl GuestLayoutEngine {
     fn update_assets(&mut self, assets: &UiAssets) {
+        if self.assets_version == Some(assets.version) {
+            return;
+        }
         let mut definitions = egui::FontDefinitions::default();
         for font in &assets.fonts {
             definitions.font_data.insert(
@@ -111,6 +118,7 @@ impl GuestLayoutEngine {
         }
         self.context.set_fonts(definitions);
         self.context.set_pixels_per_point(assets.pixels_per_point);
+        self.assets_version = Some(assets.version);
     }
 }
 
@@ -337,7 +345,8 @@ impl UiBuilder {
 }
 
 /// Root application UI contract.
-pub const EP_NOTWIG_APP: ExtensionPoint<dyn AppExtension> = ExtensionPoint::typed("notwig.app");
+pub const EP_NOTWIG_APP: ExtensionPoint<dyn AppExtension> =
+    ExtensionPoint::typed_single("notwig.app");
 
 /// The root application shell draw contract.
 ///

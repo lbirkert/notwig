@@ -108,7 +108,7 @@ The built-in points are:
 | `EP_COMMANDS` | `notwig.commands` | Many | Command descriptor and execute |
 | `EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR` | `notwig.audio_editor.sub_editor` | Many | Audio-editor sub-editor descriptor and draw |
 | `EP_NOTWIG_BOTTOM_PANEL` | `notwig.bottom_panel` | Many, one open | Bottom-panel descriptor and draw |
-| `EP_NOTWIG_APP` | `notwig.app` | Single, scaffold | Root app shell draw over an owned `UiBuilder` |
+| `EP_NOTWIG_APP` | `notwig.app` | Single | Root app shell draw over an owned `UiBuilder` |
 | `EP_NOTWIG_CLIPBOARD` | `notwig.clipboard` | Single | Clipboard provider |
 
 ### 4.2 The two registration paths
