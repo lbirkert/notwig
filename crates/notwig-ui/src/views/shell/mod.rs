@@ -349,7 +349,7 @@ impl NotwigUi {
 
     /// Replaces the extension command catalog and adds missing default
     /// bindings. Built-in commands remain authoritative.
-    pub fn set_extension_commands(&mut self, commands: Vec<notwig_ext_api::CommandDescriptor>) {
+    pub fn set_extension_commands(&mut self, commands: Vec<notwig_core::CommandDescriptor>) {
         self.commands.replace_extension_commands(commands.clone());
         self.shortcuts.add_defaults(&commands);
     }
@@ -635,7 +635,7 @@ pub mod test_api {
 
     pub fn set_extension_commands(
         ui: &mut NotwigUi,
-        commands: Vec<notwig_ext_api::CommandDescriptor>,
+        commands: Vec<notwig_core::CommandDescriptor>,
     ) {
         ui.set_extension_commands(commands);
     }
@@ -674,7 +674,7 @@ pub mod test_api {
         ui: &NotwigUi,
         doc: &ProjectDoc,
         runtime: &RuntimeView,
-    ) -> notwig_ext_api::CommandContext {
+    ) -> notwig_core::CommandContext {
         ui.command_context(doc, runtime)
     }
 

@@ -1,5 +1,5 @@
 use egui::{Color32, RichText, TextEdit};
-use notwig_ext_api::CommandDescriptor;
+use notwig_core::CommandDescriptor;
 
 use crate::shell::NotwigUi;
 use crate::theme;

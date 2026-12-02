@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use egui::Context;
-use notwig_ext_api::CommandDescriptor;
+use notwig_core::CommandDescriptor;
 
 use super::{COMMANDS, KeyChord, ShortcutCommand};
 

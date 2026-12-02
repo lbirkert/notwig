@@ -1,7 +1,7 @@
 use egui::{Align2, Key, RichText, TextEdit};
 
 use notwig_core::{ClipPayload, ProjectDoc};
-use notwig_ext_api::{
+use notwig_core::{
     CommandContext, CommandFocus, CommandSelection, CommandTimeSelection,
     MAX_COMMAND_CONTEXT_NOTES, MAX_COMMAND_CONTEXT_SLICES,
 };
@@ -260,7 +260,7 @@ impl NotwigUi {
 }
 
 fn next_enabled(
-    commands: &[notwig_ext_api::CommandDescriptor],
+    commands: &[notwig_core::CommandDescriptor],
     context: &CommandContext,
     current: usize,
     delta: i32,
@@ -280,7 +280,7 @@ fn next_enabled(
     None
 }
 
-fn matches_query(query: &str, command: &notwig_ext_api::CommandDescriptor) -> bool {
+fn matches_query(query: &str, command: &notwig_core::CommandDescriptor) -> bool {
     let query = query.trim().to_lowercase();
     if query.is_empty() {
         return true;

@@ -2855,7 +2855,6 @@ dependencies = [
  "image",
  "notwig-core",
  "notwig-ext-api",
- "notwig-project",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

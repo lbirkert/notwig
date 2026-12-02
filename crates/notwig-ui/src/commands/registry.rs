@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use notwig_ext_api::{CommandDescriptor, validate_when};
+use notwig_core::{CommandDescriptor, validate_when};
 
 use super::catalog::builtin_descriptors;
 

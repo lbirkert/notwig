@@ -7,6 +7,7 @@ pub mod curve;
 pub mod domain;
 pub mod dsp;
 pub mod edit;
+pub mod extension_command;
 pub mod ids;
 pub mod protocol;
 pub mod selection;
@@ -21,6 +22,12 @@ pub use curve::{Curve, CurvePoint, MAX_CURVATURE, MIN_CURVATURE, shape_ratio};
 pub use domain::{
     AssetEntry, AssetIndex, AssetKind, AudioAssetBuffer, DeviceChain, DeviceInstance, DeviceKind,
     Meta, ParamValue, ProjectDoc, SCHEMA_VERSION, SoloContext, StateBlobRef, TransportDoc,
+};
+pub use extension_command::{
+    CommandContext, CommandDescriptor, CommandEdit, CommandEffect, CommandFocus, CommandId,
+    CommandSelection, CommandTimeSelection, CommandUiRequest, MAX_COMMAND_CONTEXT_NOTES,
+    MAX_COMMAND_CONTEXT_SLICES, MAX_COMMAND_DESCRIPTION_BYTES, MAX_COMMAND_EDITS, WhenError,
+    evaluate_when, validate_when,
 };
 pub use ids::{
     AssetId, AutomationLaneId, ClipId, DeviceChainId, DeviceId, Entity, Id, NoteId, ParamId,

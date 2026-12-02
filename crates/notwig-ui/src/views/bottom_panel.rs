@@ -1,6 +1,7 @@
 use egui::{Sense, Vec2};
+use notwig_core::CommandEffect;
 use notwig_core::ProjectDoc;
-use notwig_ext_api::{BottomPanelContext, BottomPanelFrame, CommandEffect};
+use notwig_ext_api::{BottomPanelContext, BottomPanelFrame};
 
 use crate::intent::UiIntent;
 use crate::runtime::RuntimeView;
