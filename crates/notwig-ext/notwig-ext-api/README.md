@@ -33,9 +33,10 @@ modules. The host uses the same wire types to validate and composite panels.
   `#[notwig_ext_trait]`/`#[notwig_ext_impl]` generation, and bitcode RPC;
 - guest task storage (`Task`, `TaskPoll`), the `Cx`/`HostCalls` host-call
   interface, and `RpcTransport::invoke_task`;
-- host-owned UI builder tokens, operations, context, and surface contract
-  (`UiHandle`, `UiOp`, `UiLayout`, `UiPadding`, `UiContext`, `UiSurfaceExtension`,
-  `UiSurfaceDescriptor`, `EP_NOTWIG_UI_SURFACE`).
+- guest-owned UI builder (`UiBuilder`) and root app contract (`AppExtension`,
+  `EP_NOTWIG_APP`);
+- one-time host UI assets (`UiAssets`, `UiFontAsset`, `UiFontFamilyAsset`) and
+  `update_assets` wire data.
 - `CoreExtensionRegistry` for host/core points;
 - `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`,
   `ClipboardProvider`, and their point contracts;
@@ -54,17 +55,16 @@ There are two extension UI paths:
   bottom panels run a private `egui::Context`; the host receives validated,
   tessellated meshes and texture deltas. These panels should use the shared
   components from `notwig-ui`.
-- **Host-owned UI surfaces.** `UiSurfaceExtension` receives a bounded
-  `UiContext` and a `UiHandle` token, then emits `UiOp` operations. The host
-  owns validation, layout, painting, and composition; the portable operation
-  log is render-neutral and does not contain egui paint data. A guest-egui leaf
-  remains available for complex custom painting.
+- **UI builder.** `AppExtension::draw` receives an owned `UiBuilder`, lays out
+  guest UI locally, and returns the updated builder. The shell composes children
+  with `ui.child()` and `ui.add(child)`. The host paints the returned placed
+  tree and re-shapes text from returned text/style data. The app shell migration
+  and input routing are still in progress.
 
-The host-owned surface contract is scaffolded but package registration, host
-`ui_op` imports, and renderer wiring are not complete yet, so it is not listed
-as an authoring recipe. See
-[`Host-Owned UI Surfaces`](../../../docs/03_development/31_host_owned_ui.md)
-for the pipeline and current gaps.
+The UI builder is not yet listed as an authoring recipe because the host shell
+does not call it end-to-end. See
+[`UI Builder`](../../../docs/03_development/31_host_owned_ui.md) for the
+pipeline and current gaps.
 
 This crate has no `wasmtime` and no I/O. Keep wire-format changes versioned
 through `notwig_ext_api::ABI_VERSION` (currently `10`). Extensions register typed `AudioSubEditorExtension` and `BottomPanelExtension` interfaces for custom audio-editor sub-editors and editor bottom panels; implementations own their egui context and state.
@@ -83,7 +83,7 @@ impl MyExtension {
     async fn descriptor(&self) -> Result<MyDescriptor, ExtensionError> { /* ... */ }
 
     async fn refresh(&self, cx: &Cx) -> Result<MyState, ExtensionError> {
-        let other = cx.get_extension(EP_OTHER);
+        let other = cx.extension(EP_OTHER);
         other.refresh().await
     }
 }

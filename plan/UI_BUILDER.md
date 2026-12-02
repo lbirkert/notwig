@@ -1,9 +1,10 @@
 # UI Builder
 
-Status: locked design, not implemented. This document replaces the host-owned
-surface/operation-import design. The old `UiHandle`, `UiSession`, `UiOp`,
-`UiSurfaceExtension`, and `EP_NOTWIG_UI_SURFACE` APIs are not part of this
-design and must be removed.
+Status: design locked; stages 1-3, host paint, and old-path removal are
+implemented. The app shell migration and input routing remain. This document
+replaces the host-owned surface/operation-import design. The old `UiHandle`,
+`UiSession`, `UiOp`, `UiSurfaceExtension`, and `EP_NOTWIG_UI_SURFACE` APIs have
+been removed.
 
 ## Invariants
 
@@ -163,7 +164,7 @@ bottom panels remains.
 
 ## Implementation phases
 
-### Stage 1: `notwig-ui-layout`
+### Stage 1: `notwig-ui-layout` (done)
 
 Create the no-paint layout core:
 
@@ -177,7 +178,7 @@ Create the no-paint layout core:
 
 The crate has no `notwig-ext`, `notwig-ui`, project, or host dependency.
 
-### Stage 2: guest `UiBuilder`
+### Stage 2: guest `UiBuilder` (done)
 
 Add the guest-owned builder and reusable layout engine:
 
@@ -189,32 +190,32 @@ Add the guest-owned builder and reusable layout engine:
 - tests for child min-rect expansion, add/merge, nested child builders, and
   serialization round trips.
 
-### Stage 3: app ABI
+### Stage 3: app ABI (done except app-side asset source)
 
 Add `EP_NOTWIG_APP` / `AppExtension`, rename the `Cx` getters to `extension` /
 `extensions`, and add the `update_assets(fonts, theme, pixels_per_point,
 version)` ABI method to native/browser hosts and macro exports.
 
-### Stage 4: shell composition
+### Stage 4: shell composition (pending)
 
 Move the shell to the app contract. The host calls only the shell's `draw`.
 The shell uses `ui.child()` and `ui.add(cx.extension(EP_...).draw(child).await?)`
 for named child draws. Add headless parent/child resize and error-abort tests.
 
-### Stage 5: host paint
+### Stage 5: host paint (done)
 
 Make `notwig-renderer` consume the no-paint layout output and paint it with
 egui. Re-shape text from the returned text/font/wrap/color data. Add paint and
 text-parity tests.
 
-### Stage 6: removal and docs
+### Stage 6: removal and docs (code removal done; docs rewritten)
 
 Remove `UiHandle`, `UiSession`, `UiOp`, `UiSurfaceExtension`,
 `EP_NOTWIG_UI_SURFACE`, `ui_op` imports, `notwig-ui::ui_tree`, and the old
 surface documentation. Rewrite the UI development page around `UiBuilder` and
 the app shell call graph.
 
-### Stage 7: verification
+### Stage 7: verification (pending ABI/app coverage)
 
 Add ABI coverage on native and browser hosts, plus parent/child resizing, font
 parity, nested named draws, error abort, and app-shell recursion tests.

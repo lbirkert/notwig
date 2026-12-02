@@ -124,7 +124,7 @@ pub trait SelectionExtension {
 impl SelectionExtensionImpl {
     async fn duplicate(&self, cx: &Cx, request: Duplicate) -> Result<EditBatch, ExtensionError> {
         let selection = cx
-            .get_extension(EP_NOTWIG_SELECTION)
+            .extension(EP_NOTWIG_SELECTION)
             .snapshot()
             .await?;
         Ok(selection.duplicate(&request))

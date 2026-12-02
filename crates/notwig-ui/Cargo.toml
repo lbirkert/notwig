@@ -13,7 +13,6 @@ app = [
   "dep:image",
   "dep:notwig-ext-api",
   "dep:notwig-project",
-  "dep:notwig-renderer",
   "dep:serde",
   "dep:serde_json",
   "dep:thiserror",
@@ -24,7 +23,6 @@ app = [
 notwig-core = { workspace = true, default-features = false }
 notwig-ext-api = { workspace = true, optional = true }
 notwig-project = { workspace = true, optional = true }
-notwig-renderer = { workspace = true, optional = true }
 egui.workspace = true
 image = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }

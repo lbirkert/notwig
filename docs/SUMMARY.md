@@ -39,7 +39,7 @@
 ## Application Design
 
 - [Composable Application](03_development/29_composable_application.md)
-- [Host-Owned UI Surfaces](03_development/31_host_owned_ui.md)
+- [UI Builder](03_development/31_host_owned_ui.md)
 
 ## Operations and Planning
 

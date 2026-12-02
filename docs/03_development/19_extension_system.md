@@ -7,10 +7,10 @@ structural trait hashes, host-side contract validation, and the in-process
 runtime/transport core are implemented. Typed commands, descriptors, and typed
 UI draws run through the host scheduler at ABI `10`; device DSP stays on the
 synchronous device ABI. Legacy guest `notwig_ext_invoke` exports remain for older
-packages, but the host no longer uses them. The host-owned UI surface contract,
-`UiOp` wire model, builder sessions, and renderer tree conversion are scaffolded;
-surface host registration, `ui_op` imports, and app rendering are still in
-progress.
+packages, but the host no longer uses them. The guest-owned `UiBuilder`, no-paint
+layout core, `AppExtension` contract, `update_assets` ABI, and host painter are
+implemented. The application shell is still migrating to the app contract, and
+input/hit testing is not wired.
 
 This is the development reference for the extension system. Author-facing
 recipes live in [`02_extensions`](../02_extensions/00_overview.md).
@@ -22,8 +22,8 @@ The extension system uses a small vocabulary deliberately. In particular, an
 
 | Term | Meaning | Examples |
 | --- | --- | --- |
-| Extension trait | The author-facing trait registered on a point. It defines the implementation surface. | `DeviceExtension`, `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`, `UiSurfaceExtension`, a custom `Echo` trait |
-| `ExtensionTrait` | The base trait implemented for a callable extension trait object (`dyn T: ExtensionTrait`): structural `HASH`, `ABI_VERSION`, generated `Handle`, and typed request/response payloads via `create_handle`. | Implemented for `dyn CommandExtension`, `dyn AudioSubEditorExtension`, `dyn BottomPanelExtension`, `dyn UiSurfaceExtension`, `dyn Echo`, … |
+| Extension trait | The author-facing trait registered on a point. It defines the implementation surface. | `DeviceExtension`, `CommandExtension`, `AudioSubEditorExtension`, `BottomPanelExtension`, `AppExtension`, a custom `Echo` trait |
+| `ExtensionTrait` | The base trait implemented for a callable extension trait object (`dyn T: ExtensionTrait`): structural `HASH`, `ABI_VERSION`, generated `Handle`, and typed request/response payloads via `create_handle`. | Implemented for `dyn CommandExtension`, `dyn AudioSubEditorExtension`, `dyn BottomPanelExtension`, `dyn AppExtension`, `dyn Echo`, … |
 | Extension point | A typed key, `ExtensionPoint<T>`, with a stable point id and cardinality. | `EP_NOTWIG_DEVICES`, `EP_COMMANDS`, `EP_NOTWIG_BOTTOM_PANEL` |
 | Implementation | The concrete type registered on a point. | `GainDevice`, `HumanizeCommandExtension`, `ExampleBottomPanel` |
 | Handle | Generated proxy that turns an `ExtensionTrait` method call into a runtime request. | `CommandExtensionHandle`, `BottomPanelExtensionHandle` |
@@ -72,7 +72,8 @@ stock UI panels) use the same points but are owned by the fixed
 | `notwig-ext` | Discovery, native/WASM/browser loading, runtime core, host adapters, contribution descriptors |
 | `notwig-ext-devices` | Bundled device extension pack |
 | `cargo-notwig-ext` | Scaffolding and target-specific packaging |
-| `notwig-renderer` | Host-side visual tree, egui-backed layout, scenes, and painting |
+| `notwig-ui-layout` | No-paint layout tree, measure/place, scenes, and text measurement contract |
+| `notwig-renderer` | Host egui paint adapter over the layout core |
 | `notwig-ui` | Panel compositing, UI-op tree conversion, shared controls, core panels, clipboard call sites |
 | `notwig-app` | Composition, extension manager UI, workspace clipboard provider, command dispatch |
 | `notwig-core` | Shared domain types such as `Clipboard`, `DeviceSpec`, and `CommandEffect` |
@@ -107,7 +108,7 @@ The built-in points are:
 | `EP_COMMANDS` | `notwig.commands` | Many | Command descriptor and execute |
 | `EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR` | `notwig.audio_editor.sub_editor` | Many | Audio-editor sub-editor descriptor and draw |
 | `EP_NOTWIG_BOTTOM_PANEL` | `notwig.bottom_panel` | Many, one open | Bottom-panel descriptor and draw |
-| `EP_NOTWIG_UI_SURFACE` | `notwig.ui.surface` | Many, scaffold | Host-owned surface descriptor and UI-op draw |
+| `EP_NOTWIG_APP` | `notwig.app` | Single, scaffold | Root app shell draw over an owned `UiBuilder` |
 | `EP_NOTWIG_CLIPBOARD` | `notwig.clipboard` | Single | Clipboard provider |
 
 ### 4.2 The two registration paths
@@ -117,7 +118,7 @@ the other points are request/response extension traits.
 
 | Path | Call | Stores | Used by |
 | --- | --- | --- | --- |
-| Typed extension trait | `register_extension(point, instance)` | Erased implementation under a stable implementation id | Commands, audio sub-editors, bottom panels, host-owned surfaces, custom extension traits |
+| Typed extension trait | `register_extension(point, instance)` | Erased implementation under a stable implementation id | Commands, audio sub-editors, bottom panels, app shell, custom extension traits |
 | Device extension | `register_device_extension(instance)` | Device factory and `DeviceSpec` under the device type id | Device DSP and device panels |
 | Clipboard | Host registry | `Arc<dyn ClipboardProvider>` | Core clipboard and programmatic replacement |
 
@@ -242,11 +243,12 @@ impl NotesPanel {
 
 No author code manages `egui::Context`, frame tessellation, or frame validation.
 
-**Host-owned UI surface trait.** `UiSurfaceExtension` is a typed trait whose
-`draw` receives an owned `UiContext` and a `UiHandle` builder token; the
-implementation may inject `&Cx`. It returns no paint data. The host owns the
-operation log, validation, layout, and painting. This contract is scaffolded;
-it is not yet registered or rendered by package hosts.
+**App and UI builder trait.** `AppExtension` is the root UI contract. Its
+`draw` receives an owned `UiBuilder`, may inject `&Cx`, and returns the updated
+builder. The shell calls other extensions' named draw methods with
+`ui.child()` and merges the result with `ui.add(child)`. Child layout is
+guest-owned; the host paints the returned placed tree. The app shell migration
+is still in progress.
 
 ## 5. Calling another extension
 
@@ -362,7 +364,7 @@ impl MyEditor {
         request: Duplicate,
     ) -> Result<EditBatch, ExtensionError> {
         let snapshot = cx
-            .get_extension(EP_NOTWIG_SELECTION)
+            .extension(EP_NOTWIG_SELECTION)
             .snapshot()
             .await?;
         Ok(snapshot.duplicate(&request))
@@ -453,43 +455,19 @@ Both are UI extension traits. `descriptor` returns the id/title/order metadata;
 sub-editor state is keyed by `context.clip_id` inside the registered instance.
 Bottom panels are selected by stable panel id and at most one is open.
 
-### Host-owned UI surfaces
+### App and UI builder
 
-`EP_NOTWIG_UI_SURFACE` is the typed point for host-laid-out surfaces. The
-author-facing contract is `UiSurfaceExtension`:
+`EP_NOTWIG_APP` is the root app-shell contract. The host invokes only its
+`draw(ui: UiBuilder) -> Result<UiBuilder, ExtensionError>`. The shell calls other
+extensions' named draw methods through generated handles, creating a child
+builder with `ui.child()` and merging it with `ui.add(child)`.
 
-```rust
-async fn descriptor(&self) -> Result<UiSurfaceDescriptor, ExtensionError>;
-async fn draw(&self, context: UiContext, ui: UiHandle) -> Result<(), ExtensionError>;
-```
-
-`UiContext` is bounded and carries the document revision, surface size, theme
-snapshot, and opaque surface data. `UiHandle` is a `Copy` host builder token; it
-does not contain UI state. The host validates the token, operation budget, depth,
-and scope nesting in `notwig-ext::ui_host::UiSession`.
-
-The operation log is `UiOp`: begin a column/row/stack/scroll, end a scope, and
-emit labels, separators, spacers, buttons, or guest-egui leaves. `notwig-ui`
-converts a validated log into `notwig-renderer::UiNode`; `notwig-renderer` owns
-layout, scene construction, text measurement, and core-widget painting. Neither
-`notwig-ext-api` nor `notwig-ext` depends on the renderer.
-
-Direct child draws use nested child frames. A parent opens a child frame before
-calling another surface's generated handle. Operations inside that frame cannot
-close the parent's scopes. The parent either finishes the frame, which requires
-the child to restore the parent stack, or aborts it, which rolls back all ops and
-scopes created by the child. A child receives its own `UiHandle`/`UiContext` and
-can nest another child frame.
-
-Guest-egui leaves are the escape hatch for complex painting such as waveforms:
-the surface emits a bounded key and size, the host reserves a viewport, and the
-existing panel-frame compositor paints the guest texture into that viewport.
-
-Current gaps: host-side surface discovery/registration, native and browser
-`ui_op` imports, guest `UiHandle` builder methods, input/action routing, and app
-rendering are not wired yet. Until those land, package extensions should use the
-existing guest-egui panels. See [`Host-Owned UI Surfaces`](31_host_owned_ui.md)
-for the layer boundaries, algorithms, and the parent/child call graph.
+`UiBuilder` is guest-owned, serializable layout state. A child can resize its
+parent through its returned size, but cannot mutate the parent's existing
+cursor, siblings, or layout stack. The guest measures text locally with fonts
+provided by `update_assets`; the host re-shapes text when painting the returned
+tree. The implementation and current gaps are documented in
+[`UI Builder`](31_host_owned_ui.md).
 
 ### Clipboard
 
@@ -511,6 +489,7 @@ contract requires a bump.
 | `notwig_ext_preload()` | before load | `AbiStatus`; optional point declarations |
 | `notwig_ext_load()` | after preload | `AbiStatus`; main contributions |
 | `notwig_ext_registrations()` | after load, once | JSON registration manifest |
+| `notwig_ext_update_assets(bytes)` | after load / asset version change | bitcode `UiAssets`; configures guest fonts/theme |
 | `notwig_ext_unload()` | instance drop | `AbiStatus`; optional cleanup |
 | `notwig_alloc` / `notwig_free` | WASM calls | bump-heap pointer |
 | `notwig_ext_invoke(request)` | typed descriptor/draw/execute | bitcode `RuntimeResponse` |
@@ -595,10 +574,10 @@ panics.
 - Legacy `notwig_ext_invoke` guest exports remain for older packages.
 - `BottomPanelHost`/`AudioSubEditorHost` are still the UI-thread adapters; they
   can be replaced by generated handles once the runtime transport is wired.
-- `get_extensions(EP)`/`get_extension(EP)` and `CoreExtensionRegistry` still use
+- `extensions(EP)`/`extension(EP)` and `CoreExtensionRegistry` still use
   host implementations/`Arc<T>`; the route-and-handle registry is not wired into
   the app.
-- `Cx::get_extensions` resolves targets from the host call table; the table is
+- `Cx::extensions` resolves targets from the host call table; the table is
   populated from typed extension trait registrations.
 - The browser host now uses the typed scheduler for descriptors, commands,
   sub-editors, and bottom panels. Legacy `notwig_command_execute`/panel exports

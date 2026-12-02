@@ -29,8 +29,6 @@ extension devices inside their guest egui context. Disable default features
 - Pure view state: selection, viewport, open editor, notifications.
 - Guest egui panel compositing: per-panel texture namespaces, mesh painting,
   input/focus bridging, and validated action application.
-- Conversion of host-owned extension UI operations into `notwig-renderer`
-  trees (`ui_tree`).
 
 ## Does not own
 
@@ -44,7 +42,6 @@ extension devices inside their guest egui context. Disable default features
 | Module | Contents |
 |---|---|
 | `components/` | Extension-facing egui controls, meters, and formatters |
-| `ui_tree.rs` | App-side `UiOp` to `notwig-renderer::UiNode` conversion and validation errors |
 | `palette.rs` | Shared color constants used by the app and guest components |
 | `views/shell/` | App shell, app bar, transport/status bars, layout, shortcuts, overlays, help, drag/drop |
 | `views/arranger/` | Track lanes, clip interaction, navigation, drop preview, edit helpers; track split by header/lane/drop/menu |

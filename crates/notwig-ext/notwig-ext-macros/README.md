@@ -109,10 +109,10 @@ and encodes the typed response. Authors never manage the guest egui context.
 
 On `wasm32-unknown-unknown` the load macro generates `notwig_abi_version`,
 `notwig_ext_preload`, `notwig_ext_load`, `notwig_ext_unload`,
-`notwig_ext_registrations`, `notwig_alloc`, `notwig_free`, the
-`notwig_device_*` family, and `notwig_ext_invoke`. Native targets generate the
-same version, lifecycle, device, and invoke symbols with pointer-sized arguments
-and direct host pointers. `notwig_audio_sub_editor_*`,
+`notwig_ext_registrations`, `notwig_ext_update_assets`, `notwig_alloc`,
+`notwig_free`, the `notwig_device_*` family, and `notwig_ext_invoke`. Native
+targets generate the same version, lifecycle, asset, device, and invoke symbols
+with pointer-sized arguments and direct host pointers. `notwig_audio_sub_editor_*`,
 `notwig_bottom_panel_*`, and `notwig_command_execute` are legacy ABI names kept
 only for older packages; new UI and command implementations use
 `notwig_ext_invoke`.

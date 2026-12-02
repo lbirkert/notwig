@@ -1,46 +1,29 @@
 # notwig-renderer
 
-Egui-backed layout and paint tree for extension UI surfaces.
+Egui paint adapter for the no-paint UI layout core.
 
 ## Purpose
 
-Owns the host-side visual tree, layout, scene, and egui-backed text measurement
-and painting for extension UI surfaces. The layout primitives port egui 0.32's
-`Layout`, `Region`, and `Placer` behavior, including cursor movement, wrapping,
-alignment, justification, and available-space calculation.
+Paints `notwig-ui-layout::Scene` with the host `egui::Painter`, supplies host
+text metrics through `TextMeasurer`, and owns the core-widget theme. Layout,
+measurement, and scene construction live in `notwig-ui-layout`, not here.
 
-The crate depends on `egui` for font metrics and painting primitives, but the
-tree and layout model are independent of `egui::Ui`. It does not depend on
-`notwig-ext-api`; `notwig-ui::ui_tree` converts `UiOp` logs into this crate's
-`UiNode` tree at the app boundary.
-
-## Provenance
-
-The initial `Layout` and `Placer` implementation is ported from egui 0.32.3.
-egui is licensed under MIT OR Apache-2.0; the ported files retain an attribution
-header.
+The crate has no extension, project, audio, runtime, or input state.
 
 ## Boundaries
 
-- No project, audio, extension, runtime, or input state.
-- No `egui::Ui` layout or widget system; layout is the Notwig tree.
-- `egui` is used for text measurement and painting.
-- No extension-op types; conversion belongs to `notwig-ui`.
-- `LayoutUi` is a measured cursor: allocate a widget and the next position is
-  updated immediately.
+- No `egui::Ui` layout or widget system.
+- `egui` is used for font shaping and painting primitives.
+- No extension traits or wire types.
+- No scene construction; it consumes a placed scene.
 
 ## Module map
 
-- `layout.rs`: directions, alignment, cursor region, frame sizing, and wrapping.
-- `placer.rs`: stateful cursor wrapper.
-- `tree.rs`: `UiNode`, measurement, layout, scenes, core widgets, and
-  guest-egui leaf discovery.
-- `renderer.rs`: host-owned renderer connecting layout to egui fonts/painting.
+- `renderer.rs`: `Renderer`, host text measurement, scene paint, text shaping.
 - `theme.rs`: default colors for core widgets.
-- `lib.rs`: `LayoutUi`, spacing, and re-exports.
+- `lib.rs`: re-exports.
 
 ## Testing
 
-Tests compare behavior against egui where practical and cover horizontal,
-vertical, wrapping, justified, fixed-size, scroll, paint, and guest-leaf
-layouts.
+Tests verify egui layout parity through `notwig-ui-layout`, host text metrics,
+scene painting, guest-leaf discovery, and scroll geometry.
