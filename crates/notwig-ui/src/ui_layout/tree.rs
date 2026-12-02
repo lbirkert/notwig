@@ -229,6 +229,51 @@ pub trait TextMeasurer {
     fn measure(&self, text: &str, font: &UiFont, wrap_width: f32) -> Vec2;
 }
 
+/// One renderer-neutral drawing primitive in node-local coordinates.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum UiShape {
+    /// A filled and/or stroked rectangle.
+    Rect {
+        /// Local rectangle.
+        rect: Rect,
+        /// Optional fill color.
+        fill: Option<UiColor>,
+        /// Optional stroke color and width.
+        stroke: Option<(UiColor, f32)>,
+        /// Corner radius.
+        corner: f32,
+    },
+    /// A polyline.
+    Line {
+        /// Local points.
+        points: Vec<Pos2>,
+        /// Stroke color.
+        color: UiColor,
+        /// Stroke width.
+        width: f32,
+    },
+    /// A circle.
+    Circle {
+        /// Local center.
+        center: Pos2,
+        /// Radius.
+        radius: f32,
+        /// Optional fill color.
+        fill: Option<UiColor>,
+        /// Optional stroke color and width.
+        stroke: Option<(UiColor, f32)>,
+    },
+    /// A filled and/or stroked polygon.
+    Polygon {
+        /// Local points.
+        points: Vec<Pos2>,
+        /// Optional fill color.
+        fill: Option<UiColor>,
+        /// Optional stroke color and width.
+        stroke: Option<(UiColor, f32)>,
+    },
+}
+
 /// A serializable visual tree node.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct UiNode {
@@ -272,6 +317,9 @@ pub enum UiKind {
     },
     GuestEgui {
         key: String,
+    },
+    Shape {
+        shape: UiShape,
     },
 }
 
@@ -388,6 +436,14 @@ impl UiNode {
     pub fn guest_egui(key: impl Into<String>, size: Vec2) -> Self {
         Self {
             kind: UiKind::GuestEgui { key: key.into() },
+            size: SizePolicy::fixed(size),
+        }
+    }
+
+    #[must_use]
+    pub fn shape(shape: UiShape, size: Vec2) -> Self {
+        Self {
+            kind: UiKind::Shape { shape },
             size: SizePolicy::fixed(size),
         }
     }
@@ -516,7 +572,7 @@ impl UiNode {
                 let galley = measurer.measure(text, &style.font, f32::INFINITY);
                 (galley + vec2(16.0, 8.0)).max(vec2(44.0, 20.0))
             }
-            UiKind::GuestEgui { .. } => Vec2::ZERO,
+            UiKind::GuestEgui { .. } | UiKind::Shape { .. } => Vec2::ZERO,
         };
         self.size.resolve(content, available)
     }
@@ -680,6 +736,14 @@ impl UiNode {
                 kind: PlacedKind::GuestEgui { key: key.clone() },
                 children: Vec::new(),
             },
+            UiKind::Shape { shape } => PlacedNode {
+                rect,
+                clip_rect,
+                kind: PlacedKind::Shape {
+                    shape: shape.clone(),
+                },
+                children: Vec::new(),
+            },
         }
     }
 }
@@ -721,6 +785,9 @@ pub enum PlacedKind {
     },
     GuestEgui {
         key: String,
+    },
+    Shape {
+        shape: UiShape,
     },
 }
 

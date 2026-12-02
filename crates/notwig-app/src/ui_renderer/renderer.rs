@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use egui::emath::Vec2;
+use egui::emath::{Pos2, Vec2};
 use egui::{Color32, Context, FontFamily, FontId, Painter};
 use notwig_ext_core::ui_layout::{
-    PlacedKind, PlacedNode, Scene, TextMeasurer, UiColor, UiFont, UiFontFamily, UiNode,
+    PlacedKind, PlacedNode, Scene, TextMeasurer, UiColor, UiFont, UiFontFamily, UiNode, UiShape,
 };
 
 use super::Theme;
@@ -92,6 +92,7 @@ fn paint_node(painter: &Painter, node: &PlacedNode, theme: &Theme) {
         | PlacedKind::Scroll { .. }
         | PlacedKind::Spacer
         | PlacedKind::GuestEgui { .. } => {}
+        PlacedKind::Shape { shape } => paint_shape(&painter, node.rect.min, shape),
         PlacedKind::Separator => {
             painter.line_segment(
                 [node.rect.left_center(), node.rect.right_center()],
@@ -134,5 +135,74 @@ fn paint_node(painter: &Painter, node: &PlacedNode, theme: &Theme) {
     }
     for child in &node.children {
         paint_node(&painter, child, theme);
+    }
+}
+
+fn paint_shape(painter: &Painter, origin: Pos2, shape: &UiShape) {
+    let offset = origin.to_vec2();
+    match shape {
+        UiShape::Rect {
+            rect,
+            fill,
+            stroke,
+            corner,
+        } => {
+            let rect = rect.translate(offset);
+            let corner = egui::CornerRadius::same(*corner as u8);
+            if let Some(fill) = fill {
+                painter.rect_filled(rect, corner, ui_color(*fill));
+            }
+            if let Some((color, width)) = stroke {
+                painter.rect_stroke(
+                    rect,
+                    corner,
+                    (*width, ui_color(*color)),
+                    egui::StrokeKind::Inside,
+                );
+            }
+        }
+        UiShape::Line {
+            points,
+            color,
+            width,
+        } => {
+            let points = points.iter().map(|point| *point + offset).collect();
+            painter.add(egui::Shape::line(
+                points,
+                egui::Stroke::new(*width, ui_color(*color)),
+            ));
+        }
+        UiShape::Circle {
+            center,
+            radius,
+            fill,
+            stroke,
+        } => {
+            let center = *center + offset;
+            if let Some(fill) = fill {
+                painter.circle_filled(center, *radius, ui_color(*fill));
+            }
+            if let Some((color, width)) = stroke {
+                painter.circle_stroke(center, *radius, egui::Stroke::new(*width, ui_color(*color)));
+            }
+        }
+        UiShape::Polygon {
+            points,
+            fill,
+            stroke,
+        } => {
+            let points: Vec<Pos2> = points.iter().map(|point| *point + offset).collect();
+            if let Some(fill) = fill {
+                let stroke = stroke.map_or(egui::Stroke::NONE, |(color, width)| {
+                    egui::Stroke::new(width, ui_color(color))
+                });
+                painter.add(egui::Shape::convex_polygon(points, ui_color(*fill), stroke));
+            } else if let Some((color, width)) = stroke {
+                painter.add(egui::Shape::line(
+                    points,
+                    egui::Stroke::new(*width, ui_color(*color)),
+                ));
+            }
+        }
     }
 }

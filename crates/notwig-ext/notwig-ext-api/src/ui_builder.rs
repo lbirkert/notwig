@@ -4,9 +4,10 @@ use crate::extension_point::ExtensionPoint;
 use crate::rpc::ExtensionError;
 
 pub use notwig_ui::ui_builder::{
-    Response, Theme, UiAction, UiAssets, UiBuilder, UiFontAsset, UiFontFamilyAsset, UiInput,
-    update_assets,
+    Response, Theme, UiAction, UiAssets, UiBuilder, UiCursor, UiFontAsset, UiFontFamilyAsset,
+    UiInput, update_assets,
 };
+pub use notwig_ui::ui_layout::UiShape;
 
 /// Root application UI contract.
 pub const EP_NOTWIG_APP: ExtensionPoint<dyn AppExtension> =

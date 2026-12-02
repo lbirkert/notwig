@@ -130,3 +130,50 @@ fn child_actions_propagate_when_added() {
         &[notwig_ext_api::UiAction { id: "Child".into() }]
     );
 }
+
+#[test]
+fn response_reports_release_click_and_focus() {
+    let input = notwig_ext_api::UiInput {
+        pointer_pos: Some(Pos2::new(1.0, 1.0)),
+        pointer_released: true,
+        focus_id: Some("Play".into()),
+        ..Default::default()
+    };
+    let mut builder = UiBuilder::new(Rect::from_min_size(Pos2::ZERO, vec2(200.0, 100.0)), input);
+    let response = builder.button("Play");
+    assert!(response.released());
+    assert!(response.clicked());
+    assert!(response.focused());
+}
+
+#[test]
+fn response_reports_drag_capture_and_delta() {
+    let input = notwig_ext_api::UiInput {
+        pointer_pos: Some(Pos2::new(1.0, 1.0)),
+        pointer_down: true,
+        pointer_delta: vec2(6.0, -2.0),
+        active_id: Some("Drag".into()),
+        ..Default::default()
+    };
+    let mut builder = UiBuilder::new(Rect::from_min_size(Pos2::ZERO, vec2(200.0, 100.0)), input);
+    let response = builder.interact("Drag", vec2(40.0, 20.0));
+    assert!(response.dragged());
+    assert_eq!(response.drag_delta(), vec2(6.0, -2.0));
+}
+
+#[test]
+fn cursor_and_focus_requests_propagate_from_children() {
+    let mut parent = UiBuilder::new(
+        Rect::from_min_size(Pos2::ZERO, vec2(200.0, 100.0)),
+        notwig_ext_api::UiInput::default(),
+    );
+    let mut child = parent.child();
+    child.set_cursor_icon(notwig_ext_api::UiCursor::PointingHand);
+    child.request_focus("Field");
+    parent.add(child);
+    assert_eq!(
+        parent.take_cursor(),
+        Some(notwig_ext_api::UiCursor::PointingHand)
+    );
+    assert_eq!(parent.take_focus_request(), Some("Field".into()));
+}

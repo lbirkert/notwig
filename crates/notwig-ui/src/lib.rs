@@ -14,6 +14,7 @@ pub mod ui_builder;
 pub mod ui_layout;
 
 pub use ui_builder::{
-    Response, Theme, UiAction, UiAssets, UiBuilder, UiFontAsset, UiFontFamilyAsset, UiInput,
-    update_assets,
+    Response, Theme, UiAction, UiAssets, UiBuilder, UiCursor, UiFontAsset, UiFontFamilyAsset,
+    UiInput, update_assets,
 };
+pub use ui_layout::UiShape;

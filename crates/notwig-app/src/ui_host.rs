@@ -33,6 +33,16 @@ impl UiHost {
             pointer_delta: input.pointer.delta(),
             scroll_delta: input.smooth_scroll_delta,
             active_id: None,
+            focus_id: None,
+            time: input.time,
+            text: input
+                .events
+                .iter()
+                .filter_map(|event| match event {
+                    egui::Event::Text(text) => Some(text.as_str()),
+                    _ => None,
+                })
+                .collect(),
             shift: input.modifiers.shift,
             ctrl: input.modifiers.ctrl,
             alt: input.modifiers.alt,

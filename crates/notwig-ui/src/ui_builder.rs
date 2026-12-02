@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ui_layout::{
     Layout, LayoutUi, Padding, PlacedNode, Scene, SizePolicy, Spacing, TextMeasurer, UiColor,
-    UiFont, UiFontFamily, UiNode, UiTextStyle,
+    UiFont, UiFontFamily, UiNode, UiShape, UiTextStyle,
 };
 
 /// Host theme colors made available to the guest layout engine.
@@ -83,6 +83,12 @@ pub struct UiInput {
     pub scroll_delta: Vec2,
     /// Widget id currently captured by a drag, if any.
     pub active_id: Option<String>,
+    /// Widget id currently holding keyboard focus, if any.
+    pub focus_id: Option<String>,
+    /// Seconds since the previous frame.
+    pub time: f64,
+    /// Text typed this frame.
+    pub text: String,
     /// Shift modifier state.
     pub shift: bool,
     /// Control modifier state.
@@ -91,6 +97,26 @@ pub struct UiInput {
     pub alt: bool,
     /// Command/Super modifier state.
     pub command: bool,
+}
+
+/// Renderer-neutral cursor request.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UiCursor {
+    /// The platform default cursor.
+    #[default]
+    Default,
+    /// A pointing hand.
+    PointingHand,
+    /// Horizontal resize.
+    ResizeHorizontal,
+    /// Vertical resize.
+    ResizeVertical,
+    /// Text insertion cursor.
+    Text,
+    /// Open hand.
+    Grab,
+    /// Closed hand.
+    Grabbing,
 }
 
 /// One action produced during a frame.
@@ -111,8 +137,18 @@ pub struct Response {
     pub hovered: bool,
     /// Whether the widget was pressed this frame.
     pub pressed: bool,
+    /// Whether the pointer was released over the widget this frame.
+    pub released: bool,
+    /// Whether the widget was clicked this frame.
+    pub clicked: bool,
+    /// Whether a drag started on the widget this frame.
+    pub drag_started: bool,
     /// Whether the widget is being dragged.
     pub dragged: bool,
+    /// Whether a drag ended this frame.
+    pub drag_stopped: bool,
+    /// Whether the widget has keyboard focus.
+    pub focused: bool,
     /// Pointer movement while dragging.
     pub drag_delta: Vec2,
 }
@@ -122,6 +158,36 @@ impl Response {
     #[must_use]
     pub fn pressed(&self) -> bool {
         self.pressed
+    }
+
+    /// Returns whether the widget was released this frame.
+    #[must_use]
+    pub fn released(&self) -> bool {
+        self.released
+    }
+
+    /// Returns whether the widget was clicked this frame.
+    #[must_use]
+    pub fn clicked(&self) -> bool {
+        self.clicked
+    }
+
+    /// Returns whether a drag started this frame.
+    #[must_use]
+    pub fn drag_started(&self) -> bool {
+        self.drag_started
+    }
+
+    /// Returns whether a drag ended this frame.
+    #[must_use]
+    pub fn drag_stopped(&self) -> bool {
+        self.drag_stopped
+    }
+
+    /// Returns whether the widget has keyboard focus.
+    #[must_use]
+    pub fn focused(&self) -> bool {
+        self.focused
     }
 
     /// Returns whether the pointer is over the widget.
@@ -281,6 +347,8 @@ pub struct UiBuilder {
     container: ContainerKind,
     input: UiInput,
     actions: Vec<UiAction>,
+    cursor: Option<UiCursor>,
+    focus_request: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -334,6 +402,8 @@ impl UiBuilder {
             container: ContainerKind::None,
             input,
             actions: Vec::new(),
+            cursor: None,
+            focus_request: None,
         }
     }
 
@@ -365,6 +435,38 @@ impl UiBuilder {
         self.actions.push(action);
     }
 
+    /// Returns the requested cursor, if any.
+    #[must_use]
+    pub fn cursor(&self) -> Option<UiCursor> {
+        self.cursor
+    }
+
+    /// Takes the requested cursor, if any.
+    pub fn take_cursor(&mut self) -> Option<UiCursor> {
+        self.cursor.take()
+    }
+
+    /// Requests a cursor for this frame.
+    pub fn set_cursor_icon(&mut self, cursor: UiCursor) {
+        self.cursor = Some(cursor);
+    }
+
+    /// Requests keyboard focus for the next frame.
+    pub fn request_focus(&mut self, id: impl Into<String>) {
+        self.focus_request = Some(id.into());
+    }
+
+    /// Takes the pending focus request, if any.
+    pub fn take_focus_request(&mut self) -> Option<String> {
+        self.focus_request.take()
+    }
+
+    /// Returns whether a widget has keyboard focus.
+    #[must_use]
+    pub fn focused(&self, id: &str) -> bool {
+        self.input.focus_id.as_deref() == Some(id)
+    }
+
     /// Creates a constrained child builder at the parent's current layout point.
     #[must_use]
     pub fn child(&self) -> Self {
@@ -377,12 +479,20 @@ impl UiBuilder {
             container: ContainerKind::None,
             input: self.input.clone(),
             actions: Vec::new(),
+            cursor: None,
+            focus_request: None,
         }
     }
 
     /// Merges a child builder into this builder and advances the parent cursor.
     pub fn add(&mut self, mut child: Self) {
         self.actions.append(&mut child.actions);
+        if child.cursor.is_some() {
+            self.cursor = child.cursor;
+        }
+        if let Some(focus) = child.focus_request.take() {
+            self.focus_request = Some(focus);
+        }
         let (node, size) = child.finish_with_size();
         self.add_node(node, size);
     }
@@ -432,6 +542,8 @@ impl UiBuilder {
             container,
             input: self.input.clone(),
             actions: Vec::new(),
+            cursor: None,
+            focus_request: None,
         }
     }
 
@@ -512,6 +624,71 @@ impl UiBuilder {
         self.push(UiNode::guest_egui(key, size));
     }
 
+    /// Adds a drawing primitive with a fixed size and returns its rect.
+    pub fn shape(&mut self, shape: UiShape, size: Vec2) -> Rect {
+        self.push(UiNode::shape(shape, size))
+    }
+
+    /// Adds a filled rounded rectangle in node-local coordinates.
+    pub fn rect_filled(&mut self, rect: Rect, color: UiColor, corner: f32) -> Rect {
+        let size = rect.size();
+        self.shape(
+            UiShape::Rect {
+                rect,
+                fill: Some(color),
+                stroke: None,
+                corner,
+            },
+            size,
+        )
+    }
+
+    /// Adds a stroked rounded rectangle in node-local coordinates.
+    pub fn rect_stroke(&mut self, rect: Rect, color: UiColor, width: f32, corner: f32) -> Rect {
+        let size = rect.size();
+        self.shape(
+            UiShape::Rect {
+                rect,
+                fill: None,
+                stroke: Some((color, width)),
+                corner,
+            },
+            size,
+        )
+    }
+
+    /// Adds a polyline in node-local coordinates.
+    pub fn line(&mut self, points: Vec<Pos2>, color: UiColor, width: f32, size: Vec2) -> Rect {
+        self.shape(
+            UiShape::Line {
+                points,
+                color,
+                width,
+            },
+            size,
+        )
+    }
+
+    /// Adds a circle in node-local coordinates.
+    pub fn circle(
+        &mut self,
+        center: Pos2,
+        radius: f32,
+        fill: Option<UiColor>,
+        stroke: Option<(UiColor, f32)>,
+        size: Vec2,
+    ) -> Rect {
+        self.shape(
+            UiShape::Circle {
+                center,
+                radius,
+                fill,
+                stroke,
+            },
+            size,
+        )
+    }
+
     /// Finishes the builder as a renderer node.
     #[must_use]
     pub fn finish(self) -> UiNode {
@@ -565,8 +742,12 @@ impl UiBuilder {
             .pointer_pos
             .is_some_and(|pointer| rect.contains(pointer));
         let pressed = hovered && self.input.pointer_pressed;
-        let dragged =
-            self.input.active_id.as_deref() == Some(id.as_str()) && self.input.pointer_down;
+        let released = hovered && self.input.pointer_released;
+        let active = self.input.active_id.as_deref() == Some(id.as_str());
+        let dragged = active && self.input.pointer_down;
+        let drag_started = pressed;
+        let drag_stopped = active && self.input.pointer_released;
+        let focused = self.input.focus_id.as_deref() == Some(id.as_str());
         let drag_delta = if dragged {
             self.input.pointer_delta
         } else {
@@ -574,13 +755,19 @@ impl UiBuilder {
         };
         if pressed {
             self.actions.push(UiAction { id: id.clone() });
+            self.focus_request = Some(id.clone());
         }
         Response {
             id,
             rect,
             hovered,
             pressed,
+            released,
+            clicked: released,
+            drag_started,
             dragged,
+            drag_stopped,
+            focused,
             drag_delta,
         }
     }
