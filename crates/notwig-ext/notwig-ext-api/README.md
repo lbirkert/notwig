@@ -19,8 +19,8 @@ musical-time/curve widgets.
   `ClipboardProvider`.
 - Extension point keys (`ExtensionPoint`, `Cardinality`), built-in `EP_*`
   constants, the typed registry, `Task`/`Cx`, and bitcode RPC.
-- `UiBuilder`, UI assets, note events, and extension-facing line/curve/timeline
-  widgets.
+- Builder, input/action, and UI asset re-exports from `notwig-ui`; note events;
+  extension-facing line/curve/timeline widgets.
 - the `#[notwig_ext(preload/load/unload)]` ABI generator, the
   `#[notwig_ext_trait]` typed-interface generator, and the
   `#[notwig_ext_impl]` typed-dispatch generator, re-exported from

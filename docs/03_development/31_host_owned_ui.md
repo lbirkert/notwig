@@ -49,8 +49,10 @@ Dependency direction:
 
 - `notwig-ui::ui_layout` is no-paint layout and has no extension or app
   dependency.
-- `notwig-ext-api` owns `UiBuilder`, `AppExtension`, fonts, and the guest
-  engine.
+- `notwig-ui` also owns `UiBuilder`, the frame input snapshot, immediate-mode
+  responses, and the action list.
+- `notwig-ext-api` owns the `AppExtension` contract and re-exports the builder;
+  the guest engine and font assets are provided by `notwig-ui`.
 - `notwig-ext-core` is the built-in core extension and renders its views through
   those contracts.
 - `notwig-ext` owns loading, asset delivery, and the extension runtime.
@@ -89,15 +91,20 @@ to call.
 - current cursor/min rect/max rect;
 - layout and spacing;
 - placed child nodes;
+- the frame input snapshot and recorded actions;
 - stable button IDs and guest-leaf keys;
 - the tree returned to the parent.
 
-It does not carry font bytes, theme bytes, galleys, meshes, or textures.
+`child()` clones the parent input snapshot so every child draw sees the same
+frame. `add(child)` appends the child's actions to the parent. Widgets are
+immediate-mode: `if ui.button("Play").pressed() { ... }`.
+
+It does not carry font bytes, galleys, meshes, or textures.
 
 ### Building children
 
 ```rust
-let mut ui = UiBuilder::new(root_rect);
+let mut ui = UiBuilder::new(root_rect, input);
 
 let mut column = ui.column(6.0, Padding::same(8.0));
 column.label("Parent");
@@ -279,11 +286,12 @@ viewport.
 
 - The application shell still renders through the existing `notwig-ext-core` views.
   It has not been moved to `AppExtension::draw`.
-- Input, focus, hover, and button hit testing are not wired.
-- Scroll offsets and clip-list interaction are not wired.
+- `UiBuilder` now carries input and actions and supports immediate-mode
+  `Response` checks, but the host does not yet feed live input or drain actions.
+  Focus, persistent drag capture, and scroll offsets are still pending.
 - The guest asset source and update trigger are not connected to the app theme
   loader.
-- Button and generic node IDs are present, but no input routing consumes them.
+- Generic node IDs are present, but action-to-intent routing is not wired.
 - The old guest-egui panel path remains the only package-facing UI path until
   the shell and builder host are integrated.
 

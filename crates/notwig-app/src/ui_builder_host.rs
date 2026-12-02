@@ -33,7 +33,7 @@ impl UiBuilderHost {
         rect: Rect,
         build: impl FnOnce(UiBuilder) -> UiBuilder,
     ) -> Rect {
-        let builder = build(UiBuilder::new(rect));
+        let builder = build(UiBuilder::new(rect, notwig_ext_api::UiInput::default()));
         let scene = self.renderer.layout(&builder.finish(), rect.size());
         self.renderer.paint(&scene, painter);
         Rect::from_min_size(rect.min, scene.size)

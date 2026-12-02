@@ -12,7 +12,7 @@ fn paints_a_caller_built_ui_tree() {
         let used = host.show(ui.painter(), rect, |mut builder: UiBuilder| {
             builder.label("Project");
             let mut column = builder.column(4.0, notwig_ext_core::ui_layout::Padding::same(4.0));
-            column.button("play", "Play");
+            column.button("Play");
             builder.add(column);
             builder
         });

@@ -2,7 +2,10 @@ use egui::emath::{Pos2, Rect, vec2};
 use notwig_ext_api::UiBuilder;
 
 fn root(size: egui::emath::Vec2) -> UiBuilder {
-    UiBuilder::new(Rect::from_min_size(Pos2::ZERO, size))
+    UiBuilder::new(
+        Rect::from_min_size(Pos2::ZERO, size),
+        notwig_ext_api::UiInput::default(),
+    )
 }
 
 #[test]
@@ -69,7 +72,7 @@ fn assets_update_the_guest_layout_engine() {
     let assets = notwig_ext_api::UiAssets {
         version: 1,
         pixels_per_point: 1.0,
-        theme: notwig_ext_api::ThemeSnapshot::default(),
+        theme: notwig_ext_api::Theme::default(),
         fonts: Vec::new(),
         families: Vec::new(),
     };
@@ -77,4 +80,53 @@ fn assets_update_the_guest_layout_engine() {
     let mut builder = root(vec2(200.0, 200.0));
     builder.label("Assets");
     assert!(builder.size().x > 0.0);
+}
+
+#[test]
+fn child_clones_the_parent_input() {
+    let input = notwig_ext_api::UiInput {
+        pointer_pos: Some(Pos2::new(5.0, 5.0)),
+        shift: true,
+        ..Default::default()
+    };
+    let parent = UiBuilder::new(
+        Rect::from_min_size(Pos2::ZERO, vec2(200.0, 100.0)),
+        input.clone(),
+    );
+    let child = parent.child();
+    assert_eq!(child.input(), &input);
+}
+
+#[test]
+fn button_reports_press_and_records_an_action() {
+    let input = notwig_ext_api::UiInput {
+        pointer_pos: Some(Pos2::new(1.0, 1.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    };
+    let mut builder = UiBuilder::new(Rect::from_min_size(Pos2::ZERO, vec2(200.0, 100.0)), input);
+    let response = builder.button("Play");
+    assert!(response.pressed());
+    assert_eq!(response.id(), "Play");
+    assert_eq!(
+        builder.actions(),
+        &[notwig_ext_api::UiAction { id: "Play".into() }]
+    );
+}
+
+#[test]
+fn child_actions_propagate_when_added() {
+    let input = notwig_ext_api::UiInput {
+        pointer_pos: Some(Pos2::new(1.0, 1.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    };
+    let mut parent = UiBuilder::new(Rect::from_min_size(Pos2::ZERO, vec2(200.0, 100.0)), input);
+    let mut child = parent.child();
+    child.button("Child");
+    parent.add(child);
+    assert_eq!(
+        parent.actions(),
+        &[notwig_ext_api::UiAction { id: "Child".into() }]
+    );
 }

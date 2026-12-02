@@ -141,6 +141,6 @@ pub use timeline_grid::TimelineGrid;
 
 pub use ui_builder::{
     AppExtension, AppExtensionDispatcher, AppExtensionHandle, AppExtensionRequest,
-    AppExtensionResponse, EP_NOTWIG_APP, UiAssets, UiBuilder, UiFontAsset, UiFontFamilyAsset,
-    update_assets, update_assets_bytes,
+    AppExtensionResponse, EP_NOTWIG_APP, Response, Theme, UiAction, UiAssets, UiBuilder,
+    UiFontAsset, UiFontFamilyAsset, UiInput, update_assets, update_assets_bytes,
 };

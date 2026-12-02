@@ -67,14 +67,14 @@ stock UI panels) use the same points but are owned by the fixed
 
 | Crate | Owns |
 | --- | --- |
-| `notwig-ext-api` | Extension SDK: native traits, extension points, typed-interface runtime (`ExtensionTrait`, `Task`, `CoreExtensionRegistry`), `UiBuilder`/`AppExtension`, note events, panel wire types, lifecycle builders, ABI helpers, manifests, host adapters, and extension-facing line/curve/timeline widgets |
+| `notwig-ext-api` | Extension SDK: native traits, extension points, typed-interface runtime (`ExtensionTrait`, `Task`, `CoreExtensionRegistry`), `AppExtension`, builder re-exports, note events, panel wire types, lifecycle builders, ABI helpers, manifests, host adapters, and extension-facing line/curve/timeline widgets |
 | `notwig-ext-core` | Built-in core extension: application shell, arranger, editors, panels, runtime projections, intents, commands UI, and widgets |
 | `notwig-ext-macros` | `#[notwig_ext(...)]`, `#[notwig_ext_trait]`, and `#[notwig_ext_impl]` expansion |
 | `notwig-ext` | Discovery, native/WASM/browser loading, runtime core, host adapters, contribution descriptors |
 | `notwig-ext-devices` | Bundled device extension pack |
 | `cargo-notwig-ext` | Scaffolding and target-specific packaging |
 | `notwig-app::ui_renderer` | Host egui paint adapter over the layout core |
-| `notwig-ui` | Pure egui drawing toolkit and no-paint layout core |
+| `notwig-ui` | Pure egui drawing toolkit, `UiBuilder` with frame input/actions, and no-paint layout core |
 | `notwig-app` | Composition, extension manager UI, workspace clipboard provider, command dispatch |
 | `notwig-core` | Shared domain types such as `Clipboard`, `DeviceSpec`, and `CommandEffect` |
 
@@ -615,7 +615,7 @@ panics.
 - `note.rs`: note events and the fixed-size wire format.
 - `command.rs`, `audio_editor.rs`, `bottom_panel.rs`, `clipboard.rs`, `device.rs`:
   native point contracts and generated extension trait support.
-- `ui_builder.rs`: `UiBuilder`, `AppExtension`, and UI assets.
+- `ui_builder.rs`: the `AppExtension` contract and builder re-exports.
 - `extension_ui.rs`, `line_editor.rs`, `curve_selection.rs`, `timeline_grid.rs`,
   `snap.rs`, `area.rs`: extension-facing musical-time and curve widgets.
 - `extension.rs`: guest runtime, registration, erased instances, and invoke
