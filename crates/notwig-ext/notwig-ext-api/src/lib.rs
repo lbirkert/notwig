@@ -57,8 +57,7 @@ pub mod runtime;
 pub mod status;
 pub mod target;
 pub mod task;
-pub mod ui;
-mod ui_builder;
+pub mod ui_builder;
 
 pub use abi::{ABI_VERSION, AbiStatus, MAX_OUTPUT_BYTES, pack_ptr_len, unpack_ptr_len};
 pub use audio_editor::{
@@ -120,11 +119,7 @@ pub use runtime::{RuntimeRequest, RuntimeResponse};
 pub use serde;
 pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};
 pub use task::{Cx, HostApi, HostCallRequest, HostCalls, Task, TaskPoll, block_on};
-pub use ui::{
-    EP_NOTWIG_UI_SURFACE, UiContext, UiHandle, UiLayout, UiOp, UiPadding, UiSurfaceDescriptor,
-    UiSurfaceExtension, UiSurfaceExtensionDispatcher, UiSurfaceExtensionHandle,
-    UiSurfaceExtensionRequest, UiSurfaceExtensionResponse,
-};
+
 pub use ui_builder::{
     AppExtension, AppExtensionDispatcher, AppExtensionHandle, AppExtensionRequest,
     AppExtensionResponse, EP_NOTWIG_APP, UiAssets, UiBuilder, UiFontAsset, UiFontFamilyAsset,

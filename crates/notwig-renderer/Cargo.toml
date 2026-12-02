@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 emath = "0.32"
 egui = { workspace = true }
+notwig-ui-layout.workspace = true
 
 [lints]
 workspace = true

@@ -2864,6 +2864,7 @@ version = "0.1.0"
 dependencies = [
  "egui",
  "emath",
+ "notwig-ui-layout",
 ]
 
 [[package]]
