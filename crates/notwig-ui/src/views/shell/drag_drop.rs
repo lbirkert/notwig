@@ -93,11 +93,7 @@ impl NotwigUi {
             return;
         };
         let known = runtime.audio_durations.get(&path).copied();
-        let seconds = known.flatten().or_else(|| {
-            notwig_project::probe_audio(&path)
-                .ok()
-                .map(|probe| probe.duration_seconds)
-        });
+        let seconds = known.flatten();
         let analyzing = seconds.is_none() && runtime.audio_analysis_pending.contains(&path);
         if seconds.is_none() && !analyzing && !runtime.audio_durations.contains_key(&path) {
             self.emit(UiIntent::AnalyzeAudioDuration(path.clone()));
