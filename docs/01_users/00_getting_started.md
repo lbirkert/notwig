@@ -14,7 +14,7 @@ There are two ways to run it:
   the system `lilv` library (`brew install lilv` on macOS, `liblilv-dev` on
   Debian/Ubuntu). From the repository root, run `cargo run -p notwig-app`.
   See [Platform Support](../03_development/27_platform_support.md).
-- **Browser build.** Build `crates/notwig-web` with `wasm-pack` and serve the
+- **Browser build.** Build `crates/notwig-app` with `wasm-pack` and serve the
   generated static files. Native plugins and native extension libraries are
   unavailable; only `wasm` extension targets run in the browser.
 

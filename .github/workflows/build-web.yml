@@ -26,7 +26,10 @@ jobs:
       - name: Build web app
         run: |
           mkdir -p web-app
-          wasm-pack build crates/notwig-web \
+          wasm-pack build crates/notwig-app \
+            --lib \
+            --no-default-features \
+            --features web \
             --target web \
             --release \
             --out-dir "$GITHUB_WORKSPACE/web-app/pkg" \

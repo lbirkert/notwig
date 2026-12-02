@@ -14,7 +14,6 @@ members = [
   "crates/notwig-ext/notwig-ext",
   "crates/notwig-ui",
   "crates/notwig-app",
-  "crates/notwig-web",
   "crates/notwig-rack/notwig-rack",
   "crates/notwig-rack/notwig-rack-core",
   "crates/notwig-rack/notwig-rack-editor",
@@ -46,7 +45,6 @@ notwig-plugins = { path = "crates/notwig-plugins" }
 notwig-ext = { path = "crates/notwig-ext/notwig-ext" }
 notwig-ui = { path = "crates/notwig-ui" }
 notwig-app = { path = "crates/notwig-app" }
-notwig-web = { path = "crates/notwig-web" }
 
 clap = { version = "4", features = ["derive"] }
 crossbeam-queue = "0.3"

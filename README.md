@@ -88,8 +88,8 @@ Browser build:
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install wasm-pack --locked
-wasm-pack build crates/notwig-web --target web --release \
-  --out-dir ../../target/web/pkg --out-name notwig_web
+wasm-pack build crates/notwig-app --lib --no-default-features --features web \
+  --target web --release --out-dir ../../target/web/pkg --out-name notwig_web
 mkdir -p target/web
 cp package/web/index.html package/web/styles.css target/web/
 python3 -m http.server --directory target/web 8080

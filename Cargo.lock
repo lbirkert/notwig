@@ -2566,6 +2566,7 @@ dependencies = [
  "egui",
  "hound",
  "js-sys",
+ "log",
  "mouse_position",
  "notwig-core",
  "notwig-engine",
@@ -2881,19 +2882,6 @@ dependencies = [
  "bitcode",
  "emath",
  "serde",
-]
-
-[[package]]
-name = "notwig-web"
-version = "0.1.0"
-dependencies = [
- "eframe",
- "js-sys",
- "log",
- "notwig-app",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
 ]
 
 [[package]]
