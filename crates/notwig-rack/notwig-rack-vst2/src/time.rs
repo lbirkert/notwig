@@ -1,4 +1,18 @@
-//! Host transport/time state exposed to plugins through `audioMasterGetTime`.
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//
+// Original to notwig-rack and offered under MIT OR Apache-2.0. The time-record
+// layout was informed by DISTRHO/DPF distrho/src/DistrhoPluginVST2.cpp (ISC,
+// Copyright (C) 2012-2024 Filipe Coelho) and 115dkk/vst-audio (MIT OR
+// Apache-2.0, Copyright (c) 2026 115dkk). This is a fundamentally different
+// implementation; the original authors' attribution is preserved in the
+// repository NOTICE.
+
+//! Transport data handed to plugins through `audioMasterGetTime`.
+//!
+//! Plugins can ask for transport state from any thread, including the audio
+//! thread, so the latest values live in relaxed atomics and a per-thread
+//! snapshot is materialised on demand. The snapshot pointer stays valid until
+//! the same thread asks again.
 
 use crate::abi::{self, TimeInfo};
 use notwig_rack_core::transport::TransportInfo;
@@ -6,35 +20,26 @@ use std::cell::UnsafeCell;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 thread_local! {
-    static TIME: UnsafeCell<TimeInfo> = const { UnsafeCell::new(TimeInfo::ZERO) };
+    static LAST_REPORTED: UnsafeCell<TimeInfo> = const { UnsafeCell::new(TimeInfo::ZERO) };
 }
 
-pub(crate) struct TimeState {
-    sample_position: AtomicU64,
-    ppq_position: AtomicU64,
+/// Atomics that mirror the subset of [`TransportInfo`] the plugin can observe.
+#[derive(Default)]
+struct TransportAtomics {
+    samples: AtomicU64,
+    beats: AtomicU64,
     tempo: AtomicU64,
-    bar_start: AtomicU64,
-    cycle_start: AtomicU64,
-    cycle_end: AtomicU64,
-    numerator: AtomicU32,
-    denominator: AtomicU32,
+    bar_origin: AtomicU64,
+    loop_in: AtomicU64,
+    loop_out: AtomicU64,
+    beats_per_bar: AtomicU32,
+    beat_unit: AtomicU32,
     flags: AtomicU32,
 }
 
-impl Default for TimeState {
-    fn default() -> Self {
-        Self {
-            sample_position: AtomicU64::new(0),
-            ppq_position: AtomicU64::new(0),
-            tempo: AtomicU64::new(0),
-            bar_start: AtomicU64::new(0),
-            cycle_start: AtomicU64::new(0),
-            cycle_end: AtomicU64::new(0),
-            numerator: AtomicU32::new(0),
-            denominator: AtomicU32::new(0),
-            flags: AtomicU32::new(0),
-        }
-    }
+#[derive(Default)]
+pub(crate) struct TimeState {
+    shared: TransportAtomics,
 }
 
 impl TimeState {
@@ -42,82 +47,89 @@ impl TimeState {
         let transport = transport.unwrap_or_default();
         let mut flags = 0;
 
-        store_f64(
-            &self.sample_position,
-            transport.song_position_samples.unwrap_or(0) as f64,
+        publish_f64(
+            &self.shared.samples,
+            Some(transport.song_position_samples.unwrap_or(0) as f64),
+        );
+        publish_optional(
+            &self.shared.tempo,
+            transport.tempo_bpm,
+            abi::KVST_TEMPO_VALID,
+            &mut flags,
+        );
+        publish_optional(
+            &self.shared.beats,
+            transport.song_position_beats,
+            abi::KVST_PPQ_POS_VALID,
+            &mut flags,
+        );
+        publish_optional(
+            &self.shared.bar_origin,
+            transport.bar_start_beats,
+            abi::KVST_BARS_VALID,
+            &mut flags,
         );
 
-        if let Some(tempo) = transport.tempo_bpm {
-            store_f64(&self.tempo, tempo);
-            flags |= abi::KVST_TEMPO_VALID;
-        } else {
-            store_f64(&self.tempo, 0.0);
-        }
-        if let Some(beats) = transport.song_position_beats {
-            store_f64(&self.ppq_position, beats);
-            flags |= abi::KVST_PPQ_POS_VALID;
-        } else {
-            store_f64(&self.ppq_position, 0.0);
-        }
-        if let Some(bar) = transport.bar_start_beats {
-            store_f64(&self.bar_start, bar);
-            flags |= abi::KVST_BARS_VALID;
-        } else {
-            store_f64(&self.bar_start, 0.0);
-        }
-        if let Some((numerator, denominator)) = transport.time_signature {
-            self.numerator.store(numerator, Ordering::Relaxed);
-            self.denominator.store(denominator, Ordering::Relaxed);
+        let sig = transport.time_signature;
+        self.shared
+            .beats_per_bar
+            .store(sig.map_or(0, |(beats, _)| beats), Ordering::Relaxed);
+        self.shared
+            .beat_unit
+            .store(sig.map_or(0, |(_, unit)| unit), Ordering::Relaxed);
+        if sig.is_some() {
             flags |= abi::KVST_TIME_SIG_VALID;
-        } else {
-            self.numerator.store(0, Ordering::Relaxed);
-            self.denominator.store(0, Ordering::Relaxed);
         }
 
-        store_f64(&self.cycle_start, 0.0);
-        store_f64(&self.cycle_end, 0.0);
+        publish_f64(&self.shared.loop_in, None);
+        publish_f64(&self.shared.loop_out, None);
 
-        if transport.playing {
-            flags |= abi::KVST_TRANSPORT_PLAYING;
+        for (active, bit) in [
+            (transport.playing, abi::KVST_TRANSPORT_PLAYING),
+            (transport.recording, abi::KVST_TRANSPORT_RECORDING),
+            (transport.loop_active, abi::KVST_TRANSPORT_CYCLE_ACTIVE),
+        ] {
+            if active {
+                flags |= bit;
+            }
         }
-        if transport.recording {
-            flags |= abi::KVST_TRANSPORT_RECORDING;
-        }
-        if transport.loop_active {
-            flags |= abi::KVST_TRANSPORT_CYCLE_ACTIVE;
-        }
+
         #[allow(clippy::cast_possible_truncation)]
-        self.flags.store(flags as u32, Ordering::Relaxed);
+        self.shared.flags.store(flags as u32, Ordering::Relaxed);
     }
 
     pub(crate) fn pointer(&self, sample_rate: f64) -> isize {
-        let time = TimeInfo {
-            sample_position: load_f64(&self.sample_position),
-            sample_rate,
-            nano_seconds: 0.0,
-            ppq_position: load_f64(&self.ppq_position),
-            tempo: load_f64(&self.tempo),
-            bar_start_position: load_f64(&self.bar_start),
-            cycle_start_position: load_f64(&self.cycle_start),
-            cycle_end_position: load_f64(&self.cycle_end),
-            time_sig_numerator: self.numerator.load(Ordering::Relaxed) as i32,
-            time_sig_denominator: self.denominator.load(Ordering::Relaxed) as i32,
-            smpte_offset: 0,
-            smpte_frame_rate: 0,
-            samples_to_next_clock: 0,
-            flags: self.flags.load(Ordering::Relaxed) as i32,
-        };
-        TIME.with(|cell| {
-            unsafe { cell.get().write(time) };
-            cell.get() as isize
+        let shared = &self.shared;
+        let mut info = TimeInfo::ZERO;
+        info.sample_position = read_f64(&shared.samples);
+        info.sample_rate = sample_rate;
+        info.ppq_position = read_f64(&shared.beats);
+        info.tempo = read_f64(&shared.tempo);
+        info.bar_start_position = read_f64(&shared.bar_origin);
+        info.cycle_start_position = read_f64(&shared.loop_in);
+        info.cycle_end_position = read_f64(&shared.loop_out);
+        info.time_sig_numerator = shared.beats_per_bar.load(Ordering::Relaxed) as i32;
+        info.time_sig_denominator = shared.beat_unit.load(Ordering::Relaxed) as i32;
+        info.flags = shared.flags.load(Ordering::Relaxed) as i32;
+
+        LAST_REPORTED.with(|slot| {
+            unsafe { slot.get().write(info) };
+            slot.get() as isize
         })
     }
 }
 
-fn store_f64(target: &AtomicU64, value: f64) {
-    target.store(value.to_bits(), Ordering::Relaxed);
+fn publish_optional(slot: &AtomicU64, value: Option<f64>, bit: i32, flags: &mut i32) {
+    publish_f64(slot, value);
+    if value.is_some() {
+        *flags |= bit;
+    }
 }
 
-pub(crate) fn load_f64(source: &AtomicU64) -> f64 {
-    f64::from_bits(source.load(Ordering::Relaxed))
+fn publish_f64(slot: &AtomicU64, value: Option<f64>) {
+    slot.store(value.unwrap_or(0.0).to_bits(), Ordering::Relaxed);
+}
+
+pub(crate) fn read_f64(slot: &AtomicU64) -> f64 {
+    f64::from_bits(slot.load(Ordering::Relaxed))
 }

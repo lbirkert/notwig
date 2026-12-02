@@ -59,7 +59,7 @@ fn midi_to_bytes_round_trips_note() {
 fn host_callback_receives_midi_events() {
     let shared = HostShared::new(None);
     let mut effect = AEffect {
-        resvd1: (&raw const shared).cast_mut().cast(),
+        host_state: (&raw const shared).cast_mut().cast(),
         ..AEffect::default()
     };
 
@@ -86,7 +86,7 @@ fn host_callback_receives_midi_events() {
         )
     };
     assert_eq!(result, 1);
-    let event = shared.output_events.pop().expect("event");
+    let event = shared.outbound.pop().expect("event");
     assert_eq!(event.sample_offset, 3);
     assert!(matches!(
         event.body,
@@ -101,9 +101,9 @@ fn host_callback_receives_midi_events() {
 #[test]
 fn host_callback_records_editor_resize() {
     let shared = HostShared::new(None);
-    shared.editor_open.store(true, Ordering::Release);
+    shared.editor_active.store(true, Ordering::Release);
     let mut effect = AEffect {
-        resvd1: (&raw const shared).cast_mut().cast(),
+        host_state: (&raw const shared).cast_mut().cast(),
         ..AEffect::default()
     };
     let result = unsafe {

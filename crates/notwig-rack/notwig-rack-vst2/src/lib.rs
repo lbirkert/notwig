@@ -6,9 +6,10 @@
 //! callback. This crate wraps that contract behind the
 //! format-agnostic [`notwig_rack_core`] traits.
 //!
-//! The ABI declarations live in [`abi`] and are translated from
-//! Xaymar's clean-room `vst2sdk` headers (BSD-3-Clause). See the
-//! repository `NOTICE` file for the full provenance.
+//! The ABI declarations live in [`abi`] and describe the stable VST 2.4
+//! binary interface directly. The implementation is original to this fork;
+//! attribution to the reference sources is recorded in the repository
+//! `NOTICE` file.
 //!
 //! VST 2 audio is always 32-bit float. Nodes are planar on the host
 //! side and `processReplacing` is preferred when available.

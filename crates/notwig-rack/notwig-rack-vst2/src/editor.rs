@@ -47,7 +47,7 @@ impl PluginEditor for Vst2Plugin {
             return Err(Error::Other("VST2 effEditOpen failed".into()));
         }
         self.editor_open = true;
-        self.host.editor_open.store(true, Ordering::Release);
+        self.host.editor_active.store(true, Ordering::Release);
         self.editor_size.set(size);
         Ok(())
     }
@@ -58,8 +58,8 @@ impl PluginEditor for Vst2Plugin {
         }
         self.dispatch(abi::EFF_EDIT_CLOSE, 0, 0, ptr::null_mut(), 0.0);
         self.editor_open = false;
-        self.host.editor_open.store(false, Ordering::Release);
-        self.host.editor_size.store(0, Ordering::Release);
+        self.host.editor_active.store(false, Ordering::Release);
+        self.host.pending_size.store(0, Ordering::Release);
         self.editor_size.set(None);
     }
 

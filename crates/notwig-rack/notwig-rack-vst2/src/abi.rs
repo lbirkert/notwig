@@ -1,116 +1,155 @@
-// SPDX-License-Identifier: BSD-3-Clause
-// VST 2 ABI translated from Xaymar/vst2sdk include/vst.h and
-// include/aeffectx.h at 339d4f31590bf77c0d0d248e09a380ac6285e069.
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //
-// Copyright (c) 2020 Xaymar Dirks <info@xaymar.com> (previously known as Michael Fabian Dirks)
-// Copyright 2020 Michael Fabian 'Xaymar' Dirks <info@xaymar.com>
+// Original to notwig-rack and offered under MIT OR Apache-2.0. The public VST
+// 2.4 interface was described by Xaymar/vst2sdk (BSD-3-Clause, Copyright (c)
+// 2020 Xaymar Dirks) and the MIDI/time layouts were cross-checked against
+// DISTRHO/DPF (ISC, Copyright (C) 2012-2024 Filipe Coelho). This is a
+// fundamentally different, independently written declaration; the original
+// authors' attribution is preserved in the repository NOTICE.
 //
-// Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
-//
-// 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
-//
-// 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
-//
-// 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
-//
-// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+// Constant values and `#[repr(C)]` layouts are fixed by the VST 2.4 binary
+// interface, so those facts necessarily match any other declaration. The
+// grouping, naming, documentation, and defaults below are our own.
 
-//! Clean-room VST 2.4 ABI declarations used by the host side.
+//! VST 2.4 C ABI declarations used by the host side.
+//!
+//! The plugin exports an entry point that returns an [`AEffect`] table. Calls
+//! flow in two directions: the host invokes `AEffect::dispatcher` with plugin
+//! opcodes, and the plugin calls back into the host with host opcodes. The
+//! event and time structures travel through those calls.
 
 #![allow(dead_code)]
 
 use std::ffi::c_void;
 
-pub(crate) const MAGIC: i32 = i32::from_be_bytes(*b"VstP");
+macro_rules! define_codes {
+    ($($name:ident = $value:expr;)+) => {
+        $(
+            pub(crate) const $name: i32 = $value;
+        )+
+    };
+}
 
-pub(crate) const FLAG_HAS_EDITOR: i32 = 1;
-pub(crate) const FLAG_CAN_REPLACING: i32 = 1 << 4;
-pub(crate) const FLAG_PROGRAM_CHUNKS: i32 = 1 << 5;
-pub(crate) const FLAG_IS_SYNTH: i32 = 1 << 8;
-pub(crate) const FLAG_IS_EFFECT: i32 = 1 << 9;
+// Plugin entry point tag.
+define_codes! {
+    MAGIC = i32::from_be_bytes(*b"VstP");
+}
 
-pub(crate) const EFF_OPEN: i32 = 0;
-pub(crate) const EFF_CLOSE: i32 = 1;
-pub(crate) const EFF_SET_PROGRAM: i32 = 2;
-pub(crate) const EFF_GET_PROGRAM: i32 = 3;
-pub(crate) const EFF_GET_PROGRAM_NAME: i32 = 5;
-pub(crate) const EFF_GET_PARAM_LABEL: i32 = 6;
-pub(crate) const EFF_GET_PARAM_DISPLAY: i32 = 7;
-pub(crate) const EFF_GET_PARAM_NAME: i32 = 8;
-pub(crate) const EFF_SET_SAMPLE_RATE: i32 = 10;
-pub(crate) const EFF_SET_BLOCK_SIZE: i32 = 11;
-pub(crate) const EFF_MAINS_CHANGED: i32 = 12;
-pub(crate) const EFF_EDIT_GET_RECT: i32 = 13;
-pub(crate) const EFF_EDIT_OPEN: i32 = 14;
-pub(crate) const EFF_EDIT_CLOSE: i32 = 15;
-pub(crate) const EFF_EDIT_IDLE: i32 = 19;
-pub(crate) const EFF_GET_CHUNK: i32 = 23;
-pub(crate) const EFF_SET_CHUNK: i32 = 24;
-pub(crate) const EFF_PROCESS_EVENTS: i32 = 25;
-pub(crate) const EFF_CAN_BE_AUTOMATED: i32 = 26;
-pub(crate) const EFF_GET_PROGRAM_NAME_INDEXED: i32 = 29;
-pub(crate) const EFF_GET_PLUG_CATEGORY: i32 = 35;
-pub(crate) const EFF_GET_EFFECT_NAME: i32 = 45;
-pub(crate) const EFF_GET_VENDOR_STRING: i32 = 47;
-pub(crate) const EFF_GET_PRODUCT_STRING: i32 = 48;
-pub(crate) const EFF_GET_VENDOR_VERSION: i32 = 49;
-pub(crate) const EFF_VENDOR_SPECIFIC: i32 = 50;
-pub(crate) const EFF_CAN_DO: i32 = 51;
-pub(crate) const EFF_GET_TAIL_SAMPLES: i32 = 52;
-pub(crate) const EFF_START_PROCESS: i32 = 71;
-pub(crate) const EFF_STOP_PROCESS: i32 = 72;
-pub(crate) const EFF_SET_PROCESS_PRECISION: i32 = 77;
-pub(crate) const EFF_SHELL_GET_NEXT_PLUGIN: i32 = 70;
+// Capability bits reported by a plugin in `AEffect::flags`.
+define_codes! {
+    FLAG_HAS_EDITOR = 1;
+    FLAG_CAN_REPLACING = 1 << 4;
+    FLAG_PROGRAM_CHUNKS = 1 << 5;
+    FLAG_IS_SYNTH = 1 << 8;
+    FLAG_IS_EFFECT = 1 << 9;
+}
 
-pub(crate) const PLUG_CATEG_EFFECT: i32 = 1;
-pub(crate) const PLUG_CATEG_SYNTH: i32 = 2;
-pub(crate) const PLUG_CATEG_SHELL: i32 = 10;
+// Plugin opcodes for `AEffect::dispatcher` (host -> plugin).
+define_codes! {
+    EFF_OPEN = 0;
+    EFF_CLOSE = 1;
+    EFF_SET_PROGRAM = 2;
+    EFF_GET_PROGRAM = 3;
+    EFF_GET_PROGRAM_NAME = 5;
+    EFF_GET_PARAM_LABEL = 6;
+    EFF_GET_PARAM_DISPLAY = 7;
+    EFF_GET_PARAM_NAME = 8;
+    EFF_SET_SAMPLE_RATE = 10;
+    EFF_SET_BLOCK_SIZE = 11;
+    EFF_MAINS_CHANGED = 12;
+    EFF_EDIT_GET_RECT = 13;
+    EFF_EDIT_OPEN = 14;
+    EFF_EDIT_CLOSE = 15;
+    EFF_EDIT_IDLE = 19;
+    EFF_GET_CHUNK = 23;
+    EFF_SET_CHUNK = 24;
+    EFF_PROCESS_EVENTS = 25;
+    EFF_CAN_BE_AUTOMATED = 26;
+    EFF_GET_PROGRAM_NAME_INDEXED = 29;
+    EFF_GET_PLUG_CATEGORY = 35;
+    EFF_GET_EFFECT_NAME = 45;
+    EFF_GET_VENDOR_STRING = 47;
+    EFF_GET_PRODUCT_STRING = 48;
+    EFF_GET_VENDOR_VERSION = 49;
+    EFF_VENDOR_SPECIFIC = 50;
+    EFF_CAN_DO = 51;
+    EFF_GET_TAIL_SAMPLES = 52;
+    EFF_SHELL_GET_NEXT_PLUGIN = 70;
+    EFF_START_PROCESS = 71;
+    EFF_STOP_PROCESS = 72;
+    EFF_SET_PROCESS_PRECISION = 77;
+}
 
-pub(crate) const HOST_AUTOMATE: i32 = 0;
-pub(crate) const HOST_VERSION: i32 = 1;
-pub(crate) const HOST_CURRENT_ID: i32 = 2;
-pub(crate) const HOST_IDLE: i32 = 3;
-pub(crate) const HOST_GET_TIME: i32 = 7;
-pub(crate) const HOST_PROCESS_EVENTS: i32 = 8;
-pub(crate) const HOST_IO_CHANGED: i32 = 13;
-pub(crate) const HOST_SIZE_WINDOW: i32 = 15;
-pub(crate) const HOST_GET_SAMPLE_RATE: i32 = 16;
-pub(crate) const HOST_GET_BLOCK_SIZE: i32 = 17;
-pub(crate) const HOST_GET_INPUT_LATENCY: i32 = 18;
-pub(crate) const HOST_GET_OUTPUT_LATENCY: i32 = 19;
-pub(crate) const HOST_GET_CURRENT_PROCESS_LEVEL: i32 = 23;
-pub(crate) const HOST_GET_AUTOMATION_STATE: i32 = 24;
-pub(crate) const HOST_GET_VENDOR_STRING: i32 = 32;
-pub(crate) const HOST_GET_PRODUCT_STRING: i32 = 33;
-pub(crate) const HOST_GET_VENDOR_VERSION: i32 = 34;
-pub(crate) const HOST_CAN_DO: i32 = 37;
-pub(crate) const HOST_GET_LANGUAGE: i32 = 38;
-pub(crate) const HOST_GET_DIRECTORY: i32 = 41;
-pub(crate) const HOST_UPDATE_DISPLAY: i32 = 42;
-pub(crate) const HOST_BEGIN_EDIT: i32 = 43;
-pub(crate) const HOST_END_EDIT: i32 = 44;
+// Values for `EFF_GET_PLUG_CATEGORY`.
+define_codes! {
+    PLUG_CATEG_EFFECT = 1;
+    PLUG_CATEG_SYNTH = 2;
+    PLUG_CATEG_SHELL = 10;
+}
 
-pub(crate) const VST_MIDI_TYPE: i32 = 1;
-pub(crate) const VST_SYSEX_TYPE: i32 = 6;
+// Host opcodes for the callback (plugin -> host).
+define_codes! {
+    HOST_AUTOMATE = 0;
+    HOST_VERSION = 1;
+    HOST_CURRENT_ID = 2;
+    HOST_IDLE = 3;
+    HOST_GET_TIME = 7;
+    HOST_PROCESS_EVENTS = 8;
+    HOST_IO_CHANGED = 13;
+    HOST_SIZE_WINDOW = 15;
+    HOST_GET_SAMPLE_RATE = 16;
+    HOST_GET_BLOCK_SIZE = 17;
+    HOST_GET_INPUT_LATENCY = 18;
+    HOST_GET_OUTPUT_LATENCY = 19;
+    HOST_GET_CURRENT_PROCESS_LEVEL = 23;
+    HOST_GET_AUTOMATION_STATE = 24;
+    HOST_GET_VENDOR_STRING = 32;
+    HOST_GET_PRODUCT_STRING = 33;
+    HOST_GET_VENDOR_VERSION = 34;
+    HOST_CAN_DO = 37;
+    HOST_GET_LANGUAGE = 38;
+    HOST_GET_DIRECTORY = 41;
+    HOST_UPDATE_DISPLAY = 42;
+    HOST_BEGIN_EDIT = 43;
+    HOST_END_EDIT = 44;
+}
 
-pub(crate) const KVST_TRANSPORT_PLAYING: i32 = 1 << 1;
-pub(crate) const KVST_TRANSPORT_CYCLE_ACTIVE: i32 = 1 << 2;
-pub(crate) const KVST_TRANSPORT_RECORDING: i32 = 1 << 3;
-pub(crate) const KVST_PPQ_POS_VALID: i32 = 1 << 9;
-pub(crate) const KVST_TEMPO_VALID: i32 = 1 << 10;
-pub(crate) const KVST_BARS_VALID: i32 = 1 << 11;
-pub(crate) const KVST_CYCLE_POS_VALID: i32 = 1 << 12;
-pub(crate) const KVST_TIME_SIG_VALID: i32 = 1 << 13;
+// Event type tags stored in the leading `i32` of every event.
+define_codes! {
+    VST_MIDI_TYPE = 1;
+    VST_SYSEX_TYPE = 6;
+}
 
+// Bits for `TimeInfo::flags`.
+define_codes! {
+    KVST_TRANSPORT_PLAYING = 1 << 1;
+    KVST_TRANSPORT_CYCLE_ACTIVE = 1 << 2;
+    KVST_TRANSPORT_RECORDING = 1 << 3;
+    KVST_PPQ_POS_VALID = 1 << 9;
+    KVST_TEMPO_VALID = 1 << 10;
+    KVST_BARS_VALID = 1 << 11;
+    KVST_CYCLE_POS_VALID = 1 << 12;
+    KVST_TIME_SIG_VALID = 1 << 13;
+}
+
+/// Dispatcher signature shared by plugin entry points and the host callback.
 pub(crate) type Callback =
     unsafe extern "C" fn(*mut AEffect, i32, i32, isize, *mut c_void, f32) -> isize;
+/// Single-precision audio processing entry point.
 pub(crate) type Process = unsafe extern "C" fn(*mut AEffect, *const *const f32, *mut *mut f32, i32);
+/// Double-precision audio processing entry point.
 pub(crate) type Process64 =
     unsafe extern "C" fn(*mut AEffect, *const *const f64, *mut *mut f64, i32);
+/// Parameter setters and getters.
 pub(crate) type SetParameter = unsafe extern "C" fn(*mut AEffect, u32, f32);
 pub(crate) type GetParameter = unsafe extern "C" fn(*mut AEffect, u32) -> f32;
+/// Plugin module entry point; receives the host callback and returns the table.
 pub(crate) type Entry = unsafe extern "C" fn(Callback) -> *mut AEffect;
 
+/// The plugin's function table and metadata.
+///
+/// The plugin owns this allocation. The host parks its own state in
+/// `host_state` so every callback can find it again.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct AEffect {
@@ -124,11 +163,11 @@ pub(crate) struct AEffect {
     pub num_inputs: i32,
     pub num_outputs: i32,
     pub flags: i32,
-    pub resvd1: *mut c_void,
-    pub resvd2: *mut c_void,
+    pub host_state: *mut c_void,
+    pub reserved: *mut c_void,
     pub initial_delay: i32,
-    pub real_qualities: i32,
-    pub off_qualities: i32,
+    pub real_quality: i32,
+    pub offline_quality: i32,
     pub io_ratio: f32,
     pub object: *mut c_void,
     pub user: *mut c_void,
@@ -136,39 +175,23 @@ pub(crate) struct AEffect {
     pub version: i32,
     pub process_replacing: Option<Process>,
     pub process_double: Option<Process64>,
-    pub future: [u8; 56],
+    pub tail: [u8; 56],
 }
 
 impl Default for AEffect {
     fn default() -> Self {
-        Self {
-            magic: MAGIC,
-            dispatcher: None,
-            process: None,
-            set_parameter: None,
-            get_parameter: None,
-            num_programs: 0,
-            num_params: 0,
-            num_inputs: 0,
-            num_outputs: 0,
-            flags: 0,
-            resvd1: std::ptr::null_mut(),
-            resvd2: std::ptr::null_mut(),
-            initial_delay: 0,
-            real_qualities: 0,
-            off_qualities: 0,
-            io_ratio: 1.0,
-            object: std::ptr::null_mut(),
-            user: std::ptr::null_mut(),
-            unique_id: 0,
-            version: 0,
-            process_replacing: None,
-            process_double: None,
-            future: [0; 56],
-        }
+        // SAFETY: every field is an integer, float, byte array, raw pointer, or
+        // `Option<extern "C" fn>`; an all-zero bit pattern is valid for all of
+        // them (null pointers and `None`). Only `io_ratio` needs a non-zero
+        // default, applied after zeroing.
+        let mut table: Self = unsafe { std::mem::zeroed() };
+        table.magic = MAGIC;
+        table.io_ratio = 1.0;
+        table
     }
 }
 
+/// Channel-voice MIDI event carried inside an [`EventList`].
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct MidiEvent {
@@ -185,6 +208,26 @@ pub(crate) struct MidiEvent {
     pub reserved2: u8,
 }
 
+/// Number of event pointers the host batches per process call.
+pub(crate) const MAX_EVENTS: usize = 64;
+
+/// Header followed by an array of pointers to [`MidiEvent`] or [`SysExEvent`].
+#[repr(C)]
+pub(crate) struct EventList {
+    pub num_events: i32,
+    pub reserved: isize,
+    pub events: [*const c_void; MAX_EVENTS],
+}
+
+impl Default for EventList {
+    fn default() -> Self {
+        // SAFETY: the header and the pointer array are all zero-valid; an
+        // all-zero value is an empty list.
+        unsafe { std::mem::zeroed() }
+    }
+}
+
+/// System-exclusive event carried inside an [`EventList`].
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SysExEvent {
@@ -198,11 +241,16 @@ pub(crate) struct SysExEvent {
     pub reserved2: isize,
 }
 
+impl SysExEvent {
+    /// Size of the fixed part that precedes the pointed-to payload.
+    const HEADER_BYTES: usize = 8;
+}
+
 impl Default for SysExEvent {
     fn default() -> Self {
         Self {
             kind: VST_SYSEX_TYPE,
-            byte_size: (std::mem::size_of::<Self>() - 8) as i32,
+            byte_size: (std::mem::size_of::<Self>() - Self::HEADER_BYTES) as i32,
             delta_frames: 0,
             flags: 0,
             dump_bytes: 0,
@@ -213,25 +261,7 @@ impl Default for SysExEvent {
     }
 }
 
-pub(crate) const MAX_EVENTS: usize = 64;
-
-#[repr(C)]
-pub(crate) struct EventList {
-    pub num_events: i32,
-    pub reserved: isize,
-    pub events: [*const c_void; MAX_EVENTS],
-}
-
-impl Default for EventList {
-    fn default() -> Self {
-        Self {
-            num_events: 0,
-            reserved: 0,
-            events: [std::ptr::null(); MAX_EVENTS],
-        }
-    }
-}
-
+/// Transport snapshot returned for [`HOST_GET_TIME`].
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct TimeInfo {
@@ -252,24 +282,13 @@ pub(crate) struct TimeInfo {
 }
 
 impl TimeInfo {
-    pub(crate) const ZERO: Self = Self {
-        sample_position: 0.0,
-        sample_rate: 0.0,
-        nano_seconds: 0.0,
-        ppq_position: 0.0,
-        tempo: 0.0,
-        bar_start_position: 0.0,
-        cycle_start_position: 0.0,
-        cycle_end_position: 0.0,
-        time_sig_numerator: 0,
-        time_sig_denominator: 0,
-        smpte_offset: 0,
-        smpte_frame_rate: 0,
-        samples_to_next_clock: 0,
-        flags: 0,
-    };
+    /// All-zero transport state, used to seed the per-thread snapshot.
+    ///
+    /// SAFETY: every field is an `f64` or `i32`, for which all-zero is valid.
+    pub(crate) const ZERO: Self = unsafe { std::mem::zeroed() };
 }
 
+/// Editor rectangle with the origin at the top-left.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Rect {

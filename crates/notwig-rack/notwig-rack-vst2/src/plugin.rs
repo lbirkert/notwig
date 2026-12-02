@@ -96,10 +96,10 @@ impl Vst2Plugin {
             return Err(err);
         }
 
-        // resvd1 is host-owned storage; the plugin must not touch it.
+        // host_state is host-owned storage; the plugin must not touch it.
         unsafe {
             let host_ptr = (&raw const *host).cast_mut().cast::<c_void>();
-            (*effect).resvd1 = host_ptr;
+            (*effect).host_state = host_ptr;
         }
 
         let _ = dispatch(effect, abi::EFF_OPEN, 0, 0, ptr::null_mut(), 0.0);
@@ -595,11 +595,9 @@ impl PluginCore for Vst2Plugin {
         self.input_silence = (0..self.num_inputs).map(|_| vec![0.0; block]).collect();
         self.output_scratch = (0..self.num_outputs).map(|_| vec![0.0; block]).collect();
         self.host
-            .sample_rate
+            .rate
             .store(sample_rate.to_bits(), Ordering::Relaxed);
-        self.host
-            .block_size
-            .store(max_block_size, Ordering::Relaxed);
+        self.host.block.store(max_block_size, Ordering::Relaxed);
         self.active = true;
         self.active_layout = Some(layout);
         Ok(())
@@ -650,12 +648,12 @@ impl Plugin<f32> for Vst2Plugin {
         }
 
         self.host
-            .sample_rate
+            .rate
             .store(context.sample_rate.to_bits(), Ordering::Relaxed);
         self.host
-            .block_size
+            .block
             .store(self.max_block_size, Ordering::Relaxed);
-        self.host.time.update(context.transport);
+        self.host.transport.update(context.transport);
 
         let mut input_ptrs = [ptr::null::<f32>(); MAX_CHANNELS];
         {
@@ -782,7 +780,7 @@ impl Plugin<f32> for Vst2Plugin {
             }
         });
 
-        while let Some(event) = self.host.output_events.pop() {
+        while let Some(event) = self.host.outbound.pop() {
             context.output_events.push(event);
         }
 
