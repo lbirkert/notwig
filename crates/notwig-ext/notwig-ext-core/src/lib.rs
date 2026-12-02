@@ -30,7 +30,17 @@ pub use notwig_ext_api::{
     curve_selection, extension_ui, line_editor, snap_step_label, snap_time, timeline_grid,
 };
 
-pub use app_extension::{AppExtension, LEGACY_APP_LEAF};
+pub use app_extension::{AppExtension, LEGACY_APP_LEAF, LegacyShellRegion};
+
+/// Builds the command context for the current selection and runtime view.
+#[must_use]
+pub fn command_context(
+    ui: &NotwigUi,
+    doc: &notwig_core::ProjectDoc,
+    runtime: &RuntimeView,
+) -> notwig_core::CommandContext {
+    NotwigUi::command_context(ui, doc, runtime)
+}
 pub use commands::{CommandRegistry, KeyChord, ShortcutCommand, Shortcuts};
 pub use format::{format_db, format_param};
 pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};

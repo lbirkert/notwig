@@ -93,3 +93,20 @@ impl AppExtension {
         })
     }
 }
+
+/// Shell region that renders the legacy application surface as one guest leaf.
+///
+/// This is the bridge used until the shell is ported to `UiBuilder`.
+#[derive(Clone, Copy, Default)]
+pub struct LegacyShellRegion;
+
+impl ShellRegion for LegacyShellRegion {
+    fn draw(
+        &self,
+        _state: &mut CoreUiState<'_>,
+        mut ui: UiBuilder,
+    ) -> Task<Result<UiBuilder, ExtensionError>> {
+        ui.guest_egui(LEGACY_APP_LEAF, ui.available_size());
+        Task::ready(Ok(ui))
+    }
+}

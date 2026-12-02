@@ -14,7 +14,7 @@ use notwig_core::{
 use notwig_engine::EngineControl;
 use notwig_engine::plugins::{PluginDescriptor, PluginState};
 use notwig_ext_api::{CoreExtensionRegistry, EP_NOTWIG_CLIPBOARD};
-use notwig_ext_core::{PluginEntry, WaveformCache};
+use notwig_ext_core::{EP_CORE_SHELL, LegacyShellRegion, PluginEntry, ShellRegion, WaveformCache};
 use uuid::Uuid;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -186,6 +186,13 @@ impl Workspace {
                     )
                     .expect("core clipboard registration");
                 extensions
+                    .register(
+                        EP_CORE_SHELL,
+                        "notwig.core.shell",
+                        Arc::new(LegacyShellRegion) as Arc<dyn ShellRegion>,
+                    )
+                    .expect("core shell registration");
+                extensions
             },
             device_clipboard: None,
             history: History::default(),
@@ -206,6 +213,12 @@ impl Workspace {
 }
 
 impl Workspace {
+    /// Returns the in-process core extension registry.
+    #[must_use]
+    pub fn core_extensions(&self) -> &CoreExtensionRegistry {
+        &self.extensions
+    }
+
     pub fn set_arranger_selection(&mut self, selection: ArrangerSelection) {
         self.selection.arranger = selection;
         self.selection.prune(&self.doc);

@@ -792,10 +792,11 @@ impl eframe::App for NotwigApp {
             self.ui.registry.register(spec.clone());
         }
         self.ui.apply_selection(&self.workspace.selection);
-        let app_extension = notwig_ext_core::AppExtension::default();
+        let app_extension =
+            notwig_ext_core::AppExtension::from_registry(self.workspace.core_extensions());
         let ui_host = crate::ui_host::UiHost::new(ctx.clone());
         let mut intents = Vec::new();
-        let (_actions, leaves) = {
+        let (actions, leaves) = {
             let ui = &mut self.ui;
             let doc = &self.workspace.doc;
             let mut state = notwig_ext_core::CoreUiState {
@@ -808,6 +809,26 @@ impl eframe::App for NotwigApp {
         for (key, _rect) in leaves {
             if key == notwig_ext_core::LEGACY_APP_LEAF {
                 intents = self.ui.show(ctx, &self.workspace.doc, &runtime);
+            }
+        }
+        for action in actions {
+            if let Some(command_id) = action.id.strip_prefix("command:") {
+                let context =
+                    notwig_ext_core::command_context(&self.ui, &self.workspace.doc, &runtime);
+                intents.push(UiIntent::RunExtensionCommand {
+                    command_id: command_id.to_owned(),
+                    context,
+                });
+            } else {
+                match action.id.as_str() {
+                    "play" => intents.push(UiIntent::Play),
+                    "pause" => intents.push(UiIntent::Pause),
+                    "stop" => intents.push(UiIntent::Stop),
+                    "toggle-loop" => intents.push(UiIntent::ToggleLoop),
+                    "toggle-metronome" => intents.push(UiIntent::ToggleMetronome),
+                    "quit" => intents.push(UiIntent::Quit),
+                    _ => {}
+                }
             }
         }
         let mut selection_restored = false;
