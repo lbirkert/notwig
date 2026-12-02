@@ -63,3 +63,18 @@ fn column_and_row_layout_children_into_the_parent() {
     assert!(size.x >= 32.0);
     assert!(size.y >= 24.0);
 }
+
+#[test]
+fn assets_update_the_guest_layout_engine() {
+    let assets = notwig_ext_api::UiAssets {
+        version: 1,
+        pixels_per_point: 1.0,
+        theme: notwig_ext_api::ThemeSnapshot::default(),
+        fonts: Vec::new(),
+        families: Vec::new(),
+    };
+    notwig_ext_api::update_assets(assets);
+    let mut builder = root(vec2(200.0, 200.0));
+    builder.label("Assets");
+    assert!(builder.size().x > 0.0);
+}

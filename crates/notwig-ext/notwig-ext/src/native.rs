@@ -10,7 +10,7 @@ use notwig_ext_api::{
     ABI_VERSION, AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext, BottomPanelFrame,
     CommandContext, CommandEffect, DeviceDrawContext, ExtensionRegistrations, HostApi,
     HostCallRequest, MAX_COMMAND_EDITS, MAX_OUTPUT_BYTES, MAX_PANEL_FRAME_BYTES, PanelFrame,
-    RemoteTarget, TaskPoll,
+    RemoteTarget, TaskPoll, UiAssets,
 };
 
 use crate::call_state::{HostCallState, QueuedCall};
@@ -45,6 +45,7 @@ type TaskStartFn = unsafe extern "C" fn(u64, *const u8, usize) -> i32;
 type TaskPollFn = unsafe extern "C" fn(u64) -> NativeBytes;
 type TaskReleaseFn = unsafe extern "C" fn(u64);
 type HostInstallFn = unsafe extern "C" fn(*const HostApi) -> i32;
+type UpdateAssetsFn = unsafe extern "C" fn(*const u8, usize) -> i32;
 
 /// A loaded native extension shared library.
 #[allow(dead_code)] // Legacy command/panel exports remain for older packages.
@@ -73,6 +74,7 @@ pub(crate) struct NativeLibrary {
     task_start: Option<TaskStartFn>,
     task_poll: Option<TaskPollFn>,
     task_release: Option<TaskReleaseFn>,
+    update_assets: Option<UpdateAssetsFn>,
     host_install: Option<HostInstallFn>,
     calls: Arc<HostCallState>,
 }
@@ -181,6 +183,10 @@ impl NativeLibrary {
                     .get::<TaskReleaseFn>(b"notwig_task_release\0")
                     .ok()
                     .map(|function| *function),
+                update_assets: library
+                    .get::<UpdateAssetsFn>(b"notwig_ext_update_assets\0")
+                    .ok()
+                    .map(|function| *function),
                 host_install: library
                     .get::<HostInstallFn>(b"notwig_host_install\0")
                     .ok()
@@ -215,6 +221,18 @@ impl NativeLibrary {
             check_status(unsafe { load() })?;
         }
         Ok(())
+    }
+
+    pub(crate) fn update_assets(&self, assets: &UiAssets) -> Result<(), ExtensionError> {
+        let Some(update_assets) = self.update_assets else {
+            return Err(ExtensionError::MissingExport(
+                "notwig_ext_update_assets".into(),
+            ));
+        };
+        let bytes = notwig_ext_api::bitcode::serialize(assets)
+            .map_err(|error| ExtensionError::Abi(format!("encode UI assets: {error}")))?;
+        let status = unsafe { update_assets(bytes.as_ptr(), bytes.len()) };
+        check_status(status)
     }
 
     pub(crate) fn registrations(&self) -> Result<Option<ExtensionRegistrations>, ExtensionError> {
@@ -343,6 +361,10 @@ impl NativeInstance {
     pub(crate) fn latency(&mut self, handle: i32) -> u32 {
         let samples = unsafe { (self.library.latency)(handle) };
         u32::try_from(samples).unwrap_or(0)
+    }
+
+    pub(crate) fn update_assets(&mut self, assets: &UiAssets) -> Result<(), ExtensionError> {
+        self.library.update_assets(assets)
     }
 
     pub(crate) fn registrations(

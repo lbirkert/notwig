@@ -19,7 +19,7 @@ table, and the polling ABI. Author-facing recipes live in
   polling budget.
 - The guest keeps only task futures. The host owns scheduling, call routing, and
   target resolution.
-- `Cx` exposes only `get_extension` and `get_extensions`.
+- `Cx` exposes only `extension` and `extensions`.
 
 ## 2. Components
 
@@ -27,7 +27,7 @@ table, and the polling ABI. Author-facing recipes live in
 flowchart LR
   subgraph Guest["Guest extension"]
     Tasks["Task table<br/>opaque futures"]
-    Cx["Cx<br/>get_extension / get_extensions"]
+    Cx["Cx<br/>extension / extensions"]
     Imports["Host call imports<br/>call_start / call_poll / targets"]
   end
 
@@ -132,8 +132,8 @@ impl SelectionExtensionImpl {
 }
 ```
 
-`get_extension` resolves the single active implementation of a point.
-`get_extensions` resolves all active targets through the host. There is no
+`extension` resolves the single active implementation of a point.
+`extensions` resolves all active targets through the host. There is no
 `spawn`, `yield_now`, or `cancel`.
 
 Rules that keep the model simple:

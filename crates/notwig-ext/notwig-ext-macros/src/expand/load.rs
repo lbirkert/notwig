@@ -475,6 +475,19 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             }
 
             #[unsafe(no_mangle)]
+            pub extern "C" fn notwig_ext_update_assets(ptr: i32, len: i32) -> i32 {
+                catch_status(|| {
+                    with_bytes(ptr, len, |bytes| {
+                        match notwig_ext_api::update_assets_bytes(bytes) {
+                            Ok(()) => AbiStatus::Ok.as_i32(),
+                            Err(_) => AbiStatus::Error.as_i32(),
+                        }
+                    })
+                    .unwrap_or_else(|| AbiStatus::Error.as_i32())
+                })
+            }
+
+            #[unsafe(no_mangle)]
             pub extern "C" fn notwig_ext_registrations() -> i64 {
                 catch_value(0, || extension().registrations_pointer())
             }
@@ -660,6 +673,21 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                         len: bytes.len(),
                     }
                 }
+            }
+
+            #[unsafe(no_mangle)]
+            pub extern "C" fn notwig_ext_update_assets(ptr: *const u8, len: usize) -> i32 {
+                catch_status(|| {
+                    unsafe {
+                        with_bytes_ptr(ptr, len, |bytes| {
+                            match notwig_ext_api::update_assets_bytes(bytes) {
+                                Ok(()) => AbiStatus::Ok.as_i32(),
+                                Err(_) => AbiStatus::Error.as_i32(),
+                            }
+                        })
+                    }
+                    .unwrap_or_else(|| AbiStatus::Error.as_i32())
+                })
             }
 
             #[unsafe(no_mangle)]

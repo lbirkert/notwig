@@ -48,8 +48,7 @@ let child = cx.extension(EP_CHILD).draw(child).await?;
 ui.add(child);
 ```
 
-`Cx::get_extension` is renamed to `Cx::extension`; `Cx::get_extensions` is
-renamed to `Cx::extensions`.
+`Cx::extension` and `Cx::extensions` are the getter names.
 
 A named draw method is just a normal typed-trait method with the shape:
 

@@ -125,4 +125,8 @@ pub use ui::{
     UiSurfaceExtension, UiSurfaceExtensionDispatcher, UiSurfaceExtensionHandle,
     UiSurfaceExtensionRequest, UiSurfaceExtensionResponse,
 };
-pub use ui_builder::UiBuilder;
+pub use ui_builder::{
+    AppExtension, AppExtensionDispatcher, AppExtensionHandle, AppExtensionRequest,
+    AppExtensionResponse, EP_NOTWIG_APP, UiAssets, UiBuilder, UiFontAsset, UiFontFamilyAsset,
+    update_assets, update_assets_bytes,
+};

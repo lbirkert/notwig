@@ -33,7 +33,7 @@ struct CallerImpl;
 #[notwig_ext_impl(Caller)]
 impl CallerImpl {
     async fn run(&self, cx: &Cx) -> Result<String, ExtensionError> {
-        cx.get_extension(EP_CALLEE).value().await
+        cx.extension(EP_CALLEE).value().await
     }
 }
 
@@ -43,7 +43,7 @@ struct BatchCallerImpl;
 #[notwig_ext_impl(BatchCaller)]
 impl BatchCallerImpl {
     async fn count(&self, cx: &Cx) -> Result<usize, ExtensionError> {
-        Ok(cx.get_extensions(EP_CALLEE)?.len())
+        Ok(cx.extensions(EP_CALLEE)?.len())
     }
 }
 

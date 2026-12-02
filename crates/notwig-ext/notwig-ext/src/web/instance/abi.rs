@@ -5,7 +5,7 @@ use notwig_core::ParamValue;
 use notwig_ext_api::{
     AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext, BottomPanelFrame,
     CommandContext, CommandEffect, DeviceDrawContext, ExtensionRegistrations, MAX_COMMAND_EDITS,
-    MAX_OUTPUT_BYTES, MAX_PANEL_FRAME_BYTES, PanelFrame,
+    MAX_OUTPUT_BYTES, MAX_PANEL_FRAME_BYTES, PanelFrame, UiAssets,
 };
 use wasm_bindgen::{JsCast, JsValue};
 
@@ -32,6 +32,20 @@ impl WebExtensionInstance {
         if let Some(unload) = self.unload.clone() {
             let _ = unload.call0(&JsValue::UNDEFINED);
         }
+    }
+
+    pub(crate) fn update_assets(&mut self, assets: &UiAssets) -> Result<(), ExtensionError> {
+        let Some(update_assets) = self.update_assets.clone() else {
+            return Err(ExtensionError::MissingExport(
+                "notwig_ext_update_assets".into(),
+            ));
+        };
+        let bytes = notwig_ext_api::bitcode::serialize(assets)
+            .map_err(|error| ExtensionError::Abi(format!("encode UI assets: {error}")))?;
+        let (ptr, len) = self.write_input(&bytes)?;
+        let status = call_i32(&update_assets, &[JsValue::from(ptr), JsValue::from(len)]);
+        self.free_input(ptr, len);
+        check_status(status?)
     }
 
     pub(crate) fn registrations(

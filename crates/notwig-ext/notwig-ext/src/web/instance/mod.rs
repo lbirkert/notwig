@@ -45,6 +45,7 @@ pub(crate) struct WebExtensionInstance {
     load: Option<Function>,
     unload: Option<Function>,
     registrations: Option<Function>,
+    update_assets: Option<Function>,
     task_start: Option<Function>,
     task_poll: Option<Function>,
     task_release: Option<Function>,
@@ -174,6 +175,9 @@ impl WebExtensionInstance {
                 .ok()
                 .and_then(|value| value.dyn_into().ok()),
             registrations: Reflect::get(&exports, &JsValue::from_str("notwig_ext_registrations"))
+                .ok()
+                .and_then(|value| value.dyn_into().ok()),
+            update_assets: Reflect::get(&exports, &JsValue::from_str("notwig_ext_update_assets"))
                 .ok()
                 .and_then(|value| value.dyn_into().ok()),
             task_start: Reflect::get(&exports, &JsValue::from_str("notwig_task_start"))

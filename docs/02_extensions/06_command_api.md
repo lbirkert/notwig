@@ -129,7 +129,7 @@ pub fn load(extension: &mut ExtensionBuilder) {
 }
 ```
 
-The handler runs on the UI/app thread. It may await other extensions with `cx.get_extension(...)`, but it must return promptly and must not perform blocking I/O. See [`Task Runtime`](../03_development/30_task_runtime.md) for the scheduler and inter-extension call model. Use a host job/analysis service later when a command needs long-running work.
+The handler runs on the UI/app thread. It may await other extensions with `cx.extension(...)`, but it must return promptly and must not perform blocking I/O. See [`Task Runtime`](../03_development/30_task_runtime.md) for the scheduler and inter-extension call model. Use a host job/analysis service later when a command needs long-running work.
 
 ## Context
 

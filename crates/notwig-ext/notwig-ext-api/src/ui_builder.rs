@@ -2,6 +2,9 @@
 
 use std::sync::{Arc, Mutex, OnceLock};
 
+use crate::context::ThemeSnapshot;
+use crate::extension_point::ExtensionPoint;
+use crate::rpc::ExtensionError;
 use egui::emath::{Align, Rect, Vec2};
 use egui::{Color32, FontFamily, FontId};
 use notwig_ui_layout::{
@@ -44,6 +47,88 @@ impl TextMeasurer for GuestLayoutEngine {
             .fonts(|fonts| fonts.layout(text.to_owned(), font_id, Color32::WHITE, wrap_width))
             .size()
     }
+}
+
+/// One font asset supplied by the host after extension load.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UiFontAsset {
+    /// Font name used by the family map.
+    pub name: String,
+    /// Font bytes.
+    pub data: Vec<u8>,
+    /// Font collection index.
+    #[serde(default)]
+    pub index: u32,
+}
+
+/// One egui font family mapping.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UiFontFamilyAsset {
+    /// Family name, such as `Proportional` or `Monospace`.
+    pub name: String,
+    /// Ordered font names.
+    pub fonts: Vec<String>,
+}
+
+/// Host assets cached by the guest layout engine.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct UiAssets {
+    /// Asset version; redundant updates with the same version are ignored.
+    pub version: u64,
+    /// Host display scale.
+    pub pixels_per_point: f32,
+    /// Host theme colors.
+    pub theme: ThemeSnapshot,
+    /// Host font data.
+    #[serde(default)]
+    pub fonts: Vec<UiFontAsset>,
+    /// Host font family mappings.
+    #[serde(default)]
+    pub families: Vec<UiFontFamilyAsset>,
+}
+
+impl GuestLayoutEngine {
+    fn update_assets(&mut self, assets: &UiAssets) {
+        let mut definitions = egui::FontDefinitions::default();
+        for font in &assets.fonts {
+            definitions.font_data.insert(
+                font.name.clone(),
+                egui::FontData::from_owned(font.data.clone()).into(),
+            );
+        }
+        if !assets.families.is_empty() {
+            definitions.families.clear();
+            for family in &assets.families {
+                let family_name = match family.name.as_str() {
+                    "Monospace" => FontFamily::Monospace,
+                    "Proportional" => FontFamily::Proportional,
+                    name => FontFamily::Name(Arc::from(name)),
+                };
+                definitions
+                    .families
+                    .insert(family_name, family.fonts.clone());
+            }
+        }
+        self.context.set_fonts(definitions);
+        self.context.set_pixels_per_point(assets.pixels_per_point);
+    }
+}
+
+/// Updates the guest layout engine with host font/theme assets.
+pub fn update_assets(assets: UiAssets) {
+    let engine = ENGINE.get_or_init(|| Mutex::new(GuestLayoutEngine::new()));
+    let mut engine = engine
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    engine.update_assets(&assets);
+}
+
+/// Decodes and applies one `update_assets` ABI payload.
+pub fn update_assets_bytes(bytes: &[u8]) -> Result<(), ExtensionError> {
+    let assets = bitcode::deserialize::<UiAssets>(bytes)
+        .map_err(|error| ExtensionError::new(format!("decode UI assets: {error}")))?;
+    update_assets(assets);
+    Ok(())
 }
 
 /// An owned guest UI builder.
@@ -249,4 +334,16 @@ impl UiBuilder {
     pub fn placed(self, available: Vec2) -> PlacedNode {
         self.scene(available).root
     }
+}
+
+/// Root application UI contract.
+pub const EP_NOTWIG_APP: ExtensionPoint<dyn AppExtension> = ExtensionPoint::typed("notwig.app");
+
+/// The root application shell draw contract.
+///
+/// The host creates the initial builder and invokes only this draw. The shell
+/// recursively calls other extensions' named draw methods.
+#[notwig_ext_api::notwig_ext_trait]
+pub trait AppExtension {
+    async fn draw(&self, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }

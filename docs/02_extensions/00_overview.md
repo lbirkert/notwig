@@ -18,8 +18,8 @@ API. An extension can provide:
   extension (typed commands, descriptors, and UI draws run through the host
   scheduler).
 
-Typed interfaces receive an owned `&Cx` for `get_extension` and
-`get_extensions`; the host owns the task stack and drives the call chain to
+Typed interfaces receive an owned `&Cx` for `extension` and
+`extensions`; the host owns the task stack and drives the call chain to
 completion. Real-time DSP is a separate synchronous `DeviceExtension` contract,
 not a typed interface.
 

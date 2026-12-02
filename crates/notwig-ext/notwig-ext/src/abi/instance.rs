@@ -7,6 +7,7 @@ use notwig_ext_api::{
     ABI_VERSION, AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext, BottomPanelFrame,
     CommandContext, CommandEffect, DeviceDrawContext, ExtensionRegistrations, MAX_COMMAND_EDITS,
     MAX_OUTPUT_BYTES, MAX_PANEL_FRAME_BYTES, PanelFrame, RuntimeRequest, RuntimeResponse, TaskPoll,
+    UiAssets,
 };
 use wasmtime::{Engine, Instance, Linker, Memory, Module, Store, StoreLimitsBuilder, TypedFunc};
 
@@ -47,6 +48,7 @@ pub(crate) struct ExtensionInstance {
     load: Option<TypedFunc<(), i32>>,
     unload: Option<TypedFunc<(), i32>>,
     registrations: Option<TypedFunc<(), i64>>,
+    update_assets: Option<TypedFunc<(i32, i32), i32>>,
 }
 
 #[allow(dead_code)] // Legacy synchronous ABI methods remain for older packages.
@@ -168,6 +170,9 @@ impl ExtensionInstance {
         let registrations = instance
             .get_typed_func::<(), i64>(&mut store, "notwig_ext_registrations")
             .ok();
+        let update_assets = instance
+            .get_typed_func::<(i32, i32), i32>(&mut store, "notwig_ext_update_assets")
+            .ok();
 
         let runtime = Self {
             store,
@@ -197,6 +202,7 @@ impl ExtensionInstance {
             load,
             unload,
             registrations,
+            update_assets,
         };
         Ok(runtime)
     }
@@ -224,6 +230,23 @@ impl ExtensionInstance {
             let _ = self.reset_fuel();
             let _ = unload.call(&mut self.store, ());
         }
+    }
+
+    pub(crate) fn update_assets(&mut self, assets: &UiAssets) -> Result<(), ExtensionError> {
+        let Some(update_assets) = self.update_assets.clone() else {
+            return Err(ExtensionError::MissingExport(
+                "notwig_ext_update_assets".into(),
+            ));
+        };
+        let bytes = notwig_ext_api::bitcode::serialize(assets)
+            .map_err(|error| ExtensionError::Abi(format!("encode UI assets: {error}")))?;
+        let (ptr, len) = self.write_input(&bytes)?;
+        self.reset_fuel()?;
+        let status = update_assets
+            .call(&mut self.store, (ptr, len))
+            .map_err(wasm_err);
+        self.free_input(ptr, len);
+        check_status(status?)
     }
 
     pub(crate) fn registrations(

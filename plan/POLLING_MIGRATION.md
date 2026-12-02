@@ -17,7 +17,7 @@ packages but the host does not use them.
   and UI draws.
 - No `spawn`, `yield_now`, `cancel`, timers, host I/O, parallel calls, or
   polling budget.
-- `Cx` exposes only `get_extension`/`get_extensions`.
+- `Cx` exposes only `extension`/`extensions`.
 - The host validates `HASH` and `ABI_VERSION`; guests only record them.
 - The host runs a root call chain to completion.
 
@@ -98,7 +98,7 @@ Deliver:
   Phase 4 moves all host call sites to the scheduler.
 - Add a `HostCalls` interface: call start, call poll, and target resolution.
 - `Cx` holds the host task id and `HostCalls`; keep only
-  `get_extension`/`get_extensions`.
+  `extension`/`extensions`.
 - Add a guest task table in `Extension`: start, poll, release.
 - Keep the synchronous `process` path temporarily so the app keeps working.
 

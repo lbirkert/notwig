@@ -370,8 +370,8 @@ impl MyEditor {
 }
 ```
 
-`cx.get_extension(EP_...)` resolves the single active implementation of a point;
-`cx.get_extensions(EP_...)` resolves all active targets through the host. There
+`cx.extension(EP_...)` resolves the single active implementation of a point;
+`cx.extensions(EP_...)` resolves all active targets through the host. There
 is no `spawn`, `yield_now`, or `cancel`. UI traits also declare async
 `descriptor`/`draw`; the current egui adapter runs the frame synchronously and
 returns a ready task.

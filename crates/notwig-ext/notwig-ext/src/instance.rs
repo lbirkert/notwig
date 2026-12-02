@@ -5,7 +5,7 @@ use notwig_core::{ParamId, ParamValue};
 use notwig_ext_api::{
     AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext, BottomPanelFrame,
     CommandContext, CommandEffect, DeviceDrawContext, ExtensionRegistrations, PanelFrame,
-    RuntimeRequest, RuntimeResponse, TaskPoll,
+    RuntimeRequest, RuntimeResponse, TaskPoll, UiAssets,
 };
 
 use crate::abi::{ExtensionEngines, ExtensionInstance as WasmInstance};
@@ -141,6 +141,13 @@ impl ExtensionInstance {
         match self {
             Self::Wasm(instance) => instance.draw_bottom_panel(handle, context),
             Self::Native(instance) => instance.draw_bottom_panel(handle, context),
+        }
+    }
+
+    pub(crate) fn update_assets(&mut self, assets: &UiAssets) -> Result<(), ExtensionError> {
+        match self {
+            Self::Wasm(instance) => instance.update_assets(assets),
+            Self::Native(instance) => instance.update_assets(assets),
         }
     }
 

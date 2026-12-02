@@ -144,7 +144,7 @@ impl Cx {
 
     /// Resolves the single active implementation of a typed point.
     #[must_use]
-    pub fn get_extension<T: ExtensionTrait + ?Sized>(&self, point: ExtensionPoint<T>) -> T::Handle {
+    pub fn extension<T: ExtensionTrait + ?Sized>(&self, point: ExtensionPoint<T>) -> T::Handle {
         T::create_handle(
             self.transport(),
             RemoteTarget::new(point.id(), self.generation),
@@ -152,7 +152,7 @@ impl Cx {
     }
 
     /// Resolves every active implementation of a typed point.
-    pub fn get_extensions<T: ExtensionTrait + ?Sized>(
+    pub fn extensions<T: ExtensionTrait + ?Sized>(
         &self,
         point: ExtensionPoint<T>,
     ) -> Result<Vec<T::Handle>, ExtensionError> {
