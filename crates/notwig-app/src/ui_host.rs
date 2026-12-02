@@ -43,6 +43,46 @@ impl UiHost {
                     _ => None,
                 })
                 .collect(),
+            key_backspace: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: egui::Key::Backspace,
+                        pressed: true,
+                        ..
+                    }
+                )
+            }),
+            key_enter: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: egui::Key::Enter,
+                        pressed: true,
+                        ..
+                    }
+                )
+            }),
+            key_escape: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: egui::Key::Escape,
+                        pressed: true,
+                        ..
+                    }
+                )
+            }),
+            key_tab: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: egui::Key::Tab,
+                        pressed: true,
+                        ..
+                    }
+                )
+            }),
             shift: input.modifiers.shift,
             ctrl: input.modifiers.ctrl,
             alt: input.modifiers.alt,

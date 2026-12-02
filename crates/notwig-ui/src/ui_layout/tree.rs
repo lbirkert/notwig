@@ -321,6 +321,10 @@ pub enum UiKind {
     Shape {
         shape: UiShape,
     },
+    Overlay {
+        rect: Rect,
+        child: Box<UiNode>,
+    },
 }
 
 impl UiNode {
@@ -449,6 +453,17 @@ impl UiNode {
     }
 
     #[must_use]
+    pub fn overlay(rect: Rect, child: UiNode) -> Self {
+        Self {
+            kind: UiKind::Overlay {
+                rect,
+                child: Box::new(child),
+            },
+            size: SizePolicy::fixed(Vec2::ZERO),
+        }
+    }
+
+    #[must_use]
     pub fn with_size(mut self, size: SizePolicy) -> Self {
         self.size = size;
         self
@@ -572,7 +587,7 @@ impl UiNode {
                 let galley = measurer.measure(text, &style.font, f32::INFINITY);
                 (galley + vec2(16.0, 8.0)).max(vec2(44.0, 20.0))
             }
-            UiKind::GuestEgui { .. } | UiKind::Shape { .. } => Vec2::ZERO,
+            UiKind::GuestEgui { .. } | UiKind::Shape { .. } | UiKind::Overlay { .. } => Vec2::ZERO,
         };
         self.size.resolve(content, available)
     }
@@ -744,6 +759,16 @@ impl UiNode {
                 },
                 children: Vec::new(),
             },
+            UiKind::Overlay { rect, child } => {
+                let clip_rect = clip_rect.intersect(*rect);
+                let child = child.place(measurer, *rect, clip_rect);
+                PlacedNode {
+                    rect: *rect,
+                    clip_rect,
+                    kind: PlacedKind::Container,
+                    children: vec![child],
+                }
+            }
         }
     }
 }

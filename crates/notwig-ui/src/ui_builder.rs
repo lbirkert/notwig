@@ -89,6 +89,14 @@ pub struct UiInput {
     pub time: f64,
     /// Text typed this frame.
     pub text: String,
+    /// Backspace pressed this frame.
+    pub key_backspace: bool,
+    /// Enter pressed this frame.
+    pub key_enter: bool,
+    /// Escape pressed this frame.
+    pub key_escape: bool,
+    /// Tab pressed this frame.
+    pub key_tab: bool,
     /// Shift modifier state.
     pub shift: bool,
     /// Control modifier state.
@@ -347,6 +355,7 @@ pub struct UiBuilder {
     container: ContainerKind,
     input: UiInput,
     actions: Vec<UiAction>,
+    overlays: Vec<UiNode>,
     cursor: Option<UiCursor>,
     focus_request: Option<String>,
 }
@@ -402,6 +411,7 @@ impl UiBuilder {
             container: ContainerKind::None,
             input,
             actions: Vec::new(),
+            overlays: Vec::new(),
             cursor: None,
             focus_request: None,
         }
@@ -479,6 +489,7 @@ impl UiBuilder {
             container: ContainerKind::None,
             input: self.input.clone(),
             actions: Vec::new(),
+            overlays: Vec::new(),
             cursor: None,
             focus_request: None,
         }
@@ -487,6 +498,7 @@ impl UiBuilder {
     /// Merges a child builder into this builder and advances the parent cursor.
     pub fn add(&mut self, mut child: Self) {
         self.actions.append(&mut child.actions);
+        self.overlays.append(&mut child.overlays);
         if child.cursor.is_some() {
             self.cursor = child.cursor;
         }
@@ -500,6 +512,7 @@ impl UiBuilder {
     /// Merges a child builder and returns the interaction response for its rect.
     pub fn add_with_response(&mut self, mut child: Self, id: impl Into<String>) -> Response {
         self.actions.append(&mut child.actions);
+        self.overlays.append(&mut child.overlays);
         if child.cursor.is_some() {
             self.cursor = child.cursor;
         }
@@ -509,6 +522,28 @@ impl UiBuilder {
         let (node, size) = child.finish_with_size();
         let rect = self.add_node(node, size);
         self.response(id.into(), rect)
+    }
+
+    /// Creates a builder rooted at an explicit screen rectangle.
+    #[must_use]
+    pub fn child_at(&self, rect: Rect) -> Self {
+        Self {
+            nodes: Vec::new(),
+            layout: LayoutUi::new(rect, *self.layout.layout(), self.layout.spacing()),
+            clip_rect: rect,
+            id: self.id.wrapping_add(1),
+            container: ContainerKind::None,
+            input: self.input.clone(),
+            actions: Vec::new(),
+            overlays: Vec::new(),
+            cursor: None,
+            focus_request: None,
+        }
+    }
+
+    /// Adds an overlay child painted above the normal flow at `rect`.
+    pub fn overlay(&mut self, child: Self, rect: Rect) {
+        self.overlays.push(UiNode::overlay(rect, child.finish()));
     }
 
     /// Creates a column child builder at the current layout point.
@@ -556,6 +591,7 @@ impl UiBuilder {
             container,
             input: self.input.clone(),
             actions: Vec::new(),
+            overlays: Vec::new(),
             cursor: None,
             focus_request: None,
         }
@@ -720,6 +756,7 @@ impl UiBuilder {
         let content_size = self.min_rect().size();
         let size = content_size + self.container.padding().size();
         let mut nodes = self.nodes;
+        nodes.extend(self.overlays);
         let node = match self.container {
             ContainerKind::None => match nodes.len() {
                 0 => UiNode::spacer(Vec2::ZERO),

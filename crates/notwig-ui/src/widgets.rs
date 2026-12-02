@@ -179,3 +179,99 @@ pub fn knob(
     }
     response
 }
+
+/// Draws a single-line text field.
+pub fn text_edit(ui: &mut UiBuilder, id: impl Into<String>, text: &mut String) -> Response {
+    let theme = Theme::default();
+    let id = id.into();
+    let size = vec2(180.0, 24.0);
+    let mut stack = ui.stack(Padding::same(4.0));
+    let background = Rect::from_min_size(Pos2::ZERO, size);
+    stack.rect_filled(background, theme.panel_light, 3.0);
+    stack.rect_stroke(background, theme.grid, 1.0, 3.0);
+    stack.label_with_style(text.clone(), label_style(theme));
+    let response = ui.add_with_response(stack, id.clone());
+    if response.pressed() {
+        ui.request_focus(id.clone());
+    }
+    if ui.focused(&id) {
+        if ui.input().key_backspace {
+            text.pop();
+        }
+        let typed = ui.input().text.clone();
+        text.push_str(&typed);
+        if ui.input().key_enter {
+            ui.request_focus("");
+        }
+    }
+    response
+}
+
+/// Draws a select control with an overlay option list.
+///
+/// The caller owns the open state so it survives frames.
+pub fn select(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    value: &mut usize,
+    open: &mut bool,
+    options: &[&str],
+) -> Response {
+    let theme = Theme::default();
+    let id = id.into();
+    let mut row = ui.row(6.0, Padding::same(4.0));
+    row.label_with_style(
+        options.get(*value).copied().unwrap_or_default(),
+        label_style(theme),
+    );
+    row.label_with_style("v", label_style(theme));
+    let response = ui.add_with_response(row, id.clone());
+    if response.pressed() {
+        *open = !*open;
+    }
+    if *open {
+        if ui.input().key_escape {
+            *open = false;
+        }
+        let list_rect = Rect::from_min_size(
+            egui::pos2(response.rect.left(), response.rect.bottom()),
+            vec2(
+                response.rect.width().max(140.0),
+                (options.len() as f32) * 24.0 + 8.0,
+            ),
+        );
+        let mut list = ui.child_at(list_rect);
+        list.rect_filled(
+            Rect::from_min_size(Pos2::ZERO, list_rect.size()),
+            theme.panel,
+            3.0,
+        );
+        for (index, option) in options.iter().enumerate() {
+            if list
+                .button_with_id(format!("{id}.option.{index}"), *option)
+                .pressed()
+            {
+                *value = index;
+                *open = false;
+            }
+        }
+        ui.overlay(list, list_rect);
+    }
+    response
+}
+
+/// Adds a tooltip overlay when `response` is hovered.
+pub fn tooltip(ui: &mut UiBuilder, response: &Response, text: &str) {
+    if !response.hovered() {
+        return;
+    }
+    let theme = Theme::default();
+    let pos = ui
+        .input()
+        .pointer_pos
+        .map_or(response.rect.center(), |pointer| pointer + vec2(12.0, 12.0));
+    let rect = Rect::from_min_size(pos, vec2(200.0, 20.0));
+    let mut tip = ui.child_at(rect);
+    tip.label_with_style(text, label_style(theme));
+    ui.overlay(tip, rect);
+}

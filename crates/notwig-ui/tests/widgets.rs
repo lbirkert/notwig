@@ -69,3 +69,48 @@ fn knob_uses_vertical_drag() {
     let _ = knob(&mut ui, "knob", &mut value, 0.0, 100.0);
     assert!((value - 10.0).abs() < 0.01, "value was {value}");
 }
+
+#[test]
+fn text_edit_consumes_backspace_and_typed_text() {
+    let mut ui = root(UiInput {
+        focus_id: Some("field".into()),
+        text: "x".into(),
+        key_backspace: true,
+        ..Default::default()
+    });
+    let mut text = "ab".to_string();
+    let _ = notwig_ui::widgets::text_edit(&mut ui, "field", &mut text);
+    assert_eq!(text, "ax");
+}
+
+#[test]
+fn select_toggles_open_without_losing_layout() {
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(1.0, 1.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    let mut value = 0;
+    let mut open = false;
+    let _ = notwig_ui::widgets::select(&mut ui, "select", &mut value, &mut open, &["A", "B"]);
+    assert!(open);
+}
+
+#[test]
+fn tooltip_does_not_panic() {
+    let mut ui = root(UiInput::default());
+    let response = notwig_ui::Response {
+        id: "x".into(),
+        rect: Rect::from_min_size(Pos2::ZERO, vec2(10.0, 10.0)),
+        hovered: true,
+        pressed: false,
+        released: false,
+        clicked: false,
+        drag_started: false,
+        dragged: false,
+        drag_stopped: false,
+        focused: false,
+        drag_delta: vec2(0.0, 0.0),
+    };
+    notwig_ui::widgets::tooltip(&mut ui, &response, "tip");
+}
