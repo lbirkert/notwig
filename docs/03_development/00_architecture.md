@@ -70,7 +70,6 @@ flowchart TD
   Ext --> Api
   Api --> Core
   Api --> Macros["notwig-ext-macros"]
-  Api --> Layout["notwig-ui-layout"]
   App --> Layout
 
   Devices["notwig-ext-devices"] --> Core
@@ -86,13 +85,12 @@ Edges in detail:
 | `notwig-core` | none | Lowest layer. |
 | `notwig-project` | `notwig-core` | Bundle and asset I/O. |
 | `notwig-ext-macros` | none | Proc-macro crate. |
-| `notwig-ext-api` | `notwig-core`, `notwig-ext-macros`, `notwig-ui-layout` | Shared by hosts and guest devices. |
+| `notwig-ext-api` | `notwig-core`, `notwig-ext-macros`, `notwig-ui` | Shared by hosts and guest devices. |
 | `notwig-ext` | `notwig-core`, `notwig-ext-api` | `native` (wasmtime/libloading) and `web` features. |
 | `notwig-ext-devices` | `notwig-core`, `notwig-ext-api`, `notwig-ui` | All without default features. |
 | `cargo-notwig-ext` | `notwig-ext-api` | Scaffolding and packaging. |
 | `notwig-engine` | `notwig-core`; optional `notwig-rack`, `notwig-rack-editor` | Real-time execution and plugin hosting. |
-| `notwig-ui-layout` | none (external `emath`) | No-paint layout tree, measure/place, and scenes; no extension or host dependency. |
-| `notwig-ui` | `notwig-core`; optional `notwig-project`, `notwig-ext-api` | The `app` feature enables the optional edges. |
+| `notwig-ui` | `notwig-core` | Standalone UI toolkit: widgets, views, `UiBuilder`, and layout core. |
 | `notwig-app` | `notwig-core`, `notwig-project`, `notwig-ext-api`, `notwig-ext`, `notwig-engine`, `notwig-ui` | Native binary and browser cdylib; renderer and web entry live here. |
 | `notwig-rack` | none (separate workspace) | Vendored plugin wrappers consumed by `notwig-engine::plugins`. |
 
@@ -258,9 +256,9 @@ engine.
 | `notwig-ext-devices` | Example and stock extension devices built against the SDK and shared `notwig-ui` components | Host behavior or app UI code |
 | `cargo-notwig-ext` | Scaffolding and target-specific extension ZIP packaging | UI or runtime host behavior |
 | `notwig-engine` | Real-time playback, plan application, scheduling, transport, meters | Mutating `ProjectDoc`, blocking the audio callback |
-| `notwig-engine::plugins` | Plugin discovery/cache, host adapters, instance/state/editor lifecycle | Leaking format-specific types across the module boundary || `notwig-ui-layout` | Serializable layout tree, egui-compatible measure/place, placed scenes, text measurer contract | egui painter, extension/app state |
+| `notwig-engine::plugins` | Plugin discovery/cache, host adapters, instance/state/editor lifecycle | Leaking format-specific types across the module boundary |
 | `notwig-app::ui_renderer` | Host egui paint adapter, text re-shaping, core-widget theme, guest-leaf discovery | Extension API/runtime state, project state, input |
-| `notwig-ui` | `egui` shell, views, editors, interaction, intents, runtime projection, shared extension components, guest panel compositing | Canonical state, engine internals, blocking work |
+| `notwig-ui` | `egui` shell, views, editors, interaction, intents, widgets, `UiBuilder`, no-paint layout core | ext-api/project dependencies, canonical state, engine internals |
 | `notwig-app` | Composition, workspace policy, audio I/O, thread wiring, dialogs, history | Reusable domain/DSP logic |
 | `notwig-app` | Browser entry point, wasm-bindgen handle, WebRunner startup | UI/domain/DSP behavior |
 | `notwig-rack` | Vendored VST3/VST2/CLAP/LV2/AU/AU3 wrapper crates outside the workspace | Notwig domain or UI behavior |

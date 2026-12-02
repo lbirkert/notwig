@@ -72,9 +72,8 @@ stock UI panels) use the same points but are owned by the fixed
 | `notwig-ext` | Discovery, native/WASM/browser loading, runtime core, host adapters, contribution descriptors |
 | `notwig-ext-devices` | Bundled device extension pack |
 | `cargo-notwig-ext` | Scaffolding and target-specific packaging |
-| `notwig-ui-layout` | No-paint layout tree, measure/place, scenes, and text measurement contract |
 | `notwig-app::ui_renderer` | Host egui paint adapter over the layout core |
-| `notwig-ui` | Panel compositing, UI-op tree conversion, shared controls, core panels, clipboard call sites |
+| `notwig-ui` | Standalone widgets, views, `UiBuilder`, and no-paint layout core |
 | `notwig-app` | Composition, extension manager UI, workspace clipboard provider, command dispatch |
 | `notwig-core` | Shared domain types such as `Clipboard`, `DeviceSpec`, and `CommandEffect` |
 

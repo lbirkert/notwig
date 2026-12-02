@@ -31,7 +31,7 @@ flowchart TD
   Shell["Core shell"]
   Child["Named child draw"]
   Builder["UiBuilder<br/>guest layout state"]
-  Core["notwig-ui-layout<br/>measure / place / scene"]
+  Core["notwig-ui::ui_layout<br/>measure / place / scene"]
   Fonts["Guest font assets<br/>update_assets"]
   Paint["notwig-app::ui_renderer<br/>egui paint"]
   Egui["egui fonts and Painter"]
@@ -47,7 +47,7 @@ flowchart TD
 
 Dependency direction:
 
-- `notwig-ui-layout` is no-paint layout and has no extension, app, or host
+- `notwig-ui::ui_layout` is no-paint layout and has no extension or app
   dependency.
 - `notwig-ext-api` owns `UiBuilder`, `AppExtension`, fonts, and the guest engine.
 - `notwig-ext` owns loading, asset delivery, and the extension runtime.
@@ -188,7 +188,7 @@ size, wrap width, and color when painting. No glyph geometry is serialized.
 
 ## 6. Layout core
 
-`notwig-ui-layout` contains a port of egui 0.32's `Layout`, `Region`, and
+`notwig_ui::ui_layout` contains a port of egui 0.32's `Layout`, `Region`, and
 `Placer`, plus a serializable visual tree:
 
 - `UiNode` / `UiKind`;
