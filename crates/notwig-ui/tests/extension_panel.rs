@@ -6,7 +6,7 @@ use notwig_core::ids::{Device, DeviceChain, Param, Track};
 use notwig_core::protocol::{Command, CommandPayload};
 use notwig_core::tracks::TrackKind;
 use notwig_core::*;
-use notwig_ext_api::{
+use notwig_core::{
     DeviceDrawContext, DeviceMeterSnapshot, DevicePanelHost, PanelAction, PanelFrame, PanelImage,
     PanelMesh, PanelPrimitive, PanelTextureDelta, PanelTextureOptions, PanelVertex,
 };

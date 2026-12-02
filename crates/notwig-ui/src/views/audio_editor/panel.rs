@@ -1,10 +1,10 @@
 use egui::{Color32, CornerRadius, Id, Rect, Sense, Vec2};
 use notwig_core::sequencer::{AudioClipData, AudioSlice};
-use notwig_core::{ClipPayload, ProjectDoc, TimeMus};
-use notwig_ext_api::{
+use notwig_core::{
     AudioSubEditorClip, AudioSubEditorContext, AudioSubEditorDescriptor, AudioWaveformColumn,
     AudioWaveformPreview, CommandEffect,
 };
+use notwig_core::{ClipPayload, ProjectDoc, TimeMus};
 
 use crate::intent::UiIntent;
 use crate::runtime::RuntimeView;
@@ -360,7 +360,7 @@ impl NotwigUi {
                         map,
                         timeline_grid,
                         lanes,
-                        notwig_ext_api::CurveTarget::Gain,
+                        notwig_core::CurveTarget::Gain,
                         super::curve::gain_style(),
                     );
                 } else if let Some(editor) = state
@@ -539,7 +539,7 @@ impl NotwigUi {
         {
             let ctx = ui.ctx();
             let (copy, cut, paste) = self.shortcuts.copy_cut_paste_pressed(ctx);
-            notwig_ext_api::AudioSubEditorSelectionActions {
+            notwig_core::AudioSubEditorSelectionActions {
                 copy,
                 cut,
                 paste,
@@ -558,7 +558,7 @@ impl NotwigUi {
                     - clip.range.start,
             }
         } else {
-            notwig_ext_api::AudioSubEditorSelectionActions::default()
+            notwig_core::AudioSubEditorSelectionActions::default()
         };
         let clipboard = match &runtime.clipboard {
             crate::Clipboard::Curve(points) => points.clone(),

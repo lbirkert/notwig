@@ -1,7 +1,7 @@
+use notwig_core::CurveTarget;
 use notwig_core::edit::{self, Plan, Selection};
 use notwig_core::sequencer::{AudioClipData, AudioSlice};
 use notwig_core::{RangeMus, SliceId, TempoMap, TimeMus};
-use notwig_ext_api::CurveTarget;
 
 use crate::Clipboard;
 use crate::commands::ShortcutCommand;

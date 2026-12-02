@@ -5,7 +5,7 @@
 use emath::{Pos2, Rect, Vec2, vec2};
 use serde::{Deserialize, Serialize};
 
-use crate::layout::{Layout, Region};
+use super::layout::{Layout, Region};
 
 /// Stateful layout cursor.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

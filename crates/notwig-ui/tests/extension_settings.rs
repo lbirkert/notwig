@@ -3,12 +3,11 @@ use std::sync::Arc;
 
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::*;
-use notwig_ext_api::{
-    ExtensionCapability, ExtensionIndexDevice, ExtensionIndexEntry, ExtensionIndexUrl,
-    ExtensionInfo, ExtensionStatus,
-};
 use notwig_ui::test_api::settings as settings_test;
-use notwig_ui::{NotwigUi, RuntimeView, SettingsCategory, UiIntent};
+use notwig_ui::{
+    ExtensionIndexDeviceView, ExtensionIndexEntryView, ExtensionIndexUrlView, ExtensionInfoView,
+    ExtensionStatusView, NotwigUi, RuntimeView, SettingsCategory, UiIntent,
+};
 use uuid::Uuid;
 
 fn id<T>(n: u128) -> Id<T> {
@@ -34,27 +33,25 @@ fn runtime() -> RuntimeView {
         extension_index_loaded: true,
         ..RuntimeView::default()
     };
-    runtime.extension_index = vec![ExtensionIndexEntry {
+    runtime.extension_index = vec![ExtensionIndexEntryView {
         id: "notwig.ext.devices".into(),
         name: "Notwig Stock Devices".into(),
         vendor: "Notwig".into(),
         version: "0.1.0".into(),
-        api_version: 10,
-        urls: vec![ExtensionIndexUrl {
+        urls: vec![ExtensionIndexUrlView {
             url: "https://example.com/notwig.ext.devices.zip".into(),
             hash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into(),
             size: 2_700_000,
             targets: vec!["wasm".into()],
         }],
-        capabilities: vec![ExtensionCapability::Device, ExtensionCapability::UiPanel],
-        devices: vec![ExtensionIndexDevice {
+        devices: vec![ExtensionIndexDeviceView {
             name: "Notwig Stock Limiter".into(),
             type_id: "notwig.ext.devices.limiter".into(),
         }],
         description: Some("A simple peak limiter.".into()),
         image: Some("icon.png".into()),
     }];
-    runtime.extensions = vec![ExtensionInfo {
+    runtime.extensions = vec![ExtensionInfoView {
         id: "notwig.ext.devices".into(),
         name: "Notwig Stock Devices".into(),
         vendor: "Notwig".into(),
@@ -64,8 +61,7 @@ fn runtime() -> RuntimeView {
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("../notwig-ext/notwig-ext-devices/icon.png"),
         ),
-        capabilities: vec![ExtensionCapability::Device],
-        status: ExtensionStatus::Loaded,
+        status: ExtensionStatusView::Loaded,
         enabled: true,
         device_count: 1,
         targets: vec!["wasm".into(), "macos-aarch64".into()],
@@ -148,16 +144,15 @@ fn dropping_a_zip_on_the_extensions_page_emits_install() {
     )));
 }
 
-fn installed_info(targets: &[&str], installed_hash: Option<&str>) -> ExtensionInfo {
-    ExtensionInfo {
+fn installed_info(targets: &[&str], installed_hash: Option<&str>) -> ExtensionInfoView {
+    ExtensionInfoView {
         id: "notwig.ext.devices".into(),
         name: "Notwig Stock Devices".into(),
         vendor: "Notwig".into(),
         version: "0.1.0".into(),
         description: None,
         image_path: None,
-        capabilities: vec![ExtensionCapability::Device],
-        status: ExtensionStatus::Loaded,
+        status: ExtensionStatusView::Loaded,
         enabled: true,
         device_count: 1,
         targets: targets.iter().map(|target| (*target).to_owned()).collect(),
@@ -166,20 +161,18 @@ fn installed_info(targets: &[&str], installed_hash: Option<&str>) -> ExtensionIn
     }
 }
 
-fn index_entry(hash: &str, targets: &[&str]) -> ExtensionIndexEntry {
-    ExtensionIndexEntry {
+fn index_entry(hash: &str, targets: &[&str]) -> ExtensionIndexEntryView {
+    ExtensionIndexEntryView {
         id: "notwig.ext.devices".into(),
         name: "Notwig Stock Devices".into(),
         vendor: "Notwig".into(),
         version: "0.1.0".into(),
-        api_version: 10,
-        urls: vec![ExtensionIndexUrl {
+        urls: vec![ExtensionIndexUrlView {
             url: "https://example.com/notwig.ext.devices.zip".into(),
             hash: hash.into(),
             size: 123_456,
             targets: targets.iter().map(|target| (*target).to_owned()).collect(),
         }],
-        capabilities: vec![ExtensionCapability::Device, ExtensionCapability::UiPanel],
         devices: Vec::new(),
         description: None,
         image: None,
@@ -203,7 +196,7 @@ fn unsupported_targets_follow_the_host_target() {
     let info = installed_info(&["windows-x86_64"], None);
     assert_eq!(
         settings_test::extension_target_supported(Some(&info), None),
-        notwig_ext_api::target::is_supported("windows-x86_64")
+        notwig_core::target::is_supported("windows-x86_64")
     );
     let wasm = installed_info(&["wasm"], None);
     assert!(settings_test::extension_target_supported(Some(&wasm), None));

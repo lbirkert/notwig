@@ -2574,7 +2574,6 @@ dependencies = [
  "notwig-ext-api",
  "notwig-project",
  "notwig-ui",
- "notwig-ui-layout",
  "postcard",
  "rfd",
  "semver",
@@ -2654,7 +2653,7 @@ dependencies = [
  "egui",
  "notwig-core",
  "notwig-ext-macros",
- "notwig-ui-layout",
+ "notwig-ui",
  "postcard",
  "serde",
  "serde_json",
@@ -2852,22 +2851,13 @@ name = "notwig-ui"
 version = "0.1.0"
 dependencies = [
  "egui",
+ "emath",
  "image",
  "notwig-core",
- "notwig-ext-api",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "uuid",
-]
-
-[[package]]
-name = "notwig-ui-layout"
-version = "0.1.0"
-dependencies = [
- "bitcode",
- "emath",
- "serde",
 ]
 
 [[package]]

@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use notwig_core::{Curve, CurvePoint, RangeMus, TimeMus};
 
-pub use notwig_ext_api::AudioSubEditorSelectionActions as CurveEditActions;
+pub use notwig_core::AudioSubEditorSelectionActions as CurveEditActions;
 
 /// Result of applying one frame of curve edit gestures.
 #[derive(Debug, Clone, Default, PartialEq)]

@@ -23,11 +23,14 @@ mod widgets;
 pub mod components;
 mod fine_drag;
 pub mod palette;
+pub mod ui_builder;
+pub mod ui_layout;
 
 pub use components::{
     DB_MAX, DB_MIN, button, divider, draw_stereo_meter, draw_stereo_meter_with_peak, dropdown,
     format_db, format_param, knob, label, section, toggle, value_drag, volume_fader,
 };
+pub use ui_builder::{UiAssets, UiBuilder, UiFontAsset, UiFontFamilyAsset, update_assets};
 
 #[cfg(feature = "app")]
 pub(crate) use views::{arranger, settings, shell};
@@ -44,8 +47,10 @@ pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, U
 pub use runtime::{
     AudioChannelConfig, AudioChannelDirection, AudioChannelFormat, AudioDeviceView,
     AudioDriverView, AudioInputView, AudioSettingsValue, AudioSettingsView, DspAnalysisView,
-    MAX_AUDIO_BLOCK_SIZE, MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY, MeterValues, PluginEntry,
-    ProjectPickerAction, ProjectPickerView, RecentProjectView, RecordingTakeView, RuntimeView,
+    ExtensionIndexDeviceView, ExtensionIndexEntryView, ExtensionIndexUrlView, ExtensionInfoView,
+    ExtensionStatusView, MAX_AUDIO_BLOCK_SIZE, MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY,
+    MeterValues, PluginEntry, ProjectPickerAction, ProjectPickerView, RecentProjectView,
+    RecordingTakeView, RuntimeView,
 };
 #[cfg(feature = "app")]
 pub use shell::NotwigUi;

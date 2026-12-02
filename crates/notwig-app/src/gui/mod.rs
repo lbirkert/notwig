@@ -344,6 +344,62 @@ impl NotwigApp {
         self.restart_audio();
     }
 
+    fn extension_info_view(info: &notwig_ext_api::ExtensionInfo) -> notwig_ui::ExtensionInfoView {
+        use notwig_ext_api::ExtensionStatus;
+        use notwig_ui::ExtensionStatusView;
+
+        notwig_ui::ExtensionInfoView {
+            id: info.id.clone(),
+            name: info.name.clone(),
+            vendor: info.vendor.clone(),
+            version: info.version.clone(),
+            description: info.description.clone(),
+            image_path: info.image_path.clone(),
+            status: match info.status {
+                ExtensionStatus::Discovered => ExtensionStatusView::Discovered,
+                ExtensionStatus::Loaded => ExtensionStatusView::Loaded,
+                ExtensionStatus::Disabled => ExtensionStatusView::Disabled,
+                ExtensionStatus::Failed => ExtensionStatusView::Failed,
+            },
+            enabled: info.enabled,
+            device_count: info.device_count,
+            targets: info.targets.clone(),
+            installed_hash: info.installed_hash.clone(),
+            error: info.error.clone(),
+        }
+    }
+
+    fn extension_index_view(
+        entry: &notwig_ext_api::ExtensionIndexEntry,
+    ) -> notwig_ui::ExtensionIndexEntryView {
+        notwig_ui::ExtensionIndexEntryView {
+            id: entry.id.clone(),
+            name: entry.name.clone(),
+            vendor: entry.vendor.clone(),
+            version: entry.version.clone(),
+            urls: entry
+                .urls
+                .iter()
+                .map(|url| notwig_ui::ExtensionIndexUrlView {
+                    url: url.url.clone(),
+                    hash: url.hash.clone(),
+                    size: url.size,
+                    targets: url.targets.clone(),
+                })
+                .collect(),
+            devices: entry
+                .devices
+                .iter()
+                .map(|device| notwig_ui::ExtensionIndexDeviceView {
+                    name: device.name.clone(),
+                    type_id: device.type_id.clone(),
+                })
+                .collect(),
+            description: entry.description.clone(),
+            image: entry.image.clone(),
+        }
+    }
+
     fn runtime_view(&self, snapshot: &crate::audio::AudioSnapshot) -> RuntimeView {
         let fallback_time = f64_to_time(self.fallback_playhead);
         let playhead = if let Some(render_playhead) = self.render_playhead {
@@ -415,12 +471,22 @@ impl NotwigApp {
             recording_takes,
             dsp: snapshot.dsp.clone(),
             clipboard: self.workspace.clipboard().clone(),
-            extensions: self.extensions.infos(),
+            extensions: self
+                .extensions
+                .infos()
+                .iter()
+                .map(Self::extension_info_view)
+                .collect(),
             extensions_error: self.extensions.error().map(str::to_owned),
             extension_errors: self.extensions.errors(),
             extension_icons: self.extensions.icons(),
             extension_indexes: self.extensions.indexes(),
-            extension_index: self.extensions.index_entries(),
+            extension_index: self
+                .extensions
+                .index_entries()
+                .iter()
+                .map(Self::extension_index_view)
+                .collect(),
             extension_index_errors: self.extensions.index_errors(),
             extension_index_loading: self.extensions.index_loading(),
             extension_index_loaded: self.extensions.index_loaded(),

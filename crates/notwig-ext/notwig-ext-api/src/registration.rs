@@ -7,7 +7,7 @@ use crate::bottom_panel::BottomPanelDescriptor;
 use crate::command::CommandDescriptor;
 
 /// Fixed id for built-in, in-code extensions that ship with Notwig.
-pub const CORE_EXTENSION_ID: &str = "notwig.core";
+pub use notwig_core::CORE_EXTENSION_ID;
 /// Display name for the built-in extension owner.
 pub const CORE_EXTENSION_NAME: &str = "Notwig Core";
 

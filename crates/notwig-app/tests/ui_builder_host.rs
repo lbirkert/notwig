@@ -11,7 +11,7 @@ fn paints_a_caller_built_ui_tree() {
         let rect = Rect::from_min_size(egui::Pos2::ZERO, vec2(240.0, 120.0));
         let used = host.show(ui.painter(), rect, |mut builder: UiBuilder| {
             builder.label("Project");
-            let mut column = builder.column(4.0, notwig_ui_layout::Padding::same(4.0));
+            let mut column = builder.column(4.0, notwig_ui::ui_layout::Padding::same(4.0));
             column.button("play", "Play");
             builder.add(column);
             builder

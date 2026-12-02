@@ -3,7 +3,6 @@ resolver = "2"
 members = [
   "crates/notwig-core",
   "crates/notwig-project",
-  "crates/notwig-ui-layout",
   "crates/notwig-ext/notwig-ext-api",
   "crates/notwig-ext/cargo-notwig-ext",
   "crates/notwig-ext/notwig-ext-devices",
@@ -35,7 +34,6 @@ repository = "https://github.com/lbirkert/notwig"
 [workspace.dependencies]
 notwig-core = { path = "crates/notwig-core" }
 notwig-project = { path = "crates/notwig-project" }
-notwig-ui-layout = { path = "crates/notwig-ui-layout" }
 notwig-ext-api = { path = "crates/notwig-ext/notwig-ext-api" }
 notwig-ext-devices = { path = "crates/notwig-ext/notwig-ext-devices" }
 notwig-ext-macros = { path = "crates/notwig-ext/notwig-ext-macros" }

@@ -2,8 +2,9 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::runtime::{ExtensionIndexEntryView, ExtensionInfoView, ExtensionStatusView};
 use egui::{Align2, FontId, RichText, Vec2};
-use notwig_ext_api::{ExtensionIndexEntry, ExtensionInfo, ExtensionStatus, target};
+use notwig_core::target;
 
 use crate::intent::UiIntent;
 use crate::runtime::RuntimeView;
@@ -221,7 +222,7 @@ impl NotwigUi {
                                             .color(theme::PLAYHEAD),
                                     );
                                 } else if let Some(info) = installed.as_ref()
-                                    && info.status == ExtensionStatus::Failed
+                                    && info.status == ExtensionStatusView::Failed
                                 {
                                     ui.label(
                                         RichText::new(
@@ -526,8 +527,8 @@ fn extension_target_tag(raw: &str) -> Option<ExtensionTargetTag> {
 }
 
 pub fn extension_target_labels(
-    installed: Option<&ExtensionInfo>,
-    index_entry: Option<&ExtensionIndexEntry>,
+    installed: Option<&ExtensionInfoView>,
+    index_entry: Option<&ExtensionIndexEntryView>,
 ) -> Vec<&'static str> {
     let mut tags = std::collections::BTreeSet::new();
     if let Some(info) = installed {
@@ -550,8 +551,8 @@ pub fn extension_target_labels(
 }
 
 pub fn extension_target_supported(
-    installed: Option<&ExtensionInfo>,
-    index_entry: Option<&ExtensionIndexEntry>,
+    installed: Option<&ExtensionInfoView>,
+    index_entry: Option<&ExtensionIndexEntryView>,
 ) -> bool {
     if let Some(info) = installed
         && !info.targets.is_empty()
@@ -576,8 +577,8 @@ pub fn extension_target_supported(
 }
 
 pub fn extension_update_available(
-    installed: Option<&ExtensionInfo>,
-    index_entry: Option<&ExtensionIndexEntry>,
+    installed: Option<&ExtensionInfoView>,
+    index_entry: Option<&ExtensionIndexEntryView>,
 ) -> bool {
     let Some(info) = installed else {
         return false;
@@ -619,8 +620,8 @@ struct ExtensionCard {
     description: Option<String>,
     image_path: Option<PathBuf>,
     icon: Option<Arc<Vec<u8>>>,
-    installed: Option<ExtensionInfo>,
-    index_entry: Option<ExtensionIndexEntry>,
+    installed: Option<ExtensionInfoView>,
+    index_entry: Option<ExtensionIndexEntryView>,
 }
 
 fn extension_cards(runtime: &RuntimeView) -> Vec<ExtensionCard> {
@@ -671,7 +672,7 @@ fn extension_cards(runtime: &RuntimeView) -> Vec<ExtensionCard> {
     cards
 }
 
-fn extension_size(entry: &ExtensionIndexEntry) -> Option<u64> {
+fn extension_size(entry: &ExtensionIndexEntryView) -> Option<u64> {
     let download = entry
         .download_for_host()
         .or_else(|| entry.download_for_wasm())

@@ -155,7 +155,7 @@ fn capturing_a_chord_assigns_it_to_the_command() {
 
 #[test]
 fn extension_defaults_do_not_steal_builtin_bindings() {
-    use notwig_ext_api::CommandDescriptor;
+    use notwig_core::CommandDescriptor;
     let mut shortcuts = Shortcuts::default();
     shortcuts.add_defaults(&[CommandDescriptor {
         id: "com.example.steal".into(),
@@ -205,7 +205,7 @@ fn extension_bindings_round_trip_by_string_id() {
 
 #[test]
 fn command_registry_keeps_builtins_authoritative_and_sorted() {
-    use notwig_ext_api::CommandDescriptor;
+    use notwig_core::CommandDescriptor;
     use notwig_ui::CommandRegistry;
     let mut registry = CommandRegistry::new();
     registry.replace_extension_commands(vec![
@@ -291,7 +291,7 @@ fn collect_text(shape: &egui::Shape, texts: &mut Vec<String>) {
 
 #[test]
 fn command_palette_renders_unavailable_extension_commands() {
-    use notwig_ext_api::CommandDescriptor;
+    use notwig_core::CommandDescriptor;
     use notwig_ui::test_api::shell::{open_command_palette, set_extension_commands};
     let doc = doc();
     let runtime = RuntimeView::default();

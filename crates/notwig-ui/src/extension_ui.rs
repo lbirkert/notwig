@@ -1,7 +1,7 @@
 //! Reusable egui editors for extension panels.
 
 use egui::{Color32, Painter, Rect, Stroke, pos2};
-use notwig_ext_api::AudioWaveformPreview;
+use notwig_core::AudioWaveformPreview;
 
 pub use crate::widgets::curve_selection::{
     CurveEditActions, CurveEditResult, apply_curve_edit_actions,

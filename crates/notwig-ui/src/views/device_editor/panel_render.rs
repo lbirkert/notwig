@@ -3,8 +3,9 @@ use std::time::Duration;
 use egui::{Pos2, Rect, Vec2};
 use notwig_core::DeviceInstance;
 use notwig_core::dsp::DeviceSpec;
-use notwig_ext_api::{
-    CursorIcon, PanelEvent, PanelFrame, PanelInput, PanelModifiers, PanelPointerButton,
+use notwig_core::extension_panel::cursor::CursorIcon;
+use notwig_core::extension_panel::panel_frame::{
+    PanelEvent, PanelFrame, PanelInput, PanelModifiers, PanelPointerButton,
 };
 
 use crate::shell::NotwigUi;
@@ -80,9 +81,10 @@ pub(crate) fn panel_input(ui: &egui::Ui, target: Rect, size: Vec2, focused: bool
         focused,
         // Clamp the adapter's ceiling to the panel texture limit so extensions
         // cannot request textures the renderer cannot allocate.
-        max_texture_side: u32::try_from(max_texture_side)
-            .unwrap_or(4096)
-            .clamp(1, notwig_ext_api::panel_frame::MAX_PANEL_TEXTURE_DIM),
+        max_texture_side: u32::try_from(max_texture_side).unwrap_or(4096).clamp(
+            1,
+            notwig_core::extension_panel::panel_frame::MAX_PANEL_TEXTURE_DIM,
+        ),
         modifiers: modifiers_of(modifiers),
         events,
     }
@@ -118,8 +120,8 @@ pub(crate) fn paint_panel_frame_keyed(
             .entry(key.to_owned())
             .or_default();
         for delta in &frame.textures {
-            let image = delta.image.to_color_image();
-            let options = delta.options.to_texture_options();
+            let image = to_color_image(&delta.image);
+            let options = to_texture_options(delta.options);
             if let Some([x, y]) = delta.pos {
                 if let Some(handle) = textures.get_mut(&delta.id) {
                     let [width, height] = handle.size();
@@ -157,7 +159,7 @@ pub(crate) fn paint_panel_frame_keyed(
         )
         .translate(origin)
         .intersect(panel_clip);
-        let mesh = primitive.mesh.to_panel_mesh(texture.id(), origin);
+        let mesh = to_panel_mesh(&primitive.mesh, texture.id(), origin);
         ui.painter()
             .with_clip_rect(clip)
             .add(egui::Shape::mesh(mesh));
@@ -215,5 +217,73 @@ fn pointer_button(button: egui::PointerButton) -> PanelPointerButton {
         egui::PointerButton::Middle | egui::PointerButton::Extra1 | egui::PointerButton::Extra2 => {
             PanelPointerButton::Middle
         }
+    }
+}
+
+fn to_color_image(
+    image: &notwig_core::extension_panel::panel_frame::PanelImage,
+) -> egui::ColorImage {
+    let pixels = image
+        .pixels
+        .iter()
+        .map(|pixel| {
+            let [r, g, b, a] = pixel.to_le_bytes();
+            egui::Color32::from_rgba_premultiplied(r, g, b, a)
+        })
+        .collect();
+    egui::ColorImage {
+        size: [image.width as usize, image.height as usize],
+        source_size: egui::vec2(image.width as f32, image.height as f32),
+        pixels,
+    }
+}
+
+fn to_texture_options(
+    options: notwig_core::extension_panel::panel_frame::PanelTextureOptions,
+) -> egui::TextureOptions {
+    if options.repeat {
+        egui::TextureOptions {
+            magnification: if options.linear {
+                egui::TextureFilter::Linear
+            } else {
+                egui::TextureFilter::Nearest
+            },
+            minification: if options.linear {
+                egui::TextureFilter::Linear
+            } else {
+                egui::TextureFilter::Nearest
+            },
+            wrap_mode: egui::TextureWrapMode::Repeat,
+            mipmap_mode: None,
+        }
+    } else if options.linear {
+        egui::TextureOptions::LINEAR
+    } else {
+        egui::TextureOptions::NEAREST
+    }
+}
+
+fn to_panel_mesh(
+    mesh: &notwig_core::extension_panel::panel_frame::PanelMesh,
+    texture_id: egui::TextureId,
+    offset: egui::Vec2,
+) -> egui::epaint::Mesh {
+    egui::epaint::Mesh {
+        indices: mesh.indices.clone(),
+        vertices: mesh
+            .vertices
+            .iter()
+            .map(|vertex| egui::epaint::Vertex {
+                pos: egui::pos2(vertex.pos[0] + offset.x, vertex.pos[1] + offset.y),
+                uv: egui::pos2(vertex.uv[0], vertex.uv[1]),
+                color: egui::Color32::from_rgba_premultiplied(
+                    vertex.color[0],
+                    vertex.color[1],
+                    vertex.color[2],
+                    vertex.color[3],
+                ),
+            })
+            .collect(),
+        texture_id,
     }
 }

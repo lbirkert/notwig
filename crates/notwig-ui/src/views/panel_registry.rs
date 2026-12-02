@@ -6,7 +6,7 @@
 
 use egui::Context;
 use notwig_core::ProjectDoc;
-use notwig_ext_api::{CORE_EXTENSION_ID, EP_NOTWIG_BOTTOM_PANEL};
+use notwig_core::{CORE_EXTENSION_ID, NOTWIG_BOTTOM_PANEL_POINT};
 
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
@@ -24,28 +24,28 @@ pub(crate) struct CoreBottomPanel {
 
 pub(crate) const CORE_BOTTOM_PANELS: &[CoreBottomPanel] = &[
     CoreBottomPanel {
-        point: EP_NOTWIG_BOTTOM_PANEL.id(),
+        point: NOTWIG_BOTTOM_PANEL_POINT,
         owner: CORE_EXTENSION_ID,
         id: "notwig.core.device_editor_bottom_panel",
         name: "Device Editor",
         render: NotwigUi::device_panel,
     },
     CoreBottomPanel {
-        point: EP_NOTWIG_BOTTOM_PANEL.id(),
+        point: NOTWIG_BOTTOM_PANEL_POINT,
         owner: CORE_EXTENSION_ID,
         id: "notwig.core.midi_editor_bottom_panel",
         name: "MIDI Editor",
         render: NotwigUi::midi_editor_panel,
     },
     CoreBottomPanel {
-        point: EP_NOTWIG_BOTTOM_PANEL.id(),
+        point: NOTWIG_BOTTOM_PANEL_POINT,
         owner: CORE_EXTENSION_ID,
         id: "notwig.core.audio_editor_bottom_panel",
         name: "Audio Editor",
         render: NotwigUi::clip_editor_panel,
     },
     CoreBottomPanel {
-        point: EP_NOTWIG_BOTTOM_PANEL.id(),
+        point: NOTWIG_BOTTOM_PANEL_POINT,
         owner: CORE_EXTENSION_ID,
         id: "notwig.core.automation_editor_bottom_panel",
         name: "Automation Editor",

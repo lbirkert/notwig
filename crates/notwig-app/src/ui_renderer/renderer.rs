@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use egui::emath::Vec2;
 use egui::{Color32, Context, FontFamily, FontId, Painter};
-use notwig_ui_layout::{
+use notwig_ui::ui_layout::{
     PlacedKind, PlacedNode, Scene, TextMeasurer, UiColor, UiFont, UiFontFamily, UiNode,
 };
 

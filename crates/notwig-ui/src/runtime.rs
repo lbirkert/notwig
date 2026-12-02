@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use notwig_core::DeviceMeterSnapshot;
 use notwig_core::{AssetId, DeviceId, DeviceKind, TimeMus, TrackId};
-use notwig_ext_api::{DeviceMeterSnapshot, ExtensionIndexEntry, ExtensionInfo};
 
 use crate::clipboard::Clipboard;
 use crate::waveform::{AudioWaveform, WaveformCache};
@@ -68,6 +68,61 @@ impl AudioChannelFormat {
             Self::Stereo => "Stereo",
         }
     }
+}
+
+/// UI-owned extension lifecycle status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExtensionStatusView {
+    Discovered,
+    Loaded,
+    Disabled,
+    Failed,
+}
+
+/// UI-owned installed extension summary.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExtensionInfoView {
+    pub id: String,
+    pub name: String,
+    pub vendor: String,
+    pub version: String,
+    pub description: Option<String>,
+    pub image_path: Option<PathBuf>,
+    pub status: ExtensionStatusView,
+    pub enabled: bool,
+    pub device_count: usize,
+    pub targets: Vec<String>,
+    pub installed_hash: Option<String>,
+    pub error: Option<String>,
+}
+
+/// UI-owned index download entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExtensionIndexUrlView {
+    pub url: String,
+    pub hash: String,
+    pub size: u64,
+    pub targets: Vec<String>,
+}
+
+/// UI-owned index device entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExtensionIndexDeviceView {
+    pub name: String,
+    pub type_id: String,
+}
+
+/// UI-owned extension index entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExtensionIndexEntryView {
+    pub id: String,
+    pub name: String,
+    pub vendor: String,
+    pub version: String,
+    pub urls: Vec<ExtensionIndexUrlView>,
+    pub devices: Vec<ExtensionIndexDeviceView>,
+    pub description: Option<String>,
+    pub image: Option<String>,
 }
 
 /// A user-named input or output mapped to physical channels on an audio device.
@@ -239,12 +294,12 @@ pub struct RuntimeView {
     pub recording_takes: Vec<RecordingTakeView>,
     pub dsp: DspAnalysisView,
     pub clipboard: Clipboard,
-    pub extensions: Vec<ExtensionInfo>,
+    pub extensions: Vec<ExtensionInfoView>,
     pub extensions_error: Option<String>,
     pub extension_errors: Vec<String>,
     pub extension_icons: BTreeMap<String, Arc<Vec<u8>>>,
     pub extension_indexes: Vec<String>,
-    pub extension_index: Vec<ExtensionIndexEntry>,
+    pub extension_index: Vec<ExtensionIndexEntryView>,
     pub extension_index_errors: Vec<String>,
     pub extension_index_loading: bool,
     pub extension_index_loaded: bool,
@@ -296,5 +351,29 @@ impl Default for RuntimeView {
 impl RuntimeView {
     pub fn insert_waveform(&mut self, asset_id: AssetId, waveform: AudioWaveform) {
         Arc::make_mut(&mut self.waveforms).insert(asset_id, waveform);
+    }
+}
+
+impl ExtensionIndexEntryView {
+    /// Returns the first download containing a supported target.
+    #[must_use]
+    pub fn download_for_host(&self) -> Option<&ExtensionIndexUrlView> {
+        self.urls.iter().find(|download| {
+            download
+                .targets
+                .iter()
+                .any(|target| notwig_core::target::is_supported(target))
+        })
+    }
+
+    /// Returns the first download containing the Wasm target.
+    #[must_use]
+    pub fn download_for_wasm(&self) -> Option<&ExtensionIndexUrlView> {
+        self.urls.iter().find(|download| {
+            download
+                .targets
+                .iter()
+                .any(|target| notwig_core::target::is_wasm(target))
+        })
     }
 }

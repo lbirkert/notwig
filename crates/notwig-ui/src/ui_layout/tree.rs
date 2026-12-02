@@ -1,8 +1,8 @@
 use emath::{Align, Pos2, Rect, Vec2, vec2};
 use serde::{Deserialize, Serialize};
 
-use crate::layout::Layout;
-use crate::{LayoutUi, Spacing};
+use super::layout::Layout;
+use super::{LayoutUi, Spacing};
 
 /// Layout axis for scrolling.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

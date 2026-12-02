@@ -36,14 +36,14 @@ pub struct NotwigUi {
     pub state: UiState,
     pub intents: Vec<UiIntent>,
     pub registry: DeviceRegistry,
-    pub(crate) device_panel_host: Option<Box<dyn notwig_ext_api::DevicePanelHost>>,
-    pub(crate) audio_sub_editor_host: Option<Box<dyn notwig_ext_api::AudioSubEditorHost>>,
-    pub(crate) bottom_panel_host: Option<Box<dyn notwig_ext_api::BottomPanelHost>>,
+    pub(crate) device_panel_host: Option<Box<dyn notwig_core::DevicePanelHost>>,
+    pub(crate) audio_sub_editor_host: Option<Box<dyn notwig_core::AudioSubEditorHost>>,
+    pub(crate) bottom_panel_host: Option<Box<dyn notwig_core::BottomPanelHost>>,
     pub(crate) extension_bottom_panel: Option<String>,
     pub(crate) extension_panel_textures: BTreeMap<String, BTreeMap<u64, egui::TextureHandle>>,
-    pub(crate) last_extension_frames: BTreeMap<String, notwig_ext_api::PanelFrame>,
+    pub(crate) last_extension_frames: BTreeMap<String, notwig_core::PanelFrame>,
     pub(crate) extension_panel_keyboard: bool,
-    pub(crate) extension_audio_sub_editors: Vec<notwig_ext_api::AudioSubEditorDescriptor>,
+    pub(crate) extension_audio_sub_editors: Vec<notwig_core::AudioSubEditorDescriptor>,
     pub(crate) extension_index_input: String,
     pub(crate) extension_index_requested: bool,
     pub(crate) extension_filter: crate::settings::ExtensionFilter,
@@ -211,10 +211,7 @@ impl Default for NotwigUi {
 }
 
 impl NotwigUi {
-    pub fn set_device_panel_host(
-        &mut self,
-        host: Option<Box<dyn notwig_ext_api::DevicePanelHost>>,
-    ) {
+    pub fn set_device_panel_host(&mut self, host: Option<Box<dyn notwig_core::DevicePanelHost>>) {
         self.device_panel_host = host;
         self.last_extension_frames.clear();
         self.extension_panel_textures.clear();
@@ -222,16 +219,13 @@ impl NotwigUi {
 
     pub fn set_audio_sub_editor_host(
         &mut self,
-        host: Option<Box<dyn notwig_ext_api::AudioSubEditorHost>>,
+        host: Option<Box<dyn notwig_core::AudioSubEditorHost>>,
     ) {
         self.audio_sub_editor_host = host;
         self.extension_panel_textures.clear();
     }
 
-    pub fn set_bottom_panel_host(
-        &mut self,
-        host: Option<Box<dyn notwig_ext_api::BottomPanelHost>>,
-    ) {
+    pub fn set_bottom_panel_host(&mut self, host: Option<Box<dyn notwig_core::BottomPanelHost>>) {
         self.bottom_panel_host = host;
         self.extension_panel_textures.clear();
     }
@@ -360,7 +354,7 @@ impl NotwigUi {
     /// Events instead of leaving the editor on a missing surface.
     pub fn set_extension_audio_sub_editors(
         &mut self,
-        editors: Vec<notwig_ext_api::AudioSubEditorDescriptor>,
+        editors: Vec<notwig_core::AudioSubEditorDescriptor>,
     ) {
         self.extension_audio_sub_editors = editors;
         let still_present = self.clip_editor.as_ref().is_some_and(|state| {
@@ -642,21 +636,21 @@ pub mod test_api {
 
     pub fn set_extension_audio_sub_editors(
         ui: &mut NotwigUi,
-        editors: Vec<notwig_ext_api::AudioSubEditorDescriptor>,
+        editors: Vec<notwig_core::AudioSubEditorDescriptor>,
     ) {
         ui.set_extension_audio_sub_editors(editors);
     }
 
     pub fn set_audio_sub_editor_host(
         ui: &mut NotwigUi,
-        host: Option<Box<dyn notwig_ext_api::AudioSubEditorHost>>,
+        host: Option<Box<dyn notwig_core::AudioSubEditorHost>>,
     ) {
         ui.set_audio_sub_editor_host(host);
     }
 
     pub fn set_bottom_panel_host(
         ui: &mut NotwigUi,
-        host: Option<Box<dyn notwig_ext_api::BottomPanelHost>>,
+        host: Option<Box<dyn notwig_core::BottomPanelHost>>,
     ) {
         ui.set_bottom_panel_host(host);
     }

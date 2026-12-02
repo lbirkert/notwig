@@ -350,7 +350,7 @@ fn removing_an_extension_sub_editor_falls_back_to_audio_events() {
             .select_clip(clip, clip_entity.track_id, false);
     }
     ui.open_clip_editor(clip);
-    ui.set_extension_audio_sub_editors(vec![notwig_ext_api::AudioSubEditorDescriptor {
+    ui.set_extension_audio_sub_editors(vec![notwig_core::AudioSubEditorDescriptor {
         id: "notwig.test.pan".into(),
         title: "Clip Pan".into(),
         category: "Audio".into(),
@@ -369,19 +369,19 @@ fn removing_an_extension_sub_editor_falls_back_to_audio_events() {
 struct RecordingSubEditorHost {
     last_clip: std::sync::Arc<std::sync::Mutex<Option<ClipId>>>,
     last_waveform_columns: std::sync::Arc<std::sync::Mutex<usize>>,
-    effect: notwig_ext_api::CommandEffect,
+    effect: notwig_core::CommandEffect,
 }
 
-impl notwig_ext_api::AudioSubEditorHost for RecordingSubEditorHost {
+impl notwig_core::AudioSubEditorHost for RecordingSubEditorHost {
     fn draw_audio_sub_editor(
         &mut self,
         _editor_id: &str,
-        context: &notwig_ext_api::AudioSubEditorContext,
-    ) -> Option<notwig_ext_api::AudioSubEditorFrame> {
+        context: &notwig_core::AudioSubEditorContext,
+    ) -> Option<notwig_core::AudioSubEditorFrame> {
         *self.last_clip.lock().expect("host lock") = Some(context.clip_id);
         *self.last_waveform_columns.lock().expect("host lock") = context.waveform.columns.len();
-        Some(notwig_ext_api::AudioSubEditorFrame {
-            panel: notwig_ext_api::PanelFrame::default(),
+        Some(notwig_core::AudioSubEditorFrame {
+            panel: notwig_core::PanelFrame::default(),
             effect: self.effect.clone(),
             clipboard: None,
         })
@@ -392,7 +392,7 @@ impl notwig_ext_api::AudioSubEditorHost for RecordingSubEditorHost {
 fn custom_extension_sub_editor_receives_context_and_commits_edits() {
     let (doc, clip) = panel_doc_with_slices(0, false);
     let mut ui = NotwigUi::default();
-    ui.set_extension_audio_sub_editors(vec![notwig_ext_api::AudioSubEditorDescriptor {
+    ui.set_extension_audio_sub_editors(vec![notwig_core::AudioSubEditorDescriptor {
         id: "notwig.test.custom".into(),
         title: "Custom Pan".into(),
         category: "Audio".into(),
@@ -409,8 +409,8 @@ fn custom_extension_sub_editor_receives_context_and_commits_edits() {
         Some(Box::new(RecordingSubEditorHost {
             last_clip: std::sync::Arc::clone(&last_clip),
             last_waveform_columns: std::sync::Arc::clone(&last_waveform_columns),
-            effect: notwig_ext_api::CommandEffect::Apply {
-                edits: vec![notwig_ext_api::CommandEdit::AudioCurves {
+            effect: notwig_core::CommandEffect::Apply {
+                edits: vec![notwig_core::CommandEdit::AudioCurves {
                     clip_id: clip,
                     gain_curve: None,
                     pan_curve: Some(Some(curve)),

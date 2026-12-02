@@ -8,7 +8,7 @@ repository.workspace = true
 
 [dependencies]
 notwig-core = { workspace = true, default-features = false }
-notwig-ui-layout.workspace = true
+notwig-ui.workspace = true
 notwig-ext-macros.workspace = true
 serde.workspace = true
 serde_json.workspace = true

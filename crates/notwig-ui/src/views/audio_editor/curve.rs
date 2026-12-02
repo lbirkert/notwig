@@ -4,9 +4,9 @@
 //! `widgets::line_editor` surface and canonical clip curve command path.
 
 use egui::{Id, Rect};
+use notwig_core::CurveTarget;
 use notwig_core::sequencer::AudioClipData;
 use notwig_core::{ClipEntity, Curve, TempoMap, TimeMus};
-use notwig_ext_api::CurveTarget;
 
 use crate::intent::UiIntent;
 use crate::runtime::RuntimeView;

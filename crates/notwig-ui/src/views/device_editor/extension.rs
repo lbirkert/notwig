@@ -2,10 +2,13 @@ use std::collections::BTreeMap;
 
 use egui::{Color32, Sense, Vec2};
 use notwig_core::dsp::{DeviceSpec, ParamKind};
-use notwig_core::{DeviceInstance, Norm01, ParamValue};
-use notwig_ext_api::{
-    Color, DeviceDrawContext, DeviceMeterSnapshot, PanelAction, PanelInput, ThemeSnapshot,
+use notwig_core::extension_panel::context::{
+    DeviceDrawContext, DeviceMeterSnapshot, ThemeSnapshot,
 };
+use notwig_core::extension_panel::geometry::Color;
+use notwig_core::extension_panel::panel::PanelAction;
+use notwig_core::extension_panel::panel_frame::PanelInput;
+use notwig_core::{DeviceInstance, Norm01, ParamValue};
 
 use super::panel_render::{paint_panel_frame, panel_input, to_cursor};
 use crate::shell::NotwigUi;
