@@ -29,7 +29,7 @@ or commands uses the types in this crate.
 - File or bundle I/O (see `notwig-project`).
 - UI or `egui` state (see `notwig-ui`).
 - Real-time audio execution (see `notwig-engine`).
-- Plugin loading (see `notwig-plugins`).
+- Plugin loading (see `notwig-engine::plugins`).
 - Device UI layout (see `notwig-ui`).
 - ID allocation or randomness. Callers supply stable IDs for created entities.
 

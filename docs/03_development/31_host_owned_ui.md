@@ -33,7 +33,7 @@ flowchart TD
   Builder["UiBuilder<br/>guest layout state"]
   Core["notwig-ui-layout<br/>measure / place / scene"]
   Fonts["Guest font assets<br/>update_assets"]
-  Paint["notwig-renderer<br/>egui paint"]
+  Paint["notwig-app::ui_renderer<br/>egui paint"]
   Egui["egui fonts and Painter"]
 
   App --> Shell
@@ -51,7 +51,7 @@ Dependency direction:
   dependency.
 - `notwig-ext-api` owns `UiBuilder`, `AppExtension`, fonts, and the guest engine.
 - `notwig-ext` owns loading, asset delivery, and the extension runtime.
-- `notwig-renderer` paints a placed scene and does not know extension traits.
+- `notwig-app::ui_renderer` paints a placed scene and does not know extension traits.
 
 ## 3. Root app contract
 
@@ -239,7 +239,7 @@ content with an infinite scroll axis and clips the child to the viewport.
 
 ## 7. Host paint
 
-`notwig-renderer::Renderer` implements `TextMeasurer` using the host
+`notwig_app::ui_renderer::Renderer` implements `TextMeasurer` using the host
 `egui::Context` and paints a placed scene:
 
 ```rust

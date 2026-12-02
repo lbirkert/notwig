@@ -1,6 +1,6 @@
 # Plugins
 
-`notwig-plugins` is the only crate that knows plugin formats. It owns the
+`notwig-engine::plugins` is the only module that knows plugin formats. It owns the
 format-agnostic host/adapter contracts, discovery and cache, metadata probing,
 instances, state, and native editor windows. `notwig-engine` bridges instances
 into the device graph. Native desktop builds compile VST3, VST2, CLAP, LV2, AU,
@@ -15,12 +15,12 @@ Related: [`Audio Processing`](02_audio_processing.md),
 `notwig-rack` is a self-contained plugin-wrapper family vendored under
 `crates/notwig-rack`. It is not coupled to Notwig crates and has its own
 architecture guide, examples, and license files. Notwig consumes it through
-`notwig-plugins`; the rack knows formats and native windows, while Notwig owns
+`notwig-engine::plugins`; the rack knows formats and native windows, while Notwig owns
 device graphs, policy, project state, and transport.
 
 ```mermaid
 flowchart TB
-  App[notwig-plugins adapters] --> Umbrella[notwig-rack umbrella]
+  App[notwig-engine::plugins adapters] --> Umbrella[notwig-rack umbrella]
   Umbrella --> Editor[notwig-rack-editor]
   Umbrella --> VST3[notwig-rack-vst3]
   Umbrella --> VST2[notwig-rack-vst2]
@@ -49,7 +49,7 @@ flowchart TB
 
 The core crate has no format FFI and no platform windowing. Format crates depend
 only on core, never on the umbrella. A host can depend on one format crate
-without pulling in the others. `notwig-plugins` is the only Notwig crate that
+without pulling in the others. `notwig-engine::plugins` is the only Notwig module that
 turns these wrappers into `DeviceProcessor`s.
 
 ### Control flow
@@ -75,7 +75,7 @@ sequenceDiagram
 ```
 
 The rack does not decide scan roots, blacklist policy, project state, or graph
-topology. Those live in `notwig-plugins`, `notwig-app`, and `notwig-engine`.
+topology. Those live in `notwig-engine::plugins` and `notwig-app`.
 The rack's `Plugin::process` is real-time-sensitive; format crates keep native
 ABI types and platform windows inside their own crate.
 
@@ -226,7 +226,7 @@ Native editors live in the engine child, not the UI process. The adapter
 outer native window, platform event pump, editor sizing, parameter polling,
 Space-key handling, and PNG capture. AppKit hosts macOS windows; Linux and
 Windows use `winit` and pass an X11 window id, a Wayland surface, or `HWND` to
-the plugin. `notwig-plugins::NativePluginWindow`
+the plugin. `notwig_engine::plugins::NativePluginWindow`
 is a thin adapter: it loads the plugin through the format adapter, maps
 descriptor/state types, and feeds the engine monitor tap into the rack editor
 instance. Each editor is a separate plugin instance from the DSP instance, so
@@ -288,7 +288,7 @@ previously closed.
 | AU3 | feature `au3` + Apple target | registry (paths ignored) | delegates to AU v2 | yes | Load reuses the AU v2 loader. |
 | ARA (CLAP/VST3/AU) | feature `ara` | per companion format | host runtime | per plugin | Framework-level only; Notwig does not yet map clips to ARA sources. |
 
-`notwig-plugins` has no default format features; the native app enables all six.
+`notwig-engine` exposes the plugin format features; the native app enables all six.
 Adapter registration is feature-gated, and AU/AU3 are additionally gated to Apple
 targets. Format enablement in `PluginFormat::enabled` is compiled-feature based.
 
@@ -298,7 +298,7 @@ targets. Format enablement in `PluginFormat::enabled` is compiled-feature based.
 and archive providers, and a checked document graph. CLAP, VST3, and AU expose
 their companion discovery/binding entry points behind the `ara` feature; AU3
 forwards to AU. `PluginInfo::supports_ara` carries scan-time capability.
-`notwig-plugins` forwards the feature and exposes `supports_ara` on descriptors
+`notwig-engine` forwards the feature and exposes `supports_ara` on descriptors
 and capabilities; the app, engine, and UI do not yet map clips to ARA sources or
 host ARA editors. The ARA host runtime lives in the vendored
 `notwig-rack-ara` crate.
@@ -324,7 +324,7 @@ host ARA editors. The ARA host runtime lives in the vendored
 
 ## 9. Integration fixture and manual matrix
 
-`crates/notwig-plugins/tests/fixtures/truce_test_plugin` is a local truce
+`crates/notwig-engine/tests/fixtures/truce_test_plugin` is a local truce
 plugin with three parameters (gain, bypass, mode) and an editor. It is built
 outside the Notwig workspace by `scripts/test-plugins.sh`, which selects the
 formats available on the host, sets `LV2_PATH` to a dedicated directory, and

@@ -102,18 +102,18 @@ The plugin scan cache is disposable and is invalidated by its schema version.
 
 ## 6. Cross-platform plugin tests
 
-The parity harness is a normal Cargo test target. Default `notwig-plugins`
+The parity harness is a normal Cargo test target. Default `notwig-engine`
 features enable CLAP, VST3, and VST2:
 
 ```sh
-cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio
-cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio --no-gui
+cargo test -p notwig-engine --test plugin_format_parity -- --no-audio
+cargo test -p notwig-engine --test plugin_format_parity -- --no-audio --no-gui
 ```
 
 Add formats or filters with the normal feature and harness arguments:
 
 ```sh
-cargo test -p notwig-plugins --test plugin_format_parity \
+cargo test -p notwig-engine --test plugin_format_parity \
   --features clap,vst3,vst2,lv2 -- --no-gui --filter=surge
 ```
 
@@ -122,7 +122,7 @@ per host OS, sets the platform cache path, and writes a timestamped report. It
 runs on macOS, Linux, and Windows under Git Bash/MSYS/WSL. Windows PowerShell
 users can run `scripts/test-plugin-parity.ps1` instead.
 
-The fixture editor suite is `cargo test -p notwig-plugins --test plugin_editor`
+The fixture editor suite is `cargo test -p notwig-engine --test plugin_editor`
 after `scripts/test-plugins.sh` has built and staged the truce fixture. Set
 `NOTWIG_PLUGIN_TEST_EDITOR=1` to actually open windows.
 
@@ -179,7 +179,7 @@ For the Ubuntu and Windows 11 Proxmox VMs, validate at least:
 ```sh
 cargo check --workspace --all-targets
 cargo test --workspace
-cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio
+cargo test -p notwig-engine --test plugin_format_parity -- --no-audio
 ```
 
 On Linux, run the editor/parity GUI path under `xvfb-run`. On Windows, run from a desktop session so winit can create windows and GDI can capture them.

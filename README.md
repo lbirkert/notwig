@@ -73,7 +73,7 @@ cargo run -p notwig-app -- ui path/to/project.notwig
 Cross-platform plugin parity tests run through Cargo:
 
 ```sh
-cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio --no-gui
+cargo test -p notwig-engine --test plugin_format_parity -- --no-audio --no-gui
 ```
 
 Packaging assets live under `package/`. Build a Linux AppImage with

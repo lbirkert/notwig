@@ -13,7 +13,7 @@ flowchart TB
   UI["notwig-ui<br/>egui views"]
   Engine["notwig-engine<br/>real-time execution"]
   DSP["notwig-core::dsp<br/>device plans"]
-  Plugins["notwig-plugins<br/>hosted instruments/effects"]
+  Plugins["notwig-engine::plugins<br/>hosted instruments/effects"]
   Core["notwig-core<br/>domain, protocol"]
   Project["notwig-project<br/>bundles, assets,<br/>audio import/export"]
 
@@ -36,7 +36,7 @@ Dependency direction is inward:
 - `notwig-project` depends on core.
 - Device contracts, plan compilation, and stock devices live in
   `notwig-core::dsp`; core stays free of I/O, UI, and real-time execution.
-- `notwig-plugins` depends on core (including DSP contracts).
+- `notwig-engine::plugins` depends on core DSP contracts and hosts plugin instances.
 - `notwig-engine` depends on core and plugins.
 - `notwig-ui` depends on core, project, the extension API, and the host
   renderer; it does not depend on engine internals. Its dependency-light
@@ -51,11 +51,9 @@ target-specific edges are marked.
 
 ```mermaid
 flowchart TD
-  Web["notwig-web"] --> App["notwig-app"]
   App --> UI["notwig-ui"]
   App --> Project["notwig-project"]
   App --> Engine["notwig-engine"]
-  App --> Plugins["notwig-plugins"]
   App --> Ext["notwig-ext"]
   App --> Api["notwig-ext-api"]
   App --> Core["notwig-core"]
@@ -73,7 +71,7 @@ flowchart TD
   Api --> Core
   Api --> Macros["notwig-ext-macros"]
   Api --> Layout["notwig-ui-layout"]
-  Renderer["notwig-renderer"] --> Layout
+  App --> Layout
 
   Devices["notwig-ext-devices"] --> Core
   Devices --> Api
@@ -92,14 +90,11 @@ Edges in detail:
 | `notwig-ext` | `notwig-core`, `notwig-ext-api` | `native` (wasmtime/libloading) and `web` features. |
 | `notwig-ext-devices` | `notwig-core`, `notwig-ext-api`, `notwig-ui` | All without default features. |
 | `cargo-notwig-ext` | `notwig-ext-api` | Scaffolding and packaging. |
-| `notwig-engine` | `notwig-core`, `notwig-plugins` | Real-time execution. |
-| `notwig-plugins` | `notwig-core`; optional `notwig-rack` | Format adapters are feature-gated. |
+| `notwig-engine` | `notwig-core`; optional `notwig-rack`, `notwig-rack-editor` | Real-time execution and plugin hosting. |
 | `notwig-ui-layout` | none (external `emath`) | No-paint layout tree, measure/place, and scenes; no extension or host dependency. |
-| `notwig-renderer` | `notwig-ui-layout` | Egui paint adapter over the layout core. |
 | `notwig-ui` | `notwig-core`; optional `notwig-project`, `notwig-ext-api` | The `app` feature enables the optional edges. |
-| `notwig-app` | `notwig-core`, `notwig-project`, `notwig-ext-api`, `notwig-ext`, `notwig-engine`, `notwig-plugins`, `notwig-ui` | Native and wasm targets add their own platform dependencies. |
-| `notwig-web` | `notwig-app` | Browser entry point. |
-| `notwig-rack` | none (separate workspace) | Vendored plugin wrappers consumed by `notwig-plugins`. |
+| `notwig-app` | `notwig-core`, `notwig-project`, `notwig-ext-api`, `notwig-ext`, `notwig-engine`, `notwig-ui` | Native binary and browser cdylib; renderer and web entry live here. |
+| `notwig-rack` | none (separate workspace) | Vendored plugin wrappers consumed by `notwig-engine::plugins`. |
 
 The graph must stay acyclic. Shared boundary types belong in the lowest crate
 that needs them; most cross-layer types live in `notwig-core`.
@@ -231,7 +226,7 @@ rate stays project-scoped.
 
 ### Browser target
 
-`notwig-web` compiles the application to `wasm32-unknown-unknown` and starts the
+`notwig-app` compiles the browser library to `wasm32-unknown-unknown` and starts the
 same `notwig-ui`/`notwig-engine` composition through `eframe::WebRunner`.
 Platform edges are selected by target:
 
@@ -263,12 +258,11 @@ engine.
 | `notwig-ext-devices` | Example and stock extension devices built against the SDK and shared `notwig-ui` components | Host behavior or app UI code |
 | `cargo-notwig-ext` | Scaffolding and target-specific extension ZIP packaging | UI or runtime host behavior |
 | `notwig-engine` | Real-time playback, plan application, scheduling, transport, meters | Mutating `ProjectDoc`, blocking the audio callback |
-| `notwig-plugins` | Plugin discovery/cache, host adapters, instance/state/editor lifecycle | Leaking format-specific types across the crate boundary |
-| `notwig-ui-layout` | Serializable layout tree, egui-compatible measure/place, placed scenes, text measurer contract | egui painter, extension/app state |
-| `notwig-renderer` | Host egui paint adapter, text re-shaping, core-widget theme, guest-leaf discovery | Extension API/runtime state, project state, input |
+| `notwig-engine::plugins` | Plugin discovery/cache, host adapters, instance/state/editor lifecycle | Leaking format-specific types across the module boundary || `notwig-ui-layout` | Serializable layout tree, egui-compatible measure/place, placed scenes, text measurer contract | egui painter, extension/app state |
+| `notwig-app::ui_renderer` | Host egui paint adapter, text re-shaping, core-widget theme, guest-leaf discovery | Extension API/runtime state, project state, input |
 | `notwig-ui` | `egui` shell, views, editors, interaction, intents, runtime projection, shared extension components, guest panel compositing | Canonical state, engine internals, blocking work |
 | `notwig-app` | Composition, workspace policy, audio I/O, thread wiring, dialogs, history | Reusable domain/DSP logic |
-| `notwig-web` | Browser entry point, wasm-bindgen handle, WebRunner startup | UI/domain/DSP behavior |
+| `notwig-app` | Browser entry point, wasm-bindgen handle, WebRunner startup | UI/domain/DSP behavior |
 | `notwig-rack` | Vendored VST3/VST2/CLAP/LV2/AU/AU3 wrapper crates outside the workspace | Notwig domain or UI behavior |
 
 ## Threads and processes
@@ -323,7 +317,7 @@ entrypoint and `Workspace`; the engine process lifecycle is in
   shared algebra and clipboard.
 - **Panels/windows**: keep view code in `notwig-ui`, emit `UiIntent` values, and
   implement the behavior in `notwig-app::Workspace` or `gui`.
-- **Plugin formats**: implement a `HostAdapter` in `notwig-plugins`; keep
+- **Plugin formats**: implement a `HostAdapter` in `notwig-engine::plugins`; keep
   format-specific types inside that crate.
 - **Extensions**: add host behavior in `crates/notwig-ext/notwig-ext` and
   shared ABI/panel types in `notwig-ext-api`. Source manifests omit

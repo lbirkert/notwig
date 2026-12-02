@@ -31,7 +31,7 @@ events. The document is never mutated here.
 - `ProjectDoc` mutation or project persistence.
 - The OS audio stream (see `notwig-app/src/audio/`).
 - Device specifications or graph compilation (see `notwig-core::dsp`).
-- Plugin scanning or loading policy (see `notwig-plugins`).
+- Plugin discovery, hosting, state, cache, and native editor adapters live in `plugins/`.
 - UI state or meters rendering.
 
 ## Real-time rules

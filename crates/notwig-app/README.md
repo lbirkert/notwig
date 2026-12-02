@@ -62,7 +62,7 @@ cargo test -p notwig-app --no-default-features --features native
 - Bundle format or audio decoding (see `notwig-project`).
 - Device contracts or graph compilation (see `notwig-core::dsp`).
 - Real-time processing (see `notwig-engine`).
-- Plugin format adapters (see `notwig-plugins`).
+- Plugin format adapters (see `notwig-engine::plugins`).
 - Reusable views or widgets (see `notwig-ui`).
 
 ## Module map

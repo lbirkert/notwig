@@ -73,7 +73,7 @@ stock UI panels) use the same points but are owned by the fixed
 | `notwig-ext-devices` | Bundled device extension pack |
 | `cargo-notwig-ext` | Scaffolding and target-specific packaging |
 | `notwig-ui-layout` | No-paint layout tree, measure/place, scenes, and text measurement contract |
-| `notwig-renderer` | Host egui paint adapter over the layout core |
+| `notwig-app::ui_renderer` | Host egui paint adapter over the layout core |
 | `notwig-ui` | Panel compositing, UI-op tree conversion, shared controls, core panels, clipboard call sites |
 | `notwig-app` | Composition, extension manager UI, workspace clipboard provider, command dispatch |
 | `notwig-core` | Shared domain types such as `Clipboard`, `DeviceSpec`, and `CommandEffect` |
@@ -557,7 +557,7 @@ panics.
   sub-editors, bottom panels, and device packages.
 - `notwig-ui/tests/extension_*.rs`: panel compositing, bottom-panel registry, and
   clipboard replacement.
-- `notwig-web` and `notwig-ext/src/web/`: browser parity checks.
+- `notwig-app::web` and `notwig-ext/src/web/`: browser parity checks.
 - `notwig-ext-devices/tests/`: bundled device contracts and DSP.
 - `notwig-ext-example/tests/`: end-to-end registration, command execution, and UI
   panel draws.
