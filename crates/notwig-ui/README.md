@@ -4,8 +4,8 @@ Pure `egui` drawing toolkit.
 
 ## Purpose
 
-`notwig-ui` provides reusable, domain-agnostic drawing primitives: controls,
-the shared palette, drag helpers, the no-paint layout core, and the `UiBuilder`
+`notwig-ui` provides reusable, domain-agnostic drawing primitives: the shared
+palette, drag helpers, the no-paint layout core, and the `UiBuilder`
 immediate-mode layout/input model. It has no workspace dependencies and knows
 nothing about Notwig domain types or extension contracts.
 
@@ -14,8 +14,6 @@ curve widgets live in `notwig-ext-api`.
 
 ## Owns
 
-- Generic egui controls: labels, sections, toggles, dropdowns, knobs, value
-  drags, stereo meters, and volume faders.
 - The shared color palette.
 - Coarse/fine drag accumulation helpers.
 - The no-paint layout tree, measure/place, and scene types (`ui_layout`).
@@ -32,7 +30,6 @@ curve widgets live in `notwig-ext-api`.
 
 | Module | Contents |
 |---|---|
-| `components/` | Extension-neutral egui controls, meters, and value drags |
 | `palette.rs` | Shared color constants |
 | `fine_drag.rs` | Shared coarse/fine drag offsets |
 | `ui_builder.rs` | Immediate-mode builder, frame input, responses, and actions |

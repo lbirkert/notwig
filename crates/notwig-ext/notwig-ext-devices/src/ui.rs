@@ -2,7 +2,7 @@
 
 use egui::{Align2, FontId, Sense, Vec2};
 use notwig_ext_api::egui;
-use notwig_ui::{knob, palette};
+use notwig_ext_api::{knob, palette};
 
 /// Paints the small caption under a knob cell.
 pub(crate) fn knob_label(ui: &egui::Ui, rect: egui::Rect, label: &str) {

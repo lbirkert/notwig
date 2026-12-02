@@ -447,6 +447,12 @@ impl UiBuilder {
         self.min_rect().size() + self.container.padding().size()
     }
 
+    /// Returns the remaining space before wrapping.
+    #[must_use]
+    pub fn available_size(&self) -> Vec2 {
+        self.layout.available_size_before_wrap()
+    }
+
     /// Adds a label with the default text style.
     pub fn label(&mut self, text: impl Into<String>) {
         self.label_with_style(text, UiTextStyle::default());

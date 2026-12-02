@@ -24,6 +24,7 @@ mod plugins;
 mod recording;
 mod shortcuts;
 pub mod ui_builder_host;
+pub mod ui_host;
 pub mod ui_renderer;
 
 #[cfg(not(target_arch = "wasm32"))]

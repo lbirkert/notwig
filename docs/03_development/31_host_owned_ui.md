@@ -2,8 +2,10 @@
 
 Status: the no-paint layout core, guest `UiBuilder`, child/add composition,
 `AppExtension` contract, `update_assets` ABI, and host egui painter are
-implemented. The application shell is not yet migrated to the app extension
-contract, and input/hit testing is not wired.
+implemented. The app now draws through `AppExtension::draw` via
+`notwig-app::UiHost`. The core app extension currently renders un-migrated
+regions through a full-screen legacy guest leaf while regions move to the
+builder.
 
 This page describes the current extension UI pipeline. The authoritative design
 record is [`plan/UI_BUILDER.md`](../../plan/UI_BUILDER.md).
@@ -284,16 +286,15 @@ viewport.
 
 ## 8. Current gaps
 
-- The application shell still renders through the existing `notwig-ext-core` views.
-  It has not been moved to `AppExtension::draw`.
-- `UiBuilder` now carries input and actions and supports immediate-mode
-  `Response` checks, but the host does not yet feed live input or drain actions.
-  Focus, persistent drag capture, and scroll offsets are still pending.
+- The core app extension currently draws the legacy application as one
+  full-screen guest leaf. Sidebar, arranger, editor, and panel regions still need
+  their builder ports.
+- `UiBuilder` carries input and actions and supports immediate-mode `Response`
+  checks. Persistent drag capture, focus routing, and scroll offsets are still
+  pending.
 - The guest asset source and update trigger are not connected to the app theme
   loader.
 - Generic node IDs are present, but action-to-intent routing is not wired.
-- The old guest-egui panel path remains the only package-facing UI path until
-  the shell and builder host are integrated.
 
 See [`Extension System`](19_extension_system.md) and
 [`Task Runtime and Polling ABI`](30_task_runtime.md) for the surrounding

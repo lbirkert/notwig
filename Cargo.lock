@@ -2681,7 +2681,6 @@ version = "0.1.0"
 dependencies = [
  "notwig-core",
  "notwig-ext-api",
- "notwig-ui",
  "serde_json",
  "uuid",
 ]

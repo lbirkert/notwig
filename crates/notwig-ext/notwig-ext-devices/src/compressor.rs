@@ -6,7 +6,7 @@ use egui::{Align2, FontId, Sense, Vec2};
 use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
 use notwig_core::{DeviceKind, ParamId, SchemaVersion};
 use notwig_ext_api::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
-use notwig_ui::{draw_stereo_meter_with_peak, palette, section};
+use notwig_ext_api::{draw_stereo_meter_with_peak, palette, section};
 use uuid::Uuid;
 
 use crate::dynamics::{MeterHistory, ThresholdCurve, paint_history_graph};

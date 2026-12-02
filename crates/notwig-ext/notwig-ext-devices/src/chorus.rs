@@ -6,7 +6,7 @@ use egui::{Align2, FontId, Sense, Stroke, Vec2};
 use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
 use notwig_core::{DeviceKind, ParamId, SchemaVersion};
 use notwig_ext_api::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
-use notwig_ui::{dropdown, palette, section};
+use notwig_ext_api::{dropdown, palette, section};
 use uuid::Uuid;
 
 use crate::ui::knob_cell;

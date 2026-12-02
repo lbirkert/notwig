@@ -6,7 +6,7 @@ use egui::{Align2, FontId, Sense, Stroke, Vec2};
 use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
 use notwig_core::{DeviceKind, ParamId, ParamValue, SchemaVersion};
 use notwig_ext_api::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
-use notwig_ui::{dropdown, palette, section};
+use notwig_ext_api::{dropdown, palette, section};
 use uuid::Uuid;
 
 use crate::dynamics::PeakMeter;
@@ -256,7 +256,7 @@ impl DeviceExtension for TransientDevice {
             }
             let (meter_rect, _) =
                 ui.allocate_exact_size(Vec2::new((width - 110.0).max(20.0), 20.0), Sense::hover());
-            notwig_ui::draw_stereo_meter_with_peak(
+            notwig_ext_api::draw_stereo_meter_with_peak(
                 ui.painter(),
                 meter_rect,
                 self.meter.left,

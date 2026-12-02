@@ -8,8 +8,10 @@
 //! `notwig-ui`. It is conceptually a separate extension package; the code lives
 //! here until it is split into dedicated `notwig-ext-*` crates.
 
+pub use notwig_ext_api::components::*;
 pub use notwig_ui::*;
 
+pub mod app_extension;
 pub mod automation;
 pub mod commands;
 pub mod format;
@@ -26,6 +28,7 @@ pub use notwig_ext_api::{
     curve_selection, extension_ui, line_editor, snap_step_label, snap_time, timeline_grid,
 };
 
+pub use app_extension::{AppExtension, LEGACY_APP_LEAF};
 pub use commands::{CommandRegistry, KeyChord, ShortcutCommand, Shortcuts};
 pub use format::{format_db, format_param};
 pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};

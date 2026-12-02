@@ -11,7 +11,7 @@ pub(crate) use crate::format::{format_db, format_param};
 pub use crate::{SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, snap_step_label, snap_time};
 pub(crate) use crate::{area, beats_to_time, curve_selection, line_editor, timeline_grid};
 pub(crate) use draggable_number::draggable_number;
-pub(crate) use notwig_ui::components::{
+pub(crate) use notwig_ext_api::components::{
     DB_MAX, DB_MIN, draw_stereo_meter, knob, value_drag, volume_fader,
 };
 

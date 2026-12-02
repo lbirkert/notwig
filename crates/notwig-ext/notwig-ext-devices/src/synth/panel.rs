@@ -3,7 +3,7 @@
 use egui::{Sense, Vec2};
 use notwig_core::ParamValue;
 use notwig_ext_api::{DeviceMeterSnapshot, egui, panel_frame};
-use notwig_ui::{dropdown, knob, section};
+use notwig_ext_api::{dropdown, knob, section};
 
 use super::SynthDevice;
 use super::params::{

@@ -35,10 +35,13 @@ extern crate self as notwig_ext_api;
 
 pub mod abi;
 pub mod area;
+pub mod arranger;
 pub mod audio_editor;
+pub mod audio_editor_bottom_panel;
 pub mod bottom_panel;
 pub mod clipboard;
 pub mod command;
+pub mod components;
 pub mod config;
 pub mod context;
 pub mod cursor;
@@ -59,6 +62,7 @@ pub mod registration;
 pub mod registry;
 pub mod rpc;
 pub mod runtime;
+pub mod sidebar;
 pub mod snap;
 pub mod status;
 pub mod target;
@@ -77,6 +81,10 @@ pub fn beats_to_time(beats: f64) -> TimeMus {
 }
 
 pub use abi::{ABI_VERSION, AbiStatus, MAX_OUTPUT_BYTES, pack_ptr_len, unpack_ptr_len};
+pub use arranger::{
+    ArrangerExtension, ArrangerExtensionDispatcher, ArrangerExtensionHandle,
+    ArrangerExtensionRequest, ArrangerExtensionResponse, EP_NOTWIG_ARRANGER,
+};
 pub use audio_editor::{
     AUDIO_SUB_EDITOR_CONTRACT, AUDIO_SUB_EDITOR_POINT, AudioSubEditorClip, AudioSubEditorContext,
     AudioSubEditorDescriptor, AudioSubEditorExtension, AudioSubEditorExtensionDispatcher,
@@ -85,6 +93,11 @@ pub use audio_editor::{
     AudioSubEditorSelectionActions, AudioWaveformColumn, AudioWaveformPreview, CurveTarget,
     EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, MAX_AUDIO_SUB_EDITOR_CLIPBOARD_POINTS,
     MAX_AUDIO_SUB_EDITOR_TITLE_BYTES,
+};
+pub use audio_editor_bottom_panel::{
+    AudioEditorBottomPanelExtension, AudioEditorBottomPanelExtensionDispatcher,
+    AudioEditorBottomPanelExtensionHandle, AudioEditorBottomPanelExtensionRequest,
+    AudioEditorBottomPanelExtensionResponse, EP_NOTWIG_AUDIO_EDITOR_BOTTOM_PANEL,
 };
 pub use bitcode;
 pub use bottom_panel::{
@@ -101,6 +114,10 @@ pub use command::{
     CommandUiRequest, EP_COMMANDS, MAX_COMMAND_CONTEXT_NOTES, MAX_COMMAND_CONTEXT_SLICES,
     MAX_COMMAND_DESCRIPTION_BYTES, MAX_COMMAND_EDITS, WhenError, evaluate_when, validate_when,
 };
+pub use components::{
+    DB_MAX, DB_MIN, button, divider, draw_stereo_meter, draw_stereo_meter_with_peak, dropdown,
+    knob, label, section, toggle, value_drag, volume_fader,
+};
 pub use config::{CONFIG_VERSION, DEFAULT_INDEX_URL, ExtensionConfig};
 pub use context::{DeviceDrawContext, DeviceMeterSnapshot, ThemeSnapshot};
 pub use cursor::CursorIcon;
@@ -116,6 +133,7 @@ pub use manifest::{
 };
 pub use note::{NOTE_EVENT_BYTES, NoteEvent, NoteKind, decode_note_event, encode_note_event};
 pub use notwig_ext_macros::{notwig_ext, notwig_ext_impl, notwig_ext_trait, notwig_extension};
+pub use notwig_ui::palette;
 pub use panel::{DevicePanelHost, PanelAction};
 pub use panel_frame::{
     MAX_PANEL_FRAME_BYTES, PanelEvent, PanelFrame, PanelImage, PanelInput, PanelMesh,
@@ -134,6 +152,10 @@ pub use rpc::{
 };
 pub use runtime::{RuntimeRequest, RuntimeResponse};
 pub use serde;
+pub use sidebar::{
+    EP_NOTWIG_SIDEBAR, SidebarExtension, SidebarExtensionDispatcher, SidebarExtensionHandle,
+    SidebarExtensionRequest, SidebarExtensionResponse,
+};
 pub use snap::{SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, snap_step_label, snap_time};
 pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};
 pub use task::{Cx, HostApi, HostCallRequest, HostCalls, Task, TaskPoll, block_on};

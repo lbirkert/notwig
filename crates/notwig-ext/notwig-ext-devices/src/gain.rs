@@ -2,7 +2,7 @@ use egui::{Align2, FontId, Sense, Vec2};
 use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
 use notwig_core::{DeviceKind, ParamId, ParamValue, SchemaVersion};
 use notwig_ext_api::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
-use notwig_ui::{knob, label, palette, section};
+use notwig_ext_api::{knob, label, palette, section};
 use uuid::Uuid;
 
 /// Device type id for the stock gain device.

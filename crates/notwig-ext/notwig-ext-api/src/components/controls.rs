@@ -1,6 +1,6 @@
 use egui::RichText;
 
-use crate::palette;
+use notwig_ui::palette;
 
 /// Draws a compact uppercase section heading.
 pub fn section(ui: &mut egui::Ui, title: &str) {

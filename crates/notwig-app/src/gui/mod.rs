@@ -792,7 +792,16 @@ impl eframe::App for NotwigApp {
             self.ui.registry.register(spec.clone());
         }
         self.ui.apply_selection(&self.workspace.selection);
-        let intents = self.ui.show(ctx, &self.workspace.doc, &runtime);
+        let app_extension = notwig_ext_core::AppExtension::default();
+        let ui_host = crate::ui_host::UiHost::new(ctx.clone());
+        let mut intents = Vec::new();
+        let ui = &mut self.ui;
+        let doc = &self.workspace.doc;
+        let _actions = ui_host.draw(ctx, ctx.screen_rect(), &app_extension, |key, _rect| {
+            if key == notwig_ext_core::LEGACY_APP_LEAF {
+                intents = ui.show(ctx, doc, &runtime);
+            }
+        });
         let mut selection_restored = false;
         for intent in intents {
             selection_restored |= matches!(&intent, UiIntent::Undo | UiIntent::Redo);

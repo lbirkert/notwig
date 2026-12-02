@@ -112,7 +112,15 @@ The built-in points are:
 | `EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR` | `notwig.audio_editor.sub_editor` | Many | Audio-editor sub-editor descriptor and draw |
 | `EP_NOTWIG_BOTTOM_PANEL` | `notwig.bottom_panel` | Many, one open | Bottom-panel descriptor and draw |
 | `EP_NOTWIG_APP` | `notwig.app` | Single | Root app shell draw over an owned `UiBuilder` |
+| `EP_NOTWIG_SIDEBAR` | `notwig.sidebar` | Single | Sidebar region draw over an owned `UiBuilder` |
+| `EP_NOTWIG_ARRANGER` | `notwig.arranger` | Single | Arranger region draw over an owned `UiBuilder` |
+| `EP_NOTWIG_AUDIO_EDITOR_BOTTOM_PANEL` | `notwig.audio_editor_bottom_panel` | Single | Audio-editor bottom-panel draw over an owned `UiBuilder` |
 | `EP_NOTWIG_CLIPBOARD` | `notwig.clipboard` | Single | Clipboard provider |
+
+`notwig-ext-core::AppExtension` composes the region points in order and is
+the built-in implementation of `EP_NOTWIG_APP`. `notwig-app::UiHost` creates the
+frame input, invokes the root extension, paints the returned scene, and drains
+the frame actions.
 
 ### 4.2 The two registration paths
 

@@ -1,6 +1,6 @@
 use egui::{Color32, CornerRadius, Rect, Sense, Stroke, StrokeKind};
 
-use crate::palette;
+use notwig_ui::palette;
 
 /// Default decibel range for track volume faders.
 pub const DB_MIN: f32 = -60.0;

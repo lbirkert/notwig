@@ -138,7 +138,6 @@ fn cargo_toml(package_name: &str) -> String {
     CARGO_TEMPLATE
         .replace("__PACKAGE_NAME__", package_name)
         .replace("__CORE_PATH__", &toml_path(&crates.join("notwig-core")))
-        .replace("__UI_PATH__", &toml_path(&crates.join("notwig-ui")))
         .replace(
             "__EXT_API_PATH__",
             &toml_path(&crates.join("notwig-ext/notwig-ext-api")),
@@ -195,7 +194,6 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 notwig-core = { path = "__CORE_PATH__", default-features = false }
-notwig-ui = { path = "__UI_PATH__", default-features = false }
 notwig-ext-api = { path = "__EXT_API_PATH__" }
 uuid = { version = "1", default-features = false, features = ["serde", "std"] }
 "#;
@@ -204,7 +202,7 @@ const DEVICE_TEMPLATE: &str = r#"use egui::{Align2, FontId, Sense, Vec2};
 use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
 use notwig_core::{DeviceKind, ParamId, SchemaVersion};
 use notwig_ext_api::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
-use notwig_ui::{knob, palette, section};
+use notwig_ext_api::{knob, palette, section};
 use uuid::Uuid;
 
 pub const TYPE_ID: &str = "__EXTENSION_ID__";
