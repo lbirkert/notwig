@@ -16,7 +16,7 @@ soon as its builder implementation lands.
 - [x] Stage 1 — Interaction core
 - [x] Stage 2 — Drawing primitives
 - [~] Stage 3 — Widget library (button, checkbox, switch, slider, drag value, knob, text edit, select, tooltip, overlay, scrollbar, window done; image/icon remaining)
-- [ ] Stage 4 — Region framework and host context
+- [~] Stage 4 — Region framework and host context (CoreUiState, native core region traits, and the state-aware draw entrypoint done; action routing, region registration, and the shell port remaining)
 - [ ] Stage 5 — Shell
 - [ ] Stage 6 — Sidebar / info
 - [ ] Stage 7 — Arranger

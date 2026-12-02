@@ -1,0 +1,16 @@
+//! Borrowed state passed to the core extension regions.
+
+use notwig_core::ProjectDoc;
+
+use crate::runtime::RuntimeView;
+use crate::views::shell::NotwigUi;
+
+/// Borrowed application state for one core-extension frame.
+pub struct CoreUiState<'a> {
+    /// Interactive view state and intents.
+    pub ui: &'a mut NotwigUi,
+    /// Canonical project document.
+    pub doc: &'a ProjectDoc,
+    /// Runtime projection for the frame.
+    pub runtime: &'a RuntimeView,
+}

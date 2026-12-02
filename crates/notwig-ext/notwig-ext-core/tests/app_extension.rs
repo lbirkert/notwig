@@ -1,36 +1,54 @@
 use std::sync::Arc;
 
 use egui::emath::{Pos2, Rect, vec2};
-use notwig_ext_api::{
-    AppExtension as AppExtensionTrait, ArrangerExtension, AudioEditorBottomPanelExtension,
-    EP_NOTWIG_ARRANGER, EP_NOTWIG_AUDIO_EDITOR_BOTTOM_PANEL, EP_NOTWIG_SIDEBAR, ExtensionError,
-    SidebarExtension, Task, UiBuilder, UiInput, block_on,
+use notwig_core::ids::{DeviceChain, Track};
+use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
+use notwig_ext_api::{ExtensionError, Task, UiBuilder, UiInput, block_on};
+use notwig_ext_core::{
+    AppExtension, ArrangerRegion, CoreUiState, EP_CORE_ARRANGER, EP_CORE_SHELL, NotwigUi,
+    RuntimeView, ShellRegion,
 };
-use notwig_ext_core::AppExtension;
+use uuid::Uuid;
 
-struct Sidebar;
+fn id<T>(n: u128) -> Id<T> {
+    Id::from_uuid(Uuid::from_u128(n))
+}
 
-impl SidebarExtension for Sidebar {
-    fn draw(&self, mut ui: UiBuilder) -> Task<Result<UiBuilder, ExtensionError>> {
-        ui.label("Sidebar");
+fn doc() -> ProjectDoc {
+    let meta = Meta {
+        name: "App extension".into(),
+        created_utc: 0,
+        modified_utc: 0,
+        sample_rate: SampleRate::DEFAULT,
+        tempo_bpm: 120.0,
+        time_sig_num: 4,
+        time_sig_den: 4,
+    };
+    ProjectDoc::new_template(meta, id::<Track>(1), id::<DeviceChain>(100)).unwrap()
+}
+
+struct Shell;
+
+impl ShellRegion for Shell {
+    fn draw(
+        &self,
+        _state: &mut CoreUiState<'_>,
+        mut ui: UiBuilder,
+    ) -> Task<Result<UiBuilder, ExtensionError>> {
+        ui.label("Shell");
         Task::ready(Ok(ui))
     }
 }
 
 struct Arranger;
 
-impl ArrangerExtension for Arranger {
-    fn draw(&self, mut ui: UiBuilder) -> Task<Result<UiBuilder, ExtensionError>> {
+impl ArrangerRegion for Arranger {
+    fn draw(
+        &self,
+        _state: &mut CoreUiState<'_>,
+        mut ui: UiBuilder,
+    ) -> Task<Result<UiBuilder, ExtensionError>> {
         ui.label("Arranger");
-        Task::ready(Ok(ui))
-    }
-}
-
-struct AudioPanel;
-
-impl AudioEditorBottomPanelExtension for AudioPanel {
-    fn draw(&self, mut ui: UiBuilder) -> Task<Result<UiBuilder, ExtensionError>> {
-        ui.label("Audio panel");
         Task::ready(Ok(ui))
     }
 }
@@ -46,27 +64,44 @@ fn root() -> UiBuilder {
 fn core_app_composes_regions() {
     let mut registry = notwig_ext_api::CoreExtensionRegistry::new();
     registry
-        .register(EP_NOTWIG_SIDEBAR, "test.sidebar", Arc::new(Sidebar))
-        .unwrap();
-    registry
-        .register(EP_NOTWIG_ARRANGER, "test.arranger", Arc::new(Arranger))
+        .register(
+            EP_CORE_SHELL,
+            "test.shell",
+            Arc::new(Shell) as Arc<dyn ShellRegion>,
+        )
         .unwrap();
     registry
         .register(
-            EP_NOTWIG_AUDIO_EDITOR_BOTTOM_PANEL,
-            "test.audio-panel",
-            Arc::new(AudioPanel),
+            EP_CORE_ARRANGER,
+            "test.arranger",
+            Arc::new(Arranger) as Arc<dyn ArrangerRegion>,
         )
         .unwrap();
 
     let app = AppExtension::from_registry(&registry);
-    let ui = block_on(app.draw(root())).unwrap();
+    let mut ui_state = NotwigUi::default();
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+    };
+    let ui = block_on(app.draw_with(&mut state, root())).unwrap();
     assert!(ui.size().y > 0.0);
 }
 
 #[test]
 fn core_app_without_regions_draws_the_legacy_leaf() {
     let app = AppExtension::default();
-    let ui = block_on(app.draw(root())).unwrap();
+    let mut ui_state = NotwigUi::default();
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+    };
+    let ui = block_on(app.draw_with(&mut state, root())).unwrap();
     assert!(ui.size().y > 0.0);
 }

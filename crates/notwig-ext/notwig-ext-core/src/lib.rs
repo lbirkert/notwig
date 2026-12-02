@@ -16,8 +16,10 @@ pub mod automation;
 pub mod commands;
 pub mod format;
 pub mod intent;
+pub mod regions;
 pub mod runtime;
 pub mod state;
+pub mod ui_state;
 pub mod views;
 pub mod waveform;
 pub mod widgets;
@@ -32,6 +34,10 @@ pub use app_extension::{AppExtension, LEGACY_APP_LEAF};
 pub use commands::{CommandRegistry, KeyChord, ShortcutCommand, Shortcuts};
 pub use format::{format_db, format_param};
 pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};
+pub use regions::{
+    ArrangerRegion, AudioEditorBottomPanelRegion, EP_CORE_ARRANGER,
+    EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL, EP_CORE_SHELL, EP_CORE_SIDEBAR, ShellRegion, SidebarRegion,
+};
 pub use runtime::{
     AudioChannelConfig, AudioChannelDirection, AudioChannelFormat, AudioDeviceView,
     AudioDriverView, AudioInputView, AudioSettingsValue, AudioSettingsView, DspAnalysisView,
@@ -43,6 +49,7 @@ pub use runtime::{
 pub use state::{
     EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
 };
+pub use ui_state::CoreUiState;
 pub use views::arranger::ClipDrag;
 pub use views::arranger::edit::{clamp_node_shift, paste_target};
 pub use views::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};

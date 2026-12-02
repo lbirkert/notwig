@@ -795,13 +795,21 @@ impl eframe::App for NotwigApp {
         let app_extension = notwig_ext_core::AppExtension::default();
         let ui_host = crate::ui_host::UiHost::new(ctx.clone());
         let mut intents = Vec::new();
-        let ui = &mut self.ui;
-        let doc = &self.workspace.doc;
-        let _actions = ui_host.draw(ctx, ctx.screen_rect(), &app_extension, |key, _rect| {
+        let (_actions, leaves) = {
+            let ui = &mut self.ui;
+            let doc = &self.workspace.doc;
+            let mut state = notwig_ext_core::CoreUiState {
+                ui,
+                doc,
+                runtime: &runtime,
+            };
+            ui_host.draw_core(ctx, ctx.screen_rect(), &app_extension, &mut state)
+        };
+        for (key, _rect) in leaves {
             if key == notwig_ext_core::LEGACY_APP_LEAF {
-                intents = ui.show(ctx, doc, &runtime);
+                intents = self.ui.show(ctx, &self.workspace.doc, &runtime);
             }
-        });
+        }
         let mut selection_restored = false;
         for intent in intents {
             selection_restored |= matches!(&intent, UiIntent::Undo | UiIntent::Redo);
