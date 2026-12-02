@@ -2,13 +2,14 @@
 // egui is licensed under MIT OR Apache-2.0.
 use emath::GuiRounding as _;
 use emath::{Align, Align2, NumExt as _, Pos2, Rect, Vec2, pos2, vec2};
+use serde::{Deserialize, Serialize};
 const INFINITY: f32 = f32::INFINITY;
 
 // ----------------------------------------------------------------------------
 
 /// This describes the bounds and existing contents of an [`Ui`][`crate::Ui`].
 /// It is what is used and updated by [`Layout`] when adding new widgets.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Region {
     /// This is the minimal size of the [`Ui`](crate::Ui).
     /// When adding new widgets, this will generally expand.
@@ -86,7 +87,7 @@ impl Region {
 // ----------------------------------------------------------------------------
 
 /// Layout direction, one of [`LeftToRight`](Direction::LeftToRight), [`RightToLeft`](Direction::RightToLeft), [`TopDown`](Direction::TopDown), [`BottomUp`](Direction::BottomUp).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Direction {
     LeftToRight,
     RightToLeft,
@@ -114,7 +115,7 @@ impl Direction {
 
 /// The layout of a [`Ui`][`crate::Ui`], e.g. "vertical & centered".
 ///
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[must_use]
 pub struct Layout {
     /// Main axis direction

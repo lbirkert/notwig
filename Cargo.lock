@@ -2650,6 +2650,7 @@ dependencies = [
  "egui",
  "notwig-core",
  "notwig-ext-macros",
+ "notwig-ui-layout",
  "postcard",
  "serde",
  "serde_json",

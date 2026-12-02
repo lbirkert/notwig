@@ -25,9 +25,10 @@ pub use tree::{
 };
 
 use emath::{Pos2, Rect, Vec2, vec2};
+use serde::{Deserialize, Serialize};
 
 /// Spacing used while advancing the layout cursor.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Spacing {
     pub item_spacing: Vec2,
 }
@@ -48,7 +49,7 @@ impl Spacing {
 }
 
 /// A measured, egui-compatible layout cursor.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LayoutUi {
     placer: Placer,
     spacing: Spacing,

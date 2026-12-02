@@ -3,11 +3,12 @@
 //! Cursor-based layout placement, ported from egui's `Placer`.
 
 use emath::{Pos2, Rect, Vec2, vec2};
+use serde::{Deserialize, Serialize};
 
 use crate::layout::{Layout, Region};
 
 /// Stateful layout cursor.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Placer {
     layout: Layout,
     region: Region,

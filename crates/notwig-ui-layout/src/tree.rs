@@ -439,6 +439,12 @@ impl UiNode {
         self
     }
 
+    /// Measures this node against the available size.
+    #[must_use]
+    pub fn measure_with(&self, measurer: &dyn TextMeasurer, available: Vec2) -> Vec2 {
+        self.measure(measurer, available)
+    }
+
     fn measure(&self, measurer: &dyn TextMeasurer, available: Vec2) -> Vec2 {
         let content = match &self.kind {
             UiKind::Column {
@@ -513,6 +519,17 @@ impl UiNode {
             UiKind::GuestEgui { .. } => Vec2::ZERO,
         };
         self.size.resolve(content, available)
+    }
+
+    /// Places this node into `rect`.
+    #[must_use]
+    pub fn place_with(
+        &self,
+        measurer: &dyn TextMeasurer,
+        rect: Rect,
+        clip_rect: Rect,
+    ) -> PlacedNode {
+        self.place(measurer, rect, clip_rect)
     }
 
     fn place(&self, measurer: &dyn TextMeasurer, rect: Rect, clip_rect: Rect) -> PlacedNode {

@@ -58,6 +58,7 @@ pub mod status;
 pub mod target;
 pub mod task;
 pub mod ui;
+mod ui_builder;
 
 pub use abi::{ABI_VERSION, AbiStatus, MAX_OUTPUT_BYTES, pack_ptr_len, unpack_ptr_len};
 pub use audio_editor::{
@@ -124,3 +125,4 @@ pub use ui::{
     UiSurfaceExtension, UiSurfaceExtensionDispatcher, UiSurfaceExtensionHandle,
     UiSurfaceExtensionRequest, UiSurfaceExtensionResponse,
 };
+pub use ui_builder::UiBuilder;
