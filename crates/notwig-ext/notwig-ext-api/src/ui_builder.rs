@@ -150,6 +150,35 @@ pub struct UiBuilder {
     layout: LayoutUi,
     clip_rect: Rect,
     id: u64,
+    container: ContainerKind,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+enum ContainerKind {
+    #[default]
+    None,
+    Column {
+        gap: f32,
+        padding: Padding,
+    },
+    Row {
+        gap: f32,
+        padding: Padding,
+    },
+    Stack {
+        padding: Padding,
+    },
+}
+
+impl ContainerKind {
+    fn padding(self) -> Padding {
+        match self {
+            Self::None => Padding::ZERO,
+            Self::Column { padding, .. } | Self::Row { padding, .. } | Self::Stack { padding } => {
+                padding
+            }
+        }
+    }
 }
 
 impl UiBuilder {
@@ -167,6 +196,7 @@ impl UiBuilder {
             layout: LayoutUi::new(max_rect, layout, spacing),
             clip_rect: max_rect,
             id: 0,
+            container: ContainerKind::None,
         }
     }
 
@@ -179,75 +209,60 @@ impl UiBuilder {
             layout: LayoutUi::new(max_rect, *self.layout.layout(), self.layout.spacing()),
             clip_rect: self.clip_rect.intersect(max_rect),
             id: self.id.wrapping_add(1),
+            container: ContainerKind::None,
         }
     }
 
     /// Merges a child builder into this builder and advances the parent cursor.
     pub fn add(&mut self, child: Self) {
-        let size = child.size();
-        let node = child.finish();
+        let (node, size) = child.finish_with_size();
         self.add_node(node, size);
     }
 
-    /// Adds a column container.
-    pub fn column(&mut self, gap: f32, padding: Padding, add_contents: impl FnOnce(&mut Self)) {
-        let max_rect = self.layout.available_rect_before_wrap();
-        let mut child = Self {
-            nodes: Vec::new(),
-            layout: LayoutUi::new(
-                max_rect,
-                Layout::top_down(Align::LEFT),
-                Spacing::new(Vec2::new(0.0, gap)),
-            ),
-            clip_rect: self.clip_rect.intersect(max_rect),
-            id: self.id.wrapping_add(1),
-        };
-        add_contents(&mut child);
-        let size = child.size() + padding.size();
-        let node = UiNode::column(child.nodes)
-            .with_gap(gap)
-            .with_padding(padding)
-            .with_size(SizePolicy::fixed(size));
-        self.add_node(node, size);
+    /// Creates a column child builder at the current layout point.
+    #[must_use]
+    pub fn column(&self, gap: f32, padding: Padding) -> Self {
+        self.container_builder(
+            Layout::top_down(Align::LEFT),
+            Spacing::new(Vec2::new(0.0, gap)),
+            ContainerKind::Column { gap, padding },
+        )
     }
 
-    /// Adds a row container.
-    pub fn row(&mut self, gap: f32, padding: Padding, add_contents: impl FnOnce(&mut Self)) {
-        let max_rect = self.layout.available_rect_before_wrap();
-        let mut child = Self {
-            nodes: Vec::new(),
-            layout: LayoutUi::new(
-                max_rect,
-                Layout::left_to_right(Align::TOP),
-                Spacing::new(Vec2::new(gap, 0.0)),
-            ),
-            clip_rect: self.clip_rect.intersect(max_rect),
-            id: self.id.wrapping_add(1),
-        };
-        add_contents(&mut child);
-        let size = child.size() + padding.size();
-        let node = UiNode::row(child.nodes)
-            .with_gap(gap)
-            .with_padding(padding)
-            .with_size(SizePolicy::fixed(size));
-        self.add_node(node, size);
+    /// Creates a row child builder at the current layout point.
+    #[must_use]
+    pub fn row(&self, gap: f32, padding: Padding) -> Self {
+        self.container_builder(
+            Layout::left_to_right(Align::TOP),
+            Spacing::new(Vec2::new(gap, 0.0)),
+            ContainerKind::Row { gap, padding },
+        )
     }
 
-    /// Adds a stack container.
-    pub fn stack(&mut self, padding: Padding, add_contents: impl FnOnce(&mut Self)) {
+    /// Creates a stack child builder at the current layout point.
+    #[must_use]
+    pub fn stack(&self, padding: Padding) -> Self {
+        self.container_builder(
+            Layout::top_down(Align::LEFT),
+            Spacing::default(),
+            ContainerKind::Stack { padding },
+        )
+    }
+
+    fn container_builder(
+        &self,
+        layout: Layout,
+        spacing: Spacing,
+        container: ContainerKind,
+    ) -> Self {
         let max_rect = self.layout.available_rect_before_wrap();
-        let mut child = Self {
+        Self {
             nodes: Vec::new(),
-            layout: LayoutUi::new(max_rect, Layout::top_down(Align::LEFT), Spacing::default()),
+            layout: LayoutUi::new(max_rect, layout, spacing),
             clip_rect: self.clip_rect.intersect(max_rect),
             id: self.id.wrapping_add(1),
-        };
-        add_contents(&mut child);
-        let size = child.size() + padding.size();
-        let node = UiNode::stack(child.nodes)
-            .with_padding(padding)
-            .with_size(SizePolicy::fixed(size));
-        self.add_node(node, size);
+            container,
+        }
     }
 
     /// Returns the current layout rectangle for this builder.
@@ -256,10 +271,10 @@ impl UiBuilder {
         self.layout.min_rect()
     }
 
-    /// Returns the size of this builder.
+    /// Returns the output size, including container padding.
     #[must_use]
     pub fn size(&self) -> Vec2 {
-        self.min_rect().size()
+        self.min_rect().size() + self.container.padding().size()
     }
 
     /// Adds a label with the default text style.
@@ -306,21 +321,35 @@ impl UiBuilder {
     /// Finishes the builder as a renderer node.
     #[must_use]
     pub fn finish(self) -> UiNode {
-        let size = self.size();
-        let mut nodes = self.nodes;
-        let node = match nodes.len() {
-            0 => UiNode::spacer(Vec2::ZERO),
-            1 => nodes.remove(0),
-            _ => UiNode::column(nodes),
-        };
-        node.with_size(SizePolicy::fixed(size))
+        self.finish_with_size().0
     }
 
     /// Lays out this builder into a placed scene.
     #[must_use]
     pub fn scene(self, available: Vec2) -> Scene {
-        let node = self.finish();
+        let (node, _) = self.finish_with_size();
         with_engine(|engine| Scene::layout(&node, available, engine))
+    }
+
+    fn finish_with_size(self) -> (UiNode, Vec2) {
+        let content_size = self.min_rect().size();
+        let size = content_size + self.container.padding().size();
+        let mut nodes = self.nodes;
+        let node = match self.container {
+            ContainerKind::None => match nodes.len() {
+                0 => UiNode::spacer(Vec2::ZERO),
+                1 => nodes.remove(0),
+                _ => UiNode::column(nodes),
+            },
+            ContainerKind::Column { gap, padding } => {
+                UiNode::column(nodes).with_gap(gap).with_padding(padding)
+            }
+            ContainerKind::Row { gap, padding } => {
+                UiNode::row(nodes).with_gap(gap).with_padding(padding)
+            }
+            ContainerKind::Stack { padding } => UiNode::stack(nodes).with_padding(padding),
+        };
+        (node.with_size(SizePolicy::fixed(size)), size)
     }
 
     fn push(&mut self, node: UiNode) {

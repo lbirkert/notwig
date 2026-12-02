@@ -52,13 +52,13 @@ fn builder_round_trips_through_bitcode() {
 #[test]
 fn column_and_row_layout_children_into_the_parent() {
     let mut parent = root(vec2(200.0, 200.0));
-    parent.column(4.0, notwig_ui_layout::Padding::same(2.0), |ui| {
-        ui.label("A");
-        ui.row(3.0, notwig_ui_layout::Padding::ZERO, |ui| {
-            ui.spacer(vec2(10.0, 10.0));
-            ui.spacer(vec2(20.0, 10.0));
-        });
-    });
+    let mut column = parent.column(4.0, notwig_ui_layout::Padding::same(2.0));
+    column.label("A");
+    let mut row = column.row(3.0, notwig_ui_layout::Padding::ZERO);
+    row.spacer(vec2(10.0, 10.0));
+    row.spacer(vec2(20.0, 10.0));
+    column.add(row);
+    parent.add(column);
     let size = parent.size();
     assert!(size.x >= 32.0);
     assert!(size.y >= 24.0);

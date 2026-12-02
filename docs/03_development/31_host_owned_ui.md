@@ -95,17 +95,24 @@ It does not carry font bytes, theme bytes, galleys, meshes, or textures.
 
 ```rust
 let mut ui = UiBuilder::new(root_rect);
-ui.column(6.0, Padding::same(8.0), |ui| {
-    ui.label("Parent");
 
-    let child = ui.child();
-    let child = cx
-        .extension(EP_CHILD)
-        .draw(child)
-        .await?;
-    ui.add(child);
-});
+let mut column = ui.column(6.0, Padding::same(8.0));
+column.label("Parent");
+
+let child = column.child();
+let child = cx.extension(EP_CHILD).draw(child).await?;
+column.add(child);
+
+ui.add(column);
 ```
+
+Nested containers return child builders instead of taking closures. This keeps
+`await` legal: column/row/stack contents are built on a normal owned builder,
+then merged with `ui.add(...)`.
+
+`column()`, `row()`, and `stack()` create container child builders. The caller
+fills them, then merges them with `add()`. No closure is used, so nested child
+draws can await extension calls.
 
 `child()` snapshots the child frame from the parent's current layout point:
 inherited layout, max rect, spacing, style/theme references, and clip. The

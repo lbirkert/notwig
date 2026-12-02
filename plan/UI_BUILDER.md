@@ -90,10 +90,11 @@ Split the reusable, no-paint layout core out of `notwig-renderer`:
 guest layout engine is a long-lived object owned by the guest/extension runtime
 and reused across frames.
 
-`UiBuilder` should expose immediate-mode-style operations mirroring egui where
-practical: columns, rows, scopes, labels, buttons, separators, spacers, and
-explicit layout allocation. The exact widget set can grow without changing the
-ownership model.
+`UiBuilder` exposes immediate-mode-style operations without closures:
+columns, rows, stacks, labels, buttons, separators, spacers, and explicit
+layout allocation. Container methods return child builders that the caller
+fills and merges with `ui.add(child)`, so nested child draws can await extension
+calls. The exact widget set can grow without changing the ownership model.
 
 ## Assets
 
