@@ -26,14 +26,16 @@ jobs:
       - name: Build web app
         run: |
           mkdir -p web-app
+          # Cargo options must come after `--`: wasm-pack treats the first
+          # unrecognized flag (and everything after it) as cargo arguments, so
+          # placing `--features web` before `--target` would turn the bindgen
+          # target `web` into a Rust target triple.
           wasm-pack build crates/notwig-app \
-            --lib \
-            --no-default-features \
-            --features web \
             --target web \
             --release \
             --out-dir "$GITHUB_WORKSPACE/web-app/pkg" \
-            --out-name notwig_web
+            --out-name notwig_web \
+            -- --no-default-features --features web
           cp package/web/index.html web-app/index.html
           cp package/web/styles.css web-app/styles.css
           cp package/web/favicon.svg web-app/favicon.svg
