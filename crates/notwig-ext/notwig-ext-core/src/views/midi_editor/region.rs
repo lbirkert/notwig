@@ -136,6 +136,13 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
             );
             if response.pressed() {
                 editor.select_note(note.id, additive);
+                state.ui.emit(UiIntent::PreviewNote {
+                    track_id: clip.track_id,
+                    note_id: note.id,
+                    pitch: note.pitch,
+                    velocity: note.velocity.0,
+                    length_mus: Some(note.length),
+                });
             }
             let resize_handle = Rect::from_min_max(
                 Pos2::new(rect.right() - 5.0, rect.top()),
@@ -192,16 +199,21 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
             .last_click
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let double_clicked = if let Some(pos) = pointer
-            && pointer_pressed
-            && note_area.contains(pos)
-            && !midi.notes.iter().any(|note| {
+        let hit_note = pointer.and_then(|pos| {
+            midi.notes.iter().find_map(|note| {
                 let x = note_area.left()
                     + (note.start.as_f64() - editor.viewport.start.as_f64()) as f32 * ppb;
                 let width = (note.length.as_f64() as f32 * ppb).max(4.0);
                 let y = y_for_pitch(note.pitch, note_area.top(), editor.pitch_scroll);
-                Rect::from_min_size(Pos2::new(x, y), vec2(width, ROW_HEIGHT - 1.0)).contains(pos)
-            }) {
+                Rect::from_min_size(Pos2::new(x, y), vec2(width, ROW_HEIGHT - 1.0))
+                    .contains(pos)
+                    .then_some(note.id)
+            })
+        });
+        let double_clicked = if let Some(pos) = pointer
+            && pointer_pressed
+            && note_area.contains(pos)
+        {
             let double_clicked = last_click
                 .is_some_and(|(time, last)| now - time < 0.35 && last.distance(pos) < 5.0);
             *last_click = Some((now, pos));
@@ -213,22 +225,31 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
             && let Some(pos) = pointer
             && note_area.contains(pos)
         {
-            let beat = state.ui.state.viewport.x_to_beat(pos.x, note_area.left());
-            let start = beat - content_offset;
-            let pitch = super::geometry::pitch_for_y(pos.y, note_area.top(), editor.pitch_scroll);
-            let note = notwig_core::NoteEntity {
-                id: notwig_core::NoteId::from_uuid(Uuid::new_v4()),
-                pitch,
-                start: start.max(notwig_core::TimeMus::zero()),
-                length: notwig_core::TimeMus::new(1, 1),
-                velocity: notwig_core::Norm01::clamped(0.8),
-                release_velocity: None,
-                expression: std::collections::BTreeMap::new(),
-            };
-            state.ui.emit(UiIntent::CreateMidiNote {
-                clip_id: editor.clip_id,
-                note,
-            });
+            if let Some(note_id) = hit_note {
+                state.ui.emit(UiIntent::EditMidiNotes {
+                    clip_id: editor.clip_id,
+                    notes: Vec::new(),
+                    removed: vec![note_id],
+                });
+            } else {
+                let beat = state.ui.state.viewport.x_to_beat(pos.x, note_area.left());
+                let start = beat - content_offset;
+                let pitch =
+                    super::geometry::pitch_for_y(pos.y, note_area.top(), editor.pitch_scroll);
+                let note = notwig_core::NoteEntity {
+                    id: notwig_core::NoteId::from_uuid(Uuid::new_v4()),
+                    pitch,
+                    start: start.max(notwig_core::TimeMus::zero()),
+                    length: notwig_core::TimeMus::new(1, 1),
+                    velocity: notwig_core::Norm01::clamped(0.8),
+                    release_velocity: None,
+                    expression: std::collections::BTreeMap::new(),
+                };
+                state.ui.emit(UiIntent::CreateMidiNote {
+                    clip_id: editor.clip_id,
+                    note,
+                });
+            }
         }
 
         if pointer_released && let Some(drag) = editor.drag.take() {
