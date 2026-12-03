@@ -17,6 +17,9 @@ It is an audit, not a fix list with implementation decisions.
   that region is the primary reference. The old legacy modules are used as the
   reference for interactions that were never ported into the builder at all.
 - "Old" below means `../notwig-old`, "new" means the current tree.
+- This is a source-level audit. It does not claim that every item was exercised
+  in a live GUI session; rendering and interaction claims are backed by the
+  old/new code paths and the old/new tests cited in each section.
 
 Legend:
 
