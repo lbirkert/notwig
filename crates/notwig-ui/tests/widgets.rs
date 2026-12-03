@@ -622,3 +622,49 @@ fn modal_draws_a_dim_layer_and_window() {
     assert!(has_label(&scene.root, "Confirm"));
     assert!(has_label(&scene.root, "Body"));
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn area_and_panels_place_content() {
+    let mut ui = root(UiInput::default());
+    let _ = notwig_ui::widgets::area(
+        &mut ui,
+        "area",
+        Rect::from_min_size(Pos2::new(20.0, 20.0), vec2(80.0, 40.0)),
+        |content| content.label("Area"),
+    );
+    let _ = notwig_ui::widgets::side_panel(
+        &mut ui,
+        "side",
+        Rect::from_min_size(Pos2::ZERO, vec2(300.0, 200.0)),
+        80.0,
+        |content| content.label("Side"),
+    );
+    let _ = notwig_ui::widgets::top_panel(
+        &mut ui,
+        "top",
+        Rect::from_min_size(Pos2::ZERO, vec2(300.0, 200.0)),
+        30.0,
+        |content| content.label("Top"),
+    );
+    let _ = notwig_ui::widgets::central_panel(
+        &mut ui,
+        "central",
+        Rect::from_min_size(Pos2::new(80.0, 30.0), vec2(220.0, 170.0)),
+        |content| content.label("Central"),
+    );
+    let scene = ui.scene(vec2(300.0, 300.0));
+    fn has_label(node: &notwig_ui::ui_layout::PlacedNode, text: &str) -> bool {
+        if let notwig_ui::ui_layout::PlacedKind::Label {
+            text: node_text, ..
+        } = &node.kind
+            && node_text == text
+        {
+            return true;
+        }
+        node.children.iter().any(|child| has_label(child, text))
+    }
+    for text in ["Area", "Side", "Top", "Central"] {
+        assert!(has_label(&scene.root, text), "missing {text}");
+    }
+}

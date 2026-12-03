@@ -965,6 +965,95 @@ pub fn tooltip(ui: &mut UiBuilder, response: &Response, text: &str) {
     ui.overlay(tip, rect);
 }
 
+/// Places content at an explicit rectangle, like an egui area.
+pub fn area(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    rect: Rect,
+    build: impl FnOnce(&mut UiBuilder),
+) -> Response {
+    let mut area = ui.child_at(rect);
+    let mut content = area.column(4.0, Padding::ZERO);
+    build(&mut content);
+    area.add(content);
+    area.set_min_size(rect.size());
+    ui.overlay_with_response(area, rect, id)
+}
+
+/// Draws a filled panel over `rect` with inner padding.
+pub fn panel(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    rect: Rect,
+    padding: Padding,
+    fill: UiColor,
+    build: impl FnOnce(&mut UiBuilder),
+) -> Response {
+    let mut panel = ui.child_at(rect);
+    panel.paint_rect(
+        Rect::from_min_size(Pos2::ZERO, rect.size()),
+        Some(fill),
+        None,
+        0.0,
+    );
+    let mut content = panel.column(4.0, padding);
+    build(&mut content);
+    panel.add(content);
+    panel.set_min_size(rect.size());
+    ui.overlay_with_response(panel, rect, id)
+}
+
+/// Draws a panel that fills the left side of `screen`.
+pub fn side_panel(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    screen: Rect,
+    width: f32,
+    build: impl FnOnce(&mut UiBuilder),
+) -> Response {
+    let theme = Theme::default();
+    let rect = Rect::from_min_size(screen.min, vec2(width, screen.height()));
+    panel(
+        ui,
+        id,
+        rect,
+        Padding::symmetric(8.0, 2.0),
+        theme.panel,
+        build,
+    )
+}
+
+/// Draws a panel that fills the top side of `screen`.
+pub fn top_panel(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    screen: Rect,
+    height: f32,
+    build: impl FnOnce(&mut UiBuilder),
+) -> Response {
+    let theme = Theme::default();
+    let rect = Rect::from_min_size(screen.min, vec2(screen.width(), height));
+    panel(
+        ui,
+        id,
+        rect,
+        Padding::symmetric(8.0, 2.0),
+        theme.panel,
+        build,
+    )
+}
+
+/// Draws a panel that fills the remaining screen area.
+pub fn central_panel(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    screen: Rect,
+    build: impl FnOnce(&mut UiBuilder),
+) -> Response {
+    let theme = Theme::default();
+    panel(ui, id, screen, Padding::same(8.0), theme.panel, build)
+}
+
 /// Draws a popup panel anchored below `anchor` when `open` is set.
 pub fn popup(
     ui: &mut UiBuilder,

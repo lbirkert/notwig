@@ -22,7 +22,7 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] selectable button / selectable label
 - [x] checkbox
 - [x] radio button
-- [ ] toggle switch (not an egui primitive; keep custom)
+- [x] toggle switch (custom; egui has no switch)
 - [x] image button
 - [x] color picker (RGBA sliders)
 
@@ -50,10 +50,10 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] menu button / menu (basic)
 - [x] resize handle
 - [x] frame/group (group)
-- [ ] side panel / top panel / bottom panel
-- [ ] central panel
+- [x] side panel / top panel / bottom panel
+- [x] central panel
 - [x] window (title bar, separator, drag)
-- [ ] area
+- [x] area
 - [x] modal (dim + window)
 - [x] popup (anchored panel)
 - [x] tooltip (framed hover label)
@@ -65,8 +65,8 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] keyboard focus persistence
 - [x] keyboard activation and arrow-key editing for buttons/checkboxes/sliders
 - [x] cursor icons (buttons, text edits, sliders, handles)
-- [ ] scroll offsets
-- [ ] clipping/scroll behavior
+- [x] scroll offsets
+- [x] clipping/scroll behavior
 - [x] focus traversal (Tab/Shift+Tab)
 - [ ] accessibility/widget info parity
 
