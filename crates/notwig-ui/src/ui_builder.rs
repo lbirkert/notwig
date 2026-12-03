@@ -362,6 +362,7 @@ pub struct UiBuilder {
     input: UiInput,
     actions: Vec<UiAction>,
     overlays: Vec<UiNode>,
+    paint_nodes: Vec<UiNode>,
     cursor: Option<UiCursor>,
     focus_request: Option<String>,
     min_size: Option<Vec2>,
@@ -419,6 +420,7 @@ impl UiBuilder {
             input,
             actions: Vec::new(),
             overlays: Vec::new(),
+            paint_nodes: Vec::new(),
             cursor: None,
             focus_request: None,
             min_size: None,
@@ -500,6 +502,7 @@ impl UiBuilder {
             input: self.input.clone(),
             actions: Vec::new(),
             overlays: Vec::new(),
+            paint_nodes: Vec::new(),
             cursor: None,
             focus_request: None,
             min_size: None,
@@ -555,6 +558,7 @@ impl UiBuilder {
             input: self.input.clone(),
             actions: Vec::new(),
             overlays: Vec::new(),
+            paint_nodes: Vec::new(),
             cursor: None,
             focus_request: None,
             min_size: None,
@@ -562,7 +566,14 @@ impl UiBuilder {
     }
 
     /// Adds an overlay child painted above the normal flow at `rect`.
-    pub fn overlay(&mut self, child: Self, rect: Rect) {
+    pub fn overlay(&mut self, mut child: Self, rect: Rect) {
+        self.actions.append(&mut child.actions);
+        if child.cursor.is_some() {
+            self.cursor = child.cursor;
+        }
+        if let Some(focus) = child.focus_request.take() {
+            self.focus_request = Some(focus);
+        }
         self.overlays.push(UiNode::overlay(rect, child.finish()));
     }
 
@@ -631,6 +642,7 @@ impl UiBuilder {
             input: self.input.clone(),
             actions: Vec::new(),
             overlays: Vec::new(),
+            paint_nodes: Vec::new(),
             cursor: None,
             focus_request: None,
             min_size: None,
@@ -731,7 +743,7 @@ impl UiBuilder {
     pub fn paint_shape(&mut self, shape: UiShape, size: Vec2) {
         let pos = self.layout.next_widget_position();
         let rect = Rect::from_min_size(pos, size);
-        self.overlays
+        self.paint_nodes
             .push(UiNode::overlay(rect, UiNode::shape(shape, size)));
     }
 
@@ -885,7 +897,8 @@ impl UiBuilder {
         let content_size = self.min_rect().size();
         let size = (content_size + self.container.padding().size())
             .max(self.min_size.unwrap_or(Vec2::ZERO));
-        let mut nodes = self.nodes;
+        let mut nodes = self.paint_nodes;
+        nodes.extend(self.nodes);
         nodes.extend(self.overlays);
         let node = match self.container {
             ContainerKind::None => match nodes.len() {

@@ -9,8 +9,8 @@
 use eframe::egui;
 use notwig_app::ui_host::UiHost;
 use notwig_app::ui_renderer::Renderer;
+use notwig_ext_core::UiBuilder;
 use notwig_ext_core::ui_layout::{Padding, UiFont, UiTextStyle};
-use notwig_ext_core::{UiBuilder, UiInput};
 use notwig_ui::widgets;
 
 fn main() -> eframe::Result {
@@ -171,11 +171,14 @@ fn show_builder(
     renderer: &Renderer,
     state: &mut BuilderState,
 ) {
-    let input = UiInput {
-        active_id: state.active_id.clone(),
-        focus_id: state.focus_id.clone(),
-        ..UiHost::input(ctx)
-    };
+    // The builder lives in local coordinates; translate screen pointer input
+    // before hit-testing so the right-hand pane behaves like the left one.
+    let mut input = UiHost::input(ctx);
+    if let Some(pointer) = input.pointer_pos {
+        input.pointer_pos = Some(pointer - rect.min.to_vec2());
+    }
+    input.active_id.clone_from(&state.active_id);
+    input.focus_id.clone_from(&state.focus_id);
     let mut builder = UiBuilder::new(
         egui::Rect::from_min_size(egui::Pos2::ZERO, rect.size()),
         input,

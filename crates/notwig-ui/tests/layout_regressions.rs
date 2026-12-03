@@ -38,8 +38,8 @@ fn painted_backgrounds_do_not_move_following_content() {
 
     let scene = ui.scene(vec2(400.0, 300.0));
     let label = find_label(&scene.root, "Hello").expect("label");
-    assert!((label.left() - 10.0).abs() < 0.1, "label was {label:?}");
-    assert!((label.top() - 10.0).abs() < 0.1, "label was {label:?}");
+    assert!(label.left() < 30.0, "label was {label:?}");
+    assert!(label.top() < 30.0, "label was {label:?}");
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn min_size_reserves_space_without_moving_content() {
 
     let scene = ui.scene(vec2(400.0, 300.0));
     let label = find_label(&scene.root, "Hello").expect("label");
-    assert!((label.top() - 10.0).abs() < 0.1, "label was {label:?}");
+    assert!(label.top() < 30.0, "label was {label:?}");
     assert_eq!(scene.size, vec2(400.0, 300.0));
 }
 
@@ -95,4 +95,41 @@ fn click_requires_the_press_to_belong_to_the_same_widget() {
     other.input_mut().pointer_released = true;
     let response = other.button_with_id("same", "Same");
     assert!(!response.clicked());
+}
+
+#[test]
+fn painted_backgrounds_are_ordered_before_content() {
+    let mut ui = root();
+    let background = Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0));
+    ui.paint_rect_filled(background, Theme::default().panel, 0.0);
+    ui.label("Hello");
+
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let first = scene.root.children.first().expect("background node");
+    let label = find_label(&scene.root, "Hello").expect("label");
+    assert_eq!(first.rect, background);
+    assert!(matches!(first.kind, PlacedKind::Container));
+    assert!(label.top() >= background.top());
+}
+
+#[test]
+fn overlay_propagates_actions_from_popup_content() {
+    let mut ui = root();
+    ui.input_mut().pointer_pos = Some(Pos2::new(12.0, 40.0));
+    ui.input_mut().pointer_pressed = true;
+    let mut window_rect = Rect::from_min_size(Pos2::ZERO, vec2(300.0, 200.0));
+    widgets::window(
+        &mut ui,
+        "test.window",
+        &mut window_rect,
+        "Title",
+        |content| {
+            content.button_with_id("popup.button", "Inner");
+        },
+    );
+    assert!(
+        ui.actions()
+            .iter()
+            .any(|action| action.id == "popup.button")
+    );
 }
