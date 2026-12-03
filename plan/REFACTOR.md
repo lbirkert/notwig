@@ -19,7 +19,7 @@ soon as its builder implementation lands.
 - [x] Stage 4 — Region framework and host context
 - [x] Stage 5 — Shell
 - [~] Stage 6 — Sidebar / info (builder sidebar composes track, device, clip, and time selections with editing controls and chain navigation; file info and color editors remaining)
-- [~] Stage 7 — Arranger (grid, bar ruler, track add/mute/solo, clips, selection, playhead, loop range, and clip drag/drop composed; clip resize handles, double-click clip creation, context menus, automation lanes, and drop targets remaining)
+- [~] Stage 7 — Arranger (grid, bar ruler, track add/mute/solo, clips, selection, playhead, loop range, and clip drag/drop composed; clip resize handles, double-click clip creation, time selection, context menus, automation lanes, and drop targets remaining)
 - [~] Stage 8 — Audio editor (composed with waveform, slice selection, and move/trim drag gestures; remaining curves/actions parity)
 - [~] Stage 9 — MIDI editor (composed with note rendering, selection, move/resize drag, velocity lane, and double-click note creation; marquee and audition parity remaining)
 - [~] Stage 10 — Device editor (composed with chain list, parameter cards, browser window, EQ response, and a guest device-panel leaf; stock bodies and full parity remaining)

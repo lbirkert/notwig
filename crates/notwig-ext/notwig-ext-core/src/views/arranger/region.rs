@@ -21,6 +21,7 @@ pub struct BuilderArrangerRegion {
     press_origin: Arc<Mutex<Option<Pos2>>>,
     resize: Arc<Mutex<Option<ClipResize>>>,
     last_click: Arc<Mutex<Option<(f64, Pos2)>>>,
+    time_drag: Arc<Mutex<Option<(notwig_core::TrackId, notwig_core::TimeMus)>>>,
 }
 
 #[derive(Clone, Copy)]
@@ -366,6 +367,69 @@ impl ArrangerRegion for BuilderArrangerRegion {
                             });
                         }
                     }
+                }
+            }
+
+            let mut time_drag = self
+                .time_drag
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if pointer_pressed
+                && let Some(pos) = pointer
+                && lane_rect.contains(pos)
+            {
+                let beat = state.ui.state.viewport.x_to_beat(pos.x, lane_left);
+                let clip_here = state
+                    .doc
+                    .arranger
+                    .clips
+                    .values()
+                    .filter(|clip| clip.track_id == *track_id)
+                    .any(|clip| clip.range.contains(beat));
+                if !clip_here {
+                    *time_drag = Some((*track_id, beat));
+                }
+            }
+            if let Some((_, start)) = *time_drag
+                && pointer_down
+                && let Some(pos) = pointer
+                && lane_rect.contains(pos)
+            {
+                let current = state.ui.state.viewport.x_to_beat(pos.x, lane_left);
+                let from = state
+                    .ui
+                    .state
+                    .viewport
+                    .beat_to_x(start.min(current), lane_left)
+                    .max(lane_left);
+                let to = state
+                    .ui
+                    .state
+                    .viewport
+                    .beat_to_x(start.max(current), lane_left)
+                    .min(lane_left + lane_width);
+                if to > from {
+                    let rect = Rect::from_min_max(
+                        Pos2::new(from, y + 1.0),
+                        Pos2::new(to, y + ROW_HEIGHT - 1.0),
+                    );
+                    let mut selection = canvas.child_at(rect);
+                    selection.rect_filled(
+                        Rect::from_min_size(Pos2::ZERO, rect.size()),
+                        UiColor::rgba(120, 160, 255, 44),
+                        0.0,
+                    );
+                    canvas.overlay(selection, rect);
+                }
+            }
+            if pointer_released && let Some((id, start)) = time_drag.take() {
+                let current = pointer.map_or(start, |pos| {
+                    state.ui.state.viewport.x_to_beat(pos.x, lane_left)
+                });
+                if let Ok(range) =
+                    notwig_core::RangeMus::new(start.min(current), start.max(current))
+                {
+                    state.ui.state.selection.select_time(range, &[id]);
                 }
             }
 

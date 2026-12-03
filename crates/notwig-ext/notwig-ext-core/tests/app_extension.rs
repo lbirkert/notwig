@@ -1230,3 +1230,46 @@ fn pointer_event(pos: egui::Pos2, pressed: bool) -> egui::Event {
         modifiers: egui::Modifiers::default(),
     }
 }
+
+#[test]
+fn builder_arranger_drags_a_time_selection() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = egui::Context::default();
+    let mut ui_state = NotwigUi::default();
+    ui_state.state.viewport.pixels_per_beat = 20.0;
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let frames = [
+        (
+            0.0,
+            vec![egui::Event::PointerMoved(egui::pos2(350.0, 112.0))],
+        ),
+        (0.1, vec![pointer_event(egui::pos2(350.0, 112.0), true)]),
+        (
+            0.2,
+            vec![egui::Event::PointerMoved(egui::pos2(380.0, 112.0))],
+        ),
+        (0.3, vec![pointer_event(egui::pos2(380.0, 112.0), false)]),
+    ];
+    for (time, events) in frames {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                time: Some(time),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert!(ui_state.state.selection.time.is_some());
+}
