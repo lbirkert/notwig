@@ -23,6 +23,7 @@ pub struct BuilderArrangerRegion {
     last_click: Arc<Mutex<Option<(f64, Pos2)>>>,
     time_drag: Arc<Mutex<Option<(notwig_core::TrackId, notwig_core::TimeMus)>>>,
     menu: Arc<Mutex<Option<(notwig_core::ClipId, Pos2)>>>,
+    track_menu: Arc<Mutex<Option<(notwig_core::TrackId, Pos2)>>>,
 }
 
 #[derive(Clone, Copy)]
@@ -246,11 +247,25 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     color: theme.text_muted,
                 },
             );
-            if canvas
-                .overlay_with_response(header, header_rect, format!("arranger.track.{}", track.id))
-                .pressed()
-            {
+            let header_response = canvas.overlay_with_response(
+                header,
+                header_rect,
+                format!("arranger.track.{}", track.id),
+            );
+            if header_response.pressed() {
                 state.ui.emit(UiIntent::SelectTrack(track.id));
+            }
+            let secondary = state
+                .ctx
+                .input(|input| input.pointer.button_pressed(egui::PointerButton::Secondary));
+            if secondary
+                && let Some(pos) = pointer
+                && header_rect.contains(pos)
+            {
+                *self
+                    .track_menu
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((track.id, pos));
             }
 
             state.ui.track_rows.insert(
@@ -523,6 +538,68 @@ impl ArrangerRegion for BuilderArrangerRegion {
                             _ => {}
                         }
                     }
+                }
+            }
+        }
+
+        let track_menu = *self
+            .track_menu
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((track_id, pos)) = track_menu {
+            let menu_rect = Rect::from_min_size(pos + vec2(2.0, 2.0), vec2(170.0, 112.0));
+            let mut panel = canvas.child_at(menu_rect);
+            panel.paint_rect(
+                Rect::from_min_size(Pos2::ZERO, menu_rect.size()),
+                Some(theme.panel_light),
+                Some((theme.grid_strong, 1.0)),
+                4.0,
+            );
+            let mut column = panel.column(2.0, Padding::same(4.0));
+            let mut action = None;
+            if column
+                .button_with_id("track.menu.audio", "Add audio track")
+                .pressed()
+            {
+                action = Some(UiIntent::CreateTrack(notwig_core::TrackKind::Audio));
+            }
+            if column
+                .button_with_id("track.menu.instrument", "Add instrument track")
+                .pressed()
+            {
+                action = Some(UiIntent::CreateTrack(notwig_core::TrackKind::Instrument));
+            }
+            if column
+                .button_with_id("track.menu.group", "Add group track")
+                .pressed()
+            {
+                action = Some(UiIntent::CreateTrack(notwig_core::TrackKind::Group));
+            }
+            if column
+                .button_with_id("track.menu.delete", "Delete track")
+                .pressed()
+            {
+                action = Some(UiIntent::DeleteTrack(track_id));
+            }
+            panel.add(column);
+            canvas.overlay(panel, menu_rect);
+            if let Some(action) = action {
+                state.ui.emit(action);
+                *self
+                    .track_menu
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            } else {
+                let pressed = state.ctx.input(|input| input.pointer.any_pressed());
+                let escape = state
+                    .ctx
+                    .input(|input| input.key_pressed(egui::Key::Escape));
+                let outside = pointer.is_some_and(|pos| !menu_rect.contains(pos));
+                if escape || (pressed && outside) {
+                    *self
+                        .track_menu
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
                 }
             }
         }
