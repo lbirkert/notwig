@@ -51,107 +51,351 @@ fn muted(theme: Theme) -> UiTextStyle {
 }
 
 fn content(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, theme: Theme) {
-    let selection = &state.ui.state.selection;
-    if let Some(track_id) = selection.primary_track()
-        && let Some(track) = state.doc.tracks.get(&track_id)
-    {
-        ui.label_with_style(track.name.clone(), heading(theme));
-        ui.label_with_style(format!("{:?}", track.kind), muted(theme));
-        ui.separator();
-        ui.label_with_style(
-            format!("Volume {:.1} dB", track.mixer.volume_db.0),
-            muted(theme),
-        );
-        let track_id = track.id;
-        let mut volume = track.mixer.volume_db.0;
-        let volume_response =
-            notwig_ui::widgets::slider(ui, "info.volume", &mut volume, -60.0, 6.0, 200.0);
-        if volume_response.dragged() || volume_response.pressed() {
-            state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
-                track_id,
-                volume_db: Some(notwig_core::Db(volume)),
-                pan: None,
-                mute: None,
-                solo: None,
-            });
-        }
-        let mut pan = track.mixer.pan.0;
-        let pan_response = notwig_ui::widgets::slider(ui, "info.pan", &mut pan, -1.0, 1.0, 200.0);
-        if pan_response.dragged() || pan_response.pressed() {
-            state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
-                track_id,
-                volume_db: None,
-                pan: Some(notwig_core::Pan(pan)),
-                mute: None,
-                solo: None,
-            });
-        }
-        let mut mute = track.mixer.mute;
-        if notwig_ui::widgets::checkbox(ui, "info.mute", "Mute", &mut mute).pressed() {
-            state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
-                track_id,
-                volume_db: None,
-                pan: None,
-                mute: Some(mute),
-                solo: None,
-            });
-        }
-        let mut solo = track.mixer.solo;
-        if notwig_ui::widgets::checkbox(ui, "info.solo", "Solo", &mut solo).pressed() {
-            state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
-                track_id,
-                volume_db: None,
-                pan: None,
-                mute: None,
-                solo: Some(solo),
-            });
-        }
-        if !track.comment.is_empty() {
-            ui.separator();
-            ui.label_with_style(track.comment.clone(), muted(theme));
-        }
+    let selection = state.ui.state.selection.clone();
+    if let Some(track_id) = selection.tracks.primary() {
+        track_content(ui, state, theme, track_id);
         return;
     }
-    if let Some(device_id) = selection.primary_device()
-        && let Some(device) = state.doc.devices.get(&device_id)
-    {
-        ui.label_with_style(
-            device
-                .name
-                .clone()
-                .unwrap_or_else(|| device.type_id.clone()),
-            heading(theme),
-        );
-        ui.label_with_style(device.type_id.clone(), muted(theme));
-        ui.label_with_style(
-            if device.bypass { "Bypassed" } else { "Active" },
-            muted(theme),
-        );
+    if let Some(device_id) = selection.devices.primary() {
+        device_content(ui, state, theme, device_id);
         return;
     }
-    if let Some(clip_id) = selection.primary_clip()
-        && let Some(clip) = state.doc.arranger.clips.get(&clip_id)
-    {
-        ui.label_with_style(
-            clip.name
-                .clone()
-                .unwrap_or_else(|| format!("{:?}", clip.kind)),
-            heading(theme),
-        );
-        ui.label_with_style(inspect_range(clip.range), muted(theme));
-        ui.label_with_style(if clip.muted { "Muted" } else { "Audible" }, muted(theme));
+    if let Some(clip_id) = selection.clips.primary() {
+        clip_content(ui, state, theme, clip_id);
         return;
     }
     if let Some(time) = &selection.time {
-        ui.label_with_style("Time Selection", heading(theme));
-        ui.label_with_style(inspect_range(time.range), muted(theme));
-        ui.label_with_style(format!("{} track(s)", time.tracks.len()), muted(theme));
+        time_content(ui, state, theme, time);
         return;
     }
     ui.label_with_style(
         "No selection. Click a track, clip, or device.",
         muted(theme),
     );
+}
+
+fn track_content(
+    ui: &mut UiBuilder,
+    state: &mut CoreUiState<'_>,
+    theme: Theme,
+    track_id: notwig_core::TrackId,
+) {
+    let Some(track) = state.doc.tracks.get(&track_id).cloned() else {
+        return;
+    };
+    let selected_tracks = state
+        .ui
+        .state
+        .selection
+        .tracks
+        .iter()
+        .copied()
+        .collect::<Vec<_>>();
+    if selected_tracks.len() > 1 {
+        ui.label_with_style(
+            format!("{} tracks selected", selected_tracks.len()),
+            muted(theme),
+        );
+        let mut list = ui.column(2.0, Padding::ZERO);
+        for id in selected_tracks {
+            let Some(other) = state.doc.tracks.get(&id) else {
+                continue;
+            };
+            let label = if id == track_id {
+                format!("> {}", other.name)
+            } else {
+                other.name.clone()
+            };
+            if list
+                .button_with_id(format!("info.track.select.{id}"), label)
+                .pressed()
+            {
+                state.ui.emit(crate::intent::UiIntent::SelectTrack(id));
+            }
+        }
+        ui.add(list);
+        ui.separator();
+    }
+    ui.label_with_style(track.name.clone(), heading(theme));
+    ui.label_with_style(track.kind.name().to_owned(), muted(theme));
+    let mut name = track.name.clone();
+    notwig_ui::widgets::text_edit(ui, "info.track.name", &mut name);
+    if name != track.name {
+        state
+            .ui
+            .emit(crate::intent::UiIntent::RenameTrack { track_id, name });
+    }
+    let mut active = track.active;
+    if notwig_ui::widgets::checkbox(ui, "info.track.active", "Active", &mut active).pressed() {
+        state
+            .ui
+            .emit(crate::intent::UiIntent::SetTrackActive { track_id, active });
+    }
+    ui.separator();
+    let mut volume = track.mixer.volume_db.0;
+    let volume_response =
+        notwig_ui::widgets::slider(ui, "info.volume", &mut volume, -60.0, 6.0, 200.0);
+    if volume_response.dragged() || volume_response.pressed() {
+        state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
+            track_id,
+            volume_db: Some(notwig_core::Db(volume)),
+            pan: None,
+            mute: None,
+            solo: None,
+        });
+    }
+    ui.label_with_style(format!("Volume {volume:.1} dB"), muted(theme));
+    let mut pan = track.mixer.pan.0;
+    let pan_response = notwig_ui::widgets::slider(ui, "info.pan", &mut pan, -1.0, 1.0, 200.0);
+    if pan_response.dragged() || pan_response.pressed() {
+        state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
+            track_id,
+            volume_db: None,
+            pan: Some(notwig_core::Pan(pan)),
+            mute: None,
+            solo: None,
+        });
+    }
+    ui.label_with_style(format!("Pan {pan:.2}"), muted(theme));
+    let mut mute = track.mixer.mute;
+    if notwig_ui::widgets::checkbox(ui, "info.mute", "Mute", &mut mute).pressed() {
+        state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
+            track_id,
+            volume_db: None,
+            pan: None,
+            mute: Some(mute),
+            solo: None,
+        });
+    }
+    let mut solo = track.mixer.solo;
+    if notwig_ui::widgets::checkbox(ui, "info.solo", "Solo", &mut solo).pressed() {
+        state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
+            track_id,
+            volume_db: None,
+            pan: None,
+            mute: None,
+            solo: Some(solo),
+        });
+    }
+    let mut comment = track.comment.clone();
+    notwig_ui::widgets::text_edit(ui, "info.track.comment", &mut comment);
+    if comment != track.comment {
+        state
+            .ui
+            .emit(crate::intent::UiIntent::SetTrackComment { track_id, comment });
+    }
+    if let Some(chain) = state.doc.chains.get(&track.main_chain) {
+        ui.separator();
+        ui.label_with_style("Devices", muted(theme));
+        let mut list = ui.column(2.0, Padding::ZERO);
+        for device_id in chain.devices.clone() {
+            let Some(device) = state.doc.devices.get(&device_id) else {
+                continue;
+            };
+            let name = device
+                .name
+                .clone()
+                .unwrap_or_else(|| device.type_id.clone());
+            let suffix = if device.bypass { " (bypassed)" } else { "" };
+            if list
+                .button_with_id(
+                    format!("info.device.select.{device_id}"),
+                    format!("{name}{suffix}"),
+                )
+                .pressed()
+            {
+                state
+                    .ui
+                    .emit(crate::intent::UiIntent::SelectDevice(device_id));
+            }
+        }
+        ui.add(list);
+    }
+}
+
+fn device_content(
+    ui: &mut UiBuilder,
+    state: &mut CoreUiState<'_>,
+    theme: Theme,
+    device_id: notwig_core::DeviceId,
+) {
+    let Some(device) = state.doc.devices.get(&device_id).cloned() else {
+        return;
+    };
+    let selected_devices = state
+        .ui
+        .state
+        .selection
+        .devices
+        .iter()
+        .copied()
+        .collect::<Vec<_>>();
+    if selected_devices.len() > 1 {
+        ui.label_with_style(
+            format!("{} devices selected", selected_devices.len()),
+            muted(theme),
+        );
+        let mut list = ui.column(2.0, Padding::ZERO);
+        for id in selected_devices {
+            let Some(other) = state.doc.devices.get(&id) else {
+                continue;
+            };
+            let name = other.name.clone().unwrap_or_else(|| other.type_id.clone());
+            let label = if id == device_id {
+                format!("> {name}")
+            } else {
+                name
+            };
+            if list
+                .button_with_id(format!("info.device.primary.{id}"), label)
+                .pressed()
+            {
+                state.ui.emit(crate::intent::UiIntent::SelectDevice(id));
+            }
+        }
+        ui.add(list);
+        ui.separator();
+    }
+    ui.label_with_style(
+        device
+            .name
+            .clone()
+            .unwrap_or_else(|| device.type_id.clone()),
+        heading(theme),
+    );
+    ui.label_with_style(device.type_id.clone(), muted(theme));
+    ui.label_with_style(
+        if !device.active {
+            "Deactivated"
+        } else if device.bypass {
+            "Bypassed"
+        } else {
+            "Active"
+        },
+        muted(theme),
+    );
+    let mut bypass = device.bypass;
+    if notwig_ui::widgets::checkbox(ui, "info.device.bypass", "Bypass", &mut bypass).pressed() {
+        state
+            .ui
+            .emit(crate::intent::UiIntent::SetDeviceBypass { device_id, bypass });
+    }
+    let mut active = device.active;
+    if notwig_ui::widgets::checkbox(ui, "info.device.active", "Active", &mut active).pressed() {
+        state.ui.emit(crate::intent::UiIntent::SetDevicesActive {
+            device_ids: vec![device_id],
+            active,
+        });
+    }
+}
+
+fn clip_content(
+    ui: &mut UiBuilder,
+    state: &mut CoreUiState<'_>,
+    theme: Theme,
+    clip_id: notwig_core::ClipId,
+) {
+    let Some(clip) = state.doc.arranger.clips.get(&clip_id).cloned() else {
+        return;
+    };
+    let selected = state.ui.state.selection.clips.len();
+    if selected > 1 {
+        ui.label_with_style(format!("{selected} clips selected"), muted(theme));
+    }
+    ui.label_with_style(
+        clip.name
+            .clone()
+            .unwrap_or_else(|| format!("{:?}", clip.kind)),
+        heading(theme),
+    );
+    ui.label_with_style(inspect_range(clip.range), muted(theme));
+    ui.label_with_style(format!("{:?}", clip.kind), muted(theme));
+    let mut name = clip.name.clone().unwrap_or_default();
+    notwig_ui::widgets::text_edit(ui, "info.clip.name", &mut name);
+    let next_name = if name.is_empty() { None } else { Some(name) };
+    if next_name != clip.name {
+        state.ui.emit(crate::intent::UiIntent::RenameClip {
+            clip_id,
+            name: next_name.unwrap_or_default(),
+        });
+    }
+    let mut muted_flag = clip.muted;
+    if notwig_ui::widgets::checkbox(ui, "info.clip.muted", "Muted", &mut muted_flag).pressed() {
+        state.ui.emit(crate::intent::UiIntent::SetClipMuted {
+            clip_id,
+            muted: muted_flag,
+        });
+    }
+    if let notwig_core::ClipPayload::Audio(audio) = &clip.payload {
+        let mut gain = audio.gain_db.0;
+        let response =
+            notwig_ui::widgets::slider(ui, "info.clip.gain", &mut gain, -48.0, 12.0, 200.0);
+        if response.dragged() || response.pressed() {
+            state.ui.emit(crate::intent::UiIntent::SetClipGain {
+                clip_id,
+                gain_db: notwig_core::Db(gain),
+            });
+        }
+        ui.label_with_style(format!("Gain {gain:.1} dB"), muted(theme));
+    }
+    if let notwig_core::ClipPayload::Midi(midi) = &clip.payload {
+        ui.label_with_style(format!("{} note(s)", midi.notes.len()), muted(theme));
+    }
+    if let notwig_core::ClipPayload::Audio(audio) = &clip.payload {
+        ui.label_with_style(format!("{} slice(s)", audio.slices.len()), muted(theme));
+    }
+    ui.separator();
+    let mut actions = ui.row(6.0, Padding::ZERO);
+    if actions
+        .button_with_id("info.clip.duplicate", "Duplicate")
+        .pressed()
+    {
+        state
+            .ui
+            .emit(crate::intent::UiIntent::DuplicateClip { clip_id });
+    }
+    if actions
+        .button_with_id("info.clip.delete", "Delete")
+        .pressed()
+    {
+        state.ui.emit(crate::intent::UiIntent::DeleteClip(clip_id));
+    }
+    ui.add(actions);
+}
+
+fn time_content(
+    ui: &mut UiBuilder,
+    state: &mut CoreUiState<'_>,
+    theme: Theme,
+    time: &notwig_core::selection::TimeSelection,
+) {
+    ui.label_with_style("Time Selection", heading(theme));
+    ui.label_with_style(
+        format!("Start {}", format_beats(time.range.start, state.doc)),
+        muted(theme),
+    );
+    ui.label_with_style(
+        format!("End {}", format_beats(time.range.end, state.doc)),
+        muted(theme),
+    );
+    ui.label_with_style(
+        format!("Length {}", format_beats(time.range.length(), state.doc)),
+        muted(theme),
+    );
+    ui.separator();
+    ui.label_with_style(format!("{} lane(s)", time.tracks.len()), muted(theme));
+    for id in time.tracks.iter() {
+        if let Some(track) = state.doc.tracks.get(id) {
+            ui.label_with_style(
+                format!("{} · {}", track.name, track.kind.name()),
+                muted(theme),
+            );
+        }
+    }
+}
+
+fn format_beats(time: notwig_core::TimeMus, doc: &notwig_core::ProjectDoc) -> String {
+    crate::widgets::format_beats(time, doc.meta.bar_length(), doc.meta.beat_length())
 }
 
 fn inspect_range(range: notwig_core::RangeMus) -> String {

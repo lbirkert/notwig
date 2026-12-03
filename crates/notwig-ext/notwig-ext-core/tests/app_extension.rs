@@ -899,3 +899,37 @@ fn builder_shell_draws_the_settings_window() {
     let ui = block_on(shell.draw(&mut state, root())).unwrap();
     assert!(ui.size().y > 0.0);
 }
+
+#[test]
+fn builder_sidebar_draws_clip_and_time_selections() {
+    let region = BuilderSidebarRegion;
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = NotwigUi::default();
+    ui_state
+        .state
+        .selection
+        .select_clip(id::<Clip>(60), id::<Track>(2), false);
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    assert!(ui.size().y > 0.0);
+
+    ui_state.state.selection.select_time(
+        RangeMus::new(TimeMus::zero(), TimeMus::new(2, 1)).unwrap(),
+        &[id::<Track>(2)],
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    assert!(ui.size().y > 0.0);
+}
