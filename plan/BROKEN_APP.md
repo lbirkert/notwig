@@ -29,6 +29,42 @@ Legend:
 - **Partial** — a simplified version exists, but important visuals or
   interactions are absent.
 
+## Fix log
+
+The following audit findings have been addressed since this audit was written.
+Checked against the current tree:
+
+- **Toolkit**: scroll areas, grids, collapsing headers, menus, frames/groups,
+  windows, areas, panels, modals, popups, tooltips, hyperlinks, image buttons,
+  color swatches, resize handles, text hints/password/character limits, widget
+  metadata, focus traversal, keyboard activation, cursor icons, scroll offsets,
+  and clipping now exist. See `plan/EGUI_PARITY.md` and the pixel harness in
+  `crates/notwig-app/tests/ui_pixels.rs`.
+- **Shortcuts**: searchable editor rows, rebinding capture, removal, cancel,
+  and reset are wired; capture assigns and persists the pressed chord.
+- **Bottom panels**: the active editor panel is resizable with a persisted
+  height; the left sidebar is resizable with a persisted width.
+- **Command palette**: the full matching list scrolls and keeps the selection
+  visible; the layout no longer reserves the whole panel via a spacer.
+- **Project picker**: every saved project is reachable through a scroll area.
+- **Notifications/help**: determinate and indeterminate notification bars,
+  render percentage, and a scrollable help window are restored.
+- **Arranger**: clip and track context menus exist; group clip drags emit
+  `MoveClips`; track rows are published for drop targeting; the playhead only
+  draws while playing; target-track lookup accounts for the ruler.
+- **Track info**: record arm, input clear, monitor mode, and color swatches
+  emit their intents; the arranger header exposes record arm.
+- **MIDI editor**: double-click creation uses the editor viewport.
+- **Settings**: shortcut capture/rebinding, audio channel add/remove/rename,
+  master output selection, and extension import/reload/enable/uninstall actions
+  are present.
+- **Device editor**: selected device bypass/active toggles and chain reorder
+  controls are present.
+
+Still open from this audit: full audio/MIDI editor gesture parity, automation
+curve editing, device drag-and-drop, extension index management, and the
+remaining region-specific chrome described below.
+
 ## Status summary
 
 | Area | Status | Main gap |
