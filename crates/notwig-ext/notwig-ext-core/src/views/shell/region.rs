@@ -646,13 +646,16 @@ fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
             crate::state::NotificationKind::Warning => theme.accent,
             crate::state::NotificationKind::Error => UiColor::rgb(240, 120, 110),
         };
+        let has_bar = note.progress.is_some() || note.indeterminate;
+        let height = if has_bar { 56.0 } else { 40.0 };
         let rect = Rect::from_min_size(
             egui::pos2(screen.right() - 312.0, screen.top() + offset),
-            vec2(300.0, 40.0),
+            vec2(300.0, height),
         );
-        offset += 46.0;
+        offset += height + 6.0;
         let mut panel = panel_child(ui, rect, theme.panel_light, color);
-        let mut row = panel.row(8.0, Padding::symmetric(10.0, 8.0));
+        let mut column = panel.column(4.0, Padding::symmetric(10.0, 8.0));
+        let mut row = column.row(8.0, Padding::ZERO);
         row.label_with_style(
             note.message.clone(),
             UiTextStyle {
@@ -666,7 +669,34 @@ fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         {
             state.ui.state.remove_notification(index);
         }
-        panel.add(row);
+        column.add(row);
+        if has_bar {
+            let bar_size = vec2(278.0, 4.0);
+            let mut bar = column.stack(Padding::ZERO);
+            bar.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, bar_size), theme.grid, 2.0);
+            if note.indeterminate {
+                let time = state.ctx.input(|input| input.time) as f32;
+                let travel = bar_size.x - 56.0;
+                let x = (time * 0.12).fract() * travel;
+                bar.paint_rect_filled(
+                    Rect::from_min_size(Pos2::new(x, 0.0), vec2(56.0, 4.0)),
+                    theme.accent,
+                    2.0,
+                );
+            } else if let Some(progress) = note.progress {
+                bar.paint_rect_filled(
+                    Rect::from_min_size(
+                        Pos2::ZERO,
+                        vec2(bar_size.x * progress.clamp(0.0, 1.0), 4.0),
+                    ),
+                    theme.accent,
+                    2.0,
+                );
+            }
+            column.add(bar);
+            state.ctx.request_repaint();
+        }
+        panel.add(column);
         ui.overlay(panel, rect);
     }
 
@@ -678,7 +708,10 @@ fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         let mut panel = panel_child(ui, rect, theme.panel_light, theme.grid_strong);
         let mut column = panel.column(6.0, Padding::same(10.0));
         column.label_with_style(
-            "Rendering mixdown",
+            format!(
+                "Rendering mixdown · {:.0}%",
+                progress.clamp(0.0, 1.0) * 100.0
+            ),
             UiTextStyle {
                 font: UiFont::proportional(13.0),
                 color: theme.text,
@@ -828,78 +861,82 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         ),
         state.ui.show_help,
         |ui, state| {
-            ui.label_with_style(
-                "Command shortcuts reflect your current bindings; customize them in \
-                 Settings -> Shortcuts.",
-                UiTextStyle {
-                    font: UiFont::proportional(12.0),
-                    color: theme.text_muted,
-                },
-            );
-            for category in crate::commands::CommandCategory::ALL {
+            let mut help_scroll = state.ui.help_scroll;
+            notwig_ui::widgets::scroll_area(ui, "help.scroll", &mut help_scroll, 470.0, |ui| {
                 ui.label_with_style(
-                    category.label(),
-                    UiTextStyle {
-                        font: UiFont::proportional(11.0),
-                        color: theme.text_muted,
-                    },
-                );
-                for spec in crate::commands::COMMANDS
-                    .iter()
-                    .filter(|spec| spec.category == category)
-                {
-                    ui.label_with_style(
-                        format!(
-                            "{}  {} — {}",
-                            super::help::binding_label(&state.ui.shortcuts, spec.command),
-                            spec.label,
-                            spec.description
-                        ),
-                        UiTextStyle {
-                            font: UiFont::proportional(12.0),
-                            color: theme.text,
-                        },
-                    );
-                }
-            }
-            ui.separator();
-            ui.label_with_style(
-                "Mouse & workflow",
-                UiTextStyle {
-                    font: UiFont::proportional(11.0),
-                    color: theme.text_muted,
-                },
-            );
-            for (key, action) in [
-                ("Alt while dragging", "Bypass 1/16 snapping"),
-                ("Double-click empty lane", "Create 4-beat MIDI clip"),
-                ("Drag clip body / edges", "Move or trim clip"),
-                ("Right-click clip", "Mute, duplicate, delete"),
-                (
-                    "Click ruler",
-                    "Set play start (does not move the playhead while playing)",
-                ),
-                (
-                    "Drag lower half of a lane",
-                    "Select a time range across lanes (Shift bypasses snap)",
-                ),
-                ("Shift+drag ruler", "Set loop range"),
-                ("Middle-drag", "Pan timeline horizontally / zoom vertically"),
-                ("Pinch / two-finger swipe", "Zoom / pan the whole timeline"),
-                ("Drag audio file", "Import and place it on an audio track"),
-                (
-                    "EQ band number",
-                    "Drag gain/frequency; handle adjusts Q/frequency",
-                ),
-            ] {
-                ui.label_with_style(
-                    format!("{key}: {action}"),
+                    "Command shortcuts reflect your current bindings; customize them in \
+                     Settings -> Shortcuts.",
                     UiTextStyle {
                         font: UiFont::proportional(12.0),
                         color: theme.text_muted,
                     },
                 );
-            }
+                for category in crate::commands::CommandCategory::ALL {
+                    ui.label_with_style(
+                        category.label(),
+                        UiTextStyle {
+                            font: UiFont::proportional(11.0),
+                            color: theme.text_muted,
+                        },
+                    );
+                    for spec in crate::commands::COMMANDS
+                        .iter()
+                        .filter(|spec| spec.category == category)
+                    {
+                        ui.label_with_style(
+                            format!(
+                                "{}  {} — {}",
+                                super::help::binding_label(&state.ui.shortcuts, spec.command),
+                                spec.label,
+                                spec.description
+                            ),
+                            UiTextStyle {
+                                font: UiFont::proportional(12.0),
+                                color: theme.text,
+                            },
+                        );
+                    }
+                }
+                ui.separator();
+                ui.label_with_style(
+                    "Mouse & workflow",
+                    UiTextStyle {
+                        font: UiFont::proportional(11.0),
+                        color: theme.text_muted,
+                    },
+                );
+                for (key, action) in [
+                    ("Alt while dragging", "Bypass 1/16 snapping"),
+                    ("Double-click empty lane", "Create 4-beat MIDI clip"),
+                    ("Drag clip body / edges", "Move or trim clip"),
+                    ("Right-click clip", "Mute, duplicate, delete"),
+                    (
+                        "Click ruler",
+                        "Set play start (does not move the playhead while playing)",
+                    ),
+                    (
+                        "Drag lower half of a lane",
+                        "Select a time range across lanes (Shift bypasses snap)",
+                    ),
+                    ("Shift+drag ruler", "Set loop range"),
+                    ("Middle-drag", "Pan timeline horizontally / zoom vertically"),
+                    ("Pinch / two-finger swipe", "Zoom / pan the whole timeline"),
+                    ("Drag audio file", "Import and place it on an audio track"),
+                    (
+                        "EQ band number",
+                        "Drag gain/frequency; handle adjusts Q/frequency",
+                    ),
+                ] {
+                    ui.label_with_style(
+                        format!("{key}: {action}"),
+                        UiTextStyle {
+                            font: UiFont::proportional(12.0),
+                            color: theme.text_muted,
+                        },
+                    );
+                }
+            });
+            state.ui.help_scroll = help_scroll;
             if ui.button_with_id("help.close", "Close").pressed() {
                 state.ui.show_help = false;
             }

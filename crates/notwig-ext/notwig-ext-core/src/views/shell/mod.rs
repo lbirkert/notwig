@@ -84,6 +84,7 @@ pub struct AppUiState {
     pub(crate) project_picker_confirm_overwrite: bool,
     pub(crate) project_picker_scroll: egui::Vec2,
     pub(crate) settings_scroll: egui::Vec2,
+    pub(crate) help_scroll: egui::Vec2,
     /// Persisted height of the active bottom editor panel.
     pub editor_panel_height: f32,
     pub platform_pointer: Option<egui::Pos2>,
@@ -162,6 +163,7 @@ impl Default for AppUiState {
             project_picker_confirm_overwrite: false,
             project_picker_scroll: egui::Vec2::ZERO,
             settings_scroll: egui::Vec2::ZERO,
+            help_scroll: egui::Vec2::ZERO,
             editor_panel_height: 0.0,
             platform_pointer: None,
             analyzer_pre: true,
