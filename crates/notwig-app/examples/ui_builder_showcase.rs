@@ -40,6 +40,8 @@ struct EguiState {
     checked: bool,
     radio: u8,
     selected_label: bool,
+    section_open: bool,
+    combo: usize,
     settings_open: bool,
     hovered: Option<String>,
 }
@@ -53,6 +55,8 @@ impl Default for EguiState {
             checked: true,
             radio: 0,
             selected_label: false,
+            section_open: false,
+            combo: 0,
             settings_open: false,
             hovered: None,
         }
@@ -66,6 +70,9 @@ struct BuilderState {
     checked: bool,
     radio: u8,
     selected_label: bool,
+    section_open: bool,
+    combo: usize,
+    combo_open: bool,
     settings_open: bool,
     settings_rect: egui::Rect,
     hovered: Option<String>,
@@ -82,6 +89,9 @@ impl Default for BuilderState {
             checked: true,
             radio: 0,
             selected_label: false,
+            section_open: false,
+            combo: 0,
+            combo_open: false,
             settings_open: false,
             settings_rect: egui::Rect::from_min_size(
                 egui::pos2(120.0, 120.0),
@@ -199,6 +209,27 @@ fn show_egui(ui: &mut egui::Ui, state: &mut EguiState) {
         }
         ui.label("Spinner");
     });
+    egui::CollapsingHeader::new("Section")
+        .open(Some(state.section_open))
+        .show(ui, |ui| {
+            ui.label("Section content");
+        });
+    if ui
+        .button(if state.section_open {
+            "Close section"
+        } else {
+            "Open section"
+        })
+        .clicked()
+    {
+        state.section_open = !state.section_open;
+    }
+    egui::ComboBox::from_label("Combo")
+        .selected_text(["One", "Two"][state.combo])
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut state.combo, 0, "One");
+            ui.selectable_value(&mut state.combo, 1, "Two");
+        });
     let response = ui.button("Open settings");
     if response.hovered() {
         state.hovered = Some("Open settings".into());
@@ -269,10 +300,14 @@ fn show_builder(
         muted.clone(),
     );
     column.spacer(egui::vec2(0.0, 8.0));
-    if column.button_with_id("builder.click", "Click me").pressed() {
+    let response = column.button_with_id("builder.click", "Click me");
+    if response.hovered() {
+        state.hovered = Some("Click me".into());
+    }
+    if response.pressed() {
         state.clicks += 1;
     }
-    widgets::slider(
+    let response = widgets::slider(
         &mut column,
         "builder.slider",
         &mut state.slider,
@@ -280,17 +315,85 @@ fn show_builder(
         1.0,
         220.0,
     );
-    widgets::text_edit(&mut column, "builder.text", &mut state.text);
-    widgets::checkbox(
+    if response.hovered() {
+        state.hovered = Some("Slider".into());
+    }
+    let response = widgets::text_edit(&mut column, "builder.text", &mut state.text);
+    if response.hovered() {
+        state.hovered = Some("Text".into());
+    }
+    let response = widgets::checkbox(
         &mut column,
         "builder.checked",
         "Checkbox",
         &mut state.checked,
     );
-    if column
-        .button_with_id("builder.settings", "Open settings")
-        .pressed()
-    {
+    if response.hovered() {
+        state.hovered = Some("Checkbox".into());
+    }
+    let mut radios = column.row_centered(6.0, Padding::ZERO);
+    let response =
+        widgets::radio_button(&mut radios, "builder.radio.a", "Radio A", state.radio == 0);
+    if response.hovered() {
+        state.hovered = Some("Radio A".into());
+    }
+    if response.clicked() {
+        state.radio = 0;
+    }
+    let response =
+        widgets::radio_button(&mut radios, "builder.radio.b", "Radio B", state.radio == 1);
+    if response.hovered() {
+        state.hovered = Some("Radio B".into());
+    }
+    if response.clicked() {
+        state.radio = 1;
+    }
+    column.add(radios);
+    let response = widgets::selectable_label(
+        &mut column,
+        "builder.selectable",
+        "Selectable label",
+        state.selected_label,
+    );
+    if response.hovered() {
+        state.hovered = Some("Selectable label".into());
+    }
+    if response.clicked() {
+        state.selected_label = !state.selected_label;
+    }
+    let response = widgets::progress_bar(&mut column, "builder.progress", 0.6, 220.0);
+    if response.hovered() {
+        state.hovered = Some("Progress".into());
+    }
+    let mut spinner_row = column.row_centered(6.0, Padding::ZERO);
+    let response = widgets::spinner(&mut spinner_row, "builder.spinner", 24.0);
+    if response.hovered() {
+        state.hovered = Some("Spinner".into());
+    }
+    spinner_row.label_with_style("Spinner", body.clone());
+    column.add(spinner_row);
+    let response = widgets::collapsing_header(
+        &mut column,
+        "builder.section",
+        "Section",
+        &mut state.section_open,
+        |content| content.label("Section content"),
+    );
+    if response.hovered() {
+        state.hovered = Some("Section".into());
+    }
+    let _ = widgets::combo_box(
+        &mut column,
+        "builder.combo",
+        &mut state.combo,
+        &mut state.combo_open,
+        &["One", "Two"],
+    );
+    let response = column.button_with_id("builder.settings", "Open settings");
+    if response.hovered() {
+        state.hovered = Some("Open settings".into());
+    }
+    if response.pressed() {
         state.settings_open = true;
     }
     column.separator();
