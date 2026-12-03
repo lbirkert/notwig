@@ -1,12 +1,10 @@
+#![allow(dead_code)]
+
 use egui::{
-    Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, RichText, Stroke,
-    TextStyle,
+    Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle,
 };
 
 pub use crate::palette::*;
-
-pub const HEADING_SIZE: f32 = 11.0;
-pub const APP_TITLE_SIZE: f32 = 14.0;
 
 const GEIST_FAMILIES: [(&str, &str); 5] = [
     ("geist_regular", "Geist"),
@@ -18,33 +16,6 @@ const GEIST_FAMILIES: [(&str, &str); 5] = [
 
 pub fn app_title_font(ctx: &egui::Context, size: f32) -> FontId {
     custom_font(ctx, "Geist Black", size)
-}
-
-pub fn heading_font(ctx: &egui::Context) -> FontId {
-    custom_font(ctx, "Geist SemiBold", HEADING_SIZE)
-}
-
-/// Standard uppercase section heading used across panels.
-pub fn heading(ctx: &egui::Context, label: impl Into<String>) -> RichText {
-    RichText::new(label).font(heading_font(ctx)).color(HEADING)
-}
-
-/// Page-level heading used by settings and other full-page views.
-pub fn page_heading(ctx: &egui::Context, label: impl Into<String>) -> RichText {
-    RichText::new(label)
-        .font(custom_font(ctx, "Geist Bold", 18.0))
-        .color(TEXT_PRIMARY)
-}
-
-/// Icon glyphs must always resolve to Lucide. The text fonts may map
-/// private-use glyphs at the same code points, so icons need their own family.
-pub fn icon_font(ctx: &egui::Context, size: f32) -> FontId {
-    let named = FontFamily::Name("Lucide".into());
-    if ctx.fonts(|fonts| fonts.families().contains(&named)) {
-        FontId::new(size, named)
-    } else {
-        FontId::new(size, FontFamily::Proportional)
-    }
 }
 
 /// Named font families are installed asynchronously by egui. During the first

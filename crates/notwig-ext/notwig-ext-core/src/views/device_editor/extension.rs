@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use egui::{Color32, Sense, Vec2};
+use egui::{Color32, Vec2};
 use notwig_core::dsp::{DeviceSpec, ParamKind};
 use notwig_core::extension_panel::context::{
     DeviceDrawContext, DeviceMeterSnapshot, ThemeSnapshot,
@@ -30,42 +30,47 @@ impl NotwigUi {
         let Some(spec) = self.registry.resolve_latest(&device.type_id).cloned() else {
             return;
         };
-        let mut ui = egui::Ui::new(
-            ctx.clone(),
-            egui::Id::new(("device-panel-leaf", device_id)),
-            egui::UiBuilder::new().max_rect(rect),
-        );
+        let painter = ctx
+            .layer_painter(egui::LayerId::new(
+                egui::Order::Middle,
+                egui::Id::new(("device-panel-leaf", device_id)),
+            ))
+            .with_clip_rect(rect);
+        let focused = ctx
+            .input(|input| input.pointer.hover_pos())
+            .is_some_and(|pos| rect.contains(pos));
         let meter = runtime
             .device_meters
             .get(&device_id)
             .copied()
             .unwrap_or_default();
         self.draw_extension_device_panel(
-            &mut ui,
+            ctx,
+            &painter,
             &device,
             &spec,
             doc.meta.sample_rate.value(),
             meter,
-            rect.size(),
+            rect,
+            focused,
         );
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_extension_device_panel(
         &mut self,
-        ui: &mut egui::Ui,
+        ctx: &egui::Context,
+        painter: &egui::Painter,
         device: &DeviceInstance,
         spec: &DeviceSpec,
         sample_rate: u32,
         meter: DeviceMeterSnapshot,
-        size: Vec2,
+        target: egui::Rect,
+        focused: bool,
     ) -> bool {
         let selected = self.state.selection.devices.contains(&device.id);
-        let (target, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
-        if response.clicked() {
-            response.request_focus();
-        }
-        let focused = response.has_focus();
-        let panel_input = panel_input(ui, target, size, focused);
+        let size = target.size();
+        let panel_input = panel_input(ctx, target, size, focused);
         let context = device_context(
             device,
             spec,
@@ -90,10 +95,10 @@ impl NotwigUi {
             _ => self.last_extension_frames.get(&key).cloned(),
         };
         let Some(frame) = frame else {
-            paint_panel_placeholder(ui, target);
+            paint_panel_placeholder(painter, target);
             return false;
         };
-        paint_panel_frame(self, ui, device, spec, &frame, target);
+        paint_panel_frame(self, ctx, painter, device, spec, &frame, target);
         if frame.wants_keyboard && focused {
             self.extension_panel_keyboard = true;
         }
@@ -102,7 +107,7 @@ impl NotwigUi {
 
     pub(super) fn apply_panel_actions(
         &mut self,
-        ui: &egui::Ui,
+        ctx: &egui::Context,
         device: &DeviceInstance,
         spec: &DeviceSpec,
         actions: &[PanelAction],
@@ -133,9 +138,9 @@ impl NotwigUi {
                     });
                 }
                 PanelAction::SetCursor { cursor } => {
-                    ui.ctx().set_cursor_icon(to_cursor(*cursor));
+                    ctx.set_cursor_icon(to_cursor(*cursor));
                 }
-                PanelAction::RequestRepaint => ui.ctx().request_repaint(),
+                PanelAction::RequestRepaint => ctx.request_repaint(),
             }
         }
     }
@@ -229,9 +234,9 @@ fn to_color32(color: Color32) -> Color {
     Color::rgba(r, g, b, a)
 }
 
-fn paint_panel_placeholder(ui: &egui::Ui, target: egui::Rect) {
-    let target = target.intersect(ui.clip_rect());
-    ui.painter().with_clip_rect(target).text(
+fn paint_panel_placeholder(painter: &egui::Painter, target: egui::Rect) {
+    let target = target.intersect(painter.clip_rect());
+    painter.with_clip_rect(target).text(
         target.center(),
         egui::Align2::CENTER_CENTER,
         "Extension panel unavailable",

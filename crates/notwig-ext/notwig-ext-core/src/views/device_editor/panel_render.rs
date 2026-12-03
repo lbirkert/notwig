@@ -10,8 +10,13 @@ use notwig_core::extension_panel::panel_frame::{
 
 use crate::shell::NotwigUi;
 
-pub(crate) fn panel_input(ui: &egui::Ui, target: Rect, size: Vec2, focused: bool) -> PanelInput {
-    let (events, modifiers, time, max_texture_side) = ui.input(|input| {
+pub(crate) fn panel_input(
+    ctx: &egui::Context,
+    target: Rect,
+    size: Vec2,
+    focused: bool,
+) -> PanelInput {
+    let (events, modifiers, time, max_texture_side) = ctx.input(|input| {
         let mut events = Vec::new();
         if let Some(pos) = input.pointer.hover_pos() {
             events.push(PanelEvent::PointerMoved {
@@ -76,7 +81,7 @@ pub(crate) fn panel_input(ui: &egui::Ui, target: Rect, size: Vec2, focused: bool
     PanelInput {
         width: size.x,
         height: size.y,
-        pixels_per_point: ui.ctx().pixels_per_point(),
+        pixels_per_point: ctx.pixels_per_point(),
         time: Some(time),
         focused,
         // Clamp the adapter's ceiling to the panel texture limit so extensions
@@ -92,19 +97,21 @@ pub(crate) fn panel_input(ui: &egui::Ui, target: Rect, size: Vec2, focused: bool
 
 pub(super) fn paint_panel_frame(
     state: &mut NotwigUi,
-    ui: &mut egui::Ui,
+    ctx: &egui::Context,
+    painter: &egui::Painter,
     device: &DeviceInstance,
     spec: &DeviceSpec,
     frame: &PanelFrame,
     target: Rect,
 ) {
-    paint_panel_frame_keyed(state, ui, &device.id.to_string(), frame, target);
-    state.apply_panel_actions(ui, device, spec, &frame.actions);
+    paint_panel_frame_keyed(state, ctx, painter, &device.id.to_string(), frame, target);
+    state.apply_panel_actions(ctx, device, spec, &frame.actions);
 }
 
 pub(crate) fn paint_panel_frame_keyed(
     state: &mut NotwigUi,
-    ui: &mut egui::Ui,
+    ctx: &egui::Context,
+    painter: &egui::Painter,
     key: &str,
     frame: &PanelFrame,
     target: Rect,
@@ -113,7 +120,7 @@ pub(crate) fn paint_panel_frame_keyed(
         return;
     }
     let origin = target.min.to_vec2();
-    let panel_clip = target.intersect(ui.clip_rect());
+    let panel_clip = target.intersect(painter.clip_rect());
     {
         let textures = state
             .extension_panel_textures
@@ -139,7 +146,7 @@ pub(crate) fn paint_panel_frame_keyed(
                 handle.set(image, options);
             } else {
                 let name = format!("extension-egui-{key}-{}", delta.id);
-                let handle = ui.ctx().load_texture(name, image, options);
+                let handle = ctx.load_texture(name, image, options);
                 textures.insert(delta.id, handle);
             }
         }
@@ -160,9 +167,7 @@ pub(crate) fn paint_panel_frame_keyed(
         .translate(origin)
         .intersect(panel_clip);
         let mesh = to_panel_mesh(&primitive.mesh, texture.id(), origin);
-        ui.painter()
-            .with_clip_rect(clip)
-            .add(egui::Shape::mesh(mesh));
+        painter.with_clip_rect(clip).add(egui::Shape::mesh(mesh));
     }
     if let Some(textures) = state.extension_panel_textures.get_mut(key) {
         for id in &frame.free_textures {
@@ -171,14 +176,13 @@ pub(crate) fn paint_panel_frame_keyed(
     }
 
     if let Some(cursor) = frame.cursor {
-        ui.ctx().set_cursor_icon(to_cursor(cursor));
+        ctx.set_cursor_icon(to_cursor(cursor));
     }
     if let Some(text) = &frame.copy_text {
-        ui.ctx().copy_text(text.clone());
+        ctx.copy_text(text.clone());
     }
     if let Some(repaint_after_ms) = frame.repaint_after_ms {
-        ui.ctx()
-            .request_repaint_after(Duration::from_millis(u64::from(repaint_after_ms)));
+        ctx.request_repaint_after(Duration::from_millis(u64::from(repaint_after_ms)));
     }
 }
 

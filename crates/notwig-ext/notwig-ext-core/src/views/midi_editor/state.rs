@@ -1,10 +1,11 @@
+#![allow(dead_code)]
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use notwig_core::edit::{Extract, Selection, TimeSelection};
 use notwig_core::{ClipId, Norm01, NoteEntity, NoteId, RangeMus, TimeMus, TrackId};
 
 use crate::state::{SelectionGroup, Viewport};
-use crate::timeline::ClipChromeDrag;
 use crate::widgets::beats_to_time;
 
 use super::model::Pitch;
@@ -21,7 +22,6 @@ pub struct MidiEditorState {
     pub(super) clipboard: NoteClipboard,
     pub(super) drag: Option<NoteDrag>,
     pub(super) velocity_drag: Option<VelocityDrag>,
-    pub(super) chrome_drag: Option<ClipChromeDrag>,
     pub(super) preview_range: Option<RangeMus>,
     pub(super) marquee: Option<MarqueeDrag>,
     pub(super) held_key: Option<(TrackId, NoteId, u8)>,
@@ -105,7 +105,6 @@ impl MidiEditorState {
             clipboard: NoteClipboard::default(),
             drag: None,
             velocity_drag: None,
-            chrome_drag: None,
             preview_range: None,
             marquee: None,
             held_key: None,

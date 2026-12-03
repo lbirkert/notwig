@@ -2,10 +2,11 @@
 
 Status: the no-paint layout core, guest `UiBuilder`, child/add composition,
 `AppExtension` contract, `update_assets` ABI, and host egui painter are
-implemented. The app now draws through `AppExtension::draw` via
-`notwig-app::UiHost`. The core app extension currently renders un-migrated
-regions through a full-screen legacy guest leaf while regions move to the
-builder.
+implemented. The app draws only through `AppExtension::draw` via
+`notwig-app::UiHost`. The core app extension composes every application region
+from `UiBuilder` regions; there is no full-screen legacy view path. Extension
+device panels, audio sub-editors, and bottom panels remain guest-frame leaves
+composited into reserved rectangles.
 
 This page describes the current extension UI pipeline. The authoritative design
 record is [`plan/UI_BUILDER.md`](../../plan/UI_BUILDER.md).
@@ -14,8 +15,8 @@ record is [`plan/UI_BUILDER.md`](../../plan/UI_BUILDER.md).
 
 | Model | Guest owns | Host receives | Current use |
 | --- | --- | --- | --- |
-| Guest-egui panel | A private `egui::Context`, widgets, layout, and paint | Validated tessellated meshes, texture deltas, and actions | Device panels, audio sub-editors, bottom panels |
-| UI builder | A guest-owned layout engine and `UiBuilder` tree | A placed tree with text/style references | New app-shell path; shell migration in progress |
+| Guest-egui panel | A private `egui::Context`, widgets, layout, and paint | Validated tessellated meshes, texture deltas, and actions | Extension-owned device panels, audio sub-editors, bottom panels |
+| UI builder | A guest-owned layout engine and `UiBuilder` tree | A placed tree with text/style references | All application chrome, editors, windows, and overlays |
 
 The UI builder path exists so the host can paint, theme, and eventually hit-test
 a portable layout without receiving per-element messages. The guest never gets
@@ -286,15 +287,17 @@ viewport.
 
 ## 8. Current gaps
 
-- The core app extension currently draws the legacy application as one
-  full-screen guest leaf. Sidebar, arranger, editor, and panel regions still need
-  their builder ports.
+- Feature parity work continues for full settings pages, automation-lane
+  editing, track/clip context menus, audio gain/fade editing, and extension
+  clipboard actions. These are product gaps, not legacy UI paths.
 - `UiBuilder` carries input and actions and supports immediate-mode `Response`
   checks. Persistent drag capture, focus routing, and scroll offsets are still
-  pending.
-- The guest asset source and update trigger are not connected to the app theme
-  loader.
-- Generic node IDs are present, but action-to-intent routing is not wired.
+  being extended.
+- Guest-frame leaves are the supported mechanism for extension-owned device
+  panels, audio sub-editors, and bottom panels. The builder reserves their
+  rectangles and the host composites the returned frames.
+- All application views in `notwig-ext-core` use `UiBuilder`; the crate contains
+  no `egui::Ui` view code.
 
 See [`Extension System`](19_extension_system.md) and
 [`Task Runtime and Polling ABI`](30_task_runtime.md) for the surrounding

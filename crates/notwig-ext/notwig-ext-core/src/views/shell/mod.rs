@@ -1,12 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
-use std::time::SystemTime;
 
 use egui::Rect;
 use notwig_core::dsp::DeviceRegistry;
 use notwig_core::{ProjectDoc, TrackId};
 
-use crate::arranger::{BarSelectionDrag, ClipDrag, GroupDrag, TimeDrag, TrackDrop};
 use crate::commands::{CommandRegistry, Shortcuts};
 use crate::drop_target::DragPreview;
 use crate::intent::UiIntent;
@@ -15,23 +12,17 @@ use crate::state::{EditFocus, OpenedEditor, UiState};
 use crate::theme;
 use crate::views::audio_editor::ClipEditorState;
 use crate::views::automation::AutomationEditorState;
-use crate::views::device_editor::{DeviceBrowserState, DeviceDrag, DeviceInsertion, EqDrag};
+use crate::views::device_editor::DeviceBrowserState;
 use crate::views::midi_editor::MidiEditorState;
 
-mod app_bar;
 mod command_palette;
 mod drag_drop;
 mod help;
-mod layout;
-mod overlays;
 mod region;
 mod selection;
 mod shortcuts;
 mod splash;
-mod status_bar;
-mod top_bar;
 
-pub(crate) use layout::track_depth;
 pub use region::{BuilderShellRegion, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH};
 
 pub struct NotwigUi {
@@ -46,24 +37,6 @@ pub struct NotwigUi {
     pub(crate) last_extension_frames: BTreeMap<String, notwig_core::PanelFrame>,
     pub(crate) extension_panel_keyboard: bool,
     pub(crate) extension_audio_sub_editors: Vec<notwig_core::AudioSubEditorDescriptor>,
-    pub(crate) extension_index_input: String,
-    pub(crate) extension_index_requested: bool,
-    pub(crate) extension_filter: crate::settings::ExtensionFilter,
-    pub(crate) show_extension_index_manager: bool,
-    pub(crate) pending_extension_replace: Option<String>,
-    pub(crate) extension_images:
-        BTreeMap<PathBuf, (Option<SystemTime>, Option<egui::TextureHandle>)>,
-    pub(crate) extension_icon_images: BTreeMap<String, (u64, Option<egui::TextureHandle>)>,
-    pub drag: Option<ClipDrag>,
-    pub time_drag: Option<TimeDrag>,
-    pub track_drag: Option<TrackId>,
-    pub track_drop: Option<TrackDrop>,
-    pub group_drag: Option<GroupDrag>,
-    pub bar_selection_drag: Option<BarSelectionDrag>,
-    pub group_preview: Vec<(notwig_core::ClipId, TrackId, notwig_core::RangeMus)>,
-    pub clip_origins:
-        BTreeMap<notwig_core::ClipId, (notwig_core::ClipId, TrackId, notwig_core::RangeMus)>,
-    pub clip_preview: Option<(notwig_core::ClipId, notwig_core::RangeMus, TrackId)>,
     pub show_notifications: bool,
     pub show_help: bool,
     pub track_rows: BTreeMap<TrackId, Rect>,
@@ -75,11 +48,7 @@ pub struct NotwigUi {
     pub arranger_rect: Rect,
     pub last_pointer: Option<egui::Pos2>,
     pub loop_drag_start: Option<notwig_core::TimeMus>,
-    pub eq_band: usize,
-    pub eq_range: f32,
-    pub eq_drag: Option<EqDrag>,
     pub drag_preview: Option<DragPreview>,
-    pub expanded_chains: BTreeSet<notwig_core::DeviceChainId>,
     pub clip_editor: Option<ClipEditorState>,
     pub clip_editor_content_rect: Rect,
     pub midi_editor: Option<MidiEditorState>,
@@ -87,12 +56,8 @@ pub struct NotwigUi {
     pub automation_visible_tracks: BTreeSet<TrackId>,
     pub midi_editor_content_rect: Rect,
     pub edit_focus: EditFocus,
-    pub plugin_search: BTreeMap<notwig_core::DeviceId, String>,
     pub last_touched_param: BTreeMap<notwig_core::DeviceId, notwig_core::ParamId>,
-    pub collapsed_devices: BTreeSet<notwig_core::DeviceId>,
     pub device_browser: Option<DeviceBrowserState>,
-    pub(crate) device_drag: Option<DeviceDrag>,
-    pub(crate) device_insertions: Vec<DeviceInsertion>,
     pub show_info: bool,
     pub currently_opened: Option<OpenedEditor>,
     pub settings_open: bool,
@@ -120,7 +85,6 @@ pub struct NotwigUi {
     pub analyzer_tilt: f32,
     pub analyzer_range: (f32, f32),
     initialized: bool,
-    skip_status_bar: bool,
     top_file_open: bool,
     pub window_rects: BTreeMap<String, egui::Rect>,
 }
@@ -139,22 +103,6 @@ impl Default for NotwigUi {
             last_extension_frames: BTreeMap::new(),
             extension_panel_keyboard: false,
             extension_audio_sub_editors: Vec::new(),
-            extension_index_input: String::new(),
-            extension_index_requested: false,
-            extension_filter: crate::settings::ExtensionFilter::default(),
-            show_extension_index_manager: false,
-            pending_extension_replace: None,
-            extension_images: BTreeMap::new(),
-            extension_icon_images: BTreeMap::new(),
-            drag: None,
-            time_drag: None,
-            track_drag: None,
-            track_drop: None,
-            group_drag: None,
-            bar_selection_drag: None,
-            group_preview: Vec::new(),
-            clip_origins: BTreeMap::new(),
-            clip_preview: None,
             show_notifications: false,
             show_help: false,
             track_rows: BTreeMap::new(),
@@ -166,11 +114,7 @@ impl Default for NotwigUi {
             arranger_rect: Rect::NOTHING,
             last_pointer: None,
             loop_drag_start: None,
-            eq_band: 1,
-            eq_range: 10.0,
-            eq_drag: None,
             drag_preview: None,
-            expanded_chains: BTreeSet::new(),
             clip_editor: None,
             clip_editor_content_rect: Rect::NOTHING,
             midi_editor: None,
@@ -178,12 +122,8 @@ impl Default for NotwigUi {
             automation_editor: None,
             automation_visible_tracks: BTreeSet::new(),
             edit_focus: EditFocus::Timeline,
-            plugin_search: BTreeMap::new(),
             last_touched_param: BTreeMap::new(),
-            collapsed_devices: BTreeSet::new(),
             device_browser: None,
-            device_drag: None,
-            device_insertions: Vec::new(),
             show_info: true,
             currently_opened: Some(OpenedEditor::DeviceEditor),
             settings_open: false,
@@ -211,31 +151,10 @@ impl Default for NotwigUi {
             analyzer_tilt: 4.5,
             analyzer_range: (-100.0, 0.0),
             initialized: false,
-            skip_status_bar: false,
             top_file_open: false,
             window_rects: BTreeMap::new(),
         }
     }
-}
-
-#[derive(Clone, Copy, Default)]
-struct ShowOptions {
-    skip_app_bar: bool,
-    skip_top_bar: bool,
-    skip_status_bar: bool,
-    skip_command_palette: bool,
-    skip_overlays: bool,
-    skip_info_panel: bool,
-    skip_arranger: bool,
-    skip_audio_editor: bool,
-    skip_midi_editor: bool,
-    skip_device_editor: bool,
-    skip_automation_editor: bool,
-    skip_device_browser: bool,
-    skip_windows: bool,
-    left_inset: f32,
-    top_inset: f32,
-    bottom_inset: f32,
 }
 
 impl NotwigUi {
@@ -258,6 +177,30 @@ impl NotwigUi {
         self.extension_panel_textures.clear();
     }
 
+    pub(crate) fn open_settings(&mut self, runtime: &RuntimeView) {
+        self.settings_open = true;
+        self.settings_category = crate::views::settings::SettingsCategory::Audio;
+        self.audio_draft = runtime.audio_settings.current.clone();
+        self.shortcut_editor.capture = None;
+    }
+
+    pub(crate) fn capture_shortcut(&mut self, _ctx: &egui::Context) {
+        self.shortcut_editor.capture = None;
+    }
+
+    /// Opens the render dialog and resets its range to the project extent.
+    pub fn open_render(&mut self, doc: &ProjectDoc) {
+        self.render_open = true;
+        self.render_start = notwig_core::TimeMus::zero();
+        self.render_end = doc
+            .arranger
+            .clips
+            .values()
+            .map(|clip| clip.range.end)
+            .max()
+            .unwrap_or_else(|| notwig_core::TimeMus::new(4, 1));
+    }
+
     /// Opens one extension bottom panel and closes the active editor panel.
     pub fn open_extension_bottom_panel(&mut self, panel_id: impl Into<String>) {
         self.close_editor();
@@ -267,15 +210,6 @@ impl NotwigUi {
     /// Closes the active extension bottom panel.
     pub fn close_extension_bottom_panel(&mut self) {
         self.extension_bottom_panel = None;
-    }
-
-    pub fn show(
-        &mut self,
-        ctx: &egui::Context,
-        doc: &ProjectDoc,
-        runtime: &RuntimeView,
-    ) -> Vec<UiIntent> {
-        self.show_inner(ctx, doc, runtime, ShowOptions::default())
     }
 
     /// Runs the non-drawing part of a frame before the extension tree is drawn.
@@ -300,12 +234,6 @@ impl NotwigUi {
             self.last_pointer = Some(pos);
         }
         self.sanitize(doc);
-        self.clip_origins = doc
-            .arranger
-            .clips
-            .values()
-            .map(|clip| (clip.id, (clip.id, clip.track_id, clip.range)))
-            .collect();
         self.last_track_rows = std::mem::take(&mut self.track_rows);
         self.handle_dropped_files(ctx, doc);
         self.update_drag_preview(ctx, doc, runtime);
@@ -315,100 +243,7 @@ impl NotwigUi {
         } else {
             self.handle_shortcuts(ctx, doc, runtime);
         }
-        self.finish_device_drag(ctx, doc);
         self.extension_panel_keyboard = false;
-    }
-
-    fn show_inner(
-        &mut self,
-        ctx: &egui::Context,
-        doc: &ProjectDoc,
-        runtime: &RuntimeView,
-        options: ShowOptions,
-    ) -> Vec<UiIntent> {
-        self.skip_status_bar = options.skip_status_bar;
-        self.prepare_inner(ctx, doc, runtime);
-        if !options.skip_app_bar {
-            Self::app_bar(ctx, doc, runtime);
-        }
-        if !options.skip_top_bar {
-            self.top_bar(ctx, doc, runtime);
-        }
-        if !options.skip_status_bar {
-            self.status_bar(ctx, doc, runtime);
-        }
-        if !options.skip_info_panel {
-            self.info_panel(ctx, doc, runtime);
-        }
-        let skip_core_panel = (options.skip_audio_editor
-            && self.currently_opened == Some(OpenedEditor::ClipEditor))
-            || (options.skip_midi_editor
-                && self.currently_opened == Some(OpenedEditor::MidiEditor))
-            || (options.skip_device_editor
-                && self.currently_opened == Some(OpenedEditor::DeviceEditor))
-            || (options.skip_automation_editor
-                && self.currently_opened == Some(OpenedEditor::AutomationEditor));
-        if let Some(panel_id) = self.extension_bottom_panel.clone() {
-            self.extension_bottom_panel_panel(ctx, doc, runtime, &panel_id);
-        } else if !skip_core_panel
-            && let Some(editor) = self.currently_opened
-            && let Some(panel) = crate::views::panel_registry::core_bottom_panel(editor)
-        {
-            (panel.render)(self, ctx, doc, runtime);
-        }
-        if !options.skip_device_browser {
-            self.device_browser_window(ctx, doc, runtime);
-        }
-        if !options.skip_command_palette {
-            self.command_palette_window(ctx, doc, runtime);
-        }
-        if !options.skip_arranger {
-            egui::CentralPanel::default()
-                .frame(
-                    egui::Frame::new()
-                        .fill(theme::PANEL)
-                        .inner_margin(egui::Margin {
-                            left: options.left_inset.round() as i8,
-                            right: 0,
-                            top: options.top_inset.round() as i8,
-                            bottom: options.bottom_inset.round() as i8,
-                        }),
-                )
-                .show(ctx, |ui| self.arranger_view(ui, doc, runtime));
-        }
-        self.draw_device_drag_preview(ctx, doc);
-        self.finish_device_drag(ctx, doc);
-        if !options.skip_windows {
-            if self.settings_open {
-                self.settings_window(ctx, runtime);
-            }
-            if self.dsp_open {
-                self.dsp_window(ctx, runtime);
-            }
-            if self.render_open {
-                self.render_window(ctx, doc);
-            }
-            self.project_picker_window(ctx, runtime);
-            if self.show_notifications {
-                self.notifications_window(ctx);
-            }
-            if self.show_help {
-                self.help_window(ctx);
-            }
-        }
-        if !options.skip_overlays {
-            if runtime.engine_crashed {
-                self.engine_crash_overlay(ctx);
-            }
-            if runtime.audio_device_lost {
-                self.audio_device_lost_overlay(ctx, runtime);
-            }
-            if let Some(progress) = self.render_progress {
-                self.render_progress_overlay(ctx, progress);
-            }
-            self.notification_overlay(ctx);
-        }
-        std::mem::take(&mut self.intents)
     }
 
     pub fn set_platform_pointer(&mut self, pointer: Option<egui::Pos2>) {
@@ -639,6 +474,37 @@ impl NotwigUi {
             })
     }
 
+    fn row_rect(&self, track: TrackId) -> Option<Rect> {
+        self.last_track_rows
+            .get(&track)
+            .or_else(|| self.track_rows.get(&track))
+            .copied()
+    }
+
+    fn track_at(&self, y: f32) -> Option<TrackId> {
+        self.last_track_rows
+            .iter()
+            .chain(self.track_rows.iter())
+            .find(|(_, rect)| rect.contains(egui::pos2(rect.center().x, y)))
+            .map(|(track, _)| *track)
+    }
+
+    fn zoom_to_fit(&mut self, doc: &ProjectDoc) {
+        let end = doc
+            .arranger
+            .clips
+            .values()
+            .map(|clip| clip.range.end.as_f64())
+            .fold(0.0, f64::max)
+            .max(1.0);
+        let width = (self.timeline_width - self.arranger_header_width).max(1.0);
+        self.state.viewport.start = notwig_core::TimeMus::zero();
+        self.state.viewport.pixels_per_beat = (width / end as f32).clamp(
+            crate::state::Viewport::MIN_PPB,
+            crate::state::Viewport::MAX_PPB,
+        );
+    }
+
     fn sanitize(&mut self, doc: &ProjectDoc) {
         self.state
             .selection
@@ -652,16 +518,6 @@ impl NotwigUi {
             .selection
             .devices
             .retain(|id| doc.devices.contains_key(id));
-        if self.currently_opened != Some(OpenedEditor::DeviceEditor)
-            || self
-                .device_drag
-                .is_some_and(|drag| !doc.devices.contains_key(&drag.device_id))
-        {
-            self.device_drag = None;
-        }
-        if self.currently_opened != Some(OpenedEditor::DeviceEditor) {
-            self.device_insertions.clear();
-        }
         match self.currently_opened {
             Some(OpenedEditor::ClipEditor) => {
                 let selected = self.selected_audio_clip(doc);
@@ -686,14 +542,6 @@ impl NotwigUi {
                 }
             }
             _ => {}
-        }
-        if self
-            .drag
-            .as_ref()
-            .is_some_and(|drag| !doc.arranger.clips.contains_key(&drag.clip_id))
-        {
-            self.drag = None;
-            self.clip_preview = None;
         }
     }
 }

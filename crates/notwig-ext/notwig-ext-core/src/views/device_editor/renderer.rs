@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use notwig_core::dsp::{DeviceSpec, DeviceUiSpec};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

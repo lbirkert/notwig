@@ -13,5 +13,4 @@ pub use registry::CommandRegistry;
 #[derive(Debug, Default)]
 pub(crate) struct ShortcutEditorState {
     pub(crate) capture: Option<String>,
-    pub(crate) filter: String,
 }

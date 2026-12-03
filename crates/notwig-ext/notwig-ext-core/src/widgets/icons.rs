@@ -1,6 +1,4 @@
-use egui::{Color32, CornerRadius, Painter, Rect, Response, Sense, Stroke, StrokeKind, Vec2};
-
-use crate::theme;
+#![allow(dead_code)]
 
 /// Icon glyphs from the bundled Lucide icon font.
 ///
@@ -81,53 +79,4 @@ impl Icon {
             Self::Close => '\u{e1b2}',                   // x
         }
     }
-}
-
-pub fn icon_button_sized(
-    ui: &mut egui::Ui,
-    icon: Icon,
-    size: Vec2,
-    selected: bool,
-    tooltip: &str,
-) -> Response {
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    let painter = ui.painter();
-    let fill = if selected {
-        theme::ACCENT_DIM
-    } else if response.hovered() {
-        theme::GRID_STRONG
-    } else {
-        theme::PANEL
-    };
-    painter.rect_filled(rect, CornerRadius::same(4), fill);
-    painter.rect_stroke(
-        rect,
-        CornerRadius::same(4),
-        Stroke::new(1.0_f32, if selected { theme::ACCENT } else { theme::GRID }),
-        StrokeKind::Inside,
-    );
-    paint(
-        painter,
-        rect,
-        icon,
-        if selected {
-            theme::ACCENT
-        } else {
-            Color32::WHITE
-        },
-    );
-    response.on_hover_text(tooltip)
-}
-
-pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
-    // Keep the glyph well inside the button so icon buttons read with clear
-    // inner padding rather than filling their frame edge to edge.
-    let size = (rect.width().min(rect.height()) * 0.56).clamp(7.0, 24.0);
-    painter.text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        icon.glyph(),
-        theme::icon_font(painter.ctx(), size),
-        color,
-    );
 }

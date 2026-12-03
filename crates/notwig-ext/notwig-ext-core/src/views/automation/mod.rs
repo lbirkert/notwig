@@ -1,4 +1,5 @@
-pub(crate) mod panel;
+//! Builder automation editor state and region.
+
 pub(crate) mod region;
 pub(crate) mod state;
 

@@ -12,7 +12,6 @@ pub use notwig_ext_api::components::*;
 pub use notwig_ui::*;
 
 pub mod app_extension;
-pub mod automation;
 pub mod commands;
 pub mod format;
 pub mod intent;
@@ -109,7 +108,6 @@ pub use state::{
     EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
 };
 pub use ui_state::CoreUiState;
-pub use views::arranger::ClipDrag;
 pub use views::arranger::edit::{clamp_node_shift, paste_target};
 pub use views::arranger::region::BuilderArrangerRegion;
 pub use views::audio_editor::region::{AUDIO_SUB_EDITOR_LEAF_PREFIX, BuilderAudioEditorRegion};
@@ -129,8 +127,8 @@ pub use waveform::{AudioWaveform, WaveformCache};
 pub use widgets::format_beats;
 pub use widgets::icons::Icon;
 
-pub(crate) use views::{arranger, settings, shell};
-pub(crate) use widgets::{drop_target, form, icons, theme, timeline};
+pub(crate) use views::{settings, shell};
+pub(crate) use widgets::{drop_target, theme, timeline};
 
 /// Installs the shared theme and fonts before the first frame is painted.
 pub fn configure(ctx: &egui::Context) {
@@ -141,14 +139,8 @@ pub fn configure(ctx: &egui::Context) {
 pub mod test_api {
     pub use crate::fine_drag::test_api as fine_drag;
     pub use crate::line_editor::test_api as line_editor;
-    pub use crate::views::audio_editor::test_api as audio_editor;
-    pub use crate::views::device_editor::test_api as device_editor;
-    pub use crate::views::midi_editor::test_api as midi_editor;
-    pub use crate::views::panel_registry::test_api as panel_registry;
-    pub use crate::views::settings::test_api as settings;
     pub use crate::views::shell::test_api as shell;
     pub use crate::waveform::test_api as waveform;
     pub use crate::widgets::drop_target::test_api as drop_target;
     pub use crate::widgets::test_api as widgets;
-    pub use crate::widgets::timeline::test_api as timeline;
 }

@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use notwig_core::edit::{self, Edge, Selection};
 use notwig_core::sequencer::{AudioClipData, AudioSlice};
 use notwig_core::{RangeMus, SliceId, TempoMap, TimeMus};
@@ -6,8 +8,7 @@ use crate::shell::NotwigUi;
 use crate::state::SelectionGroup;
 use crate::timeline::interaction::{snapped_start, trim_range};
 
-use super::actions::apply_slice_edit;
-use super::model::SliceModel;
+use super::model::{ClipLane, SliceModel, SliceSelection, emit_slices, lower_slice_plan};
 use super::state::{ClipEdge, ClipEdgeDrag, ClipEditorState, SliceDrag, SliceDragMode};
 
 #[doc(hidden)]
@@ -243,4 +244,37 @@ pub(super) fn finish_slice_drag(
     if let Ok(plan) = plan {
         apply_slice_edit(ui, state, audio, clip_range, map, &slices, plan);
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_slice_edit(
+    ui: &mut NotwigUi,
+    state: &mut ClipEditorState,
+    audio: &mut AudioClipData,
+    clip_range: RangeMus,
+    map: &TempoMap,
+    slices: &[AudioSlice],
+    plan: notwig_core::edit::Plan<ClipLane, SliceId, AudioSlice>,
+) {
+    let lowered = lower_slice_plan(slices, map, plan);
+    match &lowered.selection {
+        SliceSelection::Unchanged => {}
+        SliceSelection::None => {
+            state.selected.clear();
+            state.bar_selection = None;
+        }
+        SliceSelection::Objects(objects) => {
+            state.selected.clear();
+            state.bar_selection = None;
+            for (id, _) in objects {
+                state.selected.insert(*id);
+            }
+        }
+        SliceSelection::Time(local) => {
+            state.selected.clear();
+            state.bar_selection =
+                RangeMus::new(local.start + clip_range.start, local.end + clip_range.start).ok();
+        }
+    }
+    emit_slices(ui, state, audio, lowered.slices);
 }

@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use notwig_core::{Norm01, TimeMus};
 
 use super::state::NoteOrigin;

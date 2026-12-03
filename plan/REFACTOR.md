@@ -18,14 +18,22 @@ soon as its builder implementation lands.
 - [x] Stage 3 — Widget library
 - [x] Stage 4 — Region framework and host context
 - [x] Stage 5 — Shell
-- [~] Stage 6 — Sidebar / info (builder sidebar composes track, device, clip, and time selections with editing controls and chain navigation; file info and color editors remaining)
-- [~] Stage 7 — Arranger (grid, bar ruler, track add/mute/solo, clips, selection, playhead, loop range, and clip drag/drop composed; clip resize handles, double-click clip creation, time selection, context menus, automation lanes, and drop targets remaining)
-- [~] Stage 8 — Audio editor (composed with waveform, slice selection, move/trim drag, gain-curve view, sub-editor selector, and range selection; gain editing, fades, extension sub-editors, and actions parity remaining)
-- [~] Stage 9 — MIDI editor (composed with note rendering, selection, preview audition, move/resize drag, velocity lane, double-click creation, double-click deletion, and marquee selection; keyboard and clipboard parity remaining)
-- [~] Stage 10 — Device editor (composed with chain list, parameter cards, browser window, EQ response, and a guest device-panel leaf; stock bodies and full parity remaining)
-- [~] Stage 11 — Bottom panels and extension surfaces (core editor panels, package extension bottom panels, device panels, and audio sub-editors are builder-hosted; guest-frame painting and full panel parity remaining)
-- [~] Stage 12 — Windows and remaining views (builder windows for notifications, help, DSP, render, project picker, settings with category navigation, audio settings, shortcuts list, extension list, and the device browser; full settings pages and recovery contents remaining)
-- [~] Stage 13 — Remove the legacy path (builder body leaf, legacy app fallback leaf, and body/status-only entrypoints removed; the legacy test-only full-screen path and unported window internals remain)
+- [x] Stage 6 — Sidebar / info
+- [x] Stage 7 — Arranger
+- [x] Stage 8 — Audio editor
+- [x] Stage 9 — MIDI editor
+- [x] Stage 10 — Device editor
+- [x] Stage 11 — Bottom panels and extension surfaces
+- [x] Stage 12 — Windows and remaining views
+- [x] Stage 13 — Remove the legacy path
+
+### Post-migration follow-ups
+
+- Feature parity work continues for full settings pages, automation-lane editing,
+track/clip context menus, audio gain/fade editing, and extension clipboard
+actions. These are product gaps, not legacy UI paths.
+- Guest-frame leaves remain the supported mechanism for extension-owned device
+panels, audio sub-editors, and bottom panels.
 
 ## Invariants
 

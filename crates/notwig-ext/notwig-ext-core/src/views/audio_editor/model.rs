@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use notwig_core::edit::{
     EditError, EditModel, EditOp, EditorKind, LaneBounds, NextSelection, ObjectExtent, ObjectKind,
     ObjectView, Plan, TrimLimits, epsilon,
@@ -16,7 +18,7 @@ pub(super) fn editor_slices(
     clip: &notwig_core::ClipEntity,
     audio: &AudioClipData,
 ) -> Vec<AudioSlice> {
-    crate::timeline::audio_slices(clip, audio)
+    audio_slices(clip, audio)
 }
 
 pub fn source_duration(map: &TempoMap, slice: &AudioSlice) -> TimeMus {
@@ -400,4 +402,22 @@ pub fn emit_slices(
         clip_id: state.clip_id,
         slices,
     });
+}
+
+pub(crate) fn audio_slices(
+    clip: &notwig_core::ClipEntity,
+    audio: &notwig_core::sequencer::AudioClipData,
+) -> Vec<notwig_core::sequencer::AudioSlice> {
+    if audio.uses_slices() {
+        return audio.slices.clone();
+    }
+    vec![notwig_core::sequencer::AudioSlice {
+        id: notwig_core::SliceId::from_uuid(*clip.id.as_uuid()),
+        start: TimeMus::zero(),
+        source_start_sample: audio.source_start_sample,
+        source_end_sample: audio.source_end_sample,
+        silent_prefix_samples: 0,
+        gain_db: audio.gain_db,
+        asset_id: None,
+    }]
 }
