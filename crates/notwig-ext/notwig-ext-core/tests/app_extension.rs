@@ -8,9 +8,9 @@ use notwig_core::tracks::TrackKind;
 use notwig_core::{Id, Meta, ProjectDoc, RangeMus, SampleRate, TimeMus, apply};
 use notwig_ext_api::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_ext_core::{
-    AppExtension, ArrangerRegion, BODY_LEAF, BuilderArrangerRegion, BuilderShellRegion,
-    BuilderSidebarRegion, CoreUiState, EP_CORE_ARRANGER, EP_CORE_SHELL, NotwigUi, RuntimeView,
-    ShellRegion, SidebarRegion,
+    AppExtension, ArrangerRegion, AudioEditorBottomPanelRegion, BODY_LEAF, BuilderArrangerRegion,
+    BuilderAudioEditorRegion, BuilderShellRegion, BuilderSidebarRegion, CoreUiState,
+    EP_CORE_ARRANGER, EP_CORE_SHELL, NotwigUi, RuntimeView, ShellRegion, SidebarRegion,
 };
 use uuid::Uuid;
 
@@ -300,4 +300,21 @@ fn builder_arranger_drags_a_clip() {
         }
     }
     assert!(drag_intent, "expected a MoveClip intent");
+}
+
+#[test]
+fn builder_audio_editor_is_empty_without_an_open_editor() {
+    let region = BuilderAudioEditorRegion;
+    let mut ui_state = NotwigUi::default();
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    assert_eq!(ui.size(), vec2(0.0, 0.0));
 }

@@ -11,6 +11,7 @@ pub(crate) mod geometry;
 pub(crate) mod model;
 pub(crate) mod navigation;
 pub(crate) mod panel;
+pub(crate) mod region;
 pub(crate) mod state;
 
 pub use geometry::SliceGeometry;
