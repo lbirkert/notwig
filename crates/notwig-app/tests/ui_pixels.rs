@@ -345,3 +345,58 @@ fn vertical_slider_pixels_match_egui() {
         "vertical slider differs in {differing} pixels (worst {worst})"
     );
 }
+
+/// Coarse whole-pane guard. Individual widgets are checked exactly above; the
+/// showcase includes container chrome and composition, so this assertion only
+/// catches large regressions in the side-by-side rendering.
+#[test]
+fn showcase_screenshot_stays_close_to_egui() {
+    use notwig_app::ui_showcase::{BuilderState, EguiState, show_builder, show_egui};
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(480.0, 900.0));
+    let mut egui_state = EguiState::default();
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            let mut ui = egui::Ui::new(
+                ctx.clone(),
+                egui::Id::new("showcase.reference"),
+                egui::UiBuilder::new()
+                    .max_rect(rect)
+                    .layout(egui::Layout::top_down(egui::Align::LEFT)),
+            );
+            show_egui(&mut ui, &mut egui_state);
+        },
+    );
+    let ppp = output.pixels_per_point;
+    let reference = rasterize(&ctx, output.shapes, ppp, 480, 900);
+
+    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let mut builder_state = BuilderState::default();
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Background,
+                egui::Id::new("showcase.builder"),
+            ));
+            show_builder(ctx, &painter, rect, 0.0, &renderer, &mut builder_state);
+        },
+    );
+    let ppp = output.pixels_per_point;
+    let builder = rasterize(&ctx, output.shapes, ppp, 480, 900);
+    let (differing, worst) = difference(&reference, &builder);
+    let ratio = differing as f32 / (480.0 * 900.0);
+    assert!(
+        ratio < 0.15,
+        "showcase differs in {differing} pixels ({ratio:.1}%, worst {worst})"
+    );
+}
