@@ -435,12 +435,16 @@ enum ContainerKind {
     Stack {
         padding: Padding,
     },
+    Grid {
+        columns: usize,
+        spacing: Vec2,
+    },
 }
 
 impl ContainerKind {
     fn padding(self) -> Padding {
         match self {
-            Self::None => Padding::ZERO,
+            Self::None | Self::Grid { .. } => Padding::ZERO,
             Self::Column { padding, .. } | Self::Row { padding, .. } | Self::Stack { padding } => {
                 padding
             }
@@ -723,6 +727,16 @@ impl UiBuilder {
                 padding,
                 centered: true,
             },
+        )
+    }
+
+    /// Creates a grid child builder at the current layout point.
+    #[must_use]
+    pub fn grid(&self, columns: usize, spacing: Vec2) -> Self {
+        self.container_builder(
+            Layout::top_down(Align::LEFT),
+            Spacing::default(),
+            ContainerKind::Grid { columns, spacing },
         )
     }
 
@@ -1173,6 +1187,7 @@ impl UiBuilder {
                 .with_padding(padding)
                 .with_centered(centered),
             ContainerKind::Stack { padding } => UiNode::stack(nodes).with_padding(padding),
+            ContainerKind::Grid { columns, spacing } => UiNode::grid(columns, spacing, nodes),
         };
         let node = if self.overlays.is_empty() {
             flow

@@ -309,6 +309,11 @@ pub enum UiKind {
         padding: Padding,
         children: Vec<UiNode>,
     },
+    Grid {
+        columns: usize,
+        spacing: Vec2,
+        children: Vec<UiNode>,
+    },
     Scroll {
         axis: Axis,
         child: Box<UiNode>,
@@ -390,6 +395,18 @@ impl UiNode {
         Self {
             kind: UiKind::Stack {
                 padding: Padding::ZERO,
+                children,
+            },
+            size: SizePolicy::auto(),
+        }
+    }
+
+    #[must_use]
+    pub fn grid(columns: usize, spacing: Vec2, children: Vec<Self>) -> Self {
+        Self {
+            kind: UiKind::Grid {
+                columns: columns.max(1),
+                spacing,
                 children,
             },
             size: SizePolicy::auto(),
@@ -671,6 +688,18 @@ impl UiNode {
                     Axis::Horizontal => vec2(content.x.min(extent.x), content.y),
                 }
             }
+            UiKind::Grid {
+                columns,
+                spacing,
+                children,
+            } => {
+                let (widths, heights) = grid_cells(measurer, children, *columns, available);
+                let width = widths.iter().sum::<f32>()
+                    + spacing.x * (widths.len().saturating_sub(1)) as f32;
+                let height = heights.iter().sum::<f32>()
+                    + spacing.y * (heights.len().saturating_sub(1)) as f32;
+                vec2(width, height)
+            }
             UiKind::Spacer { size } => *size,
             UiKind::Separator => vec2(available.x, 1.0),
             UiKind::Label { text, style } => {
@@ -824,6 +853,41 @@ impl UiNode {
                     children: vec![child],
                 }
             }
+            UiKind::Grid {
+                columns,
+                spacing,
+                children,
+            } => {
+                let (widths, heights) = grid_cells(measurer, children, *columns, rect.size());
+                let mut placed = Vec::with_capacity(children.len());
+                let mut y = rect.top();
+                let mut index = 0;
+                for height in &heights {
+                    let mut x = rect.left();
+                    for width in &widths {
+                        if index >= children.len() {
+                            break;
+                        }
+                        let child = &children[index];
+                        index += 1;
+                        let size = child.measure(measurer, vec2(width.max(0.0), height.max(0.0)));
+                        let cell = Rect::from_min_size(Pos2::new(x, y), vec2(*width, *height));
+                        let child_rect = Rect::from_min_size(
+                            Pos2::new(cell.left(), cell.center().y - size.y * 0.5),
+                            size,
+                        );
+                        placed.push(child.place(measurer, child_rect, clip_rect));
+                        x += width + spacing.x;
+                    }
+                    y += height + spacing.y;
+                }
+                PlacedNode {
+                    rect,
+                    clip_rect,
+                    kind: PlacedKind::Container,
+                    children: placed,
+                }
+            }
             UiKind::Spacer { .. } => PlacedNode {
                 rect,
                 clip_rect,
@@ -936,6 +1000,26 @@ impl UiNode {
             }
         }
     }
+}
+
+fn grid_cells(
+    measurer: &dyn TextMeasurer,
+    children: &[UiNode],
+    columns: usize,
+    available: Vec2,
+) -> (Vec<f32>, Vec<f32>) {
+    let columns = columns.max(1);
+    let rows = children.len().div_ceil(columns);
+    let mut widths = vec![40.0f32; columns];
+    let mut heights = vec![24.0f32; rows];
+    for (index, child) in children.iter().enumerate() {
+        let size = child.measure(measurer, available);
+        let column = index % columns;
+        let row = index / columns;
+        widths[column] = widths[column].max(size.x);
+        heights[row] = heights[row].max(size.y);
+    }
+    (widths, heights)
 }
 
 fn inner_rect(rect: Rect, padding: Padding) -> Rect {

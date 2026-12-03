@@ -385,3 +385,32 @@ fn menu_button_opens_and_lays_out_items() {
     }
     assert!(has_label(&scene.root, "Item"));
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn grid_places_cells_in_columns() {
+    let mut ui = root(UiInput::default());
+    let mut grid = ui.grid(2, vec2(6.0, 4.0));
+    grid.label("A");
+    grid.label("B");
+    grid.label("C");
+    grid.label("D");
+    ui.add(grid);
+    let scene = ui.scene(vec2(300.0, 300.0));
+    let mut rects = Vec::new();
+    fn collect(node: &notwig_ui::ui_layout::PlacedNode, rects: &mut Vec<Rect>) {
+        if let notwig_ui::ui_layout::PlacedKind::Label { .. } = &node.kind {
+            rects.push(node.rect);
+        }
+        for child in &node.children {
+            collect(child, rects);
+        }
+    }
+    collect(&scene.root, &mut rects);
+    assert_eq!(rects.len(), 4);
+    assert_eq!(rects[0].left(), rects[2].left());
+    assert_eq!(rects[1].left(), rects[3].left());
+    assert_eq!(rects[0].top(), rects[1].top());
+    assert_eq!(rects[2].top(), rects[3].top());
+    assert!(rects[2].top() > rects[0].top());
+}

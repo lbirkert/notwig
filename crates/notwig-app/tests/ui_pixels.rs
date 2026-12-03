@@ -490,3 +490,36 @@ fn hyperlink_pixels_match_egui() {
         "hyperlink differs in {differing} pixels (worst {worst})"
     );
 }
+
+#[test]
+fn grid_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference(&ctx, |ui| {
+        egui::Grid::new("pixels.grid")
+            .num_columns(2)
+            .spacing(vec2(6.0, 4.0))
+            .show(ui, |ui| {
+                ui.label("A");
+                ui.label("B");
+                ui.end_row();
+                ui.label("C");
+                ui.label("D");
+                ui.end_row();
+            });
+    });
+    let builder = builder(&ctx, |ui| {
+        let mut grid = ui.grid(2, vec2(6.0, 4.0));
+        grid.label("A");
+        grid.label("B");
+        grid.label("C");
+        grid.label("D");
+        ui.add(grid);
+    });
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "grid differs in {differing} pixels (worst {worst})"
+    );
+}

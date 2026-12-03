@@ -45,7 +45,7 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] column, row, stack
 - [x] fixed-size child and explicit-rect child
 - [x] scroll area (vertical, no gesture hover hiding)
-- [ ] grid
+- [x] grid (uniform columns, left/center cells)
 - [x] collapsing header (basic)
 - [x] menu button / menu (basic)
 - [ ] resize handle

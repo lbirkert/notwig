@@ -122,6 +122,17 @@ impl Showcase {
             let half = rect.width() * 0.5;
             let left = egui::Rect::from_min_size(rect.min, egui::vec2(half, rect.height()));
             ui.scope_builder(egui::UiBuilder::new().max_rect(left), |ui| {
+                egui::Grid::new("showcase_grid")
+                    .num_columns(2)
+                    .spacing(egui::vec2(6.0, 4.0))
+                    .show(ui, |ui| {
+                        ui.label("A");
+                        ui.label("B");
+                        ui.end_row();
+                        ui.label("C");
+                        ui.label("D");
+                        ui.end_row();
+                    });
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     show_egui(ui, &mut self.egui_state);
                 });
@@ -397,6 +408,12 @@ pub fn show_builder(
     widgets::group(&mut column, "builder.group", |ui| {
         ui.label("Grouped");
     });
+    let mut grid = column.grid(2, egui::vec2(6.0, 4.0));
+    grid.label("A");
+    grid.label("B");
+    grid.label("C");
+    grid.label("D");
+    column.add(grid);
     widgets::scroll_area(
         &mut column,
         "builder.scroll",
