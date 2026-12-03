@@ -62,11 +62,50 @@ fn content(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, theme: Theme) {
             format!("Volume {:.1} dB", track.mixer.volume_db.0),
             muted(theme),
         );
-        ui.label_with_style(format!("Pan {:+.2}", track.mixer.pan.0), muted(theme));
-        ui.label_with_style(
-            if track.mixer.mute { "Muted" } else { "Audible" },
-            muted(theme),
-        );
+        let track_id = track.id;
+        let mut volume = track.mixer.volume_db.0;
+        let volume_response =
+            notwig_ui::widgets::slider(ui, "info.volume", &mut volume, -60.0, 6.0, 200.0);
+        if volume_response.dragged() || volume_response.pressed() {
+            state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
+                track_id,
+                volume_db: Some(notwig_core::Db(volume)),
+                pan: None,
+                mute: None,
+                solo: None,
+            });
+        }
+        let mut pan = track.mixer.pan.0;
+        let pan_response = notwig_ui::widgets::slider(ui, "info.pan", &mut pan, -1.0, 1.0, 200.0);
+        if pan_response.dragged() || pan_response.pressed() {
+            state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
+                track_id,
+                volume_db: None,
+                pan: Some(notwig_core::Pan(pan)),
+                mute: None,
+                solo: None,
+            });
+        }
+        let mut mute = track.mixer.mute;
+        if notwig_ui::widgets::checkbox(ui, "info.mute", "Mute", &mut mute).pressed() {
+            state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
+                track_id,
+                volume_db: None,
+                pan: None,
+                mute: Some(mute),
+                solo: None,
+            });
+        }
+        let mut solo = track.mixer.solo;
+        if notwig_ui::widgets::checkbox(ui, "info.solo", "Solo", &mut solo).pressed() {
+            state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
+                track_id,
+                volume_db: None,
+                pan: None,
+                mute: None,
+                solo: Some(solo),
+            });
+        }
         if !track.comment.is_empty() {
             ui.separator();
             ui.label_with_style(track.comment.clone(), muted(theme));
