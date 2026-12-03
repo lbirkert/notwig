@@ -20,6 +20,7 @@ const RULER_HEIGHT: f32 = 28.0;
 pub struct BuilderArrangerRegion {
     press_origin: Arc<Mutex<Option<Pos2>>>,
     resize: Arc<Mutex<Option<ClipResize>>>,
+    last_click: Arc<Mutex<Option<(f64, Pos2)>>>,
 }
 
 #[derive(Clone, Copy)]
@@ -363,6 +364,77 @@ impl ArrangerRegion for BuilderArrangerRegion {
                                 track_id: target_track,
                                 range,
                             });
+                        }
+                    }
+                }
+            }
+
+            let now = state.ctx.input(|input| input.time);
+            let mut last_click = self
+                .last_click
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let double_clicked = if pointer_pressed
+                && let Some(pos) = pointer
+                && lane_rect.contains(pos)
+            {
+                let double_clicked = last_click
+                    .is_some_and(|(time, last)| now - time < 0.35 && last.distance(pos) < 5.0);
+                *last_click = Some((now, pos));
+                double_clicked
+            } else {
+                false
+            };
+            if double_clicked && let Some(pos) = pointer {
+                let grid = state.ui.state.snap.step(
+                    state.ui.state.viewport.pixels_per_beat,
+                    state.doc.meta.bar_length(),
+                );
+                let shift = state
+                    .ctx
+                    .input(|input| input.modifiers.shift || input.modifiers.alt);
+                let beat = notwig_ext_api::snap_time(
+                    state.ui.state.viewport.x_to_beat(pos.x, lane_left),
+                    grid,
+                    shift,
+                );
+                let blocked = state
+                    .doc
+                    .arranger
+                    .clips
+                    .values()
+                    .filter(|clip| clip.track_id == *track_id)
+                    .any(|clip| clip.range.contains(beat));
+                if !blocked {
+                    let mut end = beat + notwig_core::TimeMus::new(4, 1);
+                    for clip in state
+                        .doc
+                        .arranger
+                        .clips
+                        .values()
+                        .filter(|clip| clip.track_id == *track_id)
+                    {
+                        if clip.range.start > beat && clip.range.start < end {
+                            end = clip.range.start;
+                        }
+                    }
+                    if end > beat
+                        && let Ok(range) = notwig_core::RangeMus::new(beat, end)
+                    {
+                        match track.kind {
+                            notwig_core::TrackKind::Instrument => {
+                                state.ui.emit(UiIntent::CreateMidiClip {
+                                    track_id: *track_id,
+                                    range,
+                                });
+                            }
+                            notwig_core::TrackKind::Audio => {
+                                state.ui.emit(UiIntent::CreateAudioClip {
+                                    track_id: *track_id,
+                                    range,
+                                });
+                            }
+                            _ => {}
                         }
                     }
                 }

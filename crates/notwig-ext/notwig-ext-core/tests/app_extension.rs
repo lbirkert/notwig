@@ -1177,3 +1177,56 @@ fn builder_midi_editor_creates_a_note_on_double_click() {
             .any(|intent| matches!(intent, notwig_ext_core::UiIntent::CreateMidiNote { .. }))
     );
 }
+
+#[test]
+fn builder_arranger_creates_a_clip_on_double_click() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = egui::Context::default();
+    let mut ui_state = NotwigUi::default();
+    ui_state.state.viewport.pixels_per_beat = 20.0;
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 300.0));
+    let pos = egui::pos2(350.0, 112.0);
+    let frames = [
+        (0.0, vec![egui::Event::PointerMoved(pos)]),
+        (0.1, vec![pointer_event(pos, true)]),
+        (0.11, vec![pointer_event(pos, false)]),
+        (0.2, vec![pointer_event(pos, true)]),
+        (0.21, vec![pointer_event(pos, false)]),
+    ];
+    for (time, events) in frames {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                time: Some(time),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert!(
+        ui_state
+            .intents
+            .iter()
+            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::CreateMidiClip { .. }))
+    );
+}
+
+fn pointer_event(pos: egui::Pos2, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::default(),
+    }
+}
