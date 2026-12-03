@@ -15,7 +15,7 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] separator
 - [x] spacer
 - [x] filled/stroked rect, line, circle, polygon, image/texture primitives
-- [ ] explicit hyperlink
+- [x] explicit hyperlink
 
 ### Buttons and selection
 - [x] button
@@ -49,7 +49,7 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] collapsing header (basic)
 - [ ] menu button / menu
 - [ ] resize handle
-- [ ] frame/group
+- [x] frame/group (group)
 - [ ] side panel / top panel / bottom panel
 - [ ] central panel
 - [ ] window
@@ -84,3 +84,10 @@ parity tests must compare geometry and, where possible, painted output.
 4. Window/popup/modal/panel parity.
 5. Automated parity tests for layout and painted shapes; pixel comparison
    harness for the showcase.
+
+## Task order
+
+1. Continue egui primitive parity until the checklist is complete.
+2. Keep the per-widget pixel harness and showcase screenshot guard green.
+3. LAST: when finished porting egui, port the previous existing app features
+   from [`BROKEN_APP.md`](BROKEN_APP.md) until feature parity.

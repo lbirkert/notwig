@@ -579,6 +579,27 @@ pub fn select(
     response
 }
 
+/// Draws a grouped frame around builder content.
+pub fn group(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    build: impl FnOnce(&mut UiBuilder),
+) -> Response {
+    let theme = Theme::default();
+    let mut content = ui.column(4.0, Padding::same(7.0));
+    build(&mut content);
+    let response = ui.add_with_response(content, id);
+    let rect = response.rect;
+    ui.paint_rect_at(
+        rect.min,
+        Rect::from_min_size(Pos2::ZERO, rect.size()),
+        None,
+        Some((theme.grid, 1.0)),
+        5.0,
+    );
+    response
+}
+
 /// Draws a hyperlink-styled label.
 pub fn hyperlink(ui: &mut UiBuilder, id: impl Into<String>, text: &str) -> Response {
     let theme = Theme::default();
@@ -588,19 +609,7 @@ pub fn hyperlink(ui: &mut UiBuilder, id: impl Into<String>, text: &str) -> Respo
     };
     let mut stack = ui.stack(Padding::ZERO);
     stack.label_with_style(text, style);
-    let response = ui.add_with_response(stack, id);
-    let underline = Rect::from_min_size(
-        Pos2::new(response.rect.left(), response.rect.bottom() + 1.0),
-        vec2(response.rect.width(), 1.0),
-    );
-    let mut line = ui.child_at(underline);
-    line.paint_rect_filled(
-        Rect::from_min_size(Pos2::ZERO, underline.size()),
-        theme.accent,
-        0.0,
-    );
-    ui.overlay(line, underline);
-    response
+    ui.add_with_response(stack, id)
 }
 
 /// Draws an egui-style combo box using an externally owned open state.

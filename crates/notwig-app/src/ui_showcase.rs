@@ -177,6 +177,7 @@ pub fn show_egui(ui: &mut egui::Ui, state: &mut EguiState) {
                 state.hovered = Some("Radio B".into());
             }
         });
+        ui.hyperlink("Link");
         let response = ui.selectable_label(state.selected_label, "Selectable label");
         if response.hovered() {
             state.hovered = Some("Selectable label".into());
@@ -352,6 +353,10 @@ pub fn show_builder(
         state.radio = 1;
     }
     column.add(radios);
+    let response = widgets::hyperlink(&mut column, "builder.link", "Link");
+    if response.hovered() {
+        state.hovered = Some("Link".into());
+    }
     let response = widgets::selectable_label(
         &mut column,
         "builder.selectable",
@@ -375,6 +380,9 @@ pub fn show_builder(
     }
     spinner_row.label_with_style("Spinner", body.clone());
     column.add(spinner_row);
+    widgets::group(&mut column, "builder.group", |ui| {
+        ui.label("Grouped");
+    });
     let response = widgets::collapsing_header(
         &mut column,
         "builder.section",

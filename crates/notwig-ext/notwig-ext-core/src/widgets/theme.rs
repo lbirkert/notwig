@@ -67,6 +67,7 @@ pub fn apply(ctx: &egui::Context) {
     visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, TEXT_PRIMARY);
     // The title bar of default egui windows uses this fill when the window
     // frame is not overridden, so it matches the application header.
+    visuals.hyperlink_color = ACCENT;
     visuals.widgets.open.weak_bg_fill = APP_BAR;
     visuals.widgets.open.corner_radius = CornerRadius::same(5);
     visuals.widgets.open.bg_stroke = Stroke::new(1.0_f32, GRID_STRONG);

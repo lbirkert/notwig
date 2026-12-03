@@ -450,3 +450,43 @@ fn multiline_text_edit_pixels_match_egui() {
         "multiline edit differs in {differing} pixels (worst {worst})"
     );
 }
+
+#[test]
+fn group_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference(&ctx, |ui| {
+        ui.group(|ui| {
+            ui.label("Inside");
+        });
+    });
+    let builder = builder(&ctx, |ui| {
+        notwig_ui::widgets::group(ui, "pixels.group", |ui| {
+            ui.label("Inside");
+        });
+    });
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "group differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn hyperlink_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference(&ctx, |ui| {
+        ui.hyperlink("Link");
+    });
+    let builder = builder(&ctx, |ui| {
+        notwig_ui::widgets::hyperlink(ui, "pixels.link", "Link");
+    });
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "hyperlink differs in {differing} pixels (worst {worst})"
+    );
+}
