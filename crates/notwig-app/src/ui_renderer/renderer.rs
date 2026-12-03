@@ -150,6 +150,7 @@ fn paint_node(
             anchor,
             focused,
             multiline: _,
+            rows: _,
             wrap_width,
         } => {
             paint_frame(&painter, rect, 5.0, theme.extreme_bg, (1.0, theme.grid));

@@ -400,3 +400,53 @@ fn showcase_screenshot_stays_close_to_egui() {
         "showcase differs in {differing} pixels ({ratio:.1}%, worst {worst})"
     );
 }
+
+#[test]
+fn wrapped_paragraph_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let text = "This is a longer paragraph used to verify wrapping. It should remain inside its column, break across multiple lines when the pane is narrow, and not overlap the controls that follow it.";
+    let reference = reference(&ctx, |ui| {
+        ui.label(text);
+    });
+    let builder = builder(&ctx, |ui| {
+        ui.label(text);
+    });
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "wrapped paragraph differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn multiline_text_edit_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let text = "first line\nsecond line";
+    let reference = reference(&ctx, |ui| {
+        ui.add(
+            egui::TextEdit::multiline(&mut text.to_owned())
+                .desired_width(180.0)
+                .desired_rows(2),
+        );
+    });
+    let builder = builder(&ctx, |ui| {
+        notwig_ui::widgets::text_edit_rows(
+            ui,
+            "pixels.multiline",
+            &mut text.to_owned(),
+            180.0,
+            true,
+            2,
+        );
+    });
+    let (differing, worst) = difference(&reference, &builder);
+
+    assert_eq!(
+        differing, 0,
+        "multiline edit differs in {differing} pixels (worst {worst})"
+    );
+}

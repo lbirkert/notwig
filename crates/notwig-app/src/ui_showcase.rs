@@ -75,7 +75,7 @@ impl Default for BuilderState {
             combo_open: false,
             settings_open: false,
             settings_rect: egui::Rect::from_min_size(
-                egui::pos2(520.0, 80.0),
+                egui::pos2(700.0, 80.0),
                 egui::vec2(340.0, 240.0),
             ),
             hovered: None,

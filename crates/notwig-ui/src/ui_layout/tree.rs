@@ -328,6 +328,7 @@ pub enum UiKind {
         anchor: Option<usize>,
         focused: bool,
         multiline: bool,
+        rows: usize,
         desired_width: f32,
     },
     Button {
@@ -444,6 +445,7 @@ impl UiNode {
         anchor: Option<usize>,
         focused: bool,
         multiline: bool,
+        rows: usize,
         desired_width: f32,
     ) -> Self {
         Self {
@@ -454,6 +456,7 @@ impl UiNode {
                 anchor,
                 focused,
                 multiline,
+                rows,
                 desired_width,
             },
             size: SizePolicy::auto(),
@@ -665,21 +668,25 @@ impl UiNode {
                 text,
                 style,
                 multiline,
+                rows,
                 desired_width,
                 ..
             } => {
                 let wrap = if *multiline {
-                    (*desired_width - 8.0).max(1.0)
+                    desired_width.max(1.0)
                 } else {
                     f32::INFINITY
                 };
                 let galley = measurer.measure(text, &style.font, wrap);
                 let width = if *multiline {
-                    *desired_width
+                    desired_width + 8.0
                 } else {
-                    (*desired_width).max(galley.x + 8.0)
+                    desired_width.max(galley.x) + 8.0
                 };
-                vec2(width, (galley.y + 4.0).max(24.0))
+                // epaint's default font height is 1.3x the point size.
+                let line_height = style.font.size * 1.3;
+                let height = galley.y.max(*rows as f32 * line_height) + 4.0;
+                vec2(width, height.max(24.0))
             }
             UiKind::Button { text, style, .. } => {
                 let galley = measurer.measure(text, &style.font, f32::INFINITY);
@@ -831,6 +838,7 @@ impl UiNode {
                 anchor,
                 focused,
                 multiline,
+                rows,
                 desired_width,
             } => PlacedNode {
                 kind: PlacedKind::TextEdit {
@@ -840,8 +848,9 @@ impl UiNode {
                     anchor: *anchor,
                     focused: *focused,
                     multiline: *multiline,
+                    rows: *rows,
                     wrap_width: if *multiline {
-                        (*desired_width - 8.0).max(1.0)
+                        desired_width.max(1.0)
                     } else {
                         f32::INFINITY
                     },
@@ -942,6 +951,7 @@ pub enum PlacedKind {
         anchor: Option<usize>,
         focused: bool,
         multiline: bool,
+        rows: usize,
         wrap_width: f32,
     },
     Button {

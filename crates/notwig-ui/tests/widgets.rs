@@ -293,3 +293,47 @@ fn text_edit_copies_selection_to_the_clipboard() {
     let _ = notwig_ui::widgets::text_edit(&mut ui, "field", &mut text);
     assert_eq!(ui.take_clipboard().as_deref(), Some("bc"));
 }
+
+fn find_button_rect(node: &notwig_ui::ui_layout::PlacedNode, text: &str) -> Option<Rect> {
+    if let notwig_ui::ui_layout::PlacedKind::Button {
+        text: node_text, ..
+    } = &node.kind
+        && node_text == text
+    {
+        return Some(node.rect);
+    }
+    node.children
+        .iter()
+        .find_map(|child| find_button_rect(child, text))
+}
+
+#[test]
+fn window_button_hit_rect_matches_painted_rect() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    let mut rect = Rect::from_min_size(Pos2::new(100.0, 80.0), vec2(200.0, 150.0));
+    let mut ui = root(UiInput::default());
+    notwig_ui::widgets::window(&mut ui, "win", &mut rect, "Title", |content| {
+        let _ = content.button_with_id("close", "Close");
+    });
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let painted = find_button_rect(&scene.root, "Close").expect("painted close button");
+
+    let pressed = Rc::new(Cell::new(false));
+    let pressed_inner = Rc::clone(&pressed);
+    let mut ui = root(UiInput {
+        pointer_pos: Some(painted.center()),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    let mut rect = Rect::from_min_size(Pos2::new(100.0, 80.0), vec2(200.0, 150.0));
+    notwig_ui::widgets::window(&mut ui, "win", &mut rect, "Title", |content| {
+        let response = content.button_with_id("close", "Close");
+        pressed_inner.set(response.pressed());
+    });
+    assert!(
+        pressed.get(),
+        "button hit rect does not follow the painted rect"
+    );
+}

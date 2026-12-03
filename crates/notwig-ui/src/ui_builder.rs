@@ -43,6 +43,8 @@ pub struct Theme {
     pub clip_audio: UiColor,
     /// MIDI clip fill.
     pub clip_midi: UiColor,
+    /// Window title bar fill.
+    pub app_bar: UiColor,
 }
 
 impl Default for Theme {
@@ -62,6 +64,7 @@ impl Default for Theme {
             selection: from_palette(crate::palette::SELECTION),
             clip_audio: from_palette(crate::palette::CLIP_AUDIO),
             clip_midi: from_palette(crate::palette::CLIP_MIDI),
+            app_bar: from_palette(crate::palette::APP_BAR),
         }
     }
 }
@@ -949,6 +952,36 @@ impl UiBuilder {
             .push(UiNode::overlay(rect, UiNode::shape(shape, size)));
     }
 
+    /// Paints a shape at an explicit absolute origin.
+    pub fn paint_shape_at(&mut self, origin: Pos2, shape: UiShape, size: Vec2) {
+        self.paint_nodes.push(UiNode::overlay(
+            Rect::from_min_size(origin, size),
+            UiNode::shape(shape, size),
+        ));
+    }
+
+    /// Paints a filled and/or stroked rounded rectangle at an explicit origin.
+    pub fn paint_rect_at(
+        &mut self,
+        origin: Pos2,
+        rect: Rect,
+        fill: Option<UiColor>,
+        stroke: Option<(UiColor, f32)>,
+        corner: f32,
+    ) {
+        let size = rect.size();
+        self.paint_shape_at(
+            origin,
+            UiShape::Rect {
+                rect,
+                fill,
+                stroke,
+                corner,
+            },
+            size,
+        );
+    }
+
     /// Paints a filled rounded rectangle without advancing layout.
     pub fn paint_rect_filled(&mut self, rect: Rect, color: UiColor, corner: f32) {
         let size = rect.size();
@@ -1119,14 +1152,14 @@ impl UiBuilder {
         let content_size = self.min_rect().size();
         let size = (content_size + self.container.padding().size())
             .max(self.min_size.unwrap_or(Vec2::ZERO));
+        let gap = self.layout.spacing().item_spacing.y;
         let mut nodes = self.paint_nodes;
         nodes.extend(self.nodes);
-        nodes.extend(self.overlays);
-        let node = match self.container {
+        let flow = match self.container {
             ContainerKind::None => match nodes.len() {
                 0 => UiNode::spacer(Vec2::ZERO),
                 1 => nodes.remove(0),
-                _ => UiNode::column(nodes),
+                _ => UiNode::column(nodes).with_gap(gap),
             },
             ContainerKind::Column { gap, padding } => {
                 UiNode::column(nodes).with_gap(gap).with_padding(padding)
@@ -1140,6 +1173,14 @@ impl UiBuilder {
                 .with_padding(padding)
                 .with_centered(centered),
             ContainerKind::Stack { padding } => UiNode::stack(nodes).with_padding(padding),
+        };
+        let node = if self.overlays.is_empty() {
+            flow
+        } else {
+            let mut children = Vec::with_capacity(self.overlays.len() + 1);
+            children.push(flow);
+            children.extend(self.overlays);
+            UiNode::stack(children)
         };
         (node.with_size(SizePolicy::fixed(size)), size)
     }

@@ -335,6 +335,19 @@ pub fn text_edit_sized(
     desired_width: f32,
     multiline: bool,
 ) -> Response {
+    let rows = if multiline { 4 } else { 1 };
+    text_edit_rows(ui, id, text, desired_width, multiline, rows)
+}
+
+/// Draws a text field with explicit width, multiline mode, and visible rows.
+pub fn text_edit_rows(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    text: &mut String,
+    desired_width: f32,
+    multiline: bool,
+    rows: usize,
+) -> Response {
     let theme = Theme::default();
     let style = label_style(theme);
     let id = id.into();
@@ -359,6 +372,7 @@ pub fn text_edit_sized(
         state.anchor,
         focused,
         multiline,
+        rows,
         desired_width,
     );
     let response = ui.add_widget_with_response(node, id.clone());
@@ -691,20 +705,55 @@ pub fn window(
 ) {
     let theme = Theme::default();
     let id = id.into();
-    let mut panel = ui.child_at(*rect);
+    let origin = rect.min;
     let size = rect.size();
+    let mut panel = ui.child_at(*rect);
     let background = Rect::from_min_size(Pos2::ZERO, size);
-    panel.paint_rect_filled(background, theme.panel_light, 6.0);
-    panel.paint_rect_stroke(background, theme.grid_strong, 1.0, 6.0);
-    let mut title_row = panel.row(6.0, Padding::symmetric(8.0, 4.0));
-    title_row.label_with_style(title, label_style(theme));
-    let response = panel.add_with_response(title_row, format!("{id}.title"));
+    panel.paint_rect(
+        background,
+        Some(theme.panel_light),
+        Some((theme.grid_strong, 1.0)),
+        6.0,
+    );
+    let mut layout = panel.column(4.0, Padding::ZERO);
+    let mut title_row = layout.row_centered(6.0, Padding::symmetric(8.0, 4.0));
+    title_row.label_with_style(
+        title,
+        UiTextStyle {
+            font: UiFont::proportional(18.0),
+            color: theme.text,
+        },
+    );
+    let response = layout.add_with_response(title_row, format!("{id}.title"));
     if response.dragged() {
         *rect = rect.translate(response.drag_delta());
     }
-    let mut content = panel.column(4.0, Padding::symmetric(8.0, 4.0));
+    let title_height = response.rect.height();
+    let header = Rect::from_min_size(
+        Pos2::new(1.0, 1.0),
+        vec2((size.x - 2.0).max(0.0), title_height),
+    );
+    panel.paint_rect_at(origin, header, Some(theme.app_bar), None, 5.0);
+    // Square off the bottom corners so the header reads as a title bar.
+    let header_base =
+        Rect::from_min_size(Pos2::new(0.0, 1.0 + title_height - 5.0), vec2(size.x, 5.0));
+    panel.paint_rect_at(origin, header_base, Some(theme.app_bar), None, 0.0);
+    panel.paint_shape_at(
+        origin,
+        crate::ui_layout::UiShape::Line {
+            points: vec![
+                Pos2::new(1.0, 1.0 + title_height),
+                Pos2::new(size.x - 1.0, 1.0 + title_height),
+            ],
+            color: theme.grid_strong,
+            width: 1.0,
+        },
+        vec2(size.x, 1.0),
+    );
+    let mut content = layout.column(4.0, Padding::symmetric(8.0, 4.0));
     build(&mut content);
-    panel.add(content);
+    layout.add(content);
+    panel.add(layout);
     panel.set_min_size(size);
     ui.overlay(panel, *rect);
 }
