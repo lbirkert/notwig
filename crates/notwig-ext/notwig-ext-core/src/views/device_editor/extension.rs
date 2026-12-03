@@ -15,6 +15,41 @@ use crate::shell::NotwigUi;
 use crate::theme;
 
 impl NotwigUi {
+    /// Paints a device-owned panel inside a builder guest-leaf rectangle.
+    pub(crate) fn device_panel_leaf(
+        &mut self,
+        ctx: &egui::Context,
+        doc: &notwig_core::ProjectDoc,
+        runtime: &crate::runtime::RuntimeView,
+        device_id: notwig_core::DeviceId,
+        rect: egui::Rect,
+    ) {
+        let Some(device) = doc.devices.get(&device_id).cloned() else {
+            return;
+        };
+        let Some(spec) = self.registry.resolve_latest(&device.type_id).cloned() else {
+            return;
+        };
+        let mut ui = egui::Ui::new(
+            ctx.clone(),
+            egui::Id::new(("device-panel-leaf", device_id)),
+            egui::UiBuilder::new().max_rect(rect),
+        );
+        let meter = runtime
+            .device_meters
+            .get(&device_id)
+            .copied()
+            .unwrap_or_default();
+        self.draw_extension_device_panel(
+            &mut ui,
+            &device,
+            &spec,
+            doc.meta.sample_rate.value(),
+            meter,
+            rect.size(),
+        );
+    }
+
     pub(crate) fn draw_extension_device_panel(
         &mut self,
         ui: &mut egui::Ui,

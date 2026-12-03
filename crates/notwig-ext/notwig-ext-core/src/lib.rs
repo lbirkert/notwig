@@ -68,6 +68,18 @@ pub fn paint_extension_bottom_panel_leaf(
     ui.extension_bottom_panel_leaf(ctx, doc, panel_id, rect);
 }
 
+/// Paints a device-owned panel inside a builder guest leaf.
+pub fn paint_device_panel_leaf(
+    ui: &mut NotwigUi,
+    ctx: &egui::Context,
+    doc: &notwig_core::ProjectDoc,
+    runtime: &RuntimeView,
+    device_id: notwig_core::DeviceId,
+    rect: egui::Rect,
+) {
+    ui.device_panel_leaf(ctx, doc, runtime, device_id, rect);
+}
+
 /// Opens the device browser for a track chain.
 pub fn open_device_browser(
     ui: &mut NotwigUi,
@@ -114,7 +126,7 @@ pub use views::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
 pub use views::automation::AutomationEditorState;
 pub use views::automation::region::BuilderAutomationEditorRegion;
 pub use views::bottom_panel::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX;
-pub use views::device_editor::region::BuilderDeviceEditorRegion;
+pub use views::device_editor::region::{BuilderDeviceEditorRegion, DEVICE_PANEL_LEAF_PREFIX};
 pub use views::info::region::BuilderSidebarRegion;
 pub use views::midi_editor::MidiEditorState;
 pub use views::midi_editor::region::BuilderMidiEditorRegion;

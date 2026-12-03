@@ -14,6 +14,9 @@ use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 
 const PANEL_HEIGHT: f32 = 240.0;
 
+/// Guest-leaf key prefix for a device-owned panel.
+pub const DEVICE_PANEL_LEAF_PREFIX: &str = "notwig.core.device_panel:";
+
 /// Device editor drawn with `UiBuilder`.
 #[derive(Clone, Copy, Default)]
 pub struct BuilderDeviceEditorRegion;
@@ -89,6 +92,10 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
             }
 
             let spec = state.ui.registry.resolve_latest(&device.type_id).cloned();
+            let extension_panel = matches!(
+                super::renderer::device_renderer(spec.as_ref()),
+                super::renderer::DeviceRendererKind::Extension(_)
+            );
             if device.type_id == notwig_core::dsp::stock::EQ_TYPE_ID {
                 let size = vec2(300.0, 70.0);
                 let mut eq = column.stack(Padding::ZERO);
@@ -157,21 +164,19 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
                 }
                 column.add(params);
             }
-            let mut panel_area = column.stack(Padding::ZERO);
-            let panel_size = vec2(300.0, 40.0);
-            panel_area.rect_filled(
-                Rect::from_min_size(Pos2::ZERO, panel_size),
-                theme.panel,
-                3.0,
-            );
-            panel_area.label_with_style(
-                "Device panel host",
-                UiTextStyle {
-                    font: UiFont::proportional(11.0),
-                    color: theme.text_muted,
-                },
-            );
-            column.add(panel_area);
+            if extension_panel {
+                column.label_with_style(
+                    "Device panel",
+                    UiTextStyle {
+                        font: UiFont::proportional(11.0),
+                        color: theme.text_muted,
+                    },
+                );
+                column.guest_egui(
+                    format!("{}{}", DEVICE_PANEL_LEAF_PREFIX, device.id),
+                    vec2(300.0, 120.0),
+                );
+            }
         } else {
             column.label_with_style(
                 "No device selected. Choose a device in the arranger.",

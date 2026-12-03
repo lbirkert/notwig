@@ -821,6 +821,19 @@ impl eframe::App for NotwigApp {
                     panel_id,
                     rect,
                 );
+            } else if let Some(device_id) =
+                key.strip_prefix(notwig_ext_core::DEVICE_PANEL_LEAF_PREFIX)
+            {
+                if let Ok(uuid) = uuid::Uuid::parse_str(device_id) {
+                    notwig_ext_core::paint_device_panel_leaf(
+                        &mut self.ui,
+                        ctx,
+                        &self.workspace.doc,
+                        &runtime,
+                        notwig_core::DeviceId::from_uuid(uuid),
+                        rect,
+                    );
+                }
             }
         }
         ui_host.paint_scene(ctx, &scene);
