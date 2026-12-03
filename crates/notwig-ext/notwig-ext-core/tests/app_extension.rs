@@ -1539,3 +1539,160 @@ fn shell_layout_stays_within_the_root_rect() {
             <= body_floor + 40.0
     );
 }
+
+#[test]
+fn builder_automation_editor_adds_a_point_on_double_click() {
+    let region = BuilderAutomationEditorRegion;
+    let mut ui_state = AppUiState::default();
+    ui_state.automation_editor = Some(AutomationEditorState::new(
+        notwig_core::AutomationLaneId::from_uuid(Uuid::from_u128(51)),
+        notwig_core::Curve::new(),
+    ));
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let pos = egui::pos2(200.0, 114.0);
+    for pressed in [true, false, true, false] {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events: vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::default(),
+                    },
+                ],
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert_eq!(
+        ui_state
+            .automation_editor
+            .as_ref()
+            .map_or(0, |editor| editor.curve.len()),
+        1
+    );
+    assert!(
+        ui_state
+            .intents
+            .iter()
+            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::SetAutomationCurve { .. }))
+    );
+}
+
+#[test]
+fn builder_automation_editor_drags_a_point() {
+    let region = BuilderAutomationEditorRegion;
+    let mut ui_state = AppUiState::default();
+    let curve = notwig_core::Curve::from_points([
+        notwig_core::CurvePoint::new(notwig_core::TimeMus::new(0, 1), 0.2),
+        notwig_core::CurvePoint::new(notwig_core::TimeMus::new(2, 1), 0.5),
+        notwig_core::CurvePoint::new(notwig_core::TimeMus::new(4, 1), 0.8),
+    ])
+    .unwrap();
+    ui_state.automation_editor = Some(AutomationEditorState::new(
+        notwig_core::AutomationLaneId::from_uuid(Uuid::from_u128(52)),
+        curve,
+    ));
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    for (pos, pressed) in [
+        (egui::pos2(200.0, 114.0), true),
+        (egui::pos2(240.0, 94.0), false),
+    ] {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events: vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::default(),
+                    },
+                ],
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    let editor = ui_state.automation_editor.as_ref().expect("editor");
+    let moved = editor.curve.points()[1];
+    assert!(moved.time.as_f64() > 2.0);
+    assert!(moved.value > 0.5);
+}
+
+#[test]
+fn builder_automation_editor_deletes_selected_points() {
+    let region = BuilderAutomationEditorRegion;
+    let mut ui_state = AppUiState::default();
+    let curve = notwig_core::Curve::from_points([
+        notwig_core::CurvePoint::new(notwig_core::TimeMus::new(0, 1), 0.2),
+        notwig_core::CurvePoint::new(notwig_core::TimeMus::new(2, 1), 0.5),
+    ])
+    .unwrap();
+    let mut editor = AutomationEditorState::new(
+        notwig_core::AutomationLaneId::from_uuid(Uuid::from_u128(53)),
+        curve,
+    );
+    editor.selected.insert(0);
+    ui_state.automation_editor = Some(editor);
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![egui::Event::Key {
+                key: egui::Key::Delete,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            }],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert_eq!(
+        ui_state
+            .automation_editor
+            .as_ref()
+            .map_or(0, |editor| editor.curve.len()),
+        1
+    );
+}

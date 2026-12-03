@@ -1,14 +1,17 @@
 //! Builder-based automation editor panel.
 
 use egui::emath::{Pos2, Rect, vec2};
+use notwig_core::CurvePoint;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
 
+use super::state::AutomationDrag;
 use crate::regions::AutomationEditorRegion;
 use crate::ui_state::CoreUiState;
 use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 
 const PANEL_HEIGHT: f32 = 200.0;
+const POINT_HIT_RADIUS: f32 = 9.0;
 
 /// Automation editor drawn with `UiBuilder`.
 #[derive(Clone, Copy, Default)]
@@ -20,7 +23,7 @@ impl AutomationEditorRegion for BuilderAutomationEditorRegion {
         state: &mut CoreUiState<'_>,
         mut ui: UiBuilder,
     ) -> Task<Result<UiBuilder, ExtensionError>> {
-        let Some(editor) = state.ui.automation_editor.as_ref() else {
+        let Some(mut editor) = state.ui.automation_editor.take() else {
             return Task::ready(Ok(ui));
         };
         let theme = Theme::default();
@@ -62,41 +65,198 @@ impl AutomationEditorRegion for BuilderAutomationEditorRegion {
             theme.panel,
             0.0,
         );
-        let points = editor.curve.points();
+
+        let points = editor.curve.points().to_vec();
+        let (min_time, time_span, min_value, value_span) = mapping(&editor, &points, curve_rect);
+        let width = curve_rect.width().max(1.0);
+        let height = curve_rect.height().max(1.0);
+        let x_of = |time: f64| ((time - min_time) / time_span) as f32 * width;
+        let y_of = |value: f64| (1.0 - (value - min_value) / value_span) as f32 * height;
+        let time_at = |x: f32| min_time + f64::from(x) / f64::from(width) * time_span;
+        let value_at = |y: f32| min_value + (1.0 - f64::from(y) / f64::from(height)) * value_span;
+
         if !points.is_empty() {
-            let min_time = points
-                .iter()
-                .map(|point| point.time.as_f64())
-                .fold(f64::INFINITY, f64::min);
-            let max_time = points
-                .iter()
-                .map(|point| point.time.as_f64())
-                .fold(f64::NEG_INFINITY, f64::max);
-            let min_value = points
-                .iter()
-                .map(|point| point.value)
-                .fold(f64::INFINITY, f64::min);
-            let max_value = points
-                .iter()
-                .map(|point| point.value)
-                .fold(f64::NEG_INFINITY, f64::max);
-            let time_span = (max_time - min_time).max(f64::EPSILON);
-            let value_span = (max_value - min_value).max(f64::EPSILON);
             let line_points = points
                 .iter()
-                .map(|point| {
-                    Pos2::new(
-                        ((point.time.as_f64() - min_time) / time_span) as f32 * curve_rect.width(),
-                        (1.0 - (point.value - min_value) / value_span) as f32 * curve_rect.height(),
-                    )
-                })
-                .collect();
-            curve_ui.paint_line(line_points, theme.accent, 1.5, curve_rect.size());
+                .map(|point| Pos2::new(x_of(point.time.as_f64()), y_of(point.value)))
+                .collect::<Vec<_>>();
+            if line_points.len() > 1 {
+                curve_ui.paint_line(line_points, theme.accent, 1.5, curve_rect.size());
+            }
+        }
+        for (index, point) in points.iter().enumerate() {
+            let selected = editor.selected.contains(&index);
+            let center = Pos2::new(x_of(point.time.as_f64()), y_of(point.value));
+            curve_ui.paint_circle(
+                center,
+                if selected { 5.0 } else { 4.0 },
+                Some(if selected {
+                    theme.selection
+                } else {
+                    theme.text
+                }),
+                Some((theme.panel, 1.0)),
+                curve_rect.size(),
+            );
         }
         ui.overlay(curve_ui, curve_rect);
+
+        let pointer = state.ctx.input(|input| input.pointer.interact_pos());
+        let pressed = state.ctx.input(|input| input.pointer.any_pressed());
+        let released = state.ctx.input(|input| input.pointer.any_released());
+        let additive = state
+            .ctx
+            .input(|input| input.modifiers.command || input.modifiers.shift);
+        let now = state.ctx.input(|input| input.time);
+        let mut commit = false;
+
+        let mut hit = None;
+        if let Some(pointer) = pointer
+            && curve_rect.contains(pointer)
+        {
+            let local = pointer - curve_rect.min.to_vec2();
+            hit = points.iter().enumerate().find_map(|(index, point)| {
+                let center = Pos2::new(x_of(point.time.as_f64()), y_of(point.value));
+                (center.distance(local) <= POINT_HIT_RADIUS).then_some(index)
+            });
+        }
+
+        let double_clicked = if pressed
+            && let Some(pointer) = pointer
+            && curve_rect.contains(pointer)
+        {
+            let double = editor
+                .last_click
+                .is_some_and(|(time, last)| now - time < 0.35 && last.distance(pointer) < 5.0);
+            editor.last_click = Some((now, pointer));
+            double
+        } else {
+            false
+        };
+
+        if pressed
+            && let Some(pointer) = pointer
+            && curve_rect.contains(pointer)
+            && hit.is_none()
+        {
+            if !additive {
+                editor.selected.clear();
+            }
+            if double_clicked {
+                let local = pointer - curve_rect.min.to_vec2();
+                let time = time_at(local.x).max(0.0);
+                let value = value_at(local.y);
+                if editor.add_point(time, value) {
+                    commit = true;
+                }
+            }
+        }
+
+        if pressed && let Some(index) = hit {
+            if additive {
+                if !editor.selected.remove(&index) {
+                    editor.selected.insert(index);
+                }
+            } else if !editor.selected.contains(&index) {
+                editor.selected.clear();
+                editor.selected.insert(index);
+            }
+            if let Some(pointer) = pointer {
+                editor.drag = Some(AutomationDrag {
+                    last: pointer,
+                    min_time,
+                    time_span,
+                    min_value,
+                    value_span,
+                });
+            }
+        }
+
+        if let Some(pointer) = pointer
+            && let Some(drag) = editor.drag.as_ref()
+        {
+            let local = pointer - curve_rect.min.to_vec2();
+            let last = drag.last - curve_rect.min.to_vec2();
+            let delta_time = f64::from(local.x - last.x) / f64::from(width) * drag.time_span;
+            let delta_value = -f64::from(local.y - last.y) / f64::from(height) * drag.value_span;
+            if (delta_time != 0.0 || delta_value != 0.0)
+                && editor.move_selected(delta_time, delta_value)
+            {
+                commit = true;
+            }
+            if let Some(drag) = editor.drag.as_mut() {
+                drag.last = pointer;
+            }
+        }
+
+        if released && editor.drag.take().is_some() {
+            commit = true;
+        }
+
+        if state
+            .ctx
+            .input(|input| input.key_pressed(egui::Key::Delete))
+            && editor.delete_selected()
+        {
+            commit = true;
+        }
+
+        if commit {
+            state.ui.emit(crate::intent::UiIntent::SetAutomationCurve {
+                lane_id: editor.lane_id,
+                curve: editor.curve.clone(),
+            });
+        }
+
         panel.add(column);
         panel.set_min_size(size);
         ui.add(panel);
+        state.ui.automation_editor = Some(editor);
         Task::ready(Ok(ui))
     }
+}
+
+fn mapping(
+    editor: &super::state::AutomationEditorState,
+    points: &[CurvePoint],
+    curve_rect: Rect,
+) -> (f64, f64, f64, f64) {
+    let mut min_time = points
+        .iter()
+        .map(|point| point.time.as_f64())
+        .fold(f64::INFINITY, f64::min);
+    let mut max_time = points
+        .iter()
+        .map(|point| point.time.as_f64())
+        .fold(f64::NEG_INFINITY, f64::max);
+    let mut min_value = points
+        .iter()
+        .map(|point| point.value)
+        .fold(f64::INFINITY, f64::min);
+    let mut max_value = points
+        .iter()
+        .map(|point| point.value)
+        .fold(f64::NEG_INFINITY, f64::max);
+    if !min_time.is_finite() {
+        min_time = editor.viewport.start.as_f64();
+        max_time = min_time
+            + f64::from(curve_rect.width()) / f64::from(editor.viewport.pixels_per_beat.max(0.001));
+    }
+    if !min_value.is_finite() {
+        min_value = 0.0;
+        max_value = 1.0;
+    }
+    if (max_time - min_time).abs() < f64::EPSILON {
+        max_time = min_time + 4.0;
+    }
+    if (max_value - min_value).abs() < f64::EPSILON {
+        min_value -= 0.5;
+        max_value += 0.5;
+    }
+    (
+        min_time,
+        max_time - min_time,
+        min_value,
+        max_value - min_value,
+    )
 }
