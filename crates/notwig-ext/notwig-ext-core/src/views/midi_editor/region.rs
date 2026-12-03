@@ -25,6 +25,7 @@ const VELOCITY_HEIGHT: f32 = 28.0;
 pub struct BuilderMidiEditorRegion {
     velocity_drag: std::sync::Arc<std::sync::Mutex<Option<VelocityDrag>>>,
     last_click: std::sync::Arc<std::sync::Mutex<Option<(f64, Pos2)>>>,
+    marquee: std::sync::Arc<std::sync::Mutex<Option<Pos2>>>,
 }
 
 #[derive(Clone, Copy)]
@@ -249,6 +250,64 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
                     clip_id: editor.clip_id,
                     note,
                 });
+            }
+        }
+
+        let mut marquee = self
+            .marquee
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if pointer_pressed
+            && let Some(pos) = pointer
+            && note_area.contains(pos)
+            && hit_note.is_none()
+        {
+            *marquee = Some(pos);
+        }
+        if let Some(start) = *marquee
+            && pointer_down
+            && let Some(pos) = pointer
+        {
+            let local_start = start - note_area.min.to_vec2();
+            let local_current = pos - note_area.min.to_vec2();
+            let rect = Rect::from_two_pos(local_start, local_current);
+            let mut selection = notes_ui.child_at(rect);
+            selection.rect_filled(
+                Rect::from_min_size(Pos2::ZERO, rect.size()),
+                UiColor::rgba(120, 160, 255, 44),
+                0.0,
+            );
+            selection.rect_stroke(
+                Rect::from_min_size(Pos2::ZERO, rect.size()),
+                theme.selection,
+                1.0,
+                0.0,
+            );
+            notes_ui.overlay(selection, rect);
+        }
+        if pointer_released && let Some(start) = marquee.take() {
+            let end = pointer.unwrap_or(start);
+            let selection_rect = Rect::from_two_pos(start, end);
+            if selection_rect.width() > 2.0 || selection_rect.height() > 2.0 {
+                let additive = state
+                    .ctx
+                    .input(|input| input.modifiers.command || input.modifiers.shift);
+                let mut ids = if additive {
+                    editor.selected_ids()
+                } else {
+                    Vec::new()
+                };
+                for note in &midi.notes {
+                    let x = note_area.left()
+                        + (note.start.as_f64() - editor.viewport.start.as_f64()) as f32 * ppb;
+                    let width = (note.length.as_f64() as f32 * ppb).max(4.0);
+                    let y = y_for_pitch(note.pitch, note_area.top(), editor.pitch_scroll);
+                    let rect = Rect::from_min_size(Pos2::new(x, y), vec2(width, ROW_HEIGHT - 1.0));
+                    if rect.intersects(selection_rect) {
+                        ids.push(note.id);
+                    }
+                }
+                editor.select_notes(ids);
             }
         }
 

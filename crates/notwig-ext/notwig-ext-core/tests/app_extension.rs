@@ -1315,3 +1315,52 @@ fn builder_midi_editor_deletes_a_note_on_double_click() {
         notwig_ext_core::UiIntent::EditMidiNotes { removed, .. } if !removed.is_empty()
     )));
 }
+
+#[test]
+fn builder_midi_editor_marquee_selects_notes() {
+    let region = BuilderMidiEditorRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = NotwigUi::default();
+    ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
+    let note = notwig_core::NoteId::from_uuid(Uuid::from_u128(9000));
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let frames = [
+        (
+            0.0,
+            vec![egui::Event::PointerMoved(egui::pos2(40.0, 128.0))],
+        ),
+        (0.1, vec![pointer_event(egui::pos2(40.0, 128.0), true)]),
+        (
+            0.2,
+            vec![egui::Event::PointerMoved(egui::pos2(200.0, 150.0))],
+        ),
+        (0.3, vec![pointer_event(egui::pos2(200.0, 150.0), false)]),
+    ];
+    for (time, events) in frames {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                time: Some(time),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert!(
+        ui_state
+            .midi_editor
+            .as_ref()
+            .is_some_and(|editor| editor.selected_contains(note))
+    );
+}
