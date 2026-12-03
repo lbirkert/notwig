@@ -26,6 +26,25 @@ Legend:
 - **Partial** — a simplified version exists, but important visuals or
   interactions are absent.
 
+## Status summary
+
+| Area | Status | Main gap |
+| --- | --- | --- |
+| Shell region | Regression | Not an exact port (root column, app-bar padding, separator, icon centering, min sizes) |
+| Shell legacy app/top/status bars | Never ported | Window drag, FILE menu/recent projects, ENGINE context menu, master meter, tooltips |
+| Sidebar / info | Never ported | Track I/O/monitor/fader/meters/color, clip ranges/colors, EQ/analyzer/device params |
+| Arranger | Never ported | Track tree/headers/drag/context menus, clip chrome/group drag, automation lanes, navigation/scroll |
+| Audio editor | Never ported | Clip chrome, slice gestures/preview, gain curve editing, edit shortcuts, ruler/snap/scrollbar |
+| MIDI editor | Never ported | Keyboard strip, pitch shading, start/end resize, audition, keyboard editing, ruler/navigation |
+| Automation editor | Never ported | Entire editable line editor and lane creation; current is a read-only preview |
+| Device editor | Never ported | Device cards/chain/nesting, drag/reorder, plugin params/search, real EQ, browser actions |
+| Settings | Never ported | Audio I/O channels, shortcuts editor, extension cards/index manager |
+| Bottom panels | Regression | Resizable/collapsible panels and core panel registry removed |
+| Windows/overlays/palette | Partial | Rich help/render/DSP/picker/browser/notifications, command list scrolling |
+| App wiring | Partial | Editor keyboard actions, device drag lifecycle, track-row hit data, context menus |
+| Toolkit | Partial | ScrollArea/grid/menu/panels/window/popup/tooltip and timeline widgets missing |
+| Non-UI crates | Unchanged | No diff against the old tree |
+
 ## 0. Repository-wide coverage
 
 `git diff 591cabe..HEAD` touches 167 files, 5,058 insertions and 26,895
@@ -1151,3 +1170,19 @@ legacy editors cannot be ported without rebuilding it:
 10. Builder info/device/settings/extensions pages contain text lists and
     checkboxes where the legacy UI had actionable cards, selectors, and
     editors; many corresponding intents are never emitted.
+
+## Audit trail
+
+This document was committed incrementally against the old tree at
+`591cabe`:
+
+- `36b58fc` — shell parity regressions.
+- `da0dfe5` — sidebar, arranger, and audio editor.
+- `ab81fb4` — MIDI, automation, and device editor.
+- `f5cbb35` — settings, bottom panels, shell windows, app wiring, toolkit.
+- `f71f2ca` — repository-wide coverage and latest toolkit changes.
+- `f7abfc1` — removed shared timeline/form widgets.
+- `17e6910` — automation discovery, typography, and icon helpers.
+
+No file from `/home/dev/Coding/notwig-old` is tracked in this repository; the
+clone lives outside the working tree as requested.
