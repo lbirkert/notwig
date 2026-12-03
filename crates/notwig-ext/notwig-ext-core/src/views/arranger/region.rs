@@ -43,12 +43,13 @@ impl ArrangerRegion for BuilderArrangerRegion {
         let area = Rect::from_min_size(origin, size);
         let mut canvas = ui.child_at(area);
         let theme = Theme::default();
-        canvas.rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.panel, 0.0);
-        canvas.rect_filled(
+        canvas.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.panel, 0.0);
+        canvas.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, vec2(HEADER_WIDTH, size.y)),
             theme.panel_light,
             0.0,
         );
+        canvas.set_min_size(size);
 
         let lane_left = area.left() + HEADER_WIDTH;
         let lane_width = (size.x - HEADER_WIDTH).max(1.0);
@@ -101,7 +102,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
             Pos2::new(area.left(), area.top()),
             vec2(HEADER_WIDTH, RULER_HEIGHT),
         ));
-        header_bar.rect_filled(
+        header_bar.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, vec2(HEADER_WIDTH, RULER_HEIGHT)),
             theme.panel_light,
             0.0,
@@ -136,7 +137,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
             Pos2::new(lane_left, area.top()),
             vec2(lane_width, RULER_HEIGHT),
         ));
-        ruler.rect_filled(
+        ruler.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, vec2(lane_width, RULER_HEIGHT)),
             theme.panel_light,
             0.0,
@@ -152,7 +153,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
             if x < 0.0 || x > lane_width {
                 continue;
             }
-            ruler.line(
+            ruler.paint_line(
                 vec![Pos2::new(x, RULER_HEIGHT - 8.0), Pos2::new(x, RULER_HEIGHT)],
                 theme.grid_strong,
                 1.0,
@@ -193,7 +194,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
             let header_rect =
                 Rect::from_min_size(Pos2::new(area.left(), y), vec2(HEADER_WIDTH, ROW_HEIGHT));
             let mut header = canvas.child_at(header_rect);
-            header.rect_filled(
+            header.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, header_rect.size()),
                 if state.ui.state.selection.tracks.contains(track_id) {
                     theme.accent_dim
@@ -254,7 +255,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
             let lane_rect =
                 Rect::from_min_size(Pos2::new(lane_left, y), vec2(lane_width, ROW_HEIGHT));
             let mut lane = canvas.child_at(lane_rect);
-            lane.rect_filled(
+            lane.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, lane_rect.size()),
                 if index % 2 == 0 {
                     theme.lane
@@ -303,9 +304,13 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     },
                     |color| UiColor::rgba(color.r, color.g, color.b, color.a),
                 );
-                clip_ui.rect_filled(Rect::from_min_size(Pos2::ZERO, clip_rect.size()), fill, 3.0);
+                clip_ui.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, clip_rect.size()),
+                    fill,
+                    3.0,
+                );
                 if state.ui.state.selection.clips.contains(&clip.id) {
-                    clip_ui.rect_stroke(
+                    clip_ui.paint_rect_stroke(
                         Rect::from_min_size(Pos2::ZERO, clip_rect.size()),
                         theme.selection,
                         2.0,
@@ -324,7 +329,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     Pos2::new(base_rect.right(), base_rect.bottom()),
                 );
                 let mut handle_ui = canvas.child_at(handle);
-                handle_ui.rect_filled(
+                handle_ui.paint_rect_filled(
                     Rect::from_min_size(Pos2::ZERO, handle.size()),
                     theme.selection,
                     2.0,
@@ -414,7 +419,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                         Pos2::new(to, y + ROW_HEIGHT - 1.0),
                     );
                     let mut selection = canvas.child_at(rect);
-                    selection.rect_filled(
+                    selection.paint_rect_filled(
                         Rect::from_min_size(Pos2::ZERO, rect.size()),
                         UiColor::rgba(120, 160, 255, 44),
                         0.0,
@@ -524,7 +529,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 let rect =
                     Rect::from_min_max(Pos2::new(start, body_top), Pos2::new(end, area.bottom()));
                 let mut loop_ui = canvas.child_at(rect);
-                loop_ui.rect_filled(
+                loop_ui.paint_rect_filled(
                     Rect::from_min_size(Pos2::ZERO, rect.size()),
                     UiColor::rgba(255, 208, 122, 24),
                     0.0,
@@ -544,7 +549,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 Pos2::new(playhead_x + 1.0, area.bottom()),
             );
             let mut line = canvas.child_at(rect);
-            line.rect_filled(
+            line.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, rect.size()),
                 theme.playhead,
                 0.0,
@@ -597,7 +602,7 @@ fn draw_grid(
         }
         let rect = Rect::from_min_max(Pos2::new(x, top), Pos2::new(x + 1.0, top + height));
         let mut line = canvas.child_at(rect);
-        line.rect_filled(
+        line.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, rect.size()),
             theme.grid,
             0.0,

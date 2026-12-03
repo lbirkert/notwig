@@ -364,6 +364,7 @@ pub struct UiBuilder {
     overlays: Vec<UiNode>,
     cursor: Option<UiCursor>,
     focus_request: Option<String>,
+    min_size: Option<Vec2>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -420,6 +421,7 @@ impl UiBuilder {
             overlays: Vec::new(),
             cursor: None,
             focus_request: None,
+            min_size: None,
         }
     }
 
@@ -500,6 +502,7 @@ impl UiBuilder {
             overlays: Vec::new(),
             cursor: None,
             focus_request: None,
+            min_size: None,
         }
     }
 
@@ -554,6 +557,7 @@ impl UiBuilder {
             overlays: Vec::new(),
             cursor: None,
             focus_request: None,
+            min_size: None,
         }
     }
 
@@ -629,6 +633,7 @@ impl UiBuilder {
             overlays: Vec::new(),
             cursor: None,
             focus_request: None,
+            min_size: None,
         }
     }
 
@@ -704,6 +709,11 @@ impl UiBuilder {
         self.push(UiNode::spacer(size));
     }
 
+    /// Expands the builder's returned size without moving the layout cursor.
+    pub fn set_min_size(&mut self, size: Vec2) {
+        self.min_size = Some(self.min_size.map_or(size, |current| current.max(size)));
+    }
+
     /// Adds a guest-egui leaf with a stable key and fixed size.
     pub fn guest_egui(&mut self, key: impl Into<String>, size: Vec2) {
         self.push(UiNode::guest_egui(key, size));
@@ -712,6 +722,77 @@ impl UiBuilder {
     /// Adds a drawing primitive with a fixed size and returns its rect.
     pub fn shape(&mut self, shape: UiShape, size: Vec2) -> Rect {
         self.push(UiNode::shape(shape, size))
+    }
+
+    /// Paints a drawing primitive at the current cursor without advancing layout.
+    ///
+    /// Use this for backgrounds, borders, grid lines, and other decoration that
+    /// must not consume layout space.
+    pub fn paint_shape(&mut self, shape: UiShape, size: Vec2) {
+        let pos = self.layout.next_widget_position();
+        let rect = Rect::from_min_size(pos, size);
+        self.overlays
+            .push(UiNode::overlay(rect, UiNode::shape(shape, size)));
+    }
+
+    /// Paints a filled rounded rectangle without advancing layout.
+    pub fn paint_rect_filled(&mut self, rect: Rect, color: UiColor, corner: f32) {
+        let size = rect.size();
+        self.paint_shape(
+            UiShape::Rect {
+                rect,
+                fill: Some(color),
+                stroke: None,
+                corner,
+            },
+            size,
+        );
+    }
+
+    /// Paints a stroked rounded rectangle without advancing layout.
+    pub fn paint_rect_stroke(&mut self, rect: Rect, color: UiColor, width: f32, corner: f32) {
+        let size = rect.size();
+        self.paint_shape(
+            UiShape::Rect {
+                rect,
+                fill: None,
+                stroke: Some((color, width)),
+                corner,
+            },
+            size,
+        );
+    }
+
+    /// Paints a polyline without advancing layout.
+    pub fn paint_line(&mut self, points: Vec<Pos2>, color: UiColor, width: f32, size: Vec2) {
+        self.paint_shape(
+            UiShape::Line {
+                points,
+                color,
+                width,
+            },
+            size,
+        );
+    }
+
+    /// Paints a circle without advancing layout.
+    pub fn paint_circle(
+        &mut self,
+        center: Pos2,
+        radius: f32,
+        fill: Option<UiColor>,
+        stroke: Option<(UiColor, f32)>,
+        size: Vec2,
+    ) {
+        self.paint_shape(
+            UiShape::Circle {
+                center,
+                radius,
+                fill,
+                stroke,
+            },
+            size,
+        );
     }
 
     /// Adds a filled rounded rectangle in node-local coordinates.
@@ -802,7 +883,8 @@ impl UiBuilder {
 
     fn finish_with_size(self) -> (UiNode, Vec2) {
         let content_size = self.min_rect().size();
-        let size = content_size + self.container.padding().size();
+        let size = (content_size + self.container.padding().size())
+            .max(self.min_size.unwrap_or(Vec2::ZERO));
         let mut nodes = self.nodes;
         nodes.extend(self.overlays);
         let node = match self.container {
@@ -862,7 +944,7 @@ impl UiBuilder {
             hovered,
             pressed,
             released,
-            clicked: released,
+            clicked: released && active,
             drag_started,
             dragged,
             drag_stopped,

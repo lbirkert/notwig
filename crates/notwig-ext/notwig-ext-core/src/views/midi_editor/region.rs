@@ -57,7 +57,7 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
         let size = vec2(width, PANEL_HEIGHT);
         let origin = ui.min_rect().min;
         let mut panel = ui.stack(Padding::ZERO);
-        panel.rect_filled(
+        panel.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, size),
             theme.panel_light,
             0.0,
@@ -85,6 +85,7 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
             },
         );
         panel.add(column);
+        panel.set_min_size(size);
         ui.add(panel);
 
         let note_area = Rect::from_min_size(
@@ -92,7 +93,7 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
             vec2((width - 20.0).max(1.0), NOTE_AREA_HEIGHT),
         );
         let mut notes_ui = ui.child_at(note_area);
-        notes_ui.rect_filled(
+        notes_ui.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, note_area.size()),
             theme.panel,
             0.0,
@@ -121,7 +122,7 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
             }
             let selected = editor.selected.contains(&note.id);
             let mut note_builder = notes_ui.child_at(rect);
-            note_builder.rect_filled(
+            note_builder.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, rect.size()),
                 if selected {
                     theme.accent
@@ -150,7 +151,7 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
                 Pos2::new(rect.right(), rect.bottom()),
             );
             let mut resize_ui = notes_ui.child_at(resize_handle);
-            resize_ui.rect_filled(
+            resize_ui.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, resize_handle.size()),
                 theme.selection,
                 1.0,
@@ -272,12 +273,12 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
             let local_current = pos - note_area.min.to_vec2();
             let rect = Rect::from_two_pos(local_start, local_current);
             let mut selection = notes_ui.child_at(rect);
-            selection.rect_filled(
+            selection.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, rect.size()),
                 UiColor::rgba(120, 160, 255, 44),
                 0.0,
             );
-            selection.rect_stroke(
+            selection.paint_rect_stroke(
                 Rect::from_min_size(Pos2::ZERO, rect.size()),
                 theme.selection,
                 1.0,
@@ -333,7 +334,7 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
             vec2((width - 20.0).max(1.0), VELOCITY_HEIGHT),
         );
         let mut velocity_ui = ui.child_at(velocity_rect);
-        velocity_ui.rect_filled(
+        velocity_ui.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, velocity_rect.size()),
             theme.panel,
             0.0,
@@ -354,7 +355,7 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
                 Pos2::new(x + 3.0, velocity_rect.bottom()),
             );
             let mut bar_ui = velocity_ui.child_at(bar);
-            bar_ui.rect_filled(
+            bar_ui.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, bar.size()),
                 if editor.selected.contains(&note.id) {
                     theme.accent
@@ -394,7 +395,7 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
                 Pos2::new(0.0, preview.top()),
                 vec2(velocity_rect.width(), preview.height()),
             ));
-            preview_ui.rect_filled(
+            preview_ui.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, preview.size()),
                 UiColor::rgba(126, 170, 96, 90),
                 0.0,

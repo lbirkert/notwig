@@ -2574,6 +2574,7 @@ dependencies = [
  "notwig-ext-api",
  "notwig-ext-core",
  "notwig-project",
+ "notwig-ui",
  "postcard",
  "rfd",
  "semver",

@@ -27,7 +27,7 @@ impl AutomationEditorRegion for BuilderAutomationEditorRegion {
         let width = ui.available_size().x.max(1.0);
         let size = vec2(width, PANEL_HEIGHT);
         let mut panel = ui.stack(Padding::ZERO);
-        panel.rect_filled(
+        panel.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, size),
             theme.panel_light,
             0.0,
@@ -57,7 +57,7 @@ impl AutomationEditorRegion for BuilderAutomationEditorRegion {
             vec2((width - 20.0).max(1.0), 100.0),
         );
         let mut curve_ui = ui.child_at(curve_rect);
-        curve_ui.rect_filled(
+        curve_ui.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, curve_rect.size()),
             theme.panel,
             0.0,
@@ -91,10 +91,11 @@ impl AutomationEditorRegion for BuilderAutomationEditorRegion {
                     )
                 })
                 .collect();
-            curve_ui.line(line_points, theme.accent, 1.5, curve_rect.size());
+            curve_ui.paint_line(line_points, theme.accent, 1.5, curve_rect.size());
         }
         ui.overlay(curve_ui, curve_rect);
         panel.add(column);
+        panel.set_min_size(size);
         ui.add(panel);
         Task::ready(Ok(ui))
     }

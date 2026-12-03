@@ -66,11 +66,16 @@ impl Renderer {
 
     /// Paints a laid-out scene.
     pub fn paint(&self, scene: &Scene, painter: &Painter) {
+        self.paint_translated(scene, painter, Vec2::ZERO);
+    }
+
+    /// Paints a laid-out scene at a screen-space offset.
+    pub fn paint_translated(&self, scene: &Scene, painter: &Painter, offset: Vec2) {
         let textures = self
             .textures
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        paint_node(painter, &scene.root, &self.theme, &textures);
+        paint_node(painter, &scene.root, &self.theme, &textures, offset);
     }
 }
 
@@ -113,17 +118,19 @@ fn paint_node(
     node: &PlacedNode,
     theme: &Theme,
     textures: &HashMap<String, egui::TextureHandle>,
+    offset: Vec2,
 ) {
-    let painter = painter.with_clip_rect(node.clip_rect);
+    let rect = node.rect.translate(offset);
+    let painter = painter.with_clip_rect(node.clip_rect.translate(offset));
     match &node.kind {
         PlacedKind::Container
         | PlacedKind::Scroll { .. }
         | PlacedKind::Spacer
         | PlacedKind::GuestEgui { .. } => {}
-        PlacedKind::Shape { shape } => paint_shape(&painter, node.rect.min, shape, textures),
+        PlacedKind::Shape { shape } => paint_shape(&painter, rect.min, shape, textures),
         PlacedKind::Separator => {
             painter.line_segment(
-                [node.rect.left_center(), node.rect.right_center()],
+                [rect.left_center(), rect.right_center()],
                 (1.0, theme.border),
             );
         }
@@ -134,7 +141,7 @@ fn paint_node(
         } => {
             let color = ui_color(style.color);
             let galley = layout_galley(&painter, text, &style.font, color, *wrap_width);
-            painter.galley(node.rect.min, galley, color);
+            painter.galley(rect.min, galley, color);
         }
         PlacedKind::Button {
             text,
@@ -148,21 +155,21 @@ fn paint_node(
             } else {
                 theme.button_disabled
             };
-            painter.rect_filled(node.rect, egui::CornerRadius::same(3), fill);
+            painter.rect_filled(rect, egui::CornerRadius::same(3), fill);
             painter.rect_stroke(
-                node.rect,
+                rect,
                 egui::CornerRadius::same(3),
                 (1.0, theme.border),
                 egui::StrokeKind::Inside,
             );
             let color = ui_color(style.color);
             let galley = layout_galley(&painter, text, &style.font, color, *wrap_width);
-            let pos = node.rect.center() - galley.size() / 2.0;
+            let pos = rect.center() - galley.size() / 2.0;
             painter.galley(pos, galley, color);
         }
     }
     for child in &node.children {
-        paint_node(&painter, child, theme, textures);
+        paint_node(&painter, child, theme, textures, offset);
     }
 }
 

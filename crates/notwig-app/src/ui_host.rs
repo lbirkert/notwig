@@ -123,13 +123,34 @@ impl UiHost {
         notwig_ext_core::ui_layout::Scene,
     ) {
         let input = Self::input(context);
+        let input = UiInput {
+            active_id: state.ui.ui_active_id.clone(),
+            focus_id: state.ui.ui_focus_id.clone(),
+            ..input
+        };
         let builder = UiBuilder::new(rect, input);
         let mut builder = match block_on(app.draw_with(state, builder)) {
             Ok(builder) => builder,
             Err(_error) => UiBuilder::new(rect, UiInput::default()),
         };
         let actions = builder.take_actions();
+        let focus_request = builder.take_focus_request();
+        let cursor = builder.take_cursor();
         let scene = self.renderer.layout(&builder.finish(), rect.size());
+        let (pressed, released) =
+            context.input(|input| (input.pointer.any_pressed(), input.pointer.any_released()));
+        if pressed {
+            state.ui.ui_active_id = actions.last().map(|action| action.id.clone());
+        }
+        if released {
+            state.ui.ui_active_id = None;
+        }
+        if let Some(focus) = focus_request {
+            state.ui.ui_focus_id = Some(focus);
+        }
+        if let Some(cursor) = cursor {
+            context.set_cursor_icon(ui_cursor(cursor));
+        }
         let leaves = scene
             .guest_leaves()
             .map(|(key, rect)| (key.to_owned(), rect))
@@ -167,5 +188,17 @@ impl UiHost {
             render_guest(key, leaf_rect);
         }
         actions
+    }
+}
+
+fn ui_cursor(cursor: notwig_ext_core::UiCursor) -> egui::CursorIcon {
+    match cursor {
+        notwig_ext_core::UiCursor::Default => egui::CursorIcon::Default,
+        notwig_ext_core::UiCursor::PointingHand => egui::CursorIcon::PointingHand,
+        notwig_ext_core::UiCursor::ResizeHorizontal => egui::CursorIcon::ResizeHorizontal,
+        notwig_ext_core::UiCursor::ResizeVertical => egui::CursorIcon::ResizeVertical,
+        notwig_ext_core::UiCursor::Text => egui::CursorIcon::Text,
+        notwig_ext_core::UiCursor::Grab => egui::CursorIcon::Grab,
+        notwig_ext_core::UiCursor::Grabbing => egui::CursorIcon::Grabbing,
     }
 }

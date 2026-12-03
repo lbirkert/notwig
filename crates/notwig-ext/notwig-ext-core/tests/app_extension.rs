@@ -1478,3 +1478,64 @@ fn builder_shell_draws_the_recovery_window() {
     let ui = block_on(shell.draw(&mut state, root())).unwrap();
     assert!(ui.size().y > 0.0);
 }
+
+fn find_placed_label(
+    node: &notwig_ext_core::ui_layout::PlacedNode,
+    text: &str,
+) -> Option<egui::Rect> {
+    if let notwig_ext_core::ui_layout::PlacedKind::Label {
+        text: node_text, ..
+    } = &node.kind
+        && node_text == text
+    {
+        return Some(node.rect);
+    }
+    node.children
+        .iter()
+        .find_map(|child| find_placed_label(child, text))
+}
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn shell_layout_stays_within_the_root_rect() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let mut ui_state = AppUiState::default();
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let root_size = egui::vec2(1280.0, 900.0);
+    let ui = block_on(shell.draw(
+        &mut state,
+        UiBuilder::new(
+            egui::Rect::from_min_size(egui::Pos2::ZERO, root_size),
+            UiInput::default(),
+        ),
+    ))
+    .unwrap();
+    let scene = ui.scene(root_size);
+    assert_eq!(scene.size, root_size);
+    let app_title = find_placed_label(&scene.root, "NOTWIG").expect("app bar title");
+    assert!(app_title.top() >= 0.0 && app_title.bottom() <= 28.0);
+    let file = find_placed_label(&scene.root, "FILE").expect("top bar file menu");
+    assert!(file.top() >= 28.0 && file.bottom() <= 62.0);
+    let body_floor = 900.0 - 40.0;
+    assert!(
+        find_placed_label(&scene.root, "Hide Device Editor")
+            .expect("status bar action")
+            .bottom()
+            <= body_floor + 40.0
+    );
+}

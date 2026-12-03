@@ -136,6 +136,7 @@ fn response_reports_release_click_and_focus() {
     let input = notwig_ext_api::UiInput {
         pointer_pos: Some(Pos2::new(1.0, 1.0)),
         pointer_released: true,
+        active_id: Some("Play".into()),
         focus_id: Some("Play".into()),
         ..Default::default()
     };

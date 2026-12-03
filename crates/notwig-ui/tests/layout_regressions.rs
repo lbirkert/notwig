@@ -1,0 +1,98 @@
+use egui::emath::{Pos2, Rect, vec2};
+use notwig_ui::ui_layout::{Padding, PlacedKind, PlacedNode};
+use notwig_ui::widgets;
+use notwig_ui::{Theme, UiBuilder, UiInput};
+
+fn root() -> UiBuilder {
+    UiBuilder::new(
+        Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0)),
+        UiInput::default(),
+    )
+}
+
+fn find_label(node: &PlacedNode, text: &str) -> Option<Rect> {
+    if let PlacedKind::Label {
+        text: node_text, ..
+    } = &node.kind
+        && node_text == text
+    {
+        return Some(node.rect);
+    }
+    node.children
+        .iter()
+        .find_map(|child| find_label(child, text))
+}
+
+#[test]
+fn painted_backgrounds_do_not_move_following_content() {
+    let mut ui = root();
+    ui.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0)),
+        Theme::default().panel,
+        0.0,
+    );
+    ui.set_min_size(vec2(400.0, 300.0));
+    let mut column = ui.column(0.0, Padding::same(10.0));
+    column.label("Hello");
+    ui.add(column);
+
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let label = find_label(&scene.root, "Hello").expect("label");
+    assert!((label.left() - 10.0).abs() < 0.1, "label was {label:?}");
+    assert!((label.top() - 10.0).abs() < 0.1, "label was {label:?}");
+}
+
+#[test]
+fn min_size_reserves_space_without_moving_content() {
+    let mut ui = root();
+    let mut column = ui.column(0.0, Padding::same(10.0));
+    column.label("Hello");
+    column.set_min_size(vec2(400.0, 300.0));
+    ui.add(column);
+
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let label = find_label(&scene.root, "Hello").expect("label");
+    assert!((label.top() - 10.0).abs() < 0.1, "label was {label:?}");
+    assert_eq!(scene.size, vec2(400.0, 300.0));
+}
+
+#[test]
+fn popout_window_content_starts_inside_the_window() {
+    let mut ui = root();
+    let mut window_rect = Rect::from_min_size(Pos2::new(20.0, 30.0), vec2(300.0, 200.0));
+    widgets::window(
+        &mut ui,
+        "test.window",
+        &mut window_rect,
+        "Window Title",
+        |content| {
+            content.label("Body");
+        },
+    );
+
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let title = find_label(&scene.root, "Window Title").expect("title");
+    let body = find_label(&scene.root, "Body").expect("body");
+    assert!(title.top() >= window_rect.top());
+    assert!(title.bottom() <= window_rect.top() + 40.0);
+    assert!(body.top() >= title.bottom());
+    assert!(body.top() < window_rect.center().y);
+}
+
+#[test]
+fn click_requires_the_press_to_belong_to_the_same_widget() {
+    let pointer = Pos2::new(5.0, 5.0);
+    let mut ui = root();
+    ui.input_mut().pointer_pos = Some(pointer);
+    ui.input_mut().active_id = Some("same".into());
+    ui.input_mut().pointer_released = true;
+    let response = ui.button_with_id("same", "Same");
+    assert!(response.clicked());
+
+    let mut other = root();
+    other.input_mut().pointer_pos = Some(pointer);
+    other.input_mut().active_id = Some("different".into());
+    other.input_mut().pointer_released = true;
+    let response = other.button_with_id("same", "Same");
+    assert!(!response.clicked());
+}

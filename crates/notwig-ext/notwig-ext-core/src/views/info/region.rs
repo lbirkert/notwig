@@ -23,7 +23,7 @@ impl SidebarRegion for BuilderSidebarRegion {
         let height = ui.available_size().y.max(1.0);
         let size = vec2(width, height);
         let mut panel = ui.stack(Padding::ZERO);
-        panel.rect_filled(
+        panel.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, size),
             theme.panel_light,
             0.0,
@@ -31,6 +31,7 @@ impl SidebarRegion for BuilderSidebarRegion {
         let mut column = panel.column(6.0, Padding::same(8.0));
         content(&mut column, state, theme);
         panel.add(column);
+        panel.set_min_size(size);
         ui.add(panel);
         Task::ready(Ok(ui))
     }

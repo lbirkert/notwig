@@ -67,8 +67,9 @@ impl ShellRegion for BuilderShellRegion {
     fn draw(
         &self,
         state: &mut CoreUiState<'_>,
-        mut ui: UiBuilder,
+        mut root: UiBuilder,
     ) -> Task<Result<UiBuilder, ExtensionError>> {
+        let mut ui = root.column(0.0, Padding::ZERO);
         let available = ui.available_size();
         app_bar(&mut ui, state, available.x);
         top_bar(&mut ui, state, available.x);
@@ -221,7 +222,8 @@ impl ShellRegion for BuilderShellRegion {
             .command_palette_builder(&mut ui, state.ctx, state.doc, state.runtime);
         overlays(&mut ui, state);
         windows(&mut ui, state);
-        Task::ready(Ok(ui))
+        root.add(ui);
+        Task::ready(Ok(root))
     }
 }
 
@@ -244,9 +246,10 @@ fn icon_button(ui: &mut UiBuilder, id: &str, icon: Icon, selected: bool) -> notw
     let size = vec2(24.0, 24.0);
     let mut stack = ui.stack(Padding::ZERO);
     if selected {
-        stack.rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.accent_dim, 3.0);
+        stack.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.accent_dim, 3.0);
     }
     stack.label_with_style(icon.glyph().to_string(), icon_style(theme, selected));
+    stack.set_min_size(size);
     ui.add_with_response(stack, id)
 }
 
@@ -267,7 +270,7 @@ fn status_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     let theme = Theme::default();
     let size = vec2(width, 40.0);
     let mut bar = ui.stack(Padding::ZERO);
-    bar.rect_filled(
+    bar.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, size),
         theme.panel_light,
         0.0,
@@ -277,7 +280,7 @@ fn status_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     if icon_button(&mut row, "status.info", Icon::Info, state.ui.show_info).pressed() {
         state.ui.show_info = !state.ui.show_info;
     }
-    row.separator();
+    row.spacer(vec2(1.0, 24.0));
     let device_open = state.ui.currently_opened == Some(OpenedEditor::DeviceEditor);
     if icon_button(&mut row, "status.device", Icon::Sliders, device_open).pressed() {
         state.ui.toggle_device_editor();
@@ -300,6 +303,7 @@ fn status_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     }
 
     bar.add(row);
+    bar.set_min_size(size);
     ui.add(bar);
 }
 
@@ -323,12 +327,12 @@ fn project_display_name(doc: &notwig_core::ProjectDoc, runtime: &crate::RuntimeV
 fn app_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     let size = vec2(width, APP_BAR_HEIGHT);
     let mut bar = ui.stack(Padding::ZERO);
-    bar.rect_filled(
+    bar.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, size),
         color32(crate::theme::APP_BAR),
         0.0,
     );
-    let mut row = bar.row(6.0, Padding::symmetric(10.0, 4.0));
+    let mut row = bar.row(6.0, Padding::symmetric(10.0, 2.0));
     let name = project_display_name(state.doc, state.runtime);
     let dirty = if state.runtime.dirty { "*" } else { "" };
     row.label_with_style(
@@ -351,6 +355,7 @@ fn app_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
         },
     );
     bar.add(row);
+    bar.set_min_size(size);
     ui.add(bar);
 }
 
@@ -368,7 +373,7 @@ fn blue() -> UiColor {
 fn top_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     let size = vec2(width, TOP_BAR_HEIGHT);
     let mut bar = ui.stack(Padding::ZERO);
-    bar.rect_filled(
+    bar.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, size),
         color32(crate::theme::PANEL_LIGHT),
         0.0,
@@ -377,12 +382,12 @@ fn top_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
 
     let mut file = row.stack(Padding::ZERO);
     let file_size = vec2(64.0, 30.0);
-    file.rect_filled(
+    file.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, file_size),
         color32(crate::theme::PANEL),
         4.0,
     );
-    file.rect_stroke(
+    file.paint_rect_stroke(
         Rect::from_min_size(Pos2::ZERO, file_size),
         color32(crate::theme::GRID),
         1.0,
@@ -398,6 +403,7 @@ fn top_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
             color: UiColor::WHITE,
         },
     );
+    file.set_min_size(file_size);
     let file_response = row.add_with_response(file, "top.file");
     if file_response.pressed() {
         state.ui.top_file_open = !state.ui.top_file_open;
@@ -455,7 +461,7 @@ fn top_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     row.spacer(vec2(8.0, 0.0));
     let mut engine = row.stack(Padding::ZERO);
     let engine_size = vec2(400.0, 30.0);
-    engine.rect_filled(
+    engine.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, engine_size),
         color32(egui::Color32::from_rgb(16, 17, 21)),
         4.0,
@@ -524,8 +530,10 @@ fn top_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
         },
     );
     engine.add(engine_row);
+    engine.set_min_size(engine_size);
     row.add(engine);
     bar.add(row);
+    bar.set_min_size(size);
     ui.add(bar);
 
     if state.ui.top_file_open {
@@ -551,12 +559,12 @@ fn file_menu(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, anchor: Rect) {
         vec2(210.0, options.len() as f32 * 24.0 + 8.0),
     );
     let mut list = ui.child_at(rect);
-    list.rect_filled(
+    list.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, rect.size()),
         color32(crate::theme::PANEL),
         4.0,
     );
-    list.rect_stroke(
+    list.paint_rect_stroke(
         Rect::from_min_size(Pos2::ZERO, rect.size()),
         color32(crate::theme::GRID),
         1.0,
@@ -568,6 +576,7 @@ fn file_menu(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, anchor: Rect) {
             state.ui.top_file_open = false;
         }
     }
+    list.set_min_size(rect.size());
     if list
         .button_with_id("top.file.settings", "Settings")
         .pressed()
@@ -588,8 +597,8 @@ fn file_menu(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, anchor: Rect) {
 fn panel_child(ui: &mut UiBuilder, rect: Rect, fill: UiColor, stroke: UiColor) -> UiBuilder {
     let mut panel = ui.child_at(rect);
     let background = Rect::from_min_size(Pos2::ZERO, rect.size());
-    panel.rect_filled(background, fill, 4.0);
-    panel.rect_stroke(background, stroke, 1.0, 4.0);
+    panel.paint_rect_filled(background, fill, 4.0);
+    panel.paint_rect_stroke(background, stroke, 1.0, 4.0);
     panel
 }
 
@@ -653,12 +662,13 @@ fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         );
         let mut bar = column.stack(Padding::ZERO);
         let bar_size = vec2(240.0, 8.0);
-        bar.rect_filled(Rect::from_min_size(Pos2::ZERO, bar_size), theme.grid, 4.0);
-        bar.rect_filled(
+        bar.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, bar_size), theme.grid, 4.0);
+        bar.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, vec2(240.0 * progress.clamp(0.0, 1.0), 8.0)),
             theme.accent,
             4.0,
         );
+        bar.set_min_size(bar_size);
         column.add(bar);
         if column
             .button_with_id("overlay.cancel-render", "Cancel")
@@ -886,14 +896,14 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
             let chart_width = 560.0;
             let chart_height = 190.0;
             let mut chart = ui.stack(Padding::ZERO);
-            chart.rect_filled(
+            chart.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, vec2(chart_width, chart_height)),
                 UiColor::rgb(7, 8, 11),
                 2.0,
             );
             for percent in [25.0_f32, 50.0, 75.0, 100.0] {
                 let y = chart_height - chart_height * percent / 100.0;
-                chart.line(
+                chart.paint_line(
                     vec![Pos2::new(0.0, y), Pos2::new(chart_width, y)],
                     UiColor::rgb(20, 22, 28),
                     1.0,
@@ -912,7 +922,7 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                     if height < 0.5 {
                         continue;
                     }
-                    chart.rect_filled(
+                    chart.paint_rect_filled(
                         Rect::from_min_max(
                             Pos2::new(right - bar_width, chart_height - height),
                             Pos2::new(right, chart_height - 1.0),
@@ -922,6 +932,7 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                     );
                 }
             }
+            chart.set_min_size(vec2(chart_width, chart_height));
             ui.add(chart);
             ui.separator();
             let info_rows = [
@@ -1591,7 +1602,7 @@ fn recovery_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     let screen = state.ctx.screen_rect();
     let dim_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, screen.size());
     let mut dim = ui.child_at(screen);
-    dim.rect_filled(dim_rect, UiColor::rgba(0, 0, 0, 120), 0.0);
+    dim.paint_rect_filled(dim_rect, UiColor::rgba(0, 0, 0, 120), 0.0);
     ui.overlay(dim, screen);
     draw_window(
         ui,

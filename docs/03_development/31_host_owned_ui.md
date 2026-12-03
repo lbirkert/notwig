@@ -104,6 +104,24 @@ immediate-mode: `if ui.button("Play").pressed() { ... }`.
 
 It does not carry font bytes, galleys, meshes, or textures.
 
+Layout-affecting primitives (`shape`, `rect_filled`, `rect_stroke`, `line`,
+`circle`, `image`) advance the layout cursor. Decorative variants prefixed with
+`paint_` append an overlay at the current cursor without consuming layout space;
+use them for backgrounds, borders, and grid lines. `set_min_size` expands a
+builder's returned size without moving its content, which keeps fixed shell
+regions from growing or shifting as their contents change.
+
+The host persists `active_id` and `focus_id` in `AppUiState` between frames.
+A press records the pressed widget as active, a release clears it, and focus
+requests are applied on the next frame. This is what makes drag capture, text
+editing, and click semantics work across frames.
+
+For a visual comparison of the two models, run:
+
+```sh
+cargo run -p notwig-app --example ui_builder_showcase
+```
+
 ### Building children
 
 ```rust
@@ -291,8 +309,8 @@ viewport.
   editing, track/clip context menus, audio gain/fade editing, and extension
   clipboard actions. These are product gaps, not legacy UI paths.
 - `UiBuilder` carries input and actions and supports immediate-mode `Response`
-  checks. Persistent drag capture, focus routing, and scroll offsets are still
-  being extended.
+  checks. The host now persists pointer capture and focus between frames; scroll
+  offsets and richer cursor arbitration can still be extended.
 - Guest-frame leaves are the supported mechanism for extension-owned device
   panels, audio sub-editors, and bottom panels. The builder reserves their
   rectangles and the host composites the returned frames.

@@ -92,6 +92,10 @@ pub struct AppUiState {
     initialized: bool,
     top_file_open: bool,
     pub window_rects: BTreeMap<String, egui::Rect>,
+    /// Widget id currently capturing pointer drags.
+    pub ui_active_id: Option<String>,
+    /// Widget id currently holding keyboard focus.
+    pub ui_focus_id: Option<String>,
 }
 
 impl Default for AppUiState {
@@ -158,6 +162,8 @@ impl Default for AppUiState {
             initialized: false,
             top_file_open: false,
             window_rects: BTreeMap::new(),
+            ui_active_id: None,
+            ui_focus_id: None,
         }
     }
 }

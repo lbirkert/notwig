@@ -34,7 +34,7 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
         let width = ui.available_size().x.max(1.0);
         let size = vec2(width, PANEL_HEIGHT);
         let mut panel = ui.stack(Padding::ZERO);
-        panel.rect_filled(
+        panel.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, size),
             theme.panel_light,
             0.0,
@@ -99,7 +99,7 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
             if device.type_id == notwig_core::dsp::stock::EQ_TYPE_ID {
                 let size = vec2(300.0, 70.0);
                 let mut eq = column.stack(Padding::ZERO);
-                eq.rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.panel, 0.0);
+                eq.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.panel, 0.0);
                 let points = (0..=32)
                     .map(|index| {
                         let t = index as f32 / 32.0;
@@ -107,7 +107,7 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
                         Pos2::new(t * size.x, size.y * 0.5 - gain)
                     })
                     .collect();
-                eq.line(points, theme.accent, 1.5, size);
+                eq.paint_line(points, theme.accent, 1.5, size);
                 column.add(eq);
                 column.label_with_style(
                     "EQ response",
@@ -187,6 +187,7 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
             );
         }
         panel.add(column);
+        panel.set_min_size(size);
         ui.add(panel);
         Task::ready(Ok(ui))
     }

@@ -125,8 +125,8 @@ impl AppUiState {
         );
         let mut panel = ui.child_at(rect);
         let background = egui::Rect::from_min_size(egui::Pos2::ZERO, rect.size());
-        panel.rect_filled(background, theme.panel, 8.0);
-        panel.rect_stroke(background, theme.grid_strong, 1.0, 8.0);
+        panel.paint_rect_filled(background, theme.panel, 8.0);
+        panel.paint_rect_stroke(background, theme.grid_strong, 1.0, 8.0);
 
         if !state.focus_requested {
             panel.request_focus("palette.query");
@@ -223,6 +223,7 @@ impl AppUiState {
             }
         }
         panel.add(list);
+        panel.spacer(rect.size());
         ui.overlay(panel, rect);
 
         if close {

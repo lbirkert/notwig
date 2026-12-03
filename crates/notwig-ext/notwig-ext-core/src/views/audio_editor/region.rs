@@ -45,7 +45,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
         let size = vec2(width, PANEL_HEIGHT);
         let origin = ui.min_rect().min;
         let mut panel = ui.stack(Padding::ZERO);
-        panel.rect_filled(
+        panel.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, size),
             theme.panel_light,
             0.0,
@@ -88,6 +88,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
         }
         column.add(surfaces);
         panel.add(column);
+        panel.set_min_size(size);
         ui.add(panel);
 
         let wave_rect = Rect::from_min_size(
@@ -95,7 +96,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
             vec2((width - 20.0).max(1.0), WAVE_HEIGHT),
         );
         let mut wave = ui.child_at(wave_rect);
-        wave.rect_filled(
+        wave.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, wave_rect.size()),
             theme.panel,
             0.0,
@@ -139,7 +140,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
                 );
                 let selected = editor.selected.contains(&slice.id);
                 let mut slice_ui = wave.child_at(body);
-                slice_ui.rect_filled(
+                slice_ui.paint_rect_filled(
                     Rect::from_min_size(Pos2::ZERO, body.size()),
                     if selected {
                         UiColor::rgba(255, 208, 122, 36)
@@ -179,7 +180,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
                     vec2(1.0, wave_rect.height()),
                 );
                 let mut marker = wave.child_at(marker_rect);
-                marker.rect_filled(
+                marker.paint_rect_filled(
                     Rect::from_min_size(Pos2::ZERO, marker_rect.size()),
                     theme.text_muted,
                     0.0,
@@ -226,7 +227,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
                     })
                     .collect()
             };
-            wave.line(points, theme.accent, 1.5, wave_rect.size());
+            wave.paint_line(points, theme.accent, 1.5, wave_rect.size());
         }
 
         let beat_at = |x: f32| {
@@ -260,7 +261,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
                     Pos2::new(to, wave_rect.bottom()),
                 );
                 let mut selection = wave.child_at(rect);
-                selection.rect_filled(
+                selection.paint_rect_filled(
                     Rect::from_min_size(Pos2::ZERO, rect.size()),
                     UiColor::rgba(120, 160, 255, 40),
                     0.0,
@@ -332,7 +333,7 @@ fn draw_wave_columns(
         let mut line = wave.child_at(rect);
         let top = center_y - max.clamp(-1.0, 1.0) * half;
         let bottom = center_y - min.clamp(-1.0, 1.0) * half;
-        line.line(
+        line.paint_line(
             vec![Pos2::new(0.0, top), Pos2::new(0.0, bottom)],
             theme.accent,
             1.0,
