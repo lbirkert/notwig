@@ -212,11 +212,16 @@ fn paint_node(
             } else if *active {
                 (theme.accent_dim, theme.accent, theme.text)
             } else if *hovered {
-                (theme.button_hover, theme.border, theme.text)
+                (theme.button_hover, theme.grid_strong, theme.text)
             } else {
                 (theme.button, theme.border, ui_color(style.color))
             };
-            paint_frame(&painter, rect, 5.0, fill, (1.0, stroke));
+            let frame_rect = if *enabled && (*hovered || *active) && !*selected {
+                rect.expand(1.0)
+            } else {
+                rect
+            };
+            paint_frame(&painter, frame_rect, 5.0, fill, (1.0, stroke));
             let galley = layout_galley(&painter, text, &style.font, color, *wrap_width);
             let pos = rect.center() - galley.size() / 2.0;
             painter.galley(pos, galley, color);

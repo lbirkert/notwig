@@ -16,6 +16,7 @@ pub struct Theme {
     pub button_disabled: Color32,
     pub extreme_bg: Color32,
     pub grid: Color32,
+    pub grid_strong: Color32,
     pub selection: Color32,
 }
 
@@ -34,6 +35,7 @@ impl Default for Theme {
             button_disabled: palette::PANEL,
             extreme_bg: palette::EXTREME_BG,
             grid: palette::GRID,
+            grid_strong: palette::GRID_STRONG,
             selection: palette::SELECTION,
         }
     }

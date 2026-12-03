@@ -74,7 +74,7 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] shared host font assets for measurement and paint
 - [x] egui theme colors for buttons/inputs
 - [x] pixel-comparison harness against egui (software rasterizer)
-- [ ] parity coverage for every widget state (inactive/hover/active/focus)
+- [x] parity coverage for every widget state (inactive/hover/active/focus)
 
 ## Work order
 

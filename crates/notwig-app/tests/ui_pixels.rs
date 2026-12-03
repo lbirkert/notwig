@@ -130,18 +130,81 @@ fn reference(ctx: &egui::Context, mut build: impl FnMut(&mut egui::Ui)) -> Image
             ..Default::default()
         },
         |ctx| {
-            let mut ui = egui::Ui::new(
-                ctx.clone(),
-                egui::Id::new("pixels.reference"),
-                egui::UiBuilder::new()
-                    .max_rect(screen())
-                    .layout(egui::Layout::top_down(egui::Align::LEFT)),
-            );
-            build(&mut ui);
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ctx, |ui| {
+                    ui.set_max_width(screen().width());
+                    build(ui);
+                });
         },
     );
     let pixels_per_point = output.pixels_per_point;
     rasterize(ctx, output.shapes, pixels_per_point, 200, 100)
+}
+
+fn reference_at(
+    ctx: &egui::Context,
+    first_events: Vec<egui::Event>,
+    second_events: Vec<egui::Event>,
+    build: impl FnMut(&mut egui::Ui),
+) -> Image {
+    let mut build = build;
+    let mut output = None;
+    // egui resolves hover from the previous pass, so run the same UI twice.
+    for pass in 0..2 {
+        let pass_events = if pass == 0 {
+            first_events.clone()
+        } else {
+            second_events.clone()
+        };
+        let frame = ctx.run(
+            RawInput {
+                screen_rect: Some(screen()),
+                time: Some(0.0),
+                events: pass_events,
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ctx, |ui| {
+                        ui.set_max_width(screen().width());
+                        build(ui);
+                    });
+            },
+        );
+        output = Some(frame);
+    }
+    let output = output.expect("frame");
+    let ppp = output.pixels_per_point;
+    rasterize(ctx, output.shapes, ppp, 200, 100)
+}
+
+fn builder_at(ctx: &egui::Context, input: UiInput, build: impl FnOnce(&mut UiBuilder)) -> Image {
+    notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
+    let mut ui = UiBuilder::new(screen(), input);
+    let mut column = ui.column(0.0, notwig_ext_core::ui_layout::Padding::ZERO);
+    build(&mut column);
+    column.set_min_size(screen().size());
+    ui.add(column);
+    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let scene = renderer.layout(&ui.finish(), screen().size());
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(screen()),
+            time: Some(0.0),
+            ..Default::default()
+        },
+        |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Background,
+                egui::Id::new("pixels.builder"),
+            ));
+            renderer.paint(&scene, &painter);
+        },
+    );
+    let ppp = output.pixels_per_point;
+    rasterize(ctx, output.shapes, ppp, 200, 100)
 }
 
 fn builder(ctx: &egui::Context, build: impl FnOnce(&mut UiBuilder)) -> Image {
@@ -363,14 +426,12 @@ fn showcase_screenshot_stays_close_to_egui() {
             ..Default::default()
         },
         |ctx| {
-            let mut ui = egui::Ui::new(
-                ctx.clone(),
-                egui::Id::new("showcase.reference"),
-                egui::UiBuilder::new()
-                    .max_rect(rect)
-                    .layout(egui::Layout::top_down(egui::Align::LEFT)),
-            );
-            show_egui(&mut ui, &mut egui_state);
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ctx, |ui| {
+                    ui.set_max_width(rect.width());
+                    show_egui(ui, &mut egui_state);
+                });
         },
     );
     let ppp = output.pixels_per_point;
@@ -521,5 +582,73 @@ fn grid_pixels_match_egui() {
     assert_eq!(
         differing, 0,
         "grid differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn hovered_button_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference_at(
+        &ctx,
+        vec![egui::Event::PointerMoved(pos2(10.0, 10.0))],
+        Vec::new(),
+        |ui| {
+            ui.button("Click me");
+        },
+    );
+    let builder = builder_at(
+        &ctx,
+        UiInput {
+            pointer_pos: Some(pos2(10.0, 10.0)),
+            ..Default::default()
+        },
+        |ui| {
+            ui.button_with_id("pixels.button", "Click me");
+        },
+    );
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "hovered button differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn pressed_button_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference_at(
+        &ctx,
+        vec![egui::Event::PointerMoved(pos2(10.0, 10.0))],
+        vec![egui::Event::PointerButton {
+            pos: pos2(10.0, 10.0),
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::default(),
+        }],
+        |ui| {
+            ui.button("Click me");
+        },
+    );
+    let builder = builder_at(
+        &ctx,
+        UiInput {
+            pointer_pos: Some(pos2(10.0, 10.0)),
+            pointer_down: true,
+            pointer_pressed: true,
+            active_id: Some("pixels.button".into()),
+            ..Default::default()
+        },
+        |ui| {
+            ui.button_with_id("pixels.button", "Click me");
+        },
+    );
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "pressed button differs in {differing} pixels (worst {worst})"
     );
 }
