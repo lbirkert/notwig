@@ -18,6 +18,7 @@ use super::state::{NoteDrag, NoteDragMode, NoteOrigin};
 
 const PANEL_HEIGHT: f32 = 200.0;
 const NOTE_AREA_HEIGHT: f32 = 96.0;
+const KEY_WIDTH: f32 = 56.0;
 const VELOCITY_HEIGHT: f32 = 28.0;
 
 /// MIDI-editor bottom panel drawn with `UiBuilder`.
@@ -26,6 +27,7 @@ pub struct BuilderMidiEditorRegion {
     velocity_drag: std::sync::Arc<std::sync::Mutex<Option<VelocityDrag>>>,
     last_click: std::sync::Arc<std::sync::Mutex<Option<(f64, Pos2)>>>,
     marquee: std::sync::Arc<std::sync::Mutex<Option<Pos2>>>,
+    audition: std::sync::Arc<std::sync::Mutex<Option<(notwig_core::TrackId, notwig_core::NoteId)>>>,
 }
 
 #[derive(Clone, Copy)]
@@ -88,10 +90,83 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
         panel.set_min_size(size);
         ui.add(panel);
 
+        let pointer = state.ctx.input(|input| input.pointer.interact_pos());
+        let press_origin = state.ctx.input(|input| input.pointer.press_origin());
+        let pointer_released = state.ctx.input(|input| input.pointer.any_released());
+        let pointer_pressed = state.ctx.input(|input| input.pointer.any_pressed());
+        let pointer_down = state.ctx.input(|input| input.pointer.any_down());
+        let additive = state
+            .ctx
+            .input(|input| input.modifiers.command || input.modifiers.shift);
         let note_area = Rect::from_min_size(
-            Pos2::new(origin.x + 10.0, origin.y + 64.0),
-            vec2((width - 20.0).max(1.0), NOTE_AREA_HEIGHT),
+            Pos2::new(origin.x + 10.0 + KEY_WIDTH, origin.y + 64.0),
+            vec2((width - 20.0 - KEY_WIDTH).max(1.0), NOTE_AREA_HEIGHT),
         );
+        let keyboard_rect = Rect::from_min_size(
+            Pos2::new(origin.x + 10.0, note_area.top()),
+            vec2(KEY_WIDTH, note_area.height()),
+        );
+        let mut keyboard = ui.child_at(keyboard_rect);
+        keyboard.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, keyboard_rect.size()),
+            theme.extreme_bg,
+            0.0,
+        );
+        for pitch in 0..128u8 {
+            let y = y_for_pitch(pitch, note_area.top(), editor.pitch_scroll) - keyboard_rect.top();
+            if y < -ROW_HEIGHT || y > keyboard_rect.height() {
+                continue;
+            }
+            let black = matches!(pitch % 12, 1 | 3 | 6 | 8 | 10);
+            let key = Rect::from_min_size(
+                Pos2::new(0.0, y),
+                vec2(if black { KEY_WIDTH * 0.62 } else { KEY_WIDTH }, ROW_HEIGHT),
+            );
+            keyboard.paint_rect(
+                key,
+                Some(if black {
+                    theme.panel
+                } else {
+                    theme.panel_light
+                }),
+                Some((theme.grid, 1.0)),
+                if black { 2.0 } else { 0.0 },
+            );
+        }
+        keyboard.set_min_size(keyboard_rect.size());
+        ui.add(keyboard);
+        if let Some(pos) = pointer
+            && keyboard_rect.contains(pos)
+        {
+            let row = ((pos.y - note_area.top()) / ROW_HEIGHT).floor().max(0.0) as i32;
+            let pitch = (editor.pitch_scroll as i32 - row).clamp(0, 127) as u8;
+            if pointer_pressed {
+                let note_id = notwig_core::NoteId::from_uuid(Uuid::new_v4());
+                *self
+                    .audition
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                    Some((clip.track_id, note_id));
+                state.ui.emit(UiIntent::PreviewNote {
+                    track_id: clip.track_id,
+                    note_id,
+                    pitch,
+                    velocity: 0.8,
+                    length_mus: None,
+                });
+            }
+        }
+        if pointer_released
+            && let Some((track_id, note_id)) = self
+                .audition
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .take()
+        {
+            state
+                .ui
+                .emit(UiIntent::ReleasePreviewNote { track_id, note_id });
+        }
         let mut notes_ui = ui.child_at(note_area);
         notes_ui.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, note_area.size()),
@@ -102,14 +177,6 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
         let snap = state.ui.state.snap;
         let grid = snap.step(ppb, state.doc.meta.bar_length());
         let content_offset = absolute_offset(clip.range.start, midi.content_start);
-        let pointer = state.ctx.input(|input| input.pointer.interact_pos());
-        let press_origin = state.ctx.input(|input| input.pointer.press_origin());
-        let pointer_released = state.ctx.input(|input| input.pointer.any_released());
-        let pointer_pressed = state.ctx.input(|input| input.pointer.any_pressed());
-        let pointer_down = state.ctx.input(|input| input.pointer.any_down());
-        let additive = state
-            .ctx
-            .input(|input| input.modifiers.command || input.modifiers.shift);
 
         for note in &midi.notes {
             let x = note_area.left()
