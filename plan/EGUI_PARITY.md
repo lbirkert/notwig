@@ -48,7 +48,7 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] grid (uniform columns, left/center cells)
 - [x] collapsing header (basic)
 - [x] menu button / menu (basic)
-- [ ] resize handle
+- [x] resize handle
 - [x] frame/group (group)
 - [ ] side panel / top panel / bottom panel
 - [ ] central panel
@@ -64,7 +64,7 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] pointer drag capture
 - [x] keyboard focus persistence
 - [ ] keyboard activation and arrow-key editing for every control
-- [ ] cursor icons
+- [x] cursor icons (buttons, text edits, sliders, handles)
 - [ ] scroll offsets
 - [ ] clipping/scroll behavior
 - [ ] focus traversal (Tab/Shift+Tab)

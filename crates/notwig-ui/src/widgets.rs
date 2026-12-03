@@ -207,6 +207,9 @@ pub fn slider(
     );
     stack.set_min_size(size);
     let response = ui.add_with_response(stack, id);
+    if response.hovered() || response.dragged() {
+        ui.set_cursor_icon(crate::UiCursor::ResizeHorizontal);
+    }
     if (response.pressed() || response.dragged())
         && let Some(pointer) = ui.input().pointer_pos
         && response.rect.width() > 0.0
@@ -252,6 +255,9 @@ pub fn vertical_slider(
     );
     stack.set_min_size(size);
     let response = ui.add_with_response(stack, id);
+    if response.hovered() || response.dragged() {
+        ui.set_cursor_icon(crate::UiCursor::ResizeVertical);
+    }
     if (response.pressed() || response.dragged())
         && let Some(pointer) = ui.input().pointer_pos
         && response.rect.height() > 0.0
@@ -376,6 +382,9 @@ pub fn text_edit_rows(
         desired_width,
     );
     let response = ui.add_widget_with_response(node, id.clone());
+    if response.hovered() {
+        ui.set_cursor_icon(crate::UiCursor::Text);
+    }
     if response.pressed() {
         ui.request_focus(id.clone());
         if let Some(pointer) = ui.input().pointer_pos {
@@ -687,6 +696,19 @@ pub fn menu_button(
         if ui.input().key_escape {
             *open = false;
         }
+    }
+    response
+}
+
+/// Draws an interactive resize handle that only reports drags.
+pub fn resize_handle(ui: &mut UiBuilder, id: impl Into<String>, size: Vec2) -> Response {
+    let response = ui.interact(id, size);
+    if response.hovered() || response.dragged() {
+        ui.set_cursor_icon(if size.x >= size.y {
+            crate::UiCursor::ResizeHorizontal
+        } else {
+            crate::UiCursor::ResizeVertical
+        });
     }
     response
 }

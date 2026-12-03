@@ -414,3 +414,25 @@ fn grid_places_cells_in_columns() {
     assert_eq!(rects[2].top(), rects[3].top());
     assert!(rects[2].top() > rects[0].top());
 }
+
+#[test]
+fn resize_handle_requests_a_resize_cursor() {
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(2.0, 2.0)),
+        ..Default::default()
+    });
+    let response = notwig_ui::widgets::resize_handle(&mut ui, "resize", vec2(12.0, 12.0));
+    assert!(response.hovered());
+    assert_eq!(ui.cursor(), Some(notwig_ui::UiCursor::ResizeHorizontal));
+}
+
+#[test]
+fn text_edit_requests_a_text_cursor_on_hover() {
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(2.0, 2.0)),
+        ..Default::default()
+    });
+    let mut text = String::new();
+    let _ = notwig_ui::widgets::text_edit(&mut ui, "text", &mut text);
+    assert_eq!(ui.cursor(), Some(notwig_ui::UiCursor::Text));
+}
