@@ -213,6 +213,16 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     color: theme.text,
                 },
             );
+            let arm_label = if track.record_armed { "R*" } else { "R" };
+            if header_row
+                .button_with_id(format!("arranger.track.{}.arm", track.id), arm_label)
+                .pressed()
+            {
+                state.ui.emit(UiIntent::SetTrackRecordArm {
+                    track_id: track.id,
+                    armed: !track.record_armed,
+                });
+            }
             let mute_label = if track.mixer.mute { "M*" } else { "M" };
             if header_row
                 .button_with_id(format!("arranger.track.{}.mute", track.id), mute_label)

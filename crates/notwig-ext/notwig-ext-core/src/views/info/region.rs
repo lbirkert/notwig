@@ -2,7 +2,7 @@
 
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
-use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
+use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 
 use crate::regions::SidebarRegion;
 use crate::ui_state::CoreUiState;
@@ -132,6 +132,92 @@ fn track_content(
             .ui
             .emit(crate::intent::UiIntent::SetTrackActive { track_id, active });
     }
+    let mut armed = track.record_armed;
+    if notwig_ui::widgets::checkbox(ui, "info.track.armed", "Record arm", &mut armed).pressed() {
+        state
+            .ui
+            .emit(crate::intent::UiIntent::SetTrackRecordArm { track_id, armed });
+    }
+    if track.io.audio_input.is_some()
+        && ui
+            .button_with_id("info.track.clear-input", "Clear input")
+            .pressed()
+    {
+        state.ui.emit(crate::intent::UiIntent::SetTrackInput {
+            track_id,
+            input: None,
+        });
+    }
+    let mut monitor = ui.row(4.0, Padding::ZERO);
+    for mode in [
+        notwig_core::MonitorMode::Disabled,
+        notwig_core::MonitorMode::Enabled,
+        notwig_core::MonitorMode::LowLatency,
+    ] {
+        let label = mode.label();
+        if monitor
+            .button_with_id(format!("info.track.monitor.{label}"), label)
+            .pressed()
+        {
+            state
+                .ui
+                .emit(crate::intent::UiIntent::SetTrackMonitorMode { track_id, mode });
+        }
+    }
+    ui.add(monitor);
+    let mut colors = ui.row(2.0, Padding::ZERO);
+    for (index, color) in [
+        (198, 158, 66),
+        (104, 140, 116),
+        (90, 140, 200),
+        (180, 110, 170),
+        (200, 110, 90),
+        (150, 150, 160),
+        (120, 180, 190),
+        (210, 170, 90),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let ui_color = UiColor::rgb(color.0, color.1, color.2);
+        let shown = track.color.is_some_and(|current| {
+            current.r == color.0 && current.g == color.1 && current.b == color.2
+        });
+        let mut swatch = colors.stack(Padding::ZERO);
+        let size = vec2(18.0, 18.0);
+        swatch.paint_rect(
+            Rect::from_min_size(Pos2::ZERO, size),
+            Some(ui_color),
+            Some((if shown { theme.selection } else { theme.grid }, 1.0)),
+            3.0,
+        );
+        swatch.set_min_size(size);
+        if colors
+            .add_with_response(swatch, format!("info.track.color.{index}"))
+            .pressed()
+        {
+            let selected = notwig_core::Color {
+                r: color.0,
+                g: color.1,
+                b: color.2,
+                a: 255,
+            };
+            state.ui.emit(crate::intent::UiIntent::SetTrackColor {
+                track_id,
+                color: Some(selected),
+            });
+        }
+    }
+    if colors
+        .button_with_id("info.track.color.clear", "×")
+        .pressed()
+    {
+        state.ui.emit(crate::intent::UiIntent::SetTrackColor {
+            track_id,
+            color: None,
+        });
+    }
+    ui.add(colors);
     ui.separator();
     let mut volume = track.mixer.volume_db.0;
     let volume_response =
