@@ -38,6 +38,8 @@ struct EguiState {
     slider: f32,
     text: String,
     checked: bool,
+    radio: u8,
+    selected_label: bool,
     settings_open: bool,
     hovered: Option<String>,
 }
@@ -49,6 +51,8 @@ impl Default for EguiState {
             slider: 0.35,
             text: "type here".into(),
             checked: true,
+            radio: 0,
+            selected_label: false,
             settings_open: false,
             hovered: None,
         }
@@ -60,6 +64,8 @@ struct BuilderState {
     slider: f32,
     text: String,
     checked: bool,
+    radio: u8,
+    selected_label: bool,
     settings_open: bool,
     settings_rect: egui::Rect,
     hovered: Option<String>,
@@ -74,6 +80,8 @@ impl Default for BuilderState {
             slider: 0.35,
             text: "type here".into(),
             checked: true,
+            radio: 0,
+            selected_label: false,
             settings_open: false,
             settings_rect: egui::Rect::from_min_size(
                 egui::pos2(120.0, 120.0),
@@ -164,6 +172,33 @@ fn show_egui(ui: &mut egui::Ui, state: &mut EguiState) {
     if response.hovered() {
         state.hovered = Some("Checkbox".into());
     }
+    ui.horizontal(|ui| {
+        let response = ui.radio_value(&mut state.radio, 0, "Radio A");
+        if response.hovered() {
+            state.hovered = Some("Radio A".into());
+        }
+        let response = ui.radio_value(&mut state.radio, 1, "Radio B");
+        if response.hovered() {
+            state.hovered = Some("Radio B".into());
+        }
+    });
+    let response = ui.selectable_label(state.selected_label, "Selectable label");
+    if response.hovered() {
+        state.hovered = Some("Selectable label".into());
+    }
+    if response.clicked() {
+        state.selected_label = !state.selected_label;
+    }
+    let response = ui.add(egui::ProgressBar::new(0.6).desired_width(220.0));
+    if response.hovered() {
+        state.hovered = Some("Progress".into());
+    }
+    ui.horizontal(|ui| {
+        if ui.spinner().hovered() {
+            state.hovered = Some("Spinner".into());
+        }
+        ui.label("Spinner");
+    });
     let response = ui.button("Open settings");
     if response.hovered() {
         state.hovered = Some("Open settings".into());
