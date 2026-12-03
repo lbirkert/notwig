@@ -99,81 +99,162 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
         let press_origin = state.ctx.input(|input| input.pointer.press_origin());
         let pointer_released = state.ctx.input(|input| input.pointer.any_released());
         let pointer_pressed = state.ctx.input(|input| input.pointer.any_pressed());
+        let pointer_down = state.ctx.input(|input| input.pointer.any_down());
         let additive = state
             .ctx
             .input(|input| input.modifiers.command || input.modifiers.shift);
 
-        for slice in &audio.slices {
-            let start =
-                (slice.start.as_f64() - clip.range.start.as_f64()).clamp(0.0, duration) / duration;
-            let slice_duration = f64::from(
-                (slice
-                    .source_end_sample
-                    .saturating_sub(slice.source_start_sample)
-                    + slice.silent_prefix_samples) as f32,
-            ) / f64::from(state.doc.meta.sample_rate.0.max(1));
-            let slice_beats = slice_duration * state.doc.meta.tempo_bpm / 60.0;
-            let slice_width = (slice_beats / duration).clamp(0.0, 1.0);
-            let x0 = wave_rect.width() * start as f32;
-            let x1 = (x0 + wave_rect.width() * slice_width as f32).max(x0 + 4.0);
-            let body = Rect::from_min_max(
-                Pos2::new(wave_rect.left() + x0, wave_rect.top()),
-                Pos2::new(
-                    wave_rect.left() + x1.min(wave_rect.width()),
-                    wave_rect.bottom(),
-                ),
-            );
-            let selected = editor.selected.contains(&slice.id);
-            let mut slice_ui = wave.child_at(body);
-            slice_ui.rect_filled(
-                Rect::from_min_size(Pos2::ZERO, body.size()),
-                if selected {
-                    UiColor::rgba(255, 208, 122, 36)
-                } else {
-                    UiColor::rgba(255, 255, 255, 6)
-                },
-                2.0,
-            );
-            let response =
-                wave.overlay_with_response(slice_ui, body, format!("audio.slice.{}", slice.id));
-            if response.pressed() {
-                editor.select_node(slice.id, additive);
+        if !editor.sub_editor.is_curve() {
+            for slice in &audio.slices {
+                let start = (slice.start.as_f64() - clip.range.start.as_f64()).clamp(0.0, duration)
+                    / duration;
+                let slice_duration = f64::from(
+                    (slice
+                        .source_end_sample
+                        .saturating_sub(slice.source_start_sample)
+                        + slice.silent_prefix_samples) as f32,
+                ) / f64::from(state.doc.meta.sample_rate.0.max(1));
+                let slice_beats = slice_duration * state.doc.meta.tempo_bpm / 60.0;
+                let slice_width = (slice_beats / duration).clamp(0.0, 1.0);
+                let x0 = wave_rect.width() * start as f32;
+                let x1 = (x0 + wave_rect.width() * slice_width as f32).max(x0 + 4.0);
+                let body = Rect::from_min_max(
+                    Pos2::new(wave_rect.left() + x0, wave_rect.top()),
+                    Pos2::new(
+                        wave_rect.left() + x1.min(wave_rect.width()),
+                        wave_rect.bottom(),
+                    ),
+                );
+                let selected = editor.selected.contains(&slice.id);
+                let mut slice_ui = wave.child_at(body);
+                slice_ui.rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, body.size()),
+                    if selected {
+                        UiColor::rgba(255, 208, 122, 36)
+                    } else {
+                        UiColor::rgba(255, 255, 255, 6)
+                    },
+                    2.0,
+                );
+                let response =
+                    wave.overlay_with_response(slice_ui, body, format!("audio.slice.{}", slice.id));
+                if response.pressed() {
+                    editor.select_node(slice.id, additive);
+                }
+                if pointer_pressed
+                    && let Some(origin) = press_origin
+                    && body.contains(origin)
+                {
+                    let mode = if (origin.x - body.left()).abs() < 5.0 {
+                        SliceDragMode::TrimStart
+                    } else if (origin.x - body.right()).abs() < 5.0 {
+                        SliceDragMode::TrimEnd
+                    } else {
+                        SliceDragMode::Move
+                    };
+                    editor.drag = Some(SliceDrag {
+                        slice_id: slice.id,
+                        mode,
+                        origin_pointer: origin,
+                        origin_start: slice.start,
+                        origin_source_start: slice.source_start_sample,
+                        origin_source_end: slice.source_end_sample,
+                        origin_silent_prefix: slice.silent_prefix_samples,
+                    });
+                }
+                let marker_rect = Rect::from_min_size(
+                    Pos2::new(wave_rect.left() + x0, wave_rect.top()),
+                    vec2(1.0, wave_rect.height()),
+                );
+                let mut marker = wave.child_at(marker_rect);
+                marker.rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, marker_rect.size()),
+                    theme.text_muted,
+                    0.0,
+                );
+                wave.overlay(marker, marker_rect);
             }
-            if pointer_pressed
-                && let Some(origin) = press_origin
-                && body.contains(origin)
-            {
-                let mode = if (origin.x - body.left()).abs() < 5.0 {
-                    SliceDragMode::TrimStart
-                } else if (origin.x - body.right()).abs() < 5.0 {
-                    SliceDragMode::TrimEnd
+
+            if editor.sub_editor.is_curve() {
+                let curve_points = audio
+                    .gain_curve
+                    .as_ref()
+                    .map(|curve| curve.points().to_vec())
+                    .unwrap_or_default();
+                let points = if curve_points.is_empty() {
+                    vec![
+                        Pos2::new(0.0, wave_rect.height() * 0.5),
+                        Pos2::new(wave_rect.width(), wave_rect.height() * 0.5),
+                    ]
                 } else {
-                    SliceDragMode::Move
+                    curve_points
+                        .iter()
+                        .map(|point| {
+                            let ratio = ((point.time.as_f64() - clip.range.start.as_f64())
+                                / duration)
+                                .clamp(0.0, 1.0);
+                            let value = ((point.value.clamp(-48.0, 12.0) + 48.0) / 60.0) as f32;
+                            Pos2::new(
+                                ratio as f32 * wave_rect.width(),
+                                (1.0 - value) * wave_rect.height(),
+                            )
+                        })
+                        .collect()
                 };
-                editor.drag = Some(SliceDrag {
-                    slice_id: slice.id,
-                    mode,
-                    origin_pointer: origin,
-                    origin_start: slice.start,
-                    origin_source_start: slice.source_start_sample,
-                    origin_source_end: slice.source_end_sample,
-                    origin_silent_prefix: slice.silent_prefix_samples,
-                });
+                wave.line(points, theme.accent, 1.5, wave_rect.size());
             }
-            let marker_rect = Rect::from_min_size(
-                Pos2::new(wave_rect.left() + x0, wave_rect.top()),
-                vec2(1.0, wave_rect.height()),
-            );
-            let mut marker = wave.child_at(marker_rect);
-            marker.rect_filled(
-                Rect::from_min_size(Pos2::ZERO, marker_rect.size()),
-                theme.text_muted,
-                0.0,
-            );
-            wave.overlay(marker, marker_rect);
         }
 
-        if pointer_released && let Some(drag) = editor.drag.take() {
+        let beat_at = |x: f32| {
+            let ratio = f64::from((x - wave_rect.left()) / wave_rect.width().max(1.0));
+            clip.range.start + notwig_ext_api::beats_to_time(ratio * duration)
+        };
+        if pointer_pressed
+            && editor.drag.is_none()
+            && let Some(pos) = pointer
+            && wave_rect.contains(pos)
+        {
+            editor.range_start = Some(beat_at(pos.x));
+        }
+        if let Some(start) = editor.range_start
+            && pointer_down
+            && let Some(pos) = pointer
+            && wave_rect.contains(pos)
+        {
+            let current = beat_at(pos.x);
+            let x_for = |time: notwig_core::TimeMus| {
+                let ratio =
+                    (time.as_f64() - clip.range.start.as_f64()).clamp(0.0, duration) / duration;
+                wave_rect.left() + wave_rect.width() * ratio as f32
+            };
+            let from = x_for(start).clamp(wave_rect.left(), wave_rect.right());
+            let to = x_for(current).clamp(wave_rect.left(), wave_rect.right());
+            let (from, to) = (from.min(to), from.max(to));
+            if to > from {
+                let rect = Rect::from_min_max(
+                    Pos2::new(from, wave_rect.top()),
+                    Pos2::new(to, wave_rect.bottom()),
+                );
+                let mut selection = wave.child_at(rect);
+                selection.rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, rect.size()),
+                    UiColor::rgba(120, 160, 255, 40),
+                    0.0,
+                );
+                wave.overlay(selection, rect);
+            }
+        }
+        if pointer_released && let Some(start) = editor.range_start.take() {
+            let end = pointer.map_or(start, |pos| beat_at(pos.x));
+            if let Ok(range) = notwig_core::RangeMus::new(start.min(end), start.max(end)) {
+                editor.bar_selection = Some(range);
+            }
+        }
+
+        if !editor.sub_editor.is_curve()
+            && pointer_released
+            && let Some(drag) = editor.drag.take()
+        {
             let slices = audio.slices.clone();
             finish_slice_drag(
                 state.ui,

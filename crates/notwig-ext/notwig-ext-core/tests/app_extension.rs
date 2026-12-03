@@ -10,8 +10,8 @@ use notwig_core::{
 };
 use notwig_ext_api::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_ext_core::{
-    AppExtension, ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion,
-    AutomationEditorState, BuilderArrangerRegion, BuilderAudioEditorRegion,
+    AppExtension, ArrangerRegion, AudioEditorBottomPanelRegion, AudioSubEditor,
+    AutomationEditorRegion, AutomationEditorState, BuilderArrangerRegion, BuilderAudioEditorRegion,
     BuilderAutomationEditorRegion, BuilderDeviceEditorRegion, BuilderMidiEditorRegion,
     BuilderShellRegion, BuilderSidebarRegion, ClipEditorState, CoreUiState, DeviceEditorRegion,
     EP_CORE_ARRANGER, EP_CORE_SHELL, MidiEditorBottomPanelRegion, MidiEditorState, NotwigUi,
@@ -1362,5 +1362,54 @@ fn builder_midi_editor_marquee_selects_notes() {
             .midi_editor
             .as_ref()
             .is_some_and(|editor| editor.selected_contains(note))
+    );
+}
+
+#[test]
+fn builder_audio_editor_drags_a_range_selection() {
+    let region = BuilderAudioEditorRegion;
+    let doc = doc_with_audio_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = NotwigUi::default();
+    let mut editor = ClipEditorState::new(id::<Clip>(60));
+    editor.sub_editor = AudioSubEditor::Gain;
+    ui_state.clip_editor = Some(editor);
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let frames = [
+        (0.0, vec![egui::Event::PointerMoved(egui::pos2(50.0, 80.0))]),
+        (0.1, vec![pointer_event(egui::pos2(50.0, 80.0), true)]),
+        (
+            0.2,
+            vec![egui::Event::PointerMoved(egui::pos2(200.0, 80.0))],
+        ),
+        (0.3, vec![pointer_event(egui::pos2(200.0, 80.0), false)]),
+    ];
+    for (time, events) in frames {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                time: Some(time),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let mut ui = root();
+                ui.input_mut().pointer_pos = Some(egui::pos2(50.0, 80.0));
+                let _ = block_on(region.draw(&mut state, ui)).unwrap();
+            },
+        );
+    }
+    assert!(
+        ui_state
+            .clip_editor
+            .as_ref()
+            .is_some_and(|editor| editor.bar_selection().is_some())
     );
 }
