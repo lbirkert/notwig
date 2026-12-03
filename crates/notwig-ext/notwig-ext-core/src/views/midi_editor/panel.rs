@@ -15,9 +15,10 @@ mod paint;
 mod velocity_lane;
 
 use audition::{played_pitches, preview_note_for_action};
+pub(crate) use note_drag::finish_note_drag;
 use note_drag::{
     absolute_time_range, apply_marquee, beat_at, begin_note_drag, create_note_at_pointer,
-    delete_note, finish_note_drag, local_time_range,
+    delete_note, local_time_range,
 };
 use paint::{build_visuals, draw_content_shading, draw_pitch_rows};
 use velocity_lane::draw_velocity_lane;

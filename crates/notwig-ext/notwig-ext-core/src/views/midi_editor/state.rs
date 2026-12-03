@@ -50,7 +50,7 @@ pub(super) struct NoteOrigin {
 }
 
 #[derive(Debug, Clone)]
-pub(super) struct NoteDrag {
+pub(crate) struct NoteDrag {
     pub(super) note_id: NoteId,
     pub(super) mode: NoteDragMode,
     pub(super) origin_pointer: egui::Pos2,

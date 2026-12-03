@@ -8,7 +8,10 @@ use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 
 use crate::intent::UiIntent;
-use crate::regions::{ArrangerRegion, AudioEditorBottomPanelRegion, ShellRegion, SidebarRegion};
+use crate::regions::{
+    ArrangerRegion, AudioEditorBottomPanelRegion, MidiEditorBottomPanelRegion, ShellRegion,
+    SidebarRegion,
+};
 use crate::state::OpenedEditor;
 use crate::ui_state::CoreUiState;
 use crate::{Icon, NotwigUi};
@@ -34,6 +37,7 @@ pub struct BuilderShellRegion {
     sidebar: Option<Arc<dyn SidebarRegion>>,
     arranger: Option<Arc<dyn ArrangerRegion>>,
     audio_editor: Option<Arc<dyn AudioEditorBottomPanelRegion>>,
+    midi_editor: Option<Arc<dyn MidiEditorBottomPanelRegion>>,
 }
 
 impl BuilderShellRegion {
@@ -43,11 +47,13 @@ impl BuilderShellRegion {
         sidebar: Arc<dyn SidebarRegion>,
         arranger: Arc<dyn ArrangerRegion>,
         audio_editor: Arc<dyn AudioEditorBottomPanelRegion>,
+        midi_editor: Arc<dyn MidiEditorBottomPanelRegion>,
     ) -> Self {
         Self {
             sidebar: Some(sidebar),
             arranger: Some(arranger),
             audio_editor: Some(audio_editor),
+            midi_editor: Some(midi_editor),
         }
     }
 }
@@ -76,12 +82,14 @@ impl ShellRegion for BuilderShellRegion {
             row.add(sidebar_ui);
             let main_width = (available.x - SIDEBAR_WIDTH).max(1.0);
             let mut main = row.column(0.0, Padding::ZERO);
-            let audio_editor_height = if state.ui.clip_editor.is_some() {
+            let audio_open = state.ui.clip_editor.is_some();
+            let midi_open = state.ui.midi_editor.is_some() && !audio_open;
+            let editor_height = if audio_open || midi_open {
                 AUDIO_EDITOR_HEIGHT.min(body_height)
             } else {
                 0.0
             };
-            let arranger_height = (body_height - audio_editor_height).max(0.0);
+            let arranger_height = (body_height - editor_height).max(0.0);
             if let Some(arranger) = self.arranger.clone() {
                 let arranger_ui = main.child_sized(vec2(main_width, arranger_height));
                 let arranger_ui = match notwig_ext_api::block_on(arranger.draw(state, arranger_ui))
@@ -93,18 +101,35 @@ impl ShellRegion for BuilderShellRegion {
                     )),
                 };
                 main.add(arranger_ui);
-                if audio_editor_height > 0.0
-                    && let Some(audio_editor) = self.audio_editor.clone()
-                {
-                    let editor_ui = main.child_sized(vec2(main_width, audio_editor_height));
-                    let editor_ui =
+                if editor_height > 0.0 {
+                    let editor_ui = if let Some(audio_editor) = self.audio_editor.clone()
+                        && audio_open
+                    {
+                        let editor_ui = main.child_sized(vec2(main_width, editor_height));
                         match notwig_ext_api::block_on(audio_editor.draw(state, editor_ui)) {
                             Ok(editor_ui) => editor_ui,
                             Err(_error) => main.child_at(egui::Rect::from_min_size(
                                 egui::Pos2::ZERO,
-                                vec2(main_width, audio_editor_height),
+                                vec2(main_width, editor_height),
                             )),
-                        };
+                        }
+                    } else if let Some(midi_editor) = self.midi_editor.clone()
+                        && midi_open
+                    {
+                        let editor_ui = main.child_sized(vec2(main_width, editor_height));
+                        match notwig_ext_api::block_on(midi_editor.draw(state, editor_ui)) {
+                            Ok(editor_ui) => editor_ui,
+                            Err(_error) => main.child_at(egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                vec2(main_width, editor_height),
+                            )),
+                        }
+                    } else {
+                        main.child_at(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            vec2(main_width, editor_height),
+                        ))
+                    };
                     main.add(editor_ui);
                 }
                 main.guest_egui(BODY_LEAF, vec2(1.0, 1.0));

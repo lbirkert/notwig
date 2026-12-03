@@ -13,7 +13,7 @@ use notwig_ext_core::{
     AppExtension, ArrangerRegion, AudioEditorBottomPanelRegion, BODY_LEAF, BuilderArrangerRegion,
     BuilderAudioEditorRegion, BuilderMidiEditorRegion, BuilderShellRegion, BuilderSidebarRegion,
     ClipEditorState, CoreUiState, EP_CORE_ARRANGER, EP_CORE_SHELL, MidiEditorBottomPanelRegion,
-    NotwigUi, RuntimeView, ShellRegion, SidebarRegion,
+    MidiEditorState, NotwigUi, RuntimeView, ShellRegion, SidebarRegion,
 };
 use uuid::Uuid;
 
@@ -91,7 +91,15 @@ fn doc_with_clip() -> ProjectDoc {
             payload: ClipPayload::Midi(MidiClipData {
                 length: TimeMus::new(4, 1),
                 content_start: TimeMus::zero(),
-                notes: Vec::new(),
+                notes: vec![notwig_core::NoteEntity {
+                    id: notwig_core::NoteId::from_uuid(Uuid::from_u128(9000)),
+                    pitch: 85,
+                    start: TimeMus::zero(),
+                    length: TimeMus::new(2, 1),
+                    velocity: notwig_core::Norm01::clamped(0.8),
+                    release_velocity: None,
+                    expression: std::collections::BTreeMap::new(),
+                }],
             }),
         }),
     )
@@ -261,6 +269,7 @@ fn builder_shell_composes_the_sidebar() {
         Arc::new(BuilderSidebarRegion),
         Arc::new(BuilderArrangerRegion::default()),
         Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion),
     );
     let mut ui_state = NotwigUi::default();
     let doc = doc();
@@ -546,4 +555,121 @@ fn builder_midi_editor_is_empty_without_an_open_editor() {
     };
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     assert_eq!(ui.size(), vec2(0.0, 0.0));
+}
+
+#[test]
+fn builder_midi_editor_selects_a_note() {
+    let region = BuilderMidiEditorRegion;
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = NotwigUi::default();
+    ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
+    let note = notwig_core::NoteId::from_uuid(Uuid::from_u128(9000));
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![
+                egui::Event::PointerMoved(egui::pos2(15.0, 140.0)),
+                egui::Event::PointerButton {
+                    pos: egui::pos2(15.0, 140.0),
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let mut ui = root();
+            ui.input_mut().pointer_pos = Some(egui::pos2(15.0, 140.0));
+            ui.input_mut().pointer_pressed = true;
+            let _ = block_on(region.draw(&mut state, ui)).unwrap();
+        },
+    );
+    assert!(
+        ui_state
+            .midi_editor
+            .as_ref()
+            .is_some_and(|editor| editor.selected_contains(note))
+    );
+}
+
+#[test]
+fn builder_midi_editor_drags_a_note() {
+    let region = BuilderMidiEditorRegion;
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = NotwigUi::default();
+    ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![
+                egui::Event::PointerMoved(egui::pos2(15.0, 140.0)),
+                egui::Event::PointerButton {
+                    pos: egui::pos2(15.0, 140.0),
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let mut ui = root();
+            ui.input_mut().pointer_pos = Some(egui::pos2(15.0, 140.0));
+            ui.input_mut().pointer_pressed = true;
+            let _ = block_on(region.draw(&mut state, ui)).unwrap();
+        },
+    );
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![
+                egui::Event::PointerMoved(egui::pos2(55.0, 140.0)),
+                egui::Event::PointerButton {
+                    pos: egui::pos2(55.0, 140.0),
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let mut ui = root();
+            ui.input_mut().pointer_pos = Some(egui::pos2(55.0, 140.0));
+            ui.input_mut().pointer_released = true;
+            let _ = block_on(region.draw(&mut state, ui)).unwrap();
+        },
+    );
+    assert!(
+        ui_state
+            .intents
+            .iter()
+            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::EditMidiNotes { .. }))
+    );
 }

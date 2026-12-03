@@ -178,7 +178,7 @@ pub(super) fn begin_note_drag(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) fn finish_note_drag(
+pub(crate) fn finish_note_drag(
     ui: &mut NotwigUi,
     state: &mut MidiEditorState,
     midi: &mut MidiClipData,
