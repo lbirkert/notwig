@@ -943,14 +943,85 @@ pub fn tooltip(ui: &mut UiBuilder, response: &Response, text: &str) {
         return;
     }
     let theme = Theme::default();
+    let style = label_style(theme);
+    let measured = ui.measure_text(text, &style, f32::INFINITY);
+    let padding = 6.0;
     let pos = ui
         .input()
         .pointer_pos
         .map_or(response.rect.center(), |pointer| pointer + vec2(12.0, 12.0));
-    let rect = Rect::from_min_size(pos, vec2(200.0, 20.0));
+    let rect = Rect::from_min_size(pos, measured + vec2(padding * 2.0, 8.0));
     let mut tip = ui.child_at(rect);
-    tip.label_with_style(text, label_style(theme));
+    tip.paint_rect(
+        Rect::from_min_size(Pos2::ZERO, rect.size()),
+        Some(theme.panel_light),
+        Some((theme.grid_strong, 1.0)),
+        4.0,
+    );
+    let mut content = tip.column(0.0, Padding::symmetric(padding, 4.0));
+    content.label_with_style(text, style);
+    tip.add(content);
+    tip.set_min_size(rect.size());
     ui.overlay(tip, rect);
+}
+
+/// Draws a popup panel anchored below `anchor` when `open` is set.
+pub fn popup(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    anchor: Rect,
+    open: &mut bool,
+    width: f32,
+    build: impl FnOnce(&mut UiBuilder),
+) -> Response {
+    if !*open {
+        return ui.interact(id, Vec2::ZERO);
+    }
+    let theme = Theme::default();
+    let mut panel = ui.child_at(Rect::from_min_size(
+        Pos2::new(anchor.left(), anchor.bottom() + 4.0),
+        vec2(width, 24.0),
+    ));
+    let mut content = panel.column(4.0, Padding::same(6.0));
+    build(&mut content);
+    let height = content.size().y.max(12.0);
+    let rect = Rect::from_min_size(
+        Pos2::new(anchor.left(), anchor.bottom() + 4.0),
+        vec2(width, height),
+    );
+    panel.paint_rect(
+        Rect::from_min_size(Pos2::ZERO, rect.size()),
+        Some(theme.panel_light),
+        Some((theme.grid_strong, 1.0)),
+        4.0,
+    );
+    panel.add(content);
+    panel.set_min_size(rect.size());
+    let response = ui.overlay_with_response(panel, rect, id);
+    if ui.input().key_escape {
+        *open = false;
+    }
+    response
+}
+
+/// Draws a dimmed modal layer with a centered window.
+pub fn modal(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    screen: Rect,
+    size: Vec2,
+    title: &str,
+    build: impl FnOnce(&mut UiBuilder),
+) {
+    ui.paint_rect_at(
+        screen.min,
+        Rect::from_min_size(Pos2::ZERO, screen.size()),
+        Some(UiColor::rgba(0, 0, 0, 150)),
+        None,
+        0.0,
+    );
+    let mut window_rect = Rect::from_center_size(screen.center(), size);
+    window(ui, id, &mut window_rect, title, build);
 }
 
 /// Draws a vertical scrollbar over `0..=max_offset`.

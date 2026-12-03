@@ -52,11 +52,11 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] frame/group (group)
 - [ ] side panel / top panel / bottom panel
 - [ ] central panel
-- [ ] window
+- [x] window (title bar, separator, drag)
 - [ ] area
-- [ ] modal
-- [ ] popup
-- [ ] tooltip
+- [x] modal (dim + window)
+- [x] popup (anchored panel)
+- [x] tooltip (framed hover label)
 
 ### Interaction parity
 - [x] hover state

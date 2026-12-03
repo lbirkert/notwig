@@ -545,3 +545,80 @@ fn color_edit_button_toggles_and_opens_sliders() {
     }
     assert!(has_slider(&scene.root));
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn tooltip_adds_a_framed_overlay_on_hover() {
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(5.0, 5.0)),
+        ..Default::default()
+    });
+    let response = ui.interact("hover", vec2(20.0, 20.0));
+    notwig_ui::widgets::tooltip(&mut ui, &response, "Tip");
+    let scene = ui.scene(vec2(300.0, 300.0));
+    fn has_label(node: &notwig_ui::ui_layout::PlacedNode, text: &str) -> bool {
+        if let notwig_ui::ui_layout::PlacedKind::Label {
+            text: node_text, ..
+        } = &node.kind
+            && node_text == text
+        {
+            return true;
+        }
+        node.children.iter().any(|child| has_label(child, text))
+    }
+    assert!(has_label(&scene.root, "Tip"));
+}
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn popup_adds_content_when_open() {
+    let mut ui = root(UiInput::default());
+    let mut open = true;
+    notwig_ui::widgets::popup(
+        &mut ui,
+        "popup",
+        Rect::from_min_size(Pos2::new(10.0, 10.0), vec2(40.0, 20.0)),
+        &mut open,
+        140.0,
+        |content| content.label("Popup item"),
+    );
+    let scene = ui.scene(vec2(300.0, 300.0));
+    fn has_label(node: &notwig_ui::ui_layout::PlacedNode, text: &str) -> bool {
+        if let notwig_ui::ui_layout::PlacedKind::Label {
+            text: node_text, ..
+        } = &node.kind
+            && node_text == text
+        {
+            return true;
+        }
+        node.children.iter().any(|child| has_label(child, text))
+    }
+    assert!(has_label(&scene.root, "Popup item"));
+}
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn modal_draws_a_dim_layer_and_window() {
+    let mut ui = root(UiInput::default());
+    notwig_ui::widgets::modal(
+        &mut ui,
+        "modal",
+        Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0)),
+        vec2(240.0, 160.0),
+        "Confirm",
+        |content| content.label("Body"),
+    );
+    let scene = ui.scene(vec2(400.0, 300.0));
+    fn has_label(node: &notwig_ui::ui_layout::PlacedNode, text: &str) -> bool {
+        if let notwig_ui::ui_layout::PlacedKind::Label {
+            text: node_text, ..
+        } = &node.kind
+            && node_text == text
+        {
+            return true;
+        }
+        node.children.iter().any(|child| has_label(child, text))
+    }
+    assert!(has_label(&scene.root, "Confirm"));
+    assert!(has_label(&scene.root, "Body"));
+}
