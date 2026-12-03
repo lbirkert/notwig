@@ -83,6 +83,7 @@ pub use ui_state::CoreUiState;
 pub use views::arranger::ClipDrag;
 pub use views::arranger::edit::{clamp_node_shift, paste_target};
 pub use views::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
+pub use views::info::region::BuilderSidebarRegion;
 pub use views::midi_editor::MidiEditorState;
 pub use views::settings::SettingsCategory;
 pub use views::shell::{BODY_LEAF, BuilderShellRegion, NotwigUi};

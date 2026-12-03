@@ -3,6 +3,7 @@ mod common;
 mod device;
 mod files;
 mod midi_clip;
+pub(crate) mod region;
 mod time;
 mod track;
 

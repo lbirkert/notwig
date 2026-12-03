@@ -5,8 +5,8 @@ use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
 use notwig_ext_api::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_ext_core::{
-    AppExtension, ArrangerRegion, BODY_LEAF, BuilderShellRegion, CoreUiState, EP_CORE_ARRANGER,
-    EP_CORE_SHELL, NotwigUi, RuntimeView, ShellRegion,
+    AppExtension, ArrangerRegion, BODY_LEAF, BuilderShellRegion, BuilderSidebarRegion, CoreUiState,
+    EP_CORE_ARRANGER, EP_CORE_SHELL, NotwigUi, RuntimeView, ShellRegion, SidebarRegion,
 };
 use uuid::Uuid;
 
@@ -138,4 +138,22 @@ fn builder_shell_emits_the_body_leaf() {
     let ui = block_on(app.draw_with(&mut state, root())).unwrap();
     let scene = ui.scene(vec2(400.0, 300.0));
     assert!(scene.guest_leaves().any(|(key, _)| key == BODY_LEAF));
+}
+
+#[test]
+fn builder_sidebar_draws_an_empty_selection() {
+    let region = BuilderSidebarRegion;
+    let mut ui_state = NotwigUi::default();
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    assert!(ui.size().x > 0.0);
+    assert!(ui.size().y > 0.0);
 }

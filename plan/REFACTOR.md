@@ -18,7 +18,7 @@ soon as its builder implementation lands.
 - [x] Stage 3 — Widget library
 - [~] Stage 4 — Region framework and host context (CoreUiState, native core region traits, and the state-aware draw entrypoint done; action routing and region registration remaining)
 - [~] Stage 5 — Shell (app bar, top bar, status bar, command palette, and area overlays ported to UiBuilder; notification/help windows remain)
-- [ ] Stage 6 — Sidebar / info
+- [~] Stage 6 — Sidebar / info (builder sidebar region with selection dispatch and basic track/device/clip/time content; integration and full section parity remaining)
 - [ ] Stage 7 — Arranger
 - [ ] Stage 8 — Audio editor
 - [ ] Stage 9 — MIDI editor
