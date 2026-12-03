@@ -5,6 +5,7 @@ use notwig_core::ClipPayload;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 
+use crate::intent::UiIntent;
 use crate::regions::MidiEditorBottomPanelRegion;
 use crate::ui_state::CoreUiState;
 use notwig_ext_api::{ExtensionError, Task, UiBuilder};
@@ -14,11 +15,20 @@ use super::panel::finish_note_drag;
 use super::state::{NoteDrag, NoteDragMode, NoteOrigin};
 
 const PANEL_HEIGHT: f32 = 200.0;
-const NOTE_AREA_HEIGHT: f32 = 120.0;
+const NOTE_AREA_HEIGHT: f32 = 96.0;
+const VELOCITY_HEIGHT: f32 = 28.0;
 
 /// MIDI-editor bottom panel drawn with `UiBuilder`.
-#[derive(Clone, Copy, Default)]
-pub struct BuilderMidiEditorRegion;
+#[derive(Clone, Default)]
+pub struct BuilderMidiEditorRegion {
+    velocity_drag: std::sync::Arc<std::sync::Mutex<Option<VelocityDrag>>>,
+}
+
+#[derive(Clone, Copy)]
+struct VelocityDrag {
+    note_id: notwig_core::NoteId,
+    velocity: f32,
+}
 
 impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
     fn draw(
@@ -91,6 +101,7 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
         let press_origin = state.ctx.input(|input| input.pointer.press_origin());
         let pointer_released = state.ctx.input(|input| input.pointer.any_released());
         let pointer_pressed = state.ctx.input(|input| input.pointer.any_pressed());
+        let pointer_down = state.ctx.input(|input| input.pointer.any_down());
         let additive = state
             .ctx
             .input(|input| input.modifiers.command || input.modifiers.shift);
@@ -173,6 +184,100 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
         }
 
         ui.overlay(notes_ui, note_area);
+
+        let velocity_rect = Rect::from_min_size(
+            Pos2::new(origin.x + 10.0, origin.y + 64.0 + NOTE_AREA_HEIGHT + 4.0),
+            vec2((width - 20.0).max(1.0), VELOCITY_HEIGHT),
+        );
+        let mut velocity_ui = ui.child_at(velocity_rect);
+        velocity_ui.rect_filled(
+            Rect::from_min_size(Pos2::ZERO, velocity_rect.size()),
+            theme.panel,
+            0.0,
+        );
+        let mut velocity_drag = self
+            .velocity_drag
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for note in &midi.notes {
+            let x = note_area.left()
+                + (note.start.as_f64() - editor.viewport.start.as_f64()) as f32 * ppb;
+            if x < velocity_rect.left() || x > velocity_rect.right() {
+                continue;
+            }
+            let height = (note.velocity.0.clamp(0.0, 1.0) * VELOCITY_HEIGHT).max(1.0);
+            let bar = Rect::from_min_max(
+                Pos2::new(x, velocity_rect.bottom() - height),
+                Pos2::new(x + 3.0, velocity_rect.bottom()),
+            );
+            let mut bar_ui = velocity_ui.child_at(bar);
+            bar_ui.rect_filled(
+                Rect::from_min_size(Pos2::ZERO, bar.size()),
+                if editor.selected.contains(&note.id) {
+                    theme.accent
+                } else {
+                    theme.text_muted
+                },
+                0.0,
+            );
+            velocity_ui.overlay(bar_ui, bar);
+            if pointer_pressed
+                && let Some(pos) = pointer
+                && pos.x >= x - 2.0
+                && pos.x <= x + 5.0
+                && velocity_rect.contains(pos)
+            {
+                *velocity_drag = Some(VelocityDrag {
+                    note_id: note.id,
+                    velocity: note.velocity.0,
+                });
+            }
+        }
+        if let Some(drag) = *velocity_drag
+            && let Some(pos) = pointer
+            && pointer_down
+            && velocity_rect.contains(pos)
+        {
+            let velocity = ((velocity_rect.bottom() - pos.y) / VELOCITY_HEIGHT).clamp(0.0, 1.0);
+            *velocity_drag = Some(VelocityDrag {
+                note_id: drag.note_id,
+                velocity,
+            });
+            let preview = Rect::from_min_max(
+                Pos2::new(0.0, velocity_rect.height() - velocity * VELOCITY_HEIGHT),
+                Pos2::new(velocity_rect.width(), velocity_rect.height()),
+            );
+            let mut preview_ui = velocity_ui.child_at(Rect::from_min_size(
+                Pos2::new(0.0, preview.top()),
+                vec2(velocity_rect.width(), preview.height()),
+            ));
+            preview_ui.rect_filled(
+                Rect::from_min_size(Pos2::ZERO, preview.size()),
+                UiColor::rgba(126, 170, 96, 90),
+                0.0,
+            );
+            velocity_ui.overlay(
+                preview_ui,
+                Rect::from_min_size(Pos2::new(0.0, preview.top()), preview.size()),
+            );
+        }
+        if pointer_released
+            && let Some(drag) = velocity_drag.take()
+            && let Some(note) = midi
+                .notes
+                .iter()
+                .find(|note| note.id == drag.note_id)
+                .cloned()
+        {
+            let mut changed = note;
+            changed.velocity = notwig_core::Norm01::clamped(drag.velocity);
+            state.ui.emit(UiIntent::EditMidiNotes {
+                clip_id: editor.clip_id,
+                notes: vec![changed],
+                removed: Vec::new(),
+            });
+        }
+        ui.overlay(velocity_ui, velocity_rect);
         state.ui.midi_editor = Some(editor);
         Task::ready(Ok(ui))
     }

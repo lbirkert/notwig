@@ -271,7 +271,7 @@ fn builder_shell_composes_the_sidebar() {
         Arc::new(BuilderSidebarRegion),
         Arc::new(BuilderArrangerRegion::default()),
         Arc::new(BuilderAudioEditorRegion),
-        Arc::new(BuilderMidiEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
@@ -546,7 +546,7 @@ fn builder_audio_editor_drags_a_slice() {
 
 #[test]
 fn builder_midi_editor_is_empty_without_an_open_editor() {
-    let region = BuilderMidiEditorRegion;
+    let region = BuilderMidiEditorRegion::default();
     let mut ui_state = NotwigUi::default();
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -563,7 +563,7 @@ fn builder_midi_editor_is_empty_without_an_open_editor() {
 
 #[test]
 fn builder_midi_editor_selects_a_note() {
-    let region = BuilderMidiEditorRegion;
+    let region = BuilderMidiEditorRegion::default();
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -608,7 +608,7 @@ fn builder_midi_editor_selects_a_note() {
 
 #[test]
 fn builder_midi_editor_drags_a_note() {
-    let region = BuilderMidiEditorRegion;
+    let region = BuilderMidiEditorRegion::default();
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -719,7 +719,7 @@ fn builder_shell_draws_the_help_window() {
         Arc::new(BuilderSidebarRegion),
         Arc::new(BuilderArrangerRegion::default()),
         Arc::new(BuilderAudioEditorRegion),
-        Arc::new(BuilderMidiEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
@@ -766,7 +766,7 @@ fn builder_shell_emits_an_extension_panel_leaf() {
         Arc::new(BuilderSidebarRegion),
         Arc::new(BuilderArrangerRegion::default()),
         Arc::new(BuilderAudioEditorRegion),
-        Arc::new(BuilderMidiEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
@@ -797,7 +797,7 @@ fn builder_shell_draws_the_device_browser_window() {
         Arc::new(BuilderSidebarRegion),
         Arc::new(BuilderArrangerRegion::default()),
         Arc::new(BuilderAudioEditorRegion),
-        Arc::new(BuilderMidiEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
@@ -823,7 +823,7 @@ fn builder_shell_draws_the_render_and_dsp_windows() {
         Arc::new(BuilderSidebarRegion),
         Arc::new(BuilderArrangerRegion::default()),
         Arc::new(BuilderAudioEditorRegion),
-        Arc::new(BuilderMidiEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
@@ -849,7 +849,7 @@ fn builder_shell_draws_the_project_picker() {
         Arc::new(BuilderSidebarRegion),
         Arc::new(BuilderArrangerRegion::default()),
         Arc::new(BuilderAudioEditorRegion),
-        Arc::new(BuilderMidiEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
@@ -881,7 +881,7 @@ fn builder_shell_draws_the_settings_window() {
         Arc::new(BuilderSidebarRegion),
         Arc::new(BuilderArrangerRegion::default()),
         Arc::new(BuilderAudioEditorRegion),
-        Arc::new(BuilderMidiEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
@@ -1013,5 +1013,48 @@ fn builder_arranger_resizes_a_clip() {
             .intents
             .iter()
             .any(|intent| matches!(intent, notwig_ext_core::UiIntent::EditClipRange { .. }))
+    );
+}
+
+#[test]
+fn builder_midi_editor_edits_velocity() {
+    let region = BuilderMidiEditorRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = NotwigUi::default();
+    ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    for (y, pressed) in [(180.0, true), (170.0, false)] {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events: vec![
+                    egui::Event::PointerMoved(egui::pos2(12.0, y)),
+                    egui::Event::PointerButton {
+                        pos: egui::pos2(12.0, y),
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::default(),
+                    },
+                ],
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert!(
+        ui_state
+            .intents
+            .iter()
+            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::EditMidiNotes { .. }))
     );
 }

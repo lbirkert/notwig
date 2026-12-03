@@ -210,7 +210,7 @@ impl Workspace {
                     )
                     .expect("core audio editor registration");
                 let midi_editor: Arc<dyn MidiEditorBottomPanelRegion> =
-                    Arc::new(BuilderMidiEditorRegion);
+                    Arc::new(BuilderMidiEditorRegion::default());
                 extensions
                     .register(
                         EP_CORE_MIDI_EDITOR_BOTTOM_PANEL,
