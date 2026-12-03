@@ -193,7 +193,7 @@ impl Workspace {
                 extensions
                     .register(EP_CORE_SIDEBAR, "notwig.core.sidebar", sidebar.clone())
                     .expect("core sidebar registration");
-                let arranger: Arc<dyn ArrangerRegion> = Arc::new(BuilderArrangerRegion);
+                let arranger: Arc<dyn ArrangerRegion> = Arc::new(BuilderArrangerRegion::default());
                 extensions
                     .register(EP_CORE_ARRANGER, "notwig.core.arranger", arranger.clone())
                     .expect("core arranger registration");

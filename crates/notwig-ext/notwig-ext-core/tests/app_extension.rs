@@ -1,8 +1,11 @@
 use std::sync::Arc;
 
 use egui::emath::{Pos2, Rect, vec2};
-use notwig_core::ids::{DeviceChain, Track};
-use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
+use notwig_core::ids::{Clip, DeviceChain, Track};
+use notwig_core::protocol::{Command, CommandPayload};
+use notwig_core::sequencer::{ClipKind, ClipPayload, MidiClipData};
+use notwig_core::tracks::TrackKind;
+use notwig_core::{Id, Meta, ProjectDoc, RangeMus, SampleRate, TimeMus, apply};
 use notwig_ext_api::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_ext_core::{
     AppExtension, ArrangerRegion, BODY_LEAF, BuilderArrangerRegion, BuilderShellRegion,
@@ -56,6 +59,41 @@ impl ArrangerRegion for Arranger {
 
 fn ctx() -> egui::Context {
     egui::Context::default()
+}
+
+fn doc_with_clip() -> ProjectDoc {
+    let doc = doc();
+    let track = id::<Track>(2);
+    let doc = apply(
+        &doc,
+        &Command::new(CommandPayload::CreateTrack {
+            id: track,
+            chain_id: id::<DeviceChain>(102),
+            kind: TrackKind::Instrument,
+            name: "Track".into(),
+            parent: None,
+            index: None,
+            color: None,
+        }),
+    )
+    .unwrap()
+    .doc;
+    apply(
+        &doc,
+        &Command::new(CommandPayload::CreateClip {
+            id: id::<Clip>(60),
+            track_id: track,
+            kind: ClipKind::Midi,
+            range: RangeMus::new(TimeMus::zero(), TimeMus::new(4, 1)).unwrap(),
+            payload: ClipPayload::Midi(MidiClipData {
+                length: TimeMus::new(4, 1),
+                content_start: TimeMus::zero(),
+                notes: Vec::new(),
+            }),
+        }),
+    )
+    .unwrap()
+    .doc
 }
 
 fn root() -> UiBuilder {
@@ -145,7 +183,7 @@ fn builder_shell_emits_the_body_leaf() {
 fn builder_shell_composes_the_sidebar() {
     let shell = BuilderShellRegion::with_regions(
         Arc::new(BuilderSidebarRegion),
-        Arc::new(BuilderArrangerRegion),
+        Arc::new(BuilderArrangerRegion::default()),
     );
     let mut ui_state = NotwigUi::default();
     let doc = doc();
@@ -182,7 +220,7 @@ fn builder_sidebar_draws_an_empty_selection() {
 
 #[test]
 fn builder_arranger_draws_the_empty_timeline() {
-    let region = BuilderArrangerRegion;
+    let region = BuilderArrangerRegion::default();
     let mut ui_state = NotwigUi::default();
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -196,4 +234,70 @@ fn builder_arranger_draws_the_empty_timeline() {
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     assert!(ui.size().x > 0.0);
     assert!(ui.size().y > 0.0);
+}
+
+#[test]
+fn builder_arranger_drags_a_clip() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = egui::Context::default();
+    let mut ui_state = NotwigUi::default();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 300.0));
+    let mut drag_intent = false;
+
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![
+                egui::Event::PointerMoved(egui::pos2(240.0, 84.0)),
+                egui::Event::PointerButton {
+                    pos: egui::pos2(240.0, 84.0),
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![
+                egui::Event::PointerMoved(egui::pos2(300.0, 84.0)),
+                egui::Event::PointerButton {
+                    pos: egui::pos2(300.0, 84.0),
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    for intent in &ui_state.intents {
+        if matches!(intent, notwig_ext_core::UiIntent::MoveClip { .. }) {
+            drag_intent = true;
+        }
+    }
+    assert!(drag_intent, "expected a MoveClip intent");
 }

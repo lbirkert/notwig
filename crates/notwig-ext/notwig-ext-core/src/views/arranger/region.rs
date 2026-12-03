@@ -1,5 +1,7 @@
 //! Builder-based arranger region.
 
+use std::sync::{Arc, Mutex};
+
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{UiColor, UiFont, UiTextStyle};
@@ -13,8 +15,10 @@ const HEADER_WIDTH: f32 = 230.0;
 const ROW_HEIGHT: f32 = 64.0;
 
 /// Arranger region drawn with `UiBuilder`.
-#[derive(Clone, Copy, Default)]
-pub struct BuilderArrangerRegion;
+#[derive(Clone, Default)]
+pub struct BuilderArrangerRegion {
+    press_origin: Arc<Mutex<Option<Pos2>>>,
+}
 
 impl ArrangerRegion for BuilderArrangerRegion {
     fn draw(
@@ -40,6 +44,21 @@ impl ArrangerRegion for BuilderArrangerRegion {
         draw_grid(&mut canvas, state, lane_left, lane_width, size.y, &theme);
 
         let tracks: Vec<_> = state.doc.track_order.depth_first();
+        let pointer = state.ctx.input(|input| input.pointer.interact_pos());
+        let pointer_down = state.ctx.input(|input| input.pointer.any_down());
+        let pointer_released = state.ctx.input(|input| input.pointer.any_released());
+        let pointer_pressed = state.ctx.input(|input| input.pointer.any_pressed());
+        let mut stored_press = self
+            .press_origin
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if pointer_pressed
+            && let Some(origin) = state.ctx.input(|input| input.pointer.press_origin())
+        {
+            *stored_press = Some(origin);
+        }
+        let press_origin =
+            stored_press.or_else(|| state.ctx.input(|input| input.pointer.press_origin()));
         for (index, track_id) in tracks.iter().enumerate() {
             let y = area.top() + index as f32 * ROW_HEIGHT;
             if y > area.bottom() {
@@ -103,10 +122,21 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 if right <= left {
                     continue;
                 }
-                let clip_rect = Rect::from_min_max(
+                let base_rect = Rect::from_min_max(
                     Pos2::new(left, y + 4.0),
                     Pos2::new(right, y + ROW_HEIGHT - 4.0),
                 );
+                let pressed_here = press_origin.is_some_and(|origin| base_rect.contains(origin));
+                let drag_delta = if pressed_here {
+                    pointer.map_or(egui::Vec2::ZERO, |pos| pos - press_origin.unwrap_or(pos))
+                } else {
+                    egui::Vec2::ZERO
+                };
+                let clip_rect = if pointer_down && pressed_here {
+                    base_rect.translate(drag_delta)
+                } else {
+                    base_rect
+                };
                 let mut clip_ui = canvas.child_at(clip_rect);
                 let fill = clip.color.map_or_else(
                     || match clip.payload {
@@ -131,11 +161,36 @@ impl ArrangerRegion for BuilderArrangerRegion {
                         color: theme.text,
                     },
                 );
-                if canvas
-                    .overlay_with_response(clip_ui, clip_rect, format!("arranger.clip.{}", clip.id))
-                    .pressed()
-                {
+                let response = canvas.overlay_with_response(
+                    clip_ui,
+                    clip_rect,
+                    format!("arranger.clip.{}", clip.id),
+                );
+                if response.pressed() {
                     state.ui.emit(UiIntent::SelectClip(clip.id));
+                }
+                if pointer_released && pressed_here {
+                    let delta_beats = f64::from(drag_delta.x)
+                        / f64::from(state.ui.state.viewport.pixels_per_beat.max(0.001));
+                    let target_track = pointer.map_or(*track_id, |pos| {
+                        let index = ((pos.y - area.top()) / ROW_HEIGHT).floor().max(0.0) as usize;
+                        tracks.get(index).copied().unwrap_or(*track_id)
+                    });
+                    if delta_beats.abs() > 1e-9 || target_track != *track_id {
+                        let start = crate::beats_to_time(
+                            (clip.range.start.as_f64() + delta_beats).max(0.0),
+                        );
+                        let end = crate::beats_to_time(
+                            (clip.range.end.as_f64() + delta_beats).max(start.as_f64()),
+                        );
+                        if let Ok(range) = notwig_core::RangeMus::new(start, end) {
+                            state.ui.emit(UiIntent::MoveClip {
+                                clip_id: clip.id,
+                                track_id: target_track,
+                                range,
+                            });
+                        }
+                    }
                 }
             }
         }
@@ -187,6 +242,10 @@ impl ArrangerRegion for BuilderArrangerRegion {
             canvas.overlay(line, rect);
         }
 
+        if pointer_released {
+            *stored_press = None;
+        }
+        drop(stored_press);
         ui.add(canvas);
         Task::ready(Ok(ui))
     }
