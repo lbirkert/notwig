@@ -380,12 +380,15 @@ example binary and can be reused by parity tests.
 
 ## 9. Current gaps
 
-- Feature parity work continues for full settings pages, automation-lane
-  editing, track/clip context menus, audio gain/fade editing, and extension
-  clipboard actions. These are product gaps, not legacy UI paths.
-- `UiBuilder` carries input and actions and supports immediate-mode `Response`
-  checks. The host now persists pointer capture and focus between frames; scroll
-  offsets and richer cursor arbitration can still be extended.
+- Application feature parity work continues for the full settings pages,
+  automation-lane editing and curve points, audio gain/fade editing, device
+  drag/reorder, and extension index management. These are product gaps, not
+  legacy UI paths. The migration audit lives in
+  [`plan/BROKEN_APP.md`](../../plan/BROKEN_APP.md).
+- `UiBuilder` carries input, actions, focus traversal, widget metadata, and
+  persisted scroll/text state. Arranger tracks and clips expose context menus;
+  bottom editor panels are resizable. Richer device drag and editor clipboard
+  gestures remain.
 - Guest-frame leaves are the supported mechanism for extension-owned device
   panels, audio sub-editors, and bottom panels. The builder reserves their
   rectangles and the host composites the returned frames.

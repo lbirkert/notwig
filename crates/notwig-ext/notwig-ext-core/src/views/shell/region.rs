@@ -67,9 +67,9 @@ impl ShellRegion for BuilderShellRegion {
     fn draw(
         &self,
         state: &mut CoreUiState<'_>,
-        mut root: UiBuilder,
+        root: UiBuilder,
     ) -> Task<Result<UiBuilder, ExtensionError>> {
-        let mut ui = root.column(0.0, Padding::ZERO);
+        let mut ui = root;
         let available = ui.available_size();
         app_bar(&mut ui, state, available.x);
         top_bar(&mut ui, state, available.x);
@@ -246,8 +246,7 @@ impl ShellRegion for BuilderShellRegion {
             .command_palette_builder(&mut ui, state.ctx, state.doc, state.runtime);
         overlays(&mut ui, state);
         windows(&mut ui, state);
-        root.add(ui);
-        Task::ready(Ok(root))
+        Task::ready(Ok(ui))
     }
 }
 
@@ -356,7 +355,7 @@ fn app_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
         color32(crate::theme::APP_BAR),
         0.0,
     );
-    let mut row = bar.row(6.0, Padding::symmetric(10.0, 2.0));
+    let mut row = bar.row(6.0, Padding::symmetric(10.0, 4.0));
     let name = project_display_name(state.doc, state.runtime);
     let dirty = if state.runtime.dirty { "*" } else { "" };
     row.label_with_style(
