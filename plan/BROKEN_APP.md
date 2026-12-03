@@ -76,6 +76,11 @@ So the rest of this document focuses on `notwig-ext-core`, `notwig-app`,
 `notwig-ui`, and the extension API surface. Anything outside those paths is
 unchanged from the old state.
 
+Changed files that were reviewed but are not app-visual parity work:
+`README.md`, `Cargo.lock`, the GitHub workflow, the `ui_showcase` examples and
+`crates/notwig-app/src/ui_showcase.rs` (developer showcase), and
+`docs/03_development/31_host_owned_ui.md` (architecture/toolkit documentation).
+
 ## 1. Shell
 
 ### 1.1 `views/shell/region.rs` is not an exact port (Regression)
