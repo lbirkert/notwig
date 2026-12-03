@@ -24,6 +24,7 @@ pub struct BuilderArrangerRegion {
     time_drag: Arc<Mutex<Option<(notwig_core::TrackId, notwig_core::TimeMus)>>>,
     menu: Arc<Mutex<Option<(notwig_core::ClipId, Pos2)>>>,
     track_menu: Arc<Mutex<Option<(notwig_core::TrackId, Pos2)>>>,
+    loop_drag: Arc<Mutex<Option<notwig_core::TimeMus>>>,
 }
 
 #[derive(Clone, Copy)]
@@ -75,9 +76,28 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 && pointer.x >= lane_left
                 && state.ctx.input(|input| input.pointer.any_pressed())
             {
-                state.ui.emit(UiIntent::SetPlayStart(
-                    beat.max(notwig_core::TimeMus::zero()),
-                ));
+                let beat = beat.max(notwig_core::TimeMus::zero());
+                let shift = state.ctx.input(|input| input.modifiers.shift);
+                if shift {
+                    *self
+                        .loop_drag
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(beat);
+                } else {
+                    state.ui.emit(UiIntent::SetPlayStart(beat));
+                }
+            }
+            if state.ctx.input(|input| input.pointer.any_released())
+                && let Some(start) = self
+                    .loop_drag
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .take()
+            {
+                let end = beat.max(start + notwig_core::TimeMus::new(1, 16));
+                if let Ok(range) = notwig_core::RangeMus::new(start.min(end), start.max(end)) {
+                    state.ui.emit(UiIntent::SetLoopRange(range));
+                }
             }
         }
 
