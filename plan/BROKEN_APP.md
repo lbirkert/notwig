@@ -57,7 +57,9 @@ Checked against the current tree:
 - **MIDI editor**: double-click creation uses the editor viewport.
 - **Automation editor**: points can be selected, added by double-click,
   dragged in time/value, and deleted; edits commit through
-  `SetAutomationCurve`.
+  `SetAutomationCurve`. The arranger shows automation lane rows under tracks
+  when enabled, paints their labels/curves, toggles them from the track menu,
+  and opens the editor on lane double-click.
 - **Settings**: shortcut capture/rebinding, audio channel add/remove/rename,
   master output selection, and extension import/reload/enable/uninstall actions
   are present.
@@ -65,8 +67,8 @@ Checked against the current tree:
   controls are present.
 
 Still open from this audit: full audio/MIDI editor gesture parity, automation
-lane-row creation, device drag-and-drop, extension index management, and the
-remaining region-specific chrome described below.
+lane creation from the arranger menu, device drag-and-drop, extension index
+management, and the remaining region-specific chrome described below.
 
 ## Status summary
 

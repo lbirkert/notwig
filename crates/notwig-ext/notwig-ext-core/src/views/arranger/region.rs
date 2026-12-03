@@ -14,6 +14,7 @@ use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 const HEADER_WIDTH: f32 = 230.0;
 const ROW_HEIGHT: f32 = 64.0;
 const RULER_HEIGHT: f32 = 28.0;
+const AUTOMATION_ROW_HEIGHT: f32 = 40.0;
 
 /// Arranger region drawn with `UiBuilder`.
 #[derive(Clone, Default)]
@@ -205,8 +206,9 @@ impl ArrangerRegion for BuilderArrangerRegion {
             ),
         );
 
+        let mut row_y = body_top;
         for (index, track_id) in tracks.iter().enumerate() {
-            let y = body_top + index as f32 * ROW_HEIGHT;
+            let y = row_y;
             if y > area.bottom() {
                 break;
             }
@@ -591,6 +593,93 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     }
                 }
             }
+
+            let mut lane_y = y + ROW_HEIGHT;
+            if state.ui.automation_visible_tracks.contains(track_id) {
+                let lanes = state.doc.automation.for_track(*track_id);
+                for lane in lanes {
+                    let row_rect = Rect::from_min_size(
+                        Pos2::new(area.left(), lane_y),
+                        vec2(area.width(), AUTOMATION_ROW_HEIGHT),
+                    );
+                    let mut row = canvas.child_at(row_rect);
+                    row.paint_rect_filled(
+                        Rect::from_min_size(Pos2::ZERO, row_rect.size()),
+                        theme.panel,
+                        0.0,
+                    );
+                    row.paint_rect_filled(
+                        Rect::from_min_size(Pos2::ZERO, vec2(HEADER_WIDTH, AUTOMATION_ROW_HEIGHT)),
+                        theme.panel_light,
+                        0.0,
+                    );
+                    let label = match lane.target {
+                        notwig_core::AutomationTarget::Track { param, .. } => {
+                            format!("{} automation", param.label())
+                        }
+                        notwig_core::AutomationTarget::Device { device_id, .. } => {
+                            let name = state
+                                .doc
+                                .devices
+                                .get(&device_id)
+                                .and_then(|device| device.name.clone())
+                                .unwrap_or_else(|| "Device".into());
+                            format!("{name} automation")
+                        }
+                    };
+                    row.label_left_centered(
+                        label,
+                        UiTextStyle {
+                            font: UiFont::proportional(11.0),
+                            color: theme.text_muted,
+                        },
+                        vec2(HEADER_WIDTH - 12.0, AUTOMATION_ROW_HEIGHT),
+                    );
+                    let value_span = (lane.value_max - lane.value_min).max(f64::EPSILON);
+                    let curve_height = AUTOMATION_ROW_HEIGHT - 8.0;
+                    let points = lane
+                        .curve
+                        .points()
+                        .iter()
+                        .map(|point| {
+                            let x = state.ui.state.viewport.beat_to_x(point.time, lane_left)
+                                - area.left();
+                            let y = 4.0
+                                + (1.0 - (point.value - lane.value_min) / value_span) as f32
+                                    * curve_height;
+                            Pos2::new(x, y)
+                        })
+                        .collect::<Vec<_>>();
+                    if points.len() > 1 {
+                        row.paint_line(points.clone(), theme.accent, 1.5, row_rect.size());
+                    }
+                    for point in &points {
+                        row.paint_circle(
+                            *point,
+                            3.0,
+                            Some(theme.selection),
+                            Some((theme.panel, 1.0)),
+                            row_rect.size(),
+                        );
+                    }
+                    let double_clicked = state.ctx.input(|input| {
+                        input
+                            .pointer
+                            .button_double_clicked(egui::PointerButton::Primary)
+                    });
+                    let response = canvas.overlay_with_response(
+                        row,
+                        row_rect,
+                        format!("arranger.automation.{}", lane.id),
+                    );
+                    if double_clicked && pointer.is_some_and(|pos| row_rect.contains(pos)) {
+                        state.ui.open_automation_editor(lane.id, lane.curve.clone());
+                    }
+                    let _ = response;
+                    lane_y += AUTOMATION_ROW_HEIGHT;
+                }
+            }
+            row_y = lane_y;
         }
 
         let track_menu = *self
@@ -598,7 +687,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some((track_id, pos)) = track_menu {
-            let menu_rect = Rect::from_min_size(pos + vec2(2.0, 2.0), vec2(170.0, 112.0));
+            let menu_rect = Rect::from_min_size(pos + vec2(2.0, 2.0), vec2(170.0, 136.0));
             let mut panel = canvas.child_at(menu_rect);
             panel.paint_rect(
                 Rect::from_min_size(Pos2::ZERO, menu_rect.size()),
@@ -608,6 +697,21 @@ impl ArrangerRegion for BuilderArrangerRegion {
             );
             let mut column = panel.column(2.0, Padding::same(4.0));
             let mut action = None;
+            let mut toggle_automation = false;
+            let visible = state.ui.automation_visible_tracks.contains(&track_id);
+            if column
+                .button_with_id(
+                    "track.menu.automation",
+                    if visible {
+                        "Hide automation lanes"
+                    } else {
+                        "Show automation lanes"
+                    },
+                )
+                .pressed()
+            {
+                toggle_automation = true;
+            }
             if column
                 .button_with_id("track.menu.audio", "Add audio track")
                 .pressed()
@@ -634,7 +738,17 @@ impl ArrangerRegion for BuilderArrangerRegion {
             }
             panel.add(column);
             canvas.overlay(panel, menu_rect);
-            if let Some(action) = action {
+            if toggle_automation {
+                if visible {
+                    state.ui.automation_visible_tracks.remove(&track_id);
+                } else {
+                    state.ui.automation_visible_tracks.insert(track_id);
+                }
+                *self
+                    .track_menu
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            } else if let Some(action) = action {
                 state.ui.emit(action);
                 *self
                     .track_menu

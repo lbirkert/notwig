@@ -1696,3 +1696,104 @@ fn builder_automation_editor_deletes_selected_points() {
         1
     );
 }
+
+fn doc_with_automation_lane() -> (
+    ProjectDoc,
+    notwig_core::TrackId,
+    notwig_core::AutomationLaneId,
+) {
+    let doc = doc();
+    let track_id = *doc
+        .track_order
+        .depth_first()
+        .first()
+        .expect("template should have at least one track");
+    let lane_id = notwig_core::AutomationLaneId::from_uuid(Uuid::from_u128(77));
+    let lane = notwig_core::AutomationLane {
+        id: lane_id,
+        track_id,
+        target: notwig_core::AutomationTarget::Track {
+            track_id,
+            param: notwig_core::TrackParam::Pan,
+        },
+        value_min: -1.0,
+        value_max: 1.0,
+        bipolar: true,
+        curve: notwig_core::Curve::from_points([
+            notwig_core::CurvePoint::new(TimeMus::zero(), -1.0),
+            notwig_core::CurvePoint::new(TimeMus::new(4, 1), 1.0),
+        ])
+        .unwrap(),
+    };
+    let doc = apply(
+        &doc,
+        &Command::new(CommandPayload::CreateAutomationLane { lane }),
+    )
+    .unwrap()
+    .doc;
+    (doc, track_id, lane_id)
+}
+
+#[test]
+fn builder_arranger_draws_automation_lane_rows() {
+    let region = BuilderArrangerRegion::default();
+    let (doc, track_id, _) = doc_with_automation_lane();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.automation_visible_tracks.insert(track_id);
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    assert!(find_placed_label(&scene.root, "Pan automation").is_some());
+}
+
+#[test]
+fn builder_arranger_opens_automation_editor_on_lane_double_click() {
+    let region = BuilderArrangerRegion::default();
+    let (doc, track_id, lane_id) = doc_with_automation_lane();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.automation_visible_tracks.insert(track_id);
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let pos = egui::pos2(250.0, 104.0);
+    for pressed in [true, false, true, false] {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events: vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::default(),
+                    },
+                ],
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert_eq!(
+        ui_state
+            .automation_editor
+            .as_ref()
+            .map(|editor| editor.lane_id),
+        Some(lane_id)
+    );
+}
