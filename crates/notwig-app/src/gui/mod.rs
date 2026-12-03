@@ -821,6 +821,22 @@ impl eframe::App for NotwigApp {
                     panel_id,
                     rect,
                 );
+            } else if let Some(rest) =
+                key.strip_prefix(notwig_ext_core::AUDIO_SUB_EDITOR_LEAF_PREFIX)
+            {
+                if let Some((clip_id, editor_id)) = rest.split_once(':')
+                    && let Ok(uuid) = uuid::Uuid::parse_str(clip_id)
+                {
+                    notwig_ext_core::paint_audio_sub_editor_leaf(
+                        &mut self.ui,
+                        ctx,
+                        &self.workspace.doc,
+                        &runtime,
+                        notwig_core::ClipId::from_uuid(uuid),
+                        editor_id,
+                        rect,
+                    );
+                }
             } else if let Some(device_id) =
                 key.strip_prefix(notwig_ext_core::DEVICE_PANEL_LEAF_PREFIX)
             {

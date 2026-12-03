@@ -633,6 +633,65 @@ impl NotwigUi {
         }
     }
 
+    /// Paints an extension audio sub-editor inside a builder guest-leaf rectangle.
+    pub(crate) fn audio_sub_editor_leaf(
+        &mut self,
+        ctx: &egui::Context,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+        clip_id: notwig_core::ClipId,
+        editor_id: &str,
+        rect: Rect,
+    ) {
+        let Some(state) = self.clip_editor.clone() else {
+            return;
+        };
+        let Some(clip) = doc.arranger.clips.get(&clip_id).cloned() else {
+            return;
+        };
+        let notwig_core::ClipPayload::Audio(audio) = &clip.payload else {
+            return;
+        };
+        let Some(editor) = self
+            .extension_audio_sub_editors
+            .iter()
+            .find(|editor| editor.id == editor_id)
+            .cloned()
+        else {
+            return;
+        };
+        let mut ui = egui::Ui::new(
+            ctx.clone(),
+            egui::Id::new(("audio-sub-editor-leaf", clip_id, editor_id)),
+            egui::UiBuilder::new().max_rect(rect),
+        );
+        let snap = self.state.snap;
+        let ppb = state
+            .viewport
+            .pixels_per_beat
+            .clamp(Viewport::MIN_PPB, Viewport::MAX_PPB);
+        let bar_length = doc.meta.bar_length();
+        let beat_length = doc.meta.beat_length();
+        let grid = snap.step(ppb, bar_length);
+        let timeline_grid =
+            TimelineGrid::new(state.viewport.start, ppb, bar_length, beat_length, snap);
+        let slices = editor_slices(&clip, audio);
+        self.extension_audio_sub_editor(
+            &mut ui,
+            &state,
+            &clip,
+            audio,
+            doc,
+            runtime,
+            snap,
+            grid,
+            timeline_grid,
+            rect,
+            &editor,
+            &slices,
+        );
+    }
+
     fn clip_editor_placeholder(&mut self, ctx: &egui::Context) {
         let open = crate::views::panel::bottom_panel(
             ctx,

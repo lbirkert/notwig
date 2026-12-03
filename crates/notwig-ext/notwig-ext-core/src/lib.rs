@@ -68,6 +68,19 @@ pub fn paint_extension_bottom_panel_leaf(
     ui.extension_bottom_panel_leaf(ctx, doc, panel_id, rect);
 }
 
+/// Paints an extension audio sub-editor inside a builder guest leaf.
+pub fn paint_audio_sub_editor_leaf(
+    ui: &mut NotwigUi,
+    ctx: &egui::Context,
+    doc: &notwig_core::ProjectDoc,
+    runtime: &RuntimeView,
+    clip_id: notwig_core::ClipId,
+    editor_id: &str,
+    rect: egui::Rect,
+) {
+    ui.audio_sub_editor_leaf(ctx, doc, runtime, clip_id, editor_id, rect);
+}
+
 /// Paints a device-owned panel inside a builder guest leaf.
 pub fn paint_device_panel_leaf(
     ui: &mut NotwigUi,
@@ -121,7 +134,7 @@ pub use ui_state::CoreUiState;
 pub use views::arranger::ClipDrag;
 pub use views::arranger::edit::{clamp_node_shift, paste_target};
 pub use views::arranger::region::BuilderArrangerRegion;
-pub use views::audio_editor::region::BuilderAudioEditorRegion;
+pub use views::audio_editor::region::{AUDIO_SUB_EDITOR_LEAF_PREFIX, BuilderAudioEditorRegion};
 pub use views::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
 pub use views::automation::AutomationEditorState;
 pub use views::automation::region::BuilderAutomationEditorRegion;

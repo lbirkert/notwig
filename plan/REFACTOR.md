@@ -23,7 +23,7 @@ soon as its builder implementation lands.
 - [~] Stage 8 — Audio editor (composed with waveform, slice selection, move/trim drag, gain-curve view, sub-editor selector, and range selection; gain editing, fades, extension sub-editors, and actions parity remaining)
 - [~] Stage 9 — MIDI editor (composed with note rendering, selection, preview audition, move/resize drag, velocity lane, double-click creation, double-click deletion, and marquee selection; keyboard and clipboard parity remaining)
 - [~] Stage 10 — Device editor (composed with chain list, parameter cards, browser window, EQ response, and a guest device-panel leaf; stock bodies and full parity remaining)
-- [~] Stage 11 — Bottom panels and extension surfaces (core editor panels and package extension panels are builder-hosted; guest-frame painting and full panel parity remaining)
+- [~] Stage 11 — Bottom panels and extension surfaces (core editor panels, package extension bottom panels, device panels, and audio sub-editors are builder-hosted; guest-frame painting and full panel parity remaining)
 - [~] Stage 12 — Windows and remaining views (builder windows for notifications, help, DSP, render, project picker, settings with category navigation, audio settings, shortcuts list, extension list, and the device browser; full settings pages and recovery contents remaining)
 - [~] Stage 13 — Remove the legacy path (builder body leaf removed; the legacy full-screen fallback and unported window internals remain)
 

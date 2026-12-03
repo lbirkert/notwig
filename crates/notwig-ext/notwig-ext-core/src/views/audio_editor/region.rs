@@ -15,6 +15,9 @@ use super::state::{AudioSubEditor, SliceDrag, SliceDragMode};
 const PANEL_HEIGHT: f32 = 200.0;
 const WAVE_HEIGHT: f32 = 100.0;
 
+/// Guest-leaf key prefix for an extension audio sub-editor.
+pub const AUDIO_SUB_EDITOR_LEAF_PREFIX: &str = "notwig.core.audio_sub_editor:";
+
 /// Audio-editor bottom panel drawn with `UiBuilder`.
 #[derive(Clone, Copy, Default)]
 pub struct BuilderAudioEditorRegion;
@@ -183,35 +186,47 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
                 );
                 wave.overlay(marker, marker_rect);
             }
+        }
 
-            if editor.sub_editor.is_curve() {
-                let curve_points = audio
-                    .gain_curve
-                    .as_ref()
-                    .map(|curve| curve.points().to_vec())
-                    .unwrap_or_default();
-                let points = if curve_points.is_empty() {
-                    vec![
-                        Pos2::new(0.0, wave_rect.height() * 0.5),
-                        Pos2::new(wave_rect.width(), wave_rect.height() * 0.5),
-                    ]
-                } else {
-                    curve_points
-                        .iter()
-                        .map(|point| {
-                            let ratio = ((point.time.as_f64() - clip.range.start.as_f64())
-                                / duration)
-                                .clamp(0.0, 1.0);
-                            let value = ((point.value.clamp(-48.0, 12.0) + 48.0) / 60.0) as f32;
-                            Pos2::new(
-                                ratio as f32 * wave_rect.width(),
-                                (1.0 - value) * wave_rect.height(),
-                            )
-                        })
-                        .collect()
-                };
-                wave.line(points, theme.accent, 1.5, wave_rect.size());
-            }
+        if let Some(editor_id) = editor.sub_editor.extension_id() {
+            let wave_size = wave_rect.size();
+            let mut leaf = wave.child_at(Rect::from_min_size(Pos2::ZERO, wave_size));
+            leaf.guest_egui(
+                format!(
+                    "{}{}:{}",
+                    AUDIO_SUB_EDITOR_LEAF_PREFIX, editor.clip_id, editor_id
+                ),
+                wave_size,
+            );
+            wave.overlay(leaf, Rect::from_min_size(Pos2::ZERO, wave_size));
+        }
+
+        if editor.sub_editor.is_curve() {
+            let curve_points = audio
+                .gain_curve
+                .as_ref()
+                .map(|curve| curve.points().to_vec())
+                .unwrap_or_default();
+            let points = if curve_points.is_empty() {
+                vec![
+                    Pos2::new(0.0, wave_rect.height() * 0.5),
+                    Pos2::new(wave_rect.width(), wave_rect.height() * 0.5),
+                ]
+            } else {
+                curve_points
+                    .iter()
+                    .map(|point| {
+                        let ratio = ((point.time.as_f64() - clip.range.start.as_f64()) / duration)
+                            .clamp(0.0, 1.0);
+                        let value = ((point.value.clamp(-48.0, 12.0) + 48.0) / 60.0) as f32;
+                        Pos2::new(
+                            ratio as f32 * wave_rect.width(),
+                            (1.0 - value) * wave_rect.height(),
+                        )
+                    })
+                    .collect()
+            };
+            wave.line(points, theme.accent, 1.5, wave_rect.size());
         }
 
         let beat_at = |x: f32| {

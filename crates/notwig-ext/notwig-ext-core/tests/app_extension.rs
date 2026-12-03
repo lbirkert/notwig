@@ -1413,3 +1413,30 @@ fn builder_audio_editor_drags_a_range_selection() {
             .is_some_and(|editor| editor.bar_selection().is_some())
     );
 }
+
+#[test]
+fn builder_audio_editor_emits_an_extension_sub_editor_leaf() {
+    let region = BuilderAudioEditorRegion;
+    let doc = doc_with_audio_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = NotwigUi::default();
+    let mut editor = ClipEditorState::new(id::<Clip>(60));
+    editor.sub_editor = AudioSubEditor::Extension("test.editor".into());
+    ui_state.clip_editor = Some(editor);
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    assert!(scene.guest_leaves().any(|(key, _)| key
+        == format!(
+            "{}{}:{}",
+            notwig_ext_core::AUDIO_SUB_EDITOR_LEAF_PREFIX,
+            id::<Clip>(60),
+            "test.editor"
+        )));
+}
