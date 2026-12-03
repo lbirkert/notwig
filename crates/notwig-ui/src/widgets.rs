@@ -411,6 +411,82 @@ pub fn text_edit_rows(
     response
 }
 
+/// Draws a text field with hint text shown while empty and unfocused.
+pub fn text_edit_hint(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    text: &mut String,
+    hint: &str,
+) -> Response {
+    text_edit_with_options(ui, id, text, 180.0, false, Some(hint), false)
+}
+
+/// Draws a password field that masks its contents.
+pub fn text_edit_password(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    text: &mut String,
+) -> Response {
+    text_edit_with_options(ui, id, text, 180.0, false, None, true)
+}
+
+fn text_edit_with_options(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    text: &mut String,
+    desired_width: f32,
+    multiline: bool,
+    hint: Option<&str>,
+    password: bool,
+) -> Response {
+    let theme = Theme::default();
+    let style = label_style(theme);
+    let id = id.into();
+    let focused = ui.focused(&id);
+    let known_state = ui.input().text_states.contains_key(&id);
+    let mut state = ui.text_state(&id);
+    let char_count = text.chars().count();
+    if !known_state {
+        state.cursor = char_count;
+    }
+    state.cursor = state.cursor.min(char_count);
+    if let Some(anchor) = state.anchor {
+        state.anchor = Some(anchor.min(char_count));
+    }
+    if focused {
+        edit_text(ui, text, &mut state, multiline);
+    }
+    let node = UiNode::text_edit_with_options(
+        text.clone(),
+        style.clone(),
+        state.cursor,
+        state.anchor,
+        focused,
+        multiline,
+        1,
+        desired_width,
+        hint.map(str::to_owned),
+        password,
+    );
+    let response = ui.add_widget_with_response(node, id.clone());
+    if response.hovered() {
+        ui.set_cursor_icon(crate::UiCursor::Text);
+    }
+    if response.pressed() {
+        ui.request_focus(id.clone());
+        if let Some(pointer) = ui.input().pointer_pos {
+            let local_x = pointer.x - response.rect.left() - 4.0;
+            state.cursor = cursor_at_x(ui, text, &style, local_x);
+            state.anchor = None;
+        }
+    }
+    if focused && ui.input().key_enter && !multiline {
+        ui.request_focus("");
+    }
+    ui.set_text_state(id, state);
+    response
+}
+
 fn selection(state: &TextState) -> Option<(usize, usize)> {
     state
         .anchor

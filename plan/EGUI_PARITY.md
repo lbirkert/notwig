@@ -37,9 +37,9 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] single-line text edit (basic)
 - [x] multiline text edit (basic)
 - [x] selection, cursor movement, copy/paste
-- [ ] password mode / text hint and validation
+- [x] password mode / text hint
 - [x] combo box / dropdown (basic)
-- [ ] text hint and validation
+- [x] text hint (validation pending)
 
 ### Containers and layout
 - [x] column, row, stack

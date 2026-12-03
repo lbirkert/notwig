@@ -339,6 +339,10 @@ pub enum UiKind {
         multiline: bool,
         rows: usize,
         desired_width: f32,
+        #[serde(default)]
+        hint: Option<String>,
+        #[serde(default)]
+        password: bool,
     },
     Button {
         id: String,
@@ -476,6 +480,34 @@ impl UiNode {
         rows: usize,
         desired_width: f32,
     ) -> Self {
+        Self::text_edit_with_options(
+            text,
+            style,
+            cursor,
+            anchor,
+            focused,
+            multiline,
+            rows,
+            desired_width,
+            None,
+            false,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    #[must_use]
+    pub fn text_edit_with_options(
+        text: impl Into<String>,
+        style: UiTextStyle,
+        cursor: usize,
+        anchor: Option<usize>,
+        focused: bool,
+        multiline: bool,
+        rows: usize,
+        desired_width: f32,
+        hint: Option<String>,
+        password: bool,
+    ) -> Self {
         Self {
             kind: UiKind::TextEdit {
                 text: text.into(),
@@ -486,6 +518,8 @@ impl UiNode {
                 multiline,
                 rows,
                 desired_width,
+                hint,
+                password,
             },
             size: SizePolicy::auto(),
         }
@@ -926,6 +960,8 @@ impl UiNode {
                 multiline,
                 rows,
                 desired_width,
+                hint,
+                password,
             } => PlacedNode {
                 kind: PlacedKind::TextEdit {
                     text: text.clone(),
@@ -935,6 +971,8 @@ impl UiNode {
                     focused: *focused,
                     multiline: *multiline,
                     rows: *rows,
+                    hint: hint.clone(),
+                    password: *password,
                     wrap_width: if *multiline {
                         desired_width.max(1.0)
                     } else {
@@ -1058,6 +1096,8 @@ pub enum PlacedKind {
         focused: bool,
         multiline: bool,
         rows: usize,
+        hint: Option<String>,
+        password: bool,
         wrap_width: f32,
     },
     Button {

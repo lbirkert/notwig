@@ -472,3 +472,36 @@ fn arrow_keys_move_a_focused_slider() {
     let _ = notwig_ui::widgets::slider(&mut ui, "slider", &mut value, 0.0, 1.0, 120.0);
     assert!((value - 0.51).abs() < 0.0001, "value was {value}");
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn text_edit_hint_is_carried_to_the_scene() {
+    let mut ui = root(UiInput::default());
+    let mut text = String::new();
+    let _ = notwig_ui::widgets::text_edit_hint(&mut ui, "hint", &mut text, "Search");
+    let scene = ui.scene(vec2(300.0, 300.0));
+    fn find(node: &notwig_ui::ui_layout::PlacedNode) -> Option<&str> {
+        if let notwig_ui::ui_layout::PlacedKind::TextEdit { hint, .. } = &node.kind {
+            return hint.as_deref();
+        }
+        node.children.iter().find_map(find)
+    }
+    assert_eq!(find(&scene.root), Some("Search"));
+}
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn password_edit_keeps_raw_text_and_marks_the_node() {
+    let mut ui = root(UiInput::default());
+    let mut text = "secret".to_string();
+    let _ = notwig_ui::widgets::text_edit_password(&mut ui, "password", &mut text);
+    assert_eq!(text, "secret");
+    let scene = ui.scene(vec2(300.0, 300.0));
+    fn is_password(node: &notwig_ui::ui_layout::PlacedNode) -> bool {
+        if let notwig_ui::ui_layout::PlacedKind::TextEdit { password, .. } = &node.kind {
+            return *password;
+        }
+        node.children.iter().any(is_password)
+    }
+    assert!(is_password(&scene.root));
+}

@@ -151,15 +151,28 @@ fn paint_node(
             focused,
             multiline: _,
             rows: _,
+            hint,
+            password,
             wrap_width,
         } => {
             paint_frame(&painter, rect, 5.0, theme.extreme_bg, (1.0, theme.grid));
             let color = ui_color(style.color);
+            let display = if *password {
+                "\u{2022}".repeat(text.chars().count())
+            } else {
+                text.clone()
+            };
+            let show_hint = display.is_empty() && !*focused;
+            let display = hint
+                .as_deref()
+                .filter(|_| show_hint)
+                .unwrap_or(display.as_str());
+            let text_color = if show_hint { theme.text_muted } else { color };
             let galley = layout_galley(
                 &painter,
-                text,
+                display,
                 &style.font,
-                color,
+                text_color,
                 wrap_width.min(rect.width() - 8.0).max(1.0),
             );
             let text_pos = rect.min + Vec2::new(4.0, 2.0);
@@ -169,7 +182,7 @@ fn paint_node(
             if let Some((start, end)) = selection {
                 paint_selection(&painter, text_pos, &galley, start, end, theme.selection);
             }
-            painter.galley(text_pos, galley.clone(), color);
+            painter.galley(text_pos, galley.clone(), text_color);
             if *focused {
                 let cursor_rect = galley.pos_from_cursor(egui::text::CCursor::new(*cursor));
                 let x = text_pos.x + cursor_rect.left();
