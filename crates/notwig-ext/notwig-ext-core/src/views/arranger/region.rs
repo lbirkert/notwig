@@ -22,6 +22,7 @@ pub struct BuilderArrangerRegion {
     resize: Arc<Mutex<Option<ClipResize>>>,
     last_click: Arc<Mutex<Option<(f64, Pos2)>>>,
     time_drag: Arc<Mutex<Option<(notwig_core::TrackId, notwig_core::TimeMus)>>>,
+    menu: Arc<Mutex<Option<(notwig_core::ClipId, Pos2)>>>,
 }
 
 #[derive(Clone, Copy)]
@@ -354,6 +355,18 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 if response.pressed() {
                     state.ui.emit(UiIntent::SelectClip(clip.id));
                 }
+                let secondary = state
+                    .ctx
+                    .input(|input| input.pointer.button_pressed(egui::PointerButton::Secondary));
+                if secondary
+                    && let Some(pos) = pointer
+                    && base_rect.contains(pos)
+                {
+                    *self
+                        .menu
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((clip.id, pos));
+                }
                 if pointer_released && pressed_here && resize.is_none() {
                     let delta_beats = f64::from(drag_delta.x)
                         / f64::from(state.ui.state.viewport.pixels_per_beat.max(0.001));
@@ -510,6 +523,76 @@ impl ArrangerRegion for BuilderArrangerRegion {
                             _ => {}
                         }
                     }
+                }
+            }
+        }
+
+        let menu_state = *self
+            .menu
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((clip_id, pos)) = menu_state
+            && let Some(clip) = state.doc.arranger.clips.get(&clip_id)
+        {
+            let menu_rect = Rect::from_min_size(pos + vec2(2.0, 2.0), vec2(150.0, 112.0));
+            let mut panel = canvas.child_at(menu_rect);
+            panel.paint_rect(
+                Rect::from_min_size(Pos2::ZERO, menu_rect.size()),
+                Some(theme.panel_light),
+                Some((theme.grid_strong, 1.0)),
+                4.0,
+            );
+            let mut column = panel.column(2.0, Padding::same(4.0));
+            let mut action = None;
+            if column
+                .button_with_id("clip.menu.mute", if clip.muted { "Unmute" } else { "Mute" })
+                .pressed()
+            {
+                action = Some(UiIntent::SetClipMuted {
+                    clip_id,
+                    muted: !clip.muted,
+                });
+            }
+            if column
+                .button_with_id("clip.menu.duplicate", "Duplicate")
+                .pressed()
+            {
+                action = Some(UiIntent::DuplicateClip { clip_id });
+            }
+            if column
+                .button_with_id("clip.menu.split", "Split at playhead")
+                .pressed()
+            {
+                action = Some(UiIntent::SplitClip {
+                    clip_id,
+                    at: state.runtime.playhead,
+                });
+            }
+            if column
+                .button_with_id("clip.menu.delete", "Delete")
+                .pressed()
+            {
+                action = Some(UiIntent::DeleteClip(clip_id));
+            }
+            panel.add(column);
+            canvas.overlay(panel, menu_rect);
+            if let Some(action) = action {
+                state.ui.emit(action);
+                *self
+                    .menu
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            } else {
+                let pressed = state.ctx.input(|input| input.pointer.any_pressed());
+                let escape = state
+                    .ctx
+                    .input(|input| input.key_pressed(egui::Key::Escape));
+                let outside = pointer.is_some_and(|pos| !menu_rect.contains(pos));
+                if escape || (pressed && outside) {
+                    *self
+                        .menu
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
                 }
             }
         }
