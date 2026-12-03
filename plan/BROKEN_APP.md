@@ -149,3 +149,309 @@ the builder shell region (old or new). They are **Never ported** unless noted.
 - Legacy windows have native egui window chrome: title bar, close button,
   resizing, anchors, and per-window open state. The builder `draw_window` uses
   a custom fixed rectangle and only persists its rect.
+
+## 2. Sidebar / info panel
+
+Reference: old `views/info/mod.rs`, `track.rs`, `device.rs`, `common.rs`,
+`audio_clip.rs`, `midi_clip.rs`, `files.rs`, `time.rs`; old builder
+`info/region.rs`.
+
+The current `info/region.rs` is an exact port of the **old builder** region
+(only `paint_*` renames and `set_min_size` added). The old builder region was
+already much smaller than the legacy info panel, so the following are still
+missing.
+
+### 2.1 Panel chrome and navigation
+
+- [ ] Collapsible/resizable left info panel. Legacy used a fixed 250 px
+  `SidePanel`, an explicit 10 px collapse handle, and the tooltip
+  `Drag left to collapse`. Current is a fixed 250 px stack with no handle;
+  hiding only works from the status bar command.
+- [ ] Vertical `ScrollArea` around clip/device/time content and around the
+  track device list. Current content simply overflows.
+- [ ] Scroll area for long multi-selection lists.
+- [ ] The legacy `show_info` toggle preserves panel focus/width behavior when
+  reopened; verify the builder does not lose/duplicate content.
+
+### 2.2 Track info
+
+- [ ] Track-kind heading (`AUDIO TRACK`, `INSTRUMENT TRACK`, `GROUP TRACK`,
+  `FX TRACK`, `MASTER TRACK`) that dims when the track is inactive.
+- [ ] Power/active icon button in the heading row with
+  `Activate track` / `Deactivate track` tooltips.
+- [ ] Track color swatch row: 30 preset colors plus an explicit `×` inherit
+  swatch, selected outline, and `SetTrackColor` emission.
+- [ ] Multiline comment editor with `Add a note for this track` hint and
+  `desired_rows(4)`. Current uses a single-line text edit.
+- [ ] Audio input selector:
+  - [ ] named inputs from Audio Settings;
+  - [ ] `Stereo` / `Mono` labels;
+  - [ ] `No inputs configured in Audio Settings.` empty state;
+  - [ ] `Clear input` action;
+  - [ ] emits `SetTrackInput`.
+- [ ] Monitor mode selector with `Disabled` / `Enabled` / `Low Latency` and the
+  low-latency explanatory text. Emits `SetTrackMonitorMode`.
+- [ ] Device list rows:
+  - [ ] per-device power/bypass icon;
+  - [ ] selected state using the current selection group;
+  - [ ] additive selection with Command/Shift;
+  - [ ] `No devices on this track.` empty state;
+  - [ ] chain latency readout (`Chain latency …`).
+- [ ] Record-arm button with tooltip and armed styling. Emits
+  `SetTrackRecordArm`.
+- [ ] Mixer row with coloured `S` and `M` toggles (solo accent, mute playhead
+  colour), not plain checkboxes/buttons.
+- [ ] Custom pan slider with horizontal resize cursor, centre line, orange
+  handle, and drag value.
+- [ ] Peak readout above the meter: dB value, red clip colour, click-to-reset,
+  `Peak since reset (click to reset)` tooltip.
+- [ ] Vertical volume fader and stereo meters with dB scale labels
+  (`0, 6, 12, 18, 24, 30, 36, 48, ∞`), fill, handle line, and value text.
+- [ ] Multi-track selection list and primary selection switching.
+
+### 2.3 Device info
+
+- [ ] Power/bypass icon and device name/type header.
+- [ ] `Enabled` / `Disabled (bypassed)` / `Deactivated` status text with
+  accent colour when enabled.
+- [ ] EQ-specific info:
+  - [ ] four band cards with enable toggle, band-type label, selected highlight;
+  - [ ] `freq · gain · Q` readout per band;
+  - [ ] collapsible `Spectrum Analyzer` with Pre/Post, Resolution, Speed, Tilt,
+    and Range controls.
+- [ ] Generic device info: up to 12 parameters with physical unit formatting
+  and right-aligned values. Current sidebar device view only shows bypass and
+  active checkboxes.
+- [ ] Device-name fallback to the registry spec name.
+
+### 2.4 Clip info
+
+- [ ] Header title by payload (`AUDIO CLIP` / `MIDI CLIP`) that dims when
+  muted.
+- [ ] Power/mute icon button with tooltip.
+- [ ] Clip name text edit with `Clip name` hint.
+- [ ] Start / End / Length draggable numeric fields, formatted as bars/beats,
+  with minimum-length clamping and `SetClipRange` emission.
+- [ ] Clip color swatch row and `SetClipColor`.
+- [ ] Audio source info: duration plus fade-in/fade-out seconds
+  (`files.rs::audio_source_info`).
+- [ ] Audio gain slider (current has this, but verify range −48…+12 dB and
+  drag handling).
+- [ ] MIDI note count.
+- [ ] Audio slice count.
+- [ ] Duplicate/Delete actions (current has these; verify they still render
+  after the new sections and emit the same intents).
+
+### 2.5 Time selection info
+
+- [x] Start/End/Length, lane count, and per-track name/kind are present.
+- [ ] Verify the current labels use the legacy monospace/uppercase emphasis and
+  that the time selection still appears when `selection.time` is set through
+  the arranger.
+
+### 2.6 Ported but must be checked
+
+- [ ] Track rename, active, volume, pan, mute, solo, comment, device list.
+- [ ] Clip rename, mute, audio gain, duplicate/delete.
+- [ ] Device bypass/active.
+- [ ] Multi-selection lists for tracks, devices, and clips.
+- [ ] All text edits currently emit an intent on every frame where the local
+  string differs from the document. Check for focus loss / repeated undo
+  entries / cursor jumps.
+
+## 3. Arranger
+
+Reference: old `views/arranger/mod.rs`, `clip.rs`, `navigation.rs`,
+`preview.rs`, `selection.rs`, `track.rs`, `track/header.rs`, `track/lane.rs`,
+`track/menu.rs`, `track/drop.rs`, `track/automation.rs`; old builder
+`arranger/region.rs`.
+
+The current `arranger/region.rs` is an exact port of the old builder region
+(only `paint_*` renames and `set_min_size` added). The old builder region was a
+minimal arranger. The legacy arranger is not ported.
+
+### 3.1 Layout and navigation
+
+- [ ] Resizable track-header width (`MIN_HEADER_W 160` … `MAX_HEADER_W 520`)
+  with a 6 px resize handle, resize cursor, and persisted width. Current is a
+  fixed 230 px `HEADER_WIDTH`.
+- [ ] Vertical scroll area for tracks, including master-track pinning and
+  filler space.
+- [ ] Horizontal scrollbar (`timeline_scrollbar`) and scroll offset persistence.
+- [ ] Mouse-wheel / pinch / middle-drag pan and zoom (`handle_navigation`).
+- [ ] Track row height and ruler height from the old layout (`ROW_H 64`,
+  `RULER_H 38`, scrollbar 18); current uses fixed 64 / 28.
+- [ ] Adaptive beat grid: bar lines plus beat lines, with snap-aware subdivision
+  and highlighted bars. Current only draws bar lines.
+- [ ] Ruler `BeatStrip` interaction:
+  - [ ] click ruler to set play start;
+  - [ ] Shift+drag ruler to set loop range;
+  - [ ] visible play-start marker;
+  - [ ] loop range and time-selection markers;
+  - [ ] playhead only while playing (legacy), current always draws it.
+
+### 3.2 Track headers and track tree
+
+- [ ] Nested track tree with indentation, ancestor colour strips, and
+  collapse/expand twisty.
+- [ ] Master track pinned at the bottom of the visible lane list.
+- [ ] `+ Add track` row with context menu for audio, instrument, and group
+  tracks. Current only has `+ Audio` and `+ Instrument` buttons; no group and
+  no context menu.
+- [ ] Track header colour strip, track-kind icon, clipped name, selection
+  styling, and dimmed inactive state.
+- [ ] Record-arm `R`, mute `M`, and solo `S` as small coloured toggles with
+  tooltips. Current uses text buttons that change to `M*` / `S*`.
+- [ ] Automation-lane menu button per track with
+  `Show active automation lanes` / `Hide automation lanes`.
+- [ ] Per-track volume fader and stereo meter in the header.
+- [ ] Track drag/reorder:
+  - [ ] drag handle and grabbing cursor;
+  - [ ] drop target line and nesting indent;
+  - [ ] reparent/insertion-index calculation;
+  - [ ] `MoveTrack`.
+- [ ] Track double-click opens the device editor.
+- [ ] Track context menu:
+  - [ ] show/hide automation lanes;
+  - [ ] automate track parameter submenu;
+  - [ ] group selected tracks;
+  - [ ] add audio/instrument/group track;
+  - [ ] delete track.
+- [ ] Shift-click range selection and Command-click additive selection.
+
+### 3.3 Clips
+
+- [ ] Clip chrome / selection / muted styling, clip name, and payload colour.
+- [ ] Recording-take clip rendering.
+- [ ] Audio waveform preview inside clips and MIDI note preview inside clips.
+- [ ] Clip context menu: Mute/Unmute, Duplicate, Split at playhead, Delete.
+- [ ] Double-click clip name to rename; double-click header to open editor.
+- [ ] Drag clip body to move, with cross-track compatibility checks and
+  `MoveClip`.
+- [ ] Trim-start and trim-end handles with resize cursor and `SetClipRange`.
+- [ ] Group drag of multiple selected clips with clamped starts and
+  `MoveClips`.
+- [ ] Drag preview/ghost and drop-target highlighting.
+- [ ] Double-click empty lane creates a 4-beat MIDI clip; audio asset submenu
+  to insert an audio asset.
+- [ ] Time-range selection by dragging the lower half of a lane; Shift bypasses
+  snap; selection markers are drawn per selected lane and in the ruler.
+- [ ] Bar-selection body drag and start/end edge drag with `MoveTimeSelection`
+  and `EditClipRange`.
+- [ ] Marquee selection / clip multi-selection (only time selection is present
+  now).
+
+### 3.4 Automation lanes
+
+- [ ] Automation lane rows under tracks: label, bipolar `±` / `0..1` marker,
+  baseline, curve points, and scroll/clip rect.
+- [ ] Double-click automation lane opens the automation editor.
+- [ ] Track menu `Automate track parameter` submenu.
+
+### 3.5 Ported but must be checked
+
+- [ ] Clip body move, end-handle resize, time selection, double-click create,
+  and track add are present but were reimplemented directly in
+  `BuilderArrangerRegion`; verify snapping, Alt/Shift behavior, coordinate
+  conversion, and multi-selection.
+- [ ] Playhead drawing: old legacy only drew it while playing; current always
+  draws it. Decide which behavior is intended.
+- [ ] `drag_preview` is still prepared by `AppUiState::prepare_frame`, but the
+  current arranger region does not draw the old `draw_drop_preview` painter.
+- [ ] Track row rects are not registered in `track_rows` in the current region;
+  the sidebar/device drop code that depends on `row_rect`/`track_at` will not
+  work.
+- [ ] Current clip move computes target track from `(pos.y - area.top()) /
+  ROW_HEIGHT`, ignoring the ruler and nested track order; verify it matches
+  the visible lane under the pointer.
+
+## 4. Audio editor
+
+Reference: old `views/audio_editor/panel.rs`, `actions.rs`, `curve.rs`,
+`navigation.rs`, `panel/range_selection.rs`, `panel/slice_gestures.rs`,
+`panel/slice_paint.rs`, `geometry.rs`, `model.rs`, `state.rs`; old builder
+`audio_editor/region.rs`.
+
+Current `audio_editor/region.rs` is an exact port of the old builder region
+(only `paint_*` renames and `set_min_size` added). The old builder region was a
+minimal editor; the legacy editor is not ported.
+
+### 4.1 Panel and timeline chrome
+
+- [ ] Resizable/collapsible bottom panel (default 420, min 120, max 700,
+  collapse 180) with drag handle and `Drag down to close` tooltip.
+- [ ] Fixed header/content split (`CLIP_HEADER_W 120`, ruler 38, lanes,
+  scrollbar 18).
+- [ ] Ruler `BeatStrip` with loop range, time selection, play start, and
+  playhead.
+- [ ] Snap controls (`snap_controls`) and horizontal scrollbar for the editor
+  viewport.
+- [ ] Navigation pan/zoom for the clip editor viewport.
+- [ ] Placeholder panel when no clip is selected (`Select an Arrangement Clip
+  to edit.` with panel chrome).
+
+### 4.2 Waveform, slices, and clip chrome
+
+- [ ] Waveform drawing with preview range, per-slice waveform, colours, labels,
+  and source name.
+- [ ] Slice body click/drag selection with additive Command/Shift.
+- [ ] Slice move with group movement and clamping to clip start.
+- [ ] Slice trim-start / trim-end handles with resize cursor, drag preview, and
+  snap/Alt behavior.
+- [ ] Slice drag preview and `preview_range`.
+- [ ] Slice context/selection paint and selected-slice highlighting.
+- [ ] Clip edge trim handles (`ClipChrome`) for clip start/end with
+  `SetClipRange`.
+- [ ] Audio drop preview inside the editor.
+
+### 4.3 Range/bar selection
+
+- [ ] Background drag creates a local time selection.
+- [ ] Bar selection can be moved by dragging its body, with grab/grabbing
+  cursors.
+- [ ] Start/end edge drag resizes the bar selection.
+- [ ] Selection is drawn with the legacy fill/stroke and ruler markers.
+- [ ] `MoveTimeSelection` / local range clamping.
+
+### 4.4 Gain/curve sub-editor
+
+- [ ] Editable gain curve: add/move/delete points, select points, value labels,
+  line editor snap, and `SetClipGainCurve`.
+- [ ] Preview callbacks `PreviewClipGainCurve` / `PreviewClipPanCurve`.
+- [ ] Clip gain waveform and value formatting (`+x.xx dB`).
+- [ ] Pan curve support (state/intents exist).
+- [ ] Curve edit actions: copy/cut/paste/duplicate/delete/select all with
+  clipboard type checks.
+- [ ] `Gain` tab currently only paints a read-only polyline; it has no pointer
+  interaction.
+
+### 4.5 Editing actions and clipboard
+
+- [ ] Keyboard copy/cut/paste/duplicate/delete/select all while the audio
+  editor has focus.
+- [ ] Clipboard validation (`Clipboard belongs to another editor`,
+  `Clipboard contains devices`, `Clipboard is empty`).
+- [ ] Paste target from bar selection/playhead.
+- [ ] `InsertAudioClip` / slice insertion workflows.
+- [ ] `handle_clip_editor_actions` is no longer called from the builder region.
+
+### 4.6 Extension audio sub-editors
+
+- [x] Sub-editor selector, extension guest leaf, and focus forwarding exist.
+- [ ] Check that clicking the leaf requests keyboard focus; legacy requested
+  focus on click and routed keyboard/clipboard events. Current focus is hover
+  based in `bottom_panel`/text leaf code.
+- [ ] Check extension sub-editor clipboard behavior (`ctx.copy_text` path in
+  the old legacy panel).
+
+### 4.7 Ported but must be checked
+
+- [ ] Slice body move/trim, range selection, gain curve paint, extension leaf,
+  and waveform columns are present in the builder but were reimplemented.
+- [ ] Current slice width is derived from source samples and tempo (`slice_beats
+  = seconds * tempo / 60`) and clamped by `duration`; verify it matches the
+  old `slice_geometry`/`source_duration` math, especially at non-1:1 tempo or
+  with silent prefixes.
+- [ ] Current `wave_rect` is positioned from `ui.min_rect().min` plus fixed
+  offsets, not from a measured header; check overlap with the header at the
+  actual shell height.
