@@ -105,46 +105,45 @@ pub fn apply(ctx: &egui::Context) {
     ctx.set_style(style);
 }
 
+const FONT_SOURCES: &[(&str, &[u8])] = &[
+    (
+        "geist_regular",
+        include_bytes!("../../assets/fonts/Geist-Regular.ttf"),
+    ),
+    (
+        "geist_medium",
+        include_bytes!("../../assets/fonts/Geist-Medium.ttf"),
+    ),
+    (
+        "geist_semibold",
+        include_bytes!("../../assets/fonts/Geist-SemiBold.ttf"),
+    ),
+    (
+        "geist_bold",
+        include_bytes!("../../assets/fonts/Geist-Bold.ttf"),
+    ),
+    (
+        "geist_black",
+        include_bytes!("../../assets/fonts/Geist-Black.ttf"),
+    ),
+    (
+        "geist_mono_regular",
+        include_bytes!("../../assets/fonts/GeistMono-Regular.ttf"),
+    ),
+    (
+        "geist_mono_medium",
+        include_bytes!("../../assets/fonts/GeistMono-Medium.ttf"),
+    ),
+    ("lucide", include_bytes!("../../assets/fonts/lucide.ttf")),
+];
+
 fn install_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
-    for (key, bytes) in [
-        (
-            "geist_regular",
-            include_bytes!("../../assets/fonts/Geist-Regular.ttf").as_slice(),
-        ),
-        (
-            "geist_medium",
-            include_bytes!("../../assets/fonts/Geist-Medium.ttf").as_slice(),
-        ),
-        (
-            "geist_semibold",
-            include_bytes!("../../assets/fonts/Geist-SemiBold.ttf").as_slice(),
-        ),
-        (
-            "geist_bold",
-            include_bytes!("../../assets/fonts/Geist-Bold.ttf").as_slice(),
-        ),
-        (
-            "geist_black",
-            include_bytes!("../../assets/fonts/Geist-Black.ttf").as_slice(),
-        ),
-        (
-            "geist_mono_regular",
-            include_bytes!("../../assets/fonts/GeistMono-Regular.ttf").as_slice(),
-        ),
-        (
-            "geist_mono_medium",
-            include_bytes!("../../assets/fonts/GeistMono-Medium.ttf").as_slice(),
-        ),
-    ] {
+    for (key, bytes) in FONT_SOURCES {
         fonts
             .font_data
-            .insert(key.into(), FontData::from_static(bytes).into());
+            .insert((*key).into(), FontData::from_static(bytes).into());
     }
-    fonts.font_data.insert(
-        "lucide".into(),
-        FontData::from_static(include_bytes!("../../assets/fonts/lucide.ttf")).into(),
-    );
 
     let proportional_fonts = fonts.families.entry(FontFamily::Proportional).or_default();
     proportional_fonts.insert(0, "geist_regular".into());
@@ -174,4 +173,50 @@ fn install_fonts(ctx: &egui::Context) {
     }
 
     ctx.set_fonts(fonts);
+}
+
+/// Builds host font/theme assets for the guest `UiBuilder` layout engine.
+#[must_use]
+pub(crate) fn ui_assets(version: u64, pixels_per_point: f32) -> notwig_ui::UiAssets {
+    use notwig_ui::{UiAssets, UiFontAsset, UiFontFamilyAsset};
+
+    let fonts = FONT_SOURCES
+        .iter()
+        .map(|(name, data)| UiFontAsset {
+            name: (*name).to_owned(),
+            data: data.to_vec(),
+            index: 0,
+        })
+        .collect();
+    let mut families = vec![
+        UiFontFamilyAsset {
+            name: "Proportional".into(),
+            fonts: vec!["geist_regular".into(), "lucide".into()],
+        },
+        UiFontFamilyAsset {
+            name: "Monospace".into(),
+            fonts: vec![
+                "geist_mono_regular".into(),
+                "geist_mono_medium".into(),
+                "lucide".into(),
+            ],
+        },
+        UiFontFamilyAsset {
+            name: "Lucide".into(),
+            fonts: vec!["lucide".into()],
+        },
+    ];
+    for (key, name) in GEIST_FAMILIES {
+        families.push(UiFontFamilyAsset {
+            name: name.into(),
+            fonts: vec![key.into(), "geist_regular".into(), "lucide".into()],
+        });
+    }
+    UiAssets {
+        version,
+        pixels_per_point,
+        theme: notwig_ui::Theme::default(),
+        fonts,
+        families,
+    }
 }

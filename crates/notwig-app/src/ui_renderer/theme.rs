@@ -9,21 +9,25 @@ pub struct Theme {
     pub panel_light: Color32,
     pub border: Color32,
     pub accent: Color32,
+    pub accent_dim: Color32,
     pub button: Color32,
+    pub button_hover: Color32,
     pub button_disabled: Color32,
 }
 
 impl Default for Theme {
     fn default() -> Self {
         Self {
-            text: Color32::from_rgb(220, 220, 220),
-            text_muted: Color32::from_rgb(150, 150, 150),
-            panel: Color32::from_rgb(30, 30, 30),
-            panel_light: Color32::from_rgb(45, 45, 45),
-            border: Color32::from_rgb(80, 80, 80),
-            accent: Color32::from_rgb(80, 140, 255),
-            button: Color32::from_rgb(55, 55, 55),
-            button_disabled: Color32::from_rgb(40, 40, 40),
+            text: Color32::from_rgb(235, 237, 242),
+            text_muted: Color32::from_rgb(148, 153, 166),
+            panel: Color32::from_rgb(23, 24, 29),
+            panel_light: Color32::from_rgb(31, 33, 39),
+            border: Color32::from_rgb(44, 47, 56),
+            accent: Color32::from_rgb(255, 166, 66),
+            accent_dim: Color32::from_rgb(138, 86, 32),
+            button: Color32::from_rgb(31, 33, 39),
+            button_hover: Color32::from_rgb(54, 54, 60),
+            button_disabled: Color32::from_rgb(23, 24, 29),
         }
     }
 }

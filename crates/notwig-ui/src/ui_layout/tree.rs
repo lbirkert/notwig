@@ -323,6 +323,10 @@ pub enum UiKind {
         text: String,
         style: UiTextStyle,
         enabled: bool,
+        #[serde(default)]
+        hovered: bool,
+        #[serde(default)]
+        active: bool,
     },
     GuestEgui {
         key: String,
@@ -440,6 +444,8 @@ impl UiNode {
                 text: text.into(),
                 style,
                 enabled,
+                hovered: false,
+                active: false,
             },
             size: SizePolicy::auto(),
         }
@@ -594,7 +600,7 @@ impl UiNode {
             }
             UiKind::Button { text, style, .. } => {
                 let galley = measurer.measure(text, &style.font, f32::INFINITY);
-                (galley + vec2(16.0, 8.0)).max(vec2(44.0, 20.0))
+                (galley + vec2(16.0, 8.0)).max(vec2(44.0, 24.0))
             }
             UiKind::GuestEgui { .. } | UiKind::Shape { .. } | UiKind::Overlay { .. } => Vec2::ZERO,
         };
@@ -735,6 +741,8 @@ impl UiNode {
                 text,
                 style,
                 enabled,
+                hovered,
+                active,
             } => {
                 let wrap = if rect.width().is_finite() {
                     rect.width()
@@ -750,6 +758,8 @@ impl UiNode {
                         style: style.clone(),
                         wrap_width: wrap,
                         enabled: *enabled,
+                        hovered: *hovered,
+                        active: *active,
                     },
                     children: Vec::new(),
                 }
@@ -816,6 +826,8 @@ pub enum PlacedKind {
         style: UiTextStyle,
         wrap_width: f32,
         enabled: bool,
+        hovered: bool,
+        active: bool,
     },
     GuestEgui {
         key: String,

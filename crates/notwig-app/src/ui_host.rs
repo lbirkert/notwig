@@ -122,6 +122,7 @@ impl UiHost {
         Vec<(String, Rect)>,
         notwig_ext_core::ui_layout::Scene,
     ) {
+        notwig_ext_core::update_ui_assets(context.pixels_per_point());
         let input = Self::input(context);
         let input = UiInput {
             active_id: state.ui.ui_active_id.clone(),

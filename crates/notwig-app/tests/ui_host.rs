@@ -140,6 +140,7 @@ fn long_labels_wrap_to_the_available_width() {
     let context = egui::Context::default();
     notwig_ext_core::configure(&context);
     let _ = context.run(RawInput::default(), |_| {});
+    notwig_ext_core::update_ui_assets(context.pixels_per_point());
     let renderer = Renderer::new(context);
     let text = "This is a long paragraph that must wrap across several lines without overlapping the controls below it.";
     let mut builder = UiBuilder::new(
@@ -148,10 +149,15 @@ fn long_labels_wrap_to_the_available_width() {
     );
     let mut column = builder.column(0.0, Padding::same(8.0));
     column.label(text);
+    let after = column.button_with_id("after.label", "After");
     builder.add(column);
 
     let scene = renderer.layout(&builder.finish(), egui::vec2(240.0, 300.0));
     let label = find_label(&scene.root, text).expect("wrapped label");
     assert!(label.width() <= 240.0);
     assert!(label.height() > 20.0, "label did not wrap: {label:?}");
+    assert!(
+        after.rect.top() >= label.bottom(),
+        "content after a wrapped label must not overlap it"
+    );
 }

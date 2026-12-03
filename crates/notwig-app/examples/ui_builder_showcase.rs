@@ -198,6 +198,7 @@ fn show_builder(
     renderer: &Renderer,
     state: &mut BuilderState,
 ) {
+    notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
     // The builder lives in local coordinates; translate screen pointer input
     // before hit-testing so the right-hand pane behaves like the left one.
     let mut input = UiHost::input(ctx);

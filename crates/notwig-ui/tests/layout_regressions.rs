@@ -166,3 +166,41 @@ fn button_reports_hover_at_its_rect() {
     elsewhere.input_mut().pointer_pos = Some(Pos2::new(390.0, 290.0));
     assert!(!elsewhere.button_with_id("hover.button", "Hover").hovered());
 }
+
+#[test]
+fn centered_labels_land_in_the_middle_of_their_box() {
+    let mut ui = root();
+    ui.label_centered(
+        "X",
+        notwig_ui::ui_layout::UiTextStyle::default(),
+        vec2(40.0, 40.0),
+    );
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let label = find_label(&scene.root, "X").expect("centered label");
+    assert!((label.center().x - 20.0).abs() < 1.0, "label was {label:?}");
+    assert!((label.center().y - 20.0).abs() < 1.0, "label was {label:?}");
+}
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn button_nodes_carry_hover_state_for_the_renderer() {
+    let mut ui = root();
+    ui.input_mut().pointer_pos = Some(Pos2::new(5.0, 5.0));
+    ui.button_with_id("hover.state", "Hover");
+    let scene = ui.scene(vec2(400.0, 300.0));
+    fn find_button(node: &PlacedNode, id: &str) -> Option<bool> {
+        if let PlacedKind::Button {
+            id: node_id,
+            hovered,
+            ..
+        } = &node.kind
+            && node_id == id
+        {
+            return Some(*hovered);
+        }
+        node.children
+            .iter()
+            .find_map(|child| find_button(child, id))
+    }
+    assert_eq!(find_button(&scene.root, "hover.state"), Some(true));
+}

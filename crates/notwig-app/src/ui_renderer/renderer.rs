@@ -61,7 +61,7 @@ impl Renderer {
     /// Lays out a guest/layout-core tree with host text metrics.
     #[must_use]
     pub fn layout(&self, root: &UiNode, available: Vec2) -> Scene {
-        Scene::layout(root, available, self)
+        notwig_ui::layout_scene(root, available)
     }
 
     /// Paints a laid-out scene.
@@ -148,21 +148,26 @@ fn paint_node(
             style,
             wrap_width,
             enabled,
+            hovered,
+            active,
             ..
         } => {
-            let fill = if *enabled {
-                theme.button
+            let (fill, stroke, color) = if !*enabled {
+                (theme.button_disabled, theme.border, theme.text_muted)
+            } else if *active {
+                (theme.accent_dim, theme.accent, theme.text)
+            } else if *hovered {
+                (theme.button_hover, theme.border, theme.text)
             } else {
-                theme.button_disabled
+                (theme.button, theme.border, ui_color(style.color))
             };
-            painter.rect_filled(rect, egui::CornerRadius::same(3), fill);
+            painter.rect_filled(rect, egui::CornerRadius::same(5), fill);
             painter.rect_stroke(
                 rect,
-                egui::CornerRadius::same(3),
-                (1.0, theme.border),
+                egui::CornerRadius::same(5),
+                (1.0, stroke),
                 egui::StrokeKind::Inside,
             );
-            let color = ui_color(style.color);
             let galley = layout_galley(&painter, text, &style.font, color, *wrap_width);
             let pos = rect.center() - galley.size() / 2.0;
             painter.galley(pos, galley, color);

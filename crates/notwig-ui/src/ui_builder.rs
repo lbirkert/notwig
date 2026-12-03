@@ -7,8 +7,8 @@ use egui::{Color32, FontFamily, FontId};
 use serde::{Deserialize, Serialize};
 
 use crate::ui_layout::{
-    Layout, LayoutUi, Padding, PlacedNode, Scene, SizePolicy, Spacing, TextMeasurer, UiColor,
-    UiFont, UiFontFamily, UiNode, UiShape, UiTextStyle,
+    Direction, Layout, LayoutUi, Padding, PlacedNode, Scene, SizePolicy, Spacing, TextMeasurer,
+    UiColor, UiFont, UiFontFamily, UiKind, UiNode, UiShape, UiTextStyle,
 };
 
 /// Host theme colors made available to the guest layout engine.
@@ -26,6 +26,8 @@ pub struct Theme {
     pub panel_light: UiColor,
     /// Timeline lane background.
     pub lane: UiColor,
+    /// Deep input/editor background.
+    pub extreme_bg: UiColor,
     /// Primary grid line.
     pub grid: UiColor,
     /// Emphasized grid line and hover background.
@@ -51,6 +53,7 @@ impl Default for Theme {
             panel: UiColor::rgb(23, 24, 29),
             panel_light: UiColor::rgb(31, 33, 39),
             lane: UiColor::rgb(27, 29, 35),
+            extreme_bg: UiColor::rgb(16, 16, 18),
             grid: UiColor::rgb(44, 47, 56),
             grid_strong: UiColor::rgb(62, 66, 78),
             text: UiColor::rgb(235, 237, 242),
@@ -338,6 +341,12 @@ impl GuestLayoutEngine {
     }
 }
 
+/// Lays out a finished node tree using the shared guest text metrics.
+#[must_use]
+pub fn layout_scene(root: &UiNode, available: Vec2) -> Scene {
+    with_engine(|engine| Scene::layout(root, available, engine))
+}
+
 /// Updates the guest layout engine with host font/theme assets.
 pub fn update_assets(assets: UiAssets) {
     let engine = ENGINE.get_or_init(|| Mutex::new(GuestLayoutEngine::new()));
@@ -616,6 +625,16 @@ impl UiBuilder {
         )
     }
 
+    /// Creates a vertically centered row child builder.
+    #[must_use]
+    pub fn row_centered(&self, gap: f32, padding: Padding) -> Self {
+        self.container_builder(
+            Layout::left_to_right(Align::Center),
+            Spacing::new(Vec2::new(gap, 0.0)),
+            ContainerKind::Row { gap, padding },
+        )
+    }
+
     /// Creates a stack child builder at the current layout point.
     #[must_use]
     pub fn stack(&self, padding: Padding) -> Self {
@@ -632,7 +651,12 @@ impl UiBuilder {
         spacing: Spacing,
         container: ContainerKind,
     ) -> Self {
-        let max_rect = self.layout.available_rect_before_wrap();
+        let outer = self.layout.available_rect_before_wrap();
+        let padding = container.padding();
+        let max_rect = Rect::from_min_size(
+            outer.min + egui::vec2(padding.left, padding.top),
+            (outer.size() - padding.size()).max(Vec2::ZERO),
+        );
         Self {
             nodes: Vec::new(),
             layout: LayoutUi::new(max_rect, layout, spacing),
@@ -677,6 +701,32 @@ impl UiBuilder {
         self.push(UiNode::label_with_style(text, style));
     }
 
+    /// Adds a left-aligned label vertically centered in a fixed-size box.
+    pub fn label_left_centered(&mut self, text: impl Into<String>, style: UiTextStyle, size: Vec2) {
+        let mut child = Self::with_layout(
+            Rect::from_min_size(Pos2::ZERO, size),
+            Layout::left_to_right(Align::Center),
+            Spacing::default(),
+            self.input.clone(),
+        );
+        child.label_with_style(text, style);
+        child.set_min_size(size);
+        self.add(child);
+    }
+
+    /// Adds a label centered inside a fixed-size box.
+    pub fn label_centered(&mut self, text: impl Into<String>, style: UiTextStyle, size: Vec2) {
+        let mut child = Self::with_layout(
+            Rect::from_min_size(Pos2::ZERO, size),
+            Layout::centered_and_justified(Direction::LeftToRight),
+            Spacing::default(),
+            self.input.clone(),
+        );
+        child.label_with_style(text, style);
+        child.set_min_size(size);
+        self.add(child);
+    }
+
     /// Adds a button with the default text style.
     ///
     /// The text doubles as the stable widget id. Use [`Self::button_with_id`]
@@ -688,7 +738,15 @@ impl UiBuilder {
 
     /// Adds a button with an explicit stable id.
     pub fn button_with_id(&mut self, id: impl Into<String>, text: impl Into<String>) -> Response {
-        self.button_with_style(id, text, UiTextStyle::default(), true)
+        self.button_with_style(
+            id,
+            text,
+            UiTextStyle {
+                font: UiFont::proportional(12.0),
+                color: Theme::default().text,
+            },
+            true,
+        )
     }
 
     /// Adds a button with an explicit text style.
@@ -701,7 +759,16 @@ impl UiBuilder {
     ) -> Response {
         let id = id.into();
         let rect = self.push(UiNode::button_with_style(id.clone(), text, style, enabled));
-        self.response(id, rect)
+        let response = self.response(id, rect);
+        if let Some(node) = self.nodes.last_mut()
+            && let UiKind::Button {
+                hovered, active, ..
+            } = &mut node.kind
+        {
+            *hovered = response.hovered;
+            *active = response.pressed || (response.dragged && response.hovered);
+        }
+        response
     }
 
     /// Allocates a widget area and returns its interaction response.

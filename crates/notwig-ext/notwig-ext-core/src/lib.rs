@@ -135,6 +135,12 @@ pub fn configure(ctx: &egui::Context) {
     widgets::theme::apply(ctx);
 }
 
+/// Synchronises the guest `UiBuilder` layout engine with the host font metrics.
+pub fn update_ui_assets(pixels_per_point: f32) {
+    let version = ((pixels_per_point.max(0.0) * 1000.0).round() as u64).max(1);
+    notwig_ext_api::update_assets(widgets::theme::ui_assets(version, pixels_per_point));
+}
+
 #[doc(hidden)]
 pub mod test_api {
     pub use crate::fine_drag::test_api as fine_drag;
