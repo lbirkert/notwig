@@ -137,109 +137,110 @@ impl Showcase {
 /// Draws the egui reference pane.
 pub fn show_egui(ui: &mut egui::Ui, state: &mut EguiState) {
     state.hovered = None;
-    ui.heading("egui");
-    ui.add_space(8.0);
-    ui.label("Buttons, sliders, text, checkbox, and a popout window.");
-    ui.add_space(8.0);
-    let response = ui.button("Click me");
-    if response.hovered() {
-        state.hovered = Some("Click me".into());
-    }
-    if response.clicked() {
-        state.clicks += 1;
-    }
-    let response = ui.add(egui::Slider::new(&mut state.slider, 0.0..=1.0).text("Slider"));
-    if response.hovered() {
-        state.hovered = Some("Slider".into());
-    }
-    let response = ui.add(egui::Slider::new(&mut state.vertical, 0.0..=1.0).vertical());
-    if response.hovered() {
-        state.hovered = Some("Vertical slider".into());
-    }
-    ui.horizontal(|ui| {
-        ui.label("Text");
-        let response = ui.text_edit_singleline(&mut state.text);
+    let body_rect = ui.max_rect().shrink(16.0);
+    ui.scope_builder(egui::UiBuilder::new().max_rect(body_rect), |ui| {
+        ui.heading("Controls");
+        ui.add_space(8.0);
+        ui.label("Buttons, sliders, text, checkbox, and a popout window.");
+        ui.add_space(8.0);
+        let response = ui.button("Click me");
+        if response.hovered() {
+            state.hovered = Some("Click me".into());
+        }
+        if response.clicked() {
+            state.clicks += 1;
+        }
+        ui.spacing_mut().slider_width = 220.0;
+        let response = ui.add(egui::Slider::new(&mut state.slider, 0.0..=1.0).show_value(false));
+        if response.hovered() {
+            state.hovered = Some("Slider".into());
+        }
+        let response = ui.add(egui::Slider::new(&mut state.vertical, 0.0..=1.0).vertical());
+        if response.hovered() {
+            state.hovered = Some("Vertical slider".into());
+        }
+        let response = ui.add(egui::TextEdit::singleline(&mut state.text).desired_width(180.0));
         if response.hovered() {
             state.hovered = Some("Text".into());
         }
-    });
-    let response = ui.checkbox(&mut state.checked, "Checkbox");
-    if response.hovered() {
-        state.hovered = Some("Checkbox".into());
-    }
-    ui.horizontal(|ui| {
-        let response = ui.radio_value(&mut state.radio, 0, "Radio A");
+        let response = ui.checkbox(&mut state.checked, "Checkbox");
         if response.hovered() {
-            state.hovered = Some("Radio A".into());
+            state.hovered = Some("Checkbox".into());
         }
-        let response = ui.radio_value(&mut state.radio, 1, "Radio B");
+        ui.horizontal(|ui| {
+            let response = ui.radio_value(&mut state.radio, 0, "Radio A");
+            if response.hovered() {
+                state.hovered = Some("Radio A".into());
+            }
+            let response = ui.radio_value(&mut state.radio, 1, "Radio B");
+            if response.hovered() {
+                state.hovered = Some("Radio B".into());
+            }
+        });
+        let response = ui.selectable_label(state.selected_label, "Selectable label");
         if response.hovered() {
-            state.hovered = Some("Radio B".into());
+            state.hovered = Some("Selectable label".into());
         }
-    });
-    let response = ui.selectable_label(state.selected_label, "Selectable label");
-    if response.hovered() {
-        state.hovered = Some("Selectable label".into());
-    }
-    if response.clicked() {
-        state.selected_label = !state.selected_label;
-    }
-    let response = ui.add(egui::ProgressBar::new(0.6).desired_width(220.0));
-    if response.hovered() {
-        state.hovered = Some("Progress".into());
-    }
-    ui.horizontal(|ui| {
-        if ui.spinner().hovered() {
-            state.hovered = Some("Spinner".into());
+        if response.clicked() {
+            state.selected_label = !state.selected_label;
         }
-        ui.label("Spinner");
-    });
-    egui::CollapsingHeader::new("Section")
-        .open(Some(state.section_open))
-        .show(ui, |ui| {
-            ui.label("Section content");
+        let response = ui.add(egui::ProgressBar::new(0.6).desired_width(220.0));
+        if response.hovered() {
+            state.hovered = Some("Progress".into());
+        }
+        ui.horizontal(|ui| {
+            if ui.spinner().hovered() {
+                state.hovered = Some("Spinner".into());
+            }
+            ui.label("Spinner");
         });
-    if ui
-        .button(if state.section_open {
-            "Close section"
-        } else {
-            "Open section"
-        })
-        .clicked()
-    {
-        state.section_open = !state.section_open;
-    }
-    egui::ComboBox::from_label("Combo")
-        .selected_text(["One", "Two"][state.combo])
-        .show_ui(ui, |ui| {
-            ui.selectable_value(&mut state.combo, 0, "One");
-            ui.selectable_value(&mut state.combo, 1, "Two");
-        });
-    let response = ui.button("Open settings");
-    if response.hovered() {
-        state.hovered = Some("Open settings".into());
-    }
-    if response.clicked() {
-        state.settings_open = true;
-    }
-    ui.separator();
-    ui.label(LONG_TEXT);
-    ui.separator();
-    ui.monospace(format!(
-        "clicks: {}  slider: {:.2}  checked: {}",
-        state.clicks, state.slider, state.checked
-    ));
-    ui.monospace(format!("hovered: {:?}", state.hovered));
+        egui::CollapsingHeader::new("Section")
+            .open(Some(state.section_open))
+            .show(ui, |ui| {
+                ui.label("Section content");
+            });
+        if ui
+            .button(if state.section_open {
+                "Close section"
+            } else {
+                "Open section"
+            })
+            .clicked()
+        {
+            state.section_open = !state.section_open;
+        }
+        egui::ComboBox::from_label("Combo")
+            .selected_text(["One", "Two"][state.combo])
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut state.combo, 0, "One");
+                ui.selectable_value(&mut state.combo, 1, "Two");
+            });
+        let response = ui.button("Open settings");
+        if response.hovered() {
+            state.hovered = Some("Open settings".into());
+        }
+        if response.clicked() {
+            state.settings_open = true;
+        }
+        ui.separator();
+        ui.label(LONG_TEXT);
+        ui.separator();
+        ui.monospace(format!(
+            "clicks: {}  slider: {:.2}  checked: {}",
+            state.clicks, state.slider, state.checked
+        ));
+        ui.monospace(format!("hovered: {:?}", state.hovered));
 
-    egui::Window::new("Settings (egui)")
-        .open(&mut state.settings_open)
-        .default_size([320.0, 180.0])
-        .show(ui.ctx(), |ui| {
-            ui.label("This is a regular egui Window.");
-            ui.add(egui::Slider::new(&mut state.slider, 0.0..=1.0).text("Slider"));
-            ui.text_edit_singleline(&mut state.text);
-            ui.checkbox(&mut state.checked, "Checkbox");
-        });
+        egui::Window::new("Settings (egui)")
+            .open(&mut state.settings_open)
+            .default_size([320.0, 180.0])
+            .show(ui.ctx(), |ui| {
+                ui.label("This is a regular egui Window.");
+                ui.add(egui::Slider::new(&mut state.slider, 0.0..=1.0).text("Slider"));
+                ui.text_edit_singleline(&mut state.text);
+                ui.checkbox(&mut state.checked, "Checkbox");
+            });
+    });
 }
 
 /// Draws the `UiBuilder` pane into `rect`.
@@ -280,15 +281,15 @@ pub fn show_builder(
     let mut column = row.column(8.0, Padding::same(16.0));
     column.set_max_size(egui::vec2(rect.width() - left_width, rect.height()));
     column.label_with_style(
-        "UiBuilder",
+        "Controls",
         UiTextStyle {
-            font: UiFont::proportional(20.0),
+            font: UiFont::proportional(18.0),
             color: theme.text,
         },
     );
     column.label_with_style(
-        "These controls use UiBuilder interaction responses.",
-        muted.clone(),
+        "Buttons, sliders, text, checkbox, and a popout window.",
+        body.clone(),
     );
     column.spacer(egui::vec2(0.0, 8.0));
     let response = column.button_with_id("builder.click", "Click me");
