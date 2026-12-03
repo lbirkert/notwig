@@ -278,59 +278,6 @@ impl NotwigUi {
         self.show_inner(ctx, doc, runtime, ShowOptions::default())
     }
 
-    /// Draws the application without the status bar.
-    pub fn show_without_status(
-        &mut self,
-        ctx: &egui::Context,
-        doc: &ProjectDoc,
-        runtime: &RuntimeView,
-    ) -> Vec<UiIntent> {
-        self.show_inner(
-            ctx,
-            doc,
-            runtime,
-            ShowOptions {
-                skip_status_bar: true,
-                ..ShowOptions::default()
-            },
-        )
-    }
-
-    /// Draws the application body without the builder chrome.
-    pub fn show_body(
-        &mut self,
-        ctx: &egui::Context,
-        doc: &ProjectDoc,
-        runtime: &RuntimeView,
-        left_inset: f32,
-        top_inset: f32,
-        bottom_inset: f32,
-    ) -> Vec<UiIntent> {
-        self.show_inner(
-            ctx,
-            doc,
-            runtime,
-            ShowOptions {
-                skip_app_bar: true,
-                skip_top_bar: true,
-                skip_status_bar: true,
-                skip_command_palette: true,
-                skip_overlays: true,
-                skip_info_panel: true,
-                skip_arranger: true,
-                skip_audio_editor: true,
-                skip_midi_editor: true,
-                skip_device_editor: true,
-                skip_automation_editor: true,
-                skip_device_browser: true,
-                skip_windows: true,
-                left_inset,
-                top_inset,
-                bottom_inset,
-            },
-        )
-    }
-
     /// Runs the non-drawing part of a frame before the extension tree is drawn.
     ///
     /// The builder entrypoint owns all drawing, but document sanitizing,

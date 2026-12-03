@@ -34,38 +34,12 @@ pub use app_extension::{AppExtension, LEGACY_APP_LEAF, LegacyShellRegion};
 
 /// Builds the command context for the current selection and runtime view.
 #[must_use]
-/// Draws the application body without the builder chrome.
-pub fn show_body(
-    ui: &mut NotwigUi,
-    ctx: &egui::Context,
+pub fn command_context(
+    ui: &NotwigUi,
     doc: &notwig_core::ProjectDoc,
     runtime: &RuntimeView,
-    left_inset: f32,
-    top_inset: f32,
-    bottom_inset: f32,
-) -> Vec<UiIntent> {
-    ui.show_body(ctx, doc, runtime, left_inset, top_inset, bottom_inset)
-}
-
-/// Draws the application without the status bar.
-pub fn show_without_status(
-    ui: &mut NotwigUi,
-    ctx: &egui::Context,
-    doc: &notwig_core::ProjectDoc,
-    runtime: &RuntimeView,
-) -> Vec<UiIntent> {
-    ui.show_without_status(ctx, doc, runtime)
-}
-
-/// Paints an extension bottom panel inside a builder guest leaf.
-pub fn paint_extension_bottom_panel_leaf(
-    ui: &mut NotwigUi,
-    ctx: &egui::Context,
-    doc: &notwig_core::ProjectDoc,
-    panel_id: &str,
-    rect: egui::Rect,
-) {
-    ui.extension_bottom_panel_leaf(ctx, doc, panel_id, rect);
+) -> notwig_core::CommandContext {
+    NotwigUi::command_context(ui, doc, runtime)
 }
 
 /// Paints an extension audio sub-editor inside a builder guest leaf.
@@ -93,6 +67,17 @@ pub fn paint_device_panel_leaf(
     ui.device_panel_leaf(ctx, doc, runtime, device_id, rect);
 }
 
+/// Paints an extension bottom panel inside a builder guest leaf.
+pub fn paint_extension_bottom_panel_leaf(
+    ui: &mut NotwigUi,
+    ctx: &egui::Context,
+    doc: &notwig_core::ProjectDoc,
+    panel_id: &str,
+    rect: egui::Rect,
+) {
+    ui.extension_bottom_panel_leaf(ctx, doc, panel_id, rect);
+}
+
 /// Opens the device browser for a track chain.
 pub fn open_device_browser(
     ui: &mut NotwigUi,
@@ -103,13 +88,6 @@ pub fn open_device_browser(
     ui.open_device_browser(track_id, chain_id, index);
 }
 
-pub fn command_context(
-    ui: &NotwigUi,
-    doc: &notwig_core::ProjectDoc,
-    runtime: &RuntimeView,
-) -> notwig_core::CommandContext {
-    NotwigUi::command_context(ui, doc, runtime)
-}
 pub use commands::{CommandRegistry, KeyChord, ShortcutCommand, Shortcuts};
 pub use format::{format_db, format_param};
 pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};
