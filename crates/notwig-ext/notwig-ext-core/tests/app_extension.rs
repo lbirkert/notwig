@@ -816,3 +816,61 @@ fn builder_shell_draws_the_device_browser_window() {
     assert!(ui.size().y > 0.0);
     assert!(ui_state.device_browser.is_some());
 }
+
+#[test]
+fn builder_shell_draws_the_render_and_dsp_windows() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let mut ui_state = NotwigUi::default();
+    ui_state.render_open = true;
+    ui_state.dsp_open = true;
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    assert!(ui.size().y > 0.0);
+}
+
+#[test]
+fn builder_shell_draws_the_project_picker() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let mut ui_state = NotwigUi::default();
+    let doc = doc();
+    let mut runtime = RuntimeView::default();
+    runtime.project_picker = Some(notwig_ext_core::runtime::ProjectPickerView {
+        epoch: 3,
+        action: notwig_ext_core::ProjectPickerAction::SaveAs,
+        projects: vec!["Demo".into()],
+        loading: false,
+        error: None,
+        suggested_name: "Demo".into(),
+    });
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    assert!(ui.size().y > 0.0);
+}

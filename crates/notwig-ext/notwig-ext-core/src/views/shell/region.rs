@@ -811,23 +811,82 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         "dsp",
         "DSP Load",
         egui::Rect::from_min_size(
-            egui::pos2(screen.center().x - 200.0, screen.top() + 100.0),
-            vec2(400.0, 260.0),
+            egui::pos2(screen.center().x - 300.0, screen.top() + 80.0),
+            vec2(600.0, 420.0),
         ),
         state.ui.dsp_open,
         |ui, state| {
-            ui.label_with_style(
-                format!(
-                    "Sample rate: {}\nBlock size: {}\nCPU load: {:.1}%",
-                    state.runtime.dsp.sample_rate,
-                    state.runtime.dsp.block_size,
-                    state.runtime.cpu_load.unwrap_or_default()
-                ),
-                UiTextStyle {
-                    font: UiFont::proportional(12.0),
-                    color: theme.text,
-                },
+            let dsp = &state.runtime.dsp;
+            let chart_width = 560.0;
+            let chart_height = 190.0;
+            let mut chart = ui.stack(Padding::ZERO);
+            chart.rect_filled(
+                Rect::from_min_size(Pos2::ZERO, vec2(chart_width, chart_height)),
+                UiColor::rgb(7, 8, 11),
+                2.0,
             );
+            for percent in [25.0_f32, 50.0, 75.0, 100.0] {
+                let y = chart_height - chart_height * percent / 100.0;
+                chart.line(
+                    vec![Pos2::new(0.0, y), Pos2::new(chart_width, y)],
+                    UiColor::rgb(20, 22, 28),
+                    1.0,
+                    vec2(chart_width, chart_height),
+                );
+            }
+            let count = dsp.history.len().min(200);
+            if count > 0 {
+                let slot = chart_width / 200.0;
+                let bar_width = (slot * 0.72).max(1.0);
+                let start = dsp.history.len() - count;
+                for (index, value) in dsp.history[start..].iter().enumerate() {
+                    let right =
+                        chart_width - (count - 1 - index) as f32 * slot - (slot - bar_width) * 0.5;
+                    let height = chart_height * (value / 100.0).clamp(0.0, 1.0);
+                    if height < 0.5 {
+                        continue;
+                    }
+                    chart.rect_filled(
+                        Rect::from_min_max(
+                            Pos2::new(right - bar_width, chart_height - height),
+                            Pos2::new(right, chart_height - 1.0),
+                        ),
+                        UiColor::rgb(80, 145, 230),
+                        0.0,
+                    );
+                }
+            }
+            ui.add(chart);
+            ui.separator();
+            let info_rows = [
+                ("Block", format!("{} samples", dsp.block_size)),
+                ("Samplerate", format!("{} Hz", dsp.sample_rate)),
+                ("Deadline", format!("{:.3} ms", dsp.deadline_ms)),
+                ("Load (AVG)", format!("{:.3} ms", dsp.load_avg_ms)),
+                ("Load (MAX)", format!("{:.3} ms", dsp.load_max_ms)),
+                (
+                    "Period jitter",
+                    format!("{:.2} %", dsp.period_jitter_percent),
+                ),
+                (
+                    "Audio input latency",
+                    format!("{} samples", dsp.input_latency_samples),
+                ),
+                (
+                    "Audio output latency",
+                    format!("{} samples", dsp.output_latency_samples),
+                ),
+                ("Timing", dsp.timing.clone()),
+            ];
+            for (label, value) in info_rows {
+                ui.label_with_style(
+                    format!("{label}: {value}"),
+                    UiTextStyle {
+                        font: UiFont::proportional(12.0),
+                        color: theme.text,
+                    },
+                );
+            }
             if ui.button_with_id("dsp.close", "Close").pressed() {
                 state.ui.dsp_open = false;
             }
@@ -839,28 +898,151 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         "render",
         "Render Mixdown",
         egui::Rect::from_min_size(
-            egui::pos2(screen.center().x - 220.0, screen.top() + 100.0),
-            vec2(440.0, 260.0),
+            egui::pos2(screen.center().x - 240.0, screen.top() + 80.0),
+            vec2(480.0, 420.0),
         ),
         state.ui.render_open,
         |ui, state| {
+            use crate::intent::{ExportBitDepth, ExportFormat};
             ui.label_with_style(
-                format!(
-                    "Range: {:.2}–{:.2} beats",
-                    state.ui.render_start.as_f64(),
-                    state.ui.render_end.as_f64()
-                ),
+                "Format",
                 UiTextStyle {
-                    font: UiFont::proportional(12.0),
+                    font: UiFont::proportional(13.0),
                     color: theme.text,
                 },
             );
-            if ui.button_with_id("render.cancel", "Cancel").pressed() {
+            let mut formats = ui.row(6.0, Padding::ZERO);
+            for (format, label) in [
+                (ExportFormat::Wav, "WAV"),
+                (ExportFormat::Aiff, "AIFF"),
+                (ExportFormat::Flac, "FLAC"),
+                (ExportFormat::Mp3, "MP3"),
+                (ExportFormat::Ogg, "OGG"),
+            ] {
+                if formats
+                    .button_with_id(format!("render.format.{label}"), label)
+                    .pressed()
+                {
+                    state.ui.render_options.format = format;
+                    if format == ExportFormat::Flac
+                        && state.ui.render_options.bit_depth == ExportBitDepth::Float32
+                    {
+                        state.ui.render_options.bit_depth = ExportBitDepth::Int24;
+                    }
+                }
+            }
+            ui.add(formats);
+            let depths: &[(ExportBitDepth, &str)] = match state.ui.render_options.format {
+                ExportFormat::Wav | ExportFormat::Aiff => &[
+                    (ExportBitDepth::Int16, "16-bit"),
+                    (ExportBitDepth::Int24, "24-bit"),
+                    (ExportBitDepth::Float32, "32-bit float"),
+                ],
+                ExportFormat::Flac => &[
+                    (ExportBitDepth::Int16, "16-bit"),
+                    (ExportBitDepth::Int24, "24-bit"),
+                ],
+                ExportFormat::Mp3 | ExportFormat::Ogg => &[],
+            };
+            if !depths.is_empty() {
+                let mut depth_row = ui.row(6.0, Padding::ZERO);
+                for (depth, label) in depths {
+                    if depth_row
+                        .button_with_id(format!("render.depth.{label}"), *label)
+                        .pressed()
+                    {
+                        state.ui.render_options.bit_depth = *depth;
+                    }
+                }
+                ui.add(depth_row);
+            }
+            for (id, label, value) in [
+                (
+                    "render.dither",
+                    "Dither",
+                    &mut state.ui.render_options.dither,
+                ),
+                (
+                    "render.normalize",
+                    "Normalize",
+                    &mut state.ui.render_options.normalize,
+                ),
+                (
+                    "render.stems",
+                    "Export stems",
+                    &mut state.ui.render_options.stems,
+                ),
+            ] {
+                notwig_ui::widgets::checkbox(ui, id, label, value);
+            }
+            ui.separator();
+            ui.label_with_style(
+                "Range",
+                UiTextStyle {
+                    font: UiFont::proportional(13.0),
+                    color: theme.text,
+                },
+            );
+            let mut start = state.ui.render_start.as_f64() as f32;
+            let start_response =
+                notwig_ui::widgets::slider(ui, "render.start", &mut start, 0.0, 512.0, 260.0);
+            if start_response.dragged() || start_response.pressed() {
+                state.ui.render_start = notwig_ext_api::beats_to_time(f64::from(start.max(0.0)));
+            }
+            let mut end = state.ui.render_end.as_f64() as f32;
+            let end_response =
+                notwig_ui::widgets::slider(ui, "render.end", &mut end, 0.0, 512.0, 260.0);
+            if end_response.dragged() || end_response.pressed() {
+                state.ui.render_end = notwig_ext_api::beats_to_time(f64::from(end.max(0.0)));
+            }
+            let bar_length = state.doc.meta.bar_length();
+            let beat_length = state.doc.meta.beat_length();
+            ui.label_with_style(
+                format!(
+                    "{} → {}",
+                    crate::widgets::format_beats(state.ui.render_start, bar_length, beat_length),
+                    crate::widgets::format_beats(state.ui.render_end, bar_length, beat_length)
+                ),
+                UiTextStyle {
+                    font: UiFont::proportional(11.0),
+                    color: theme.text_muted,
+                },
+            );
+            if let Some(range) = state.doc.transport.loop_range
+                && ui
+                    .button_with_id("render.copy-loop", "Copy loop range")
+                    .pressed()
+            {
+                state.ui.render_start = range.start;
+                state.ui.render_end = range.end;
+            }
+            ui.separator();
+            let mut actions = ui.row(8.0, Padding::ZERO);
+            if state.ui.render_end > state.ui.render_start
+                && actions
+                    .button_with_id("render.start-mixdown", "Render…")
+                    .pressed()
+            {
+                let end = state
+                    .ui
+                    .render_end
+                    .max(state.ui.render_start + notwig_core::TimeMus::new(1, 16));
+                state.ui.emit(UiIntent::RenderMixdownRange {
+                    start: state.ui.render_start,
+                    end,
+                    options: state.ui.render_options,
+                });
+            }
+            if actions
+                .button_with_id("render.cancel", "Cancel render")
+                .pressed()
+            {
                 state.ui.emit(UiIntent::CancelRender);
             }
-            if ui.button_with_id("render.close", "Close").pressed() {
+            if actions.button_with_id("render.close", "Close").pressed() {
                 state.ui.render_open = false;
             }
+            ui.add(actions);
         },
     );
     draw_window(
@@ -887,28 +1069,149 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         },
     );
     if let Some(picker) = state.runtime.project_picker.clone() {
+        if picker.epoch != state.ui.project_picker_epoch {
+            state.ui.project_picker_epoch = picker.epoch;
+            state
+                .ui
+                .project_picker_name
+                .clone_from(&picker.suggested_name);
+            state.ui.project_picker_confirm_overwrite = false;
+        }
         let title = match picker.action {
             crate::runtime::ProjectPickerAction::Open => "Open Project",
             crate::runtime::ProjectPickerAction::SaveAs => "Save As",
         };
+        let projects = picker.projects.clone();
         draw_window(
             ui,
             state,
             "project-picker",
             title,
             egui::Rect::from_min_size(
-                egui::pos2(screen.center().x - 180.0, screen.top() + 120.0),
-                vec2(360.0, 220.0),
+                egui::pos2(screen.center().x - 190.0, screen.top() + 100.0),
+                vec2(380.0, 300.0),
             ),
             true,
-            |ui, _state| {
-                ui.label_with_style(
-                    format!("Suggested name: {}", picker.suggested_name),
-                    UiTextStyle {
-                        font: UiFont::proportional(12.0),
-                        color: theme.text,
-                    },
-                );
+            |ui, state| {
+                if picker.loading {
+                    ui.label_with_style(
+                        "Loading projects…",
+                        UiTextStyle {
+                            font: UiFont::proportional(12.0),
+                            color: theme.text_muted,
+                        },
+                    );
+                }
+                if let Some(error) = &picker.error {
+                    ui.label_with_style(
+                        error.clone(),
+                        UiTextStyle {
+                            font: UiFont::proportional(12.0),
+                            color: UiColor::rgb(240, 120, 110),
+                        },
+                    );
+                }
+                if projects.is_empty() {
+                    if !picker.loading && picker.error.is_none() {
+                        ui.label_with_style(
+                            "No saved browser projects yet.",
+                            UiTextStyle {
+                                font: UiFont::proportional(12.0),
+                                color: theme.text_muted,
+                            },
+                        );
+                    }
+                } else {
+                    ui.label_with_style(
+                        "Projects",
+                        UiTextStyle {
+                            font: UiFont::proportional(12.0),
+                            color: theme.text_muted,
+                        },
+                    );
+                    let mut list = ui.column(2.0, Padding::ZERO);
+                    for name in projects.iter().take(8) {
+                        let selected = picker.action == crate::runtime::ProjectPickerAction::SaveAs
+                            && *name == state.ui.project_picker_name;
+                        let label = if selected {
+                            format!("> {name}")
+                        } else {
+                            name.clone()
+                        };
+                        if list
+                            .button_with_id(format!("project-picker.project.{name}"), label)
+                            .pressed()
+                        {
+                            match picker.action {
+                                crate::runtime::ProjectPickerAction::Open => {
+                                    state.ui.emit(UiIntent::OpenProjectNamed(name.clone()));
+                                }
+                                crate::runtime::ProjectPickerAction::SaveAs => {
+                                    state.ui.project_picker_name.clone_from(name);
+                                    state.ui.project_picker_confirm_overwrite = false;
+                                }
+                            }
+                        }
+                    }
+                    ui.add(list);
+                }
+                if picker.action == crate::runtime::ProjectPickerAction::SaveAs {
+                    ui.separator();
+                    ui.label_with_style(
+                        "Project name",
+                        UiTextStyle {
+                            font: UiFont::proportional(12.0),
+                            color: theme.text,
+                        },
+                    );
+                    notwig_ui::widgets::text_edit(
+                        ui,
+                        "project-picker.name",
+                        &mut state.ui.project_picker_name,
+                    );
+                    let name = state.ui.project_picker_name.trim().to_owned();
+                    let exists = projects.iter().any(|project| project == &name);
+                    if exists {
+                        ui.label_with_style(
+                            "A project with this name already exists.",
+                            UiTextStyle {
+                                font: UiFont::proportional(11.0),
+                                color: theme.accent,
+                            },
+                        );
+                    }
+                    let mut row = ui.row(6.0, Padding::ZERO);
+                    if state.ui.project_picker_confirm_overwrite {
+                        if row
+                            .button_with_id("project-picker.overwrite", "Overwrite")
+                            .pressed()
+                        {
+                            state.ui.emit(UiIntent::SaveProjectNamed(name.clone()));
+                        }
+                        if row
+                            .button_with_id("project-picker.cancel-overwrite", "Cancel")
+                            .pressed()
+                        {
+                            state.ui.project_picker_confirm_overwrite = false;
+                        }
+                    } else if !name.is_empty()
+                        && !picker.loading
+                        && row.button_with_id("project-picker.save", "Save").pressed()
+                    {
+                        if exists {
+                            state.ui.project_picker_confirm_overwrite = true;
+                        } else {
+                            state.ui.emit(UiIntent::SaveProjectNamed(name.clone()));
+                        }
+                    }
+                    ui.add(row);
+                }
+                if ui
+                    .button_with_id("project-picker.cancel", "Cancel")
+                    .pressed()
+                {
+                    state.ui.emit(UiIntent::CancelProjectPicker);
+                }
             },
         );
     }
