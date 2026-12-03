@@ -47,7 +47,7 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] scroll area (vertical, no gesture hover hiding)
 - [ ] grid
 - [x] collapsing header (basic)
-- [ ] menu button / menu
+- [x] menu button / menu (basic)
 - [ ] resize handle
 - [x] frame/group (group)
 - [ ] side panel / top panel / bottom panel

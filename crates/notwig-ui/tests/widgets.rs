@@ -357,3 +357,31 @@ fn scroll_area_updates_offset_and_clips_content() {
     let scene = ui.scene(vec2(300.0, 300.0));
     assert!(scene.size.y <= 300.0);
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn menu_button_opens_and_lays_out_items() {
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(5.0, 5.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    let mut open = false;
+    let response = notwig_ui::widgets::menu_button(&mut ui, "menu", "Menu", &mut open, |content| {
+        content.label("Item");
+    });
+    assert!(open);
+    assert!(response.rect.height() >= 24.0);
+    let scene = ui.scene(vec2(300.0, 300.0));
+    fn has_label(node: &notwig_ui::ui_layout::PlacedNode, text: &str) -> bool {
+        if let notwig_ui::ui_layout::PlacedKind::Label {
+            text: node_text, ..
+        } = &node.kind
+            && node_text == text
+        {
+            return true;
+        }
+        node.children.iter().any(|child| has_label(child, text))
+    }
+    assert!(has_label(&scene.root, "Item"));
+}

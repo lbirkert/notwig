@@ -644,6 +644,53 @@ pub fn group(
     response
 }
 
+/// Draws a button that opens a content menu below itself.
+///
+/// The caller owns `open` so the menu survives frames.
+pub fn menu_button(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    label: &str,
+    open: &mut bool,
+    build: impl FnOnce(&mut UiBuilder),
+) -> Response {
+    let theme = Theme::default();
+    let id = id.into();
+    let response = ui.button_with_id(id.clone(), label);
+    if response.pressed() {
+        *open = !*open;
+    }
+    if *open {
+        let width = response
+            .rect
+            .width()
+            .max(ui.measure_text(label, &label_style(theme), f32::INFINITY).x + 24.0)
+            .max(120.0);
+        let mut list_rect = Rect::from_min_size(
+            Pos2::new(response.rect.left(), response.rect.bottom() + 4.0),
+            vec2(width, 24.0),
+        );
+        let mut list = ui.child_at(list_rect);
+        let mut content = list.column(2.0, Padding::same(4.0));
+        build(&mut content);
+        let height = content.size().y.max(12.0);
+        list_rect.set_height(height);
+        list.set_min_size(list_rect.size());
+        list.paint_rect(
+            Rect::from_min_size(Pos2::ZERO, list_rect.size()),
+            Some(theme.panel_light),
+            Some((theme.grid_strong, 1.0)),
+            4.0,
+        );
+        list.add(content);
+        ui.overlay(list, list_rect);
+        if ui.input().key_escape {
+            *open = false;
+        }
+    }
+    response
+}
+
 /// Draws a hyperlink-styled label.
 pub fn hyperlink(ui: &mut UiBuilder, id: impl Into<String>, text: &str) -> Response {
     let theme = Theme::default();

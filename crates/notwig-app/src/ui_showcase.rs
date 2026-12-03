@@ -52,6 +52,7 @@ pub struct BuilderState {
     section_open: bool,
     combo: usize,
     combo_open: bool,
+    menu_open: bool,
     scroll: egui::Vec2,
     settings_open: bool,
     settings_rect: egui::Rect,
@@ -74,6 +75,7 @@ impl Default for BuilderState {
             section_open: false,
             combo: 0,
             combo_open: false,
+            menu_open: false,
             scroll: egui::Vec2::ZERO,
             settings_open: false,
             settings_rect: egui::Rect::from_min_size(
@@ -178,6 +180,9 @@ pub fn show_egui(ui: &mut egui::Ui, state: &mut EguiState) {
             if response.hovered() {
                 state.hovered = Some("Radio B".into());
             }
+        });
+        ui.menu_button("Menu", |ui| {
+            ui.label("Item");
         });
         ui.hyperlink("Link");
         let response = ui.selectable_label(state.selected_label, "Selectable label");
@@ -355,6 +360,13 @@ pub fn show_builder(
         state.radio = 1;
     }
     column.add(radios);
+    widgets::menu_button(
+        &mut column,
+        "builder.menu",
+        "Menu",
+        &mut state.menu_open,
+        |ui| ui.label("Item"),
+    );
     let response = widgets::hyperlink(&mut column, "builder.link", "Link");
     if response.hovered() {
         state.hovered = Some("Link".into());
