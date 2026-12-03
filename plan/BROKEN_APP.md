@@ -28,7 +28,7 @@ Legend:
 
 ## 0. Repository-wide coverage
 
-`git diff 591cabe..HEAD` touches 166 files, 3,923 insertions and 26,895
+`git diff 591cabe..HEAD` touches 167 files, 5,058 insertions and 26,895
 deletions. The changed areas are:
 
 - `crates/notwig-ext/notwig-ext-core`: 139 files (views, tests, state, widgets).
@@ -597,6 +597,14 @@ read-only preview, not an editor.
   double-click-to-open (see section 3.4).
 - [ ] Clicking the arranger automation menu toggles visible lanes; current
   `automation_visible_tracks` is unused by the builder arranger.
+- [ ] `crates/notwig-ext/notwig-ext-core/src/automation.rs` was deleted
+  entirely. It contained automation parameter discovery
+  (`automation_parameters`, `automation_parameter`), current-value lookup,
+  `start_automation` (create/find lane and open editor), and
+  `automation_parameter_menu` (`Show automation`). The current tree has no
+  replacement, so automation lanes cannot be created from track/device menus.
+- [ ] The `start_automation` default range (selection range or four bars from
+  play start) and current-value clamping are gone.
 
 ## 7. Device editor
 
@@ -758,7 +766,8 @@ simplified content.
   `self.shortcut_editor.capture = None;`. The builder Shortcuts page is only a
   flat list of current bindings and labels.
 - [ ] Current `shortcut_editor` state exists but is not editable through the
-  builder.
+  builder. `ShortcutEditorState.filter` was also removed, so the search state
+  has no home.
 
 ### 8.4 Extensions page
 
@@ -1023,6 +1032,16 @@ wrong, but the old shell was calibrated against the old metrics.
   (`rect_filled`, `rect_stroke`, `line`, `circle`). Confirm the paint helpers
   do not allocate/advance layout and that old views which depended on the
   layout helper semantics are updated.
+- [ ] Typography helpers were removed from
+  `notwig-ext-core/src/widgets/theme.rs`: `HEADING_SIZE`, `APP_TITLE_SIZE`,
+  `heading_font`, `heading`, `page_heading`, and `icon_font`. Current views use
+  direct `UiTextStyle` sizes/weights, so section headings and icon glyphs lose
+  the old semibold/bold heading treatment and the Lucide-family fallback.
+- [ ] `notwig-ext-core/src/widgets/icons.rs` lost `icon_button_sized` and
+  `paint`. The old helper provided hover/selected fill, selected border,
+  white/accent glyph colour, and tooltip. Current shell has a simpler local
+  `icon_button`; legacy views that used `icon_button_sized` have no shared
+  equivalent.
 - [ ] `notwig-app/src/ui_renderer/theme.rs` changed the renderer palette:
   text 220→228, muted 150→150, panel 30→28, panel_light 45→38, border 80→66,
   accent blue (80,140,255)→orange (255,154,46), button 55→38, disabled
