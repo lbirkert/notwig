@@ -337,3 +337,23 @@ fn window_button_hit_rect_matches_painted_rect() {
         "button hit rect does not follow the painted rect"
     );
 }
+
+#[test]
+fn scroll_area_updates_offset_and_clips_content() {
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(5.0, 5.0)),
+        scroll_delta: vec2(0.0, -30.0),
+        ..Default::default()
+    });
+    let mut offset = vec2(0.0, 0.0);
+    let response =
+        notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut offset, 100.0, |content| {
+            for index in 0..10 {
+                content.label(format!("Item {index}"));
+            }
+        });
+    assert_eq!(offset.y, 30.0);
+    assert_eq!(response.rect.height(), 100.0);
+    let scene = ui.scene(vec2(300.0, 300.0));
+    assert!(scene.size.y <= 300.0);
+}

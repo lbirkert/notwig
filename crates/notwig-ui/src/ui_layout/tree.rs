@@ -312,6 +312,10 @@ pub enum UiKind {
     Scroll {
         axis: Axis,
         child: Box<UiNode>,
+        #[serde(default)]
+        offset: Vec2,
+        #[serde(default)]
+        viewport: Option<Vec2>,
     },
     Spacer {
         size: Vec2,
@@ -394,12 +398,19 @@ impl UiNode {
 
     #[must_use]
     pub fn scroll(axis: Axis, child: Self) -> Self {
+        Self::scroll_with(axis, Vec2::ZERO, None, child)
+    }
+
+    #[must_use]
+    pub fn scroll_with(axis: Axis, offset: Vec2, viewport: Option<Vec2>, child: Self) -> Self {
         Self {
             kind: UiKind::Scroll {
                 axis,
                 child: Box::new(child),
+                offset,
+                viewport,
             },
-            size: SizePolicy::fill(),
+            size: SizePolicy::auto(),
         }
     }
 
@@ -643,15 +654,21 @@ impl UiNode {
                 }
                 size + padding.size()
             }
-            UiKind::Scroll { axis, child } => {
+            UiKind::Scroll {
+                axis,
+                child,
+                viewport,
+                ..
+            } => {
+                let extent = viewport.unwrap_or(available);
                 let content_available = match axis {
                     Axis::Vertical => vec2(available.x, f32::INFINITY),
                     Axis::Horizontal => vec2(f32::INFINITY, available.y),
                 };
                 let content = child.measure(measurer, content_available);
                 match axis {
-                    Axis::Vertical => vec2(content.x, content.y.min(available.y)),
-                    Axis::Horizontal => vec2(content.x.min(available.x), content.y),
+                    Axis::Vertical => vec2(content.x, content.y.min(extent.y)),
+                    Axis::Horizontal => vec2(content.x.min(extent.x), content.y),
                 }
             }
             UiKind::Spacer { size } => *size,
@@ -784,20 +801,25 @@ impl UiNode {
                     children: placed,
                 }
             }
-            UiKind::Scroll { axis, child } => {
+            UiKind::Scroll {
+                axis,
+                child,
+                offset,
+                ..
+            } => {
                 let content_available = match axis {
                     Axis::Vertical => vec2(rect.width(), f32::INFINITY),
                     Axis::Horizontal => vec2(f32::INFINITY, rect.height()),
                 };
                 let content_size = child.measure(measurer, content_available);
-                let content_rect = Rect::from_min_size(rect.min, content_size);
+                let content_rect = Rect::from_min_size(rect.min - *offset, content_size);
                 let child = child.place(measurer, content_rect, rect);
                 PlacedNode {
                     rect,
                     clip_rect,
                     kind: PlacedKind::Scroll {
                         content_size,
-                        offset: Vec2::ZERO,
+                        offset: *offset,
                     },
                     children: vec![child],
                 }

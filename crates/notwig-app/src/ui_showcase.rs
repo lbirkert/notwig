@@ -52,6 +52,7 @@ pub struct BuilderState {
     section_open: bool,
     combo: usize,
     combo_open: bool,
+    scroll: egui::Vec2,
     settings_open: bool,
     settings_rect: egui::Rect,
     hovered: Option<String>,
@@ -73,6 +74,7 @@ impl Default for BuilderState {
             section_open: false,
             combo: 0,
             combo_open: false,
+            scroll: egui::Vec2::ZERO,
             settings_open: false,
             settings_rect: egui::Rect::from_min_size(
                 egui::pos2(700.0, 80.0),
@@ -383,6 +385,17 @@ pub fn show_builder(
     widgets::group(&mut column, "builder.group", |ui| {
         ui.label("Grouped");
     });
+    widgets::scroll_area(
+        &mut column,
+        "builder.scroll",
+        &mut state.scroll,
+        80.0,
+        |content| {
+            for index in 0..8 {
+                content.label(format!("Scroll item {index}"));
+            }
+        },
+    );
     let response = widgets::collapsing_header(
         &mut column,
         "builder.section",
