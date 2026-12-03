@@ -116,6 +116,13 @@ A press records the pressed widget as active, a release clears it, and focus
 requests are applied on the next frame. This is what makes drag capture, text
 editing, and click semantics work across frames.
 
+Core widgets mirror egui's visual contract: body text is 12.5 pt, buttons use
+12 pt text with an 8x4 margin and a 24 pt minimum height, checkboxes use a
+14 pt box in a 24 pt row, and horizontal sliders use a 24 pt interaction height
+with an 8 pt rail and a circular handle. Button nodes carry hovered/active state
+so the renderer can use the same inactive, hover, and active colors as the
+legacy egui theme.
+
 For a visual comparison of the two models, run:
 
 ```sh
