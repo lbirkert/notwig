@@ -455,3 +455,222 @@ minimal editor; the legacy editor is not ported.
 - [ ] Current `wave_rect` is positioned from `ui.min_rect().min` plus fixed
   offsets, not from a measured header; check overlap with the header at the
   actual shell height.
+
+## 5. MIDI editor
+
+Reference: old `views/midi_editor/panel.rs`, `actions.rs`, `geometry.rs`,
+`model.rs`, `navigation.rs`, `panel/audition.rs`, `panel/note_drag.rs`,
+`panel/paint.rs`, `panel/velocity_lane.rs`, `state.rs`; old builder
+`midi_editor/region.rs`.
+
+The current `midi_editor/region.rs` is an exact port of the old builder region
+(only `paint_*` renames and `set_min_size` added). The old builder region was a
+minimal piano roll; the legacy MIDI editor is not ported.
+
+### 5.1 Panel and piano-roll chrome
+
+- [ ] Resizable/collapsible bottom panel (default 440, min 160, max 800,
+  collapse 220) with drag handle and tooltip.
+- [ ] Piano keyboard strip (`KEY_WIDTH 56`) with white/black keys, hover/press
+  feedback, and click-to-audition notes.
+- [ ] Pitch-row shading for black/white keys across the note area.
+- [ ] Ruler `BeatStrip` with bars/beats, loop range, time selection, play start,
+  and playhead.
+- [ ] `VELOCITY` lane header label and 0/1 value labels.
+- [ ] Horizontal and vertical scrollbars, wheel/pinch pan and zoom, and
+  `clamp_pitch_scroll`.
+- [ ] Snap controls in the editor scrollbar row; updating `self.state.snap`
+  from the editor.
+- [ ] Initial pitch scroll based on the average note pitch. Current
+  `BuilderMidiEditorRegion` never initializes `editor.pitch_scroll`, so a clip
+  whose notes are not near C4 can open with an empty visible range.
+- [ ] Placeholder panel (`Select a MIDI clip to edit.`) with panel chrome.
+
+### 5.2 Notes
+
+- [ ] Note color from the clip color, selection emphasis, border/shadow, and
+  velocity indication.
+- [ ] Note drag move with pitch change, multi-note group movement, snapping,
+  clamping to clip bounds, and preview.
+- [ ] Resize-start handle and resize-end handle. Current only has an end handle.
+- [ ] Delete via double-click and via Delete shortcut.
+- [ ] Create note at pointer with grid length and default velocity.
+- [ ] Note context menu / note preview highlights while playing
+  (`played_pitches`) and temporary preview highlights after audition.
+- [ ] Arrow-key move selection (`move_selection_with_arrows`).
+- [ ] Marquee selection with additive Command/Shift (current has basic marquee;
+  verify additive and selected-note repaint).
+- [ ] Select all, copy, cut, paste, duplicate, delete while the MIDI editor is
+  focused, with `notwig-midi-notes` clipboard marker and type checks.
+- [ ] Time-selection synchronization with the global arranger selection.
+- [ ] Clip edge trim inside the MIDI editor (`ClipChrome` / `chrome_drag`).
+- [ ] Playhead drawing and note audition while playing.
+
+### 5.3 Velocity lane
+
+- [ ] Stem + handle per note, selected width, click-to-set, drag-to-adjust,
+  hover preview, and `EditMidiNotes` on release.
+- [x] Basic velocity bars and drag are present in the builder.
+- [ ] Check that the builder hit-test uses the correct note x positions and
+  that it does not leave `velocity_drag` set when the pointer leaves the lane.
+- [ ] Current builder preview fills the whole lane width instead of a
+  per-note highlight; verify against legacy.
+
+### 5.4 Ported but must be checked
+
+- [ ] Current note move/resize/create/delete and marquee are reimplemented
+  directly in `BuilderMidiEditorRegion`; verify against `note_drag.rs`.
+- [ ] **Coordinate bug candidate:** double-click creation uses
+  `state.ui.state.viewport.x_to_beat(pos.x, note_area.left())`, while note
+  drawing uses `editor.viewport`. These are different viewports. The created
+  note can land at the wrong time whenever the MIDI editor viewport differs
+  from the arranger viewport.
+- [ ] Current note hit-test uses `ROW_HEIGHT` from `geometry`; ensure it is the
+  same row height used by `y_for_pitch` and that pitch scroll is applied
+  consistently.
+- [ ] Current `content_offset` is computed once and used for creation/drag;
+  verify it matches `absolute_offset(clip.range.start, midi.content_start)` for
+  clips with non-zero content start.
+- [ ] Current note resize only resizes the end; check that start-trim from the
+  legacy editor is intentionally deferred.
+- [ ] Current `PreviewNote` fires on click only; verify note audition on drag
+  start/end and while the transport plays.
+
+## 6. Automation editor
+
+Reference: old `views/automation/panel.rs`, `state.rs`, old builder
+`automation/region.rs`; old arranger `track/automation.rs`.
+
+The current `automation/region.rs` is an exact port of the old builder region
+(only `paint_*` renames and `set_min_size` added). The old builder region is a
+read-only preview, not an editor.
+
+- [ ] Resizable/collapsible automation bottom panel (default 300, min 140, max
+  650, collapse 120) with drag handle.
+- [ ] Fixed header/content split (`HEADER_W 150`, ruler 32) and lane area.
+- [ ] Ruler `BeatStrip` with loop range, time selection, play start, and
+  playhead; ruler actions `SetPlayStart` / `SetLoopRange`.
+- [ ] Header shows track name + parameter name (`track — parameter`) and the
+  current curve value at the playhead.
+- [ ] Draw the parent track content behind the curve: clip rectangles, MIDI
+  notes, and audio waveforms.
+- [ ] Editable line editor:
+  - [ ] add point;
+  - [ ] drag point/value;
+  - [ ] delete point;
+  - [ ] select points;
+  - [ ] time/value snapping;
+  - [ ] value formatting;
+  - [ ] bipolar baseline/fill.
+- [ ] Emit `SetAutomationCurve` when the curve is committed. Current region
+  never emits it, so automation cannot be edited.
+- [ ] Time selection and point selection state.
+- [ ] Automation lane rows in the arranger with curve preview and
+  double-click-to-open (see section 3.4).
+- [ ] Clicking the arranger automation menu toggles visible lanes; current
+  `automation_visible_tracks` is unused by the builder arranger.
+
+## 7. Device editor
+
+Reference: old `views/device_editor/mod.rs`, `card.rs`, `params.rs`, `eq.rs`,
+`knob.rs`, `stock_body.rs`, `plugin_kind.rs`, `bracket.rs`, `browser.rs`,
+`extension.rs`, `panel_render.rs`; old builder `device_editor/region.rs`.
+
+The current `device_editor/region.rs` is an exact port of the old builder region
+(only `paint_*` renames and `set_min_size` added). The old builder device editor
+was already a stub; the legacy device editor is not ported.
+
+### 7.1 Device chain
+
+- [ ] Horizontal scrolling device chain with card widths from the spec
+  (`card_width`), not a single column of buttons.
+- [ ] Insertion points (`+`) between devices and after the last device.
+- [ ] Nested container chains, chain tabs, and bracket/nesting lines.
+- [ ] Device card layout:
+  - [ ] drag handle;
+  - [ ] power/bypass button;
+  - [ ] name/type header;
+  - [ ] collapse/expand on double-click;
+  - [ ] plugin window button (`Open plugin window`);
+  - [ ] plugin format tag (VST3/VST2/AU3/AU/CLAP/LV2).
+- [ ] Device drag/reorder:
+  - [ ] drag started on handle;
+  - [ ] drop location between cards or on an arranger lane;
+  - [ ] insertion line / row highlight;
+  - [ ] `MoveDevice` and `MoveDevice` into another track.
+- [ ] Device context menu: Copy device, Cut device, Paste device, Automate
+  parameter, Deactivate/Activate, Remove device.
+- [ ] Panel resize/collapse (`default_height 260`, resize handle,
+  `Drag down to close`).
+- [ ] Empty state: `Select an Arrangement Lane to edit.`
+
+### 7.2 Parameter editors
+
+- [ ] Stock Tool body: polarity L/R, Swap L/R, Volume, Gain, Pan, Width knobs.
+- [ ] Stock Chain body: Wet Gain and Mix knobs.
+- [ ] Generic parameter rows with formatted units and physical values.
+- [ ] Plugin parameter editor:
+  - [ ] search field with hint `Search parameters`;
+  - [ ] clear button;
+  - [ ] scroll area and per-row hover;
+  - [ ] knob control (`knob.rs`) and value text;
+  - [ ] context menu for automation;
+  - [ ] `last_touched_param` tracking.
+- [ ] Current builder shows at most 8 parameters as horizontal sliders and
+  prints non-continuous values with `{:?}`.
+- [ ] Parameter range/step/decimals and bool/enum controls are not respected.
+
+### 7.3 EQ
+
+- [ ] Real EQ response curve from the device parameters, with frequency/gain
+  axes and band labels.
+- [ ] Interactive band handles:
+  - [ ] drag gain/frequency;
+  - [ ] Q handle;
+  - [ ] double-click band;
+  - [ ] select band;
+  - [ ] hover highlight.
+- [ ] Shift/gain/range controls.
+- [ ] Band enable, type combo, Q, gain, and frequency controls.
+- [ ] Spectrum analyzer / real-time curve.
+- [ ] Current builder paints a fixed sine wave labelled `EQ response` and
+  shows the first eight parameters as sliders; it is not connected to EQ
+  parameters.
+
+### 7.4 Device browser
+
+- [ ] `Add Device` window with search focus, search hint, selected row, and
+  keyboard Up/Down/Enter/Escape.
+- [ ] Stock / Extensions / Plugins sections and tags. Current builder window
+  renders a simple text list.
+- [ ] Device row hover/selection colours and pointer cursor.
+- [ ] Scroll to selected row.
+- [ ] Opening the browser from an insertion point inserts at that exact chain
+  index; verify the builder passes `DeviceBrowserState.index`.
+- [ ] Current `device_editor/browser.rs` only defines state; the window lives in
+  `shell/region.rs` and does not implement keyboard selection or icons.
+
+### 7.5 Extension device panels
+
+- [x] Guest device panel leaf and frame painting exist.
+- [ ] Current guest leaf is fixed at `300 × 120`; legacy device cards let the
+  panel fill the card body and forwarded click/keyboard focus.
+- [ ] Verify panel input focus, cursor icons, scroll, and clipboard events.
+
+### 7.6 Ported but must be checked
+
+- [ ] Selected device name/type, chain buttons, generic sliders, fake EQ, and
+  guest leaf are present but were not a faithful device editor.
+- [ ] Current chain buttons only list the main chain; nested chains are not
+  shown or selectable.
+- [ ] Current `SetParam` uses slider value converted to `ParamValue::F64`;
+  verify against param kind, min/max, and unit conversion.
+- [ ] Current parameter widget IDs are `device.param.{param_id}`; verify they
+  remain stable across devices and do not collide.
+- [ ] `AppUiState` no longer carries `expanded_chains`, `collapsed_devices`,
+  `plugin_search`, `device_drag`, `device_insertions`, `eq_band`, `eq_range`,
+  or `eq_drag`, so the corresponding interactions cannot be restored without
+  re-adding state.
+- [ ] `prepare_frame` no longer calls `finish_device_drag`, and the shell no
+  longer calls `draw_device_drag_preview`; even if `MoveDevice` is emitted by a
+  future UI, the old drag lifecycle is missing.
