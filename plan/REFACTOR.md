@@ -16,16 +16,16 @@ soon as its builder implementation lands.
 - [x] Stage 1 — Interaction core
 - [x] Stage 2 — Drawing primitives
 - [x] Stage 3 — Widget library
-- [~] Stage 4 — Region framework and host context (CoreUiState, native core region traits, and the state-aware draw entrypoint done; action routing and region registration remaining)
-- [~] Stage 5 — Shell (app bar, top bar, status bar, command palette, and area overlays ported to UiBuilder; notification/help windows remain)
-- [~] Stage 6 — Sidebar / info (builder sidebar composed beside the body leaf; track volume/pan/mute/solo controls added; device/clip parity remaining)
+- [x] Stage 4 — Region framework and host context
+- [x] Stage 5 — Shell
+- [~] Stage 6 — Sidebar / info (builder sidebar composed beside the main column; track volume/pan/mute/solo controls added; device/clip parity remaining)
 - [~] Stage 7 — Arranger (grid, lanes, clips, selection, playhead, loop range, and clip drag/drop composed; editor-panel parity remaining)
 - [~] Stage 8 — Audio editor (composed with waveform, slice selection, and move/trim drag gestures; remaining curves/actions parity)
 - [~] Stage 9 — MIDI editor (composed with note rendering, selection, and move drag; resize/velocity/marquee parity remaining)
 - [~] Stage 10 — Device editor (composed with chain list, parameter cards, browser overlay, EQ response, and panel placeholder; guest panel host and full parity remaining)
-- [~] Stage 11 — Bottom panels and extension surfaces (core audio, MIDI, device, and automation editor panels composed on UiBuilder; package extension bottom panels and full panel parity remaining)
-- [~] Stage 12 — Windows and remaining views (builder windows for settings, notifications, help, DSP, render, and project picker; full window contents remaining)
-- [ ] Stage 13 — Remove the legacy path
+- [~] Stage 11 — Bottom panels and extension surfaces (core editor panels and package extension panels are builder-hosted; guest-frame painting and full panel parity remaining)
+- [~] Stage 12 — Windows and remaining views (builder windows for settings, notifications, help, DSP, render, project picker, and the device browser; full window contents remaining)
+- [~] Stage 13 — Remove the legacy path (builder body leaf removed; the legacy full-screen fallback and unported window internals remain)
 
 ## Invariants
 

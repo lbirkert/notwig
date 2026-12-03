@@ -16,14 +16,12 @@ use crate::state::OpenedEditor;
 use crate::ui_state::CoreUiState;
 use crate::{Icon, NotwigUi};
 
-/// Guest-leaf key for the un-migrated application body.
-pub const BODY_LEAF: &str = "notwig.core.body";
-
 const APP_BAR_HEIGHT: f32 = 28.0;
 const TOP_BAR_HEIGHT: f32 = 34.0;
 const STATUS_BAR_HEIGHT: f32 = 40.0;
 const AUDIO_EDITOR_HEIGHT: f32 = 200.0;
 const DEVICE_EDITOR_HEIGHT: f32 = 240.0;
+const EXTENSION_PANEL_HEIGHT: f32 = 300.0;
 
 /// Width of the builder sidebar.
 pub const SIDEBAR_WIDTH: f32 = 250.0;
@@ -96,14 +94,20 @@ impl ShellRegion for BuilderShellRegion {
                 && state.ui.automation_editor.is_some();
             let audio_open = state.ui.clip_editor.is_some() && !device_open;
             let midi_open = state.ui.midi_editor.is_some() && !audio_open && !device_open;
-            let editor_height = if device_open {
-                DEVICE_EDITOR_HEIGHT.min(body_height)
-            } else if automation_open || audio_open || midi_open {
-                AUDIO_EDITOR_HEIGHT.min(body_height)
+            let extension_panel = state.ui.extension_bottom_panel.clone();
+            let extension_height = if extension_panel.is_some() {
+                EXTENSION_PANEL_HEIGHT.min(body_height)
             } else {
                 0.0
             };
-            let arranger_height = (body_height - editor_height).max(0.0);
+            let editor_height = if device_open {
+                DEVICE_EDITOR_HEIGHT.min(body_height - extension_height)
+            } else if automation_open || audio_open || midi_open {
+                AUDIO_EDITOR_HEIGHT.min(body_height - extension_height)
+            } else {
+                0.0
+            };
+            let arranger_height = (body_height - editor_height - extension_height).max(0.0);
             if let Some(arranger) = self.arranger.clone() {
                 let arranger_ui = main.child_sized(vec2(main_width, arranger_height));
                 let arranger_ui = match notwig_ext_api::block_on(arranger.draw(state, arranger_ui))
@@ -168,9 +172,35 @@ impl ShellRegion for BuilderShellRegion {
                     };
                     main.add(editor_ui);
                 }
-                main.guest_egui(BODY_LEAF, vec2(1.0, 1.0));
-            } else {
-                main.guest_egui(BODY_LEAF, vec2(main_width, body_height));
+                if let Some(panel_id) = extension_panel {
+                    let theme = Theme::default();
+                    let mut panel = main.child_sized(vec2(main_width, extension_height));
+                    let mut column = panel.column(4.0, Padding::same(6.0));
+                    let mut header = column.row(8.0, Padding::ZERO);
+                    header.label_with_style(
+                        "Extension Panel",
+                        UiTextStyle {
+                            font: UiFont::proportional(13.0),
+                            color: theme.text,
+                        },
+                    );
+                    if header
+                        .button_with_id("extension_bottom_panel.close", "Close")
+                        .pressed()
+                    {
+                        state.ui.close_extension_bottom_panel();
+                    }
+                    column.add(header);
+                    column.guest_egui(
+                        format!(
+                            "{}{panel_id}",
+                            crate::views::bottom_panel::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX
+                        ),
+                        vec2(main_width - 12.0, (extension_height - 44.0).max(1.0)),
+                    );
+                    panel.add(column);
+                    main.add(panel);
+                }
             }
             row.add(main);
             ui.add(row);
@@ -184,9 +214,6 @@ impl ShellRegion for BuilderShellRegion {
                 )),
             };
             ui.add(arranger_ui);
-            ui.guest_egui(BODY_LEAF, vec2(1.0, 1.0));
-        } else {
-            ui.guest_egui(BODY_LEAF, vec2(available.x, body_height));
         }
         status_bar(&mut ui, state, available.x);
         state
@@ -716,6 +743,7 @@ fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
 
 fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     let theme = Theme::default();
+    device_browser_window(ui, state);
     let screen = state.ctx.screen_rect();
     draw_window(
         ui,
@@ -903,4 +931,189 @@ fn draw_window(
         build(ui, state);
     });
     state.ui.window_rects.insert(key.to_owned(), rect);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BrowserCategory {
+    Stock,
+    Extension,
+    Plugin,
+}
+
+#[derive(Clone)]
+struct BrowserChoice {
+    name: String,
+    type_id: String,
+    version: notwig_core::SchemaVersion,
+    kind: notwig_core::DeviceKind,
+    category: BrowserCategory,
+}
+
+fn device_browser_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+    let Some(mut browser) = state.ui.device_browser.take() else {
+        return;
+    };
+    let stock = [
+        (
+            "Tool",
+            notwig_core::dsp::stock::TOOL_TYPE_ID,
+            notwig_core::DeviceKind::AudioFx,
+        ),
+        (
+            "EQ",
+            notwig_core::dsp::stock::EQ_TYPE_ID,
+            notwig_core::DeviceKind::AudioFx,
+        ),
+        (
+            "Chain",
+            notwig_core::dsp::stock::CHAIN_TYPE_ID,
+            notwig_core::DeviceKind::Container,
+        ),
+    ]
+    .into_iter()
+    .map(|(name, type_id, kind)| BrowserChoice {
+        name: name.to_owned(),
+        type_id: type_id.to_owned(),
+        version: notwig_core::SchemaVersion::V0,
+        kind,
+        category: BrowserCategory::Stock,
+    })
+    .collect::<Vec<_>>();
+    let extensions = state
+        .ui
+        .registry
+        .iter()
+        .filter(|spec| {
+            spec.type_id != notwig_core::dsp::stock::TOOL_TYPE_ID
+                && spec.type_id != notwig_core::dsp::stock::EQ_TYPE_ID
+                && spec.type_id != notwig_core::dsp::stock::CHAIN_TYPE_ID
+        })
+        .map(|spec| BrowserChoice {
+            name: spec.name.clone(),
+            type_id: spec.type_id.clone(),
+            version: spec.version,
+            kind: spec.kind,
+            category: BrowserCategory::Extension,
+        })
+        .collect::<Vec<_>>();
+    let plugins = state
+        .runtime
+        .plugins
+        .iter()
+        .map(|plugin| BrowserChoice {
+            name: plugin.name.clone(),
+            type_id: plugin.type_id.clone(),
+            version: notwig_core::SchemaVersion::V0,
+            kind: plugin.kind,
+            category: BrowserCategory::Plugin,
+        })
+        .collect::<Vec<_>>();
+    let theme = Theme::default();
+    let screen = state.ctx.screen_rect();
+    let mut rect =
+        *state
+            .ui
+            .window_rects
+            .get("device-browser")
+            .unwrap_or(&egui::Rect::from_min_size(
+                egui::pos2(screen.center().x - 190.0, screen.top() + 100.0),
+                vec2(380.0, 440.0),
+            ));
+    let mut chosen: Option<BrowserChoice> = None;
+    let mut close = false;
+    notwig_ui::widgets::window(ui, "window.device-browser", &mut rect, "Add Device", |ui| {
+        let response =
+            notwig_ui::widgets::text_edit(ui, "device.browser.search", &mut browser.search);
+        if browser.focus_search {
+            ui.request_focus("device.browser.search");
+            browser.focus_search = false;
+        }
+        if response.pressed() {
+            browser.selected = 0;
+        }
+        ui.separator();
+        let needle = browser.search.to_lowercase();
+        let matches = |choice: &BrowserChoice| {
+            needle.is_empty()
+                || choice.name.to_lowercase().contains(&needle)
+                || choice.type_id.to_lowercase().contains(&needle)
+        };
+        let mut rows = ui.column(2.0, Padding::ZERO);
+        let mut section = |rows: &mut UiBuilder, label: &str, entries: &[BrowserChoice]| {
+            let filtered = entries
+                .iter()
+                .filter(|choice| matches(choice))
+                .collect::<Vec<_>>();
+            if filtered.is_empty() {
+                return;
+            }
+            rows.label_with_style(
+                label,
+                UiTextStyle {
+                    font: UiFont::proportional(10.0),
+                    color: theme.text_muted,
+                },
+            );
+            for choice in filtered {
+                let tag = match choice.category {
+                    BrowserCategory::Stock => "",
+                    BrowserCategory::Extension => "EXT",
+                    BrowserCategory::Plugin => "PLUGIN",
+                };
+                let label = if tag.is_empty() {
+                    choice.name.clone()
+                } else {
+                    format!("{}  ·  {tag}", choice.name)
+                };
+                if rows
+                    .button_with_id(format!("device.browser.{}", choice.type_id), label)
+                    .pressed()
+                {
+                    chosen = Some(choice.clone());
+                }
+            }
+        };
+        section(&mut rows, "STOCK", &stock);
+        section(&mut rows, "EXTENSIONS", &extensions);
+        section(&mut rows, "PLUGINS", &plugins);
+        ui.add(rows);
+        if ui
+            .button_with_id("device.browser.cancel", "Close")
+            .pressed()
+        {
+            close = true;
+        }
+    });
+    state.ui.window_rects.insert("device-browser".into(), rect);
+    if let Some(choice) = chosen {
+        match choice.category {
+            BrowserCategory::Stock => state.ui.emit(UiIntent::InsertStockDevice {
+                track_id: browser.track_id,
+                chain_id: browser.chain_id,
+                type_id: choice.type_id,
+                kind: choice.kind,
+                index: Some(browser.index),
+            }),
+            BrowserCategory::Extension => state.ui.emit(UiIntent::InsertDevice {
+                track_id: browser.track_id,
+                chain_id: browser.chain_id,
+                type_id: choice.type_id,
+                version: choice.version,
+                kind: choice.kind,
+                index: Some(browser.index),
+            }),
+            BrowserCategory::Plugin => state.ui.emit(UiIntent::InsertPlugin {
+                track_id: browser.track_id,
+                chain_id: browser.chain_id,
+                type_id: choice.type_id,
+                kind: choice.kind,
+                index: Some(browser.index),
+            }),
+        }
+        state.ui.device_browser = None;
+    } else if close {
+        state.ui.device_browser = None;
+    } else {
+        state.ui.device_browser = Some(browser);
+    }
 }

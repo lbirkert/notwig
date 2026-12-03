@@ -795,10 +795,10 @@ impl eframe::App for NotwigApp {
         let app_extension =
             notwig_ext_core::AppExtension::from_registry(self.workspace.core_extensions());
         let ui_host = crate::ui_host::UiHost::new(ctx.clone());
-        let mut intents = Vec::new();
         let (actions, leaves, scene) = {
             let ui = &mut self.ui;
             let doc = &self.workspace.doc;
+            ui.prepare_frame(ctx, doc, &runtime);
             let mut state = notwig_ext_core::CoreUiState {
                 ui,
                 doc,
@@ -807,18 +807,19 @@ impl eframe::App for NotwigApp {
             };
             ui_host.draw_core(ctx, ctx.screen_rect(), &app_extension, &mut state)
         };
-        for (key, _rect) in leaves {
+        let mut intents = std::mem::take(&mut self.ui.intents);
+        for (key, rect) in leaves {
             if key == notwig_ext_core::LEGACY_APP_LEAF {
                 intents = self.ui.show(ctx, &self.workspace.doc, &runtime);
-            } else if key == notwig_ext_core::BODY_LEAF {
-                intents = notwig_ext_core::show_body(
+            } else if let Some(panel_id) =
+                key.strip_prefix(notwig_ext_core::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX)
+            {
+                notwig_ext_core::paint_extension_bottom_panel_leaf(
                     &mut self.ui,
                     ctx,
                     &self.workspace.doc,
-                    &runtime,
-                    notwig_ext_core::SIDEBAR_WIDTH,
-                    notwig_ext_core::SHELL_TOP_HEIGHT,
-                    notwig_ext_core::SHELL_BOTTOM_HEIGHT,
+                    panel_id,
+                    rect,
                 );
             }
         }

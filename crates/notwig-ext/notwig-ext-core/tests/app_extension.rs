@@ -11,7 +11,7 @@ use notwig_core::{
 use notwig_ext_api::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_ext_core::{
     AppExtension, ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion,
-    AutomationEditorState, BODY_LEAF, BuilderArrangerRegion, BuilderAudioEditorRegion,
+    AutomationEditorState, BuilderArrangerRegion, BuilderAudioEditorRegion,
     BuilderAutomationEditorRegion, BuilderDeviceEditorRegion, BuilderMidiEditorRegion,
     BuilderShellRegion, BuilderSidebarRegion, ClipEditorState, CoreUiState, DeviceEditorRegion,
     EP_CORE_ARRANGER, EP_CORE_SHELL, MidiEditorBottomPanelRegion, MidiEditorState, NotwigUi,
@@ -240,7 +240,7 @@ fn core_app_without_regions_draws_the_legacy_leaf() {
 }
 
 #[test]
-fn builder_shell_emits_the_body_leaf() {
+fn builder_shell_does_not_emit_a_legacy_body_leaf() {
     let mut registry = notwig_ext_api::CoreExtensionRegistry::new();
     registry
         .register(
@@ -262,7 +262,7 @@ fn builder_shell_emits_the_body_leaf() {
     };
     let ui = block_on(app.draw_with(&mut state, root())).unwrap();
     let scene = ui.scene(vec2(400.0, 300.0));
-    assert!(scene.guest_leaves().any(|(key, _)| key == BODY_LEAF));
+    assert_eq!(scene.guest_leaves().count(), 0);
 }
 
 #[test]
@@ -287,7 +287,7 @@ fn builder_shell_composes_the_sidebar() {
     };
     let ui = block_on(shell.draw(&mut state, root())).unwrap();
     let scene = ui.scene(vec2(400.0, 300.0));
-    assert!(scene.guest_leaves().any(|(key, _)| key == BODY_LEAF));
+    assert_eq!(scene.guest_leaves().count(), 0);
 }
 
 #[test]
@@ -758,4 +758,61 @@ fn builder_automation_editor_draws_an_open_lane() {
     };
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     assert!(ui.size().y > 0.0);
+}
+
+#[test]
+fn builder_shell_emits_an_extension_panel_leaf() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let mut ui_state = NotwigUi::default();
+    ui_state.open_extension_bottom_panel("test.panel");
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    assert!(scene.guest_leaves().any(|(key, _)| key
+        == format!(
+            "{}{}",
+            notwig_ext_core::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX,
+            "test.panel"
+        )));
+}
+
+#[test]
+fn builder_shell_draws_the_device_browser_window() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let mut ui_state = NotwigUi::default();
+    notwig_ext_core::open_device_browser(&mut ui_state, id::<Track>(2), id::<DeviceChain>(102), 0);
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    assert!(ui.size().y > 0.0);
+    assert!(ui_state.device_browser.is_some());
 }

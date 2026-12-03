@@ -57,6 +57,17 @@ pub fn show_without_status(
     ui.show_without_status(ctx, doc, runtime)
 }
 
+/// Paints an extension bottom panel inside a builder guest leaf.
+pub fn paint_extension_bottom_panel_leaf(
+    ui: &mut NotwigUi,
+    ctx: &egui::Context,
+    doc: &notwig_core::ProjectDoc,
+    panel_id: &str,
+    rect: egui::Rect,
+) {
+    ui.extension_bottom_panel_leaf(ctx, doc, panel_id, rect);
+}
+
 /// Opens the device browser for a track chain.
 pub fn open_device_browser(
     ui: &mut NotwigUi,
@@ -102,13 +113,14 @@ pub use views::audio_editor::region::BuilderAudioEditorRegion;
 pub use views::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
 pub use views::automation::AutomationEditorState;
 pub use views::automation::region::BuilderAutomationEditorRegion;
+pub use views::bottom_panel::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX;
 pub use views::device_editor::region::BuilderDeviceEditorRegion;
 pub use views::info::region::BuilderSidebarRegion;
 pub use views::midi_editor::MidiEditorState;
 pub use views::midi_editor::region::BuilderMidiEditorRegion;
 pub use views::settings::SettingsCategory;
 pub use views::shell::{
-    BODY_LEAF, BuilderShellRegion, NotwigUi, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH,
+    BuilderShellRegion, NotwigUi, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH,
 };
 pub use waveform::{AudioWaveform, WaveformCache};
 pub use widgets::format_beats;

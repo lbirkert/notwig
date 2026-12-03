@@ -32,9 +32,7 @@ mod status_bar;
 mod top_bar;
 
 pub(crate) use layout::track_depth;
-pub use region::{
-    BODY_LEAF, BuilderShellRegion, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH,
-};
+pub use region::{BuilderShellRegion, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH};
 
 pub struct NotwigUi {
     pub state: UiState,
@@ -233,6 +231,7 @@ struct ShowOptions {
     skip_midi_editor: bool,
     skip_device_editor: bool,
     skip_automation_editor: bool,
+    skip_device_browser: bool,
     skip_windows: bool,
     left_inset: f32,
     top_inset: f32,
@@ -323,6 +322,7 @@ impl NotwigUi {
                 skip_midi_editor: true,
                 skip_device_editor: true,
                 skip_automation_editor: true,
+                skip_device_browser: true,
                 skip_windows: true,
                 left_inset,
                 top_inset,
@@ -331,14 +331,16 @@ impl NotwigUi {
         )
     }
 
-    fn show_inner(
-        &mut self,
-        ctx: &egui::Context,
-        doc: &ProjectDoc,
-        runtime: &RuntimeView,
-        options: ShowOptions,
-    ) -> Vec<UiIntent> {
-        self.skip_status_bar = options.skip_status_bar;
+    /// Runs the non-drawing part of a frame before the extension tree is drawn.
+    ///
+    /// The builder entrypoint owns all drawing, but document sanitizing,
+    /// file drops, drag previews, and keyboard shortcuts must run once per
+    /// frame before widgets read their state.
+    pub fn prepare_frame(&mut self, ctx: &egui::Context, doc: &ProjectDoc, runtime: &RuntimeView) {
+        self.prepare_inner(ctx, doc, runtime);
+    }
+
+    fn prepare_inner(&mut self, ctx: &egui::Context, doc: &ProjectDoc, runtime: &RuntimeView) {
         if !self.initialized {
             theme::apply(ctx);
             self.initialized = true;
@@ -366,7 +368,19 @@ impl NotwigUi {
         } else {
             self.handle_shortcuts(ctx, doc, runtime);
         }
+        self.finish_device_drag(ctx, doc);
         self.extension_panel_keyboard = false;
+    }
+
+    fn show_inner(
+        &mut self,
+        ctx: &egui::Context,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+        options: ShowOptions,
+    ) -> Vec<UiIntent> {
+        self.skip_status_bar = options.skip_status_bar;
+        self.prepare_inner(ctx, doc, runtime);
         if !options.skip_app_bar {
             Self::app_bar(ctx, doc, runtime);
         }
@@ -395,7 +409,9 @@ impl NotwigUi {
         {
             (panel.render)(self, ctx, doc, runtime);
         }
-        self.device_browser_window(ctx, doc, runtime);
+        if !options.skip_device_browser {
+            self.device_browser_window(ctx, doc, runtime);
+        }
         if !options.skip_command_palette {
             self.command_palette_window(ctx, doc, runtime);
         }
