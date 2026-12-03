@@ -1,0 +1,347 @@
+//! Software raster comparison between egui widgets and `UiBuilder` widgets.
+
+#![allow(unused_must_use)]
+#![allow(
+    clippy::cast_lossless,
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    clippy::similar_names,
+    clippy::too_many_lines
+)]
+use egui::{RawInput, Rect, pos2, vec2};
+use notwig_ext_api::UiBuilder;
+use notwig_ext_core::UiInput;
+
+struct Image {
+    pixels: Vec<[u8; 3]>,
+}
+
+fn sample(image: &egui::ColorImage, u: f32, v: f32) -> [f32; 4] {
+    let [width, height] = image.size;
+    if width == 0 || height == 0 {
+        return [1.0; 4];
+    }
+    let x = (u * width as f32 - 0.5).clamp(0.0, (width - 1) as f32);
+    let y = (v * height as f32 - 0.5).clamp(0.0, (height - 1) as f32);
+    let color = image.pixels[y as usize * width + x as usize];
+    [
+        color.r() as f32 / 255.0,
+        color.g() as f32 / 255.0,
+        color.b() as f32 / 255.0,
+        color.a() as f32 / 255.0,
+    ]
+}
+
+fn rasterize(
+    ctx: &egui::Context,
+    shapes: Vec<egui::epaint::ClippedShape>,
+    pixels_per_point: f32,
+    width: usize,
+    height: usize,
+) -> Image {
+    let primitives = ctx.tessellate(shapes, pixels_per_point);
+    let font = ctx.fonts(egui::text::Fonts::image);
+    let mut pixels = vec![[0u8; 3]; width * height];
+    for primitive in primitives {
+        let clip = primitive.clip_rect;
+        let x0 = (clip.min.x * pixels_per_point).floor().max(0.0) as usize;
+        let y0 = (clip.min.y * pixels_per_point).floor().max(0.0) as usize;
+        let x1 = ((clip.max.x * pixels_per_point).ceil() as usize).min(width);
+        let y1 = ((clip.max.y * pixels_per_point).ceil() as usize).min(height);
+        let egui::epaint::Primitive::Mesh(mesh) = primitive.primitive else {
+            continue;
+        };
+        let texture = match mesh.texture_id {
+            egui::TextureId::Managed(0) => Some(&font),
+            _ => None,
+        };
+        for triangle in mesh.indices.chunks_exact(3) {
+            let a = mesh.vertices[triangle[0] as usize];
+            let b = mesh.vertices[triangle[1] as usize];
+            let c = mesh.vertices[triangle[2] as usize];
+            let pa = a.pos * pixels_per_point;
+            let pb = b.pos * pixels_per_point;
+            let pc = c.pos * pixels_per_point;
+            let min_x = pa.x.min(pb.x).min(pc.x).floor().max(x0 as f32) as isize;
+            let max_x = pa.x.max(pb.x).max(pc.x).ceil().min(x1 as f32) as isize;
+            let min_y = pa.y.min(pb.y).min(pc.y).floor().max(y0 as f32) as isize;
+            let max_y = pa.y.max(pb.y).max(pc.y).ceil().min(y1 as f32) as isize;
+            let area = (pb.x - pa.x) * (pc.y - pa.y) - (pb.y - pa.y) * (pc.x - pa.x);
+            if area.abs() < f32::EPSILON {
+                continue;
+            }
+            for py in min_y..max_y {
+                for px in min_x..max_x {
+                    let p = pos2(px as f32 + 0.5, py as f32 + 0.5);
+                    let w0 = ((pb.x - p.x) * (pc.y - p.y) - (pb.y - p.y) * (pc.x - p.x)) / area;
+                    let w1 = ((pc.x - p.x) * (pa.y - p.y) - (pc.y - p.y) * (pa.x - p.x)) / area;
+                    let w2 = 1.0 - w0 - w1;
+                    if w0 < -0.0001 || w1 < -0.0001 || w2 < -0.0001 {
+                        continue;
+                    }
+                    let uv = egui::pos2(
+                        w0 * a.uv.x + w1 * b.uv.x + w2 * c.uv.x,
+                        w0 * a.uv.y + w1 * b.uv.y + w2 * c.uv.y,
+                    );
+                    let tex = texture.map(|texture| sample(texture, uv.x, uv.y));
+                    let mut color = [0.0f32; 4];
+                    for (weight, vertex) in [(w0, a), (w1, b), (w2, c)] {
+                        let mut rgba = [
+                            vertex.color.r() as f32 / 255.0,
+                            vertex.color.g() as f32 / 255.0,
+                            vertex.color.b() as f32 / 255.0,
+                            vertex.color.a() as f32 / 255.0,
+                        ];
+                        if let Some(tex) = tex {
+                            rgba[0] *= tex[0];
+                            rgba[1] *= tex[1];
+                            rgba[2] *= tex[2];
+                            rgba[3] *= tex[3];
+                        }
+                        for index in 0..4 {
+                            color[index] += weight * rgba[index];
+                        }
+                    }
+                    let alpha = color[3].clamp(0.0, 1.0);
+                    let index = py as usize * width + px as usize;
+                    let dst = pixels[index];
+                    for channel in 0..3 {
+                        let dst = dst[channel] as f32 / 255.0;
+                        let out = color[channel] * alpha + dst * (1.0 - alpha);
+                        pixels[index][channel] = (out * 255.0).round().clamp(0.0, 255.0) as u8;
+                    }
+                }
+            }
+        }
+    }
+    Image { pixels }
+}
+
+fn screen() -> Rect {
+    Rect::from_min_size(pos2(0.0, 0.0), vec2(200.0, 100.0))
+}
+
+fn reference(ctx: &egui::Context, mut build: impl FnMut(&mut egui::Ui)) -> Image {
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(screen()),
+            time: Some(0.0),
+            ..Default::default()
+        },
+        |ctx| {
+            let mut ui = egui::Ui::new(
+                ctx.clone(),
+                egui::Id::new("pixels.reference"),
+                egui::UiBuilder::new()
+                    .max_rect(screen())
+                    .layout(egui::Layout::top_down(egui::Align::LEFT)),
+            );
+            build(&mut ui);
+        },
+    );
+    let pixels_per_point = output.pixels_per_point;
+    rasterize(ctx, output.shapes, pixels_per_point, 200, 100)
+}
+
+fn builder(ctx: &egui::Context, build: impl FnOnce(&mut UiBuilder)) -> Image {
+    notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
+    let mut ui = UiBuilder::new(screen(), UiInput::default());
+    let mut column = ui.column(0.0, notwig_ext_core::ui_layout::Padding::ZERO);
+    build(&mut column);
+    column.set_min_size(screen().size());
+    ui.add(column);
+    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let scene = renderer.layout(&ui.finish(), screen().size());
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(screen()),
+            time: Some(0.0),
+            ..Default::default()
+        },
+        |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Background,
+                egui::Id::new("pixels.builder"),
+            ));
+            renderer.paint(&scene, &painter);
+        },
+    );
+    let pixels_per_point = output.pixels_per_point;
+    rasterize(ctx, output.shapes, pixels_per_point, 200, 100)
+}
+
+fn difference(left: &Image, right: &Image) -> (usize, usize) {
+    let mut differing = 0;
+    let mut worst = 0;
+    for (a, b) in left.pixels.iter().zip(&right.pixels) {
+        let delta = (0..3).map(|i| a[i].abs_diff(b[i])).max().unwrap_or(0);
+        if delta > 2 {
+            differing += 1;
+        }
+        worst = worst.max(delta as usize);
+    }
+    (differing, worst)
+}
+
+#[test]
+fn button_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference(&ctx, |ui| {
+        ui.button("Click me");
+    });
+    let builder = builder(&ctx, |ui| {
+        ui.button_with_id("pixels.button", "Click me");
+    });
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "button differs in {differing} pixels (worst channel delta {worst})"
+    );
+}
+
+#[test]
+fn label_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference(&ctx, |ui| {
+        ui.label("Hello, Notwig");
+    });
+    let builder = builder(&ctx, |ui| {
+        ui.label("Hello, Notwig");
+    });
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "label differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn checkbox_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference(&ctx, |ui| {
+        ui.checkbox(&mut true.clone(), "Checkbox");
+    });
+    let builder = builder(&ctx, |ui| {
+        notwig_ui::widgets::checkbox(ui, "pixels.checkbox", "Checkbox", &mut true.clone());
+    });
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "checkbox differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn radio_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference(&ctx, |ui| {
+        ui.radio(false, "Choice");
+    });
+    let builder = builder(&ctx, |ui| {
+        notwig_ui::widgets::radio_button(ui, "pixels.radio", "Choice", false);
+    });
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "radio differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn progress_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference(&ctx, |ui| {
+        ui.add(egui::ProgressBar::new(0.5).desired_width(220.0));
+    });
+    let builder = builder(&ctx, |ui| {
+        notwig_ui::widgets::progress_bar(ui, "pixels.progress", 0.5, 220.0);
+    });
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "progress differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn selectable_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference(&ctx, |ui| {
+        ui.selectable_label(true, "Selected");
+    });
+    let builder = builder(&ctx, |ui| {
+        notwig_ui::widgets::selectable_label(ui, "pixels.selectable", "Selected", true);
+    });
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "selectable differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn slider_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference(&ctx, |ui| {
+        ui.add(egui::Slider::new(&mut 0.5_f32, 0.0..=1.0).show_value(false));
+    });
+    let builder = builder(&ctx, |ui| {
+        notwig_ui::widgets::slider(ui, "pixels.slider", &mut 0.5, 0.0, 1.0, 120.0);
+    });
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "slider differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn spinner_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference(&ctx, |ui| {
+        ui.spinner();
+    });
+    let builder = builder(&ctx, |ui| {
+        notwig_ui::widgets::spinner(ui, "pixels.spinner", 24.0);
+    });
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "spinner differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn vertical_slider_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference(&ctx, |ui| {
+        ui.add(egui::Slider::new(&mut 0.5_f32, 0.0..=1.0).vertical());
+    });
+    let builder = builder(&ctx, |ui| {
+        notwig_ui::widgets::vertical_slider(ui, "pixels.vertical", &mut 0.5, 0.0, 1.0, 120.0);
+    });
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "vertical slider differs in {differing} pixels (worst {worst})"
+    );
+}

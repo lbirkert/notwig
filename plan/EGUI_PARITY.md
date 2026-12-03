@@ -31,12 +31,13 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] drag value
 - [x] progress bar
 - [x] spinner
-- [ ] vertical slider
+- [x] vertical slider
 
 ### Text input
 - [x] single-line text edit (basic)
-- [ ] multiline text edit
-- [ ] selection, cursor movement, copy/paste, password mode
+- [x] multiline text edit (basic)
+- [x] selection, cursor movement, copy/paste
+- [ ] password mode / text hint and validation
 - [x] combo box / dropdown (basic)
 - [ ] text hint and validation
 
@@ -72,7 +73,7 @@ parity tests must compare geometry and, where possible, painted output.
 ### Rendering parity
 - [x] shared host font assets for measurement and paint
 - [x] egui theme colors for buttons/inputs
-- [ ] pixel-comparison harness against egui
+- [x] pixel-comparison harness against egui (software rasterizer)
 - [ ] parity coverage for every widget state (inactive/hover/active/focus)
 
 ## Work order

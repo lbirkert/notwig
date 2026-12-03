@@ -224,3 +224,72 @@ fn combo_box_uses_the_shared_select_behavior() {
     assert_eq!(value, 0);
     assert!(!open);
 }
+
+#[test]
+fn vertical_slider_uses_a_24_point_cross_axis() {
+    let mut ui = root(UiInput::default());
+    let mut value = 0.5;
+    let response =
+        notwig_ui::widgets::vertical_slider(&mut ui, "vertical", &mut value, 0.0, 1.0, 120.0);
+    assert_eq!(response.rect.width(), 24.0);
+    assert_eq!(response.rect.height(), 120.0);
+}
+
+#[test]
+fn text_edit_moves_cursor_with_arrows() {
+    let mut ui = root(UiInput {
+        focus_id: Some("field".into()),
+        key_left: true,
+        ..Default::default()
+    });
+    ui.set_text_state(
+        "field",
+        notwig_ui::TextState {
+            cursor: 2,
+            anchor: None,
+        },
+    );
+    let mut text = "abcd".to_string();
+    let _ = notwig_ui::widgets::text_edit(&mut ui, "field", &mut text);
+    assert_eq!(ui.text_state("field").cursor, 1);
+    assert_eq!(text, "abcd");
+}
+
+#[test]
+fn text_edit_selection_and_paste_replace_the_selection() {
+    let mut ui = root(UiInput {
+        focus_id: Some("field".into()),
+        clipboard_paste: Some("XY".into()),
+        ..Default::default()
+    });
+    ui.set_text_state(
+        "field",
+        notwig_ui::TextState {
+            cursor: 1,
+            anchor: Some(3),
+        },
+    );
+    let mut text = "abcd".to_string();
+    let _ = notwig_ui::widgets::text_edit(&mut ui, "field", &mut text);
+    assert_eq!(text, "aXYd");
+    assert_eq!(ui.text_state("field").cursor, 3);
+}
+
+#[test]
+fn text_edit_copies_selection_to_the_clipboard() {
+    let mut ui = root(UiInput {
+        focus_id: Some("field".into()),
+        clipboard_copy: true,
+        ..Default::default()
+    });
+    ui.set_text_state(
+        "field",
+        notwig_ui::TextState {
+            cursor: 1,
+            anchor: Some(3),
+        },
+    );
+    let mut text = "abcd".to_string();
+    let _ = notwig_ui::widgets::text_edit(&mut ui, "field", &mut text);
+    assert_eq!(ui.take_clipboard().as_deref(), Some("bc"));
+}

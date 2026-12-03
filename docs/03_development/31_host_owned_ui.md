@@ -292,7 +292,8 @@ flowchart TD
   P[paint PlacedNode] --> Clip[Painter::with_clip_rect]
   Clip --> K{PlacedKind}
   K -->|Label| T[font-shape text, painter.galley]
-  K -->|Button| B[fill + stroke + centered galley]
+  K -->|TextEdit| E[frame, selection rects, cursor, galley]
+  K -->|Button| B[shared fill+stroke rect, centered galley]
   K -->|Separator| S[line segment]
   K -->|Container/Scroll/Spacer| N[no shape]
   K -->|GuestEgui| G[skip; host composites]
@@ -310,7 +311,51 @@ Guest-egui leaves are skipped during paint. `Scene::guest_leaves()` yields
 `(key, rect)` so the host can composite an existing panel frame into that
 viewport.
 
-## 8. Current gaps
+Filled and stroked rectangles are emitted as one `RectShape`. Drawing fill and
+stroke as separate shapes feathers them independently and produces visible
+corner differences; a single shape is required for egui-identical corners.
+Overlays (windows, popups, option lists) are positioned in root coordinates and
+are clipped only by the root clip rect, so a popup opened inside a narrow column
+can still cover the whole window.
+
+### Text editing
+
+`UiInput` carries the platform text events, arrow/home/end/delete keys, clipboard
+copy/cut/paste, and per-widget `TextState` (`cursor` and selection `anchor`, in
+character indices). `widgets::text_edit` owns the editing operations: selection
+replacement, character-wise cursor movement, backspace/delete, home/end,
+select-all, copy/cut/paste, and Enter-to-commit for single-line fields. The host
+persists `ui_text_states` alongside pointer capture and focus, and applies
+clipboard writes through `Context::copy_text`.
+
+`PlacedKind::TextEdit` carries the final text, cursor, anchor, focus state, and
+wrap width. The renderer draws the frame, per-row selection rectangles from the
+laid-out galley, and the cursor line. This keeps text geometry in the host font
+engine and avoids serializing glyphs.
+
+### Theme parity
+
+`notwig_ui::palette` is the single color source. The builder `Theme` default,
+the renderer `Theme` default, and `notwig-ext-core`'s egui visuals all derive
+from it, so reference egui widgets and builder widgets use identical fills,
+strokes, selection colors, corner radii, and text colors.
+
+## 8. Parity verification
+
+Two test layers guard parity:
+
+- `crates/notwig-app/tests/ui_parity.rs` compares widget rectangles with the
+  corresponding egui widgets at the same font scale and style.
+- `crates/notwig-app/tests/ui_pixels.rs` runs egui and `UiBuilder` into separate
+  frames, tessellates both, and rasterizes the meshes with a small software
+  rasterizer (font atlas sampling included). It asserts byte-identical pixels
+  for labels, buttons, checkboxes, radio buttons, progress bars, selectable
+  labels, and sliders.
+
+The showcase lives in `notwig_app::ui_showcase` so the same functions drive the
+example binary and can be reused by parity tests.
+
+## 9. Current gaps
 
 - Feature parity work continues for full settings pages, automation-lane
   editing, track/clip context menus, audio gain/fade editing, and extension
