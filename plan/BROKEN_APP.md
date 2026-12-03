@@ -1050,7 +1050,41 @@ wrong, but the old shell was calibrated against the old metrics.
   relied on clipping (command palette, device browser, menus) still clip
   correctly.
 
-### 12.3 Tests and coverage
+### 12.3 Shared timeline and form widgets removed
+
+The whole shared timeline widget layer was deleted or reduced, which is why the
+legacy editors cannot be ported without rebuilding it:
+
+- [ ] `widgets/draggable_number.rs` deleted. Used by clip start/end/length,
+  EQ shift/gain/frequency/Q, and other numeric fields.
+- [ ] `widgets/form.rs` deleted. Used by settings select rows, section
+  headings, and combo rows.
+- [ ] `widgets/timeline/beat_strip/` deleted (`mod.rs`, `loop.rs`,
+  `paint.rs`): bar/beat ruler, loop range drag, play-start marker, playhead,
+  time-selection markers.
+- [ ] `widgets/timeline/clip.rs` deleted: clip colour resolution, clip chrome
+  layout, recording-take and payload previews, clip hit geometry.
+- [ ] `widgets/timeline/clip_chrome.rs` deleted: clip edge trim handles and
+  `ClipChromeDrag`.
+- [ ] `widgets/timeline/playhead.rs` deleted: playhead only while playing.
+- [ ] `widgets/timeline/selection.rs` deleted: time-selection fill and markers.
+- [ ] `widgets/timeline/snap_controls.rs` deleted: grid/snap selector and
+  `CONTROLS_WIDTH`.
+- [ ] `widgets/timeline/drop_preview.rs` deleted: audio/device drop previews.
+- [ ] `widgets/timeline/mod.rs` no longer exports `horizontal_scrollbar`,
+  `grid_color`, `draw_playhead`, `snap_controls`, clip types, or timeline
+  test API.
+- [ ] `widgets/mod.rs` no longer re-exports `format_db`, `format_param`,
+  `draggable_number`, `curve_selection`, `draw_stereo_meter`, `knob`,
+  `value_drag`, `volume_fader`, or `collapse_handle`.
+- [ ] `widgets/timeline/interaction.rs` lost `pointer_delta`,
+  `selection_range`, `drag_start_pos`, `drag_current_pos`, `navigation_update`,
+  `timeline_navigation`, and `timeline_navigation_unbounded`. Current only has
+  `snapped_start`, `snapped_shift`, and `trim_range`.
+- [ ] `TimelineGrid` still exists (`widgets/timeline_grid.rs`) and is used by
+  the builder regions, but the rest of the timeline toolkit is gone.
+
+### 12.4 Tests and coverage
 
 - [ ] These old integration tests no longer exist in the current tree:
   `arranger.rs`, `arranger_clip_handles.rs`, `arranger_layout.rs`,
