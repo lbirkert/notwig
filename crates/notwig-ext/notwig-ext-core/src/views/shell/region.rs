@@ -248,7 +248,7 @@ fn icon_button(ui: &mut UiBuilder, id: &str, icon: Icon, selected: bool) -> notw
     if selected {
         stack.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.accent_dim, 3.0);
     }
-    stack.label_with_style(icon.glyph().to_string(), icon_style(theme, selected));
+    stack.label_centered(icon.glyph().to_string(), icon_style(theme, selected), size);
     stack.set_min_size(size);
     ui.add_with_response(stack, id)
 }

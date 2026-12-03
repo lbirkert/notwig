@@ -7,7 +7,7 @@ use crate::{Response, Theme, UiBuilder};
 
 fn label_style(theme: Theme) -> UiTextStyle {
     UiTextStyle {
-        font: UiFont::proportional(13.0),
+        font: UiFont::proportional(12.5),
         color: theme.text,
     }
 }
@@ -20,9 +20,10 @@ pub fn checkbox(
     checked: &mut bool,
 ) -> Response {
     let theme = Theme::default();
-    let mut row = ui.row(6.0, Padding::same(2.0));
+    let mut row = ui.row_centered(4.0, Padding::ZERO);
     let mut marker = row.stack(Padding::ZERO);
-    let box_rect = Rect::from_min_size(Pos2::ZERO, Vec2::splat(16.0));
+    marker.set_min_size(Vec2::new(14.0, 24.0));
+    let box_rect = Rect::from_min_size(Pos2::new(0.0, 5.0), Vec2::splat(14.0));
     marker.paint_rect_filled(
         box_rect,
         if *checked {
@@ -41,13 +42,13 @@ pub fn checkbox(
     if *checked {
         marker.paint_line(
             vec![
-                Pos2::new(3.0, 8.0),
-                Pos2::new(6.5, 12.0),
-                Pos2::new(13.0, 4.0),
+                Pos2::new(2.0, 12.0),
+                Pos2::new(5.5, 15.5),
+                Pos2::new(12.0, 7.0),
             ],
             theme.panel,
             2.0,
-            Vec2::splat(16.0),
+            Vec2::new(14.0, 24.0),
         );
     }
     marker.set_min_size(Vec2::splat(16.0));
@@ -63,7 +64,7 @@ pub fn checkbox(
 /// Draws a switch and toggles `on` when pressed.
 pub fn switch(ui: &mut UiBuilder, id: impl Into<String>, label: &str, on: &mut bool) -> Response {
     let theme = Theme::default();
-    let mut row = ui.row(6.0, Padding::same(2.0));
+    let mut row = ui.row_centered(4.0, Padding::ZERO);
     let mut marker = row.stack(Padding::ZERO);
     let size = vec2(30.0, 16.0);
     let track = Rect::from_min_size(Pos2::ZERO, size);
@@ -94,22 +95,26 @@ pub fn slider(
     width: f32,
 ) -> Response {
     let theme = Theme::default();
-    let size = vec2(width, 18.0);
+    let size = vec2(width, 24.0);
+    let rail_height = 8.0;
     let mut stack = ui.stack(Padding::ZERO);
-    let track = Rect::from_min_size(Pos2::ZERO, size);
-    stack.paint_rect_filled(track, theme.panel_light, 4.0);
+    stack.paint_rect_filled(
+        Rect::from_min_size(
+            Pos2::new(0.0, (size.y - rail_height) * 0.5),
+            vec2(width, rail_height),
+        ),
+        theme.panel_light,
+        rail_height * 0.5,
+    );
     let span = (max - min).max(f32::EPSILON);
     let t = ((*value - min) / span).clamp(0.0, 1.0);
-    stack.paint_rect_filled(
-        Rect::from_min_size(Pos2::ZERO, vec2(width * t, size.y)),
-        theme.accent,
-        4.0,
-    );
+    let radius = size.y / 2.5;
+    let center_x = (width * t).clamp(radius, (width - radius).max(radius));
     stack.paint_circle(
-        Pos2::new((width * t).clamp(6.0, width - 6.0), size.y * 0.5),
-        6.0,
-        Some(theme.text),
-        None,
+        Pos2::new(center_x, size.y * 0.5),
+        radius,
+        Some(theme.panel_light),
+        Some((theme.text, 1.0)),
         size,
     );
     stack.set_min_size(size);
@@ -118,7 +123,8 @@ pub fn slider(
         && let Some(pointer) = ui.input().pointer_pos
         && response.rect.width() > 0.0
     {
-        let t = ((pointer.x - response.rect.left()) / response.rect.width()).clamp(0.0, 1.0);
+        let usable = (response.rect.width() - radius * 2.0).max(1.0);
+        let t = ((pointer.x - response.rect.left() - radius) / usable).clamp(0.0, 1.0);
         *value = min + t * span;
     }
     response
@@ -188,11 +194,15 @@ pub fn text_edit(ui: &mut UiBuilder, id: impl Into<String>, text: &mut String) -
     let theme = Theme::default();
     let id = id.into();
     let size = vec2(180.0, 24.0);
-    let mut stack = ui.stack(Padding::same(4.0));
-    let background = Rect::from_min_size(Pos2::ZERO, size);
-    stack.paint_rect_filled(background, theme.panel_light, 3.0);
-    stack.paint_rect_stroke(background, theme.grid, 1.0, 3.0);
-    stack.label_with_style(text.clone(), label_style(theme));
+    let mut stack = ui.stack(Padding::symmetric(4.0, 2.0));
+    let background = Rect::from_min_size(Pos2::new(-4.0, -2.0), size);
+    stack.paint_rect_filled(background, theme.extreme_bg, 5.0);
+    stack.paint_rect_stroke(background, theme.grid, 1.0, 5.0);
+    stack.label_left_centered(
+        text.clone(),
+        label_style(theme),
+        vec2(size.x - 8.0, size.y - 4.0),
+    );
     stack.set_min_size(size);
     let response = ui.add_with_response(stack, id.clone());
     if response.pressed() {
@@ -334,15 +344,15 @@ pub fn window(
     let mut panel = ui.child_at(*rect);
     let size = rect.size();
     let background = Rect::from_min_size(Pos2::ZERO, size);
-    panel.paint_rect_filled(background, theme.panel, 4.0);
-    panel.paint_rect_stroke(background, theme.grid, 1.0, 4.0);
-    let mut title_row = panel.row(6.0, Padding::same(6.0));
+    panel.paint_rect_filled(background, theme.panel_light, 6.0);
+    panel.paint_rect_stroke(background, theme.grid_strong, 1.0, 6.0);
+    let mut title_row = panel.row(6.0, Padding::symmetric(8.0, 4.0));
     title_row.label_with_style(title, label_style(theme));
     let response = panel.add_with_response(title_row, format!("{id}.title"));
     if response.dragged() {
         *rect = rect.translate(response.drag_delta());
     }
-    let mut content = panel.column(4.0, Padding::same(6.0));
+    let mut content = panel.column(4.0, Padding::symmetric(8.0, 4.0));
     build(&mut content);
     panel.add(content);
     panel.set_min_size(size);
