@@ -101,14 +101,25 @@ impl ShellRegion for BuilderShellRegion {
             } else {
                 0.0
             };
-            let editor_height = if device_open {
-                DEVICE_EDITOR_HEIGHT.min(body_height - extension_height)
-            } else if automation_open || audio_open || midi_open {
-                AUDIO_EDITOR_HEIGHT.min(body_height - extension_height)
+            let editor_open = device_open || automation_open || audio_open || midi_open;
+            let preferred_height = if device_open {
+                DEVICE_EDITOR_HEIGHT
+            } else {
+                AUDIO_EDITOR_HEIGHT
+            };
+            let stored_height = if state.ui.editor_panel_height > 0.0 {
+                state.ui.editor_panel_height
+            } else {
+                preferred_height
+            };
+            let editor_height = if editor_open {
+                stored_height.clamp(120.0, (body_height - extension_height - 120.0).max(120.0))
             } else {
                 0.0
             };
-            let arranger_height = (body_height - editor_height - extension_height).max(0.0);
+            let handle_height = if editor_height > 0.0 { 6.0 } else { 0.0 };
+            let arranger_height =
+                (body_height - editor_height - handle_height - extension_height).max(0.0);
             if let Some(arranger) = self.arranger.clone() {
                 let arranger_ui = main.child_sized(vec2(main_width, arranger_height));
                 let arranger_ui = match notwig_ext_api::block_on(arranger.draw(state, arranger_ui))
@@ -121,6 +132,19 @@ impl ShellRegion for BuilderShellRegion {
                 };
                 main.add(arranger_ui);
                 if editor_height > 0.0 {
+                    let mut handle = main.child_sized(vec2(main_width, handle_height));
+                    let handle_response = notwig_ui::widgets::resize_handle_axis(
+                        &mut handle,
+                        "editor.panel.resize",
+                        vec2(main_width, handle_height),
+                        true,
+                    );
+                    if handle_response.dragged() {
+                        state.ui.editor_panel_height = (state.ui.editor_panel_height
+                            - handle_response.drag_delta().y)
+                            .clamp(120.0, (body_height - extension_height - 120.0).max(120.0));
+                    }
+                    main.add(handle);
                     let editor_ui = if let Some(automation_editor) = self.automation_editor.clone()
                         && automation_open
                     {

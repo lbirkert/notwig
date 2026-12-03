@@ -696,3 +696,13 @@ fn character_limit_stops_input_at_the_limit() {
     let _ = notwig_ui::widgets::text_edit_char_limit(&mut ui, "limited", &mut text, 3);
     assert_eq!(text, "abc");
 }
+
+#[test]
+fn resize_handle_axis_selects_the_cursor() {
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(2.0, 2.0)),
+        ..Default::default()
+    });
+    let _ = notwig_ui::widgets::resize_handle_axis(&mut ui, "resize", vec2(200.0, 6.0), true);
+    assert_eq!(ui.cursor(), Some(notwig_ui::UiCursor::ResizeVertical));
+}

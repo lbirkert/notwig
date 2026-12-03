@@ -943,12 +943,22 @@ pub fn color_edit_button(
 
 /// Draws an interactive resize handle that only reports drags.
 pub fn resize_handle(ui: &mut UiBuilder, id: impl Into<String>, size: Vec2) -> Response {
+    resize_handle_axis(ui, id, size, size.y >= size.x)
+}
+
+/// Draws a resize handle with an explicit drag axis.
+pub fn resize_handle_axis(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    size: Vec2,
+    vertical: bool,
+) -> Response {
     let response = ui.interact(id, size);
     if response.hovered() || response.dragged() {
-        ui.set_cursor_icon(if size.x >= size.y {
-            crate::UiCursor::ResizeHorizontal
-        } else {
+        ui.set_cursor_icon(if vertical {
             crate::UiCursor::ResizeVertical
+        } else {
+            crate::UiCursor::ResizeHorizontal
         });
     }
     response
