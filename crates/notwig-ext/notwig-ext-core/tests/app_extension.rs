@@ -874,3 +874,28 @@ fn builder_shell_draws_the_project_picker() {
     let ui = block_on(shell.draw(&mut state, root())).unwrap();
     assert!(ui.size().y > 0.0);
 }
+
+#[test]
+fn builder_shell_draws_the_settings_window() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let mut ui_state = NotwigUi::default();
+    ui_state.settings_open = true;
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    assert!(ui.size().y > 0.0);
+}

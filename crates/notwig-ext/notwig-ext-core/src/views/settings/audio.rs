@@ -298,3 +298,231 @@ fn styled_buffer_slider(ui: &mut egui::Ui, value: &mut u32, min: u32, max: u32, 
         );
     });
 }
+
+impl NotwigUi {
+    /// Builder rendition of the audio settings page.
+    pub(crate) fn audio_settings_page_builder(
+        &mut self,
+        ui: &mut notwig_ext_api::UiBuilder,
+        runtime: &RuntimeView,
+    ) {
+        use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
+
+        let view = &runtime.audio_settings;
+        let current = &view.current;
+        if self.audio_draft.driver.is_empty() {
+            self.audio_draft.driver.clone_from(&current.driver);
+            self.audio_draft.device.clone_from(&current.device);
+            self.audio_draft
+                .sample_rate
+                .clone_from(&current.sample_rate);
+            self.audio_draft.channels.clone_from(&current.channels);
+            self.audio_draft
+                .master_output
+                .clone_from(&current.master_output);
+            self.audio_draft.low_latency_block_size = current.low_latency_block_size;
+            self.audio_draft.low_latency_monitoring = current.low_latency_monitoring;
+            if self.audio_draft.block_size == 0 {
+                self.audio_draft.block_size = current.block_size.max(256);
+            }
+        }
+        let theme = notwig_ui::Theme::default();
+        let heading = UiTextStyle {
+            font: UiFont::proportional(16.0),
+            color: theme.text,
+        };
+        let section = || UiTextStyle {
+            font: UiFont::proportional(12.0),
+            color: theme.text_muted,
+        };
+        ui.label_with_style("Audio", heading);
+        ui.label_with_style("Audio system", section());
+
+        let mut drivers = ui.column(2.0, Padding::ZERO);
+        for driver in &view.drivers {
+            let selected = driver.id == self.audio_draft.driver;
+            let label = if selected {
+                format!("> {}", driver.label)
+            } else {
+                driver.label.clone()
+            };
+            if drivers
+                .button_with_id(format!("settings.audio.driver.{}", driver.id), label)
+                .pressed()
+            {
+                self.audio_draft.driver.clone_from(&driver.id);
+                self.audio_draft.device = driver
+                    .devices
+                    .first()
+                    .map_or_else(String::new, |device| device.id.clone());
+                self.audio_draft.sample_rate = "auto".into();
+            }
+        }
+        ui.add(drivers);
+
+        let devices = self.devices_for(view).to_vec();
+        if !devices.is_empty() {
+            let mut rows = ui.column(2.0, Padding::ZERO);
+            for device in &devices {
+                let selected = device.id == self.audio_draft.device;
+                let label = if selected {
+                    format!(
+                        "> {} · {}-in, {}-out",
+                        device.label, device.input_channels, device.output_channels
+                    )
+                } else {
+                    format!(
+                        "{} · {}-in, {}-out",
+                        device.label, device.input_channels, device.output_channels
+                    )
+                };
+                if rows
+                    .button_with_id(format!("settings.audio.device.{}", device.id), label)
+                    .pressed()
+                {
+                    self.audio_draft.device.clone_from(&device.id);
+                }
+            }
+            ui.add(rows);
+        }
+
+        let rates = self.sample_rates_for(view);
+        if !rates.is_empty() {
+            ui.label_with_style("Sample rate", section());
+            let mut rows = ui.row(4.0, Padding::ZERO);
+            if rows
+                .button_with_id("settings.audio.rate.auto", "Automatic")
+                .pressed()
+            {
+                self.audio_draft.sample_rate = "auto".into();
+            }
+            for rate in rates {
+                if rows
+                    .button_with_id(format!("settings.audio.rate.{rate}"), format!("{rate}"))
+                    .pressed()
+                {
+                    self.audio_draft.sample_rate = rate.to_string();
+                }
+            }
+            ui.add(rows);
+        }
+
+        let mut low_latency = self.audio_draft.low_latency_monitoring;
+        notwig_ui::widgets::checkbox(
+            ui,
+            "settings.audio.low-latency",
+            "Higher project block size than monitoring",
+            &mut low_latency,
+        );
+        self.audio_draft.low_latency_monitoring = low_latency;
+
+        let mut device_block = self.audio_draft.low_latency_block_size as f32;
+        let response = notwig_ui::widgets::slider(
+            ui,
+            "settings.audio.device-block",
+            &mut device_block,
+            16.0,
+            crate::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY as f32,
+            260.0,
+        );
+        if response.dragged() || response.pressed() {
+            self.audio_draft.low_latency_block_size = (device_block.round() as u32).max(16);
+        }
+        let rate = self
+            .audio_draft
+            .sample_rate
+            .parse::<u32>()
+            .ok()
+            .or_else(|| current.sample_rate.parse::<u32>().ok())
+            .unwrap_or(48_000);
+        let latency_ms = |samples: u32| f64::from(samples) / f64::from(rate) * 1000.0;
+        ui.label_with_style(
+            format!(
+                "Device block: {} samples / {:.2} ms",
+                self.audio_draft.low_latency_block_size,
+                latency_ms(self.audio_draft.low_latency_block_size)
+            ),
+            section(),
+        );
+        if self.audio_draft.low_latency_monitoring {
+            let mut project_block =
+                self.audio_draft
+                    .block_size
+                    .max(self.audio_draft.low_latency_block_size) as f32;
+            let response = notwig_ui::widgets::slider(
+                ui,
+                "settings.audio.project-block",
+                &mut project_block,
+                16.0,
+                crate::MAX_AUDIO_BLOCK_SIZE as f32,
+                260.0,
+            );
+            if response.dragged() || response.pressed() {
+                self.audio_draft.block_size =
+                    (project_block.round() as u32).max(self.audio_draft.low_latency_block_size);
+            }
+            ui.label_with_style(
+                format!(
+                    "Project block: {} samples / {:.2} ms",
+                    self.audio_draft.block_size,
+                    latency_ms(self.audio_draft.block_size)
+                ),
+                section(),
+            );
+        }
+
+        let mut actions = ui.row(8.0, Padding::ZERO);
+        if actions
+            .button_with_id("settings.audio.apply", "Apply")
+            .pressed()
+        {
+            let sample_rate = self.audio_draft.sample_rate.parse::<u32>().ok();
+            let driver = if self.audio_draft.driver.is_empty() {
+                current.driver.clone()
+            } else {
+                self.audio_draft.driver.clone()
+            };
+            let device = if self.audio_draft.device.is_empty() {
+                current.device.clone()
+            } else {
+                self.audio_draft.device.clone()
+            };
+            self.emit(crate::intent::UiIntent::ApplyAudioSettings {
+                driver,
+                device,
+                sample_rate,
+                block_size: self.audio_draft.block_size,
+                low_latency_block_size: self.audio_draft.low_latency_block_size,
+                low_latency_monitoring: self.audio_draft.low_latency_monitoring,
+                channels: self.audio_draft.channels.clone(),
+                master_output: self.audio_draft.master_output.clone(),
+            });
+        }
+        if actions
+            .button_with_id("settings.audio.revert", "Revert")
+            .pressed()
+        {
+            self.audio_draft = current.clone();
+        }
+        ui.add(actions);
+
+        if let Some(error) = &view.error {
+            ui.label_with_style(
+                error.clone(),
+                UiTextStyle {
+                    font: UiFont::proportional(11.0),
+                    color: notwig_ui::ui_layout::UiColor::rgb(240, 120, 110),
+                },
+            );
+        }
+        if let Some(warning) = &view.warning {
+            ui.label_with_style(
+                warning.clone(),
+                UiTextStyle {
+                    font: UiFont::proportional(11.0),
+                    color: theme.accent,
+                },
+            );
+        }
+    }
+}

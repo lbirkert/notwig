@@ -786,20 +786,85 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         ui,
         state,
         "help",
-        "Help",
+        "Keyboard & workflow",
         egui::Rect::from_min_size(
-            egui::pos2(screen.center().x - 180.0, screen.top() + 120.0),
-            vec2(360.0, 220.0),
+            egui::pos2(screen.center().x - 260.0, screen.top() + 60.0),
+            vec2(520.0, 560.0),
         ),
         state.ui.show_help,
         |ui, state| {
             ui.label_with_style(
-                "Notwig help: use the command palette (Ctrl/Cmd+K) to search commands.",
+                "Command shortcuts reflect your current bindings; customize them in \
+                 Settings -> Shortcuts.",
                 UiTextStyle {
                     font: UiFont::proportional(12.0),
-                    color: theme.text,
+                    color: theme.text_muted,
                 },
             );
+            for category in crate::commands::CommandCategory::ALL {
+                ui.label_with_style(
+                    category.label(),
+                    UiTextStyle {
+                        font: UiFont::proportional(11.0),
+                        color: theme.text_muted,
+                    },
+                );
+                for spec in crate::commands::COMMANDS
+                    .iter()
+                    .filter(|spec| spec.category == category)
+                {
+                    ui.label_with_style(
+                        format!(
+                            "{}  {} — {}",
+                            super::help::binding_label(&state.ui.shortcuts, spec.command),
+                            spec.label,
+                            spec.description
+                        ),
+                        UiTextStyle {
+                            font: UiFont::proportional(12.0),
+                            color: theme.text,
+                        },
+                    );
+                }
+            }
+            ui.separator();
+            ui.label_with_style(
+                "Mouse & workflow",
+                UiTextStyle {
+                    font: UiFont::proportional(11.0),
+                    color: theme.text_muted,
+                },
+            );
+            for (key, action) in [
+                ("Alt while dragging", "Bypass 1/16 snapping"),
+                ("Double-click empty lane", "Create 4-beat MIDI clip"),
+                ("Drag clip body / edges", "Move or trim clip"),
+                ("Right-click clip", "Mute, duplicate, delete"),
+                (
+                    "Click ruler",
+                    "Set play start (does not move the playhead while playing)",
+                ),
+                (
+                    "Drag lower half of a lane",
+                    "Select a time range across lanes (Shift bypasses snap)",
+                ),
+                ("Shift+drag ruler", "Set loop range"),
+                ("Middle-drag", "Pan timeline horizontally / zoom vertically"),
+                ("Pinch / two-finger swipe", "Zoom / pan the whole timeline"),
+                ("Drag audio file", "Import and place it on an audio track"),
+                (
+                    "EQ band number",
+                    "Drag gain/frequency; handle adjusts Q/frequency",
+                ),
+            ] {
+                ui.label_with_style(
+                    format!("{key}: {action}"),
+                    UiTextStyle {
+                        font: UiFont::proportional(12.0),
+                        color: theme.text_muted,
+                    },
+                );
+            }
             if ui.button_with_id("help.close", "Close").pressed() {
                 state.ui.show_help = false;
             }
@@ -1051,18 +1116,106 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         "settings",
         "Settings",
         egui::Rect::from_min_size(
-            egui::pos2(screen.center().x - 260.0, screen.top() + 80.0),
-            vec2(520.0, 320.0),
+            egui::pos2(screen.center().x - 450.0, screen.top() + 40.0),
+            vec2(900.0, 620.0),
         ),
         state.ui.settings_open,
         |ui, state| {
-            ui.label_with_style(
-                format!("Category: {:?}", state.ui.settings_category),
-                UiTextStyle {
-                    font: UiFont::proportional(12.0),
-                    color: theme.text,
-                },
-            );
+            let mut row = ui.row(14.0, Padding::ZERO);
+            let mut nav = row.column(2.0, Padding::same(6.0));
+            for category in [
+                crate::views::settings::SettingsCategory::Shortcuts,
+                crate::views::settings::SettingsCategory::Extensions,
+                crate::views::settings::SettingsCategory::Audio,
+            ] {
+                let selected = state.ui.settings_category == category;
+                let label = if selected {
+                    format!("> {}", settings_category_label(category))
+                } else {
+                    settings_category_label(category).to_owned()
+                };
+                if nav
+                    .button_with_id(format!("settings.category.{label}"), label)
+                    .pressed()
+                {
+                    state.ui.settings_category = category;
+                }
+            }
+            row.add(nav);
+            let mut content = row.column(4.0, Padding::same(14.0));
+            match state.ui.settings_category {
+                crate::views::settings::SettingsCategory::Audio => {
+                    state
+                        .ui
+                        .audio_settings_page_builder(&mut content, state.runtime);
+                }
+                crate::views::settings::SettingsCategory::Shortcuts => {
+                    content.label_with_style(
+                        "Shortcuts",
+                        UiTextStyle {
+                            font: UiFont::proportional(16.0),
+                            color: theme.text,
+                        },
+                    );
+                    for spec in crate::commands::COMMANDS {
+                        content.label_with_style(
+                            format!(
+                                "{}  {}",
+                                super::help::binding_label(&state.ui.shortcuts, spec.command),
+                                spec.label
+                            ),
+                            UiTextStyle {
+                                font: UiFont::proportional(12.0),
+                                color: theme.text_muted,
+                            },
+                        );
+                    }
+                }
+                crate::views::settings::SettingsCategory::Extensions => {
+                    content.label_with_style(
+                        "Extensions",
+                        UiTextStyle {
+                            font: UiFont::proportional(16.0),
+                            color: theme.text,
+                        },
+                    );
+                    if state.runtime.extensions.is_empty() {
+                        content.label_with_style(
+                            "No extensions installed.",
+                            UiTextStyle {
+                                font: UiFont::proportional(12.0),
+                                color: theme.text_muted,
+                            },
+                        );
+                    }
+                    for extension in &state.runtime.extensions {
+                        content.label_with_style(
+                            format!(
+                                "{} · {} · {} device(s) · {:?}",
+                                extension.name,
+                                extension.version,
+                                extension.device_count,
+                                extension.status
+                            ),
+                            UiTextStyle {
+                                font: UiFont::proportional(12.0),
+                                color: theme.text,
+                            },
+                        );
+                        if let Some(error) = &extension.error {
+                            content.label_with_style(
+                                error.clone(),
+                                UiTextStyle {
+                                    font: UiFont::proportional(11.0),
+                                    color: UiColor::rgb(240, 120, 110),
+                                },
+                            );
+                        }
+                    }
+                }
+            }
+            row.add(content);
+            ui.add(row);
             if ui.button_with_id("settings.close", "Close").pressed() {
                 state.ui.settings_open = false;
             }
@@ -1418,5 +1571,13 @@ fn device_browser_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         state.ui.device_browser = None;
     } else {
         state.ui.device_browser = Some(browser);
+    }
+}
+
+fn settings_category_label(category: crate::views::settings::SettingsCategory) -> &'static str {
+    match category {
+        crate::views::settings::SettingsCategory::Shortcuts => "Shortcuts",
+        crate::views::settings::SettingsCategory::Extensions => "Extensions",
+        crate::views::settings::SettingsCategory::Audio => "Audio",
     }
 }
