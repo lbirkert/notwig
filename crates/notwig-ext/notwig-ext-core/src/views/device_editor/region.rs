@@ -89,6 +89,27 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
             }
 
             let spec = state.ui.registry.resolve_latest(&device.type_id).cloned();
+            if device.type_id == notwig_core::dsp::stock::EQ_TYPE_ID {
+                let size = vec2(300.0, 70.0);
+                let mut eq = column.stack(Padding::ZERO);
+                eq.rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.panel, 0.0);
+                let points = (0..=32)
+                    .map(|index| {
+                        let t = index as f32 / 32.0;
+                        let gain = ((t - 0.5) * std::f32::consts::PI * 2.0).sin() * 12.0;
+                        Pos2::new(t * size.x, size.y * 0.5 - gain)
+                    })
+                    .collect();
+                eq.line(points, theme.accent, 1.5, size);
+                column.add(eq);
+                column.label_with_style(
+                    "EQ response",
+                    UiTextStyle {
+                        font: UiFont::proportional(11.0),
+                        color: theme.text_muted,
+                    },
+                );
+            }
             if let Some(spec) = spec {
                 let mut params = column.column(4.0, Padding::ZERO);
                 for param in spec.params.iter().take(8) {
@@ -136,6 +157,21 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
                 }
                 column.add(params);
             }
+            let mut panel_area = column.stack(Padding::ZERO);
+            let panel_size = vec2(300.0, 40.0);
+            panel_area.rect_filled(
+                Rect::from_min_size(Pos2::ZERO, panel_size),
+                theme.panel,
+                3.0,
+            );
+            panel_area.label_with_style(
+                "Device panel host",
+                UiTextStyle {
+                    font: UiFont::proportional(11.0),
+                    color: theme.text_muted,
+                },
+            );
+            column.add(panel_area);
         } else {
             column.label_with_style(
                 "No device selected. Choose a device in the arranger.",
@@ -144,6 +180,74 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
                     color: theme.text_muted,
                 },
             );
+        }
+        if state.ui.device_browser.is_some() {
+            let specs: Vec<_> = state
+                .ui
+                .registry
+                .iter()
+                .map(|spec| (spec.name.clone(), spec.type_id.clone(), spec.kind))
+                .collect();
+            let (track_id, chain_id, insert_index) = {
+                let browser = state.ui.device_browser.as_ref().expect("browser exists");
+                (browser.track_id, browser.chain_id, browser.index)
+            };
+            let mut browser_ui = column.column(4.0, Padding::same(6.0));
+            let _ = notwig_ui::widgets::text_edit(
+                &mut browser_ui,
+                "device.browser.search",
+                &mut state
+                    .ui
+                    .device_browser
+                    .as_mut()
+                    .expect("browser exists")
+                    .search,
+            );
+            let query = state
+                .ui
+                .device_browser
+                .as_ref()
+                .expect("browser exists")
+                .search
+                .to_lowercase();
+            let mut inserted = None;
+            for (name, type_id, kind) in specs
+                .iter()
+                .filter(|(name, type_id, _)| {
+                    query.is_empty()
+                        || name.to_lowercase().contains(&query)
+                        || type_id.to_lowercase().contains(&query)
+                })
+                .take(8)
+            {
+                if browser_ui
+                    .button_with_id(format!("device.browser.{type_id}"), name)
+                    .pressed()
+                {
+                    inserted = Some((type_id.clone(), *kind));
+                }
+            }
+            if browser_ui
+                .button_with_id("device.browser.close", "Close")
+                .pressed()
+            {
+                inserted = Some((String::new(), notwig_core::DeviceKind::AudioFx));
+            }
+            column.add(browser_ui);
+            match inserted {
+                Some((type_id, kind)) if !type_id.is_empty() => {
+                    state.ui.emit(UiIntent::InsertStockDevice {
+                        track_id,
+                        chain_id,
+                        type_id,
+                        kind,
+                        index: Some(insert_index),
+                    });
+                    state.ui.device_browser = None;
+                }
+                Some(_) => state.ui.device_browser = None,
+                None => {}
+            }
         }
         panel.add(column);
         ui.add(panel);

@@ -57,6 +57,16 @@ pub fn show_without_status(
     ui.show_without_status(ctx, doc, runtime)
 }
 
+/// Opens the device browser for a track chain.
+pub fn open_device_browser(
+    ui: &mut NotwigUi,
+    track_id: notwig_core::TrackId,
+    chain_id: notwig_core::DeviceChainId,
+    index: usize,
+) {
+    ui.open_device_browser(track_id, chain_id, index);
+}
+
 pub fn command_context(
     ui: &NotwigUi,
     doc: &notwig_core::ProjectDoc,

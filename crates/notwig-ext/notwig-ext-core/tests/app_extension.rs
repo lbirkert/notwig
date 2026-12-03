@@ -692,3 +692,21 @@ fn builder_device_editor_draws_without_a_selection() {
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     assert!(ui.size().y > 0.0);
 }
+
+#[test]
+fn builder_device_editor_draws_the_browser() {
+    let region = BuilderDeviceEditorRegion;
+    let mut ui_state = NotwigUi::default();
+    notwig_ext_core::open_device_browser(&mut ui_state, id::<Track>(2), id::<DeviceChain>(102), 0);
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    assert!(ui.size().y > 0.0);
+}
