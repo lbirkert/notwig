@@ -118,3 +118,40 @@ fn press_captures_active_and_focus_then_release_clears_active() {
     );
     assert_eq!(ui_state.ui_active_id, None);
 }
+
+use notwig_app::ui_renderer::Renderer;
+use notwig_ext_core::ui_layout::{Padding, PlacedKind, PlacedNode};
+
+fn find_label(node: &PlacedNode, text: &str) -> Option<egui::Rect> {
+    if let PlacedKind::Label {
+        text: node_text, ..
+    } = &node.kind
+        && node_text == text
+    {
+        return Some(node.rect);
+    }
+    node.children
+        .iter()
+        .find_map(|child| find_label(child, text))
+}
+
+#[test]
+fn long_labels_wrap_to_the_available_width() {
+    let context = egui::Context::default();
+    notwig_ext_core::configure(&context);
+    let _ = context.run(RawInput::default(), |_| {});
+    let renderer = Renderer::new(context);
+    let text = "This is a long paragraph that must wrap across several lines without overlapping the controls below it.";
+    let mut builder = UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(240.0, 300.0)),
+        notwig_ext_core::UiInput::default(),
+    );
+    let mut column = builder.column(0.0, Padding::same(8.0));
+    column.label(text);
+    builder.add(column);
+
+    let scene = renderer.layout(&builder.finish(), egui::vec2(240.0, 300.0));
+    let label = find_label(&scene.root, text).expect("wrapped label");
+    assert!(label.width() <= 240.0);
+    assert!(label.height() > 20.0, "label did not wrap: {label:?}");
+}

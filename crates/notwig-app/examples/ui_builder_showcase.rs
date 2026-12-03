@@ -31,12 +31,15 @@ fn main() -> eframe::Result {
     )
 }
 
+const LONG_TEXT: &str = "This is a longer paragraph used to verify wrapping. It should remain inside its column, break across multiple lines when the pane is narrow, and not overlap the controls that follow it. Resize the window to watch both implementations reflow.";
+
 struct EguiState {
     clicks: u32,
     slider: f32,
     text: String,
     checked: bool,
     settings_open: bool,
+    hovered: Option<String>,
 }
 
 impl Default for EguiState {
@@ -47,6 +50,7 @@ impl Default for EguiState {
             text: "type here".into(),
             checked: true,
             settings_open: false,
+            hovered: None,
         }
     }
 }
@@ -58,6 +62,7 @@ struct BuilderState {
     checked: bool,
     settings_open: bool,
     settings_rect: egui::Rect,
+    hovered: Option<String>,
     active_id: Option<String>,
     focus_id: Option<String>,
 }
@@ -74,6 +79,7 @@ impl Default for BuilderState {
                 egui::pos2(120.0, 120.0),
                 egui::vec2(340.0, 240.0),
             ),
+            hovered: None,
             active_id: None,
             focus_id: None,
         }
@@ -131,27 +137,48 @@ impl eframe::App for Showcase {
 }
 
 fn show_egui(ui: &mut egui::Ui, state: &mut EguiState) {
+    state.hovered = None;
     ui.heading("egui");
     ui.add_space(8.0);
     ui.label("Buttons, sliders, text, checkbox, and a popout window.");
     ui.add_space(8.0);
-    if ui.button("Click me").clicked() {
+    let response = ui.button("Click me");
+    if response.hovered() {
+        state.hovered = Some("Click me".into());
+    }
+    if response.clicked() {
         state.clicks += 1;
     }
-    ui.add(egui::Slider::new(&mut state.slider, 0.0..=1.0).text("Slider"));
+    let response = ui.add(egui::Slider::new(&mut state.slider, 0.0..=1.0).text("Slider"));
+    if response.hovered() {
+        state.hovered = Some("Slider".into());
+    }
     ui.horizontal(|ui| {
         ui.label("Text");
-        ui.text_edit_singleline(&mut state.text);
+        let response = ui.text_edit_singleline(&mut state.text);
+        if response.hovered() {
+            state.hovered = Some("Text".into());
+        }
     });
-    ui.checkbox(&mut state.checked, "Checkbox");
-    if ui.button("Open settings").clicked() {
+    let response = ui.checkbox(&mut state.checked, "Checkbox");
+    if response.hovered() {
+        state.hovered = Some("Checkbox".into());
+    }
+    let response = ui.button("Open settings");
+    if response.hovered() {
+        state.hovered = Some("Open settings".into());
+    }
+    if response.clicked() {
         state.settings_open = true;
     }
+    ui.separator();
+    ui.label(LONG_TEXT);
     ui.separator();
     ui.monospace(format!(
         "clicks: {}  slider: {:.2}  checked: {}",
         state.clicks, state.slider, state.checked
     ));
+    ui.monospace(format!("hovered: {:?}", state.hovered));
 
     egui::Window::new("Settings (egui)")
         .open(&mut state.settings_open)
@@ -192,6 +219,7 @@ fn show_builder(
         font: UiFont::proportional(11.0),
         color: theme.text_muted,
     };
+    state.hovered = None;
     let mut column = builder.column(8.0, Padding::same(16.0));
     column.label_with_style(
         "UiBuilder",

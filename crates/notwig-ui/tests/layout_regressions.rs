@@ -133,3 +133,36 @@ fn overlay_propagates_actions_from_popup_content() {
             .any(|action| action.id == "popup.button")
     );
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn response_rect_matches_the_placed_button_rect() {
+    let mut ui = root();
+    let response = ui.button_with_id("check.button", "Check");
+    let scene = ui.scene(vec2(400.0, 300.0));
+    fn find_button(node: &PlacedNode, id: &str) -> Option<Rect> {
+        if let PlacedKind::Button { id: node_id, .. } = &node.kind
+            && node_id == id
+        {
+            return Some(node.rect);
+        }
+        node.children
+            .iter()
+            .find_map(|child| find_button(child, id))
+    }
+    assert_eq!(
+        find_button(&scene.root, "check.button"),
+        Some(response.rect)
+    );
+}
+
+#[test]
+fn button_reports_hover_at_its_rect() {
+    let mut ui = root();
+    ui.input_mut().pointer_pos = Some(Pos2::new(5.0, 5.0));
+    assert!(ui.button_with_id("hover.button", "Hover").hovered());
+
+    let mut elsewhere = root();
+    elsewhere.input_mut().pointer_pos = Some(Pos2::new(390.0, 290.0));
+    assert!(!elsewhere.button_with_id("hover.button", "Hover").hovered());
+}
