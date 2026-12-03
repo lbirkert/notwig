@@ -1,5 +1,6 @@
 //! Guest-owned immediate-mode UI builder.
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use egui::emath::{Align, Pos2, Rect, Vec2};
@@ -47,22 +48,35 @@ pub struct Theme {
 impl Default for Theme {
     fn default() -> Self {
         Self {
-            accent: UiColor::rgb(255, 166, 66),
-            accent_dim: UiColor::rgb(138, 86, 32),
-            playhead: UiColor::rgb(255, 110, 90),
-            panel: UiColor::rgb(23, 24, 29),
-            panel_light: UiColor::rgb(31, 33, 39),
-            lane: UiColor::rgb(27, 29, 35),
-            extreme_bg: UiColor::rgb(16, 16, 18),
-            grid: UiColor::rgb(44, 47, 56),
-            grid_strong: UiColor::rgb(62, 66, 78),
-            text: UiColor::rgb(235, 237, 242),
-            text_muted: UiColor::rgb(148, 153, 166),
-            selection: UiColor::rgb(255, 210, 120),
-            clip_audio: UiColor::rgb(62, 142, 189),
-            clip_midi: UiColor::rgb(126, 170, 96),
+            accent: from_palette(crate::palette::ACCENT),
+            accent_dim: from_palette(crate::palette::ACCENT_DIM),
+            playhead: from_palette(crate::palette::PLAYHEAD),
+            panel: from_palette(crate::palette::PANEL),
+            panel_light: from_palette(crate::palette::PANEL_LIGHT),
+            lane: from_palette(crate::palette::LANE),
+            extreme_bg: from_palette(crate::palette::EXTREME_BG),
+            grid: from_palette(crate::palette::GRID),
+            grid_strong: from_palette(crate::palette::GRID_STRONG),
+            text: from_palette(crate::palette::TEXT_PRIMARY),
+            text_muted: from_palette(crate::palette::TEXT_MUTED),
+            selection: from_palette(crate::palette::SELECTION),
+            clip_audio: from_palette(crate::palette::CLIP_AUDIO),
+            clip_midi: from_palette(crate::palette::CLIP_MIDI),
         }
     }
+}
+
+fn from_palette(color: egui::Color32) -> UiColor {
+    UiColor::rgb(color.r(), color.g(), color.b())
+}
+
+/// Persistent cursor and selection state for one text input.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextState {
+    /// Cursor byte offset.
+    pub cursor: usize,
+    /// Selection anchor byte offset, if a selection is active.
+    pub anchor: Option<usize>,
 }
 
 /// Host-provided input snapshot for one UI frame.
@@ -104,6 +118,26 @@ pub struct UiInput {
     pub key_up: bool,
     /// Arrow down pressed this frame.
     pub key_down: bool,
+    /// Arrow left pressed this frame.
+    pub key_left: bool,
+    /// Arrow right pressed this frame.
+    pub key_right: bool,
+    /// Home pressed this frame.
+    pub key_home: bool,
+    /// End pressed this frame.
+    pub key_end: bool,
+    /// Delete pressed this frame.
+    pub key_delete: bool,
+    /// Command/control + A pressed this frame.
+    pub key_select_all: bool,
+    /// Per-widget text editing state, keyed by widget id.
+    pub text_states: BTreeMap<String, TextState>,
+    /// Clipboard paste payload for this frame, if any.
+    pub clipboard_paste: Option<String>,
+    /// Whether a copy shortcut was pressed this frame.
+    pub clipboard_copy: bool,
+    /// Whether a cut shortcut was pressed this frame.
+    pub clipboard_cut: bool,
     /// Shift modifier state.
     pub shift: bool,
     /// Control modifier state.
@@ -337,6 +371,10 @@ impl GuestLayoutEngine {
         }
         self.context.set_fonts(definitions);
         self.context.set_pixels_per_point(assets.pixels_per_point);
+        // `Context::set_fonts` only takes effect on the next pass. The guest
+        // layout engine measures outside a normal host frame, so run one empty
+        // pass here to rebuild the font atlas with the host assets.
+        let _ = self.context.run(egui::RawInput::default(), |_| {});
         self.assets_version = Some(assets.version);
     }
 }
@@ -374,6 +412,7 @@ pub struct UiBuilder {
     paint_nodes: Vec<UiNode>,
     cursor: Option<UiCursor>,
     focus_request: Option<String>,
+    clipboard_write: Option<String>,
     min_size: Option<Vec2>,
 }
 
@@ -388,6 +427,7 @@ enum ContainerKind {
     Row {
         gap: f32,
         padding: Padding,
+        centered: bool,
     },
     Stack {
         padding: Padding,
@@ -432,6 +472,7 @@ impl UiBuilder {
             paint_nodes: Vec::new(),
             cursor: None,
             focus_request: None,
+            clipboard_write: None,
             min_size: None,
         }
     }
@@ -492,6 +533,27 @@ impl UiBuilder {
         self.focus_request.take()
     }
 
+    /// Takes text that should be written to the platform clipboard.
+    pub fn take_clipboard(&mut self) -> Option<String> {
+        self.clipboard_write.take()
+    }
+
+    /// Requests that `text` be written to the platform clipboard.
+    pub fn copy_to_clipboard(&mut self, text: impl Into<String>) {
+        self.clipboard_write = Some(text.into());
+    }
+
+    /// Returns the persistent text editing state for `id`.
+    #[must_use]
+    pub fn text_state(&self, id: &str) -> TextState {
+        self.input.text_states.get(id).cloned().unwrap_or_default()
+    }
+
+    /// Stores the persistent text editing state for `id`.
+    pub fn set_text_state(&mut self, id: impl Into<String>, state: TextState) {
+        self.input.text_states.insert(id.into(), state);
+    }
+
     /// Returns whether a widget has keyboard focus.
     #[must_use]
     pub fn focused(&self, id: &str) -> bool {
@@ -514,6 +576,7 @@ impl UiBuilder {
             paint_nodes: Vec::new(),
             cursor: None,
             focus_request: None,
+            clipboard_write: None,
             min_size: None,
         }
     }
@@ -522,6 +585,10 @@ impl UiBuilder {
     pub fn add(&mut self, mut child: Self) {
         self.actions.append(&mut child.actions);
         self.overlays.append(&mut child.overlays);
+        self.input.text_states = std::mem::take(&mut child.input.text_states);
+        if child.clipboard_write.is_some() {
+            self.clipboard_write = child.clipboard_write.take();
+        }
         if child.cursor.is_some() {
             self.cursor = child.cursor;
         }
@@ -536,6 +603,10 @@ impl UiBuilder {
     pub fn add_with_response(&mut self, mut child: Self, id: impl Into<String>) -> Response {
         self.actions.append(&mut child.actions);
         self.overlays.append(&mut child.overlays);
+        self.input.text_states = std::mem::take(&mut child.input.text_states);
+        if child.clipboard_write.is_some() {
+            self.clipboard_write = child.clipboard_write.take();
+        }
         if child.cursor.is_some() {
             self.cursor = child.cursor;
         }
@@ -570,6 +641,7 @@ impl UiBuilder {
             paint_nodes: Vec::new(),
             cursor: None,
             focus_request: None,
+            clipboard_write: None,
             min_size: None,
         }
     }
@@ -577,6 +649,10 @@ impl UiBuilder {
     /// Adds an overlay child painted above the normal flow at `rect`.
     pub fn overlay(&mut self, mut child: Self, rect: Rect) {
         self.actions.append(&mut child.actions);
+        self.input.text_states = std::mem::take(&mut child.input.text_states);
+        if child.clipboard_write.is_some() {
+            self.clipboard_write = child.clipboard_write.take();
+        }
         if child.cursor.is_some() {
             self.cursor = child.cursor;
         }
@@ -595,6 +671,10 @@ impl UiBuilder {
     ) -> Response {
         self.actions.append(&mut child.actions);
         self.overlays.append(&mut child.overlays);
+        self.input.text_states = std::mem::take(&mut child.input.text_states);
+        if child.clipboard_write.is_some() {
+            self.clipboard_write = child.clipboard_write.take();
+        }
         if child.cursor.is_some() {
             self.cursor = child.cursor;
         }
@@ -621,7 +701,11 @@ impl UiBuilder {
         self.container_builder(
             Layout::left_to_right(Align::TOP),
             Spacing::new(Vec2::new(gap, 0.0)),
-            ContainerKind::Row { gap, padding },
+            ContainerKind::Row {
+                gap,
+                padding,
+                centered: false,
+            },
         )
     }
 
@@ -631,7 +715,11 @@ impl UiBuilder {
         self.container_builder(
             Layout::left_to_right(Align::Center),
             Spacing::new(Vec2::new(gap, 0.0)),
-            ContainerKind::Row { gap, padding },
+            ContainerKind::Row {
+                gap,
+                padding,
+                centered: true,
+            },
         )
     }
 
@@ -669,6 +757,7 @@ impl UiBuilder {
             paint_nodes: Vec::new(),
             cursor: None,
             focus_request: None,
+            clipboard_write: None,
             min_size: None,
         }
     }
@@ -685,10 +774,27 @@ impl UiBuilder {
         self.min_rect().size() + self.container.padding().size()
     }
 
+    /// Adds a raw widget node and returns its placed rectangle.
+    pub fn add_widget(&mut self, node: UiNode) -> Rect {
+        self.push(node)
+    }
+
+    /// Adds a raw widget node and returns its interaction response.
+    pub fn add_widget_with_response(&mut self, node: UiNode, id: impl Into<String>) -> Response {
+        let rect = self.push(node);
+        self.response(id.into(), rect)
+    }
+
     /// Returns the remaining space before wrapping.
     #[must_use]
     pub fn available_size(&self) -> Vec2 {
         self.layout.available_size_before_wrap()
+    }
+
+    /// Measures text with the same engine used by builder layout.
+    #[must_use]
+    pub fn measure_text(&self, text: &str, style: &UiTextStyle, wrap_width: f32) -> Vec2 {
+        with_engine(|engine| engine.measure(text, &style.font, wrap_width))
     }
 
     /// Adds a label with the default text style.
@@ -812,6 +918,11 @@ impl UiBuilder {
         self.push(UiNode::spacer(size));
     }
 
+    /// Limits the layout width/height available to this builder.
+    pub fn set_max_size(&mut self, size: Vec2) {
+        self.layout.set_max_size(size);
+    }
+
     /// Expands the builder's returned size without moving the layout cursor.
     pub fn set_min_size(&mut self, size: Vec2) {
         self.min_size = Some(self.min_size.map_or(size, |current| current.max(size)));
@@ -846,6 +957,26 @@ impl UiBuilder {
                 rect,
                 fill: Some(color),
                 stroke: None,
+                corner,
+            },
+            size,
+        );
+    }
+
+    /// Paints a filled and/or stroked rounded rectangle without advancing layout.
+    pub fn paint_rect(
+        &mut self,
+        rect: Rect,
+        fill: Option<UiColor>,
+        stroke: Option<(UiColor, f32)>,
+        corner: f32,
+    ) {
+        let size = rect.size();
+        self.paint_shape(
+            UiShape::Rect {
+                rect,
+                fill,
+                stroke,
                 corner,
             },
             size,
@@ -1000,9 +1131,14 @@ impl UiBuilder {
             ContainerKind::Column { gap, padding } => {
                 UiNode::column(nodes).with_gap(gap).with_padding(padding)
             }
-            ContainerKind::Row { gap, padding } => {
-                UiNode::row(nodes).with_gap(gap).with_padding(padding)
-            }
+            ContainerKind::Row {
+                gap,
+                padding,
+                centered,
+            } => UiNode::row(nodes)
+                .with_gap(gap)
+                .with_padding(padding)
+                .with_centered(centered),
             ContainerKind::Stack { padding } => UiNode::stack(nodes).with_padding(padding),
         };
         (node.with_size(SizePolicy::fixed(size)), size)

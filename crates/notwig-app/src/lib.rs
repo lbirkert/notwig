@@ -26,6 +26,7 @@ mod shortcuts;
 pub mod ui_builder_host;
 pub mod ui_host;
 pub mod ui_renderer;
+pub mod ui_showcase;
 
 #[cfg(not(target_arch = "wasm32"))]
 #[doc(hidden)]

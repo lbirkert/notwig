@@ -172,7 +172,8 @@ impl UiColor {
 
 impl Default for UiColor {
     fn default() -> Self {
-        Self::LIGHT_GRAY
+        let color = crate::palette::TEXT_PRIMARY;
+        Self::rgb(color.r(), color.g(), color.b())
     }
 }
 
@@ -212,7 +213,7 @@ impl UiFont {
 
 impl Default for UiFont {
     fn default() -> Self {
-        Self::proportional(14.0)
+        Self::proportional(12.5)
     }
 }
 
@@ -301,6 +302,8 @@ pub enum UiKind {
         gap: f32,
         padding: Padding,
         children: Vec<UiNode>,
+        #[serde(default)]
+        centered: bool,
     },
     Stack {
         padding: Padding,
@@ -317,6 +320,15 @@ pub enum UiKind {
     Label {
         text: String,
         style: UiTextStyle,
+    },
+    TextEdit {
+        text: String,
+        style: UiTextStyle,
+        cursor: usize,
+        anchor: Option<usize>,
+        focused: bool,
+        multiline: bool,
+        desired_width: f32,
     },
     Button {
         id: String,
@@ -362,6 +374,7 @@ impl UiNode {
                 gap: 8.0,
                 padding: Padding::ZERO,
                 children,
+                centered: false,
             },
             size: SizePolicy::auto(),
         }
@@ -418,6 +431,30 @@ impl UiNode {
             kind: UiKind::Label {
                 text: text.into(),
                 style,
+            },
+            size: SizePolicy::auto(),
+        }
+    }
+
+    #[must_use]
+    pub fn text_edit(
+        text: impl Into<String>,
+        style: UiTextStyle,
+        cursor: usize,
+        anchor: Option<usize>,
+        focused: bool,
+        multiline: bool,
+        desired_width: f32,
+    ) -> Self {
+        Self {
+            kind: UiKind::TextEdit {
+                text: text.into(),
+                style,
+                cursor,
+                anchor,
+                focused,
+                multiline,
+                desired_width,
             },
             size: SizePolicy::auto(),
         }
@@ -498,11 +535,17 @@ impl UiNode {
                 },
                 size: self.size,
             },
-            UiKind::Row { gap, children, .. } => Self {
+            UiKind::Row {
+                gap,
+                children,
+                centered,
+                ..
+            } => Self {
                 kind: UiKind::Row {
                     gap,
                     padding,
                     children,
+                    centered,
                 },
                 size: self.size,
             },
@@ -515,6 +558,17 @@ impl UiNode {
                 size: self.size,
             },
         }
+    }
+
+    #[must_use]
+    pub fn with_centered(mut self, centered: bool) -> Self {
+        if let UiKind::Row {
+            centered: current, ..
+        } = &mut self.kind
+        {
+            *current = centered;
+        }
+        self
     }
 
     #[must_use]
@@ -552,12 +606,18 @@ impl UiNode {
                         total_height += *gap;
                     }
                 }
-                vec2(max_width, total_height) + padding.size()
+                let width = if inner.x.is_finite() {
+                    inner.x
+                } else {
+                    max_width
+                };
+                vec2(width, total_height) + padding.size()
             }
             UiKind::Row {
                 gap,
                 padding,
                 children,
+                ..
             } => {
                 let inner = (available - padding.size()).max(Vec2::ZERO);
                 let mut total_width = 0.0;
@@ -600,6 +660,26 @@ impl UiNode {
                     f32::INFINITY
                 };
                 measurer.measure(text, &style.font, wrap)
+            }
+            UiKind::TextEdit {
+                text,
+                style,
+                multiline,
+                desired_width,
+                ..
+            } => {
+                let wrap = if *multiline {
+                    (*desired_width - 8.0).max(1.0)
+                } else {
+                    f32::INFINITY
+                };
+                let galley = measurer.measure(text, &style.font, wrap);
+                let width = if *multiline {
+                    *desired_width
+                } else {
+                    (*desired_width).max(galley.x + 8.0)
+                };
+                vec2(width, (galley.y + 4.0).max(24.0))
             }
             UiKind::Button { text, style, .. } => {
                 let galley = measurer.measure(text, &style.font, f32::INFINITY);
@@ -653,6 +733,7 @@ impl UiNode {
                 gap,
                 padding,
                 children,
+                centered,
             } => {
                 let inner = inner_rect(rect, *padding);
                 let mut ui = LayoutUi::new(
@@ -664,7 +745,11 @@ impl UiNode {
                     .iter()
                     .map(|child| {
                         let size = child.measure(measurer, inner.size());
-                        let child_rect = ui.allocate_space(size);
+                        let mut child_rect = ui.allocate_space(size);
+                        if *centered {
+                            child_rect =
+                                child_rect.translate(vec2(0.0, (inner.height() - size.y) * 0.5));
+                        }
                         child.place(measurer, child_rect, clip_rect)
                     })
                     .collect();
@@ -739,6 +824,32 @@ impl UiNode {
                     children: Vec::new(),
                 }
             }
+            UiKind::TextEdit {
+                text,
+                style,
+                cursor,
+                anchor,
+                focused,
+                multiline,
+                desired_width,
+            } => PlacedNode {
+                kind: PlacedKind::TextEdit {
+                    text: text.clone(),
+                    style: style.clone(),
+                    cursor: *cursor,
+                    anchor: *anchor,
+                    focused: *focused,
+                    multiline: *multiline,
+                    wrap_width: if *multiline {
+                        (*desired_width - 8.0).max(1.0)
+                    } else {
+                        f32::INFINITY
+                    },
+                },
+                rect,
+                clip_rect,
+                children: Vec::new(),
+            },
             UiKind::Button {
                 id,
                 text,
@@ -784,7 +895,6 @@ impl UiNode {
                 children: Vec::new(),
             },
             UiKind::Overlay { rect, child } => {
-                let clip_rect = clip_rect.intersect(*rect);
                 let child = child.place(measurer, *rect, clip_rect);
                 PlacedNode {
                     rect: *rect,
@@ -823,6 +933,15 @@ pub enum PlacedKind {
     Label {
         text: String,
         style: UiTextStyle,
+        wrap_width: f32,
+    },
+    TextEdit {
+        text: String,
+        style: UiTextStyle,
+        cursor: usize,
+        anchor: Option<usize>,
+        focused: bool,
+        multiline: bool,
         wrap_width: f32,
     },
     Button {

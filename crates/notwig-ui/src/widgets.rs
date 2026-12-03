@@ -2,8 +2,8 @@
 
 use egui::emath::{Pos2, Rect, Vec2, vec2};
 
-use crate::ui_layout::{Padding, UiFont, UiTextStyle};
-use crate::{Response, Theme, UiBuilder};
+use crate::ui_layout::{Padding, UiFont, UiNode, UiTextStyle};
+use crate::{Response, TextState, Theme, UiBuilder};
 
 fn label_style(theme: Theme) -> UiTextStyle {
     UiTextStyle {
@@ -20,34 +20,25 @@ pub fn checkbox(
     checked: &mut bool,
 ) -> Response {
     let theme = Theme::default();
-    let mut row = ui.row_centered(4.0, Padding::ZERO);
+    let mut row = ui.row_centered(2.0, Padding::ZERO);
     let mut marker = row.stack(Padding::ZERO);
     marker.set_min_size(Vec2::new(14.0, 24.0));
     let box_rect = Rect::from_min_size(Pos2::new(0.0, 5.0), Vec2::splat(14.0));
-    marker.paint_rect_filled(
+    marker.paint_rect(
         box_rect,
-        if *checked {
-            theme.accent
-        } else {
-            theme.panel_light
-        },
-        3.0,
-    );
-    marker.paint_rect_stroke(
-        box_rect,
-        if *checked { theme.accent } else { theme.grid },
-        1.0,
-        3.0,
+        Some(theme.panel_light),
+        Some((theme.grid, 1.0)),
+        5.0,
     );
     if *checked {
         marker.paint_line(
             vec![
-                Pos2::new(2.0, 12.0),
-                Pos2::new(5.5, 15.5),
-                Pos2::new(12.0, 7.0),
+                Pos2::new(3.0, 12.0),
+                Pos2::new(7.0, 16.0),
+                Pos2::new(11.0, 8.0),
             ],
-            theme.panel,
-            2.0,
+            theme.text,
+            1.0,
             Vec2::new(14.0, 24.0),
         );
     }
@@ -161,7 +152,7 @@ pub fn spinner(ui: &mut UiBuilder, id: impl Into<String>, size: f32) -> Response
 /// Draws a switch and toggles `on` when pressed.
 pub fn switch(ui: &mut UiBuilder, id: impl Into<String>, label: &str, on: &mut bool) -> Response {
     let theme = Theme::default();
-    let mut row = ui.row_centered(4.0, Padding::ZERO);
+    let mut row = ui.row_centered(2.0, Padding::ZERO);
     let mut marker = row.stack(Padding::ZERO);
     let size = vec2(30.0, 16.0);
     let track = Rect::from_min_size(Pos2::ZERO, size);
@@ -201,7 +192,7 @@ pub fn slider(
             vec2(width, rail_height),
         ),
         theme.panel_light,
-        rail_height * 0.5,
+        5.0,
     );
     let span = (max - min).max(f32::EPSILON);
     let t = ((*value - min) / span).clamp(0.0, 1.0);
@@ -222,6 +213,51 @@ pub fn slider(
     {
         let usable = (response.rect.width() - radius * 2.0).max(1.0);
         let t = ((pointer.x - response.rect.left() - radius) / usable).clamp(0.0, 1.0);
+        *value = min + t * span;
+    }
+    response
+}
+
+/// Draws a vertical slider over `min..=max`.
+pub fn vertical_slider(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    value: &mut f32,
+    min: f32,
+    max: f32,
+    height: f32,
+) -> Response {
+    let theme = Theme::default();
+    let size = vec2(24.0, height);
+    let rail_width = 8.0;
+    let mut stack = ui.stack(Padding::ZERO);
+    stack.paint_rect_filled(
+        Rect::from_min_size(
+            Pos2::new((size.x - rail_width) * 0.5, 0.0),
+            vec2(rail_width, height),
+        ),
+        theme.panel_light,
+        rail_width * 0.5,
+    );
+    let span = (max - min).max(f32::EPSILON);
+    let t = ((*value - min) / span).clamp(0.0, 1.0);
+    let radius = size.x / 2.5;
+    let center_y = ((height - radius) - t * (height - radius * 2.0)).max(radius);
+    stack.paint_circle(
+        Pos2::new(size.x * 0.5, center_y),
+        radius,
+        Some(theme.panel_light),
+        Some((theme.text, 1.0)),
+        size,
+    );
+    stack.set_min_size(size);
+    let response = ui.add_with_response(stack, id);
+    if (response.pressed() || response.dragged())
+        && let Some(pointer) = ui.input().pointer_pos
+        && response.rect.height() > 0.0
+    {
+        let usable = (response.rect.height() - radius * 2.0).max(1.0);
+        let t = ((response.rect.bottom() - radius - pointer.y) / usable).clamp(0.0, 1.0);
         *value = min + t * span;
     }
     response
@@ -288,34 +324,192 @@ pub fn knob(
 
 /// Draws a single-line text field.
 pub fn text_edit(ui: &mut UiBuilder, id: impl Into<String>, text: &mut String) -> Response {
+    text_edit_sized(ui, id, text, 180.0, false)
+}
+
+/// Draws a text field with an explicit width.
+pub fn text_edit_sized(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    text: &mut String,
+    desired_width: f32,
+    multiline: bool,
+) -> Response {
     let theme = Theme::default();
+    let style = label_style(theme);
     let id = id.into();
-    let size = vec2(180.0, 24.0);
-    let mut stack = ui.stack(Padding::symmetric(4.0, 2.0));
-    let background = Rect::from_min_size(Pos2::new(-4.0, -2.0), size);
-    stack.paint_rect_filled(background, theme.extreme_bg, 5.0);
-    stack.paint_rect_stroke(background, theme.grid, 1.0, 5.0);
-    stack.label_left_centered(
+    let focused = ui.focused(&id);
+    let known_state = ui.input().text_states.contains_key(&id);
+    let mut state = ui.text_state(&id);
+    let char_count = text.chars().count();
+    if !known_state {
+        state.cursor = char_count;
+    }
+    state.cursor = state.cursor.min(char_count);
+    if let Some(anchor) = state.anchor {
+        state.anchor = Some(anchor.min(char_count));
+    }
+    if focused {
+        edit_text(ui, text, &mut state, multiline);
+    }
+    let node = UiNode::text_edit(
         text.clone(),
-        label_style(theme),
-        vec2(size.x - 8.0, size.y - 4.0),
+        style.clone(),
+        state.cursor,
+        state.anchor,
+        focused,
+        multiline,
+        desired_width,
     );
-    stack.set_min_size(size);
-    let response = ui.add_with_response(stack, id.clone());
+    let response = ui.add_widget_with_response(node, id.clone());
     if response.pressed() {
         ui.request_focus(id.clone());
-    }
-    if ui.focused(&id) {
-        if ui.input().key_backspace {
-            text.pop();
-        }
-        let typed = ui.input().text.clone();
-        text.push_str(&typed);
-        if ui.input().key_enter {
-            ui.request_focus("");
+        if let Some(pointer) = ui.input().pointer_pos {
+            let local_x = pointer.x - response.rect.left() - 4.0;
+            state.cursor = cursor_at_x(ui, text, &style, local_x);
+            state.anchor = None;
         }
     }
+    if focused && ui.input().key_enter && !multiline {
+        ui.request_focus("");
+    }
+    ui.set_text_state(id, state);
     response
+}
+
+fn selection(state: &TextState) -> Option<(usize, usize)> {
+    state
+        .anchor
+        .filter(|anchor| *anchor != state.cursor)
+        .map(|anchor| (anchor.min(state.cursor), anchor.max(state.cursor)))
+}
+
+fn char_to_byte(text: &str, index: usize) -> usize {
+    text.char_indices()
+        .nth(index)
+        .map_or(text.len(), |(byte, _)| byte)
+}
+
+fn cursor_at_x(ui: &UiBuilder, text: &str, style: &UiTextStyle, x: f32) -> usize {
+    let mut best = 0;
+    let mut best_distance = f32::INFINITY;
+    for (index, byte) in text
+        .char_indices()
+        .map(|(byte, _)| byte)
+        .chain(std::iter::once(text.len()))
+        .enumerate()
+    {
+        let width = ui.measure_text(&text[..byte], style, f32::INFINITY).x;
+        let distance = (width - x).abs();
+        if distance < best_distance {
+            best_distance = distance;
+            best = index;
+        }
+    }
+    best
+}
+
+fn delete_selection(text: &mut String, state: &mut TextState) -> bool {
+    let Some((start, end)) = selection(state) else {
+        return false;
+    };
+    let bytes = char_to_byte(text, start)..char_to_byte(text, end);
+    text.replace_range(bytes, "");
+    state.cursor = start;
+    state.anchor = None;
+    true
+}
+
+fn insert_text(text: &mut String, state: &mut TextState, insert: &str) {
+    delete_selection(text, state);
+    let byte = char_to_byte(text, state.cursor);
+    text.insert_str(byte, insert);
+    state.cursor += insert.chars().count();
+    state.anchor = None;
+}
+
+fn edit_text(ui: &mut UiBuilder, text: &mut String, state: &mut TextState, multiline: bool) {
+    let input = ui.input().clone();
+    let char_count = text.chars().count();
+    if input.key_select_all {
+        state.anchor = Some(0);
+        state.cursor = char_count;
+    }
+    if input.clipboard_copy || input.clipboard_cut {
+        if let Some((start, end)) = selection(state) {
+            let selected = text[char_to_byte(text, start)..char_to_byte(text, end)].to_owned();
+            ui.copy_to_clipboard(selected);
+            if input.clipboard_cut {
+                delete_selection(text, state);
+            }
+        }
+    }
+    if let Some(paste) = &input.clipboard_paste {
+        insert_text(text, state, paste);
+    }
+    if input.key_backspace && !delete_selection(text, state) && state.cursor > 0 {
+        let from = char_to_byte(text, state.cursor - 1);
+        let to = char_to_byte(text, state.cursor);
+        text.replace_range(from..to, "");
+        state.cursor -= 1;
+    }
+    if input.key_delete && !delete_selection(text, state) {
+        let char_count = text.chars().count();
+        if state.cursor < char_count {
+            let from = char_to_byte(text, state.cursor);
+            let to = char_to_byte(text, state.cursor + 1);
+            text.replace_range(from..to, "");
+        }
+    }
+    if !input.text.is_empty() {
+        insert_text(text, state, &input.text);
+    }
+    if multiline && input.key_enter {
+        insert_text(text, state, "\n");
+    }
+    let char_count = text.chars().count();
+    if input.key_left {
+        let next = if input.shift {
+            state.cursor.saturating_sub(1)
+        } else {
+            selection(state).map_or_else(|| state.cursor.saturating_sub(1), |(start, _)| start)
+        };
+        if input.shift {
+            state.anchor.get_or_insert(state.cursor);
+        } else {
+            state.anchor = None;
+        }
+        state.cursor = next;
+    }
+    if input.key_right {
+        let next = if input.shift {
+            (state.cursor + 1).min(char_count)
+        } else {
+            selection(state).map_or_else(|| (state.cursor + 1).min(char_count), |(_, end)| end)
+        };
+        if input.shift {
+            state.anchor.get_or_insert(state.cursor);
+        } else {
+            state.anchor = None;
+        }
+        state.cursor = next;
+    }
+    if input.key_home {
+        if input.shift {
+            state.anchor.get_or_insert(state.cursor);
+        } else {
+            state.anchor = None;
+        }
+        state.cursor = 0;
+    }
+    if input.key_end {
+        if input.shift {
+            state.anchor.get_or_insert(state.cursor);
+        } else {
+            state.anchor = None;
+        }
+        state.cursor = char_count;
+    }
 }
 
 /// Draws a select control with an overlay option list.
@@ -368,6 +562,30 @@ pub fn select(
         }
         ui.overlay(list, list_rect);
     }
+    response
+}
+
+/// Draws a hyperlink-styled label.
+pub fn hyperlink(ui: &mut UiBuilder, id: impl Into<String>, text: &str) -> Response {
+    let theme = Theme::default();
+    let style = UiTextStyle {
+        font: UiFont::proportional(12.5),
+        color: theme.accent,
+    };
+    let mut stack = ui.stack(Padding::ZERO);
+    stack.label_with_style(text, style);
+    let response = ui.add_with_response(stack, id);
+    let underline = Rect::from_min_size(
+        Pos2::new(response.rect.left(), response.rect.bottom() + 1.0),
+        vec2(response.rect.width(), 1.0),
+    );
+    let mut line = ui.child_at(underline);
+    line.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, underline.size()),
+        theme.accent,
+        0.0,
+    );
+    ui.overlay(line, underline);
     response
 }
 

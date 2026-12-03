@@ -4,8 +4,8 @@ use crate::extension_point::ExtensionPoint;
 use crate::rpc::ExtensionError;
 
 pub use notwig_ui::ui_builder::{
-    Response, Theme, UiAction, UiAssets, UiBuilder, UiCursor, UiFontAsset, UiFontFamilyAsset,
-    UiInput, update_assets,
+    Response, TextState, Theme, UiAction, UiAssets, UiBuilder, UiCursor, UiFontAsset,
+    UiFontFamilyAsset, UiInput, update_assets,
 };
 pub use notwig_ui::ui_layout::UiShape;
 

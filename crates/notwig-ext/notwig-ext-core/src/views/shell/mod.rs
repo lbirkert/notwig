@@ -96,6 +96,8 @@ pub struct AppUiState {
     pub ui_active_id: Option<String>,
     /// Widget id currently holding keyboard focus.
     pub ui_focus_id: Option<String>,
+    /// Persistent text cursor/selection state, keyed by widget id.
+    pub ui_text_states: BTreeMap<String, notwig_ext_api::TextState>,
 }
 
 impl Default for AppUiState {
@@ -164,6 +166,7 @@ impl Default for AppUiState {
             window_rects: BTreeMap::new(),
             ui_active_id: None,
             ui_focus_id: None,
+            ui_text_states: BTreeMap::new(),
         }
     }
 }

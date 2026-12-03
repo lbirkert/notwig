@@ -103,6 +103,96 @@ impl UiHost {
                     }
                 )
             }),
+            key_left: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: egui::Key::ArrowLeft,
+                        pressed: true,
+                        ..
+                    }
+                )
+            }),
+            key_right: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: egui::Key::ArrowRight,
+                        pressed: true,
+                        ..
+                    }
+                )
+            }),
+            key_home: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: egui::Key::Home,
+                        pressed: true,
+                        ..
+                    }
+                )
+            }),
+            key_end: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: egui::Key::End,
+                        pressed: true,
+                        ..
+                    }
+                )
+            }),
+            key_delete: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: egui::Key::Delete,
+                        pressed: true,
+                        ..
+                    }
+                )
+            }),
+            key_select_all: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: egui::Key::A,
+                        pressed: true,
+                        modifiers: egui::Modifiers { command: true, .. },
+                        ..
+                    }
+                )
+            }),
+            clipboard_paste: input.events.iter().find_map(|event| match event {
+                egui::Event::Paste(text) => Some(text.clone()),
+                _ => None,
+            }),
+            clipboard_copy: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Copy
+                        | egui::Event::Key {
+                            key: egui::Key::C,
+                            pressed: true,
+                            modifiers: egui::Modifiers { command: true, .. },
+                            ..
+                        }
+                )
+            }),
+            clipboard_cut: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Cut
+                        | egui::Event::Key {
+                            key: egui::Key::X,
+                            pressed: true,
+                            modifiers: egui::Modifiers { command: true, .. },
+                            ..
+                        }
+                )
+            }),
+            text_states: std::collections::BTreeMap::new(),
             shift: input.modifiers.shift,
             ctrl: input.modifiers.ctrl,
             alt: input.modifiers.alt,
@@ -127,6 +217,7 @@ impl UiHost {
         let input = UiInput {
             active_id: state.ui.ui_active_id.clone(),
             focus_id: state.ui.ui_focus_id.clone(),
+            text_states: state.ui.ui_text_states.clone(),
             ..input
         };
         let builder = UiBuilder::new(rect, input);
@@ -136,7 +227,12 @@ impl UiHost {
         };
         let actions = builder.take_actions();
         let focus_request = builder.take_focus_request();
+        let clipboard = builder.take_clipboard();
         let cursor = builder.take_cursor();
+        state
+            .ui
+            .ui_text_states
+            .clone_from(&builder.input().text_states);
         let scene = self.renderer.layout(&builder.finish(), rect.size());
         let (pressed, released) =
             context.input(|input| (input.pointer.any_pressed(), input.pointer.any_released()));
@@ -151,6 +247,9 @@ impl UiHost {
         }
         if let Some(cursor) = cursor {
             context.set_cursor_icon(ui_cursor(cursor));
+        }
+        if let Some(clipboard) = clipboard {
+            context.copy_text(clipboard);
         }
         let leaves = scene
             .guest_leaves()

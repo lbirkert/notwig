@@ -15,7 +15,7 @@ pub mod ui_layout;
 pub mod widgets;
 
 pub use ui_builder::{
-    Response, Theme, UiAction, UiAssets, UiBuilder, UiCursor, UiFontAsset, UiFontFamilyAsset,
-    UiInput, layout_scene, update_assets,
+    Response, TextState, Theme, UiAction, UiAssets, UiBuilder, UiCursor, UiFontAsset,
+    UiFontFamilyAsset, UiInput, layout_scene, update_assets,
 };
 pub use ui_layout::UiShape;

@@ -47,6 +47,8 @@ pub fn apply(ctx: &egui::Context) {
     visuals.widgets.active.bg_fill = ACCENT_DIM;
     visuals.widgets.active.weak_bg_fill = ACCENT_DIM;
     visuals.widgets.noninteractive.bg_fill = PANEL;
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, GRID);
+    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, TEXT_PRIMARY);
     // Buttons and combo boxes share the same rounded, outlined treatment so a
     // dropdown reads as a button that opens a list.
     for widget in [

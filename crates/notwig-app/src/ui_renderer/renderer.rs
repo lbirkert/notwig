@@ -121,7 +121,7 @@ fn paint_node(
     offset: Vec2,
 ) {
     let rect = node.rect.translate(offset);
-    let painter = painter.with_clip_rect(node.clip_rect.translate(offset));
+    let painter = painter.with_clip_rect(node.clip_rect.translate(offset).expand(1.0));
     match &node.kind {
         PlacedKind::Container
         | PlacedKind::Scroll { .. }
@@ -143,6 +143,44 @@ fn paint_node(
             let galley = layout_galley(&painter, text, &style.font, color, *wrap_width);
             painter.galley(rect.min, galley, color);
         }
+        PlacedKind::TextEdit {
+            text,
+            style,
+            cursor,
+            anchor,
+            focused,
+            multiline: _,
+            wrap_width,
+        } => {
+            paint_frame(&painter, rect, 5.0, theme.extreme_bg, (1.0, theme.grid));
+            let color = ui_color(style.color);
+            let galley = layout_galley(
+                &painter,
+                text,
+                &style.font,
+                color,
+                wrap_width.min(rect.width() - 8.0).max(1.0),
+            );
+            let text_pos = rect.min + Vec2::new(4.0, 2.0);
+            let selection = (*anchor)
+                .filter(|anchor| anchor != cursor)
+                .map(|anchor| (anchor.min(*cursor), anchor.max(*cursor)));
+            if let Some((start, end)) = selection {
+                paint_selection(&painter, text_pos, &galley, start, end, theme.selection);
+            }
+            painter.galley(text_pos, galley.clone(), color);
+            if *focused {
+                let cursor_rect = galley.pos_from_cursor(egui::text::CCursor::new(*cursor));
+                let x = text_pos.x + cursor_rect.left();
+                painter.line_segment(
+                    [
+                        egui::pos2(x, text_pos.y + cursor_rect.top()),
+                        egui::pos2(x, text_pos.y + cursor_rect.bottom()),
+                    ],
+                    (1.0, theme.text),
+                );
+            }
+        }
         PlacedKind::Button {
             text,
             style,
@@ -155,20 +193,16 @@ fn paint_node(
         } => {
             let (fill, stroke, color) = if !*enabled {
                 (theme.button_disabled, theme.border, theme.text_muted)
-            } else if *active || *selected {
+            } else if *selected {
+                (theme.accent_dim, theme.border, theme.accent)
+            } else if *active {
                 (theme.accent_dim, theme.accent, theme.text)
             } else if *hovered {
                 (theme.button_hover, theme.border, theme.text)
             } else {
                 (theme.button, theme.border, ui_color(style.color))
             };
-            painter.rect_filled(rect, egui::CornerRadius::same(5), fill);
-            painter.rect_stroke(
-                rect,
-                egui::CornerRadius::same(5),
-                (1.0, stroke),
-                egui::StrokeKind::Inside,
-            );
+            paint_frame(&painter, rect, 5.0, fill, (1.0, stroke));
             let galley = layout_galley(&painter, text, &style.font, color, *wrap_width);
             let pos = rect.center() - galley.size() / 2.0;
             painter.galley(pos, galley, color);
@@ -176,6 +210,54 @@ fn paint_node(
     }
     for child in &node.children {
         paint_node(&painter, child, theme, textures, offset);
+    }
+}
+
+fn paint_frame(
+    painter: &Painter,
+    rect: egui::Rect,
+    radius: f32,
+    fill: Color32,
+    stroke: (f32, Color32),
+) {
+    painter.add(egui::Shape::Rect(egui::epaint::RectShape::new(
+        rect,
+        egui::CornerRadius::same(radius as u8),
+        fill,
+        egui::Stroke::new(stroke.0, stroke.1),
+        egui::StrokeKind::Inside,
+    )));
+}
+
+fn paint_selection(
+    painter: &Painter,
+    origin: Pos2,
+    galley: &egui::Galley,
+    start: usize,
+    end: usize,
+    color: Color32,
+) {
+    let color = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 96);
+    let mut char_start = 0;
+    for row in &galley.rows {
+        let count = row.char_count_including_newline();
+        let row_end = char_start + count;
+        let visible_end = row_end - usize::from(row.ends_with_newline);
+        let from = start.max(char_start);
+        let to = end.min(visible_end);
+        if from < to {
+            let x0 = origin.x + row.pos.x + row.x_offset(from - char_start);
+            let x1 = origin.x + row.pos.x + row.x_offset(to - char_start);
+            painter.rect_filled(
+                egui::Rect::from_min_max(
+                    egui::pos2(x0.min(x1), origin.y + row.min_y()),
+                    egui::pos2(x0.max(x1), origin.y + row.max_y()),
+                ),
+                0.0,
+                color,
+            );
+        }
+        char_start = row_end;
     }
 }
 
@@ -195,16 +277,28 @@ fn paint_shape(
         } => {
             let rect = rect.translate(offset);
             let corner = egui::CornerRadius::same(*corner as u8);
-            if let Some(fill) = fill {
-                painter.rect_filled(rect, corner, ui_color(*fill));
-            }
-            if let Some((color, width)) = stroke {
-                painter.rect_stroke(
-                    rect,
-                    corner,
-                    (*width, ui_color(*color)),
-                    egui::StrokeKind::Inside,
-                );
+            match (fill, stroke) {
+                (Some(fill), Some((color, width))) => {
+                    painter.add(egui::Shape::Rect(egui::epaint::RectShape::new(
+                        rect,
+                        corner,
+                        ui_color(*fill),
+                        egui::Stroke::new(*width, ui_color(*color)),
+                        egui::StrokeKind::Inside,
+                    )));
+                }
+                (Some(fill), None) => {
+                    painter.rect_filled(rect, corner, ui_color(*fill));
+                }
+                (None, Some((color, width))) => {
+                    painter.rect_stroke(
+                        rect,
+                        corner,
+                        (*width, ui_color(*color)),
+                        egui::StrokeKind::Inside,
+                    );
+                }
+                (None, None) => {}
             }
         }
         UiShape::Line {
@@ -225,12 +319,14 @@ fn paint_shape(
             stroke,
         } => {
             let center = *center + offset;
-            if let Some(fill) = fill {
-                painter.circle_filled(center, *radius, ui_color(*fill));
-            }
-            if let Some((color, width)) = stroke {
-                painter.circle_stroke(center, *radius, egui::Stroke::new(*width, ui_color(*color)));
-            }
+            painter.add(egui::Shape::Circle(egui::epaint::CircleShape {
+                center,
+                radius: *radius,
+                fill: fill.map_or(Color32::TRANSPARENT, ui_color),
+                stroke: stroke.map_or(egui::Stroke::NONE, |(color, width)| {
+                    egui::Stroke::new(width, ui_color(color))
+                }),
+            }));
         }
         UiShape::Image { rect, key, tint } => {
             if let Some(texture) = textures.get(key) {
