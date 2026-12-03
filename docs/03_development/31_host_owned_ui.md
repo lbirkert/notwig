@@ -272,8 +272,11 @@ flowchart LR
 ```
 
 Column uses top-down placement with `(0, gap)` spacing. Row uses left-to-right
-with `(gap, 0)`. Stack places children at the inner origin. Scroll measures
-content with an infinite scroll axis and clips the child to the viewport.
+with `(gap, 0)`, optionally centering children vertically. Stack places children
+at the inner origin. Grid measures uniform columns and rows from egui's minimum
+cell size, left-aligns cells, and centers them vertically. Scroll measures
+content with an infinite scroll axis, applies a persisted offset, and clips the
+child to the viewport.
 
 ## 7. Host paint
 
@@ -328,10 +331,15 @@ select-all, copy/cut/paste, and Enter-to-commit for single-line fields. The host
 persists `ui_text_states` alongside pointer capture and focus, and applies
 clipboard writes through `Context::copy_text`.
 
-`PlacedKind::TextEdit` carries the final text, cursor, anchor, focus state, and
-wrap width. The renderer draws the frame, per-row selection rectangles from the
-laid-out galley, and the cursor line. This keeps text geometry in the host font
+`PlacedKind::TextEdit` carries the final text, cursor, anchor, focus state,
+hint, password flag, row count, and wrap width. The renderer draws the frame,
+per-row selection rectangles from the laid-out galley, the cursor line, muted
+hint text, and masked password glyphs. This keeps text geometry in the host font
 engine and avoids serializing glyphs.
+
+`text_edit_rows` and `text_edit_char_limit` mirror egui's visible-row sizing
+and character limit. Multi-line height uses epaint's 1.3x line-height rule so it
+matches egui's `desired_rows`.
 
 ### Theme parity
 
@@ -339,6 +347,21 @@ engine and avoids serializing glyphs.
 the renderer `Theme` default, and `notwig-ext-core`'s egui visuals all derive
 from it, so reference egui widgets and builder widgets use identical fills,
 strokes, selection colors, corner radii, and text colors.
+
+### Composed containers
+
+`widgets` provides group frames, areas, side/top/central panels, scroll areas,
+grids, menu buttons, popups, tooltips, and modals on top of the layout core.
+Area and popup rectangles are root coordinates; group frames mirror egui's
+inner margin plus stroke inset.
+
+### Widget metadata
+
+`UiBuilder` records `WidgetInfo` (id, type, label, enabled, selected) for every
+interactive widget and exposes it after a frame. `UiBuilder::focusables` lists
+interactive ids in build order; the host uses it for Tab/Shift+Tab traversal.
+Keyboard activation (Enter/Space) and slider arrow editing are handled by the
+builder so packages do not duplicate key logic.
 
 ## 8. Parity verification
 

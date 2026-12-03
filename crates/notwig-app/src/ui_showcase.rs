@@ -275,6 +275,7 @@ pub fn show_egui(ui: &mut egui::Ui, state: &mut EguiState) {
             state.clicks, state.slider, state.checked
         ));
         ui.monospace(format!("hovered: {:?}", state.hovered));
+        ui.button("Hover for tip").on_hover_text("Tip");
 
         egui::Window::new("Settings (egui)")
             .open(&mut state.settings_open)
@@ -495,6 +496,8 @@ pub fn show_builder(
         format!("active: {:?}  focus: {:?}", state.active_id, state.focus_id),
         muted,
     );
+    let tip = column.button_with_id("builder.tip", "Hover for tip");
+    widgets::tooltip(&mut column, &tip, "Tip");
 
     if state.settings_open {
         widgets::window(
