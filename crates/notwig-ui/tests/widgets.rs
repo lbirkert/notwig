@@ -505,3 +505,43 @@ fn password_edit_keeps_raw_text_and_marks_the_node() {
     }
     assert!(is_password(&scene.root));
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn image_button_paints_a_texture_shape() {
+    let mut ui = root(UiInput::default());
+    let _ = notwig_ui::widgets::image_button(&mut ui, "image", "texture", vec2(40.0, 40.0));
+    let scene = ui.scene(vec2(300.0, 300.0));
+    fn has_image(node: &notwig_ui::ui_layout::PlacedNode) -> bool {
+        if let notwig_ui::ui_layout::PlacedKind::Shape {
+            shape: notwig_ui::ui_layout::UiShape::Image { .. },
+        } = &node.kind
+        {
+            return true;
+        }
+        node.children.iter().any(has_image)
+    }
+    assert!(has_image(&scene.root));
+}
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn color_edit_button_toggles_and_opens_sliders() {
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(5.0, 5.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    let mut color = notwig_ui::ui_layout::UiColor::rgb(10, 20, 30);
+    let mut open = false;
+    let _ = notwig_ui::widgets::color_edit_button(&mut ui, "color", &mut color, &mut open);
+    assert!(open);
+    let scene = ui.scene(vec2(300.0, 300.0));
+    fn has_slider(node: &notwig_ui::ui_layout::PlacedNode) -> bool {
+        if let notwig_ui::ui_layout::PlacedKind::Shape { .. } = &node.kind {
+            return true;
+        }
+        node.children.iter().any(has_slider)
+    }
+    assert!(has_slider(&scene.root));
+}

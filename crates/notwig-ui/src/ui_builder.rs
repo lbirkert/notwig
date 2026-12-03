@@ -1028,6 +1028,18 @@ impl UiBuilder {
         );
     }
 
+    /// Paints a host texture without advancing layout.
+    pub fn paint_image(&mut self, rect: Rect, key: impl Into<String>, tint: UiColor) {
+        self.paint_shape(
+            UiShape::Image {
+                rect,
+                key: key.into(),
+                tint,
+            },
+            rect.size(),
+        );
+    }
+
     /// Paints a filled rounded rectangle without advancing layout.
     pub fn paint_rect_filled(&mut self, rect: Rect, color: UiColor, corner: f32) {
         let size = rect.size();

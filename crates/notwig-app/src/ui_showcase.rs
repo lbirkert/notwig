@@ -4,7 +4,7 @@ use crate::ui_host::UiHost;
 use crate::ui_renderer::Renderer;
 use eframe::egui;
 use notwig_ext_core::UiBuilder;
-use notwig_ext_core::ui_layout::{Padding, UiFont, UiTextStyle};
+use notwig_ext_core::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use notwig_ui::widgets;
 
 const LONG_TEXT: &str = "This is a longer paragraph used to verify wrapping. It should remain inside its column, break across multiple lines when the pane is narrow, and not overlap the controls that follow it. Resize the window to watch both implementations reflow.";
@@ -19,6 +19,7 @@ pub struct EguiState {
     selected_label: bool,
     section_open: bool,
     combo: usize,
+    color: egui::Color32,
     settings_open: bool,
     hovered: Option<String>,
 }
@@ -35,6 +36,7 @@ impl Default for EguiState {
             selected_label: false,
             section_open: false,
             combo: 0,
+            color: egui::Color32::from_rgb(200, 120, 40),
             settings_open: false,
             hovered: None,
         }
@@ -53,6 +55,8 @@ pub struct BuilderState {
     combo: usize,
     combo_open: bool,
     menu_open: bool,
+    color: UiColor,
+    color_open: bool,
     scroll: egui::Vec2,
     settings_open: bool,
     settings_rect: egui::Rect,
@@ -76,6 +80,8 @@ impl Default for BuilderState {
             combo: 0,
             combo_open: false,
             menu_open: false,
+            color: UiColor::rgb(200, 120, 40),
+            color_open: false,
             scroll: egui::Vec2::ZERO,
             settings_open: false,
             settings_rect: egui::Rect::from_min_size(
@@ -195,6 +201,7 @@ pub fn show_egui(ui: &mut egui::Ui, state: &mut EguiState) {
         ui.menu_button("Menu", |ui| {
             ui.label("Item");
         });
+        ui.color_edit_button_srgba(&mut state.color);
         ui.hyperlink("Link");
         let response = ui.selectable_label(state.selected_label, "Selectable label");
         if response.hovered() {
@@ -377,6 +384,12 @@ pub fn show_builder(
         "Menu",
         &mut state.menu_open,
         |ui| ui.label("Item"),
+    );
+    widgets::color_edit_button(
+        &mut column,
+        "builder.color",
+        &mut state.color,
+        &mut state.color_open,
     );
     let response = widgets::hyperlink(&mut column, "builder.link", "Link");
     if response.hovered() {

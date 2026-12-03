@@ -23,8 +23,8 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] checkbox
 - [x] radio button
 - [ ] toggle switch (not an egui primitive; keep custom)
-- [ ] image button
-- [ ] color picker
+- [x] image button
+- [x] color picker (RGBA sliders)
 
 ### Values and progress
 - [x] horizontal slider (geometry mirrored; keyboard parity pending)

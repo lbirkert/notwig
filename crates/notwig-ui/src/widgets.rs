@@ -2,7 +2,7 @@
 
 use egui::emath::{Pos2, Rect, Vec2, vec2};
 
-use crate::ui_layout::{Axis, Padding, UiFont, UiNode, UiTextStyle};
+use crate::ui_layout::{Axis, Padding, UiColor, UiFont, UiNode, UiTextStyle};
 use crate::{Response, TextState, Theme, UiBuilder};
 
 fn label_style(theme: Theme) -> UiTextStyle {
@@ -780,6 +780,96 @@ pub fn menu_button(
         );
         list.add(content);
         ui.overlay(list, list_rect);
+        if ui.input().key_escape {
+            *open = false;
+        }
+    }
+    response
+}
+
+/// Draws a textured image inside a button frame.
+pub fn image_button(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    texture: &str,
+    size: Vec2,
+) -> Response {
+    let theme = Theme::default();
+    let size = size.max(vec2(24.0, 24.0));
+    let mut stack = ui.stack(Padding::ZERO);
+    stack.paint_rect(
+        Rect::from_min_size(Pos2::ZERO, size),
+        Some(theme.panel_light),
+        Some((theme.grid, 1.0)),
+        5.0,
+    );
+    stack.paint_image(
+        Rect::from_min_size(Pos2::new(2.0, 2.0), size - vec2(4.0, 4.0)),
+        texture,
+        UiColor::WHITE,
+    );
+    stack.set_min_size(size);
+    let response = ui.add_with_response(stack, id);
+    if response.hovered() {
+        ui.set_cursor_icon(crate::UiCursor::PointingHand);
+    }
+    response
+}
+
+/// Draws a color swatch that opens RGBA sliders below itself.
+pub fn color_edit_button(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    color: &mut UiColor,
+    open: &mut bool,
+) -> Response {
+    let theme = Theme::default();
+    let id = id.into();
+    let size = vec2(24.0, 24.0);
+    let mut swatch = ui.stack(Padding::ZERO);
+    let rect = Rect::from_min_size(Pos2::ZERO, size);
+    swatch.paint_rect(rect, Some(*color), Some((theme.grid, 1.0)), 5.0);
+    swatch.set_min_size(size);
+    let response = ui.add_with_response(swatch, id.clone());
+    if response.hovered() {
+        ui.set_cursor_icon(crate::UiCursor::PointingHand);
+    }
+    if response.pressed() {
+        *open = !*open;
+    }
+    if *open {
+        let panel_rect = Rect::from_min_size(
+            Pos2::new(response.rect.left(), response.rect.bottom() + 4.0),
+            vec2(150.0, 112.0),
+        );
+        let mut panel = ui.child_at(panel_rect);
+        panel.paint_rect(
+            Rect::from_min_size(Pos2::ZERO, panel_rect.size()),
+            Some(theme.panel_light),
+            Some((theme.grid_strong, 1.0)),
+            4.0,
+        );
+        let mut content = panel.column(4.0, Padding::same(6.0));
+        let mut channels = [color.r, color.g, color.b, color.a];
+        for (index, channel) in channels.iter_mut().enumerate() {
+            let mut value = f32::from(*channel);
+            let mut row = content.row_centered(6.0, Padding::ZERO);
+            row.label(["R", "G", "B", "A"][index]);
+            slider(
+                &mut row,
+                format!("{id}.channel.{index}"),
+                &mut value,
+                0.0,
+                255.0,
+                96.0,
+            );
+            content.add(row);
+            *channel = value.round().clamp(0.0, 255.0) as u8;
+        }
+        *color = UiColor::rgba(channels[0], channels[1], channels[2], channels[3]);
+        panel.add(content);
+        panel.set_min_size(panel_rect.size());
+        ui.overlay(panel, panel_rect);
         if ui.input().key_escape {
             *open = false;
         }
