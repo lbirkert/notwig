@@ -674,3 +674,380 @@ was already a stub; the legacy device editor is not ported.
 - [ ] `prepare_frame` no longer calls `finish_device_drag`, and the shell no
   longer calls `draw_device_drag_preview`; even if `MoveDevice` is emitted by a
   future UI, the old drag lifecycle is missing.
+
+## 8. Settings
+
+Reference: old `views/settings/mod.rs`, `audio.rs`, `audio_channels.rs`,
+`extensions.rs`, `shortcuts.rs`; old builder settings window in
+`views/shell/region.rs`.
+
+Current `settings/mod.rs` only declares `audio`; `audio_channels.rs`,
+`extensions.rs`, and `shortcuts.rs` are deleted. The builder settings window in
+`views/shell/region.rs` still has three category buttons but only renders
+simplified content.
+
+### 8.1 Window chrome
+
+- [ ] Resizable/movable settings window (legacy 1120×700 default, 900×500
+  minimum, centered) with native close button, Escape close, and a scrollable
+  content pane.
+- [ ] 236 px settings sidebar with selected/hover background and pointer
+  cursor.
+- [ ] Current builder settings window is a fixed 900×620 custom rect with a
+  `>` prefix for the selected category and no content scroll area.
+
+### 8.2 Audio page
+
+- [ ] Section headings (`Audio System`, `Inputs & Outputs`) and form-style
+  select rows for driver, device, and sample rate.
+- [ ] Device block size and high-latency project block size sliders with
+  styled full-width rails, sample/ms readouts, and clamping.
+- [ ] Apply/Revert actions with the current `audio_draft` and error/warning
+  display.
+- [ ] Inputs & Outputs channel editor:
+  - [ ] add input/output channel;
+  - [ ] name field;
+  - [ ] left/right channel combos;
+  - [ ] mono/stereo count;
+  - [ ] remove channel;
+  - [ ] master output selection;
+  - [ ] `No named channels yet.` empty state.
+- [ ] Current builder page has driver/device/rate buttons, block-size sliders,
+  Apply/Revert, and error/warning text, but **no channel naming or master
+  output UI**, even though `AudioSettingsValue.channels` and `master_output`
+  are applied.
+- [ ] Current page is not wrapped in a scroll area; long device lists can
+  overflow the fixed window.
+
+### 8.3 Shortcuts page
+
+- [ ] Search field (`Search commands`), Reset Defaults button, and scrollable
+  command list.
+- [ ] Per-command shortcut chips with remove button and tooltip.
+- [ ] `+` add-shortcut button, `Press keys…` capture state, and Cancel.
+- [ ] Capture actually updates bindings and persists them.
+- [ ] Current `AppUiState::capture_shortcut` is a stub:
+  `self.shortcut_editor.capture = None;`. The builder Shortcuts page is only a
+  flat list of current bindings and labels.
+- [ ] Current `shortcut_editor` state exists but is not editable through the
+  builder.
+
+### 8.4 Extensions page
+
+- [ ] Extension cards with thumbnail, name, vendor, description, version,
+  device count, size, target tags, install/update/uninstall, enable/disable,
+  and error text.
+- [ ] Filter tabs All / Available / Installed with counts.
+- [ ] Loading and index-error states.
+- [ ] Add `.ZIP` and Manage Indices actions.
+- [ ] Manage Indices window: list index URLs, add, remove, refresh, loading
+  state, errors.
+- [ ] `SetExtensionEnabled`, `SetExtensionIndexes`, `RefreshExtensionIndex`,
+  `InstallExtensionFromIndex`, `ImportExtensionZip`, `UninstallExtension`
+  emissions. Current builder Extensions page only lists name/version/device
+  count/status and errors; no actions.
+- [ ] Current `AppUiState` removed `extension_index_input`,
+  `extension_index_requested`, `extension_filter`, `show_extension_index_manager`,
+  `pending_extension_replace`, extension image/icon caches, and
+  `ExtensionFilter`.
+- [ ] `settings/extensions.rs` test API (`extension_target_labels`,
+  `extension_target_supported`, `extension_update_available`) is gone.
+
+### 8.5 Ported but must be checked
+
+- [ ] Audio settings builder page: verify driver changes reset device and
+  sample rate to auto, device changes reset sample rate, and `block_size` is
+  clamped above `low_latency_block_size`.
+- [ ] Verify Apply sends `channels` and `master_output` unchanged even though
+  the UI cannot edit them.
+- [ ] Verify Revert restores `audio_draft` from `current`.
+- [ ] Verify settings window closes when the project/shell changes and that
+  `show_help`/`settings_open` do not overlap incorrectly.
+
+## 9. Bottom panels and extension surfaces
+
+Reference: old `views/panel.rs`, `views/panel_registry.rs`,
+`views/bottom_panel.rs`, old builder shell heights.
+
+- [ ] Core bottom-panel registry (`CORE_BOTTOM_PANELS`, `core_bottom_panel`,
+  `core_panel_id`, `test_api::core_bottom_panel_descriptors`). The file
+  `views/panel_registry.rs` is deleted; the shell now hardcodes editor
+  selection.
+- [ ] Resizable panel configuration:
+  - [ ] `default_height`;
+  - [ ] `min_height` / `max_height`;
+  - [ ] `collapse_height`;
+  - [ ] drag handle and `Drag down to close` tooltip;
+  - [ ] reset stored height after collapse.
+- [ ] Device editor panel fixed 240 px (`DEVICE_EDITOR_HEIGHT`), audio/MIDI/
+  automation 200 px (`AUDIO_EDITOR_HEIGHT`), extension panel 300 px
+  (`EXTENSION_PANEL_HEIGHT`). None are user-resizable.
+- [ ] Extension bottom panel:
+  - [ ] resizable 300 default / 100 min / 800 max / 160 collapse;
+  - [ ] click requests keyboard focus, forwards keyboard and clipboard events;
+  - [ ] drag handle.
+  Current builder renders a fixed 300 px panel with a plain `Extension Panel`
+  heading and `Close` button, and the guest leaf sets focus from pointer hover.
+- [ ] `extension_panel_keyboard` is set by hover in the leaf and consumed by
+  shortcuts; verify keyboard focus does not follow the pointer unexpectedly.
+- [ ] Core editor panels are composed by `BuilderShellRegion`, not by the
+  bottom-panel extension point; package/core bottom-panel registration is no
+  longer exercised by the app.
+- [ ] Serialized/persisted panel sizes and collapse state are not restored.
+
+## 10. Shell windows, overlays, command palette
+
+Reference: old `views/shell/overlays.rs`, `command_palette.rs`, `help.rs`,
+`drag_drop.rs`, `splash.rs`; old `views/render.rs`, `dsp.rs`,
+`project_picker.rs`; old builder shell windows.
+
+### 10.1 Notifications and overlays
+
+- [ ] Notification cards with severity-coloured message text (builder does this)
+  plus indeterminate moving bar and/or animated progress bar (missing).
+- [ ] Notification ordering with render progress offset.
+- [ ] Render progress overlay anchored right-top, with percentage.
+- [ ] Engine-crash overlay with restart action.
+- [ ] Audio-device-lost overlay with second explanatory line and
+  Retry/Audio settings actions.
+- [ ] Builder overlays use hard-coded screen rectangles instead of
+  `Area::anchor(Align2::RIGHT_TOP/CENTER_TOP)`, so they do not follow
+  right/center alignment on resize.
+- [ ] Notification expiry still runs in `prepare_frame`; verify it uses the
+  same time source and dismiss behavior.
+
+### 10.2 Command palette
+
+- [ ] Full scrollable list (`ScrollArea::vertical().max_height(300)`) of all
+  matching commands. Current builder list uses `.take(10)`.
+- [ ] Disabled-command hover text (`Not available in the current context`).
+- [ ] Window chrome / fixed 520 width / foreground order.
+- [ ] Keyboard Up/Down/Enter/Escape and focus request (builder has these;
+  verify disabled selection never gets stuck).
+- [ ] Extension command execution and `CommandContext` snapshot.
+- [ ] Current palette uses `panel.spacer(rect.size())`, which can reserve the
+  whole 520×360 panel and distort the list layout.
+
+### 10.3 Help
+
+- [ ] Rich shortcut rows: monospace accent binding, strong command label,
+  muted description, wrapped layout.
+- [ ] Mouse & workflow list with monospace accent key names.
+- [ ] Scrollable window; current builder help window is a fixed 520×560 rect
+  with plain labels.
+- [ ] `help.rs` in the current tree only contains `binding_label`; the help
+  window itself lives in `shell/region.rs`.
+
+### 10.4 Device browser window
+
+- [ ] See section 7.4. The builder window still exists in
+  `shell/region.rs`, but the current `device_editor/browser.rs` only holds
+  state and the rich legacy browser is gone.
+
+### 10.5 Render mixdown
+
+- [ ] Format and bit-depth select rows with the legacy labels/descriptions
+  (`16-bit PCM`, `24-bit PCM`, `32-bit float`, `OGG Vorbis`).
+- [ ] Exact beat `DragValue` fields for start/end; current builder uses
+  `0..512` sliders and clamps to 512.
+- [ ] Escape closes; close button state.
+- [ ] Current builder render window is fixed 480×420 and uses a horizontal
+  button row for formats.
+
+### 10.6 DSP Load
+
+- [ ] Resizable/movable 900×450 window with responsive chart height and
+  horizontal stat cards. Current builder is a fixed 600×420 rect with a fixed
+  560×190 chart and stacked stat labels.
+- [ ] Escape closes.
+- [ ] Chart grid/border and last-200-bar history (builder paints a simpler
+  chart).
+- [ ] Realtime repaint behavior while the window is open.
+
+### 10.7 Project picker
+
+- [ ] Loading spinner, scrollable project list, and per-project selection.
+- [ ] Current builder list is capped at 8 projects (`projects.iter().take(8)`),
+  so longer lists cannot be reached.
+- [ ] Window close/cancel behavior; current builder has only a `Cancel` button
+  and no title-bar close.
+- [ ] Save-as name validation and overwrite confirmation (builder has these;
+  verify text edit state and empty-name handling).
+
+### 10.8 Startup splash
+
+- [x] The shell still exposes `show_startup_splash`, and `notwig-app` calls it.
+- [ ] Verify the builder shell's startup timing/opacity still hides the
+  workspace on entry and fades out; the method is a direct old-builder port,
+  not a new implementation.
+
+### 10.9 Recovery window
+
+- [x] New builder recovery window exists (`recovery_window`).
+- [ ] Verify keyboard focus/default action, candidate list scrolling for many
+  autosaves, and that it blocks interaction with the shell behind it.
+- [ ] The dim overlay uses a child at `screen` then `ui.overlay`; verify
+  coordinates when the shell root column is offset.
+
+## 11. Application wiring and shortcuts
+
+- [x] `UiIntent` still contains every old variant, and `notwig-app` handles all
+  of them (plus recovery variants). Missing UI is mostly missing view
+  emissions, not missing command handling.
+- [ ] Editor keyboard editing:
+  - [ ] audio editor copy/cut/paste/duplicate/delete/select all;
+  - [ ] MIDI editor copy/cut/paste/duplicate/delete/select all and arrow-key
+    move;
+  - [ ] automation editor point editing.
+  `handle_shortcuts` deliberately skips editor-focused modes
+  (`editor_focused`), and the per-editor `actions.rs` modules are gone.
+- [ ] `AppUiState::capture_shortcut` is a stub; shortcut rebinding cannot work.
+- [ ] Device drag lifecycle removed from `prepare_frame`:
+  `finish_device_drag` is no longer called and `draw_device_drag_preview` is
+  not called by the builder shell.
+- [ ] Arranger drag state removed from `AppUiState`: `drag`, `time_drag`,
+  `track_drag`, `track_drop`, `group_drag`, `bar_selection_drag`,
+  `group_preview`, `clip_origins`, `clip_preview`. The builder arranger keeps a
+  few mutexes locally but cannot express multi-clip/group/track drags.
+- [ ] `track_rows` / `last_track_rows` are no longer populated by the builder
+  arranger; `track_at`/`row_rect` consumers (device drop, sidebar, device drag)
+  receive empty maps.
+- [ ] Clip/device/track context menus are absent from every builder view; all
+  corresponding intents exist but are only emitted by `handle_shortcuts` and
+  the sidebar where still present.
+- [ ] Selection behavior: builder views mostly call simple
+  `select_*` intents; verify additive/range selection and primary selection
+  for tracks, clips, devices, and time.
+- [ ] Double-click behavior:
+  - [ ] clip double-click rename/open editor;
+  - [ ] lane double-click create clip;
+  - [ ] MIDI note double-click delete/create;
+  - [ ] track double-click open device editor;
+  - [ ] device double-click collapse.
+- [ ] Transport:
+  - [ ] play/pause, stop, record, loop, metronome are wired in the builder top
+  bar;
+  - [ ] verify playhead only-while-playing behavior and play-start marker;
+  - [ ] verify record-button red active style and tooltip (legacy), current
+  builder uses the generic selected icon style.
+- [ ] File menu:
+  - [ ] Recent Projects submenu;
+  - [ ] Download Project on web;
+  - [ ] menu icons/hover/escape;
+  - [ ] current builder FILE menu is a flat text list.
+- [ ] Track/clip editing intents not emitted by any builder view (from old
+  view intent inventory): `MoveClips`, `MoveTimeSelection`, `MoveTrack`,
+  `MoveDevice`, `SplitClip`, `SetClipRange` (arranger/info/audio/MIDI),
+  `SetClipColor`, `SetClipGainCurve`, `PreviewClipGainCurve`,
+  `SetClipPanCurve`, `PreviewClipPanCurve`, `SetTrackColor`, `SetTrackInput`,
+  `SetTrackMonitorMode`, `SetTrackRecordArm`, `SetAutomationCurve`,
+  `OpenPluginWindow`, `RefreshExtensionIndex`, `SetExtensionIndexes`,
+  `SetExtensionEnabled`, `InstallExtensionFromIndex`, `ImportExtensionZip`,
+  `UninstallExtension`, `InsertAudioClip`, `DownloadProject`,
+  `SetClipboard`/`ClipboardError` (editor clipboard paths).
+- [ ] `MoveTrack`/`GroupTracks`/`DuplicateTrack` are handled in the app but
+  only shell shortcuts emit some of them; verify the arranger exposes the
+  corresponding gestures.
+
+## 12. UI toolkit and widget parity
+
+Reference: `plan/EGUI_PARITY.md`, old/new `notwig-ui/src/widgets.rs`,
+`ui_builder.rs`, `ui_layout/tree.rs`, `notwig-app/src/ui_renderer/theme.rs`.
+
+### 12.1 Toolkit gaps that affect the app
+
+- [ ] ScrollArea is not implemented as an egui-parity primitive. Many legacy
+  panels depend on vertical/horizontal scrolling (info, device list, settings,
+  browser, command palette, arranger, MIDI). Current views mostly avoid
+  scrolling or use fixed clipping.
+- [ ] Grid, menu/menu button, resize handle, frame/group, side/top/bottom/
+  central panels, window, area, modal, popup, tooltip are still listed as
+  missing in `EGUI_PARITY.md`.
+- [ ] Text hint/password/validation, keyboard activation/arrow editing, cursor
+  icons, scroll offsets/clipping, focus traversal (Tab/Shift+Tab), and
+  accessibility/widget info are listed as missing.
+- [ ] Image button, color picker, hyperlink, and toggle switch (custom) are
+  still open parity items.
+- [ ] Widget state coverage is only partial (inactive/hover/active/focus).
+
+### 12.2 Widgets changed in the current tree (check visual parity)
+
+These were changed in `notwig-ui/src/widgets.rs`; they are not necessarily
+wrong, but the old shell was calibrated against the old metrics.
+
+- [ ] Checkbox: box changed from 16×16 to 14×14, row spacing changed to
+  `row_centered(2.0, Padding::ZERO)`, checkmark geometry/colour changed, and
+  `set_min_size` added. Label font changed 13.0 → 12.5.
+- [ ] Toggle switch: track drawing changed to an 8 px rail and handle radius
+  changed to `size.y / 2.5`; verify knob vertical centering and hit area.
+- [ ] Slider: height changed 18 → 24, rail is 8 px, handle radius changed,
+  and the old accent fill bar is gone (only rail + outline handle remain).
+  Horizontal/vertical slider geometry and keyboard parity need checking.
+- [ ] Checkbox/toggle/slider IDs and hit areas changed; verify all existing
+  views still click/drag correctly.
+- [ ] Radio, progress bar, spinner, and selectable label are new builder
+  primitives. Check their sizing, spacing, animation, and selected colours
+  against egui.
+- [ ] `label_centered` / `set_min_size` were introduced and are used in the
+  shell; verify they do not distort transport buttons or the app bar.
+- [ ] Paint helpers (`paint_rect_filled`, `paint_rect_stroke`, `paint_line`,
+  `paint_circle`, `paint_rect`) replaced layout helpers
+  (`rect_filled`, `rect_stroke`, `line`, `circle`). Confirm the paint helpers
+  do not allocate/advance layout and that old views which depended on the
+  layout helper semantics are updated.
+- [ ] `notwig-app/src/ui_renderer/theme.rs` changed the renderer palette:
+  text 220→228, muted 150→150, panel 30→28, panel_light 45→38, border 80→66,
+  accent blue (80,140,255)→orange (255,154,46), button 55→38, disabled
+  40→28, plus new `accent_dim`, `button_hover`, `extreme_bg`, `grid`,
+  `selection`. Verify every painted widget still uses the intended colour.
+- [ ] The renderer theme now pulls from `notwig_ui::palette`; verify host and
+  guest theme snapshots match (extension panel theme snapshot vs renderer
+  theme).
+- [ ] Font asset setup was refactored into `FONT_SOURCES`/`ui_assets`; verify
+  Lucide icon family still resolves and guest text measurement matches host
+  shaping.
+
+### 12.3 Tests and coverage
+
+- [ ] These old integration tests no longer exist in the current tree:
+  `arranger.rs`, `arranger_clip_handles.rs`, `arranger_layout.rs`,
+  `audio_editor.rs`, `automation.rs`, `clip_chrome.rs`, `clip_trim.rs`,
+  `device_browser.rs`, `extension_panel.rs`, `extension_points.rs`,
+  `extension_settings.rs`, `grid_controls.rs`, `info_layout.rs`,
+  `midi_editor.rs`, `project_picker.rs`, `settings_layout.rs`, `shell.rs`,
+  `timeline.rs`, `track_info.rs`, and `widgets.rs`.
+- [ ] Current tests remaining in `notwig-ext-core/tests`: `app_extension`,
+  `brand`, `drop_target`, `edit`, `fine_drag`, `midi_zoom_stability`,
+  `notification_lifecycle`, `selection`, `shell_internal`, `snapping_grid`,
+  `splash`, `state`, `waveform`, `waveform_perf_dense`.
+- [ ] New untracked app tests (`ui_parity.rs`, `ui_pixels.rs`) and
+  `ui_showcase.rs` exist in the working tree; they are not part of the committed
+  migration state.
+- [ ] No builder regression test covers: info panel interactions, arranger
+  track/clip gestures, audio/MIDI keyboard editing, automation editing, device
+  cards/EQ/browser, settings pages, panel resizing, or command palette
+  scrolling.
+
+## 13. Highest-risk concrete defects found during the audit
+
+1. `AppUiState::capture_shortcut` is a no-op, so the Settings → Shortcuts page
+   cannot rebind keys.
+2. `views/panel_registry.rs` is gone, but the shell still needs the core
+   editor-panel selection it used to provide; editor panels are now selected
+   by hard-coded booleans and fixed heights.
+3. `AppUiState` no longer has the state required for device drag, EQ editing,
+   extension settings/index management, group clip drag, or track drag.
+4. `prepare_frame` no longer finishes device drags and the shell no longer
+   paints the device drag preview.
+5. `BuilderMidiEditorRegion` uses `state.ui.state.viewport` for double-click
+   note creation while drawing with `editor.viewport`; notes can be created at
+   the wrong beat.
+6. Builder arranger does not fill `track_rows`; `track_at`/`row_rect` consumers
+   cannot find the track under the pointer.
+7. Builder arranger always draws the playhead, while the legacy app hid it
+   while stopped.
+8. Builder command palette truncates the matching command list at 10 entries.
+9. Builder project picker truncates the saved-project list at 8 entries.
+10. Builder info/device/settings/extensions pages contain text lists and
+    checkboxes where the legacy UI had actionable cards, selectors, and
+    editors; many corresponding intents are never emitted.
