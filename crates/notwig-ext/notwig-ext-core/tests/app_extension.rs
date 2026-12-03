@@ -973,3 +973,45 @@ fn builder_arranger_ruler_sets_the_play_start() {
             .any(|intent| matches!(intent, notwig_ext_core::UiIntent::SetPlayStart(_)))
     );
 }
+
+#[test]
+fn builder_arranger_resizes_a_clip() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = egui::Context::default();
+    let mut ui_state = NotwigUi::default();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 300.0));
+    for (x, pressed) in [(398.0, true), (450.0, false)] {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events: vec![
+                    egui::Event::PointerMoved(egui::pos2(x, 112.0)),
+                    egui::Event::PointerButton {
+                        pos: egui::pos2(x, 112.0),
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::default(),
+                    },
+                ],
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert!(
+        ui_state
+            .intents
+            .iter()
+            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::EditClipRange { .. }))
+    );
+}

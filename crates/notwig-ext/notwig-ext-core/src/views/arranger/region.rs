@@ -19,6 +19,14 @@ const RULER_HEIGHT: f32 = 28.0;
 #[derive(Clone, Default)]
 pub struct BuilderArrangerRegion {
     press_origin: Arc<Mutex<Option<Pos2>>>,
+    resize: Arc<Mutex<Option<ClipResize>>>,
+}
+
+#[derive(Clone, Copy)]
+struct ClipResize {
+    clip_id: notwig_core::ClipId,
+    start: notwig_core::TimeMus,
+    end: notwig_core::TimeMus,
 }
 
 impl ArrangerRegion for BuilderArrangerRegion {
@@ -83,6 +91,10 @@ impl ArrangerRegion for BuilderArrangerRegion {
         }
         let press_origin =
             stored_press.or_else(|| state.ctx.input(|input| input.pointer.press_origin()));
+        let mut resize = self
+            .resize
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut header_bar = canvas.child_at(Rect::from_min_size(
             Pos2::new(area.left(), area.top()),
             vec2(HEADER_WIDTH, RULER_HEIGHT),
@@ -305,6 +317,24 @@ impl ArrangerRegion for BuilderArrangerRegion {
                         color: theme.text,
                     },
                 );
+                let handle = Rect::from_min_max(
+                    Pos2::new(base_rect.right() - 6.0, base_rect.top()),
+                    Pos2::new(base_rect.right(), base_rect.bottom()),
+                );
+                let mut handle_ui = canvas.child_at(handle);
+                handle_ui.rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, handle.size()),
+                    theme.selection,
+                    2.0,
+                );
+                canvas.overlay(handle_ui, handle);
+                if pointer_pressed && pointer.is_some_and(|pos| handle.contains(pos)) {
+                    *resize = Some(ClipResize {
+                        clip_id: clip.id,
+                        start: clip.range.start,
+                        end: clip.range.end,
+                    });
+                }
                 let response = canvas.overlay_with_response(
                     clip_ui,
                     clip_rect,
@@ -313,7 +343,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 if response.pressed() {
                     state.ui.emit(UiIntent::SelectClip(clip.id));
                 }
-                if pointer_released && pressed_here {
+                if pointer_released && pressed_here && resize.is_none() {
                     let delta_beats = f64::from(drag_delta.x)
                         / f64::from(state.ui.state.viewport.pixels_per_beat.max(0.001));
                     let target_track = pointer.map_or(*track_id, |pos| {
@@ -387,8 +417,21 @@ impl ArrangerRegion for BuilderArrangerRegion {
         }
 
         if pointer_released {
+            if let Some(active) = resize.take() {
+                let beat = pointer.map_or(active.end, |pos| {
+                    state.ui.state.viewport.x_to_beat(pos.x, lane_left)
+                });
+                let end = beat.max(active.start + notwig_core::TimeMus::new(1, 16));
+                if let Ok(range) = notwig_core::RangeMus::new(active.start, end) {
+                    state.ui.emit(UiIntent::EditClipRange {
+                        clip_id: active.clip_id,
+                        range,
+                    });
+                }
+            }
             *stored_press = None;
         }
+        drop(resize);
         drop(stored_press);
         ui.add(canvas);
         Task::ready(Ok(ui))
