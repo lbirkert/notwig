@@ -133,6 +133,8 @@ pub struct UiInput {
     pub key_delete: bool,
     /// Command/control + A pressed this frame.
     pub key_select_all: bool,
+    /// Space pressed this frame.
+    pub key_space: bool,
     /// Per-widget text editing state, keyed by widget id.
     pub text_states: BTreeMap<String, TextState>,
     /// Clipboard paste payload for this frame, if any.
@@ -415,6 +417,7 @@ pub struct UiBuilder {
     paint_nodes: Vec<UiNode>,
     cursor: Option<UiCursor>,
     focus_request: Option<String>,
+    focusables: Vec<String>,
     clipboard_write: Option<String>,
     min_size: Option<Vec2>,
 }
@@ -479,6 +482,7 @@ impl UiBuilder {
             paint_nodes: Vec::new(),
             cursor: None,
             focus_request: None,
+            focusables: Vec::new(),
             clipboard_write: None,
             min_size: None,
         }
@@ -499,6 +503,12 @@ impl UiBuilder {
     #[must_use]
     pub fn actions(&self) -> &[UiAction] {
         &self.actions
+    }
+
+    /// Returns interactive ids in build order for focus traversal.
+    #[must_use]
+    pub fn focusables(&self) -> &[String] {
+        &self.focusables
     }
 
     /// Takes the actions recorded so far.
@@ -561,6 +571,19 @@ impl UiBuilder {
         self.input.text_states.insert(id.into(), state);
     }
 
+    /// Turns Enter/Space into a click for a focused widget.
+    pub fn keyboard_activate(&mut self, mut response: Response) -> Response {
+        if response.focused && (self.input.key_space || self.input.key_enter) {
+            response.pressed = true;
+            response.released = true;
+            response.clicked = true;
+            self.actions.push(UiAction {
+                id: response.id.clone(),
+            });
+        }
+        response
+    }
+
     /// Returns whether a widget has keyboard focus.
     #[must_use]
     pub fn focused(&self, id: &str) -> bool {
@@ -583,6 +606,7 @@ impl UiBuilder {
             paint_nodes: Vec::new(),
             cursor: None,
             focus_request: None,
+            focusables: Vec::new(),
             clipboard_write: None,
             min_size: None,
         }
@@ -592,6 +616,7 @@ impl UiBuilder {
     pub fn add(&mut self, mut child: Self) {
         self.actions.append(&mut child.actions);
         self.overlays.append(&mut child.overlays);
+        self.focusables.append(&mut child.focusables);
         self.input.text_states = std::mem::take(&mut child.input.text_states);
         if child.clipboard_write.is_some() {
             self.clipboard_write = child.clipboard_write.take();
@@ -610,6 +635,7 @@ impl UiBuilder {
     pub fn add_with_response(&mut self, mut child: Self, id: impl Into<String>) -> Response {
         self.actions.append(&mut child.actions);
         self.overlays.append(&mut child.overlays);
+        self.focusables.append(&mut child.focusables);
         self.input.text_states = std::mem::take(&mut child.input.text_states);
         if child.clipboard_write.is_some() {
             self.clipboard_write = child.clipboard_write.take();
@@ -648,6 +674,7 @@ impl UiBuilder {
             paint_nodes: Vec::new(),
             cursor: None,
             focus_request: None,
+            focusables: Vec::new(),
             clipboard_write: None,
             min_size: None,
         }
@@ -656,6 +683,7 @@ impl UiBuilder {
     /// Adds an overlay child painted above the normal flow at `rect`.
     pub fn overlay(&mut self, mut child: Self, rect: Rect) {
         self.actions.append(&mut child.actions);
+        self.focusables.append(&mut child.focusables);
         self.input.text_states = std::mem::take(&mut child.input.text_states);
         if child.clipboard_write.is_some() {
             self.clipboard_write = child.clipboard_write.take();
@@ -678,6 +706,7 @@ impl UiBuilder {
     ) -> Response {
         self.actions.append(&mut child.actions);
         self.overlays.append(&mut child.overlays);
+        self.focusables.append(&mut child.focusables);
         self.input.text_states = std::mem::take(&mut child.input.text_states);
         if child.clipboard_write.is_some() {
             self.clipboard_write = child.clipboard_write.take();
@@ -774,6 +803,7 @@ impl UiBuilder {
             paint_nodes: Vec::new(),
             cursor: None,
             focus_request: None,
+            focusables: Vec::new(),
             clipboard_write: None,
             min_size: None,
         }
@@ -883,6 +913,7 @@ impl UiBuilder {
         let id = id.into();
         let rect = self.push(UiNode::button_with_style(id.clone(), text, style, enabled));
         let response = self.response(id, rect);
+        let response = self.keyboard_activate(response);
         if let Some(node) = self.nodes.last_mut()
             && let UiKind::Button {
                 hovered, active, ..
@@ -915,7 +946,8 @@ impl UiBuilder {
         {
             *node_selected = selected;
         }
-        self.response(id, rect)
+        let response = self.response(id, rect);
+        self.keyboard_activate(response)
     }
 
     /// Allocates a widget area and returns its interaction response.
@@ -1230,6 +1262,7 @@ impl UiBuilder {
         } else {
             Vec2::ZERO
         };
+        self.focusables.push(id.clone());
         if pressed {
             self.actions.push(UiAction { id: id.clone() });
             self.focus_request = Some(id.clone());

@@ -153,6 +153,16 @@ impl UiHost {
                     }
                 )
             }),
+            key_space: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: egui::Key::Space,
+                        pressed: true,
+                        ..
+                    }
+                )
+            }),
             key_select_all: input.events.iter().any(|event| {
                 matches!(
                     event,
@@ -214,6 +224,13 @@ impl UiHost {
     ) {
         notwig_ext_core::update_ui_assets(context.pixels_per_point());
         let input = Self::input(context);
+        if input.key_tab {
+            state.ui.ui_focus_id = advance_focus(
+                &state.ui.ui_focus_order,
+                state.ui.ui_focus_id.as_deref(),
+                input.shift,
+            );
+        }
         let input = UiInput {
             active_id: state.ui.ui_active_id.clone(),
             focus_id: state.ui.ui_focus_id.clone(),
@@ -289,6 +306,22 @@ impl UiHost {
         }
         actions
     }
+}
+
+/// Advances keyboard focus through `order`.
+#[must_use]
+pub fn advance_focus(order: &[String], current: Option<&str>, backwards: bool) -> Option<String> {
+    if order.is_empty() {
+        return None;
+    }
+    let index = current.and_then(|current| order.iter().position(|id| id == current));
+    let next = match (index, backwards) {
+        (Some(index), false) => (index + 1) % order.len(),
+        (Some(0) | None, true) => order.len() - 1,
+        (Some(index), true) => index - 1,
+        (None, false) => 0,
+    };
+    Some(order[next].clone())
 }
 
 fn ui_cursor(cursor: notwig_ext_core::UiCursor) -> egui::CursorIcon {

@@ -436,3 +436,39 @@ fn text_edit_requests_a_text_cursor_on_hover() {
     let _ = notwig_ui::widgets::text_edit(&mut ui, "text", &mut text);
     assert_eq!(ui.cursor(), Some(notwig_ui::UiCursor::Text));
 }
+
+#[test]
+fn focusables_are_collected_in_build_order() {
+    let mut ui = root(UiInput::default());
+    let _ = ui.button_with_id("first", "First");
+    let _ = ui.button_with_id("second", "Second");
+    assert_eq!(ui.focusables(), ["first", "second"]);
+}
+
+#[test]
+fn space_activates_a_focused_button() {
+    let mut ui = root(UiInput {
+        focus_id: Some("action".into()),
+        key_space: true,
+        ..Default::default()
+    });
+    let response = ui.button_with_id("action", "Action");
+    assert!(response.pressed());
+    assert!(response.clicked());
+    assert_eq!(
+        ui.actions().last().map(|action| action.id.as_str()),
+        Some("action")
+    );
+}
+
+#[test]
+fn arrow_keys_move_a_focused_slider() {
+    let mut ui = root(UiInput {
+        focus_id: Some("slider".into()),
+        key_right: true,
+        ..Default::default()
+    });
+    let mut value = 0.5;
+    let _ = notwig_ui::widgets::slider(&mut ui, "slider", &mut value, 0.0, 1.0, 120.0);
+    assert!((value - 0.51).abs() < 0.0001, "value was {value}");
+}

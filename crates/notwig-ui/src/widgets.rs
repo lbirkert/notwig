@@ -46,6 +46,7 @@ pub fn checkbox(
     row.add(marker);
     row.label_with_style(label, label_style(theme));
     let response = ui.add_with_response(row, id);
+    let response = ui.keyboard_activate(response);
     if response.pressed() {
         *checked = !*checked;
     }
@@ -81,7 +82,8 @@ pub fn radio_button(
     }
     row.add(marker);
     row.label_with_style(label, label_style(theme));
-    ui.add_with_response(row, id)
+    let response = ui.add_with_response(row, id);
+    ui.keyboard_activate(response)
 }
 
 /// Draws a selectable label with the egui selected-state colors.
@@ -209,6 +211,15 @@ pub fn slider(
     let response = ui.add_with_response(stack, id);
     if response.hovered() || response.dragged() {
         ui.set_cursor_icon(crate::UiCursor::ResizeHorizontal);
+    }
+    if response.focused {
+        let step = span / 100.0;
+        if ui.input().key_left || ui.input().key_down {
+            *value = (*value - step).clamp(min.min(max), max.max(min));
+        }
+        if ui.input().key_right || ui.input().key_up {
+            *value = (*value + step).clamp(min.min(max), max.max(min));
+        }
     }
     if (response.pressed() || response.dragged())
         && let Some(pointer) = ui.input().pointer_pos

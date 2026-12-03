@@ -161,3 +161,24 @@ fn long_labels_wrap_to_the_available_width() {
         "content after a wrapped label must not overlap it"
     );
 }
+
+#[test]
+fn focus_traversal_wraps_in_both_directions() {
+    let order = vec!["a".to_owned(), "b".to_owned(), "c".to_owned()];
+    assert_eq!(
+        notwig_app::ui_host::advance_focus(&order, None, false).as_deref(),
+        Some("a")
+    );
+    assert_eq!(
+        notwig_app::ui_host::advance_focus(&order, Some("a"), false).as_deref(),
+        Some("b")
+    );
+    assert_eq!(
+        notwig_app::ui_host::advance_focus(&order, Some("c"), false).as_deref(),
+        Some("a")
+    );
+    assert_eq!(
+        notwig_app::ui_host::advance_focus(&order, Some("a"), true).as_deref(),
+        Some("c")
+    );
+}

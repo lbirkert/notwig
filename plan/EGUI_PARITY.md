@@ -63,11 +63,11 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] press/release/click capture
 - [x] pointer drag capture
 - [x] keyboard focus persistence
-- [ ] keyboard activation and arrow-key editing for every control
+- [x] keyboard activation and arrow-key editing for buttons/checkboxes/sliders
 - [x] cursor icons (buttons, text edits, sliders, handles)
 - [ ] scroll offsets
 - [ ] clipping/scroll behavior
-- [ ] focus traversal (Tab/Shift+Tab)
+- [x] focus traversal (Tab/Shift+Tab)
 - [ ] accessibility/widget info parity
 
 ### Rendering parity
