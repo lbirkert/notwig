@@ -1229,6 +1229,9 @@ This document was committed incrementally against the old tree at
 - `17e6910` — automation discovery, typography, and icon helpers.
 - `073ee59` — status summary and audit trail.
 - `b5c2917` — consolidated ported-but-verify checklist.
+- `86b346f`, `c9c4659`, `a27ae09` — final status, count, and scope edits.
+
+Later docs-only edits to this file are not listed individually.
 
 No file from `/home/dev/Coding/notwig-old` is tracked in this repository; the
 clone lives outside the working tree as requested.
