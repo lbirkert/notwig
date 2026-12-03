@@ -226,6 +226,7 @@ struct ShowOptions {
     skip_command_palette: bool,
     skip_overlays: bool,
     skip_info_panel: bool,
+    skip_arranger: bool,
     left_inset: f32,
     top_inset: f32,
     bottom_inset: f32,
@@ -310,6 +311,7 @@ impl NotwigUi {
                 skip_command_palette: true,
                 skip_overlays: true,
                 skip_info_panel: true,
+                skip_arranger: true,
                 left_inset,
                 top_inset,
                 bottom_inset,
@@ -376,18 +378,20 @@ impl NotwigUi {
         if !options.skip_command_palette {
             self.command_palette_window(ctx, doc, runtime);
         }
-        egui::CentralPanel::default()
-            .frame(
-                egui::Frame::new()
-                    .fill(theme::PANEL)
-                    .inner_margin(egui::Margin {
-                        left: options.left_inset.round() as i8,
-                        right: 0,
-                        top: options.top_inset.round() as i8,
-                        bottom: options.bottom_inset.round() as i8,
-                    }),
-            )
-            .show(ctx, |ui| self.arranger_view(ui, doc, runtime));
+        if !options.skip_arranger {
+            egui::CentralPanel::default()
+                .frame(
+                    egui::Frame::new()
+                        .fill(theme::PANEL)
+                        .inner_margin(egui::Margin {
+                            left: options.left_inset.round() as i8,
+                            right: 0,
+                            top: options.top_inset.round() as i8,
+                            bottom: options.bottom_inset.round() as i8,
+                        }),
+                )
+                .show(ctx, |ui| self.arranger_view(ui, doc, runtime));
+        }
         self.draw_device_drag_preview(ctx, doc);
         self.finish_device_drag(ctx, doc);
         if self.settings_open {

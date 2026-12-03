@@ -8,7 +8,7 @@ use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 
 use crate::intent::UiIntent;
-use crate::regions::{ShellRegion, SidebarRegion};
+use crate::regions::{ArrangerRegion, ShellRegion, SidebarRegion};
 use crate::state::OpenedEditor;
 use crate::ui_state::CoreUiState;
 use crate::{Icon, NotwigUi};
@@ -31,14 +31,19 @@ pub const SHELL_BOTTOM_HEIGHT: f32 = STATUS_BAR_HEIGHT;
 #[derive(Clone, Default)]
 pub struct BuilderShellRegion {
     sidebar: Option<Arc<dyn SidebarRegion>>,
+    arranger: Option<Arc<dyn ArrangerRegion>>,
 }
 
 impl BuilderShellRegion {
-    /// Creates a shell with a composed sidebar region.
+    /// Creates a shell with the composed sidebar and arranger regions.
     #[must_use]
-    pub fn with_sidebar(sidebar: Arc<dyn SidebarRegion>) -> Self {
+    pub fn with_regions(
+        sidebar: Arc<dyn SidebarRegion>,
+        arranger: Arc<dyn ArrangerRegion>,
+    ) -> Self {
         Self {
             sidebar: Some(sidebar),
+            arranger: Some(arranger),
         }
     }
 }
@@ -65,11 +70,36 @@ impl ShellRegion for BuilderShellRegion {
                 )),
             };
             row.add(sidebar_ui);
-            row.guest_egui(
-                BODY_LEAF,
-                vec2((available.x - SIDEBAR_WIDTH).max(0.0), body_height),
-            );
+            let main_width = (available.x - SIDEBAR_WIDTH).max(1.0);
+            let mut main = row.column(0.0, Padding::ZERO);
+            if let Some(arranger) = self.arranger.clone() {
+                let arranger_ui = main.child_sized(vec2(main_width, body_height));
+                let arranger_ui = match notwig_ext_api::block_on(arranger.draw(state, arranger_ui))
+                {
+                    Ok(arranger_ui) => arranger_ui,
+                    Err(_error) => main.child_at(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        vec2(main_width, body_height),
+                    )),
+                };
+                main.add(arranger_ui);
+                main.guest_egui(BODY_LEAF, vec2(1.0, 1.0));
+            } else {
+                main.guest_egui(BODY_LEAF, vec2(main_width, body_height));
+            }
+            row.add(main);
             ui.add(row);
+        } else if let Some(arranger) = self.arranger.clone() {
+            let arranger_ui = ui.child_sized(vec2(available.x, body_height));
+            let arranger_ui = match notwig_ext_api::block_on(arranger.draw(state, arranger_ui)) {
+                Ok(arranger_ui) => arranger_ui,
+                Err(_error) => ui.child_at(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    vec2(available.x, body_height),
+                )),
+            };
+            ui.add(arranger_ui);
+            ui.guest_egui(BODY_LEAF, vec2(1.0, 1.0));
         } else {
             ui.guest_egui(BODY_LEAF, vec2(available.x, body_height));
         }

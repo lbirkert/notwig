@@ -562,6 +562,25 @@ impl UiBuilder {
         self.overlays.push(UiNode::overlay(rect, child.finish()));
     }
 
+    /// Adds an overlay child and returns its interaction response.
+    pub fn overlay_with_response(
+        &mut self,
+        mut child: Self,
+        rect: Rect,
+        id: impl Into<String>,
+    ) -> Response {
+        self.actions.append(&mut child.actions);
+        self.overlays.append(&mut child.overlays);
+        if child.cursor.is_some() {
+            self.cursor = child.cursor;
+        }
+        if let Some(focus) = child.focus_request.take() {
+            self.focus_request = Some(focus);
+        }
+        self.overlays.push(UiNode::overlay(rect, child.finish()));
+        self.response(id.into(), rect)
+    }
+
     /// Creates a column child builder at the current layout point.
     #[must_use]
     pub fn column(&self, gap: f32, padding: Padding) -> Self {

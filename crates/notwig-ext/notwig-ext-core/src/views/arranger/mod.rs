@@ -2,6 +2,7 @@ use egui::{Align2, Color32, CornerRadius, FontId, Id, Rect, Sense, Stroke, Vec2}
 use notwig_core::{ClipId, ProjectDoc, RangeMus, TimeMus, TrackId, TrackKind};
 
 pub(crate) mod edit;
+pub(crate) mod region;
 
 use crate::intent::UiIntent;
 use crate::runtime::RuntimeView;
