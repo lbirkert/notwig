@@ -687,7 +687,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some((track_id, pos)) = track_menu {
-            let menu_rect = Rect::from_min_size(pos + vec2(2.0, 2.0), vec2(170.0, 136.0));
+            let menu_rect = Rect::from_min_size(pos + vec2(2.0, 2.0), vec2(170.0, 240.0));
             let mut panel = canvas.child_at(menu_rect);
             panel.paint_rect(
                 Rect::from_min_size(Pos2::ZERO, menu_rect.size()),
@@ -730,6 +730,45 @@ impl ArrangerRegion for BuilderArrangerRegion {
             {
                 action = Some(UiIntent::CreateTrack(notwig_core::TrackKind::Group));
             }
+            for (label, param, value_min, value_max, bipolar, default) in [
+                (
+                    "volume",
+                    notwig_core::TrackParam::Volume,
+                    -60.0,
+                    6.0,
+                    false,
+                    0.0,
+                ),
+                ("pan", notwig_core::TrackParam::Pan, -1.0, 1.0, true, 0.0),
+                ("mute", notwig_core::TrackParam::Mute, 0.0, 1.0, false, 0.0),
+                ("solo", notwig_core::TrackParam::Solo, 0.0, 1.0, false, 0.0),
+            ] {
+                if column
+                    .button_with_id(
+                        format!("track.menu.automate.{label}"),
+                        format!("Automate {label}"),
+                    )
+                    .pressed()
+                {
+                    let curve = notwig_core::Curve::from_points([notwig_core::CurvePoint::new(
+                        notwig_core::TimeMus::zero(),
+                        default,
+                    )])
+                    .unwrap_or_default();
+                    action = Some(UiIntent::CreateAutomationLane {
+                        lane: notwig_core::AutomationLane {
+                            id: notwig_core::AutomationLaneId::from_uuid(uuid::Uuid::new_v4()),
+                            track_id,
+                            target: notwig_core::AutomationTarget::Track { track_id, param },
+                            value_min,
+                            value_max,
+                            bipolar,
+                            curve,
+                        },
+                    });
+                    state.ui.automation_visible_tracks.insert(track_id);
+                }
+            }
             if column
                 .button_with_id("track.menu.delete", "Delete track")
                 .pressed()
@@ -755,7 +794,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
             } else {
-                let pressed = state.ctx.input(|input| input.pointer.any_pressed());
+                let pressed = state.ctx.input(|input| input.pointer.primary_pressed());
                 let escape = state
                     .ctx
                     .input(|input| input.key_pressed(egui::Key::Escape));

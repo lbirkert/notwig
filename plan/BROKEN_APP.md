@@ -59,16 +59,17 @@ Checked against the current tree:
   dragged in time/value, and deleted; edits commit through
   `SetAutomationCurve`. The arranger shows automation lane rows under tracks
   when enabled, paints their labels/curves, toggles them from the track menu,
-  and opens the editor on lane double-click.
+  and opens the editor on lane double-click. The track context menu creates
+  volume/pan/mute/solo lanes with default curves.
 - **Settings**: shortcut capture/rebinding, audio channel add/remove/rename,
   master output selection, and extension import/reload/enable/uninstall actions
   are present.
 - **Device editor**: selected device bypass/active toggles and chain reorder
   controls are present.
 
-Still open from this audit: full audio/MIDI editor gesture parity, automation
-lane creation from the arranger menu, device drag-and-drop, extension index
-management, and the remaining region-specific chrome described below.
+Still open from this audit: full audio/MIDI editor gesture parity, device
+drag-and-drop, extension index management, and the remaining region-specific
+chrome described below.
 
 ## Status summary
 

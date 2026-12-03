@@ -1495,6 +1495,22 @@ fn find_placed_label(
         .find_map(|child| find_placed_label(child, text))
 }
 
+fn find_placed_button(
+    node: &notwig_ext_core::ui_layout::PlacedNode,
+    text: &str,
+) -> Option<egui::Rect> {
+    if let notwig_ext_core::ui_layout::PlacedKind::Button {
+        text: node_text, ..
+    } = &node.kind
+        && node_text == text
+    {
+        return Some(node.rect);
+    }
+    node.children
+        .iter()
+        .find_map(|child| find_placed_button(child, text))
+}
+
 #[test]
 #[allow(clippy::items_after_statements)]
 fn shell_layout_stays_within_the_root_rect() {
@@ -1796,4 +1812,107 @@ fn builder_arranger_opens_automation_editor_on_lane_double_click() {
             .map(|editor| editor.lane_id),
         Some(lane_id)
     );
+}
+
+#[test]
+fn builder_arranger_creates_automation_lanes_from_the_track_menu() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc();
+    let track_id = *doc.track_order.depth_first().first().expect("track");
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let header = egui::pos2(50.0, 40.0);
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![
+                egui::Event::PointerMoved(header),
+                egui::Event::PointerButton {
+                    pos: header,
+                    button: egui::PointerButton::Secondary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    let mut menu_item = None;
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let ui = block_on(region.draw(&mut state, root())).unwrap();
+            let scene = ui.scene(egui::vec2(400.0, 300.0));
+            menu_item = find_placed_button(&scene.root, "Automate pan");
+        },
+    );
+    let menu_item = menu_item.expect("track menu should offer pan automation");
+    let pos = menu_item.center();
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let input = UiInput {
+                pointer_pos: Some(pos),
+                pointer_pressed: true,
+                ..Default::default()
+            };
+            let ui = UiBuilder::new(
+                egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)),
+                input,
+            );
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, ui)).unwrap();
+        },
+    );
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::CreateAutomationLane {
+            lane: notwig_core::AutomationLane {
+                track_id: created_track,
+                target: notwig_core::AutomationTarget::Track {
+                    param: notwig_core::TrackParam::Pan,
+                    ..
+                },
+                ..
+            }
+        } if *created_track == track_id
+    )));
+    assert!(ui_state.automation_visible_tracks.contains(&track_id));
 }
