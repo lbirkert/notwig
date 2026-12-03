@@ -83,6 +83,7 @@ pub struct AppUiState {
     pub(crate) project_picker_name: String,
     pub(crate) project_picker_confirm_overwrite: bool,
     pub(crate) project_picker_scroll: egui::Vec2,
+    pub(crate) settings_scroll: egui::Vec2,
     pub platform_pointer: Option<egui::Pos2>,
     pub analyzer_pre: bool,
     pub analyzer_post: bool,
@@ -158,6 +159,7 @@ impl Default for AppUiState {
             project_picker_name: String::new(),
             project_picker_confirm_overwrite: false,
             project_picker_scroll: egui::Vec2::ZERO,
+            settings_scroll: egui::Vec2::ZERO,
             platform_pointer: None,
             analyzer_pre: true,
             analyzer_post: false,
@@ -201,10 +203,37 @@ impl AppUiState {
         self.settings_category = crate::views::settings::SettingsCategory::Audio;
         self.audio_draft = runtime.audio_settings.current.clone();
         self.shortcut_editor.capture = None;
+        self.shortcut_editor.filter.clear();
     }
 
-    pub(crate) fn capture_shortcut(&mut self, _ctx: &egui::Context) {
-        self.shortcut_editor.capture = None;
+    pub(crate) fn capture_shortcut(&mut self, ctx: &egui::Context) {
+        let Some(command_id) = self.shortcut_editor.capture.clone() else {
+            return;
+        };
+        let captured = ctx.input(|input| {
+            if input.key_pressed(egui::Key::Escape) {
+                return Some(None);
+            }
+            input.events.iter().find_map(|event| match event {
+                egui::Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } => Some(Some(crate::commands::KeyChord::from_modifiers(
+                    *key, *modifiers,
+                ))),
+                _ => None,
+            })
+        });
+        match captured {
+            Some(Some(chord)) => {
+                self.shortcuts.assign_id(&command_id, chord);
+                self.shortcut_editor.capture = None;
+            }
+            Some(None) => self.shortcut_editor.capture = None,
+            None => {}
+        }
     }
 
     /// Opens the render dialog and resets its range to the project extent.

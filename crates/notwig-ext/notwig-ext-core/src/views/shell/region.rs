@@ -1162,6 +1162,7 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                         .audio_settings_page_builder(&mut content, state.runtime);
                 }
                 crate::views::settings::SettingsCategory::Shortcuts => {
+                    state.ui.capture_shortcut(state.ctx);
                     content.label_with_style(
                         "Shortcuts",
                         UiTextStyle {
@@ -1169,18 +1170,123 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                             color: theme.text,
                         },
                     );
-                    for spec in crate::commands::COMMANDS {
-                        content.label_with_style(
-                            format!(
-                                "{}  {}",
-                                super::help::binding_label(&state.ui.shortcuts, spec.command),
-                                spec.label
-                            ),
-                            UiTextStyle {
-                                font: UiFont::proportional(12.0),
-                                color: theme.text_muted,
-                            },
-                        );
+                    let mut filter = state.ui.shortcut_editor.filter.clone();
+                    notwig_ui::widgets::text_edit_hint(
+                        &mut content,
+                        "settings.shortcuts.search",
+                        &mut filter,
+                        "Search commands",
+                    );
+                    state.ui.shortcut_editor.filter = filter;
+                    let filter = state.ui.shortcut_editor.filter.to_lowercase();
+                    let mut reset = false;
+                    let mut begin_capture = None;
+                    let mut cancel_capture = false;
+                    let mut remove = None;
+                    let mut scroll = state.ui.settings_scroll;
+                    notwig_ui::widgets::scroll_area(
+                        &mut content,
+                        "settings.shortcuts.list",
+                        &mut scroll,
+                        470.0,
+                        |list| {
+                            for spec in crate::commands::COMMANDS {
+                                if !filter.is_empty()
+                                    && !spec.label.to_lowercase().contains(&filter)
+                                {
+                                    continue;
+                                }
+                                let mut row = list.row_centered(6.0, Padding::ZERO);
+                                row.label_with_style(
+                                    spec.label,
+                                    UiTextStyle {
+                                        font: UiFont::proportional(12.0),
+                                        color: theme.text,
+                                    },
+                                );
+                                let capturing = state.ui.shortcut_editor.capture.as_deref()
+                                    == Some(spec.command.id());
+                                if capturing {
+                                    row.label_with_style(
+                                        "Press keys…",
+                                        UiTextStyle {
+                                            font: UiFont::proportional(12.0),
+                                            color: theme.accent,
+                                        },
+                                    );
+                                    if row
+                                        .button_with_id(
+                                            format!(
+                                                "settings.shortcuts.cancel.{}",
+                                                spec.command.id()
+                                            ),
+                                            "Cancel",
+                                        )
+                                        .pressed()
+                                    {
+                                        cancel_capture = true;
+                                    }
+                                } else {
+                                    let chords = state.ui.shortcuts.bindings(spec.command).to_vec();
+                                    if chords.is_empty() {
+                                        row.label_with_style(
+                                            "—",
+                                            UiTextStyle {
+                                                font: UiFont::proportional(12.0),
+                                                color: theme.text_muted,
+                                            },
+                                        );
+                                    }
+                                    for chord in chords {
+                                        if row
+                                            .button_with_id(
+                                                format!(
+                                                    "settings.shortcuts.{}.{}",
+                                                    spec.command.id(),
+                                                    chord.label()
+                                                ),
+                                                chord.label(),
+                                            )
+                                            .pressed()
+                                        {
+                                            remove = Some((spec.command, chord));
+                                        }
+                                    }
+                                    if row
+                                        .button_with_id(
+                                            format!("settings.shortcuts.add.{}", spec.command.id()),
+                                            "+",
+                                        )
+                                        .pressed()
+                                    {
+                                        begin_capture = Some(spec.command);
+                                    }
+                                }
+                                list.add(row);
+                            }
+                        },
+                    );
+                    state.ui.settings_scroll = scroll;
+                    content.separator();
+                    let mut actions = content.row(8.0, Padding::ZERO);
+                    if actions
+                        .button_with_id("settings.shortcuts.reset", "Reset defaults")
+                        .pressed()
+                    {
+                        reset = true;
+                    }
+                    content.add(actions);
+                    if reset {
+                        state.ui.set_shortcuts(crate::Shortcuts::default());
+                    }
+                    if let Some(command) = begin_capture {
+                        state.ui.shortcut_editor.capture = Some(command.id().to_owned());
+                    }
+                    if cancel_capture {
+                        state.ui.shortcut_editor.capture = None;
+                    }
+                    if let Some((command, chord)) = remove {
+                        state.ui.shortcuts.remove(command, chord);
                     }
                 }
                 crate::views::settings::SettingsCategory::Extensions => {

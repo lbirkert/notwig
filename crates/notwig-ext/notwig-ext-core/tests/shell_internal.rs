@@ -612,3 +612,34 @@ fn device_copy_cut_and_paste_shortcuts_emit_device_intents() {
         [UiIntent::PasteDevices { track_id, index: 1, .. }] if *track_id == track
     ));
 }
+
+#[test]
+fn shortcut_capture_assigns_the_pressed_chord() {
+    use notwig_ext_core::test_api::shell::{begin_shortcut_capture, capture_shortcut};
+    use notwig_ext_core::{AppUiState, KeyChord, ShortcutCommand};
+    let ctx = egui::Context::default();
+    let mut ui = AppUiState::default();
+    begin_shortcut_capture(&mut ui, ShortcutCommand::Play);
+    let _ = ctx.run(
+        egui::RawInput {
+            events: vec![egui::Event::Key {
+                key: egui::Key::S,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers {
+                    command: true,
+                    ..Default::default()
+                },
+            }],
+            ..Default::default()
+        },
+        |_| {},
+    );
+    capture_shortcut(&mut ui, &ctx);
+    assert!(
+        ui.shortcuts()
+            .bindings(ShortcutCommand::Play)
+            .contains(&KeyChord::command(egui::Key::S))
+    );
+}
