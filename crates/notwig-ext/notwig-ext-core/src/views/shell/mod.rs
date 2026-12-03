@@ -124,6 +124,7 @@ pub struct NotwigUi {
     initialized: bool,
     skip_status_bar: bool,
     top_file_open: bool,
+    pub window_rects: BTreeMap<String, egui::Rect>,
 }
 
 impl Default for NotwigUi {
@@ -214,6 +215,7 @@ impl Default for NotwigUi {
             initialized: false,
             skip_status_bar: false,
             top_file_open: false,
+            window_rects: BTreeMap::new(),
         }
     }
 }
@@ -230,6 +232,7 @@ struct ShowOptions {
     skip_audio_editor: bool,
     skip_midi_editor: bool,
     skip_device_editor: bool,
+    skip_windows: bool,
     left_inset: f32,
     top_inset: f32,
     bottom_inset: f32,
@@ -318,6 +321,7 @@ impl NotwigUi {
                 skip_audio_editor: true,
                 skip_midi_editor: true,
                 skip_device_editor: true,
+                skip_windows: true,
                 left_inset,
                 top_inset,
                 bottom_inset,
@@ -407,21 +411,23 @@ impl NotwigUi {
         }
         self.draw_device_drag_preview(ctx, doc);
         self.finish_device_drag(ctx, doc);
-        if self.settings_open {
-            self.settings_window(ctx, runtime);
-        }
-        if self.dsp_open {
-            self.dsp_window(ctx, runtime);
-        }
-        if self.render_open {
-            self.render_window(ctx, doc);
-        }
-        self.project_picker_window(ctx, runtime);
-        if self.show_notifications {
-            self.notifications_window(ctx);
-        }
-        if self.show_help {
-            self.help_window(ctx);
+        if !options.skip_windows {
+            if self.settings_open {
+                self.settings_window(ctx, runtime);
+            }
+            if self.dsp_open {
+                self.dsp_window(ctx, runtime);
+            }
+            if self.render_open {
+                self.render_window(ctx, doc);
+            }
+            self.project_picker_window(ctx, runtime);
+            if self.show_notifications {
+                self.notifications_window(ctx);
+            }
+            if self.show_help {
+                self.help_window(ctx);
+            }
         }
         if !options.skip_overlays {
             if runtime.engine_crashed {

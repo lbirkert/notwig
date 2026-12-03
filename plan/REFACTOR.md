@@ -24,7 +24,7 @@ soon as its builder implementation lands.
 - [~] Stage 9 — MIDI editor (composed with note rendering, selection, and move drag; resize/velocity/marquee parity remaining)
 - [~] Stage 10 — Device editor (composed with chain list, parameter cards, browser overlay, EQ response, and panel placeholder; guest panel host and full parity remaining)
 - [ ] Stage 11 — Bottom panels and extension surfaces
-- [ ] Stage 12 — Windows and remaining views
+- [~] Stage 12 — Windows and remaining views (builder windows for settings, notifications, help, DSP, render, and project picker; full window contents remaining)
 - [ ] Stage 13 — Remove the legacy path
 
 ## Invariants

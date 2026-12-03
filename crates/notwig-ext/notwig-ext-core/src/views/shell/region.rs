@@ -176,6 +176,7 @@ impl ShellRegion for BuilderShellRegion {
             .ui
             .command_palette_builder(&mut ui, state.ctx, state.doc, state.runtime);
         overlays(&mut ui, state);
+        windows(&mut ui, state);
         Task::ready(Ok(ui))
     }
 }
@@ -694,4 +695,195 @@ fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         panel.add(column);
         ui.overlay(panel, rect);
     }
+}
+
+fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+    let theme = Theme::default();
+    let screen = state.ctx.screen_rect();
+    draw_window(
+        ui,
+        state,
+        "notifications",
+        "Notifications",
+        egui::Rect::from_min_size(
+            egui::pos2(screen.center().x - 180.0, screen.top() + 120.0),
+            vec2(360.0, 220.0),
+        ),
+        state.ui.show_notifications,
+        |ui, state| {
+            if state.ui.state.notifications.is_empty() {
+                ui.label_with_style(
+                    "No notifications.",
+                    UiTextStyle {
+                        font: UiFont::proportional(12.0),
+                        color: theme.text_muted,
+                    },
+                );
+            }
+            for note in &state.ui.state.notifications {
+                ui.label_with_style(
+                    note.message.clone(),
+                    UiTextStyle {
+                        font: UiFont::proportional(12.0),
+                        color: theme.text,
+                    },
+                );
+            }
+            if ui.button_with_id("notifications.clear", "Clear").pressed() {
+                state.ui.emit(UiIntent::ClearNotifications);
+            }
+            if ui.button_with_id("notifications.close", "Close").pressed() {
+                state.ui.show_notifications = false;
+            }
+        },
+    );
+    draw_window(
+        ui,
+        state,
+        "help",
+        "Help",
+        egui::Rect::from_min_size(
+            egui::pos2(screen.center().x - 180.0, screen.top() + 120.0),
+            vec2(360.0, 220.0),
+        ),
+        state.ui.show_help,
+        |ui, state| {
+            ui.label_with_style(
+                "Notwig help: use the command palette (Ctrl/Cmd+K) to search commands.",
+                UiTextStyle {
+                    font: UiFont::proportional(12.0),
+                    color: theme.text,
+                },
+            );
+            if ui.button_with_id("help.close", "Close").pressed() {
+                state.ui.show_help = false;
+            }
+        },
+    );
+    draw_window(
+        ui,
+        state,
+        "dsp",
+        "DSP Load",
+        egui::Rect::from_min_size(
+            egui::pos2(screen.center().x - 200.0, screen.top() + 100.0),
+            vec2(400.0, 260.0),
+        ),
+        state.ui.dsp_open,
+        |ui, state| {
+            ui.label_with_style(
+                format!(
+                    "Sample rate: {}\nBlock size: {}\nCPU load: {:.1}%",
+                    state.runtime.dsp.sample_rate,
+                    state.runtime.dsp.block_size,
+                    state.runtime.cpu_load.unwrap_or_default()
+                ),
+                UiTextStyle {
+                    font: UiFont::proportional(12.0),
+                    color: theme.text,
+                },
+            );
+            if ui.button_with_id("dsp.close", "Close").pressed() {
+                state.ui.dsp_open = false;
+            }
+        },
+    );
+    draw_window(
+        ui,
+        state,
+        "render",
+        "Render Mixdown",
+        egui::Rect::from_min_size(
+            egui::pos2(screen.center().x - 220.0, screen.top() + 100.0),
+            vec2(440.0, 260.0),
+        ),
+        state.ui.render_open,
+        |ui, state| {
+            ui.label_with_style(
+                format!(
+                    "Range: {:.2}–{:.2} beats",
+                    state.ui.render_start.as_f64(),
+                    state.ui.render_end.as_f64()
+                ),
+                UiTextStyle {
+                    font: UiFont::proportional(12.0),
+                    color: theme.text,
+                },
+            );
+            if ui.button_with_id("render.cancel", "Cancel").pressed() {
+                state.ui.emit(UiIntent::CancelRender);
+            }
+            if ui.button_with_id("render.close", "Close").pressed() {
+                state.ui.render_open = false;
+            }
+        },
+    );
+    draw_window(
+        ui,
+        state,
+        "settings",
+        "Settings",
+        egui::Rect::from_min_size(
+            egui::pos2(screen.center().x - 260.0, screen.top() + 80.0),
+            vec2(520.0, 320.0),
+        ),
+        state.ui.settings_open,
+        |ui, state| {
+            ui.label_with_style(
+                format!("Category: {:?}", state.ui.settings_category),
+                UiTextStyle {
+                    font: UiFont::proportional(12.0),
+                    color: theme.text,
+                },
+            );
+            if ui.button_with_id("settings.close", "Close").pressed() {
+                state.ui.settings_open = false;
+            }
+        },
+    );
+    if let Some(picker) = state.runtime.project_picker.clone() {
+        let title = match picker.action {
+            crate::runtime::ProjectPickerAction::Open => "Open Project",
+            crate::runtime::ProjectPickerAction::SaveAs => "Save As",
+        };
+        draw_window(
+            ui,
+            state,
+            "project-picker",
+            title,
+            egui::Rect::from_min_size(
+                egui::pos2(screen.center().x - 180.0, screen.top() + 120.0),
+                vec2(360.0, 220.0),
+            ),
+            true,
+            |ui, _state| {
+                ui.label_with_style(
+                    format!("Suggested name: {}", picker.suggested_name),
+                    UiTextStyle {
+                        font: UiFont::proportional(12.0),
+                        color: theme.text,
+                    },
+                );
+            },
+        );
+    }
+}
+
+fn draw_window(
+    ui: &mut UiBuilder,
+    state: &mut CoreUiState<'_>,
+    key: &str,
+    title: &str,
+    default_rect: egui::Rect,
+    open: bool,
+    build: impl FnOnce(&mut UiBuilder, &mut CoreUiState<'_>),
+) {
+    if !open {
+        return;
+    }
+    let mut rect = *state.ui.window_rects.get(key).unwrap_or(&default_rect);
+    notwig_ui::widgets::window(ui, format!("window.{key}"), &mut rect, title, |ui| {
+        build(ui, state);
+    });
+    state.ui.window_rects.insert(key.to_owned(), rect);
 }

@@ -710,3 +710,27 @@ fn builder_device_editor_draws_the_browser() {
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     assert!(ui.size().y > 0.0);
 }
+
+#[test]
+fn builder_shell_draws_the_help_window() {
+    let region = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion),
+        Arc::new(BuilderDeviceEditorRegion),
+    );
+    let mut ui_state = NotwigUi::default();
+    ui_state.show_help = true;
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    assert!(ui.size().y > 0.0);
+}
