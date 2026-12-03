@@ -155,7 +155,7 @@ fn paint_node(
         } => {
             let (fill, stroke, color) = if !*enabled {
                 (theme.button_disabled, theme.border, theme.text_muted)
-            } else if *active {
+            } else if *active || *selected {
                 (theme.accent_dim, theme.accent, theme.text)
             } else if *hovered {
                 (theme.button_hover, theme.border, theme.text)

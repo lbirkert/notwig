@@ -37,7 +37,7 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] single-line text edit (basic)
 - [ ] multiline text edit
 - [ ] selection, cursor movement, copy/paste, password mode
-- [ ] combo box / dropdown
+- [x] combo box / dropdown (basic)
 - [ ] text hint and validation
 
 ### Containers and layout
@@ -45,7 +45,7 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] fixed-size child and explicit-rect child
 - [ ] scroll area
 - [ ] grid
-- [ ] collapsing header
+- [x] collapsing header (basic)
 - [ ] menu button / menu
 - [ ] resize handle
 - [ ] frame/group

@@ -182,3 +182,45 @@ fn selectable_label_carries_selected_state() {
     }
     assert_eq!(selected(&scene.root, "selectable"), Some(true));
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn collapsing_header_toggles_and_adds_content() {
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(5.0, 5.0)),
+        pointer_released: true,
+        active_id: Some("section".into()),
+        ..Default::default()
+    });
+    let mut open = false;
+    let _ = notwig_ui::widgets::collapsing_header(
+        &mut ui,
+        "section",
+        "Section",
+        &mut open,
+        |content| content.label("Content"),
+    );
+    assert!(open);
+    let scene = ui.scene(vec2(400.0, 300.0));
+    fn has_label(node: &notwig_ui::ui_layout::PlacedNode, text: &str) -> bool {
+        if let notwig_ui::ui_layout::PlacedKind::Label {
+            text: node_text, ..
+        } = &node.kind
+            && node_text == text
+        {
+            return true;
+        }
+        node.children.iter().any(|child| has_label(child, text))
+    }
+    assert!(has_label(&scene.root, "Content"));
+}
+
+#[test]
+fn combo_box_uses_the_shared_select_behavior() {
+    let mut ui = root(UiInput::default());
+    let mut value = 0;
+    let mut open = false;
+    let _ = notwig_ui::widgets::combo_box(&mut ui, "combo", &mut value, &mut open, &["One", "Two"]);
+    assert_eq!(value, 0);
+    assert!(!open);
+}

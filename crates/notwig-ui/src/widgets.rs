@@ -371,6 +371,41 @@ pub fn select(
     response
 }
 
+/// Draws an egui-style combo box using an externally owned open state.
+pub fn combo_box(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    value: &mut usize,
+    open: &mut bool,
+    options: &[&str],
+) -> Response {
+    select(ui, id, value, open, options)
+}
+
+/// Draws an expandable section header.
+pub fn collapsing_header(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    label: &str,
+    open: &mut bool,
+    build: impl FnOnce(&mut UiBuilder),
+) -> Response {
+    let theme = Theme::default();
+    let mut row = ui.row_centered(6.0, Padding::same(4.0));
+    row.label_with_style(if *open { "v" } else { ">" }, label_style(theme));
+    row.label_with_style(label, label_style(theme));
+    let response = ui.add_with_response(row, id);
+    if response.clicked() {
+        *open = !*open;
+    }
+    if *open {
+        let mut content = ui.column(4.0, Padding::symmetric(18.0, 4.0));
+        build(&mut content);
+        ui.add(content);
+    }
+    response
+}
+
 /// Adds a tooltip overlay when `response` is hovered.
 pub fn tooltip(ui: &mut UiBuilder, response: &Response, text: &str) {
     if !response.hovered() {
