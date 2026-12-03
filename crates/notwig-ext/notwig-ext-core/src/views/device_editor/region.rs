@@ -72,6 +72,26 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
                     color: theme.text_muted,
                 },
             );
+            let mut flags = column.row(8.0, Padding::ZERO);
+            let mut bypass = device.bypass;
+            if notwig_ui::widgets::checkbox(&mut flags, "device.bypass", "Bypass", &mut bypass)
+                .pressed()
+            {
+                state.ui.emit(UiIntent::SetDeviceBypass {
+                    device_id: device.id,
+                    bypass,
+                });
+            }
+            let mut active = device.active;
+            if notwig_ui::widgets::checkbox(&mut flags, "device.active", "Active", &mut active)
+                .pressed()
+            {
+                state.ui.emit(UiIntent::SetDevicesActive {
+                    device_ids: vec![device.id],
+                    active,
+                });
+            }
+            column.add(flags);
             if let Some(track) = &track
                 && let Some(chain) = state.doc.chains.get(&track.main_chain)
             {
