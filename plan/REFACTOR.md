@@ -17,7 +17,7 @@ soon as its builder implementation lands.
 - [x] Stage 2 — Drawing primitives
 - [x] Stage 3 — Widget library
 - [~] Stage 4 — Region framework and host context (CoreUiState, native core region traits, and the state-aware draw entrypoint done; action routing and region registration remaining)
-- [~] Stage 5 — Shell (app bar and status bar ported to UiBuilder; top bar, command palette, and overlays remain behind the body leaf)
+- [~] Stage 5 — Shell (app bar, top bar, and status bar ported to UiBuilder; command palette and overlays remain behind the body leaf)
 - [ ] Stage 6 — Sidebar / info
 - [ ] Stage 7 — Arranger
 - [ ] Stage 8 — Audio editor

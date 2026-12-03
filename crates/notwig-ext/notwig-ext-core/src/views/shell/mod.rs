@@ -121,6 +121,7 @@ pub struct NotwigUi {
     pub analyzer_range: (f32, f32),
     initialized: bool,
     skip_status_bar: bool,
+    top_file_open: bool,
 }
 
 impl Default for NotwigUi {
@@ -210,6 +211,7 @@ impl Default for NotwigUi {
             analyzer_range: (-100.0, 0.0),
             initialized: false,
             skip_status_bar: false,
+            top_file_open: false,
         }
     }
 }
@@ -251,7 +253,7 @@ impl NotwigUi {
         doc: &ProjectDoc,
         runtime: &RuntimeView,
     ) -> Vec<UiIntent> {
-        self.show_inner(ctx, doc, runtime, false, false)
+        self.show_inner(ctx, doc, runtime, false, false, false)
     }
 
     /// Draws the application without the status bar.
@@ -261,17 +263,17 @@ impl NotwigUi {
         doc: &ProjectDoc,
         runtime: &RuntimeView,
     ) -> Vec<UiIntent> {
-        self.show_inner(ctx, doc, runtime, false, true)
+        self.show_inner(ctx, doc, runtime, false, false, true)
     }
 
-    /// Draws the application without the app bar and status bar.
+    /// Draws the application body without the builder chrome.
     pub fn show_without_app_status(
         &mut self,
         ctx: &egui::Context,
         doc: &ProjectDoc,
         runtime: &RuntimeView,
     ) -> Vec<UiIntent> {
-        self.show_inner(ctx, doc, runtime, true, true)
+        self.show_inner(ctx, doc, runtime, true, true, true)
     }
 
     fn show_inner(
@@ -280,6 +282,7 @@ impl NotwigUi {
         doc: &ProjectDoc,
         runtime: &RuntimeView,
         skip_app_bar: bool,
+        skip_top_bar: bool,
         skip_status_bar: bool,
     ) -> Vec<UiIntent> {
         self.skip_status_bar = skip_status_bar;
@@ -314,8 +317,12 @@ impl NotwigUi {
         if !skip_app_bar {
             Self::app_bar(ctx, doc, runtime);
         }
-        self.top_bar(ctx, doc, runtime);
-        self.status_bar(ctx, doc, runtime);
+        if !skip_top_bar {
+            self.top_bar(ctx, doc, runtime);
+        }
+        if !skip_status_bar {
+            self.status_bar(ctx, doc, runtime);
+        }
         self.info_panel(ctx, doc, runtime);
         if let Some(panel_id) = self.extension_bottom_panel.clone() {
             self.extension_bottom_panel_panel(ctx, doc, runtime, &panel_id);
