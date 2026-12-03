@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
-use notwig_ui::ui_layout::{UiColor, UiFont, UiTextStyle};
+use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 
 use crate::intent::UiIntent;
 use crate::regions::ArrangerRegion;
@@ -13,6 +13,7 @@ use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 
 const HEADER_WIDTH: f32 = 230.0;
 const ROW_HEIGHT: f32 = 64.0;
+const RULER_HEIGHT: f32 = 28.0;
 
 /// Arranger region drawn with `UiBuilder`.
 #[derive(Clone, Default)]
@@ -41,10 +42,33 @@ impl ArrangerRegion for BuilderArrangerRegion {
 
         let lane_left = area.left() + HEADER_WIDTH;
         let lane_width = (size.x - HEADER_WIDTH).max(1.0);
-        draw_grid(&mut canvas, state, lane_left, lane_width, size.y, &theme);
+        let body_top = area.top() + RULER_HEIGHT;
+        let body_height = (size.y - RULER_HEIGHT).max(0.0);
+        draw_grid(
+            &mut canvas,
+            state,
+            lane_left,
+            lane_width,
+            body_top,
+            body_height,
+            &theme,
+        );
+
+        let pointer = state.ctx.input(|input| input.pointer.interact_pos());
+        if let Some(pointer) = pointer {
+            let beat = state.ui.state.viewport.x_to_beat(pointer.x, lane_left);
+            if pointer.y >= area.top()
+                && pointer.y < body_top
+                && pointer.x >= lane_left
+                && state.ctx.input(|input| input.pointer.any_pressed())
+            {
+                state.ui.emit(UiIntent::SetPlayStart(
+                    beat.max(notwig_core::TimeMus::zero()),
+                ));
+            }
+        }
 
         let tracks: Vec<_> = state.doc.track_order.depth_first();
-        let pointer = state.ctx.input(|input| input.pointer.interact_pos());
         let pointer_down = state.ctx.input(|input| input.pointer.any_down());
         let pointer_released = state.ctx.input(|input| input.pointer.any_released());
         let pointer_pressed = state.ctx.input(|input| input.pointer.any_pressed());
@@ -59,8 +83,93 @@ impl ArrangerRegion for BuilderArrangerRegion {
         }
         let press_origin =
             stored_press.or_else(|| state.ctx.input(|input| input.pointer.press_origin()));
+        let mut header_bar = canvas.child_at(Rect::from_min_size(
+            Pos2::new(area.left(), area.top()),
+            vec2(HEADER_WIDTH, RULER_HEIGHT),
+        ));
+        header_bar.rect_filled(
+            Rect::from_min_size(Pos2::ZERO, vec2(HEADER_WIDTH, RULER_HEIGHT)),
+            theme.panel_light,
+            0.0,
+        );
+        let mut add_row = header_bar.row(4.0, Padding::same(3.0));
+        if add_row
+            .button_with_id("arranger.add.audio", "+ Audio")
+            .pressed()
+        {
+            state
+                .ui
+                .emit(UiIntent::CreateTrack(notwig_core::TrackKind::Audio));
+        }
+        if add_row
+            .button_with_id("arranger.add.instrument", "+ Instrument")
+            .pressed()
+        {
+            state
+                .ui
+                .emit(UiIntent::CreateTrack(notwig_core::TrackKind::Instrument));
+        }
+        header_bar.add(add_row);
+        canvas.overlay(
+            header_bar,
+            Rect::from_min_size(
+                Pos2::new(area.left(), area.top()),
+                vec2(HEADER_WIDTH, RULER_HEIGHT),
+            ),
+        );
+
+        let mut ruler = canvas.child_at(Rect::from_min_size(
+            Pos2::new(lane_left, area.top()),
+            vec2(lane_width, RULER_HEIGHT),
+        ));
+        ruler.rect_filled(
+            Rect::from_min_size(Pos2::ZERO, vec2(lane_width, RULER_HEIGHT)),
+            theme.panel_light,
+            0.0,
+        );
+        let ruler_start = state.ui.state.viewport.start.as_f64();
+        let ruler_ppb = f64::from(state.ui.state.viewport.pixels_per_beat.max(0.001));
+        let bar = state.doc.meta.bar_length().as_f64().max(f64::EPSILON);
+        let first_bar = (ruler_start / bar).floor() as i64;
+        let last_bar = ((ruler_start + f64::from(lane_width) / ruler_ppb) / bar).ceil() as i64;
+        for index in first_bar..=last_bar {
+            let beat = index as f64 * bar;
+            let x = ((beat - ruler_start) as f32) * state.ui.state.viewport.pixels_per_beat;
+            if x < 0.0 || x > lane_width {
+                continue;
+            }
+            ruler.line(
+                vec![Pos2::new(x, RULER_HEIGHT - 8.0), Pos2::new(x, RULER_HEIGHT)],
+                theme.grid_strong,
+                1.0,
+                vec2(lane_width, RULER_HEIGHT),
+            );
+            let mut label = ruler.child_at(Rect::from_min_size(
+                Pos2::new(x + 3.0, 2.0),
+                vec2(48.0, 14.0),
+            ));
+            label.label_with_style(
+                format!("{}", index + 1),
+                UiTextStyle {
+                    font: UiFont::proportional(10.0),
+                    color: theme.text_muted,
+                },
+            );
+            ruler.overlay(
+                label,
+                Rect::from_min_size(Pos2::new(x + 3.0, 2.0), vec2(48.0, 14.0)),
+            );
+        }
+        canvas.overlay(
+            ruler,
+            Rect::from_min_size(
+                Pos2::new(lane_left, area.top()),
+                vec2(lane_width, RULER_HEIGHT),
+            ),
+        );
+
         for (index, track_id) in tracks.iter().enumerate() {
-            let y = area.top() + index as f32 * ROW_HEIGHT;
+            let y = body_top + index as f32 * ROW_HEIGHT;
             if y > area.bottom() {
                 break;
             }
@@ -79,11 +188,46 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 },
                 0.0,
             );
-            header.label_with_style(
+            let mut header_row = header.row(4.0, Padding::ZERO);
+            header_row.label_with_style(
                 track.name.clone(),
                 UiTextStyle {
                     font: UiFont::proportional(13.0),
                     color: theme.text,
+                },
+            );
+            let mute_label = if track.mixer.mute { "M*" } else { "M" };
+            if header_row
+                .button_with_id(format!("arranger.track.{}.mute", track.id), mute_label)
+                .pressed()
+            {
+                state.ui.emit(UiIntent::SetTrackMixer {
+                    track_id: track.id,
+                    volume_db: None,
+                    pan: None,
+                    mute: Some(!track.mixer.mute),
+                    solo: None,
+                });
+            }
+            let solo_label = if track.mixer.solo { "S*" } else { "S" };
+            if header_row
+                .button_with_id(format!("arranger.track.{}.solo", track.id), solo_label)
+                .pressed()
+            {
+                state.ui.emit(UiIntent::SetTrackMixer {
+                    track_id: track.id,
+                    volume_db: None,
+                    pan: None,
+                    mute: None,
+                    solo: Some(!track.mixer.solo),
+                });
+            }
+            header.add(header_row);
+            header.label_with_style(
+                track.kind.name().to_owned(),
+                UiTextStyle {
+                    font: UiFont::proportional(10.0),
+                    color: theme.text_muted,
                 },
             );
             if canvas
@@ -212,7 +356,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 .min(lane_left + lane_width);
             if end > start {
                 let rect =
-                    Rect::from_min_max(Pos2::new(start, area.top()), Pos2::new(end, area.bottom()));
+                    Rect::from_min_max(Pos2::new(start, body_top), Pos2::new(end, area.bottom()));
                 let mut loop_ui = canvas.child_at(rect);
                 loop_ui.rect_filled(
                     Rect::from_min_size(Pos2::ZERO, rect.size()),
@@ -230,7 +374,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
             .beat_to_x(state.runtime.playhead, lane_left);
         if playhead_x >= lane_left && playhead_x <= lane_left + lane_width {
             let rect = Rect::from_min_max(
-                Pos2::new(playhead_x - 1.0, area.top()),
+                Pos2::new(playhead_x - 1.0, body_top),
                 Pos2::new(playhead_x + 1.0, area.bottom()),
             );
             let mut line = canvas.child_at(rect);
@@ -256,6 +400,7 @@ fn draw_grid(
     state: &CoreUiState<'_>,
     lane_left: f32,
     lane_width: f32,
+    top: f32,
     height: f32,
     theme: &Theme,
 ) {
@@ -271,7 +416,7 @@ fn draw_grid(
         if x < lane_left || x > lane_left + lane_width {
             continue;
         }
-        let rect = Rect::from_min_max(Pos2::new(x, 0.0), Pos2::new(x + 1.0, height));
+        let rect = Rect::from_min_max(Pos2::new(x, top), Pos2::new(x + 1.0, top + height));
         let mut line = canvas.child_at(rect);
         line.rect_filled(
             Rect::from_min_size(Pos2::ZERO, rect.size()),

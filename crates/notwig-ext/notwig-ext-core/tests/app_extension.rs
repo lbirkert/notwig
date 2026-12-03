@@ -340,9 +340,9 @@ fn builder_arranger_drags_a_clip() {
         egui::RawInput {
             screen_rect: Some(screen),
             events: vec![
-                egui::Event::PointerMoved(egui::pos2(240.0, 84.0)),
+                egui::Event::PointerMoved(egui::pos2(240.0, 112.0)),
                 egui::Event::PointerButton {
-                    pos: egui::pos2(240.0, 84.0),
+                    pos: egui::pos2(240.0, 112.0),
                     button: egui::PointerButton::Primary,
                     pressed: true,
                     modifiers: egui::Modifiers::default(),
@@ -364,9 +364,9 @@ fn builder_arranger_drags_a_clip() {
         egui::RawInput {
             screen_rect: Some(screen),
             events: vec![
-                egui::Event::PointerMoved(egui::pos2(300.0, 84.0)),
+                egui::Event::PointerMoved(egui::pos2(300.0, 112.0)),
                 egui::Event::PointerButton {
-                    pos: egui::pos2(300.0, 84.0),
+                    pos: egui::pos2(300.0, 112.0),
                     button: egui::PointerButton::Primary,
                     pressed: false,
                     modifiers: egui::Modifiers::default(),
@@ -932,4 +932,44 @@ fn builder_sidebar_draws_clip_and_time_selections() {
     };
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     assert!(ui.size().y > 0.0);
+}
+
+#[test]
+fn builder_arranger_ruler_sets_the_play_start() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = egui::Context::default();
+    let mut ui_state = NotwigUi::default();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 300.0));
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![
+                egui::Event::PointerMoved(egui::pos2(300.0, 10.0)),
+                egui::Event::PointerButton {
+                    pos: egui::pos2(300.0, 10.0),
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert!(
+        ui_state
+            .intents
+            .iter()
+            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::SetPlayStart(_)))
+    );
 }
