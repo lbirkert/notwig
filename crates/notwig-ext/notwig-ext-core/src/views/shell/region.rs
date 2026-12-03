@@ -1366,6 +1366,29 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                             },
                         );
                     }
+                    let mut top_actions = content.row(6.0, Padding::ZERO);
+                    if top_actions
+                        .button_with_id("settings.extensions.import", "Import .ZIP")
+                        .pressed()
+                    {
+                        state.ui.emit(crate::intent::UiIntent::ImportExtensionZip);
+                    }
+                    if top_actions
+                        .button_with_id("settings.extensions.reload", "Reload")
+                        .pressed()
+                    {
+                        state.ui.emit(crate::intent::UiIntent::ReloadExtensions);
+                    }
+                    if top_actions
+                        .button_with_id("settings.extensions.refresh", "Refresh index")
+                        .pressed()
+                    {
+                        state
+                            .ui
+                            .emit(crate::intent::UiIntent::RefreshExtensionIndex);
+                    }
+                    content.add(top_actions);
+                    content.separator();
                     for extension in &state.runtime.extensions {
                         content.label_with_style(
                             format!(
@@ -1380,6 +1403,15 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                                 color: theme.text,
                             },
                         );
+                        if let Some(description) = &extension.description {
+                            content.label_with_style(
+                                description.clone(),
+                                UiTextStyle {
+                                    font: UiFont::proportional(11.0),
+                                    color: theme.text_muted,
+                                },
+                            );
+                        }
                         if let Some(error) = &extension.error {
                             content.label_with_style(
                                 error.clone(),
@@ -1389,6 +1421,46 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                                 },
                             );
                         }
+                        let mut actions = content.row(6.0, Padding::ZERO);
+                        if actions
+                            .button_with_id(
+                                format!("settings.extensions.toggle.{}", extension.id),
+                                if extension.enabled {
+                                    "Disable"
+                                } else {
+                                    "Enable"
+                                },
+                            )
+                            .pressed()
+                        {
+                            state.ui.emit(crate::intent::UiIntent::SetExtensionEnabled {
+                                id: extension.id.clone(),
+                                enabled: !extension.enabled,
+                            });
+                        }
+                        if actions
+                            .button_with_id(
+                                format!("settings.extensions.reload.{}", extension.id),
+                                "Reload",
+                            )
+                            .pressed()
+                        {
+                            state.ui.emit(crate::intent::UiIntent::ReloadExtensions);
+                        }
+                        if extension.installed_hash.is_some()
+                            && actions
+                                .button_with_id(
+                                    format!("settings.extensions.uninstall.{}", extension.id),
+                                    "Uninstall",
+                                )
+                                .pressed()
+                        {
+                            state.ui.emit(crate::intent::UiIntent::UninstallExtension {
+                                id: extension.id.clone(),
+                            });
+                        }
+                        content.add(actions);
+                        content.separator();
                     }
                 }
             }
