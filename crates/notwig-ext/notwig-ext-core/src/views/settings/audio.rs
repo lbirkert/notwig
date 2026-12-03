@@ -192,6 +192,112 @@ impl AppUiState {
             );
         }
 
+        ui.separator();
+        ui.label_with_style("Inputs & outputs", section());
+        let mut channels = self.audio_draft.channels.clone();
+        let mut remove_channel = None;
+        for (index, channel) in channels.iter_mut().enumerate() {
+            let mut row = ui.row(6.0, Padding::ZERO);
+            row.label_with_style(
+                format!(
+                    "{} · {} · {}",
+                    channel.direction.label(),
+                    channel.format.label(),
+                    channel.driver
+                ),
+                section(),
+            );
+            let mut name = channel.name.clone();
+            notwig_ui::widgets::text_edit_sized(
+                &mut row,
+                format!("settings.audio.channel.{index}.name"),
+                &mut name,
+                120.0,
+                false,
+            );
+            channel.name = name;
+            if row
+                .button_with_id(
+                    format!("settings.audio.channel.{index}.format"),
+                    channel.format.label(),
+                )
+                .pressed()
+            {
+                channel.format = match channel.format {
+                    crate::runtime::AudioChannelFormat::Mono => {
+                        crate::runtime::AudioChannelFormat::Stereo
+                    }
+                    crate::runtime::AudioChannelFormat::Stereo => {
+                        crate::runtime::AudioChannelFormat::Mono
+                    }
+                };
+            }
+            if row
+                .button_with_id(format!("settings.audio.channel.{index}.remove"), "×")
+                .pressed()
+            {
+                remove_channel = Some(index);
+            }
+            ui.add(row);
+        }
+        if let Some(index) = remove_channel {
+            channels.remove(index);
+        }
+        let mut add = ui.row(6.0, Padding::ZERO);
+        for direction in [
+            crate::runtime::AudioChannelDirection::Input,
+            crate::runtime::AudioChannelDirection::Output,
+        ] {
+            let label = format!("Add {}", direction.label().to_lowercase());
+            if add
+                .button_with_id(
+                    format!(
+                        "settings.audio.channel.add.{}",
+                        direction.label().to_lowercase()
+                    ),
+                    label,
+                )
+                .pressed()
+            {
+                let count = channels.len();
+                let format = crate::runtime::AudioChannelFormat::Mono;
+                channels.push(crate::runtime::AudioChannelConfig {
+                    id: uuid::Uuid::new_v4().to_string(),
+                    name: format!("{} {}", direction.label(), count + 1),
+                    direction,
+                    format,
+                    driver: self.audio_draft.driver.clone(),
+                    device: self.audio_draft.device.clone(),
+                    left_channel: u16::try_from(count).unwrap_or(0),
+                    right_channel: (format == crate::runtime::AudioChannelFormat::Stereo)
+                        .then(|| u16::try_from(count + 1).unwrap_or(0)),
+                });
+            }
+        }
+        self.audio_draft.channels = channels;
+        ui.add(add);
+        if !devices.is_empty() {
+            let mut master = ui.row(4.0, Padding::ZERO);
+            if master
+                .button_with_id("settings.audio.master.default", "System default output")
+                .pressed()
+            {
+                self.audio_draft.master_output = None;
+            }
+            for device in &devices {
+                if master
+                    .button_with_id(
+                        format!("settings.audio.master.{}", device.id),
+                        format!("Master: {}", device.label),
+                    )
+                    .pressed()
+                {
+                    self.audio_draft.master_output = Some(device.id.clone());
+                }
+            }
+            ui.add(master);
+        }
+
         let mut actions = ui.row(8.0, Padding::ZERO);
         if actions
             .button_with_id("settings.audio.apply", "Apply")
