@@ -47,8 +47,8 @@ Legend:
 
 ## 0. Repository-wide coverage
 
-`git diff 591cabe..HEAD` touches 167 files, 5,058 insertions and 26,895
-deletions. The changed areas are:
+At the time of this audit, `git diff 591cabe..HEAD` touches 167 files, 5,210
+insertions and 26,895 deletions. The changed areas are:
 
 - `crates/notwig-ext/notwig-ext-core`: 139 files (views, tests, state, widgets).
 - `crates/notwig-app`: 14 files (UI host/renderer, recovery wiring, showcase,
