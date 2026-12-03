@@ -20,7 +20,7 @@ soon as its builder implementation lands.
 - [~] Stage 5 — Shell (app bar, top bar, status bar, command palette, and area overlays ported to UiBuilder; notification/help windows remain)
 - [~] Stage 6 — Sidebar / info (builder sidebar composed beside the body leaf; track volume/pan/mute/solo controls added; device/clip parity remaining)
 - [~] Stage 7 — Arranger (grid, lanes, clips, selection, playhead, loop range, and clip drag/drop composed; editor-panel parity remaining)
-- [~] Stage 8 — Audio editor (composed in the shell with clip metadata, waveform, and slice markers; slice gestures and full parity remaining)
+- [~] Stage 8 — Audio editor (composed with waveform, slice selection, and move/trim drag gestures; remaining curves/actions parity)
 - [ ] Stage 9 — MIDI editor
 - [ ] Stage 10 — Device editor
 - [ ] Stage 11 — Bottom panels and extension surfaces
