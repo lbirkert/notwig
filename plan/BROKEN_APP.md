@@ -11,12 +11,12 @@ with implementation decisions.
   (`refactor: make the builder shell the only app entrypoint`). This is the last
   commit that still contains both the old full-screen egui views and the first
   generated builder regions.
-- New working copy: `/home/dev/Coding/notwig`, including the current uncommitted
-  migration changes.
+- New working copy: `/home/dev/Coding/notwig`, audited through the text-editing
+  and pixel-harness commits that follow the first migration commit.
 - Comparison is file-by-file. Where a builder region existed in the old tree,
   that region is the primary reference. The old legacy modules are used as the
   reference for interactions that were never ported into the builder at all.
-- "Old" below means `../notwig-old`, "new" means the current working tree.
+- "Old" below means `../notwig-old`, "new" means the current tree.
 
 Legend:
 
@@ -25,6 +25,34 @@ Legend:
   builder API.
 - **Partial** — a simplified version exists, but important visuals or
   interactions are absent.
+
+## 0. Repository-wide coverage
+
+`git diff 591cabe..HEAD` touches 166 files, 3,923 insertions and 26,895
+deletions. The changed areas are:
+
+- `crates/notwig-ext/notwig-ext-core`: 139 files (views, tests, state, widgets).
+- `crates/notwig-app`: 14 files (UI host/renderer, recovery wiring, showcase,
+  tests).
+- `crates/notwig-ui`: 7 files (builder, layout tree, widgets, palette, tests).
+- `crates/notwig-ext/notwig-ext-api`: 3 files (text-state export).
+- `crates/notwig-ext/notwig-ext-macros`: 1 file (generated `AppUiState` name).
+- `docs/`, `plan/`, `README.md`, `Cargo.lock`.
+
+These crates have **zero** diff against the old tree and therefore do not
+contain migration regressions:
+
+- `crates/notwig-core`
+- `crates/notwig-engine`
+- `crates/notwig-project`
+- `crates/notwig-rack`
+- `crates/notwig-ext/notwig-ext`
+- `crates/notwig-ext/notwig-ext-devices`
+- `crates/notwig-ext/cargo-notwig-ext`
+
+So the rest of this document focuses on `notwig-ext-core`, `notwig-app`,
+`notwig-ui`, and the extension API surface. Anything outside those paths is
+unchanged from the old state.
 
 ## 1. Shell
 
@@ -1000,12 +1028,27 @@ wrong, but the old shell was calibrated against the old metrics.
   accent blue (80,140,255)→orange (255,154,46), button 55→38, disabled
   40→28, plus new `accent_dim`, `button_hover`, `extreme_bg`, `grid`,
   `selection`. Verify every painted widget still uses the intended colour.
+- [ ] `notwig-ui/src/ui_builder.rs` now derives its `Theme` from
+  `notwig-ui/src/palette.rs`. That changes the old builder colours:
+  accent (255,166,66)→(255,154,46), panel (23,24,29)→(28,28,30), panel_light
+  (31,33,39)→(38,38,41), lane (27,29,35)→(42,42,45), grid (44,47,56)→
+  (66,66,70), text (235,237,242)→(228,228,232), selection (255,210,120)→
+  (255,208,122), clip_audio blue (62,142,189)→gold (198,158,66), clip_midi
+  (126,170,96)→(104,140,116). Verify this is the intended app palette, not a
+  visual regression, especially for arranger clips and shell chrome.
 - [ ] The renderer theme now pulls from `notwig_ui::palette`; verify host and
   guest theme snapshots match (extension panel theme snapshot vs renderer
   theme).
 - [ ] Font asset setup was refactored into `FONT_SOURCES`/`ui_assets`; verify
   Lucide icon family still resolves and guest text measurement matches host
   shaping.
+- [x] Text editing gained persistent cursor/selection, arrow/home/end/delete,
+  select-all, copy/cut/paste, and a text-edit scene primitive.
+- [ ] Text hint/password/validation and keyboard activation for non-text
+  controls remain missing.
+- [ ] Overlays/popups can now escape their parent clip rect; verify panels that
+  relied on clipping (command palette, device browser, menus) still clip
+  correctly.
 
 ### 12.3 Tests and coverage
 
@@ -1020,13 +1063,17 @@ wrong, but the old shell was calibrated against the old metrics.
   `brand`, `drop_target`, `edit`, `fine_drag`, `midi_zoom_stability`,
   `notification_lifecycle`, `selection`, `shell_internal`, `snapping_grid`,
   `splash`, `state`, `waveform`, `waveform_perf_dense`.
-- [ ] New untracked app tests (`ui_parity.rs`, `ui_pixels.rs`) and
-  `ui_showcase.rs` exist in the working tree; they are not part of the committed
-  migration state.
+- [x] New app tests `ui_parity.rs`, `ui_pixels.rs`, `ui_showcase.rs`,
+  `notwig-ui/tests/layout_regressions.rs`, and the expanded
+  `notwig-ui/tests/widgets.rs` are committed. They cover primitive widget
+  pixels/geometry and text editing, not application-region interactions.
 - [ ] No builder regression test covers: info panel interactions, arranger
   track/clip gestures, audio/MIDI keyboard editing, automation editing, device
   cards/EQ/browser, settings pages, panel resizing, or command palette
   scrolling.
+- [ ] `notwig-app/tests/workspace.rs` lost the old audio-editor clipboard test
+  (`audio_editor_copy_replaces_the_arranger_clipboard`); the corresponding
+  builder editor has no replacement coverage.
 
 ## 13. Highest-risk concrete defects found during the audit
 
