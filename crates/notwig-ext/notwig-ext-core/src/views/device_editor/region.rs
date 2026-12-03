@@ -89,6 +89,32 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
                     }
                 }
                 column.add(row);
+                if let Some(index) = chain.devices.iter().position(|id| *id == device.id) {
+                    let mut reorder = column.row(4.0, Padding::ZERO);
+                    if index > 0
+                        && reorder
+                            .button_with_id("device.chain.move-left", "◀")
+                            .pressed()
+                    {
+                        state.ui.emit(UiIntent::MoveDevice {
+                            device_id: device.id,
+                            to_chain: track.main_chain,
+                            index: index - 1,
+                        });
+                    }
+                    if index + 1 < chain.devices.len()
+                        && reorder
+                            .button_with_id("device.chain.move-right", "▶")
+                            .pressed()
+                    {
+                        state.ui.emit(UiIntent::MoveDevice {
+                            device_id: device.id,
+                            to_chain: track.main_chain,
+                            index: index + 1,
+                        });
+                    }
+                    column.add(reorder);
+                }
             }
 
             let spec = state.ui.registry.resolve_latest(&device.type_id).cloned();
