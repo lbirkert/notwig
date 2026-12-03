@@ -15,6 +15,7 @@ use super::AppUiState;
 pub(crate) struct CommandPaletteState {
     query: String,
     selected: usize,
+    scroll: egui::Vec2,
     focus_requested: bool,
 }
 
@@ -171,59 +172,69 @@ impl AppUiState {
             }
         }
 
-        let mut list = panel.column(2.0, notwig_ui::ui_layout::Padding::same(4.0));
-        if commands.is_empty() {
-            list.label_with_style(
-                "No matching commands.",
-                notwig_ui::ui_layout::UiTextStyle {
-                    font: notwig_ui::ui_layout::UiFont::proportional(12.0),
-                    color: theme.text_muted,
-                },
-            );
+        // Keep the selected row inside the 280 px viewport.
+        let row_height = 22.0;
+        let selected_top = state.selected as f32 * row_height;
+        let selected_bottom = selected_top + row_height;
+        if selected_top < state.scroll.y {
+            state.scroll.y = selected_top;
+        } else if selected_bottom > state.scroll.y + 280.0 {
+            state.scroll.y = selected_bottom - 280.0;
         }
-        for (index, command) in commands.iter().enumerate().take(10) {
-            let binding = self
-                .shortcuts
-                .bindings_for(&command.id)
-                .iter()
-                .map(|chord| chord.label())
-                .collect::<Vec<_>>()
-                .join(", ");
-            let prefix = if index == state.selected { "> " } else { "  " };
-            let text = if binding.is_empty() {
-                format!("{prefix}{}  ·  {}", command.title, command.category)
-            } else {
-                format!(
-                    "{prefix}{}  ·  {}        {binding}",
-                    command.title, command.category
-                )
-            };
-            let enabled = command.enabled(&context);
-            if list
-                .button_with_style(
-                    format!("palette.{}", command.id),
-                    text,
+        let mut scroll = state.scroll;
+        notwig_ui::widgets::scroll_area(&mut panel, "palette.list", &mut scroll, 280.0, |list| {
+            if commands.is_empty() {
+                list.label_with_style(
+                    "No matching commands.",
                     notwig_ui::ui_layout::UiTextStyle {
                         font: notwig_ui::ui_layout::UiFont::proportional(12.0),
-                        color: if enabled {
-                            theme.text
-                        } else {
-                            theme.text_muted
-                        },
+                        color: theme.text_muted,
                     },
-                    enabled,
-                )
-                .pressed()
-            {
-                if let Some(builtin) = ShortcutCommand::from_id(&command.id) {
-                    run_builtin = Some(builtin);
+                );
+            }
+            for (index, command) in commands.iter().enumerate() {
+                let binding = self
+                    .shortcuts
+                    .bindings_for(&command.id)
+                    .iter()
+                    .map(|chord| chord.label())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let prefix = if index == state.selected { "> " } else { "  " };
+                let text = if binding.is_empty() {
+                    format!("{prefix}{}  ·  {}", command.title, command.category)
                 } else {
-                    run_extension = Some(command.id.clone());
+                    format!(
+                        "{prefix}{}  ·  {}        {binding}",
+                        command.title, command.category
+                    )
+                };
+                let enabled = command.enabled(&context);
+                if list
+                    .button_with_style(
+                        format!("palette.{}", command.id),
+                        text,
+                        notwig_ui::ui_layout::UiTextStyle {
+                            font: notwig_ui::ui_layout::UiFont::proportional(12.0),
+                            color: if enabled {
+                                theme.text
+                            } else {
+                                theme.text_muted
+                            },
+                        },
+                        enabled,
+                    )
+                    .pressed()
+                {
+                    if let Some(builtin) = ShortcutCommand::from_id(&command.id) {
+                        run_builtin = Some(builtin);
+                    } else {
+                        run_extension = Some(command.id.clone());
+                    }
                 }
             }
-        }
-        panel.add(list);
-        panel.spacer(rect.size());
+        });
+        state.scroll = scroll;
         ui.overlay(panel, rect);
 
         if close {

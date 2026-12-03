@@ -252,6 +252,10 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 state.ui.emit(UiIntent::SelectTrack(track.id));
             }
 
+            state.ui.track_rows.insert(
+                *track_id,
+                Rect::from_min_size(Pos2::new(area.left(), y), vec2(area.width(), ROW_HEIGHT)),
+            );
             let lane_rect =
                 Rect::from_min_size(Pos2::new(lane_left, y), vec2(lane_width, ROW_HEIGHT));
             let mut lane = canvas.child_at(lane_rect);
@@ -543,7 +547,8 @@ impl ArrangerRegion for BuilderArrangerRegion {
             .state
             .viewport
             .beat_to_x(state.runtime.playhead, lane_left);
-        if playhead_x >= lane_left && playhead_x <= lane_left + lane_width {
+        if state.runtime.playing && playhead_x >= lane_left && playhead_x <= lane_left + lane_width
+        {
             let rect = Rect::from_min_max(
                 Pos2::new(playhead_x - 1.0, body_top),
                 Pos2::new(playhead_x + 1.0, area.bottom()),

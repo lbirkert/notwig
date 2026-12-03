@@ -1294,31 +1294,40 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                             color: theme.text_muted,
                         },
                     );
-                    let mut list = ui.column(2.0, Padding::ZERO);
-                    for name in projects.iter().take(8) {
-                        let selected = picker.action == crate::runtime::ProjectPickerAction::SaveAs
-                            && *name == state.ui.project_picker_name;
-                        let label = if selected {
-                            format!("> {name}")
-                        } else {
-                            name.clone()
-                        };
-                        if list
-                            .button_with_id(format!("project-picker.project.{name}"), label)
-                            .pressed()
-                        {
-                            match picker.action {
-                                crate::runtime::ProjectPickerAction::Open => {
-                                    state.ui.emit(UiIntent::OpenProjectNamed(name.clone()));
-                                }
-                                crate::runtime::ProjectPickerAction::SaveAs => {
-                                    state.ui.project_picker_name.clone_from(name);
-                                    state.ui.project_picker_confirm_overwrite = false;
+                    let mut scroll = state.ui.project_picker_scroll;
+                    notwig_ui::widgets::scroll_area(
+                        ui,
+                        "project-picker.list",
+                        &mut scroll,
+                        240.0,
+                        |list| {
+                            for name in &projects {
+                                let selected = picker.action
+                                    == crate::runtime::ProjectPickerAction::SaveAs
+                                    && *name == state.ui.project_picker_name;
+                                let label = if selected {
+                                    format!("> {name}")
+                                } else {
+                                    name.clone()
+                                };
+                                if list
+                                    .button_with_id(format!("project-picker.project.{name}"), label)
+                                    .pressed()
+                                {
+                                    match picker.action {
+                                        crate::runtime::ProjectPickerAction::Open => {
+                                            state.ui.emit(UiIntent::OpenProjectNamed(name.clone()));
+                                        }
+                                        crate::runtime::ProjectPickerAction::SaveAs => {
+                                            state.ui.project_picker_name.clone_from(name);
+                                            state.ui.project_picker_confirm_overwrite = false;
+                                        }
+                                    }
                                 }
                             }
-                        }
-                    }
-                    ui.add(list);
+                        },
+                    );
+                    state.ui.project_picker_scroll = scroll;
                 }
                 if picker.action == crate::runtime::ProjectPickerAction::SaveAs {
                     ui.separator();

@@ -234,7 +234,7 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
                     removed: vec![note_id],
                 });
             } else {
-                let beat = state.ui.state.viewport.x_to_beat(pos.x, note_area.left());
+                let beat = editor.viewport.x_to_beat(pos.x, note_area.left());
                 let start = beat - content_offset;
                 let pitch =
                     super::geometry::pitch_for_y(pos.y, note_area.top(), editor.pitch_scroll);
