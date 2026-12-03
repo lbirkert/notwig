@@ -1,12 +1,14 @@
 //! Builder-based shell region.
 
+use std::sync::Arc;
+
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 
 use crate::intent::UiIntent;
-use crate::regions::ShellRegion;
+use crate::regions::{ShellRegion, SidebarRegion};
 use crate::state::OpenedEditor;
 use crate::ui_state::CoreUiState;
 use crate::{Icon, NotwigUi};
@@ -18,9 +20,28 @@ const APP_BAR_HEIGHT: f32 = 28.0;
 const TOP_BAR_HEIGHT: f32 = 34.0;
 const STATUS_BAR_HEIGHT: f32 = 40.0;
 
+/// Width of the builder sidebar.
+pub const SIDEBAR_WIDTH: f32 = 250.0;
+/// Height of the builder chrome above the body.
+pub const SHELL_TOP_HEIGHT: f32 = APP_BAR_HEIGHT + TOP_BAR_HEIGHT;
+/// Height of the builder chrome below the body.
+pub const SHELL_BOTTOM_HEIGHT: f32 = STATUS_BAR_HEIGHT;
+
 /// Shell region that draws the builder chrome and hosts the legacy body leaf.
-#[derive(Clone, Copy, Default)]
-pub struct BuilderShellRegion;
+#[derive(Clone, Default)]
+pub struct BuilderShellRegion {
+    sidebar: Option<Arc<dyn SidebarRegion>>,
+}
+
+impl BuilderShellRegion {
+    /// Creates a shell with a composed sidebar region.
+    #[must_use]
+    pub fn with_sidebar(sidebar: Arc<dyn SidebarRegion>) -> Self {
+        Self {
+            sidebar: Some(sidebar),
+        }
+    }
+}
 
 impl ShellRegion for BuilderShellRegion {
     fn draw(
@@ -31,13 +52,27 @@ impl ShellRegion for BuilderShellRegion {
         let available = ui.available_size();
         app_bar(&mut ui, state, available.x);
         top_bar(&mut ui, state, available.x);
-        ui.guest_egui(
-            BODY_LEAF,
-            vec2(
-                available.x,
-                (available.y - APP_BAR_HEIGHT - TOP_BAR_HEIGHT - STATUS_BAR_HEIGHT).max(0.0),
-            ),
-        );
+        let body_height =
+            (available.y - APP_BAR_HEIGHT - TOP_BAR_HEIGHT - STATUS_BAR_HEIGHT).max(0.0);
+        if let Some(sidebar) = self.sidebar.clone() {
+            let mut row = ui.row(0.0, Padding::ZERO);
+            let sidebar_ui = row.child_sized(vec2(SIDEBAR_WIDTH, body_height));
+            let sidebar_ui = match notwig_ext_api::block_on(sidebar.draw(state, sidebar_ui)) {
+                Ok(sidebar_ui) => sidebar_ui,
+                Err(_error) => row.child_at(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    vec2(SIDEBAR_WIDTH, body_height),
+                )),
+            };
+            row.add(sidebar_ui);
+            row.guest_egui(
+                BODY_LEAF,
+                vec2((available.x - SIDEBAR_WIDTH).max(0.0), body_height),
+            );
+            ui.add(row);
+        } else {
+            ui.guest_egui(BODY_LEAF, vec2(available.x, body_height));
+        }
         status_bar(&mut ui, state, available.x);
         state
             .ui

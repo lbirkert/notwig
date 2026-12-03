@@ -811,11 +811,14 @@ impl eframe::App for NotwigApp {
             if key == notwig_ext_core::LEGACY_APP_LEAF {
                 intents = self.ui.show(ctx, &self.workspace.doc, &runtime);
             } else if key == notwig_ext_core::BODY_LEAF {
-                intents = notwig_ext_core::show_without_app_status(
+                intents = notwig_ext_core::show_body(
                     &mut self.ui,
                     ctx,
                     &self.workspace.doc,
                     &runtime,
+                    notwig_ext_core::SIDEBAR_WIDTH,
+                    notwig_ext_core::SHELL_TOP_HEIGHT,
+                    notwig_ext_core::SHELL_BOTTOM_HEIGHT,
                 );
             }
         }

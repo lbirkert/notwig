@@ -532,6 +532,14 @@ impl UiBuilder {
         self.response(id.into(), rect)
     }
 
+    /// Creates a child builder with an explicit maximum size.
+    #[must_use]
+    pub fn child_sized(&self, size: Vec2) -> Self {
+        let mut child = self.child();
+        child.layout.set_max_size(size);
+        child
+    }
+
     /// Creates a builder rooted at an explicit screen rectangle.
     #[must_use]
     pub fn child_at(&self, rect: Rect) -> Self {

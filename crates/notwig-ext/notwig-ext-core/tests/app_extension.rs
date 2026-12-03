@@ -121,7 +121,7 @@ fn builder_shell_emits_the_body_leaf() {
         .register(
             EP_CORE_SHELL,
             "test.builder-shell",
-            Arc::new(BuilderShellRegion) as Arc<dyn ShellRegion>,
+            Arc::new(BuilderShellRegion::default()) as Arc<dyn ShellRegion>,
         )
         .unwrap();
     let app = AppExtension::from_registry(&registry);
@@ -136,6 +136,24 @@ fn builder_shell_emits_the_body_leaf() {
         ctx: &context,
     };
     let ui = block_on(app.draw_with(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    assert!(scene.guest_leaves().any(|(key, _)| key == BODY_LEAF));
+}
+
+#[test]
+fn builder_shell_composes_the_sidebar() {
+    let shell = BuilderShellRegion::with_sidebar(Arc::new(BuilderSidebarRegion));
+    let mut ui_state = NotwigUi::default();
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
     let scene = ui.scene(vec2(400.0, 300.0));
     assert!(scene.guest_leaves().any(|(key, _)| key == BODY_LEAF));
 }

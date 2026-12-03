@@ -14,7 +14,10 @@ use notwig_core::{
 use notwig_engine::EngineControl;
 use notwig_engine::plugins::{PluginDescriptor, PluginState};
 use notwig_ext_api::{CoreExtensionRegistry, EP_NOTWIG_CLIPBOARD};
-use notwig_ext_core::{BuilderShellRegion, EP_CORE_SHELL, PluginEntry, ShellRegion, WaveformCache};
+use notwig_ext_core::{
+    BuilderShellRegion, BuilderSidebarRegion, EP_CORE_SHELL, EP_CORE_SIDEBAR, PluginEntry,
+    ShellRegion, SidebarRegion, WaveformCache,
+};
 use uuid::Uuid;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -185,11 +188,15 @@ impl Workspace {
                         std::sync::Arc::new(clipboard_provider::CoreClipboardProvider::default()),
                     )
                     .expect("core clipboard registration");
+                let sidebar: Arc<dyn SidebarRegion> = Arc::new(BuilderSidebarRegion);
+                extensions
+                    .register(EP_CORE_SIDEBAR, "notwig.core.sidebar", sidebar.clone())
+                    .expect("core sidebar registration");
                 extensions
                     .register(
                         EP_CORE_SHELL,
                         "notwig.core.shell",
-                        Arc::new(BuilderShellRegion) as Arc<dyn ShellRegion>,
+                        Arc::new(BuilderShellRegion::with_sidebar(sidebar)) as Arc<dyn ShellRegion>,
                     )
                     .expect("core shell registration");
                 extensions

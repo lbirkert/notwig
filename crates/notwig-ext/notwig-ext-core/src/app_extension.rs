@@ -6,7 +6,7 @@ use notwig_ext_api::{CoreExtensionRegistry, ExtensionError, Task, UiBuilder};
 
 use crate::regions::{
     ArrangerRegion, AudioEditorBottomPanelRegion, EP_CORE_ARRANGER,
-    EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL, EP_CORE_SHELL, EP_CORE_SIDEBAR, ShellRegion, SidebarRegion,
+    EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL, EP_CORE_SHELL, ShellRegion,
 };
 use crate::ui_state::CoreUiState;
 
@@ -22,7 +22,6 @@ pub const LEGACY_APP_LEAF: &str = "notwig.core.app";
 #[derive(Clone, Default)]
 pub struct AppExtension {
     shell: Option<Arc<dyn ShellRegion>>,
-    sidebar: Option<Arc<dyn SidebarRegion>>,
     arranger: Option<Arc<dyn ArrangerRegion>>,
     audio_editor_bottom_panel: Option<Arc<dyn AudioEditorBottomPanelRegion>>,
 }
@@ -33,7 +32,6 @@ impl AppExtension {
     pub fn from_registry(registry: &CoreExtensionRegistry) -> Self {
         Self {
             shell: registry.try_get_extension(EP_CORE_SHELL).ok(),
-            sidebar: registry.try_get_extension(EP_CORE_SIDEBAR).ok(),
             arranger: registry.try_get_extension(EP_CORE_ARRANGER).ok(),
             audio_editor_bottom_panel: registry
                 .try_get_extension(EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL)
@@ -42,10 +40,7 @@ impl AppExtension {
     }
 
     fn has_regions(&self) -> bool {
-        self.shell.is_some()
-            || self.sidebar.is_some()
-            || self.arranger.is_some()
-            || self.audio_editor_bottom_panel.is_some()
+        self.shell.is_some() || self.arranger.is_some() || self.audio_editor_bottom_panel.is_some()
     }
 
     /// Draws the core extension and all registered regions.
@@ -63,10 +58,6 @@ impl AppExtension {
             .shell
             .as_ref()
             .map(|region| region.draw(state, ui.child()));
-        let sidebar = self
-            .sidebar
-            .as_ref()
-            .map(|region| region.draw(state, ui.child()));
         let arranger = self
             .arranger
             .as_ref()
@@ -78,9 +69,6 @@ impl AppExtension {
         Task::new(async move {
             let mut ui = ui;
             if let Some(task) = shell {
-                ui.add(task.await?);
-            }
-            if let Some(task) = sidebar {
                 ui.add(task.await?);
             }
             if let Some(task) = arranger {

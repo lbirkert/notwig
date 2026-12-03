@@ -32,7 +32,9 @@ mod status_bar;
 mod top_bar;
 
 pub(crate) use layout::track_depth;
-pub use region::{BODY_LEAF, BuilderShellRegion};
+pub use region::{
+    BODY_LEAF, BuilderShellRegion, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH,
+};
 
 pub struct NotwigUi {
     pub state: UiState,
@@ -223,6 +225,10 @@ struct ShowOptions {
     skip_status_bar: bool,
     skip_command_palette: bool,
     skip_overlays: bool,
+    skip_info_panel: bool,
+    left_inset: f32,
+    top_inset: f32,
+    bottom_inset: f32,
 }
 
 impl NotwigUi {
@@ -284,11 +290,14 @@ impl NotwigUi {
     }
 
     /// Draws the application body without the builder chrome.
-    pub fn show_without_app_status(
+    pub fn show_body(
         &mut self,
         ctx: &egui::Context,
         doc: &ProjectDoc,
         runtime: &RuntimeView,
+        left_inset: f32,
+        top_inset: f32,
+        bottom_inset: f32,
     ) -> Vec<UiIntent> {
         self.show_inner(
             ctx,
@@ -300,6 +309,10 @@ impl NotwigUi {
                 skip_status_bar: true,
                 skip_command_palette: true,
                 skip_overlays: true,
+                skip_info_panel: true,
+                left_inset,
+                top_inset,
+                bottom_inset,
             },
         )
     }
@@ -349,7 +362,9 @@ impl NotwigUi {
         if !options.skip_status_bar {
             self.status_bar(ctx, doc, runtime);
         }
-        self.info_panel(ctx, doc, runtime);
+        if !options.skip_info_panel {
+            self.info_panel(ctx, doc, runtime);
+        }
         if let Some(panel_id) = self.extension_bottom_panel.clone() {
             self.extension_bottom_panel_panel(ctx, doc, runtime, &panel_id);
         } else if let Some(editor) = self.currently_opened
@@ -365,7 +380,12 @@ impl NotwigUi {
             .frame(
                 egui::Frame::new()
                     .fill(theme::PANEL)
-                    .inner_margin(egui::Margin::same(0)),
+                    .inner_margin(egui::Margin {
+                        left: options.left_inset.round() as i8,
+                        right: 0,
+                        top: options.top_inset.round() as i8,
+                        bottom: options.bottom_inset.round() as i8,
+                    }),
             )
             .show(ctx, |ui| self.arranger_view(ui, doc, runtime));
         self.draw_device_drag_preview(ctx, doc);

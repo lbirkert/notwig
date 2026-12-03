@@ -34,14 +34,17 @@ pub use app_extension::{AppExtension, LEGACY_APP_LEAF, LegacyShellRegion};
 
 /// Builds the command context for the current selection and runtime view.
 #[must_use]
-/// Draws the application without the app bar and status bar.
-pub fn show_without_app_status(
+/// Draws the application body without the builder chrome.
+pub fn show_body(
     ui: &mut NotwigUi,
     ctx: &egui::Context,
     doc: &notwig_core::ProjectDoc,
     runtime: &RuntimeView,
+    left_inset: f32,
+    top_inset: f32,
+    bottom_inset: f32,
 ) -> Vec<UiIntent> {
-    ui.show_without_app_status(ctx, doc, runtime)
+    ui.show_body(ctx, doc, runtime, left_inset, top_inset, bottom_inset)
 }
 
 /// Draws the application without the status bar.
@@ -86,7 +89,9 @@ pub use views::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
 pub use views::info::region::BuilderSidebarRegion;
 pub use views::midi_editor::MidiEditorState;
 pub use views::settings::SettingsCategory;
-pub use views::shell::{BODY_LEAF, BuilderShellRegion, NotwigUi};
+pub use views::shell::{
+    BODY_LEAF, BuilderShellRegion, NotwigUi, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH,
+};
 pub use waveform::{AudioWaveform, WaveformCache};
 pub use widgets::format_beats;
 pub use widgets::icons::Icon;
