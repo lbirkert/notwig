@@ -66,8 +66,73 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
                 color: theme.text_muted,
             },
         );
+        if let notwig_core::ClipPayload::Audio(audio) = &clip.payload {
+            draw_waveform(&mut column, state, audio, clip.range, width - 20.0, &theme);
+        }
         panel.add(column);
         ui.add(panel);
         Task::ready(Ok(ui))
     }
+}
+
+fn draw_waveform(
+    column: &mut UiBuilder,
+    state: &CoreUiState<'_>,
+    audio: &notwig_core::sequencer::AudioClipData,
+    range: notwig_core::RangeMus,
+    width: f32,
+    theme: &Theme,
+) {
+    let size = vec2(width.max(1.0), 90.0);
+    let mut wave = column.stack(Padding::ZERO);
+    wave.rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.panel, 0.0);
+    let origin = wave.min_rect().min;
+    let duration_beats = (range.end.as_f64() - range.start.as_f64()).max(f64::EPSILON);
+
+    if let Some(waveform) = state.runtime.waveforms.get(&audio.asset_id) {
+        let frames = audio
+            .source_end_sample
+            .saturating_sub(audio.source_start_sample)
+            .max(1);
+        let half = size.y * 0.45;
+        let center_y = size.y * 0.5;
+        let columns = (size.x / 3.0).max(1.0) as u32;
+        for index in 0..columns {
+            let t0 = f64::from(index) / f64::from(columns);
+            let t1 = f64::from(index + 1) / f64::from(columns);
+            let start = audio.source_start_sample + (t0 * frames as f64) as u64;
+            let end = audio.source_start_sample + (t1 * frames as f64) as u64;
+            let (min, max) = crate::waveform::test_api::range_peak(waveform, start, end);
+            let x = index as f32 * 3.0;
+            let rect = Rect::from_min_size(Pos2::new(origin.x + x, origin.y), vec2(1.0, size.y));
+            let mut line = wave.child_at(rect);
+            let top = center_y - max.clamp(-1.0, 1.0) * half;
+            let bottom = center_y - min.clamp(-1.0, 1.0) * half;
+            line.line(
+                vec![Pos2::new(0.0, top), Pos2::new(0.0, bottom)],
+                theme.accent,
+                1.0,
+                vec2(1.0, size.y),
+            );
+            wave.overlay(line, rect);
+        }
+    }
+
+    for slice in &audio.slices {
+        let offset = (slice.start.as_f64() - range.start.as_f64()) / duration_beats;
+        if !(0.0..=1.0).contains(&offset) {
+            continue;
+        }
+        let x = size.x * offset as f32;
+        let rect = Rect::from_min_size(Pos2::new(origin.x + x, origin.y), vec2(1.0, size.y));
+        let mut line = wave.child_at(rect);
+        line.rect_filled(
+            Rect::from_min_size(Pos2::ZERO, vec2(1.0, size.y)),
+            theme.text_muted,
+            0.0,
+        );
+        wave.overlay(line, rect);
+    }
+
+    column.add(wave);
 }

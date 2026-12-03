@@ -1,16 +1,19 @@
 use std::sync::Arc;
 
 use egui::emath::{Pos2, Rect, vec2};
-use notwig_core::ids::{Clip, DeviceChain, Track};
+use notwig_core::ids::{Asset, Clip, DeviceChain, Track};
 use notwig_core::protocol::{Command, CommandPayload};
-use notwig_core::sequencer::{ClipKind, ClipPayload, MidiClipData};
+use notwig_core::sequencer::{AudioClipData, AudioSlice, ClipKind, ClipPayload, MidiClipData};
 use notwig_core::tracks::TrackKind;
-use notwig_core::{Id, Meta, ProjectDoc, RangeMus, SampleRate, TimeMus, apply};
+use notwig_core::{
+    AssetEntry, AssetKind, Db, Id, Meta, ProjectDoc, RangeMus, SampleRate, SliceId, TimeMus, apply,
+};
 use notwig_ext_api::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_ext_core::{
     AppExtension, ArrangerRegion, AudioEditorBottomPanelRegion, BODY_LEAF, BuilderArrangerRegion,
-    BuilderAudioEditorRegion, BuilderShellRegion, BuilderSidebarRegion, CoreUiState,
-    EP_CORE_ARRANGER, EP_CORE_SHELL, NotwigUi, RuntimeView, ShellRegion, SidebarRegion,
+    BuilderAudioEditorRegion, BuilderShellRegion, BuilderSidebarRegion, ClipEditorState,
+    CoreUiState, EP_CORE_ARRANGER, EP_CORE_SHELL, NotwigUi, RuntimeView, ShellRegion,
+    SidebarRegion,
 };
 use uuid::Uuid;
 
@@ -89,6 +92,79 @@ fn doc_with_clip() -> ProjectDoc {
                 length: TimeMus::new(4, 1),
                 content_start: TimeMus::zero(),
                 notes: Vec::new(),
+            }),
+        }),
+    )
+    .unwrap()
+    .doc
+}
+
+fn doc_with_audio_clip() -> ProjectDoc {
+    let doc = doc();
+    let track = id::<Track>(2);
+    let asset = id::<Asset>(500);
+    let doc = apply(
+        &doc,
+        &Command::new(CommandPayload::CreateTrack {
+            id: track,
+            chain_id: id::<DeviceChain>(102),
+            kind: TrackKind::Audio,
+            name: "Audio".into(),
+            parent: None,
+            index: None,
+            color: None,
+        }),
+    )
+    .unwrap()
+    .doc;
+    let doc = apply(
+        &doc,
+        &Command::new(CommandPayload::RegisterAsset {
+            asset_id: asset,
+            entry: AssetEntry {
+                id: asset,
+                kind: AssetKind::Audio,
+                uri: "assets/test.wav".into(),
+                original_name: None,
+                hash: None,
+                format: "wav".into(),
+                sample_rate: Some(48_000),
+                channels: Some(1),
+                duration_samples: Some(48_000),
+                original_sample_rate: Some(48_000),
+                original_channels: Some(1),
+            },
+        }),
+    )
+    .unwrap()
+    .doc;
+    apply(
+        &doc,
+        &Command::new(CommandPayload::CreateClip {
+            id: id::<Clip>(60),
+            track_id: track,
+            kind: ClipKind::Audio,
+            range: RangeMus::new(TimeMus::zero(), TimeMus::new(4, 1)).unwrap(),
+            payload: ClipPayload::Audio(AudioClipData {
+                asset_id: asset,
+                source_start_sample: 0,
+                source_end_sample: 48_000,
+                gain_db: Db(0.0),
+                gain_curve: None,
+                pan_curve: None,
+                fade_in_samples: 0,
+                fade_out_samples: 0,
+                fade_shape: notwig_core::sequencer::FadeShape::Linear,
+                slices: vec![AudioSlice {
+                    id: SliceId::from_uuid(Uuid::from_u128(3000)),
+                    start: TimeMus::zero(),
+                    source_start_sample: 0,
+                    source_end_sample: 48_000,
+                    silent_prefix_samples: 0,
+                    gain_db: Db(0.0),
+                    asset_id: None,
+                }],
+                slices_enabled: true,
             }),
         }),
     )
@@ -184,6 +260,7 @@ fn builder_shell_composes_the_sidebar() {
     let shell = BuilderShellRegion::with_regions(
         Arc::new(BuilderSidebarRegion),
         Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
     );
     let mut ui_state = NotwigUi::default();
     let doc = doc();
@@ -317,4 +394,22 @@ fn builder_audio_editor_is_empty_without_an_open_editor() {
     };
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     assert_eq!(ui.size(), vec2(0.0, 0.0));
+}
+
+#[test]
+fn builder_audio_editor_draws_an_open_clip() {
+    let region = BuilderAudioEditorRegion;
+    let doc = doc_with_audio_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = NotwigUi::default();
+    ui_state.clip_editor = Some(ClipEditorState::new(id::<Clip>(60)));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    assert!(ui.size().y > 0.0);
 }

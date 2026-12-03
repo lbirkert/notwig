@@ -8,7 +8,7 @@ use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 
 use crate::intent::UiIntent;
-use crate::regions::{ArrangerRegion, ShellRegion, SidebarRegion};
+use crate::regions::{ArrangerRegion, AudioEditorBottomPanelRegion, ShellRegion, SidebarRegion};
 use crate::state::OpenedEditor;
 use crate::ui_state::CoreUiState;
 use crate::{Icon, NotwigUi};
@@ -19,6 +19,7 @@ pub const BODY_LEAF: &str = "notwig.core.body";
 const APP_BAR_HEIGHT: f32 = 28.0;
 const TOP_BAR_HEIGHT: f32 = 34.0;
 const STATUS_BAR_HEIGHT: f32 = 40.0;
+const AUDIO_EDITOR_HEIGHT: f32 = 200.0;
 
 /// Width of the builder sidebar.
 pub const SIDEBAR_WIDTH: f32 = 250.0;
@@ -32,18 +33,21 @@ pub const SHELL_BOTTOM_HEIGHT: f32 = STATUS_BAR_HEIGHT;
 pub struct BuilderShellRegion {
     sidebar: Option<Arc<dyn SidebarRegion>>,
     arranger: Option<Arc<dyn ArrangerRegion>>,
+    audio_editor: Option<Arc<dyn AudioEditorBottomPanelRegion>>,
 }
 
 impl BuilderShellRegion {
-    /// Creates a shell with the composed sidebar and arranger regions.
+    /// Creates a shell with the composed regions.
     #[must_use]
     pub fn with_regions(
         sidebar: Arc<dyn SidebarRegion>,
         arranger: Arc<dyn ArrangerRegion>,
+        audio_editor: Arc<dyn AudioEditorBottomPanelRegion>,
     ) -> Self {
         Self {
             sidebar: Some(sidebar),
             arranger: Some(arranger),
+            audio_editor: Some(audio_editor),
         }
     }
 }
@@ -72,17 +76,37 @@ impl ShellRegion for BuilderShellRegion {
             row.add(sidebar_ui);
             let main_width = (available.x - SIDEBAR_WIDTH).max(1.0);
             let mut main = row.column(0.0, Padding::ZERO);
+            let audio_editor_height = if state.ui.clip_editor.is_some() {
+                AUDIO_EDITOR_HEIGHT.min(body_height)
+            } else {
+                0.0
+            };
+            let arranger_height = (body_height - audio_editor_height).max(0.0);
             if let Some(arranger) = self.arranger.clone() {
-                let arranger_ui = main.child_sized(vec2(main_width, body_height));
+                let arranger_ui = main.child_sized(vec2(main_width, arranger_height));
                 let arranger_ui = match notwig_ext_api::block_on(arranger.draw(state, arranger_ui))
                 {
                     Ok(arranger_ui) => arranger_ui,
                     Err(_error) => main.child_at(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
-                        vec2(main_width, body_height),
+                        vec2(main_width, arranger_height),
                     )),
                 };
                 main.add(arranger_ui);
+                if audio_editor_height > 0.0
+                    && let Some(audio_editor) = self.audio_editor.clone()
+                {
+                    let editor_ui = main.child_sized(vec2(main_width, audio_editor_height));
+                    let editor_ui =
+                        match notwig_ext_api::block_on(audio_editor.draw(state, editor_ui)) {
+                            Ok(editor_ui) => editor_ui,
+                            Err(_error) => main.child_at(egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                vec2(main_width, audio_editor_height),
+                            )),
+                        };
+                    main.add(editor_ui);
+                }
                 main.guest_egui(BODY_LEAF, vec2(1.0, 1.0));
             } else {
                 main.guest_egui(BODY_LEAF, vec2(main_width, body_height));

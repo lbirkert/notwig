@@ -4,9 +4,7 @@ use std::sync::Arc;
 
 use notwig_ext_api::{CoreExtensionRegistry, ExtensionError, Task, UiBuilder};
 
-use crate::regions::{
-    AudioEditorBottomPanelRegion, EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL, EP_CORE_SHELL, ShellRegion,
-};
+use crate::regions::{EP_CORE_SHELL, ShellRegion};
 use crate::ui_state::CoreUiState;
 
 /// Guest-leaf key used to render the legacy application surface while regions
@@ -21,7 +19,6 @@ pub const LEGACY_APP_LEAF: &str = "notwig.core.app";
 #[derive(Clone, Default)]
 pub struct AppExtension {
     shell: Option<Arc<dyn ShellRegion>>,
-    audio_editor_bottom_panel: Option<Arc<dyn AudioEditorBottomPanelRegion>>,
 }
 
 impl AppExtension {
@@ -30,14 +27,11 @@ impl AppExtension {
     pub fn from_registry(registry: &CoreExtensionRegistry) -> Self {
         Self {
             shell: registry.try_get_extension(EP_CORE_SHELL).ok(),
-            audio_editor_bottom_panel: registry
-                .try_get_extension(EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL)
-                .ok(),
         }
     }
 
     fn has_regions(&self) -> bool {
-        self.shell.is_some() || self.audio_editor_bottom_panel.is_some()
+        self.shell.is_some()
     }
 
     /// Draws the core extension and all registered regions.
@@ -55,16 +49,9 @@ impl AppExtension {
             .shell
             .as_ref()
             .map(|region| region.draw(state, ui.child()));
-        let audio_editor_bottom_panel = self
-            .audio_editor_bottom_panel
-            .as_ref()
-            .map(|region| region.draw(state, ui.child()));
         Task::new(async move {
             let mut ui = ui;
             if let Some(task) = shell {
-                ui.add(task.await?);
-            }
-            if let Some(task) = audio_editor_bottom_panel {
                 ui.add(task.await?);
             }
             Ok(ui)

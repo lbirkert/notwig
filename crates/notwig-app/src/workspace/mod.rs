@@ -15,9 +15,9 @@ use notwig_engine::EngineControl;
 use notwig_engine::plugins::{PluginDescriptor, PluginState};
 use notwig_ext_api::{CoreExtensionRegistry, EP_NOTWIG_CLIPBOARD};
 use notwig_ext_core::{
-    ArrangerRegion, BuilderArrangerRegion, BuilderShellRegion, BuilderSidebarRegion,
-    EP_CORE_ARRANGER, EP_CORE_SHELL, EP_CORE_SIDEBAR, PluginEntry, ShellRegion, SidebarRegion,
-    WaveformCache,
+    ArrangerRegion, AudioEditorBottomPanelRegion, BuilderArrangerRegion, BuilderAudioEditorRegion,
+    BuilderShellRegion, BuilderSidebarRegion, EP_CORE_ARRANGER, EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL,
+    EP_CORE_SHELL, EP_CORE_SIDEBAR, PluginEntry, ShellRegion, SidebarRegion, WaveformCache,
 };
 use uuid::Uuid;
 
@@ -197,12 +197,24 @@ impl Workspace {
                 extensions
                     .register(EP_CORE_ARRANGER, "notwig.core.arranger", arranger.clone())
                     .expect("core arranger registration");
+                let audio_editor: Arc<dyn AudioEditorBottomPanelRegion> =
+                    Arc::new(BuilderAudioEditorRegion);
+                extensions
+                    .register(
+                        EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL,
+                        "notwig.core.audio_editor",
+                        audio_editor.clone(),
+                    )
+                    .expect("core audio editor registration");
                 extensions
                     .register(
                         EP_CORE_SHELL,
                         "notwig.core.shell",
-                        Arc::new(BuilderShellRegion::with_regions(sidebar, arranger))
-                            as Arc<dyn ShellRegion>,
+                        Arc::new(BuilderShellRegion::with_regions(
+                            sidebar,
+                            arranger,
+                            audio_editor,
+                        )) as Arc<dyn ShellRegion>,
                     )
                     .expect("core shell registration");
                 extensions

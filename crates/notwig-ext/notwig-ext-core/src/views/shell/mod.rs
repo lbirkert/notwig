@@ -227,6 +227,7 @@ struct ShowOptions {
     skip_overlays: bool,
     skip_info_panel: bool,
     skip_arranger: bool,
+    skip_audio_editor: bool,
     left_inset: f32,
     top_inset: f32,
     bottom_inset: f32,
@@ -312,6 +313,7 @@ impl NotwigUi {
                 skip_overlays: true,
                 skip_info_panel: true,
                 skip_arranger: true,
+                skip_audio_editor: true,
                 left_inset,
                 top_inset,
                 bottom_inset,
@@ -367,9 +369,12 @@ impl NotwigUi {
         if !options.skip_info_panel {
             self.info_panel(ctx, doc, runtime);
         }
+        let skip_audio_panel =
+            options.skip_audio_editor && self.currently_opened == Some(OpenedEditor::ClipEditor);
         if let Some(panel_id) = self.extension_bottom_panel.clone() {
             self.extension_bottom_panel_panel(ctx, doc, runtime, &panel_id);
-        } else if let Some(editor) = self.currently_opened
+        } else if !skip_audio_panel
+            && let Some(editor) = self.currently_opened
             && let Some(panel) = crate::views::panel_registry::core_bottom_panel(editor)
         {
             (panel.render)(self, ctx, doc, runtime);
