@@ -1,9 +1,9 @@
 # Broken app: legacy → extension/UiBuilder parity audit
 
-Status: **in progress**. This file records visuals and interactions that exist in
-the pre-migration application but are missing, changed, or not wired correctly
-in the extension-based `UiBuilder` application. It is an audit, not a fix list
-with implementation decisions.
+Status: **audit complete for this comparison pass**. This file records visuals
+and interactions that exist in the pre-migration application but are missing,
+changed, or not wired correctly in the extension-based `UiBuilder` application.
+It is an audit, not a fix list with implementation decisions.
 
 ## Baseline and method
 
@@ -1224,6 +1224,8 @@ This document was committed incrementally against the old tree at
 - `f71f2ca` — repository-wide coverage and latest toolkit changes.
 - `f7abfc1` — removed shared timeline/form widgets.
 - `17e6910` — automation discovery, typography, and icon helpers.
+- `073ee59` — status summary and audit trail.
+- `b5c2917` — consolidated ported-but-verify checklist.
 
 No file from `/home/dev/Coding/notwig-old` is tracked in this repository; the
 clone lives outside the working tree as requested.
