@@ -803,6 +803,7 @@ impl eframe::App for NotwigApp {
                 ui,
                 doc,
                 runtime: &runtime,
+                ctx,
             };
             ui_host.draw_core(ctx, ctx.screen_rect(), &app_extension, &mut state)
         };
@@ -810,7 +811,7 @@ impl eframe::App for NotwigApp {
             if key == notwig_ext_core::LEGACY_APP_LEAF {
                 intents = self.ui.show(ctx, &self.workspace.doc, &runtime);
             } else if key == notwig_ext_core::BODY_LEAF {
-                intents = notwig_ext_core::show_without_status(
+                intents = notwig_ext_core::show_without_app_status(
                     &mut self.ui,
                     ctx,
                     &self.workspace.doc,

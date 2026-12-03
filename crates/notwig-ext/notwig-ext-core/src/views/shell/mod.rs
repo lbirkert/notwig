@@ -251,7 +251,7 @@ impl NotwigUi {
         doc: &ProjectDoc,
         runtime: &RuntimeView,
     ) -> Vec<UiIntent> {
-        self.show_inner(ctx, doc, runtime, false)
+        self.show_inner(ctx, doc, runtime, false, false)
     }
 
     /// Draws the application without the status bar.
@@ -261,7 +261,17 @@ impl NotwigUi {
         doc: &ProjectDoc,
         runtime: &RuntimeView,
     ) -> Vec<UiIntent> {
-        self.show_inner(ctx, doc, runtime, true)
+        self.show_inner(ctx, doc, runtime, false, true)
+    }
+
+    /// Draws the application without the app bar and status bar.
+    pub fn show_without_app_status(
+        &mut self,
+        ctx: &egui::Context,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+    ) -> Vec<UiIntent> {
+        self.show_inner(ctx, doc, runtime, true, true)
     }
 
     fn show_inner(
@@ -269,6 +279,7 @@ impl NotwigUi {
         ctx: &egui::Context,
         doc: &ProjectDoc,
         runtime: &RuntimeView,
+        skip_app_bar: bool,
         skip_status_bar: bool,
     ) -> Vec<UiIntent> {
         self.skip_status_bar = skip_status_bar;
@@ -300,7 +311,9 @@ impl NotwigUi {
             self.handle_shortcuts(ctx, doc, runtime);
         }
         self.extension_panel_keyboard = false;
-        Self::app_bar(ctx, doc, runtime);
+        if !skip_app_bar {
+            Self::app_bar(ctx, doc, runtime);
+        }
         self.top_bar(ctx, doc, runtime);
         self.status_bar(ctx, doc, runtime);
         self.info_panel(ctx, doc, runtime);

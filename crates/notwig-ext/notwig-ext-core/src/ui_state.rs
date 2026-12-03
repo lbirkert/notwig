@@ -13,4 +13,6 @@ pub struct CoreUiState<'a> {
     pub doc: &'a ProjectDoc,
     /// Runtime projection for the frame.
     pub runtime: &'a RuntimeView,
+    /// Host egui context for viewport commands.
+    pub ctx: &'a egui::Context,
 }

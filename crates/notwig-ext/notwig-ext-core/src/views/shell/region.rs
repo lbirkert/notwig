@@ -3,7 +3,7 @@
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 use notwig_ui::Theme;
-use notwig_ui::ui_layout::{Padding, UiFont, UiFontFamily, UiTextStyle};
+use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 
 use crate::regions::ShellRegion;
 use crate::state::OpenedEditor;
@@ -12,6 +12,8 @@ use crate::{Icon, NotwigUi};
 
 /// Guest-leaf key for the un-migrated application body.
 pub const BODY_LEAF: &str = "notwig.core.body";
+
+const APP_BAR_HEIGHT: f32 = 28.0;
 
 /// Shell region that draws the builder chrome and hosts the legacy body leaf.
 #[derive(Clone, Copy, Default)]
@@ -24,7 +26,11 @@ impl ShellRegion for BuilderShellRegion {
         mut ui: UiBuilder,
     ) -> Task<Result<UiBuilder, ExtensionError>> {
         let available = ui.available_size();
-        ui.guest_egui(BODY_LEAF, vec2(available.x, (available.y - 40.0).max(0.0)));
+        app_bar(&mut ui, state, available.x);
+        ui.guest_egui(
+            BODY_LEAF,
+            vec2(available.x, (available.y - APP_BAR_HEIGHT - 40.0).max(0.0)),
+        );
         status_bar(&mut ui, state, available.x);
         Task::ready(Ok(ui))
     }
@@ -110,3 +116,51 @@ fn status_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
 
 #[allow(dead_code)]
 fn _keep_notwig_ui_type(_: &NotwigUi) {}
+
+fn color32(color: egui::Color32) -> UiColor {
+    UiColor::rgba(color.r(), color.g(), color.b(), color.a())
+}
+
+fn project_display_name(doc: &notwig_core::ProjectDoc, runtime: &crate::RuntimeView) -> String {
+    runtime
+        .bundle_path
+        .as_ref()
+        .and_then(|path| path.file_stem())
+        .and_then(|stem| stem.to_str())
+        .filter(|stem| !stem.is_empty())
+        .map_or_else(|| doc.meta.name.clone(), str::to_owned)
+}
+
+fn app_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
+    let size = vec2(width, APP_BAR_HEIGHT);
+    let mut bar = ui.stack(Padding::ZERO);
+    bar.rect_filled(
+        Rect::from_min_size(Pos2::ZERO, size),
+        color32(crate::theme::APP_BAR),
+        0.0,
+    );
+    let mut row = bar.row(6.0, Padding::symmetric(10.0, 4.0));
+    let name = project_display_name(state.doc, state.runtime);
+    let dirty = if state.runtime.dirty { "*" } else { "" };
+    row.label_with_style(
+        format!("{name}{dirty}"),
+        UiTextStyle {
+            font: UiFont::proportional(11.0),
+            color: color32(crate::theme::TEXT_PRIMARY),
+        },
+    );
+    if row.button_with_id("app.close", "x").pressed() {
+        super::top_bar::request_close_project(state.ctx);
+    }
+    let gap = (width * 0.5 - 90.0).max(0.0);
+    row.spacer(vec2(gap, 0.0));
+    row.label_with_style(
+        "NOTWIG",
+        UiTextStyle {
+            font: UiFont::proportional(13.0),
+            color: color32(crate::theme::TEXT_PRIMARY),
+        },
+    );
+    bar.add(row);
+    ui.add(bar);
+}

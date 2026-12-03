@@ -34,6 +34,16 @@ pub use app_extension::{AppExtension, LEGACY_APP_LEAF, LegacyShellRegion};
 
 /// Builds the command context for the current selection and runtime view.
 #[must_use]
+/// Draws the application without the app bar and status bar.
+pub fn show_without_app_status(
+    ui: &mut NotwigUi,
+    ctx: &egui::Context,
+    doc: &notwig_core::ProjectDoc,
+    runtime: &RuntimeView,
+) -> Vec<UiIntent> {
+    ui.show_without_app_status(ctx, doc, runtime)
+}
+
 /// Draws the application without the status bar.
 pub fn show_without_status(
     ui: &mut NotwigUi,

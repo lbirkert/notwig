@@ -53,6 +53,10 @@ impl ArrangerRegion for Arranger {
     }
 }
 
+fn ctx() -> egui::Context {
+    egui::Context::default()
+}
+
 fn root() -> UiBuilder {
     UiBuilder::new(
         Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0)),
@@ -82,10 +86,12 @@ fn core_app_composes_regions() {
     let mut ui_state = NotwigUi::default();
     let doc = doc();
     let runtime = RuntimeView::default();
+    let context = ctx();
     let mut state = CoreUiState {
         ui: &mut ui_state,
         doc: &doc,
         runtime: &runtime,
+        ctx: &context,
     };
     let ui = block_on(app.draw_with(&mut state, root())).unwrap();
     assert!(ui.size().y > 0.0);
@@ -97,10 +103,12 @@ fn core_app_without_regions_draws_the_legacy_leaf() {
     let mut ui_state = NotwigUi::default();
     let doc = doc();
     let runtime = RuntimeView::default();
+    let context = ctx();
     let mut state = CoreUiState {
         ui: &mut ui_state,
         doc: &doc,
         runtime: &runtime,
+        ctx: &context,
     };
     let ui = block_on(app.draw_with(&mut state, root())).unwrap();
     assert!(ui.size().y > 0.0);
@@ -120,10 +128,12 @@ fn builder_shell_emits_the_body_leaf() {
     let mut ui_state = NotwigUi::default();
     let doc = doc();
     let runtime = RuntimeView::default();
+    let context = ctx();
     let mut state = CoreUiState {
         ui: &mut ui_state,
         doc: &doc,
         runtime: &runtime,
+        ctx: &context,
     };
     let ui = block_on(app.draw_with(&mut state, root())).unwrap();
     let scene = ui.scene(vec2(400.0, 300.0));
