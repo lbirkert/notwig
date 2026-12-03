@@ -10,8 +10,9 @@ use notwig_core::{
 };
 use notwig_ext_api::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_ext_core::{
-    AppExtension, ArrangerRegion, AudioEditorBottomPanelRegion, BODY_LEAF, BuilderArrangerRegion,
-    BuilderAudioEditorRegion, BuilderDeviceEditorRegion, BuilderMidiEditorRegion,
+    AppExtension, ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion,
+    AutomationEditorState, BODY_LEAF, BuilderArrangerRegion, BuilderAudioEditorRegion,
+    BuilderAutomationEditorRegion, BuilderDeviceEditorRegion, BuilderMidiEditorRegion,
     BuilderShellRegion, BuilderSidebarRegion, ClipEditorState, CoreUiState, DeviceEditorRegion,
     EP_CORE_ARRANGER, EP_CORE_SHELL, MidiEditorBottomPanelRegion, MidiEditorState, NotwigUi,
     RuntimeView, ShellRegion, SidebarRegion,
@@ -272,6 +273,7 @@ fn builder_shell_composes_the_sidebar() {
         Arc::new(BuilderAudioEditorRegion),
         Arc::new(BuilderMidiEditorRegion),
         Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
     );
     let mut ui_state = NotwigUi::default();
     let doc = doc();
@@ -719,9 +721,32 @@ fn builder_shell_draws_the_help_window() {
         Arc::new(BuilderAudioEditorRegion),
         Arc::new(BuilderMidiEditorRegion),
         Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
     );
     let mut ui_state = NotwigUi::default();
     ui_state.show_help = true;
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    assert!(ui.size().y > 0.0);
+}
+
+#[test]
+fn builder_automation_editor_draws_an_open_lane() {
+    let region = BuilderAutomationEditorRegion;
+    let mut ui_state = NotwigUi::default();
+    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::AutomationEditor);
+    ui_state.automation_editor = Some(AutomationEditorState::new(
+        notwig_core::AutomationLaneId::from_uuid(Uuid::from_u128(42)),
+        notwig_core::Curve::new(),
+    ));
     let doc = doc();
     let runtime = RuntimeView::default();
     let context = ctx();

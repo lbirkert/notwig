@@ -9,8 +9,8 @@ use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 
 use crate::intent::UiIntent;
 use crate::regions::{
-    ArrangerRegion, AudioEditorBottomPanelRegion, DeviceEditorRegion, MidiEditorBottomPanelRegion,
-    ShellRegion, SidebarRegion,
+    ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion, DeviceEditorRegion,
+    MidiEditorBottomPanelRegion, ShellRegion, SidebarRegion,
 };
 use crate::state::OpenedEditor;
 use crate::ui_state::CoreUiState;
@@ -40,6 +40,7 @@ pub struct BuilderShellRegion {
     audio_editor: Option<Arc<dyn AudioEditorBottomPanelRegion>>,
     midi_editor: Option<Arc<dyn MidiEditorBottomPanelRegion>>,
     device_editor: Option<Arc<dyn DeviceEditorRegion>>,
+    automation_editor: Option<Arc<dyn AutomationEditorRegion>>,
 }
 
 impl BuilderShellRegion {
@@ -51,6 +52,7 @@ impl BuilderShellRegion {
         audio_editor: Arc<dyn AudioEditorBottomPanelRegion>,
         midi_editor: Arc<dyn MidiEditorBottomPanelRegion>,
         device_editor: Arc<dyn DeviceEditorRegion>,
+        automation_editor: Arc<dyn AutomationEditorRegion>,
     ) -> Self {
         Self {
             sidebar: Some(sidebar),
@@ -58,6 +60,7 @@ impl BuilderShellRegion {
             audio_editor: Some(audio_editor),
             midi_editor: Some(midi_editor),
             device_editor: Some(device_editor),
+            automation_editor: Some(automation_editor),
         }
     }
 }
@@ -88,11 +91,14 @@ impl ShellRegion for BuilderShellRegion {
             let mut main = row.column(0.0, Padding::ZERO);
             let device_open =
                 state.ui.currently_opened == Some(crate::state::OpenedEditor::DeviceEditor);
+            let automation_open = state.ui.currently_opened
+                == Some(crate::state::OpenedEditor::AutomationEditor)
+                && state.ui.automation_editor.is_some();
             let audio_open = state.ui.clip_editor.is_some() && !device_open;
             let midi_open = state.ui.midi_editor.is_some() && !audio_open && !device_open;
             let editor_height = if device_open {
                 DEVICE_EDITOR_HEIGHT.min(body_height)
-            } else if audio_open || midi_open {
+            } else if automation_open || audio_open || midi_open {
                 AUDIO_EDITOR_HEIGHT.min(body_height)
             } else {
                 0.0
@@ -110,7 +116,18 @@ impl ShellRegion for BuilderShellRegion {
                 };
                 main.add(arranger_ui);
                 if editor_height > 0.0 {
-                    let editor_ui = if let Some(device_editor) = self.device_editor.clone()
+                    let editor_ui = if let Some(automation_editor) = self.automation_editor.clone()
+                        && automation_open
+                    {
+                        let editor_ui = main.child_sized(vec2(main_width, editor_height));
+                        match notwig_ext_api::block_on(automation_editor.draw(state, editor_ui)) {
+                            Ok(editor_ui) => editor_ui,
+                            Err(_error) => main.child_at(egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                vec2(main_width, editor_height),
+                            )),
+                        }
+                    } else if let Some(device_editor) = self.device_editor.clone()
                         && device_open
                     {
                         let editor_ui = main.child_sized(vec2(main_width, editor_height));

@@ -84,3 +84,17 @@ pub trait DeviceEditorRegion: Send + Sync {
 /// Core device-editor point.
 pub const EP_CORE_DEVICE_EDITOR: ExtensionPoint<dyn DeviceEditorRegion> =
     ExtensionPoint::single("notwig.core.device_editor");
+
+/// Draws the automation editor.
+pub trait AutomationEditorRegion: Send + Sync {
+    /// Draws the editor into `ui`.
+    fn draw(
+        &self,
+        state: &mut CoreUiState<'_>,
+        ui: UiBuilder,
+    ) -> Task<Result<UiBuilder, ExtensionError>>;
+}
+
+/// Core automation-editor point.
+pub const EP_CORE_AUTOMATION_EDITOR: ExtensionPoint<dyn AutomationEditorRegion> =
+    ExtensionPoint::single("notwig.core.automation_editor");

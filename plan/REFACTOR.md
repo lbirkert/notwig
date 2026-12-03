@@ -23,7 +23,7 @@ soon as its builder implementation lands.
 - [~] Stage 8 — Audio editor (composed with waveform, slice selection, and move/trim drag gestures; remaining curves/actions parity)
 - [~] Stage 9 — MIDI editor (composed with note rendering, selection, and move drag; resize/velocity/marquee parity remaining)
 - [~] Stage 10 — Device editor (composed with chain list, parameter cards, browser overlay, EQ response, and panel placeholder; guest panel host and full parity remaining)
-- [ ] Stage 11 — Bottom panels and extension surfaces
+- [~] Stage 11 — Bottom panels and extension surfaces (core audio, MIDI, device, and automation editor panels composed on UiBuilder; package extension bottom panels and full panel parity remaining)
 - [~] Stage 12 — Windows and remaining views (builder windows for settings, notifications, help, DSP, render, and project picker; full window contents remaining)
 - [ ] Stage 13 — Remove the legacy path
 
