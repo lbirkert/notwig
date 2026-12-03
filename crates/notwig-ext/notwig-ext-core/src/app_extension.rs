@@ -6,10 +6,13 @@ use notwig_ext_api::{CoreExtensionRegistry, ExtensionError, Task, UiBuilder};
 
 use crate::regions::{EP_CORE_SHELL, ShellRegion};
 use crate::ui_state::CoreUiState;
-
-/// Guest-leaf key used to render the legacy application surface while regions
-/// migrate to the builder.
-pub const LEGACY_APP_LEAF: &str = "notwig.core.app";
+use crate::views::arranger::region::BuilderArrangerRegion;
+use crate::views::audio_editor::region::BuilderAudioEditorRegion;
+use crate::views::automation::region::BuilderAutomationEditorRegion;
+use crate::views::device_editor::region::BuilderDeviceEditorRegion;
+use crate::views::info::region::BuilderSidebarRegion;
+use crate::views::midi_editor::region::BuilderMidiEditorRegion;
+use crate::views::shell::BuilderShellRegion;
 
 /// The built-in root extension.
 ///
@@ -30,48 +33,32 @@ impl AppExtension {
         }
     }
 
-    fn has_regions(&self) -> bool {
-        self.shell.is_some()
-    }
-
     /// Draws the core extension and all registered regions.
     pub fn draw_with(
         &self,
         state: &mut CoreUiState<'_>,
         ui: UiBuilder,
     ) -> Task<Result<UiBuilder, ExtensionError>> {
-        if !self.has_regions() {
-            let mut ui = ui;
-            ui.guest_egui(LEGACY_APP_LEAF, ui.available_size());
-            return Task::ready(Ok(ui));
-        }
         let shell = self
             .shell
-            .as_ref()
-            .map(|region| region.draw(state, ui.child()));
+            .clone()
+            .unwrap_or_else(default_shell)
+            .draw(state, ui.child());
         Task::new(async move {
             let mut ui = ui;
-            if let Some(task) = shell {
-                ui.add(task.await?);
-            }
+            ui.add(shell.await?);
             Ok(ui)
         })
     }
 }
 
-/// Shell region that renders the legacy application surface as one guest leaf.
-///
-/// This is the bridge used until the shell is ported to `UiBuilder`.
-#[derive(Clone, Copy, Default)]
-pub struct LegacyShellRegion;
-
-impl ShellRegion for LegacyShellRegion {
-    fn draw(
-        &self,
-        _state: &mut CoreUiState<'_>,
-        mut ui: UiBuilder,
-    ) -> Task<Result<UiBuilder, ExtensionError>> {
-        ui.guest_egui(LEGACY_APP_LEAF, ui.available_size());
-        Task::ready(Ok(ui))
-    }
+fn default_shell() -> Arc<dyn ShellRegion> {
+    Arc::new(BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    ))
 }

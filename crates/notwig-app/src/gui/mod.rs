@@ -809,9 +809,7 @@ impl eframe::App for NotwigApp {
         };
         let mut intents = std::mem::take(&mut self.ui.intents);
         for (key, rect) in leaves {
-            if key == notwig_ext_core::LEGACY_APP_LEAF {
-                intents = self.ui.show(ctx, &self.workspace.doc, &runtime);
-            } else if let Some(panel_id) =
+            if let Some(panel_id) =
                 key.strip_prefix(notwig_ext_core::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX)
             {
                 notwig_ext_core::paint_extension_bottom_panel_leaf(

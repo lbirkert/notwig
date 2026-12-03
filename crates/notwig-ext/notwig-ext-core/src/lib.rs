@@ -30,7 +30,7 @@ pub use notwig_ext_api::{
     curve_selection, extension_ui, line_editor, snap_step_label, snap_time, timeline_grid,
 };
 
-pub use app_extension::{AppExtension, LEGACY_APP_LEAF, LegacyShellRegion};
+pub use app_extension::AppExtension;
 
 /// Builds the command context for the current selection and runtime view.
 #[must_use]

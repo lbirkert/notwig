@@ -223,7 +223,7 @@ fn core_app_composes_regions() {
 }
 
 #[test]
-fn core_app_without_regions_draws_the_legacy_leaf() {
+fn core_app_without_regions_draws_the_builder_shell() {
     let app = AppExtension::default();
     let mut ui_state = NotwigUi::default();
     let doc = doc();
@@ -236,7 +236,8 @@ fn core_app_without_regions_draws_the_legacy_leaf() {
         ctx: &context,
     };
     let ui = block_on(app.draw_with(&mut state, root())).unwrap();
-    assert!(ui.size().y > 0.0);
+    let scene = ui.scene(vec2(400.0, 300.0));
+    assert_eq!(scene.guest_leaves().count(), 0);
 }
 
 #[test]
