@@ -64,12 +64,12 @@ Checked against the current tree:
 - **Settings**: shortcut capture/rebinding, audio channel add/remove/rename,
   master output selection, and extension import/reload/enable/uninstall actions
   are present.
-- **Device editor**: selected device bypass/active toggles and chain reorder
-  controls are present.
+- **Device editor**: selected device bypass/active toggles are present. Devices
+  can be dragged between chain slots with a live drop-target line, and the
+  reorder controls remain as an accessible fallback.
 
-Still open from this audit: full audio/MIDI editor gesture parity, device
-drag-and-drop, extension index management, and the remaining region-specific
-chrome described below.
+Still open from this audit: full audio/MIDI editor gesture parity, extension
+index management, and the remaining region-specific chrome described below.
 
 ## Status summary
 

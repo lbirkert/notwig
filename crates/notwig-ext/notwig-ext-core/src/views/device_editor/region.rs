@@ -96,19 +96,81 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
                 && let Some(chain) = state.doc.chains.get(&track.main_chain)
             {
                 let mut row = column.row(4.0, Padding::ZERO);
+                let mut cards = Vec::with_capacity(chain.devices.len());
                 for id in &chain.devices {
                     let Some(item) = state.doc.devices.get(id) else {
                         continue;
                     };
                     let name = item.name.clone().unwrap_or_else(|| item.type_id.clone());
-                    if row
-                        .button_with_id(format!("device.chain.{id}"), name)
-                        .pressed()
-                    {
+                    let response = row.button_with_id(format!("device.chain.{id}"), name);
+                    if response.pressed() {
                         state.ui.emit(UiIntent::SelectDevice(*id));
                     }
+                    cards.push((*id, response.rect));
                 }
                 column.add(row);
+
+                let pointer = state.ctx.input(|input| input.pointer.interact_pos());
+                let pressed = state.ctx.input(|input| input.pointer.primary_pressed());
+                let released = state.ctx.input(|input| input.pointer.primary_released());
+                let down = state.ctx.input(|input| input.pointer.any_down());
+                if pressed
+                    && let Some(pointer) = pointer
+                    && let Some((drag_id, _)) =
+                        cards.iter().find(|(_, rect)| rect.contains(pointer))
+                    && let Some(origin) = chain.devices.iter().position(|id| id == drag_id)
+                {
+                    state.ui.device_drag = Some(crate::shell::DeviceDragState {
+                        device_id: *drag_id,
+                        chain_id: track.main_chain,
+                        origin,
+                        target: origin,
+                        cards: cards.clone(),
+                    });
+                }
+                if let Some(mut drag) = state.ui.device_drag.take() {
+                    if down && let Some(pointer) = pointer {
+                        let mut target = 0;
+                        for (index, (_, rect)) in drag.cards.iter().enumerate() {
+                            if pointer.x > rect.center().x {
+                                target = index + 1;
+                            }
+                        }
+                        drag.target = target;
+                    }
+                    let target_x = drag
+                        .cards
+                        .get(drag.target)
+                        .map(|(_, rect)| rect.left())
+                        .or_else(|| drag.cards.last().map(|(_, rect)| rect.right()))
+                        .unwrap_or(0.0);
+                    let line = drag.cards.first().map_or(
+                        Rect::from_min_size(Pos2::new(target_x, 0.0), vec2(2.0, 24.0)),
+                        |(_, rect)| {
+                            Rect::from_min_size(
+                                Pos2::new(target_x - 1.0, rect.top()),
+                                vec2(2.0, rect.height()),
+                            )
+                        },
+                    );
+                    column.paint_rect_at(Pos2::ZERO, line, Some(theme.accent), None, 1.0);
+                    if released {
+                        let mut insert = drag.target;
+                        if drag.target > drag.origin {
+                            insert = insert.saturating_sub(1);
+                        }
+                        insert = insert.min(chain.devices.len().saturating_sub(1));
+                        if insert != drag.origin {
+                            state.ui.emit(UiIntent::MoveDevice {
+                                device_id: drag.device_id,
+                                to_chain: drag.chain_id,
+                                index: insert,
+                            });
+                        }
+                    } else {
+                        state.ui.device_drag = Some(drag);
+                    }
+                }
                 if let Some(index) = chain.devices.iter().position(|id| *id == device.id) {
                     let mut reorder = column.row(4.0, Padding::ZERO);
                     if index > 0

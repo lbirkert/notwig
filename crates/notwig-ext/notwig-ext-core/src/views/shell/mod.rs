@@ -30,6 +30,16 @@ pub use region::{BuilderShellRegion, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDE
 /// This is state, not a drawing entrypoint: the app draws only through
 /// `AppExtension::draw`, and regions read or mutate this container while
 /// building their `UiBuilder` trees.
+/// In-progress device drag in the device-editor chain.
+#[derive(Debug, Clone)]
+pub(crate) struct DeviceDragState {
+    pub(crate) device_id: notwig_core::DeviceId,
+    pub(crate) chain_id: notwig_core::DeviceChainId,
+    pub(crate) origin: usize,
+    pub(crate) target: usize,
+    pub(crate) cards: Vec<(notwig_core::DeviceId, Rect)>,
+}
+
 pub struct AppUiState {
     pub state: UiState,
     pub intents: Vec<UiIntent>,
@@ -59,6 +69,7 @@ pub struct AppUiState {
     pub midi_editor: Option<MidiEditorState>,
     pub automation_editor: Option<AutomationEditorState>,
     pub automation_visible_tracks: BTreeSet<TrackId>,
+    pub(crate) device_drag: Option<DeviceDragState>,
     pub midi_editor_content_rect: Rect,
     pub edit_focus: EditFocus,
     pub last_touched_param: BTreeMap<notwig_core::DeviceId, notwig_core::ParamId>,
@@ -141,6 +152,7 @@ impl Default for AppUiState {
             midi_editor_content_rect: Rect::NOTHING,
             automation_editor: None,
             automation_visible_tracks: BTreeSet::new(),
+            device_drag: None,
             edit_focus: EditFocus::Timeline,
             last_touched_param: BTreeMap::new(),
             device_browser: None,

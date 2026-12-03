@@ -1916,3 +1916,137 @@ fn builder_arranger_creates_automation_lanes_from_the_track_menu() {
     )));
     assert!(ui_state.automation_visible_tracks.contains(&track_id));
 }
+
+#[test]
+fn builder_device_editor_drags_devices_to_reorder() {
+    let region = BuilderDeviceEditorRegion;
+    let track = id::<Track>(2);
+    let chain = id::<DeviceChain>(102);
+    let mut doc = doc_with_clip();
+    let devices = [
+        (id::<notwig_core::ids::Device>(301), "A"),
+        (id::<notwig_core::ids::Device>(302), "B"),
+        (id::<notwig_core::ids::Device>(303), "C"),
+    ];
+    for (device_id, name) in devices {
+        doc = apply(
+            &doc,
+            &Command::new(CommandPayload::InsertDevice {
+                id: device_id,
+                type_id: notwig_core::dsp::stock::TOOL_TYPE_ID.to_owned(),
+                version: None,
+                kind: notwig_core::DeviceKind::AudioFx,
+                target_chain: chain,
+                index: None,
+                child_chain_ids: Vec::new(),
+                name: Some(name.to_owned()),
+            }),
+        )
+        .unwrap()
+        .doc;
+    }
+    let mut ui_state = AppUiState::default();
+    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+    ui_state.state.selection.select_track(track, false);
+    ui_state
+        .state
+        .selection
+        .select_device(devices[0].0, track, false);
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 300.0));
+    let mut cards = None;
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let ui = block_on(region.draw(&mut state, root())).unwrap();
+            let scene = ui.scene(egui::vec2(600.0, 300.0));
+            cards = Some((
+                find_placed_button(&scene.root, "A").expect("A card"),
+                find_placed_button(&scene.root, "C").expect("C card"),
+            ));
+        },
+    );
+    let (first, last) = cards.expect("device cards");
+    let mut drop_line = false;
+    for (frame, (pos, button)) in [
+        (first.center(), Some((true, egui::PointerButton::Primary))),
+        (egui::pos2(last.right() - 1.0, last.center().y), None),
+        (
+            egui::pos2(last.right() - 1.0, last.center().y),
+            Some((false, egui::PointerButton::Primary)),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let events = if let Some((pressed, button)) = button {
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button,
+                    pressed,
+                    modifiers: egui::Modifiers::default(),
+                },
+            ]
+        } else {
+            vec![egui::Event::PointerMoved(pos)]
+        };
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let ui = block_on(region.draw(&mut state, root())).unwrap();
+                if frame == 1 {
+                    fn scan(node: &notwig_ext_core::ui_layout::PlacedNode) -> bool {
+                        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+                            shape:
+                                notwig_ext_core::ui_layout::UiShape::Rect {
+                                    rect,
+                                    fill: Some(fill),
+                                    ..
+                                },
+                        } = &node.kind
+                            && rect.width() <= 2.0
+                            && fill.r == 255
+                            && fill.g == 154
+                            && fill.b == 46
+                        {
+                            return true;
+                        }
+                        node.children.iter().any(scan)
+                    }
+                    drop_line = scan(&ui.scene(egui::vec2(600.0, 300.0)).root);
+                }
+            },
+        );
+    }
+    assert!(drop_line, "drag should paint a drop target line");
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::MoveDevice {
+            device_id,
+            to_chain,
+            index: 2,
+        } if *device_id == devices[0].0 && *to_chain == chain
+    )));
+}
