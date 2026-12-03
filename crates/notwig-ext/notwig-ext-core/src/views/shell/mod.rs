@@ -229,6 +229,7 @@ struct ShowOptions {
     skip_arranger: bool,
     skip_audio_editor: bool,
     skip_midi_editor: bool,
+    skip_device_editor: bool,
     left_inset: f32,
     top_inset: f32,
     bottom_inset: f32,
@@ -316,6 +317,7 @@ impl NotwigUi {
                 skip_arranger: true,
                 skip_audio_editor: true,
                 skip_midi_editor: true,
+                skip_device_editor: true,
                 left_inset,
                 top_inset,
                 bottom_inset,
@@ -374,7 +376,9 @@ impl NotwigUi {
         let skip_core_panel = (options.skip_audio_editor
             && self.currently_opened == Some(OpenedEditor::ClipEditor))
             || (options.skip_midi_editor
-                && self.currently_opened == Some(OpenedEditor::MidiEditor));
+                && self.currently_opened == Some(OpenedEditor::MidiEditor))
+            || (options.skip_device_editor
+                && self.currently_opened == Some(OpenedEditor::DeviceEditor));
         if let Some(panel_id) = self.extension_bottom_panel.clone() {
             self.extension_bottom_panel_panel(ctx, doc, runtime, &panel_id);
         } else if !skip_core_panel

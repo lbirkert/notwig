@@ -9,8 +9,8 @@ use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 
 use crate::intent::UiIntent;
 use crate::regions::{
-    ArrangerRegion, AudioEditorBottomPanelRegion, MidiEditorBottomPanelRegion, ShellRegion,
-    SidebarRegion,
+    ArrangerRegion, AudioEditorBottomPanelRegion, DeviceEditorRegion, MidiEditorBottomPanelRegion,
+    ShellRegion, SidebarRegion,
 };
 use crate::state::OpenedEditor;
 use crate::ui_state::CoreUiState;
@@ -23,6 +23,7 @@ const APP_BAR_HEIGHT: f32 = 28.0;
 const TOP_BAR_HEIGHT: f32 = 34.0;
 const STATUS_BAR_HEIGHT: f32 = 40.0;
 const AUDIO_EDITOR_HEIGHT: f32 = 200.0;
+const DEVICE_EDITOR_HEIGHT: f32 = 240.0;
 
 /// Width of the builder sidebar.
 pub const SIDEBAR_WIDTH: f32 = 250.0;
@@ -38,6 +39,7 @@ pub struct BuilderShellRegion {
     arranger: Option<Arc<dyn ArrangerRegion>>,
     audio_editor: Option<Arc<dyn AudioEditorBottomPanelRegion>>,
     midi_editor: Option<Arc<dyn MidiEditorBottomPanelRegion>>,
+    device_editor: Option<Arc<dyn DeviceEditorRegion>>,
 }
 
 impl BuilderShellRegion {
@@ -48,12 +50,14 @@ impl BuilderShellRegion {
         arranger: Arc<dyn ArrangerRegion>,
         audio_editor: Arc<dyn AudioEditorBottomPanelRegion>,
         midi_editor: Arc<dyn MidiEditorBottomPanelRegion>,
+        device_editor: Arc<dyn DeviceEditorRegion>,
     ) -> Self {
         Self {
             sidebar: Some(sidebar),
             arranger: Some(arranger),
             audio_editor: Some(audio_editor),
             midi_editor: Some(midi_editor),
+            device_editor: Some(device_editor),
         }
     }
 }
@@ -82,9 +86,13 @@ impl ShellRegion for BuilderShellRegion {
             row.add(sidebar_ui);
             let main_width = (available.x - SIDEBAR_WIDTH).max(1.0);
             let mut main = row.column(0.0, Padding::ZERO);
-            let audio_open = state.ui.clip_editor.is_some();
-            let midi_open = state.ui.midi_editor.is_some() && !audio_open;
-            let editor_height = if audio_open || midi_open {
+            let device_open =
+                state.ui.currently_opened == Some(crate::state::OpenedEditor::DeviceEditor);
+            let audio_open = state.ui.clip_editor.is_some() && !device_open;
+            let midi_open = state.ui.midi_editor.is_some() && !audio_open && !device_open;
+            let editor_height = if device_open {
+                DEVICE_EDITOR_HEIGHT.min(body_height)
+            } else if audio_open || midi_open {
                 AUDIO_EDITOR_HEIGHT.min(body_height)
             } else {
                 0.0
@@ -102,7 +110,18 @@ impl ShellRegion for BuilderShellRegion {
                 };
                 main.add(arranger_ui);
                 if editor_height > 0.0 {
-                    let editor_ui = if let Some(audio_editor) = self.audio_editor.clone()
+                    let editor_ui = if let Some(device_editor) = self.device_editor.clone()
+                        && device_open
+                    {
+                        let editor_ui = main.child_sized(vec2(main_width, editor_height));
+                        match notwig_ext_api::block_on(device_editor.draw(state, editor_ui)) {
+                            Ok(editor_ui) => editor_ui,
+                            Err(_error) => main.child_at(egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                vec2(main_width, editor_height),
+                            )),
+                        }
+                    } else if let Some(audio_editor) = self.audio_editor.clone()
                         && audio_open
                     {
                         let editor_ui = main.child_sized(vec2(main_width, editor_height));

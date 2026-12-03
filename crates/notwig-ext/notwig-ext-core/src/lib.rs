@@ -68,9 +68,9 @@ pub use commands::{CommandRegistry, KeyChord, ShortcutCommand, Shortcuts};
 pub use format::{format_db, format_param};
 pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};
 pub use regions::{
-    ArrangerRegion, AudioEditorBottomPanelRegion, EP_CORE_ARRANGER,
-    EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL, EP_CORE_MIDI_EDITOR_BOTTOM_PANEL, EP_CORE_SHELL,
-    EP_CORE_SIDEBAR, MidiEditorBottomPanelRegion, ShellRegion, SidebarRegion,
+    ArrangerRegion, AudioEditorBottomPanelRegion, DeviceEditorRegion, EP_CORE_ARRANGER,
+    EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL, EP_CORE_DEVICE_EDITOR, EP_CORE_MIDI_EDITOR_BOTTOM_PANEL,
+    EP_CORE_SHELL, EP_CORE_SIDEBAR, MidiEditorBottomPanelRegion, ShellRegion, SidebarRegion,
 };
 pub use runtime::{
     AudioChannelConfig, AudioChannelDirection, AudioChannelFormat, AudioDeviceView,
@@ -89,6 +89,7 @@ pub use views::arranger::edit::{clamp_node_shift, paste_target};
 pub use views::arranger::region::BuilderArrangerRegion;
 pub use views::audio_editor::region::BuilderAudioEditorRegion;
 pub use views::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
+pub use views::device_editor::region::BuilderDeviceEditorRegion;
 pub use views::info::region::BuilderSidebarRegion;
 pub use views::midi_editor::MidiEditorState;
 pub use views::midi_editor::region::BuilderMidiEditorRegion;

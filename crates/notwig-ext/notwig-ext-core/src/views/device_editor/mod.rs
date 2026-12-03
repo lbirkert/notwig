@@ -21,6 +21,7 @@ mod knob;
 pub(crate) mod panel_render;
 mod params;
 mod plugin_kind;
+pub(crate) mod region;
 mod renderer;
 mod stock_body;
 

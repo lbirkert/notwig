@@ -16,10 +16,10 @@ use notwig_engine::plugins::{PluginDescriptor, PluginState};
 use notwig_ext_api::{CoreExtensionRegistry, EP_NOTWIG_CLIPBOARD};
 use notwig_ext_core::{
     ArrangerRegion, AudioEditorBottomPanelRegion, BuilderArrangerRegion, BuilderAudioEditorRegion,
-    BuilderMidiEditorRegion, BuilderShellRegion, BuilderSidebarRegion, EP_CORE_ARRANGER,
-    EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL, EP_CORE_MIDI_EDITOR_BOTTOM_PANEL, EP_CORE_SHELL,
-    EP_CORE_SIDEBAR, MidiEditorBottomPanelRegion, PluginEntry, ShellRegion, SidebarRegion,
-    WaveformCache,
+    BuilderDeviceEditorRegion, BuilderMidiEditorRegion, BuilderShellRegion, BuilderSidebarRegion,
+    DeviceEditorRegion, EP_CORE_ARRANGER, EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL, EP_CORE_DEVICE_EDITOR,
+    EP_CORE_MIDI_EDITOR_BOTTOM_PANEL, EP_CORE_SHELL, EP_CORE_SIDEBAR, MidiEditorBottomPanelRegion,
+    PluginEntry, ShellRegion, SidebarRegion, WaveformCache,
 };
 use uuid::Uuid;
 
@@ -217,6 +217,15 @@ impl Workspace {
                         midi_editor.clone(),
                     )
                     .expect("core MIDI editor registration");
+                let device_editor: Arc<dyn DeviceEditorRegion> =
+                    Arc::new(BuilderDeviceEditorRegion);
+                extensions
+                    .register(
+                        EP_CORE_DEVICE_EDITOR,
+                        "notwig.core.device_editor",
+                        device_editor.clone(),
+                    )
+                    .expect("core device editor registration");
                 extensions
                     .register(
                         EP_CORE_SHELL,
@@ -226,6 +235,7 @@ impl Workspace {
                             arranger,
                             audio_editor,
                             midi_editor,
+                            device_editor,
                         )) as Arc<dyn ShellRegion>,
                     )
                     .expect("core shell registration");

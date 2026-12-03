@@ -22,7 +22,7 @@ soon as its builder implementation lands.
 - [~] Stage 7 — Arranger (grid, lanes, clips, selection, playhead, loop range, and clip drag/drop composed; editor-panel parity remaining)
 - [~] Stage 8 — Audio editor (composed with waveform, slice selection, and move/trim drag gestures; remaining curves/actions parity)
 - [~] Stage 9 — MIDI editor (composed with note rendering, selection, and move drag; resize/velocity/marquee parity remaining)
-- [ ] Stage 10 — Device editor
+- [~] Stage 10 — Device editor (composed with chain list and parameter cards; browser, EQ, and guest panel renderer remaining)
 - [ ] Stage 11 — Bottom panels and extension surfaces
 - [ ] Stage 12 — Windows and remaining views
 - [ ] Stage 13 — Remove the legacy path

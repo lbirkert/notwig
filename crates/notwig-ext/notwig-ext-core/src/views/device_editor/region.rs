@@ -1,0 +1,152 @@
+//! Builder-based device editor panel.
+
+use egui::emath::{Pos2, Rect, vec2};
+use notwig_core::ParamValue;
+use notwig_core::dsp::ParamKind;
+use notwig_ui::Theme;
+use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
+
+use crate::intent::UiIntent;
+use crate::regions::DeviceEditorRegion;
+use crate::state::OpenedEditor;
+use crate::ui_state::CoreUiState;
+use notwig_ext_api::{ExtensionError, Task, UiBuilder};
+
+const PANEL_HEIGHT: f32 = 240.0;
+
+/// Device editor drawn with `UiBuilder`.
+#[derive(Clone, Copy, Default)]
+pub struct BuilderDeviceEditorRegion;
+
+impl DeviceEditorRegion for BuilderDeviceEditorRegion {
+    fn draw(
+        &self,
+        state: &mut CoreUiState<'_>,
+        mut ui: UiBuilder,
+    ) -> Task<Result<UiBuilder, ExtensionError>> {
+        if state.ui.currently_opened != Some(OpenedEditor::DeviceEditor) {
+            return Task::ready(Ok(ui));
+        }
+        let theme = Theme::default();
+        let width = ui.available_size().x.max(1.0);
+        let size = vec2(width, PANEL_HEIGHT);
+        let mut panel = ui.stack(Padding::ZERO);
+        panel.rect_filled(
+            Rect::from_min_size(Pos2::ZERO, size),
+            theme.panel_light,
+            0.0,
+        );
+        let mut column = panel.column(6.0, Padding::same(10.0));
+        column.label_with_style(
+            "Device Editor",
+            UiTextStyle {
+                font: UiFont::proportional(15.0),
+                color: theme.text,
+            },
+        );
+
+        let device_id = state.ui.state.selection.primary_device();
+        let device = device_id.and_then(|id| state.doc.devices.get(&id).cloned());
+        let track = state
+            .ui
+            .state
+            .selection
+            .primary_track()
+            .and_then(|id| state.doc.tracks.get(&id).cloned());
+
+        if let Some(device) = &device {
+            column.label_with_style(
+                format!(
+                    "{} · {}",
+                    device
+                        .name
+                        .clone()
+                        .unwrap_or_else(|| device.type_id.clone()),
+                    device.type_id
+                ),
+                UiTextStyle {
+                    font: UiFont::proportional(12.0),
+                    color: theme.text_muted,
+                },
+            );
+            if let Some(track) = &track
+                && let Some(chain) = state.doc.chains.get(&track.main_chain)
+            {
+                let mut row = column.row(4.0, Padding::ZERO);
+                for id in &chain.devices {
+                    let Some(item) = state.doc.devices.get(id) else {
+                        continue;
+                    };
+                    let name = item.name.clone().unwrap_or_else(|| item.type_id.clone());
+                    if row
+                        .button_with_id(format!("device.chain.{id}"), name)
+                        .pressed()
+                    {
+                        state.ui.emit(UiIntent::SelectDevice(*id));
+                    }
+                }
+                column.add(row);
+            }
+
+            let spec = state.ui.registry.resolve_latest(&device.type_id).cloned();
+            if let Some(spec) = spec {
+                let mut params = column.column(4.0, Padding::ZERO);
+                for param in spec.params.iter().take(8) {
+                    let value = device
+                        .param_values
+                        .get(&param.id)
+                        .cloned()
+                        .unwrap_or_else(|| param.default.clone());
+                    match param.kind {
+                        ParamKind::Continuous => {
+                            let mut slider_value = value.as_f64().unwrap_or(0.0) as f32;
+                            let response = notwig_ui::widgets::slider(
+                                &mut params,
+                                format!("device.param.{}", param.id),
+                                &mut slider_value,
+                                param.range.min as f32,
+                                param.range.max as f32,
+                                180.0,
+                            );
+                            if response.dragged() || response.pressed() {
+                                state.ui.emit(UiIntent::SetParam {
+                                    device_id: device.id,
+                                    param_id: param.id,
+                                    value: ParamValue::F64(f64::from(slider_value)),
+                                });
+                            }
+                            params.label_with_style(
+                                param.name.clone(),
+                                UiTextStyle {
+                                    font: UiFont::proportional(11.0),
+                                    color: theme.text_muted,
+                                },
+                            );
+                        }
+                        _ => {
+                            params.label_with_style(
+                                format!("{}: {value:?}", param.name),
+                                UiTextStyle {
+                                    font: UiFont::proportional(11.0),
+                                    color: theme.text_muted,
+                                },
+                            );
+                        }
+                    }
+                }
+                column.add(params);
+            }
+        } else {
+            column.label_with_style(
+                "No device selected. Choose a device in the arranger.",
+                UiTextStyle {
+                    font: UiFont::proportional(12.0),
+                    color: theme.text_muted,
+                },
+            );
+        }
+        panel.add(column);
+        ui.add(panel);
+        Task::ready(Ok(ui))
+    }
+}

@@ -11,9 +11,10 @@ use notwig_core::{
 use notwig_ext_api::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_ext_core::{
     AppExtension, ArrangerRegion, AudioEditorBottomPanelRegion, BODY_LEAF, BuilderArrangerRegion,
-    BuilderAudioEditorRegion, BuilderMidiEditorRegion, BuilderShellRegion, BuilderSidebarRegion,
-    ClipEditorState, CoreUiState, EP_CORE_ARRANGER, EP_CORE_SHELL, MidiEditorBottomPanelRegion,
-    MidiEditorState, NotwigUi, RuntimeView, ShellRegion, SidebarRegion,
+    BuilderAudioEditorRegion, BuilderDeviceEditorRegion, BuilderMidiEditorRegion,
+    BuilderShellRegion, BuilderSidebarRegion, ClipEditorState, CoreUiState, DeviceEditorRegion,
+    EP_CORE_ARRANGER, EP_CORE_SHELL, MidiEditorBottomPanelRegion, MidiEditorState, NotwigUi,
+    RuntimeView, ShellRegion, SidebarRegion,
 };
 use uuid::Uuid;
 
@@ -270,6 +271,7 @@ fn builder_shell_composes_the_sidebar() {
         Arc::new(BuilderArrangerRegion::default()),
         Arc::new(BuilderAudioEditorRegion),
         Arc::new(BuilderMidiEditorRegion),
+        Arc::new(BuilderDeviceEditorRegion),
     );
     let mut ui_state = NotwigUi::default();
     let doc = doc();
@@ -672,4 +674,21 @@ fn builder_midi_editor_drags_a_note() {
             .iter()
             .any(|intent| matches!(intent, notwig_ext_core::UiIntent::EditMidiNotes { .. }))
     );
+}
+
+#[test]
+fn builder_device_editor_draws_without_a_selection() {
+    let region = BuilderDeviceEditorRegion;
+    let mut ui_state = NotwigUi::default();
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    assert!(ui.size().y > 0.0);
 }

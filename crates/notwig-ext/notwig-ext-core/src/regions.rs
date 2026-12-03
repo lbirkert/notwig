@@ -70,3 +70,17 @@ pub trait MidiEditorBottomPanelRegion: Send + Sync {
 /// Core MIDI-editor bottom-panel point.
 pub const EP_CORE_MIDI_EDITOR_BOTTOM_PANEL: ExtensionPoint<dyn MidiEditorBottomPanelRegion> =
     ExtensionPoint::single("notwig.core.midi_editor_bottom_panel");
+
+/// Draws the device editor.
+pub trait DeviceEditorRegion: Send + Sync {
+    /// Draws the editor into `ui`.
+    fn draw(
+        &self,
+        state: &mut CoreUiState<'_>,
+        ui: UiBuilder,
+    ) -> Task<Result<UiBuilder, ExtensionError>>;
+}
+
+/// Core device-editor point.
+pub const EP_CORE_DEVICE_EDITOR: ExtensionPoint<dyn DeviceEditorRegion> =
+    ExtensionPoint::single("notwig.core.device_editor");
