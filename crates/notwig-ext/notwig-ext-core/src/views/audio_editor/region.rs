@@ -10,7 +10,7 @@ use crate::ui_state::CoreUiState;
 use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 
 use super::geometry::finish_slice_drag;
-use super::state::{SliceDrag, SliceDragMode};
+use super::state::{AudioSubEditor, SliceDrag, SliceDragMode};
 
 const PANEL_HEIGHT: f32 = 200.0;
 const WAVE_HEIGHT: f32 = 100.0;
@@ -68,13 +68,22 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
                 color: theme.text_muted,
             },
         );
-        column.label_with_style(
-            format!("Editor surface: {:?}", editor.sub_editor),
-            UiTextStyle {
-                font: UiFont::proportional(11.0),
-                color: theme.text_muted,
-            },
-        );
+        let mut surfaces = column.row(4.0, Padding::ZERO);
+        for surface in AudioSubEditor::ALL {
+            let selected = editor.sub_editor == surface;
+            let label = if selected {
+                format!("> {}", surface.label())
+            } else {
+                surface.label().to_owned()
+            };
+            if surfaces
+                .button_with_id(format!("audio.sub_editor.{}", surface.label()), label)
+                .pressed()
+            {
+                editor.sub_editor = surface;
+            }
+        }
+        column.add(surfaces);
         panel.add(column);
         ui.add(panel);
 
