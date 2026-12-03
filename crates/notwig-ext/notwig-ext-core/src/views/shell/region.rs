@@ -39,6 +39,10 @@ impl ShellRegion for BuilderShellRegion {
             ),
         );
         status_bar(&mut ui, state, available.x);
+        state
+            .ui
+            .command_palette_builder(&mut ui, state.ctx, state.doc, state.runtime);
+        overlays(&mut ui, state);
         Task::ready(Ok(ui))
     }
 }
@@ -401,4 +405,160 @@ fn file_menu(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, anchor: Rect) {
         state.ui.top_file_open = false;
     }
     ui.overlay(list, rect);
+}
+
+fn panel_child(ui: &mut UiBuilder, rect: Rect, fill: UiColor, stroke: UiColor) -> UiBuilder {
+    let mut panel = ui.child_at(rect);
+    let background = Rect::from_min_size(Pos2::ZERO, rect.size());
+    panel.rect_filled(background, fill, 4.0);
+    panel.rect_stroke(background, stroke, 1.0, 4.0);
+    panel
+}
+
+fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+    let theme = notwig_ui::Theme::default();
+    let screen = state.ctx.screen_rect();
+    state
+        .ui
+        .state
+        .expire_notifications(state.ctx.input(|input| input.time));
+
+    let mut offset = if state.ui.render_progress.is_some() {
+        118.0
+    } else {
+        12.0
+    };
+    let notes = state.ui.state.notifications.clone();
+    for (index, note) in notes.iter().enumerate() {
+        let color = match note.kind {
+            crate::state::NotificationKind::Info => theme.text_muted,
+            crate::state::NotificationKind::Warning => theme.accent,
+            crate::state::NotificationKind::Error => UiColor::rgb(240, 120, 110),
+        };
+        let rect = Rect::from_min_size(
+            egui::pos2(screen.right() - 312.0, screen.top() + offset),
+            vec2(300.0, 40.0),
+        );
+        offset += 46.0;
+        let mut panel = panel_child(ui, rect, theme.panel_light, color);
+        let mut row = panel.row(8.0, Padding::symmetric(10.0, 8.0));
+        row.label_with_style(
+            note.message.clone(),
+            UiTextStyle {
+                font: UiFont::proportional(12.0),
+                color,
+            },
+        );
+        if row
+            .button_with_id(format!("notification.{index}.dismiss"), "x")
+            .pressed()
+        {
+            state.ui.state.remove_notification(index);
+        }
+        panel.add(row);
+        ui.overlay(panel, rect);
+    }
+
+    if let Some(progress) = state.ui.render_progress {
+        let rect = Rect::from_min_size(
+            egui::pos2(screen.right() - 272.0, screen.top() + 12.0),
+            vec2(260.0, 84.0),
+        );
+        let mut panel = panel_child(ui, rect, theme.panel_light, theme.grid_strong);
+        let mut column = panel.column(6.0, Padding::same(10.0));
+        column.label_with_style(
+            "Rendering mixdown",
+            UiTextStyle {
+                font: UiFont::proportional(13.0),
+                color: theme.text,
+            },
+        );
+        let mut bar = column.stack(Padding::ZERO);
+        let bar_size = vec2(240.0, 8.0);
+        bar.rect_filled(Rect::from_min_size(Pos2::ZERO, bar_size), theme.grid, 4.0);
+        bar.rect_filled(
+            Rect::from_min_size(Pos2::ZERO, vec2(240.0 * progress.clamp(0.0, 1.0), 8.0)),
+            theme.accent,
+            4.0,
+        );
+        column.add(bar);
+        if column
+            .button_with_id("overlay.cancel-render", "Cancel")
+            .pressed()
+        {
+            state.ui.emit(UiIntent::CancelRender);
+        }
+        panel.add(column);
+        ui.overlay(panel, rect);
+    }
+
+    if state.runtime.engine_crashed {
+        let rect = Rect::from_min_size(
+            egui::pos2(screen.center().x - 300.0, screen.top() + 54.0),
+            vec2(600.0, 44.0),
+        );
+        let mut panel = panel_child(
+            ui,
+            rect,
+            UiColor::rgb(58, 26, 28),
+            UiColor::rgb(240, 120, 110),
+        );
+        let mut row = panel.row(10.0, Padding::symmetric(14.0, 10.0));
+        row.label_with_style(
+            "The audio engine crashed. Playback is stopped to protect the app.",
+            UiTextStyle {
+                font: UiFont::proportional(12.0),
+                color: UiColor::rgb(255, 200, 195),
+            },
+        );
+        if row
+            .button_with_id("overlay.restart-engine", "Restart engine")
+            .pressed()
+        {
+            state.ui.emit(UiIntent::RestartAudioEngine);
+        }
+        panel.add(row);
+        ui.overlay(panel, rect);
+    }
+
+    if state.runtime.audio_device_lost {
+        let rect = Rect::from_min_size(
+            egui::pos2(screen.center().x - 320.0, screen.top() + 54.0),
+            vec2(640.0, 72.0),
+        );
+        let mut panel = panel_child(
+            ui,
+            rect,
+            UiColor::rgb(58, 48, 24),
+            UiColor::rgb(238, 196, 96),
+        );
+        let mut column = panel.column(4.0, Padding::symmetric(14.0, 10.0));
+        column.label_with_style(
+            state
+                .runtime
+                .audio_device_lost_message
+                .as_deref()
+                .unwrap_or("The audio output device is unavailable."),
+            UiTextStyle {
+                font: UiFont::proportional(12.0),
+                color: UiColor::rgb(255, 232, 178),
+            },
+        );
+        let mut row = column.row(8.0, Padding::ZERO);
+        if row
+            .button_with_id("overlay.retry-audio", "Retry now")
+            .pressed()
+        {
+            state.ui.emit(UiIntent::RestartAudioEngine);
+        }
+        if row
+            .button_with_id("overlay.audio-settings", "Audio settings")
+            .pressed()
+        {
+            state.ui.open_settings(state.runtime);
+        }
+        column.add(row);
+        panel.add(column);
+        ui.overlay(panel, rect);
+    }
 }

@@ -216,6 +216,15 @@ impl Default for NotwigUi {
     }
 }
 
+#[derive(Clone, Copy, Default)]
+struct ShowOptions {
+    skip_app_bar: bool,
+    skip_top_bar: bool,
+    skip_status_bar: bool,
+    skip_command_palette: bool,
+    skip_overlays: bool,
+}
+
 impl NotwigUi {
     pub fn set_device_panel_host(&mut self, host: Option<Box<dyn notwig_core::DevicePanelHost>>) {
         self.device_panel_host = host;
@@ -253,7 +262,7 @@ impl NotwigUi {
         doc: &ProjectDoc,
         runtime: &RuntimeView,
     ) -> Vec<UiIntent> {
-        self.show_inner(ctx, doc, runtime, false, false, false)
+        self.show_inner(ctx, doc, runtime, ShowOptions::default())
     }
 
     /// Draws the application without the status bar.
@@ -263,7 +272,15 @@ impl NotwigUi {
         doc: &ProjectDoc,
         runtime: &RuntimeView,
     ) -> Vec<UiIntent> {
-        self.show_inner(ctx, doc, runtime, false, false, true)
+        self.show_inner(
+            ctx,
+            doc,
+            runtime,
+            ShowOptions {
+                skip_status_bar: true,
+                ..ShowOptions::default()
+            },
+        )
     }
 
     /// Draws the application body without the builder chrome.
@@ -273,7 +290,18 @@ impl NotwigUi {
         doc: &ProjectDoc,
         runtime: &RuntimeView,
     ) -> Vec<UiIntent> {
-        self.show_inner(ctx, doc, runtime, true, true, true)
+        self.show_inner(
+            ctx,
+            doc,
+            runtime,
+            ShowOptions {
+                skip_app_bar: true,
+                skip_top_bar: true,
+                skip_status_bar: true,
+                skip_command_palette: true,
+                skip_overlays: true,
+            },
+        )
     }
 
     fn show_inner(
@@ -281,11 +309,9 @@ impl NotwigUi {
         ctx: &egui::Context,
         doc: &ProjectDoc,
         runtime: &RuntimeView,
-        skip_app_bar: bool,
-        skip_top_bar: bool,
-        skip_status_bar: bool,
+        options: ShowOptions,
     ) -> Vec<UiIntent> {
-        self.skip_status_bar = skip_status_bar;
+        self.skip_status_bar = options.skip_status_bar;
         if !self.initialized {
             theme::apply(ctx);
             self.initialized = true;
@@ -314,13 +340,13 @@ impl NotwigUi {
             self.handle_shortcuts(ctx, doc, runtime);
         }
         self.extension_panel_keyboard = false;
-        if !skip_app_bar {
+        if !options.skip_app_bar {
             Self::app_bar(ctx, doc, runtime);
         }
-        if !skip_top_bar {
+        if !options.skip_top_bar {
             self.top_bar(ctx, doc, runtime);
         }
-        if !skip_status_bar {
+        if !options.skip_status_bar {
             self.status_bar(ctx, doc, runtime);
         }
         self.info_panel(ctx, doc, runtime);
@@ -332,7 +358,9 @@ impl NotwigUi {
             (panel.render)(self, ctx, doc, runtime);
         }
         self.device_browser_window(ctx, doc, runtime);
-        self.command_palette_window(ctx, doc, runtime);
+        if !options.skip_command_palette {
+            self.command_palette_window(ctx, doc, runtime);
+        }
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
@@ -358,16 +386,18 @@ impl NotwigUi {
         if self.show_help {
             self.help_window(ctx);
         }
-        if runtime.engine_crashed {
-            self.engine_crash_overlay(ctx);
+        if !options.skip_overlays {
+            if runtime.engine_crashed {
+                self.engine_crash_overlay(ctx);
+            }
+            if runtime.audio_device_lost {
+                self.audio_device_lost_overlay(ctx, runtime);
+            }
+            if let Some(progress) = self.render_progress {
+                self.render_progress_overlay(ctx, progress);
+            }
+            self.notification_overlay(ctx);
         }
-        if runtime.audio_device_lost {
-            self.audio_device_lost_overlay(ctx, runtime);
-        }
-        if let Some(progress) = self.render_progress {
-            self.render_progress_overlay(ctx, progress);
-        }
-        self.notification_overlay(ctx);
         std::mem::take(&mut self.intents)
     }
 

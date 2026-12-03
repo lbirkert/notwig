@@ -97,6 +97,10 @@ pub struct UiInput {
     pub key_escape: bool,
     /// Tab pressed this frame.
     pub key_tab: bool,
+    /// Arrow up pressed this frame.
+    pub key_up: bool,
+    /// Arrow down pressed this frame.
+    pub key_down: bool,
     /// Shift modifier state.
     pub shift: bool,
     /// Control modifier state.
@@ -463,9 +467,11 @@ impl UiBuilder {
         self.cursor = Some(cursor);
     }
 
-    /// Requests keyboard focus for the next frame.
+    /// Requests keyboard focus for this widget.
     pub fn request_focus(&mut self, id: impl Into<String>) {
-        self.focus_request = Some(id.into());
+        let id = id.into();
+        self.input.focus_id = Some(id.clone());
+        self.focus_request = Some(id);
     }
 
     /// Takes the pending focus request, if any.

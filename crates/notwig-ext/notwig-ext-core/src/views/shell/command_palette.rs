@@ -259,6 +259,144 @@ impl NotwigUi {
     }
 }
 
+impl NotwigUi {
+    /// Draws the command palette as a `UiBuilder` overlay.
+    pub(crate) fn command_palette_builder(
+        &mut self,
+        ui: &mut notwig_ui::UiBuilder,
+        ctx: &egui::Context,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+    ) {
+        let Some(mut state) = self.command_palette.take() else {
+            return;
+        };
+        let context = self.command_context(doc, runtime);
+        let theme = notwig_ui::Theme::default();
+        let screen = ctx.screen_rect();
+        let rect = egui::Rect::from_min_size(
+            egui::pos2(screen.center().x - 260.0, screen.top() + 72.0),
+            egui::vec2(520.0, 360.0),
+        );
+        let mut panel = ui.child_at(rect);
+        let background = egui::Rect::from_min_size(egui::Pos2::ZERO, rect.size());
+        panel.rect_filled(background, theme.panel, 8.0);
+        panel.rect_stroke(background, theme.grid_strong, 1.0, 8.0);
+
+        if !state.focus_requested {
+            panel.request_focus("palette.query");
+            state.focus_requested = true;
+        }
+        let _ = notwig_ui::widgets::text_edit(&mut panel, "palette.query", &mut state.query);
+
+        let close = panel.input().key_escape;
+        let mut run_builtin = None;
+        let mut run_extension = None;
+        let commands: Vec<_> = self
+            .commands
+            .sorted()
+            .into_iter()
+            .filter(|command| matches_query(&state.query, command))
+            .cloned()
+            .collect();
+        if commands.is_empty() {
+            state.selected = 0;
+        } else {
+            state.selected = state.selected.min(commands.len() - 1);
+            if !commands[state.selected].enabled(&context)
+                && let Some(index) = commands
+                    .iter()
+                    .position(|command| command.enabled(&context))
+            {
+                state.selected = index;
+            }
+            let delta = i32::from(panel.input().key_down) - i32::from(panel.input().key_up);
+            if delta != 0
+                && let Some(index) = next_enabled(&commands, &context, state.selected, delta)
+            {
+                state.selected = index;
+            }
+            if panel.input().key_enter && commands[state.selected].enabled(&context) {
+                let command = &commands[state.selected];
+                if let Some(builtin) = ShortcutCommand::from_id(&command.id) {
+                    run_builtin = Some(builtin);
+                } else {
+                    run_extension = Some(command.id.clone());
+                }
+            }
+        }
+
+        let mut list = panel.column(2.0, notwig_ui::ui_layout::Padding::same(4.0));
+        if commands.is_empty() {
+            list.label_with_style(
+                "No matching commands.",
+                notwig_ui::ui_layout::UiTextStyle {
+                    font: notwig_ui::ui_layout::UiFont::proportional(12.0),
+                    color: theme.text_muted,
+                },
+            );
+        }
+        for (index, command) in commands.iter().enumerate().take(10) {
+            let binding = self
+                .shortcuts
+                .bindings_for(&command.id)
+                .iter()
+                .map(|chord| chord.label())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let prefix = if index == state.selected { "> " } else { "  " };
+            let text = if binding.is_empty() {
+                format!("{prefix}{}  ·  {}", command.title, command.category)
+            } else {
+                format!(
+                    "{prefix}{}  ·  {}        {binding}",
+                    command.title, command.category
+                )
+            };
+            let enabled = command.enabled(&context);
+            if list
+                .button_with_style(
+                    format!("palette.{}", command.id),
+                    text,
+                    notwig_ui::ui_layout::UiTextStyle {
+                        font: notwig_ui::ui_layout::UiFont::proportional(12.0),
+                        color: if enabled {
+                            theme.text
+                        } else {
+                            theme.text_muted
+                        },
+                    },
+                    enabled,
+                )
+                .pressed()
+            {
+                if let Some(builtin) = ShortcutCommand::from_id(&command.id) {
+                    run_builtin = Some(builtin);
+                } else {
+                    run_extension = Some(command.id.clone());
+                }
+            }
+        }
+        panel.add(list);
+        ui.overlay(panel, rect);
+
+        if close {
+            self.command_palette = None;
+        } else if let Some(command) = run_builtin {
+            self.command_palette = None;
+            self.pending_builtin_command = Some(command);
+        } else if let Some(command_id) = run_extension {
+            self.command_palette = None;
+            self.emit(UiIntent::RunExtensionCommand {
+                command_id,
+                context,
+            });
+        } else {
+            self.command_palette = Some(state);
+        }
+    }
+}
+
 fn next_enabled(
     commands: &[notwig_core::CommandDescriptor],
     context: &CommandContext,

@@ -83,6 +83,26 @@ impl UiHost {
                     }
                 )
             }),
+            key_up: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: egui::Key::ArrowUp,
+                        pressed: true,
+                        ..
+                    }
+                )
+            }),
+            key_down: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Key {
+                        key: egui::Key::ArrowDown,
+                        pressed: true,
+                        ..
+                    }
+                )
+            }),
             shift: input.modifiers.shift,
             ctrl: input.modifiers.ctrl,
             alt: input.modifiers.alt,
