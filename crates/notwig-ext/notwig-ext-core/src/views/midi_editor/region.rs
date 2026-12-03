@@ -5,6 +5,8 @@ use notwig_core::ClipPayload;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 
+use uuid::Uuid;
+
 use crate::intent::UiIntent;
 use crate::regions::MidiEditorBottomPanelRegion;
 use crate::ui_state::CoreUiState;
@@ -22,6 +24,7 @@ const VELOCITY_HEIGHT: f32 = 28.0;
 #[derive(Clone, Default)]
 pub struct BuilderMidiEditorRegion {
     velocity_drag: std::sync::Arc<std::sync::Mutex<Option<VelocityDrag>>>,
+    last_click: std::sync::Arc<std::sync::Mutex<Option<(f64, Pos2)>>>,
 }
 
 #[derive(Clone, Copy)]
@@ -134,9 +137,20 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
             if response.pressed() {
                 editor.select_note(note.id, additive);
             }
+            let resize_handle = Rect::from_min_max(
+                Pos2::new(rect.right() - 5.0, rect.top()),
+                Pos2::new(rect.right(), rect.bottom()),
+            );
+            let mut resize_ui = notes_ui.child_at(resize_handle);
+            resize_ui.rect_filled(
+                Rect::from_min_size(Pos2::ZERO, resize_handle.size()),
+                theme.selection,
+                1.0,
+            );
+            notes_ui.overlay(resize_ui, resize_handle);
             if pointer_pressed
                 && let Some(origin) = press_origin
-                && rect.contains(origin)
+                && (rect.contains(origin) || resize_handle.contains(origin))
             {
                 let origins = if editor.selected.contains(&note.id) {
                     midi.notes
@@ -157,15 +171,64 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
                         pitch: note.pitch,
                     }]
                 };
+                let mode = if resize_handle.contains(origin) {
+                    NoteDragMode::ResizeEnd
+                } else {
+                    NoteDragMode::Move
+                };
                 editor.drag = Some(NoteDrag {
                     note_id: note.id,
-                    mode: NoteDragMode::Move,
+                    mode,
                     origin_pointer: origin,
                     origin_start: note.start,
                     origin_length: note.length,
                     origins,
                 });
             }
+        }
+
+        let now = state.ctx.input(|input| input.time);
+        let mut last_click = self
+            .last_click
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let double_clicked = if let Some(pos) = pointer
+            && pointer_pressed
+            && note_area.contains(pos)
+            && !midi.notes.iter().any(|note| {
+                let x = note_area.left()
+                    + (note.start.as_f64() - editor.viewport.start.as_f64()) as f32 * ppb;
+                let width = (note.length.as_f64() as f32 * ppb).max(4.0);
+                let y = y_for_pitch(note.pitch, note_area.top(), editor.pitch_scroll);
+                Rect::from_min_size(Pos2::new(x, y), vec2(width, ROW_HEIGHT - 1.0)).contains(pos)
+            }) {
+            let double_clicked = last_click
+                .is_some_and(|(time, last)| now - time < 0.35 && last.distance(pos) < 5.0);
+            *last_click = Some((now, pos));
+            double_clicked
+        } else {
+            false
+        };
+        if double_clicked
+            && let Some(pos) = pointer
+            && note_area.contains(pos)
+        {
+            let beat = state.ui.state.viewport.x_to_beat(pos.x, note_area.left());
+            let start = beat - content_offset;
+            let pitch = super::geometry::pitch_for_y(pos.y, note_area.top(), editor.pitch_scroll);
+            let note = notwig_core::NoteEntity {
+                id: notwig_core::NoteId::from_uuid(Uuid::new_v4()),
+                pitch,
+                start: start.max(notwig_core::TimeMus::zero()),
+                length: notwig_core::TimeMus::new(1, 1),
+                velocity: notwig_core::Norm01::clamped(0.8),
+                release_velocity: None,
+                expression: std::collections::BTreeMap::new(),
+            };
+            state.ui.emit(UiIntent::CreateMidiNote {
+                clip_id: editor.clip_id,
+                note,
+            });
         }
 
         if pointer_released && let Some(drag) = editor.drag.take() {
