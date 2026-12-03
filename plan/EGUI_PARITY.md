@@ -19,9 +19,9 @@ parity tests must compare geometry and, where possible, painted output.
 
 ### Buttons and selection
 - [x] button
-- [ ] selectable button / selectable label
+- [x] selectable button / selectable label
 - [x] checkbox
-- [ ] radio button
+- [x] radio button
 - [ ] toggle switch (not an egui primitive; keep custom)
 - [ ] image button
 - [ ] color picker
@@ -29,8 +29,8 @@ parity tests must compare geometry and, where possible, painted output.
 ### Values and progress
 - [x] horizontal slider (geometry mirrored; keyboard parity pending)
 - [x] drag value
-- [ ] progress bar
-- [ ] spinner
+- [x] progress bar
+- [x] spinner
 - [ ] vertical slider
 
 ### Text input
