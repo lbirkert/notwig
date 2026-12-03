@@ -210,22 +210,27 @@ impl AppUiState {
                     )
                 };
                 let enabled = command.enabled(&context);
-                if list
-                    .button_with_style(
-                        format!("palette.{}", command.id),
-                        text,
-                        notwig_ui::ui_layout::UiTextStyle {
-                            font: notwig_ui::ui_layout::UiFont::proportional(12.0),
-                            color: if enabled {
-                                theme.text
-                            } else {
-                                theme.text_muted
-                            },
+                let response = list.button_with_style(
+                    format!("palette.{}", command.id),
+                    text,
+                    notwig_ui::ui_layout::UiTextStyle {
+                        font: notwig_ui::ui_layout::UiFont::proportional(12.0),
+                        color: if enabled {
+                            theme.text
+                        } else {
+                            theme.text_muted
                         },
-                        enabled,
-                    )
-                    .pressed()
-                {
+                    },
+                    enabled,
+                );
+                if !enabled && response.hovered() {
+                    notwig_ui::widgets::tooltip(
+                        list,
+                        &response,
+                        "Not available in the current context",
+                    );
+                }
+                if response.pressed() {
                     if let Some(builtin) = ShortcutCommand::from_id(&command.id) {
                         run_builtin = Some(builtin);
                     } else {
