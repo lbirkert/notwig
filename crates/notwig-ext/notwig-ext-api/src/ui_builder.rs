@@ -5,7 +5,7 @@ use crate::rpc::ExtensionError;
 
 pub use notwig_ui::ui_builder::{
     Response, TextState, Theme, UiAction, UiAssets, UiBuilder, UiCursor, UiFontAsset,
-    UiFontFamilyAsset, UiInput, update_assets,
+    UiFontFamilyAsset, UiInput, WidgetInfo, WidgetType, update_assets,
 };
 pub use notwig_ui::ui_layout::UiShape;
 

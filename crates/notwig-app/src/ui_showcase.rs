@@ -14,6 +14,8 @@ pub struct EguiState {
     slider: f32,
     vertical: f32,
     text: String,
+    hint: String,
+    password: String,
     checked: bool,
     radio: u8,
     selected_label: bool,
@@ -31,6 +33,8 @@ impl Default for EguiState {
             slider: 0.35,
             vertical: 0.35,
             text: "type here".into(),
+            hint: String::new(),
+            password: String::new(),
             checked: true,
             radio: 0,
             selected_label: false,
@@ -48,6 +52,8 @@ pub struct BuilderState {
     slider: f32,
     vertical: f32,
     text: String,
+    hint: String,
+    password: String,
     checked: bool,
     radio: u8,
     selected_label: bool,
@@ -73,6 +79,8 @@ impl Default for BuilderState {
             slider: 0.35,
             vertical: 0.35,
             text: "type here".into(),
+            hint: String::new(),
+            password: String::new(),
             checked: true,
             radio: 0,
             selected_label: false,
@@ -188,6 +196,17 @@ pub fn show_egui(ui: &mut egui::Ui, state: &mut EguiState) {
         if response.hovered() {
             state.hovered = Some("Checkbox".into());
         }
+        ui.add(
+            egui::TextEdit::singleline(&mut state.hint)
+                .desired_width(180.0)
+                .hint_text("Search"),
+        );
+        ui.add(
+            egui::TextEdit::singleline(&mut state.password)
+                .desired_width(180.0)
+                .password(true)
+                .char_limit(8),
+        );
         ui.horizontal(|ui| {
             let response = ui.radio_value(&mut state.radio, 0, "Radio A");
             if response.hovered() {
@@ -351,6 +370,8 @@ pub fn show_builder(
     if response.hovered() {
         state.hovered = Some("Text".into());
     }
+    widgets::text_edit_hint(&mut column, "builder.hint", &mut state.hint, "Search");
+    widgets::text_edit_char_limit(&mut column, "builder.password", &mut state.password, 8);
     let response = widgets::checkbox(
         &mut column,
         "builder.checked",

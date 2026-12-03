@@ -153,6 +153,41 @@ pub struct UiInput {
     pub command: bool,
 }
 
+/// Widget kind used for accessibility metadata.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WidgetType {
+    /// A push button.
+    #[default]
+    Button,
+    /// A checkbox.
+    Checkbox,
+    /// A radio button.
+    RadioButton,
+    /// A slider.
+    Slider,
+    /// A text input.
+    TextEdit,
+    /// A window.
+    Window,
+    /// Any other interactive widget.
+    Other,
+}
+
+/// Accessibility metadata for one interactive widget.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WidgetInfo {
+    /// Stable widget id.
+    pub id: String,
+    /// Kind of widget.
+    pub widget_type: WidgetType,
+    /// Visible label, if any.
+    pub label: Option<String>,
+    /// Whether the widget accepts input.
+    pub enabled: bool,
+    /// Selection state for toggles and tabs.
+    pub selected: Option<bool>,
+}
+
 /// Renderer-neutral cursor request.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UiCursor {
@@ -418,6 +453,7 @@ pub struct UiBuilder {
     cursor: Option<UiCursor>,
     focus_request: Option<String>,
     focusables: Vec<String>,
+    widget_infos: Vec<WidgetInfo>,
     clipboard_write: Option<String>,
     min_size: Option<Vec2>,
 }
@@ -483,6 +519,7 @@ impl UiBuilder {
             cursor: None,
             focus_request: None,
             focusables: Vec::new(),
+            widget_infos: Vec::new(),
             clipboard_write: None,
             min_size: None,
         }
@@ -509,6 +546,17 @@ impl UiBuilder {
     #[must_use]
     pub fn focusables(&self) -> &[String] {
         &self.focusables
+    }
+
+    /// Returns accessibility metadata recorded this frame.
+    #[must_use]
+    pub fn widget_infos(&self) -> &[WidgetInfo] {
+        &self.widget_infos
+    }
+
+    /// Records accessibility metadata for one widget.
+    pub fn record_widget_info(&mut self, info: WidgetInfo) {
+        self.widget_infos.push(info);
     }
 
     /// Takes the actions recorded so far.
@@ -607,6 +655,7 @@ impl UiBuilder {
             cursor: None,
             focus_request: None,
             focusables: Vec::new(),
+            widget_infos: Vec::new(),
             clipboard_write: None,
             min_size: None,
         }
@@ -617,6 +666,7 @@ impl UiBuilder {
         self.actions.append(&mut child.actions);
         self.overlays.append(&mut child.overlays);
         self.focusables.append(&mut child.focusables);
+        self.widget_infos.append(&mut child.widget_infos);
         self.input.text_states = std::mem::take(&mut child.input.text_states);
         if child.clipboard_write.is_some() {
             self.clipboard_write = child.clipboard_write.take();
@@ -636,6 +686,7 @@ impl UiBuilder {
         self.actions.append(&mut child.actions);
         self.overlays.append(&mut child.overlays);
         self.focusables.append(&mut child.focusables);
+        self.widget_infos.append(&mut child.widget_infos);
         self.input.text_states = std::mem::take(&mut child.input.text_states);
         if child.clipboard_write.is_some() {
             self.clipboard_write = child.clipboard_write.take();
@@ -675,6 +726,7 @@ impl UiBuilder {
             cursor: None,
             focus_request: None,
             focusables: Vec::new(),
+            widget_infos: Vec::new(),
             clipboard_write: None,
             min_size: None,
         }
@@ -684,6 +736,7 @@ impl UiBuilder {
     pub fn overlay(&mut self, mut child: Self, rect: Rect) {
         self.actions.append(&mut child.actions);
         self.focusables.append(&mut child.focusables);
+        self.widget_infos.append(&mut child.widget_infos);
         self.input.text_states = std::mem::take(&mut child.input.text_states);
         if child.clipboard_write.is_some() {
             self.clipboard_write = child.clipboard_write.take();
@@ -707,6 +760,7 @@ impl UiBuilder {
         self.actions.append(&mut child.actions);
         self.overlays.append(&mut child.overlays);
         self.focusables.append(&mut child.focusables);
+        self.widget_infos.append(&mut child.widget_infos);
         self.input.text_states = std::mem::take(&mut child.input.text_states);
         if child.clipboard_write.is_some() {
             self.clipboard_write = child.clipboard_write.take();
@@ -804,6 +858,7 @@ impl UiBuilder {
             cursor: None,
             focus_request: None,
             focusables: Vec::new(),
+            widget_infos: Vec::new(),
             clipboard_write: None,
             min_size: None,
         }
@@ -911,7 +966,20 @@ impl UiBuilder {
         enabled: bool,
     ) -> Response {
         let id = id.into();
-        let rect = self.push(UiNode::button_with_style(id.clone(), text, style, enabled));
+        let text = text.into();
+        let rect = self.push(UiNode::button_with_style(
+            id.clone(),
+            text.clone(),
+            style,
+            enabled,
+        ));
+        self.record_widget_info(WidgetInfo {
+            id: id.clone(),
+            widget_type: WidgetType::Button,
+            label: Some(text),
+            enabled,
+            selected: None,
+        });
         let response = self.response(id, rect);
         let response = self.keyboard_activate(response);
         if let Some(node) = self.nodes.last_mut()
@@ -933,10 +1001,18 @@ impl UiBuilder {
         selected: bool,
     ) -> Response {
         let id = id.into();
+        let text = text.into();
         let style = UiTextStyle {
             font: UiFont::proportional(12.0),
             color: Theme::default().text,
         };
+        self.record_widget_info(WidgetInfo {
+            id: id.clone(),
+            widget_type: WidgetType::Button,
+            label: Some(text.clone()),
+            enabled: true,
+            selected: Some(selected),
+        });
         let rect = self.push(UiNode::button_with_style(id.clone(), text, style, true));
         if let Some(node) = self.nodes.last_mut()
             && let UiKind::Button {

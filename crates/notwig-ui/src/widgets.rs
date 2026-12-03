@@ -3,7 +3,7 @@
 use egui::emath::{Pos2, Rect, Vec2, vec2};
 
 use crate::ui_layout::{Axis, Padding, UiColor, UiFont, UiNode, UiTextStyle};
-use crate::{Response, TextState, Theme, UiBuilder};
+use crate::{Response, TextState, Theme, UiBuilder, WidgetInfo, WidgetType};
 
 fn label_style(theme: Theme) -> UiTextStyle {
     UiTextStyle {
@@ -20,6 +20,7 @@ pub fn checkbox(
     checked: &mut bool,
 ) -> Response {
     let theme = Theme::default();
+    let id = id.into();
     let mut row = ui.row_centered(2.0, Padding::ZERO);
     let mut marker = row.stack(Padding::ZERO);
     marker.set_min_size(Vec2::new(14.0, 24.0));
@@ -45,8 +46,15 @@ pub fn checkbox(
     marker.set_min_size(Vec2::splat(16.0));
     row.add(marker);
     row.label_with_style(label, label_style(theme));
-    let response = ui.add_with_response(row, id);
+    let response = ui.add_with_response(row, id.clone());
     let response = ui.keyboard_activate(response);
+    ui.record_widget_info(WidgetInfo {
+        id,
+        widget_type: WidgetType::Checkbox,
+        label: Some(label.to_owned()),
+        enabled: true,
+        selected: Some(*checked),
+    });
     if response.pressed() {
         *checked = !*checked;
     }
@@ -61,6 +69,7 @@ pub fn radio_button(
     checked: bool,
 ) -> Response {
     let theme = Theme::default();
+    let id = id.into();
     let mut row = ui.row_centered(4.0, Padding::ZERO);
     let mut marker = row.stack(Padding::ZERO);
     marker.set_min_size(vec2(14.0, 24.0));
@@ -82,7 +91,14 @@ pub fn radio_button(
     }
     row.add(marker);
     row.label_with_style(label, label_style(theme));
-    let response = ui.add_with_response(row, id);
+    let response = ui.add_with_response(row, id.clone());
+    ui.record_widget_info(WidgetInfo {
+        id,
+        widget_type: WidgetType::RadioButton,
+        label: Some(label.to_owned()),
+        enabled: true,
+        selected: Some(checked),
+    });
     ui.keyboard_activate(response)
 }
 
@@ -185,6 +201,7 @@ pub fn slider(
     width: f32,
 ) -> Response {
     let theme = Theme::default();
+    let id = id.into();
     let size = vec2(width, 24.0);
     let rail_height = 8.0;
     let mut stack = ui.stack(Padding::ZERO);
@@ -208,7 +225,14 @@ pub fn slider(
         size,
     );
     stack.set_min_size(size);
-    let response = ui.add_with_response(stack, id);
+    let response = ui.add_with_response(stack, id.clone());
+    ui.record_widget_info(WidgetInfo {
+        id,
+        widget_type: WidgetType::Slider,
+        label: None,
+        enabled: true,
+        selected: None,
+    });
     if response.hovered() || response.dragged() {
         ui.set_cursor_icon(crate::UiCursor::ResizeHorizontal);
     }
@@ -439,6 +463,30 @@ fn text_edit_with_options(
     hint: Option<&str>,
     password: bool,
 ) -> Response {
+    text_edit_full(ui, id, text, desired_width, multiline, hint, password, None)
+}
+
+/// Draws a text field that stops accepting characters at `limit`.
+pub fn text_edit_char_limit(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    text: &mut String,
+    limit: usize,
+) -> Response {
+    text_edit_full(ui, id, text, 180.0, false, None, false, Some(limit))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn text_edit_full(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    text: &mut String,
+    desired_width: f32,
+    multiline: bool,
+    hint: Option<&str>,
+    password: bool,
+    char_limit: Option<usize>,
+) -> Response {
     let theme = Theme::default();
     let style = label_style(theme);
     let id = id.into();
@@ -455,6 +503,15 @@ fn text_edit_with_options(
     }
     if focused {
         edit_text(ui, text, &mut state, multiline);
+    }
+    if let Some(limit) = char_limit
+        && text.chars().count() > limit
+    {
+        text.truncate(char_to_byte(text, limit));
+        state.cursor = state.cursor.min(limit);
+        if let Some(anchor) = state.anchor {
+            state.anchor = Some(anchor.min(limit));
+        }
     }
     let node = UiNode::text_edit_with_options(
         text.clone(),
@@ -483,7 +540,14 @@ fn text_edit_with_options(
     if focused && ui.input().key_enter && !multiline {
         ui.request_focus("");
     }
-    ui.set_text_state(id, state);
+    ui.set_text_state(id.clone(), state);
+    ui.record_widget_info(WidgetInfo {
+        id,
+        widget_type: WidgetType::TextEdit,
+        label: None,
+        enabled: true,
+        selected: None,
+    });
     response
 }
 
@@ -1164,6 +1228,13 @@ pub fn window(
 ) {
     let theme = Theme::default();
     let id = id.into();
+    ui.record_widget_info(WidgetInfo {
+        id: id.clone(),
+        widget_type: WidgetType::Window,
+        label: Some(title.to_owned()),
+        enabled: true,
+        selected: None,
+    });
     let origin = rect.min;
     let size = rect.size();
     let mut panel = ui.child_at(*rect);

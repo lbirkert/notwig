@@ -668,3 +668,31 @@ fn area_and_panels_place_content() {
         assert!(has_label(&scene.root, text), "missing {text}");
     }
 }
+
+#[test]
+fn widget_info_records_type_label_and_selection() {
+    let mut ui = root(UiInput::default());
+    let mut checked = true;
+    let _ = notwig_ui::widgets::checkbox(&mut ui, "check", "Enabled", &mut checked);
+    let info = ui
+        .widget_infos()
+        .iter()
+        .find(|info| info.id == "check")
+        .expect("checkbox info");
+    assert_eq!(info.widget_type, notwig_ui::WidgetType::Checkbox);
+    assert_eq!(info.label.as_deref(), Some("Enabled"));
+    assert_eq!(info.selected, Some(true));
+    assert!(info.enabled);
+}
+
+#[test]
+fn character_limit_stops_input_at_the_limit() {
+    let mut ui = root(UiInput {
+        focus_id: Some("limited".into()),
+        text: "cd".into(),
+        ..Default::default()
+    });
+    let mut text = "ab".to_string();
+    let _ = notwig_ui::widgets::text_edit_char_limit(&mut ui, "limited", &mut text, 3);
+    assert_eq!(text, "abc");
+}

@@ -164,5 +164,6 @@ pub use timeline_grid::TimelineGrid;
 pub use ui_builder::{
     AppExtension, AppExtensionDispatcher, AppExtensionHandle, AppExtensionRequest,
     AppExtensionResponse, EP_NOTWIG_APP, Response, TextState, Theme, UiAction, UiAssets, UiBuilder,
-    UiCursor, UiFontAsset, UiFontFamilyAsset, UiInput, UiShape, update_assets, update_assets_bytes,
+    UiCursor, UiFontAsset, UiFontFamilyAsset, UiInput, UiShape, WidgetInfo, WidgetType,
+    update_assets, update_assets_bytes,
 };

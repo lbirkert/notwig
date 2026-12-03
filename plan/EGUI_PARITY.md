@@ -39,7 +39,7 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] selection, cursor movement, copy/paste
 - [x] password mode / text hint
 - [x] combo box / dropdown (basic)
-- [x] text hint (validation pending)
+- [x] text hint and character limit
 
 ### Containers and layout
 - [x] column, row, stack
@@ -68,7 +68,7 @@ parity tests must compare geometry and, where possible, painted output.
 - [x] scroll offsets
 - [x] clipping/scroll behavior
 - [x] focus traversal (Tab/Shift+Tab)
-- [ ] accessibility/widget info parity
+- [x] accessibility/widget info parity (type/label/state registry)
 
 ### Rendering parity
 - [x] shared host font assets for measurement and paint
