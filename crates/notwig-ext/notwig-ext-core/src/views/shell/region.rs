@@ -67,9 +67,9 @@ impl ShellRegion for BuilderShellRegion {
     fn draw(
         &self,
         state: &mut CoreUiState<'_>,
-        root: UiBuilder,
+        mut root: UiBuilder,
     ) -> Task<Result<UiBuilder, ExtensionError>> {
-        let mut ui = root;
+        let mut ui = root.column(0.0, Padding::ZERO);
         let available = ui.available_size();
         app_bar(&mut ui, state, available.x);
         top_bar(&mut ui, state, available.x);
@@ -77,7 +77,8 @@ impl ShellRegion for BuilderShellRegion {
             (available.y - APP_BAR_HEIGHT - TOP_BAR_HEIGHT - STATUS_BAR_HEIGHT).max(0.0);
         if let Some(sidebar) = self.sidebar.clone() {
             let mut row = ui.row(0.0, Padding::ZERO);
-            let sidebar_ui = row.child_sized(vec2(SIDEBAR_WIDTH, body_height));
+            let sidebar_width = state.ui.sidebar_width.clamp(160.0, 520.0);
+            let sidebar_ui = row.child_sized(vec2(sidebar_width, body_height));
             let sidebar_ui = match notwig_ext_api::block_on(sidebar.draw(state, sidebar_ui)) {
                 Ok(sidebar_ui) => sidebar_ui,
                 Err(_error) => row.child_at(egui::Rect::from_min_size(
@@ -86,7 +87,19 @@ impl ShellRegion for BuilderShellRegion {
                 )),
             };
             row.add(sidebar_ui);
-            let main_width = (available.x - SIDEBAR_WIDTH).max(1.0);
+            let mut divider = row.child_sized(vec2(6.0, body_height));
+            let divider_response = notwig_ui::widgets::resize_handle_axis(
+                &mut divider,
+                "sidebar.resize",
+                vec2(6.0, body_height),
+                false,
+            );
+            if divider_response.dragged() {
+                state.ui.sidebar_width =
+                    (state.ui.sidebar_width + divider_response.drag_delta().x).clamp(160.0, 520.0);
+            }
+            row.add(divider);
+            let main_width = (available.x - sidebar_width - 6.0).max(1.0);
             let mut main = row.column(0.0, Padding::ZERO);
             let device_open =
                 state.ui.currently_opened == Some(crate::state::OpenedEditor::DeviceEditor);
@@ -246,7 +259,8 @@ impl ShellRegion for BuilderShellRegion {
             .command_palette_builder(&mut ui, state.ctx, state.doc, state.runtime);
         overlays(&mut ui, state);
         windows(&mut ui, state);
-        Task::ready(Ok(ui))
+        root.add(ui);
+        Task::ready(Ok(root))
     }
 }
 
@@ -355,7 +369,7 @@ fn app_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
         color32(crate::theme::APP_BAR),
         0.0,
     );
-    let mut row = bar.row(6.0, Padding::symmetric(10.0, 4.0));
+    let mut row = bar.row(6.0, Padding::symmetric(10.0, 2.0));
     let name = project_display_name(state.doc, state.runtime);
     let dirty = if state.runtime.dirty { "*" } else { "" };
     row.label_with_style(
