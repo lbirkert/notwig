@@ -61,6 +61,103 @@ pub fn checkbox(
     response
 }
 
+/// Draws a radio button. The caller owns the selected state.
+pub fn radio_button(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    label: &str,
+    checked: bool,
+) -> Response {
+    let theme = Theme::default();
+    let mut row = ui.row_centered(4.0, Padding::ZERO);
+    let mut marker = row.stack(Padding::ZERO);
+    marker.set_min_size(vec2(14.0, 24.0));
+    marker.paint_circle(
+        Pos2::new(7.0, 12.0),
+        7.0,
+        Some(theme.panel_light),
+        Some((theme.grid, 1.0)),
+        vec2(14.0, 24.0),
+    );
+    if checked {
+        marker.paint_circle(
+            Pos2::new(7.0, 12.0),
+            8.0 / 3.0,
+            Some(theme.text),
+            None,
+            vec2(14.0, 24.0),
+        );
+    }
+    row.add(marker);
+    row.label_with_style(label, label_style(theme));
+    ui.add_with_response(row, id)
+}
+
+/// Draws a selectable label with the egui selected-state colors.
+pub fn selectable_label(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    text: &str,
+    selected: bool,
+) -> Response {
+    ui.button_selectable_with_id(id, text, selected)
+}
+
+/// Draws a horizontal progress bar.
+pub fn progress_bar(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    progress: f32,
+    width: f32,
+) -> Response {
+    let theme = Theme::default();
+    let height = 24.0;
+    let progress = progress.clamp(0.0, 1.0);
+    let size = vec2(width, height);
+    let radius = height * 0.5;
+    let mut stack = ui.stack(Padding::ZERO);
+    stack.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, size),
+        theme.extreme_bg,
+        radius,
+    );
+    let filled = (width * progress).max(radius.min(width));
+    stack.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, vec2(filled, height)),
+        theme.accent_dim,
+        radius,
+    );
+    stack.set_min_size(size);
+    ui.add_with_response(stack, id)
+}
+
+/// Draws an animated loading spinner.
+pub fn spinner(ui: &mut UiBuilder, id: impl Into<String>, size: f32) -> Response {
+    let theme = Theme::default();
+    let time = ui.input().time;
+    let size = vec2(size, size);
+    let radius = (size.y * 0.5 - 2.0).max(1.0);
+    let center = Pos2::new(size.x * 0.5, size.y * 0.5);
+    let n_points = (radius.round() as u32).clamp(8, 128);
+    let start_angle = time * std::f64::consts::TAU;
+    let end_angle = start_angle + 240_f64.to_radians() * time.sin();
+    let points = (0..n_points)
+        .map(|index| {
+            let t = f64::from(index) / f64::from(n_points);
+            let angle = start_angle + (end_angle - start_angle) * t;
+            let (sin, cos) = angle.sin_cos();
+            Pos2::new(
+                center.x + radius * cos as f32,
+                center.y + radius * sin as f32,
+            )
+        })
+        .collect();
+    let mut stack = ui.stack(Padding::ZERO);
+    stack.paint_line(points, theme.text, 3.0, size);
+    stack.set_min_size(size);
+    ui.add_with_response(stack, id)
+}
+
 /// Draws a switch and toggles `on` when pressed.
 pub fn switch(ui: &mut UiBuilder, id: impl Into<String>, label: &str, on: &mut bool) -> Response {
     let theme = Theme::default();

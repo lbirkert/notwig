@@ -141,3 +141,44 @@ fn window_draws_and_drags() {
     });
     assert_eq!(rect.min, Pos2::new(28.0, 24.0));
 }
+
+#[test]
+fn radio_button_reports_click_without_owning_the_selection() {
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(7.0, 12.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    let response = notwig_ui::widgets::radio_button(&mut ui, "radio", "Choice", false);
+    assert!(response.pressed());
+}
+
+#[test]
+fn progress_bar_and_spinner_use_interact_sizes() {
+    let mut ui = root(UiInput::default());
+    let progress = notwig_ui::widgets::progress_bar(&mut ui, "progress", 0.5, 220.0);
+    assert_eq!(progress.rect.height(), 24.0);
+    let spinner = notwig_ui::widgets::spinner(&mut ui, "spinner", 24.0);
+    assert_eq!(spinner.rect.size(), vec2(24.0, 24.0));
+}
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn selectable_label_carries_selected_state() {
+    let mut ui = root(UiInput::default());
+    let _ = notwig_ui::widgets::selectable_label(&mut ui, "selectable", "Selected", true);
+    let scene = ui.scene(vec2(400.0, 300.0));
+    fn selected(node: &notwig_ui::ui_layout::PlacedNode, id: &str) -> Option<bool> {
+        if let notwig_ui::ui_layout::PlacedKind::Button {
+            id: node_id,
+            selected,
+            ..
+        } = &node.kind
+            && node_id == id
+        {
+            return Some(*selected);
+        }
+        node.children.iter().find_map(|child| selected(child, id))
+    }
+    assert_eq!(selected(&scene.root, "selectable"), Some(true));
+}

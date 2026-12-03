@@ -771,6 +771,30 @@ impl UiBuilder {
         response
     }
 
+    /// Adds a selectable button with an egui-like selected state.
+    pub fn button_selectable_with_id(
+        &mut self,
+        id: impl Into<String>,
+        text: impl Into<String>,
+        selected: bool,
+    ) -> Response {
+        let id = id.into();
+        let style = UiTextStyle {
+            font: UiFont::proportional(12.0),
+            color: Theme::default().text,
+        };
+        let rect = self.push(UiNode::button_with_style(id.clone(), text, style, true));
+        if let Some(node) = self.nodes.last_mut()
+            && let UiKind::Button {
+                selected: node_selected,
+                ..
+            } = &mut node.kind
+        {
+            *node_selected = selected;
+        }
+        self.response(id, rect)
+    }
+
     /// Allocates a widget area and returns its interaction response.
     pub fn interact(&mut self, id: impl Into<String>, size: Vec2) -> Response {
         let id = id.into();

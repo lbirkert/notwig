@@ -1,0 +1,85 @@
+# egui parity for UiBuilder
+
+Goal: every egui widget/container primitive has a `UiBuilder` equivalent with
+the same layout, interaction, and visual behavior. Prefer calling egui's own
+widget/style code when a host-side adapter is possible; otherwise mirror the
+egui 0.32 source exactly.
+
+The showcase must render each supported primitive side by side with egui, and
+parity tests must compare geometry and, where possible, painted output.
+
+## Primitive status
+
+### Text and drawing
+- [x] label / styled label
+- [x] separator
+- [x] spacer
+- [x] filled/stroked rect, line, circle, polygon, image/texture primitives
+- [ ] explicit hyperlink
+
+### Buttons and selection
+- [x] button
+- [ ] selectable button / selectable label
+- [x] checkbox
+- [ ] radio button
+- [ ] toggle switch (not an egui primitive; keep custom)
+- [ ] image button
+- [ ] color picker
+
+### Values and progress
+- [x] horizontal slider (geometry mirrored; keyboard parity pending)
+- [x] drag value
+- [ ] progress bar
+- [ ] spinner
+- [ ] vertical slider
+
+### Text input
+- [x] single-line text edit (basic)
+- [ ] multiline text edit
+- [ ] selection, cursor movement, copy/paste, password mode
+- [ ] combo box / dropdown
+- [ ] text hint and validation
+
+### Containers and layout
+- [x] column, row, stack
+- [x] fixed-size child and explicit-rect child
+- [ ] scroll area
+- [ ] grid
+- [ ] collapsing header
+- [ ] menu button / menu
+- [ ] resize handle
+- [ ] frame/group
+- [ ] side panel / top panel / bottom panel
+- [ ] central panel
+- [ ] window
+- [ ] area
+- [ ] modal
+- [ ] popup
+- [ ] tooltip
+
+### Interaction parity
+- [x] hover state
+- [x] press/release/click capture
+- [x] pointer drag capture
+- [x] keyboard focus persistence
+- [ ] keyboard activation and arrow-key editing for every control
+- [ ] cursor icons
+- [ ] scroll offsets
+- [ ] clipping/scroll behavior
+- [ ] focus traversal (Tab/Shift+Tab)
+- [ ] accessibility/widget info parity
+
+### Rendering parity
+- [x] shared host font assets for measurement and paint
+- [x] egui theme colors for buttons/inputs
+- [ ] pixel-comparison harness against egui
+- [ ] parity coverage for every widget state (inactive/hover/active/focus)
+
+## Work order
+
+1. Value widgets: radio button, progress bar, spinner, selectable label.
+2. Text input parity: text edit selection/cursor, combo box.
+3. Containers: scroll area, collapsing header, frame, menu.
+4. Window/popup/modal/panel parity.
+5. Automated parity tests for layout and painted shapes; pixel comparison
+   harness for the showcase.

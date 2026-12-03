@@ -327,6 +327,8 @@ pub enum UiKind {
         hovered: bool,
         #[serde(default)]
         active: bool,
+        #[serde(default)]
+        selected: bool,
     },
     GuestEgui {
         key: String,
@@ -446,6 +448,7 @@ impl UiNode {
                 enabled,
                 hovered: false,
                 active: false,
+                selected: false,
             },
             size: SizePolicy::auto(),
         }
@@ -743,6 +746,7 @@ impl UiNode {
                 enabled,
                 hovered,
                 active,
+                selected,
             } => {
                 let wrap = if rect.width().is_finite() {
                     rect.width()
@@ -760,6 +764,7 @@ impl UiNode {
                         enabled: *enabled,
                         hovered: *hovered,
                         active: *active,
+                        selected: *selected,
                     },
                     children: Vec::new(),
                 }
@@ -828,6 +833,7 @@ pub enum PlacedKind {
         enabled: bool,
         hovered: bool,
         active: bool,
+        selected: bool,
     },
     GuestEgui {
         key: String,

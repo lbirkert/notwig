@@ -150,6 +150,7 @@ fn paint_node(
             enabled,
             hovered,
             active,
+            selected,
             ..
         } => {
             let (fill, stroke, color) = if !*enabled {
