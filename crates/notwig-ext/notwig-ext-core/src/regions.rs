@@ -56,3 +56,17 @@ pub const EP_CORE_ARRANGER: ExtensionPoint<dyn ArrangerRegion> =
 /// Core audio-editor bottom-panel point.
 pub const EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL: ExtensionPoint<dyn AudioEditorBottomPanelRegion> =
     ExtensionPoint::single("notwig.core.audio_editor_bottom_panel");
+
+/// Draws the MIDI-editor bottom panel.
+pub trait MidiEditorBottomPanelRegion: Send + Sync {
+    /// Draws the panel into `ui`.
+    fn draw(
+        &self,
+        state: &mut CoreUiState<'_>,
+        ui: UiBuilder,
+    ) -> Task<Result<UiBuilder, ExtensionError>>;
+}
+
+/// Core MIDI-editor bottom-panel point.
+pub const EP_CORE_MIDI_EDITOR_BOTTOM_PANEL: ExtensionPoint<dyn MidiEditorBottomPanelRegion> =
+    ExtensionPoint::single("notwig.core.midi_editor_bottom_panel");

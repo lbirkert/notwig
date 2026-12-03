@@ -11,9 +11,9 @@ use notwig_core::{
 use notwig_ext_api::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_ext_core::{
     AppExtension, ArrangerRegion, AudioEditorBottomPanelRegion, BODY_LEAF, BuilderArrangerRegion,
-    BuilderAudioEditorRegion, BuilderShellRegion, BuilderSidebarRegion, ClipEditorState,
-    CoreUiState, EP_CORE_ARRANGER, EP_CORE_SHELL, NotwigUi, RuntimeView, ShellRegion,
-    SidebarRegion,
+    BuilderAudioEditorRegion, BuilderMidiEditorRegion, BuilderShellRegion, BuilderSidebarRegion,
+    ClipEditorState, CoreUiState, EP_CORE_ARRANGER, EP_CORE_SHELL, MidiEditorBottomPanelRegion,
+    NotwigUi, RuntimeView, ShellRegion, SidebarRegion,
 };
 use uuid::Uuid;
 
@@ -529,4 +529,21 @@ fn builder_audio_editor_drags_a_slice() {
             .iter()
             .any(|intent| matches!(intent, notwig_ext_core::UiIntent::SetClipSlices { .. }))
     );
+}
+
+#[test]
+fn builder_midi_editor_is_empty_without_an_open_editor() {
+    let region = BuilderMidiEditorRegion;
+    let mut ui_state = NotwigUi::default();
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    assert_eq!(ui.size(), vec2(0.0, 0.0));
 }

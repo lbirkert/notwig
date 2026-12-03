@@ -69,7 +69,8 @@ pub use format::{format_db, format_param};
 pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};
 pub use regions::{
     ArrangerRegion, AudioEditorBottomPanelRegion, EP_CORE_ARRANGER,
-    EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL, EP_CORE_SHELL, EP_CORE_SIDEBAR, ShellRegion, SidebarRegion,
+    EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL, EP_CORE_MIDI_EDITOR_BOTTOM_PANEL, EP_CORE_SHELL,
+    EP_CORE_SIDEBAR, MidiEditorBottomPanelRegion, ShellRegion, SidebarRegion,
 };
 pub use runtime::{
     AudioChannelConfig, AudioChannelDirection, AudioChannelFormat, AudioDeviceView,
@@ -90,6 +91,7 @@ pub use views::audio_editor::region::BuilderAudioEditorRegion;
 pub use views::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
 pub use views::info::region::BuilderSidebarRegion;
 pub use views::midi_editor::MidiEditorState;
+pub use views::midi_editor::region::BuilderMidiEditorRegion;
 pub use views::settings::SettingsCategory;
 pub use views::shell::{
     BODY_LEAF, BuilderShellRegion, NotwigUi, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH,
