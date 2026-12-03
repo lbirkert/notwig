@@ -1171,6 +1171,47 @@ legacy editors cannot be ported without rebuilding it:
     checkboxes where the legacy UI had actionable cards, selectors, and
     editors; many corresponding intents are never emitted.
 
+## 14. Consolidated "ported but verify" checklist
+
+These are present in the new tree but should be tested against the old app before
+being considered done.
+
+- [ ] Shell region layout: root column wrapper, app-bar padding, status-bar
+  separator, centered icon buttons, `set_min_size` calls.
+- [ ] Top bar transport buttons, tempo/numerator drag values, denominator
+  cycling, CPU button, position readouts.
+- [ ] FILE menu flat list, settings/render entries, Escape close.
+- [ ] Status bar info/device/clip toggles and hide/show device action.
+- [ ] Command palette focus, Up/Down/Enter/Escape, disabled commands, extension
+  command execution.
+- [ ] Splash fade-in/out and workspace hiding.
+- [ ] Recovery window candidate selection, recover/discard, dim overlay.
+- [ ] Info panel track rename/active/volume/pan/mute/solo/comment/device list.
+- [ ] Info panel clip rename/mute/gain/duplicate/delete.
+- [ ] Info panel device bypass/active.
+- [ ] Arranger clip move, end resize, time selection, double-click create,
+  track add, M/S toggles.
+- [ ] Arranger playhead always-on behavior.
+- [ ] Audio editor sub-editor tabs, slice move/trim, range selection, gain
+  polyline, extension leaf.
+- [ ] Audio editor slice-width math and wave/header coordinates.
+- [ ] MIDI editor note move/resize-end/create/delete, marquee, velocity lane,
+  PreviewNote on click.
+- [ ] MIDI editor viewport used by double-click creation and pitch-scroll
+  initialization.
+- [ ] Device editor selected device header, chain buttons, up-to-8 parameter
+  sliders, fake EQ, guest leaf.
+- [ ] Device editor parameter IDs/ranges and chain selection.
+- [ ] Settings audio page driver/device/rate buttons, block-size sliders,
+  Apply/Revert, error/warning.
+- [ ] Extension bottom-panel guest leaf focus and input forwarding.
+- [ ] Widgets: checkbox 14 px layout, slider 24 px rail/no fill, toggle switch,
+  radio/progress/spinner/selectable.
+- [ ] Text edit cursor/selection/copy/paste and focus persistence.
+- [ ] Theme palette changes for builder and renderer.
+- [ ] Overlay/popup clip-rect escape behavior.
+- [ ] New pixel/parity tests cover only primitives, not full regions.
+
 ## Audit trail
 
 This document was committed incrementally against the old tree at
