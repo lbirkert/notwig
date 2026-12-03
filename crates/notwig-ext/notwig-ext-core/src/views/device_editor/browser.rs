@@ -2,7 +2,7 @@
 
 use notwig_core::{DeviceChainId, TrackId};
 
-use crate::shell::NotwigUi;
+use crate::shell::AppUiState;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeviceBrowserState {
@@ -14,7 +14,7 @@ pub struct DeviceBrowserState {
     pub focus_search: bool,
 }
 
-impl NotwigUi {
+impl AppUiState {
     pub(crate) fn open_device_browser(
         &mut self,
         track_id: TrackId,

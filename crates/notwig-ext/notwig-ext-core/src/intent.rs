@@ -324,6 +324,9 @@ pub enum UiIntent {
     SaveProjectNamed(String),
     CancelProjectPicker,
     DownloadProject,
+    RecoverAutosave,
+    DiscardRecovery,
+    SelectRecoveryCandidate(PathBuf),
     RenderMixdownRange {
         start: TimeMus,
         end: TimeMus,

@@ -14,7 +14,7 @@ use crate::regions::{
 };
 use crate::state::OpenedEditor;
 use crate::ui_state::CoreUiState;
-use crate::{Icon, NotwigUi};
+use crate::{AppUiState, Icon};
 
 const APP_BAR_HEIGHT: f32 = 28.0;
 const TOP_BAR_HEIGHT: f32 = 34.0;
@@ -304,7 +304,7 @@ fn status_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
 }
 
 #[allow(dead_code)]
-fn _keep_notwig_ui_type(_: &NotwigUi) {}
+fn _keep_notwig_ui_type(_: &AppUiState) {}
 
 fn color32(color: egui::Color32) -> UiColor {
     UiColor::rgba(color.r(), color.g(), color.b(), color.a())
@@ -743,6 +743,7 @@ fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
 
 fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     let theme = Theme::default();
+    recovery_window(ui, state);
     device_browser_window(ui, state);
     let screen = state.ctx.screen_rect();
     draw_window(
@@ -1580,4 +1581,115 @@ fn settings_category_label(category: crate::views::settings::SettingsCategory) -
         crate::views::settings::SettingsCategory::Extensions => "Extensions",
         crate::views::settings::SettingsCategory::Audio => "Audio",
     }
+}
+
+fn recovery_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+    let Some(recovery) = state.runtime.recovery.clone() else {
+        return;
+    };
+    let theme = Theme::default();
+    let screen = state.ctx.screen_rect();
+    let dim_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, screen.size());
+    let mut dim = ui.child_at(screen);
+    dim.rect_filled(dim_rect, UiColor::rgba(0, 0, 0, 120), 0.0);
+    ui.overlay(dim, screen);
+    draw_window(
+        ui,
+        state,
+        "recovery",
+        "Recover unsaved changes?",
+        egui::Rect::from_min_size(
+            egui::pos2(screen.center().x - 260.0, screen.top() + 100.0),
+            vec2(520.0, 360.0),
+        ),
+        true,
+        |ui, state| {
+            ui.label_with_style(
+                "A previous session did not close cleanly. Autosave snapshots are available.",
+                UiTextStyle {
+                    font: UiFont::proportional(12.0),
+                    color: theme.text,
+                },
+            );
+            if recovery.candidates.is_empty() {
+                ui.label_with_style(
+                    format!("Project: {}", recovery.project_name),
+                    UiTextStyle {
+                        font: UiFont::proportional(12.0),
+                        color: theme.text_muted,
+                    },
+                );
+                if let Some(bundle) = &recovery.bundle {
+                    ui.label_with_style(
+                        format!("Bundle: {}", bundle.display()),
+                        UiTextStyle {
+                            font: UiFont::proportional(11.0),
+                            color: theme.text_muted,
+                        },
+                    );
+                }
+            } else {
+                ui.label_with_style(
+                    "Select a project to recover or discard its autosaves.",
+                    UiTextStyle {
+                        font: UiFont::proportional(12.0),
+                        color: theme.text_muted,
+                    },
+                );
+                let mut list = ui.column(2.0, Padding::ZERO);
+                for candidate in &recovery.candidates {
+                    let selected = recovery.selected.as_ref() == Some(&candidate.bundle);
+                    let label = format!(
+                        "{} {} ({} autosave(s))",
+                        if selected { ">" } else { " " },
+                        candidate.project_name,
+                        candidate.autosave_count
+                    );
+                    if list
+                        .button_with_id(
+                            format!("recovery.candidate.{}", candidate.bundle.display()),
+                            label,
+                        )
+                        .pressed()
+                    {
+                        state
+                            .ui
+                            .emit(UiIntent::SelectRecoveryCandidate(candidate.bundle.clone()));
+                    }
+                    list.label_with_style(
+                        candidate.bundle.display().to_string(),
+                        UiTextStyle {
+                            font: UiFont::proportional(10.0),
+                            color: theme.text_muted,
+                        },
+                    );
+                }
+                ui.add(list);
+            }
+            if let Some(error) = &recovery.error {
+                ui.label_with_style(
+                    error.clone(),
+                    UiTextStyle {
+                        font: UiFont::proportional(11.0),
+                        color: UiColor::rgb(240, 120, 110),
+                    },
+                );
+            }
+            ui.separator();
+            let mut actions = ui.row(8.0, Padding::ZERO);
+            if actions
+                .button_with_id("recovery.recover", "Recover latest autosave")
+                .pressed()
+            {
+                state.ui.emit(UiIntent::RecoverAutosave);
+            }
+            if actions
+                .button_with_id("recovery.discard", "Discard")
+                .pressed()
+            {
+                state.ui.emit(UiIntent::DiscardRecovery);
+            }
+            ui.add(actions);
+        },
+    );
 }

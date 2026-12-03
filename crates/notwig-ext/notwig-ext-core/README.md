@@ -14,7 +14,8 @@ The code lives here until it is split into dedicated `notwig-ext-*` crates.
 
 ## Owns
 
-- The application shell and arranger.
+- The application shell and arranger, composed with `UiBuilder` regions.
+- `AppUiState`, the host-owned region state container (not a draw entrypoint).
 - Audio clip, MIDI, device, info, settings, render, and DSP views.
 - View state, intents, command catalog/shortcuts, waveform cache, and formatting.
 - Core extension widgets, icons, theme, and clipboard projection types.

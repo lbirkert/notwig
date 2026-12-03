@@ -1,7 +1,7 @@
 use notwig_core::ProjectDoc;
 use notwig_core::tracks::TrackKind;
 use notwig_ext_core::test_api::shell::handle_shortcuts;
-use notwig_ext_core::{EditFocus, NotwigUi, OpenedEditor, RuntimeView, UiIntent};
+use notwig_ext_core::{AppUiState, EditFocus, OpenedEditor, RuntimeView, UiIntent};
 
 fn clip_editor_doc() -> ProjectDoc {
     let meta = notwig_core::Meta {
@@ -82,7 +82,7 @@ fn timeline_duplicate_advances_node_selection() {
     let track = notwig_core::TrackId::from_uuid(uuid::Uuid::from_u128(2));
     let runtime = RuntimeView::default();
     let ctx = egui::Context::default();
-    let mut ui = NotwigUi::default();
+    let mut ui = AppUiState::default();
     ui.state.selection.select_clip(clip, track, false);
     let _ = ctx.run(
         egui::RawInput {
@@ -124,7 +124,7 @@ fn shortcut_intents(
         (notwig_core::ClipId::nil(), notwig_core::TrackId::nil()),
         |(id, clip)| (*id, clip.track_id),
     );
-    let mut ui = NotwigUi::default();
+    let mut ui = AppUiState::default();
     ui.state.selection.select_clip(clip, track, false);
     ui.open_clip_editor(clip);
     ui.edit_focus = EditFocus::Timeline;
@@ -197,7 +197,7 @@ fn timeline_shortcuts_still_run_while_clip_editor_is_open() {
     let track = notwig_core::TrackId::nil();
     let runtime = RuntimeView::default();
     let ctx = egui::Context::default();
-    let mut ui = NotwigUi::default();
+    let mut ui = AppUiState::default();
     ui.state.selection.select_clip(clip, track, false);
     ui.open_clip_editor(clip);
     ui.edit_focus = EditFocus::Timeline;
@@ -221,7 +221,7 @@ fn timeline_shortcuts_still_run_while_clip_editor_is_open() {
 
 #[test]
 fn editors_are_mutually_exclusive() {
-    let mut ui = NotwigUi::default();
+    let mut ui = AppUiState::default();
     assert_eq!(ui.currently_opened, Some(OpenedEditor::DeviceEditor));
     ui.open_clip_editor(notwig_core::ClipId::nil());
     assert!(ui.clip_editor.is_some());
@@ -279,7 +279,7 @@ fn track_creation_shortcuts_emit_create_track_intents() {
     );
 }
 
-fn press_command_l(doc: &ProjectDoc, ui: &mut NotwigUi) -> Vec<UiIntent> {
+fn press_command_l(doc: &ProjectDoc, ui: &mut AppUiState) -> Vec<UiIntent> {
     let command = egui::Modifiers {
         command: true,
         ..Default::default()
@@ -414,7 +414,7 @@ fn loop_selection_uses_selected_clip_bounds() {
     let doc = timeline_doc();
     let clip = notwig_core::ClipId::from_uuid(uuid::Uuid::from_u128(20));
     let track = notwig_core::TrackId::from_uuid(uuid::Uuid::from_u128(2));
-    let mut ui = NotwigUi::default();
+    let mut ui = AppUiState::default();
     ui.state.selection.select_clip(clip, track, false);
 
     let intents = press_command_l(&doc, &mut ui);
@@ -438,7 +438,7 @@ fn loop_selection_spans_mixed_midi_and_audio_clips() {
     let audio = notwig_core::ClipId::from_uuid(uuid::Uuid::from_u128(60));
     let midi_track = notwig_core::TrackId::from_uuid(uuid::Uuid::from_u128(2));
     let audio_track = notwig_core::TrackId::from_uuid(uuid::Uuid::from_u128(3));
-    let mut ui = NotwigUi::default();
+    let mut ui = AppUiState::default();
     ui.state
         .selection
         .select_clips(&[(midi, midi_track), (audio, audio_track)]);
@@ -460,7 +460,7 @@ fn loop_selection_spans_mixed_midi_and_audio_clips() {
 #[test]
 fn loop_selection_without_a_selection_toggles_the_loop() {
     let doc = timeline_doc();
-    let mut ui = NotwigUi::default();
+    let mut ui = AppUiState::default();
 
     let intents = press_command_l(&doc, &mut ui);
 
@@ -491,7 +491,7 @@ fn device_doc() -> (ProjectDoc, notwig_core::TrackId, notwig_core::DeviceId) {
 }
 
 fn run_shortcut(
-    ui: &mut NotwigUi,
+    ui: &mut AppUiState,
     doc: &ProjectDoc,
     events: Vec<egui::Event>,
     modifiers: egui::Modifiers,
@@ -516,7 +516,7 @@ fn run_shortcut(
 #[test]
 fn alt_a_toggles_selected_device_instead_of_its_track() {
     let (doc, track, device) = device_doc();
-    let mut ui = NotwigUi::default();
+    let mut ui = AppUiState::default();
     ui.state.selection.select_device(device, track, false);
     ui.edit_focus = EditFocus::Timeline;
     let modifiers = egui::Modifiers {
@@ -550,7 +550,7 @@ fn alt_a_toggles_selected_device_instead_of_its_track() {
 fn alt_a_does_not_toggle_devices_or_tracks_while_an_editor_is_focused() {
     let (doc, track, device) = device_doc();
     let clip = notwig_core::ClipId::from_uuid(uuid::Uuid::from_u128(20));
-    let mut ui = NotwigUi::default();
+    let mut ui = AppUiState::default();
     ui.state.selection.select_device(device, track, false);
     ui.open_midi_editor(clip);
     let modifiers = egui::Modifiers {
@@ -584,7 +584,7 @@ fn alt_a_does_not_toggle_devices_or_tracks_while_an_editor_is_focused() {
 #[test]
 fn device_copy_cut_and_paste_shortcuts_emit_device_intents() {
     let (doc, track, device) = device_doc();
-    let mut ui = NotwigUi::default();
+    let mut ui = AppUiState::default();
     ui.state.selection.select_device(device, track, false);
     ui.edit_focus = EditFocus::Timeline;
     let command = egui::Modifiers {

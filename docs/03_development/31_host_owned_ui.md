@@ -298,6 +298,10 @@ viewport.
   rectangles and the host composites the returned frames.
 - All application views in `notwig-ext-core` use `UiBuilder`; the crate contains
   no `egui::Ui` view code.
+- `notwig-app` contains no `egui::Ui`, `Window`, `Modal`, or `Area` view code.
+  Recovery dialogs are builder windows; native plugin editors are platform
+  windows owned by the engine.
+- `AppUiState` is host-owned region state, not a draw entrypoint.
 
 See [`Extension System`](19_extension_system.md) and
 [`Task Runtime and Polling ABI`](30_task_runtime.md) for the surrounding

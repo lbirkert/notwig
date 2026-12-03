@@ -8,9 +8,9 @@ use notwig_core::{ClipPayload, Curve, ProjectDoc};
 
 use crate::views::audio_editor::AudioSubEditor;
 
-use super::NotwigUi;
+use super::AppUiState;
 
-impl NotwigUi {
+impl AppUiState {
     pub fn apply_selection(&mut self, selection: &ProjectSelection) {
         self.state.selection = selection.arranger.clone();
         match &selection.editor {

@@ -1,7 +1,6 @@
 use std::path::PathBuf;
 use std::sync::mpsc;
 
-use eframe::egui;
 use notwig_core::TimeMus;
 use notwig_ext_core::NotificationKind;
 
@@ -55,39 +54,28 @@ impl NotwigApp {
         self.workspace.status = Some(message);
     }
 
-    pub(super) fn show_recovery_dialog(&mut self, ctx: &egui::Context) {
-        if !self.workspace.recovery_offered {
-            return;
+    pub(super) fn effective_recovery_selection(&self) -> Option<PathBuf> {
+        if self.workspace.recovery_candidates.is_empty() {
+            return self.workspace.bundle.clone();
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        if !self.workspace.recovery_candidates.is_empty() {
-            self.show_recovery_candidates_dialog(ctx);
-            return;
-        }
-        let mut recover = false;
-        let mut discard = false;
-        egui::Modal::new(egui::Id::new("recovery-modal")).show(ctx, |ui| {
-            ui.set_max_width(460.0);
-            ui.heading("Recover unsaved changes?");
-            ui.label("A previous session did not close cleanly. Autosave snapshots are available.");
-            ui.label(format!("Project: {}", self.workspace.doc.meta.name));
-            if let Some(bundle) = &self.workspace.bundle {
-                ui.label(format!("Bundle: {}", bundle.display()));
-            }
-            if let Some(error) = &self.recovery_error {
-                ui.colored_label(ui.visuals().error_fg_color, error);
-            }
-            ui.separator();
-            ui.horizontal(|ui| {
-                if ui.button("Recover latest autosave").clicked() {
-                    recover = true;
-                }
-                if ui.button("Discard").clicked() {
-                    discard = true;
-                }
-            });
-        });
-        if recover {
+        self.recovery_selection
+            .clone()
+            .filter(|bundle| {
+                self.workspace
+                    .recovery_candidates
+                    .iter()
+                    .any(|candidate| &candidate.bundle == bundle)
+            })
+            .or_else(|| {
+                self.workspace
+                    .recovery_candidates
+                    .first()
+                    .map(|candidate| candidate.bundle.clone())
+            })
+    }
+
+    pub(super) fn recover_autosave(&mut self) {
+        if self.workspace.recovery_candidates.is_empty() {
             match self.workspace.recover_latest_autosave() {
                 Ok(()) => {
                     self.recovery_error = None;
@@ -100,7 +88,28 @@ impl NotwigApp {
                     self.recovery_error = Some(format!("Could not recover autosave: {err}"));
                 }
             }
-        } else if discard {
+            return;
+        }
+        let Some(bundle) = self.effective_recovery_selection() else {
+            return;
+        };
+        match self.workspace.recover_candidate(&bundle) {
+            Ok(()) => {
+                self.recovery_error = None;
+                self.recovery_selection = None;
+                self.fallback_playhead = self.workspace.doc.transport.playhead.as_f64();
+                self.ui.state.selection.clear();
+                self.restart_audio();
+                self.notify_info("Recovered latest autosave.".into());
+            }
+            Err(err) => {
+                self.recovery_error = Some(format!("Could not recover autosave: {err}"));
+            }
+        }
+    }
+
+    pub(super) fn discard_recovery(&mut self) {
+        if self.workspace.recovery_candidates.is_empty() {
             match self.workspace.discard_recovery() {
                 Ok(()) => {
                     self.recovery_error = None;
@@ -111,88 +120,23 @@ impl NotwigApp {
                     self.recovery_error = Some(format!("Could not discard autosaves: {err}"));
                 }
             }
+            return;
         }
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn show_recovery_candidates_dialog(&mut self, ctx: &egui::Context) {
-        let candidates = self.workspace.recovery_candidates.clone();
-        if self.recovery_selection.as_ref().is_none_or(|selected| {
-            !candidates
-                .iter()
-                .any(|candidate| &candidate.bundle == selected)
-        }) {
-            self.recovery_selection = candidates.first().map(|candidate| candidate.bundle.clone());
-        }
-        let mut select = None;
-        let mut recover = false;
-        let mut discard = false;
-        egui::Modal::new(egui::Id::new("recovery-modal")).show(ctx, |ui| {
-            ui.set_max_width(520.0);
-            ui.heading("Recover unsaved projects?");
-            ui.label(
-                "One or more projects did not close cleanly. Select a project to recover or discard its autosaves.",
-            );
-            if let Some(error) = &self.recovery_error {
-                ui.colored_label(ui.visuals().error_fg_color, error);
-            }
-            ui.separator();
-            for candidate in &candidates {
-                let selected = self.recovery_selection.as_ref() == Some(&candidate.bundle);
-                let label = format!(
-                    "{} ({} autosave(s))\n{}",
-                    candidate.project_name,
-                    candidate.autosave_count,
-                    candidate.bundle.display()
-                );
-                if ui.selectable_label(selected, label).clicked() {
-                    select = Some(candidate.bundle.clone());
-                }
-            }
-            ui.separator();
-            ui.horizontal(|ui| {
-                if ui.button("Recover latest autosave").clicked() {
-                    recover = true;
-                }
-                if ui.button("Discard").clicked() {
-                    discard = true;
-                }
-            });
-        });
-        if let Some(bundle) = select {
-            self.recovery_selection = Some(bundle);
-        }
-        let Some(bundle) = self.recovery_selection.clone() else {
+        let Some(bundle) = self.effective_recovery_selection() else {
             return;
         };
-        if recover {
-            match self.workspace.recover_candidate(&bundle) {
-                Ok(()) => {
-                    self.recovery_error = None;
-                    self.recovery_selection = None;
-                    self.fallback_playhead = self.workspace.doc.transport.playhead.as_f64();
-                    self.ui.state.selection.clear();
-                    self.restart_audio();
-                    self.notify_info("Recovered latest autosave.".into());
-                }
-                Err(err) => {
-                    self.recovery_error = Some(format!("Could not recover autosave: {err}"));
-                }
+        match self.workspace.discard_candidate(&bundle) {
+            Ok(()) => {
+                self.recovery_error = None;
+                self.recovery_selection = None;
+                self.fallback_playhead = self.workspace.doc.transport.playhead.as_f64();
+                self.ui.state.selection.clear();
+                self.workspace.begin_session();
+                self.restart_audio();
+                self.notify_info("Discarded recovery autosaves.".into());
             }
-        } else if discard {
-            match self.workspace.discard_candidate(&bundle) {
-                Ok(()) => {
-                    self.recovery_error = None;
-                    self.recovery_selection = None;
-                    self.fallback_playhead = self.workspace.doc.transport.playhead.as_f64();
-                    self.ui.state.selection.clear();
-                    self.workspace.begin_session();
-                    self.restart_audio();
-                    self.notify_info("Discarded recovery autosaves.".into());
-                }
-                Err(err) => {
-                    self.recovery_error = Some(format!("Could not discard autosaves: {err}"));
-                }
+            Err(err) => {
+                self.recovery_error = Some(format!("Could not discard autosaves: {err}"));
             }
         }
     }

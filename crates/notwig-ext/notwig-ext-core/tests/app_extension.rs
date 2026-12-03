@@ -10,12 +10,12 @@ use notwig_core::{
 };
 use notwig_ext_api::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_ext_core::{
-    AppExtension, ArrangerRegion, AudioEditorBottomPanelRegion, AudioSubEditor,
+    AppExtension, AppUiState, ArrangerRegion, AudioEditorBottomPanelRegion, AudioSubEditor,
     AutomationEditorRegion, AutomationEditorState, BuilderArrangerRegion, BuilderAudioEditorRegion,
     BuilderAutomationEditorRegion, BuilderDeviceEditorRegion, BuilderMidiEditorRegion,
     BuilderShellRegion, BuilderSidebarRegion, ClipEditorState, CoreUiState, DeviceEditorRegion,
-    EP_CORE_ARRANGER, EP_CORE_SHELL, MidiEditorBottomPanelRegion, MidiEditorState, NotwigUi,
-    RuntimeView, ShellRegion, SidebarRegion,
+    EP_CORE_ARRANGER, EP_CORE_SHELL, MidiEditorBottomPanelRegion, MidiEditorState, RuntimeView,
+    ShellRegion, SidebarRegion,
 };
 use uuid::Uuid;
 
@@ -208,7 +208,7 @@ fn core_app_composes_regions() {
         .unwrap();
 
     let app = AppExtension::from_registry(&registry);
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -225,7 +225,7 @@ fn core_app_composes_regions() {
 #[test]
 fn core_app_without_regions_draws_the_builder_shell() {
     let app = AppExtension::default();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -251,7 +251,7 @@ fn builder_shell_does_not_emit_a_legacy_body_leaf() {
         )
         .unwrap();
     let app = AppExtension::from_registry(&registry);
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -276,7 +276,7 @@ fn builder_shell_composes_the_sidebar() {
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -294,7 +294,7 @@ fn builder_shell_composes_the_sidebar() {
 #[test]
 fn builder_sidebar_draws_an_empty_selection() {
     let region = BuilderSidebarRegion;
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -312,7 +312,7 @@ fn builder_sidebar_draws_an_empty_selection() {
 #[test]
 fn builder_arranger_draws_the_empty_timeline() {
     let region = BuilderArrangerRegion::default();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -333,7 +333,7 @@ fn builder_arranger_drags_a_clip() {
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = egui::Context::default();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 300.0));
     let mut drag_intent = false;
 
@@ -396,7 +396,7 @@ fn builder_arranger_drags_a_clip() {
 #[test]
 fn builder_audio_editor_is_empty_without_an_open_editor() {
     let region = BuilderAudioEditorRegion;
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -416,7 +416,7 @@ fn builder_audio_editor_draws_an_open_clip() {
     let doc = doc_with_audio_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.clip_editor = Some(ClipEditorState::new(id::<Clip>(60)));
     let mut state = CoreUiState {
         ui: &mut ui_state,
@@ -434,7 +434,7 @@ fn builder_audio_editor_selects_a_slice() {
     let doc = doc_with_audio_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.clip_editor = Some(ClipEditorState::new(id::<Clip>(60)));
     let slice = SliceId::from_uuid(Uuid::from_u128(3000));
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
@@ -479,7 +479,7 @@ fn builder_audio_editor_drags_a_slice() {
     let doc = doc_with_audio_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.clip_editor = Some(ClipEditorState::new(id::<Clip>(60)));
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
 
@@ -548,7 +548,7 @@ fn builder_audio_editor_drags_a_slice() {
 #[test]
 fn builder_midi_editor_is_empty_without_an_open_editor() {
     let region = BuilderMidiEditorRegion::default();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -568,7 +568,7 @@ fn builder_midi_editor_selects_a_note() {
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
     let note = notwig_core::NoteId::from_uuid(Uuid::from_u128(9000));
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
@@ -613,7 +613,7 @@ fn builder_midi_editor_drags_a_note() {
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
 
@@ -682,7 +682,7 @@ fn builder_midi_editor_drags_a_note() {
 #[test]
 fn builder_device_editor_draws_without_a_selection() {
     let region = BuilderDeviceEditorRegion;
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -699,7 +699,7 @@ fn builder_device_editor_draws_without_a_selection() {
 #[test]
 fn builder_device_editor_draws_the_browser() {
     let region = BuilderDeviceEditorRegion;
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     notwig_ext_core::open_device_browser(&mut ui_state, id::<Track>(2), id::<DeviceChain>(102), 0);
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -724,7 +724,7 @@ fn builder_shell_draws_the_help_window() {
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.show_help = true;
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -742,7 +742,7 @@ fn builder_shell_draws_the_help_window() {
 #[test]
 fn builder_automation_editor_draws_an_open_lane() {
     let region = BuilderAutomationEditorRegion;
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::AutomationEditor);
     ui_state.automation_editor = Some(AutomationEditorState::new(
         notwig_core::AutomationLaneId::from_uuid(Uuid::from_u128(42)),
@@ -771,7 +771,7 @@ fn builder_shell_emits_an_extension_panel_leaf() {
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.open_extension_bottom_panel("test.panel");
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -802,7 +802,7 @@ fn builder_shell_draws_the_device_browser_window() {
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     notwig_ext_core::open_device_browser(&mut ui_state, id::<Track>(2), id::<DeviceChain>(102), 0);
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -828,7 +828,7 @@ fn builder_shell_draws_the_render_and_dsp_windows() {
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.render_open = true;
     ui_state.dsp_open = true;
     let doc = doc();
@@ -854,7 +854,7 @@ fn builder_shell_draws_the_project_picker() {
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let doc = doc();
     let mut runtime = RuntimeView::default();
     runtime.project_picker = Some(notwig_ext_core::runtime::ProjectPickerView {
@@ -886,7 +886,7 @@ fn builder_shell_draws_the_settings_window() {
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.settings_open = true;
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -907,7 +907,7 @@ fn builder_sidebar_draws_clip_and_time_selections() {
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state
         .state
         .selection
@@ -941,7 +941,7 @@ fn builder_arranger_ruler_sets_the_play_start() {
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = egui::Context::default();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 300.0));
     let _ = context.run(
         egui::RawInput {
@@ -981,7 +981,7 @@ fn builder_arranger_resizes_a_clip() {
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = egui::Context::default();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 300.0));
     for (x, pressed) in [(398.0, true), (450.0, false)] {
         let _ = context.run(
@@ -1023,7 +1023,7 @@ fn builder_midi_editor_edits_velocity() {
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
     for (y, pressed) in [(180.0, true), (170.0, false)] {
@@ -1066,7 +1066,7 @@ fn builder_midi_editor_resizes_a_note() {
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
     for (x, pressed) in [(167.0, true), (210.0, false)] {
@@ -1109,7 +1109,7 @@ fn builder_midi_editor_creates_a_note_on_double_click() {
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
     let pos = egui::pos2(200.0, 100.0);
@@ -1185,7 +1185,7 @@ fn builder_arranger_creates_a_clip_on_double_click() {
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = egui::Context::default();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.state.viewport.pixels_per_beat = 20.0;
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 300.0));
     let pos = egui::pos2(350.0, 112.0);
@@ -1238,7 +1238,7 @@ fn builder_arranger_drags_a_time_selection() {
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = egui::Context::default();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.state.viewport.pixels_per_beat = 20.0;
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
     let frames = [
@@ -1281,7 +1281,7 @@ fn builder_midi_editor_deletes_a_note_on_double_click() {
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
     let pos = egui::pos2(80.0, 140.0);
@@ -1323,7 +1323,7 @@ fn builder_midi_editor_marquee_selects_notes() {
     let doc = doc_with_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
     let note = notwig_core::NoteId::from_uuid(Uuid::from_u128(9000));
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
@@ -1372,7 +1372,7 @@ fn builder_audio_editor_drags_a_range_selection() {
     let doc = doc_with_audio_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let mut editor = ClipEditorState::new(id::<Clip>(60));
     editor.sub_editor = AudioSubEditor::Gain;
     ui_state.clip_editor = Some(editor);
@@ -1421,7 +1421,7 @@ fn builder_audio_editor_emits_an_extension_sub_editor_leaf() {
     let doc = doc_with_audio_clip();
     let runtime = RuntimeView::default();
     let context = ctx();
-    let mut ui_state = NotwigUi::default();
+    let mut ui_state = AppUiState::default();
     let mut editor = ClipEditorState::new(id::<Clip>(60));
     editor.sub_editor = AudioSubEditor::Extension("test.editor".into());
     ui_state.clip_editor = Some(editor);
@@ -1440,4 +1440,41 @@ fn builder_audio_editor_emits_an_extension_sub_editor_leaf() {
             id::<Clip>(60),
             "test.editor"
         )));
+}
+
+#[test]
+fn builder_shell_draws_the_recovery_window() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let mut ui_state = AppUiState::default();
+    let doc = doc();
+    let runtime = RuntimeView {
+        recovery: Some(notwig_ext_core::RecoveryView {
+            project_name: "Demo".into(),
+            bundle: Some("demo.notwig".into()),
+            error: Some("Could not read the last autosave.".into()),
+            candidates: vec![notwig_ext_core::RecoveryCandidateView {
+                bundle: "demo.notwig".into(),
+                project_name: "Demo".into(),
+                autosave_count: 3,
+            }],
+            selected: Some("demo.notwig".into()),
+        }),
+        ..RuntimeView::default()
+    };
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    assert!(ui.size().y > 0.0);
 }

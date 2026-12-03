@@ -2,9 +2,9 @@ use egui::Align2;
 
 use crate::theme;
 
-use super::NotwigUi;
+use super::AppUiState;
 
-impl NotwigUi {
+impl AppUiState {
     /// Paints the startup wordmark without taking input or blocking the UI.
     ///
     /// `content_opacity` fades the logo/wordmark and `background_opacity`

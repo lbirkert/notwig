@@ -446,7 +446,7 @@ fn expand_ui(
     };
     let request_ident = sibling_path(trait_path, "Request");
     let response_ident = sibling_path(trait_path, "Response");
-    let ui_object_ident = format_ident!("NotwigUi{}", self_ident);
+    let ui_object_ident = format_ident!("AppUiState{}", self_ident);
     let (response_default, frame_init) = match kind {
         UiKind::BottomPanel => (
             quote!(::notwig_ext_api::BottomPanelResponse::none()),

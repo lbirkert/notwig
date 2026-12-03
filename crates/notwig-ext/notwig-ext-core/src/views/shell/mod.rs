@@ -25,7 +25,12 @@ mod splash;
 
 pub use region::{BuilderShellRegion, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH};
 
-pub struct NotwigUi {
+/// Host-owned UI state shared by the extension regions.
+///
+/// This is state, not a drawing entrypoint: the app draws only through
+/// `AppExtension::draw`, and regions read or mutate this container while
+/// building their `UiBuilder` trees.
+pub struct AppUiState {
     pub state: UiState,
     pub intents: Vec<UiIntent>,
     pub registry: DeviceRegistry,
@@ -89,7 +94,7 @@ pub struct NotwigUi {
     pub window_rects: BTreeMap<String, egui::Rect>,
 }
 
-impl Default for NotwigUi {
+impl Default for AppUiState {
     fn default() -> Self {
         Self {
             state: UiState::default(),
@@ -157,7 +162,7 @@ impl Default for NotwigUi {
     }
 }
 
-impl NotwigUi {
+impl AppUiState {
     pub fn set_device_panel_host(&mut self, host: Option<Box<dyn notwig_core::DevicePanelHost>>) {
         self.device_panel_host = host;
         self.last_extension_frames.clear();
@@ -552,7 +557,7 @@ pub mod test_api {
     use super::*;
 
     pub fn handle_shortcuts(
-        ui: &mut NotwigUi,
+        ui: &mut AppUiState,
         ctx: &egui::Context,
         doc: &ProjectDoc,
         runtime: &RuntimeView,
@@ -561,59 +566,59 @@ pub mod test_api {
     }
 
     pub fn set_extension_commands(
-        ui: &mut NotwigUi,
+        ui: &mut AppUiState,
         commands: Vec<notwig_core::CommandDescriptor>,
     ) {
         ui.set_extension_commands(commands);
     }
 
     pub fn set_extension_audio_sub_editors(
-        ui: &mut NotwigUi,
+        ui: &mut AppUiState,
         editors: Vec<notwig_core::AudioSubEditorDescriptor>,
     ) {
         ui.set_extension_audio_sub_editors(editors);
     }
 
     pub fn set_audio_sub_editor_host(
-        ui: &mut NotwigUi,
+        ui: &mut AppUiState,
         host: Option<Box<dyn notwig_core::AudioSubEditorHost>>,
     ) {
         ui.set_audio_sub_editor_host(host);
     }
 
     pub fn set_bottom_panel_host(
-        ui: &mut NotwigUi,
+        ui: &mut AppUiState,
         host: Option<Box<dyn notwig_core::BottomPanelHost>>,
     ) {
         ui.set_bottom_panel_host(host);
     }
 
-    pub fn open_command_palette(ui: &mut NotwigUi) {
+    pub fn open_command_palette(ui: &mut AppUiState) {
         ui.open_command_palette();
     }
 
     #[must_use]
-    pub fn command_palette_open(ui: &NotwigUi) -> bool {
+    pub fn command_palette_open(ui: &AppUiState) -> bool {
         ui.command_palette.is_some()
     }
 
     pub fn command_context(
-        ui: &NotwigUi,
+        ui: &AppUiState,
         doc: &ProjectDoc,
         runtime: &RuntimeView,
     ) -> notwig_core::CommandContext {
         ui.command_context(doc, runtime)
     }
 
-    pub fn begin_shortcut_capture(ui: &mut NotwigUi, command: crate::commands::ShortcutCommand) {
+    pub fn begin_shortcut_capture(ui: &mut AppUiState, command: crate::commands::ShortcutCommand) {
         ui.shortcut_editor.capture = Some(command.id().to_owned());
     }
 
-    pub fn capture_shortcut(ui: &mut NotwigUi, ctx: &egui::Context) {
+    pub fn capture_shortcut(ui: &mut AppUiState, ctx: &egui::Context) {
         ui.capture_shortcut(ctx);
     }
 
-    pub fn row_rect(ui: &NotwigUi, track: TrackId) -> Option<egui::Rect> {
+    pub fn row_rect(ui: &AppUiState, track: TrackId) -> Option<egui::Rect> {
         ui.row_rect(track)
     }
 }

@@ -728,8 +728,24 @@ impl NotwigApp {
             UiIntent::SaveProjectNamed(name) => self.web_save_project_named(name),
             #[cfg(not(target_arch = "wasm32"))]
             UiIntent::CancelProjectPicker => {}
+            #[cfg(not(target_arch = "wasm32"))]
+            UiIntent::RecoverAutosave => self.recover_autosave(),
+            #[cfg(not(target_arch = "wasm32"))]
+            UiIntent::DiscardRecovery => self.discard_recovery(),
+            #[cfg(not(target_arch = "wasm32"))]
+            UiIntent::SelectRecoveryCandidate(bundle) => {
+                self.recovery_selection = Some(bundle);
+            }
             #[cfg(target_arch = "wasm32")]
             UiIntent::CancelProjectPicker => self.web_picker = None,
+            #[cfg(target_arch = "wasm32")]
+            UiIntent::RecoverAutosave => self.recover_autosave(),
+            #[cfg(target_arch = "wasm32")]
+            UiIntent::DiscardRecovery => self.discard_recovery(),
+            #[cfg(target_arch = "wasm32")]
+            UiIntent::SelectRecoveryCandidate(bundle) => {
+                self.recovery_selection = Some(bundle);
+            }
             #[cfg(not(target_arch = "wasm32"))]
             UiIntent::DownloadProject => {
                 self.notify_error("Project downloading is only available in the browser.".into());

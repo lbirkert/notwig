@@ -18,7 +18,7 @@ use crate::engine_process::{EngineClient, EngineEvent};
 use eframe::egui;
 use notwig_core::protocol::CommandPayload;
 use notwig_core::{AssetId, DeviceId, TimeMus};
-use notwig_ext_core::{DropAudioTarget, NotwigUi, RecentProjectView, RuntimeView, UiIntent};
+use notwig_ext_core::{AppUiState, DropAudioTarget, RecentProjectView, RuntimeView, UiIntent};
 
 #[cfg(target_arch = "wasm32")]
 use crate::web::storage::{ProjectHandle, StorageEvent};
@@ -105,7 +105,7 @@ impl StartupSplash {
 pub struct NotwigApp {
     workspace: Workspace,
     startup_splash: StartupSplash,
-    ui: NotwigUi,
+    ui: AppUiState,
     extensions: crate::extensions::ExtensionManager,
     #[cfg(not(target_arch = "wasm32"))]
     audio: Option<EngineClient>,
@@ -235,7 +235,7 @@ impl NotwigApp {
         let mut app = Self {
             workspace,
             startup_splash: StartupSplash::new(),
-            ui: NotwigUi::default(),
+            ui: AppUiState::default(),
             extensions,
             audio: None,
             audio_settings,
@@ -291,7 +291,7 @@ impl NotwigApp {
         let mut app = Self {
             workspace,
             startup_splash: StartupSplash::new(),
-            ui: NotwigUi::default(),
+            ui: AppUiState::default(),
             extensions: crate::extensions::ExtensionManager::load(),
             audio: None,
             audio_settings: crate::audio::AudioSettings {
@@ -494,7 +494,31 @@ impl NotwigApp {
             extension_index_loaded: self.extensions.index_loaded(),
             recent_projects: self.recent_projects.clone(),
             project_picker,
+            recovery: self.recovery_view(),
         }
+    }
+
+    fn recovery_view(&self) -> Option<notwig_ext_core::RecoveryView> {
+        if !self.workspace.recovery_offered {
+            return None;
+        }
+        let candidates = self
+            .workspace
+            .recovery_candidates
+            .iter()
+            .map(|candidate| notwig_ext_core::RecoveryCandidateView {
+                bundle: candidate.bundle.clone(),
+                project_name: candidate.project_name.clone(),
+                autosave_count: candidate.autosave_count,
+            })
+            .collect();
+        Some(notwig_ext_core::RecoveryView {
+            project_name: self.workspace.doc.meta.name.clone(),
+            bundle: self.workspace.bundle.clone(),
+            error: self.recovery_error.clone(),
+            candidates,
+            selected: self.effective_recovery_selection(),
+        })
     }
 
     fn advance_fallback(&mut self, playing: bool) {
@@ -895,7 +919,6 @@ impl eframe::App for NotwigApp {
             }
             self.workspace.set_selection(selection);
         }
-        self.show_recovery_dialog(ctx);
         if let Some(opacity) = self.startup_splash.opacity() {
             self.ui
                 .show_startup_splash(ctx, opacity.content, opacity.background);

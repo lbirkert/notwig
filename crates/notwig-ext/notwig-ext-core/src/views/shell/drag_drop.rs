@@ -10,9 +10,9 @@ use crate::runtime::RuntimeView;
 use crate::state::NotificationKind;
 use crate::widgets::beats_to_time;
 
-use super::NotwigUi;
+use super::AppUiState;
 
-impl NotwigUi {
+impl AppUiState {
     fn clip_editor_drop_point(
         &self,
         doc: &ProjectDoc,

@@ -9,7 +9,7 @@ use notwig_core::{RangeMus, SliceId, TempoMap, TimeMus};
 use uuid::Uuid;
 
 use crate::intent::UiIntent;
-use crate::shell::NotwigUi;
+use crate::shell::AppUiState;
 
 use super::geometry::samples_for_delta;
 use super::state::ClipEditorState;
@@ -388,7 +388,7 @@ fn trim_slice(map: &TempoMap, slices: &mut [AudioSlice], id: SliceId, span: Rang
 }
 
 pub fn emit_slices(
-    ui: &mut NotwigUi,
+    ui: &mut AppUiState,
     state: &mut ClipEditorState,
     audio: &mut AudioClipData,
     slices: Vec<AudioSlice>,

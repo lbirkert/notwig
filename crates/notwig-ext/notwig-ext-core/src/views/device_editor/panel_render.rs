@@ -8,7 +8,7 @@ use notwig_core::extension_panel::panel_frame::{
     PanelEvent, PanelFrame, PanelInput, PanelModifiers, PanelPointerButton,
 };
 
-use crate::shell::NotwigUi;
+use crate::shell::AppUiState;
 
 pub(crate) fn panel_input(
     ctx: &egui::Context,
@@ -96,7 +96,7 @@ pub(crate) fn panel_input(
 }
 
 pub(super) fn paint_panel_frame(
-    state: &mut NotwigUi,
+    state: &mut AppUiState,
     ctx: &egui::Context,
     painter: &egui::Painter,
     device: &DeviceInstance,
@@ -109,7 +109,7 @@ pub(super) fn paint_panel_frame(
 }
 
 pub(crate) fn paint_panel_frame_keyed(
-    state: &mut NotwigUi,
+    state: &mut AppUiState,
     ctx: &egui::Context,
     painter: &egui::Painter,
     key: &str,

@@ -269,6 +269,22 @@ pub struct ProjectPickerView {
     pub suggested_name: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecoveryCandidateView {
+    pub bundle: PathBuf,
+    pub project_name: String,
+    pub autosave_count: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecoveryView {
+    pub project_name: String,
+    pub bundle: Option<PathBuf>,
+    pub error: Option<String>,
+    pub candidates: Vec<RecoveryCandidateView>,
+    pub selected: Option<PathBuf>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct RuntimeView {
     pub playing: bool,
@@ -305,6 +321,7 @@ pub struct RuntimeView {
     pub extension_index_loaded: bool,
     pub recent_projects: Vec<RecentProjectView>,
     pub project_picker: Option<ProjectPickerView>,
+    pub recovery: Option<RecoveryView>,
 }
 
 impl Default for RuntimeView {
@@ -344,6 +361,7 @@ impl Default for RuntimeView {
             extension_index_loaded: false,
             recent_projects: Vec::new(),
             project_picker: None,
+            recovery: None,
         }
     }
 }

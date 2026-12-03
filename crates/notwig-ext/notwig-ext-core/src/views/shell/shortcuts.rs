@@ -7,9 +7,9 @@ use crate::intent::UiIntent;
 use crate::runtime::RuntimeView;
 use crate::state::{EditFocus, OpenedEditor};
 
-use super::NotwigUi;
+use super::AppUiState;
 
-impl NotwigUi {
+impl AppUiState {
     fn loop_range_for_selected_clips(
         doc: &ProjectDoc,
         clips: &[notwig_core::ClipId],

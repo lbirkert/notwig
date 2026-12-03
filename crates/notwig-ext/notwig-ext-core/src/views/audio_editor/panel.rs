@@ -8,7 +8,7 @@ use notwig_core::{ProjectDoc, TimeMus};
 
 use crate::intent::UiIntent;
 use crate::runtime::RuntimeView;
-use crate::shell::NotwigUi;
+use crate::shell::AppUiState;
 use crate::state::Viewport;
 use crate::theme;
 use crate::timeline::TimelineGrid;
@@ -18,7 +18,7 @@ use crate::waveform::WaveformGain;
 
 use super::model::editor_slices;
 
-impl NotwigUi {
+impl AppUiState {
     #[allow(clippy::too_many_arguments)]
     fn extension_audio_sub_editor(
         &mut self,

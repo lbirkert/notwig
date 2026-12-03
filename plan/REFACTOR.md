@@ -27,6 +27,17 @@ soon as its builder implementation lands.
 - [x] Stage 12 — Windows and remaining views
 - [x] Stage 13 — Remove the legacy path
 
+### Audit
+
+- `rg "egui::Ui" crates/notwig-ext-core/src` reports no matches.
+- `rg "egui::(Ui|Window|Modal|Area)" crates/notwig-app/src` reports no matches.
+  Recovery uses a builder window; native plugin editors are platform windows
+  owned by the audio engine.
+- Remaining `egui::Ui` references outside those paths are extension-author guest
+  UI (`notwig-ext-api`, `notwig-ext-devices`, examples, and tests) and the
+  renderer parity test. They run inside guest-frame leaves or test harnesses.
+- `AppUiState` is host-owned region state only; it has no draw entrypoint.
+
 ### Post-migration follow-ups
 
 - Feature parity work continues for full settings pages, automation-lane editing,
@@ -100,7 +111,7 @@ panels, audio sub-editors, and bottom panels.
 
 - Port app bar, transport/top bar, status bar, command palette, help/overlays,
   drag/drop previews, and shortcut routing into the shell extension.
-- Delete the shell portion of `NotwigUi::show`.
+- Delete the shell portion of `AppUiState::show`.
 - Tests: headless shell render, shortcuts, drag/drop.
 - Exit: shell runs entirely on `UiBuilder`.
 
@@ -163,9 +174,9 @@ panels, audio sub-editors, and bottom panels.
 
 ### Stage 13 — Remove the legacy path
 
-- Delete `NotwigUi`, the legacy `show` implementation, the full-screen guest
-  leaf, and obsolete host adapters.
-- Remove `egui::Ui` from `notwig-ext-core`.
+- Delete the legacy `show` implementation, the full-screen guest leaf, and
+  obsolete host adapters; retain `AppUiState` only as host-owned region state.
+- Remove `egui::Ui` from `notwig-ext-core` and every app-owned view.
 - Update architecture, extension, UI-builder docs, and crate READMEs.
 - Run fmt, clippy, and the full test suite.
 - Exit: one entrypoint, all regions on `UiBuilder`, legacy code gone.

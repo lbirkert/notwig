@@ -4,7 +4,7 @@ use notwig_core::edit::{self, Edge, Selection};
 use notwig_core::sequencer::{AudioClipData, AudioSlice};
 use notwig_core::{RangeMus, SliceId, TempoMap, TimeMus};
 
-use crate::shell::NotwigUi;
+use crate::shell::AppUiState;
 use crate::state::SelectionGroup;
 use crate::timeline::interaction::{snapped_start, trim_range};
 
@@ -181,7 +181,7 @@ pub fn slice_geometry(
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn finish_slice_drag(
-    ui: &mut NotwigUi,
+    ui: &mut AppUiState,
     state: &mut ClipEditorState,
     audio: &mut AudioClipData,
     slices: Vec<AudioSlice>,
@@ -248,7 +248,7 @@ pub(super) fn finish_slice_drag(
 
 #[allow(clippy::too_many_arguments)]
 fn apply_slice_edit(
-    ui: &mut NotwigUi,
+    ui: &mut AppUiState,
     state: &mut ClipEditorState,
     audio: &mut AudioClipData,
     clip_range: RangeMus,

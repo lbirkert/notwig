@@ -10,7 +10,7 @@ use notwig_core::{MidiClipData, NoteEntity, NoteId, RangeMus, TimeMus};
 use uuid::Uuid;
 
 use crate::intent::UiIntent;
-use crate::shell::NotwigUi;
+use crate::shell::AppUiState;
 
 use super::state::MidiEditorState;
 
@@ -312,7 +312,7 @@ pub fn lower_note_plan(
 }
 
 pub fn apply_note_lowered(
-    ui: &mut NotwigUi,
+    ui: &mut AppUiState,
     state: &mut MidiEditorState,
     midi: &mut MidiClipData,
     lowered: NoteLowered,
@@ -370,7 +370,7 @@ pub fn insert_note_clearing(notes: &[NoteEntity], note: NoteEntity) -> Vec<NoteE
 /// Panel-facing creation helper: inserts a note while clearing its destination
 /// span and emits the corresponding create/edit intents.
 pub fn create_note_clearing(
-    ui: &mut NotwigUi,
+    ui: &mut AppUiState,
     state: &mut MidiEditorState,
     midi: &mut MidiClipData,
     note: NoteEntity,

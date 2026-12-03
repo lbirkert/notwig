@@ -1,8 +1,8 @@
 use crate::runtime::RuntimeView;
 
-use crate::shell::NotwigUi;
+use crate::shell::AppUiState;
 
-impl NotwigUi {
+impl AppUiState {
     fn devices_for<'a>(
         &self,
         view: &'a crate::runtime::AudioSettingsView,
@@ -20,7 +20,7 @@ impl NotwigUi {
             .map_or_else(Vec::new, |device| device.sample_rates.clone())
     }
 }
-impl NotwigUi {
+impl AppUiState {
     /// Builder rendition of the audio settings page.
     pub(crate) fn audio_settings_page_builder(
         &mut self,

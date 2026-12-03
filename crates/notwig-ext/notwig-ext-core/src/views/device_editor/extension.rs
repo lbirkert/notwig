@@ -11,10 +11,10 @@ use notwig_core::extension_panel::panel_frame::PanelInput;
 use notwig_core::{DeviceInstance, Norm01, ParamValue};
 
 use super::panel_render::{paint_panel_frame, panel_input, to_cursor};
-use crate::shell::NotwigUi;
+use crate::shell::AppUiState;
 use crate::theme;
 
-impl NotwigUi {
+impl AppUiState {
     /// Paints a device-owned panel inside a builder guest-leaf rectangle.
     pub(crate) fn device_panel_leaf(
         &mut self,

@@ -4,11 +4,11 @@ use notwig_core::{MidiClipData, NoteId, RangeMus, TimeMus};
 use super::super::geometry::{ROW_HEIGHT, clamp_pitch_shift, clamp_time_shift, snapped_shift};
 use super::super::model::{MidiModel, Pitch, apply_note_lowered, lower_note_plan};
 use super::super::state::{MidiEditorState, NoteDrag, NoteDragMode};
-use crate::shell::NotwigUi;
+use crate::shell::AppUiState;
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn finish_note_drag(
-    ui: &mut NotwigUi,
+    ui: &mut AppUiState,
     state: &mut MidiEditorState,
     midi: &mut MidiClipData,
     drag: NoteDrag,

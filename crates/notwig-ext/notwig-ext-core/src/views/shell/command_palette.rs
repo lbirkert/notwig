@@ -9,7 +9,7 @@ use crate::intent::UiIntent;
 use crate::runtime::RuntimeView;
 use crate::state::OpenedEditor;
 
-use super::NotwigUi;
+use super::AppUiState;
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct CommandPaletteState {
@@ -18,7 +18,7 @@ pub(crate) struct CommandPaletteState {
     focus_requested: bool,
 }
 
-impl NotwigUi {
+impl AppUiState {
     pub(crate) fn open_command_palette(&mut self) {
         self.command_palette = Some(CommandPaletteState::default());
     }
@@ -104,7 +104,7 @@ impl NotwigUi {
     }
 }
 
-impl NotwigUi {
+impl AppUiState {
     /// Draws the command palette as a `UiBuilder` overlay.
     pub(crate) fn command_palette_builder(
         &mut self,

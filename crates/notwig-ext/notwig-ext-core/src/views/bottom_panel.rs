@@ -4,7 +4,7 @@ use notwig_core::ProjectDoc;
 use notwig_core::{BottomPanelContext, BottomPanelFrame};
 
 use crate::intent::UiIntent;
-use crate::shell::NotwigUi;
+use crate::shell::AppUiState;
 use crate::theme;
 use crate::views::device_editor::panel_render::{paint_panel_frame_keyed, panel_input};
 use crate::views::device_editor::theme_snapshot;
@@ -12,7 +12,7 @@ use crate::views::device_editor::theme_snapshot;
 /// Guest-leaf key prefix for an extension bottom panel's draw surface.
 pub const EXTENSION_BOTTOM_PANEL_LEAF_PREFIX: &str = "notwig.core.extension_bottom_panel:";
 
-impl NotwigUi {
+impl AppUiState {
     /// Paints an extension bottom panel inside a builder guest-leaf rectangle.
     ///
     /// Extension panels are guest-rendered frames. The builder owns the panel

@@ -34,16 +34,16 @@ pub use app_extension::AppExtension;
 /// Builds the command context for the current selection and runtime view.
 #[must_use]
 pub fn command_context(
-    ui: &NotwigUi,
+    ui: &AppUiState,
     doc: &notwig_core::ProjectDoc,
     runtime: &RuntimeView,
 ) -> notwig_core::CommandContext {
-    NotwigUi::command_context(ui, doc, runtime)
+    AppUiState::command_context(ui, doc, runtime)
 }
 
 /// Paints an extension audio sub-editor inside a builder guest leaf.
 pub fn paint_audio_sub_editor_leaf(
-    ui: &mut NotwigUi,
+    ui: &mut AppUiState,
     ctx: &egui::Context,
     doc: &notwig_core::ProjectDoc,
     runtime: &RuntimeView,
@@ -56,7 +56,7 @@ pub fn paint_audio_sub_editor_leaf(
 
 /// Paints a device-owned panel inside a builder guest leaf.
 pub fn paint_device_panel_leaf(
-    ui: &mut NotwigUi,
+    ui: &mut AppUiState,
     ctx: &egui::Context,
     doc: &notwig_core::ProjectDoc,
     runtime: &RuntimeView,
@@ -68,7 +68,7 @@ pub fn paint_device_panel_leaf(
 
 /// Paints an extension bottom panel inside a builder guest leaf.
 pub fn paint_extension_bottom_panel_leaf(
-    ui: &mut NotwigUi,
+    ui: &mut AppUiState,
     ctx: &egui::Context,
     doc: &notwig_core::ProjectDoc,
     panel_id: &str,
@@ -79,7 +79,7 @@ pub fn paint_extension_bottom_panel_leaf(
 
 /// Opens the device browser for a track chain.
 pub fn open_device_browser(
-    ui: &mut NotwigUi,
+    ui: &mut AppUiState,
     track_id: notwig_core::TrackId,
     chain_id: notwig_core::DeviceChainId,
     index: usize,
@@ -102,7 +102,7 @@ pub use runtime::{
     ExtensionIndexDeviceView, ExtensionIndexEntryView, ExtensionIndexUrlView, ExtensionInfoView,
     ExtensionStatusView, MAX_AUDIO_BLOCK_SIZE, MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY,
     MeterValues, PluginEntry, ProjectPickerAction, ProjectPickerView, RecentProjectView,
-    RecordingTakeView, RuntimeView,
+    RecordingTakeView, RecoveryCandidateView, RecoveryView, RuntimeView,
 };
 pub use state::{
     EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
@@ -121,7 +121,7 @@ pub use views::midi_editor::MidiEditorState;
 pub use views::midi_editor::region::BuilderMidiEditorRegion;
 pub use views::settings::SettingsCategory;
 pub use views::shell::{
-    BuilderShellRegion, NotwigUi, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH,
+    AppUiState, BuilderShellRegion, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH,
 };
 pub use waveform::{AudioWaveform, WaveformCache};
 pub use widgets::format_beats;

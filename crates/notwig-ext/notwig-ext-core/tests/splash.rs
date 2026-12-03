@@ -1,4 +1,4 @@
-use notwig_ext_core::{NotwigUi, palette};
+use notwig_ext_core::{AppUiState, palette};
 
 fn collect_text(shape: &egui::Shape, texts: &mut Vec<String>) {
     match shape {
@@ -21,7 +21,7 @@ fn count_meshes(shape: &egui::Shape) -> usize {
 }
 
 fn run_splash(content_opacity: f32, background_opacity: f32) -> egui::FullOutput {
-    let ui = NotwigUi::default();
+    let ui = AppUiState::default();
     let ctx = egui::Context::default();
     ctx.run(
         egui::RawInput {
