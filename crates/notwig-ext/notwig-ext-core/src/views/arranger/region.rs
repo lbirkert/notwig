@@ -386,22 +386,43 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     let delta_beats = f64::from(drag_delta.x)
                         / f64::from(state.ui.state.viewport.pixels_per_beat.max(0.001));
                     let target_track = pointer.map_or(*track_id, |pos| {
-                        let index = ((pos.y - area.top()) / ROW_HEIGHT).floor().max(0.0) as usize;
+                        let index = ((pos.y - body_top) / ROW_HEIGHT).floor().max(0.0) as usize;
                         tracks.get(index).copied().unwrap_or(*track_id)
                     });
                     if delta_beats.abs() > 1e-9 || target_track != *track_id {
-                        let start = crate::beats_to_time(
-                            (clip.range.start.as_f64() + delta_beats).max(0.0),
-                        );
-                        let end = crate::beats_to_time(
-                            (clip.range.end.as_f64() + delta_beats).max(start.as_f64()),
-                        );
-                        if let Ok(range) = notwig_core::RangeMus::new(start, end) {
-                            state.ui.emit(UiIntent::MoveClip {
-                                clip_id: clip.id,
-                                track_id: target_track,
-                                range,
-                            });
+                        let selected: Vec<_> =
+                            state.ui.state.selection.clips.iter().copied().collect();
+                        if selected.len() > 1 && selected.contains(&clip.id) {
+                            let mut moves = Vec::with_capacity(selected.len());
+                            for id in selected {
+                                let Some(entity) = state.doc.arranger.clips.get(&id) else {
+                                    continue;
+                                };
+                                let start = crate::beats_to_time(
+                                    (entity.range.start.as_f64() + delta_beats).max(0.0),
+                                );
+                                let end = crate::beats_to_time(
+                                    (entity.range.end.as_f64() + delta_beats).max(start.as_f64()),
+                                );
+                                if let Ok(range) = notwig_core::RangeMus::new(start, end) {
+                                    moves.push((id, entity.track_id, range));
+                                }
+                            }
+                            state.ui.emit(UiIntent::MoveClips { clips: moves });
+                        } else {
+                            let start = crate::beats_to_time(
+                                (clip.range.start.as_f64() + delta_beats).max(0.0),
+                            );
+                            let end = crate::beats_to_time(
+                                (clip.range.end.as_f64() + delta_beats).max(start.as_f64()),
+                            );
+                            if let Ok(range) = notwig_core::RangeMus::new(start, end) {
+                                state.ui.emit(UiIntent::MoveClip {
+                                    clip_id: clip.id,
+                                    track_id: target_track,
+                                    range,
+                                });
+                            }
                         }
                     }
                 }

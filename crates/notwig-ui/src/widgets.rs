@@ -943,7 +943,7 @@ pub fn color_edit_button(
 
 /// Draws an interactive resize handle that only reports drags.
 pub fn resize_handle(ui: &mut UiBuilder, id: impl Into<String>, size: Vec2) -> Response {
-    resize_handle_axis(ui, id, size, size.y >= size.x)
+    resize_handle_axis(ui, id, size, size.y > size.x)
 }
 
 /// Draws a resize handle with an explicit drag axis.
