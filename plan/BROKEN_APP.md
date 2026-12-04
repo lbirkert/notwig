@@ -763,11 +763,11 @@ was already a stub; the legacy device editor is not ported.
 
 - [x] Real EQ response curve computed from the device band parameters.
 - [ ] Interactive band handles:
-  - [ ] drag gain/frequency;
+  - [x] drag gain/frequency;
   - [ ] Q handle;
   - [ ] double-click band;
-  - [ ] select band;
-  - [ ] hover highlight.
+  - [x] select band;
+  - [x] hover highlight and pointer cursor.
 - [ ] Shift/gain/range controls.
 - [ ] Band enable, type combo, Q, gain, and frequency controls.
 - [ ] Spectrum analyzer / real-time curve.

@@ -261,6 +261,87 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
                     })
                     .collect();
                 eq.paint_line(points, theme.accent, 1.5, size);
+                let value_of = |band: usize, offset| {
+                    device
+                        .param_values
+                        .get(&notwig_core::dsp::stock::band_param(band, offset))
+                        .and_then(ParamValue::as_f64)
+                        .unwrap_or(0.0)
+                };
+                for band in 0..4 {
+                    let enabled = matches!(
+                        device
+                            .param_values
+                            .get(&notwig_core::dsp::stock::band_param(band, 0)),
+                        Some(ParamValue::Bool(true))
+                    );
+                    if !enabled {
+                        continue;
+                    }
+                    let frequency = value_of(band, 2).clamp(20.0, 20_000.0);
+                    let gain = value_of(band, 3).clamp(-24.0, 24.0);
+                    let t = (frequency / 20.0).ln() / (20_000.0_f64 / 20.0).ln();
+                    let x = (t as f32 * size.x).clamp(5.0, size.x - 5.0);
+                    let y = (size.y * 0.5 - (gain / 24.0) as f32 * size.y * 0.5)
+                        .clamp(5.0, size.y - 5.0);
+                    let handle_rect = Rect::from_center_size(Pos2::new(x, y), vec2(10.0, 10.0));
+                    let selected =
+                        state
+                            .ui
+                            .last_touched_param
+                            .get(&device.id)
+                            .is_some_and(|param| {
+                                *param == notwig_core::dsp::stock::band_param(band, 2)
+                                    || *param == notwig_core::dsp::stock::band_param(band, 3)
+                            });
+                    let mut handle = eq.child_at(handle_rect);
+                    handle.paint_circle(
+                        Pos2::new(5.0, 5.0),
+                        4.5,
+                        Some(if selected {
+                            theme.selection
+                        } else {
+                            theme.accent
+                        }),
+                        Some((theme.panel, 1.0)),
+                        handle_rect.size(),
+                    );
+                    let response = eq.overlay_with_response(
+                        handle,
+                        handle_rect,
+                        format!("device.eq.band.{band}"),
+                    );
+                    if response.hovered() || response.dragged() {
+                        eq.set_cursor_icon(crate::UiCursor::PointingHand);
+                    }
+                    if response.pressed() {
+                        state
+                            .ui
+                            .last_touched_param
+                            .insert(device.id, notwig_core::dsp::stock::band_param(band, 2));
+                    }
+                    if response.dragged() {
+                        let delta = response.drag_delta();
+                        let next_frequency = (frequency * 2.0_f64.powf(f64::from(delta.x) / 48.0))
+                            .clamp(20.0, 20_000.0);
+                        let next_gain = (gain - f64::from(delta.y) * 0.4).clamp(-24.0, 24.0);
+                        state.ui.emit(UiIntent::SetParam {
+                            device_id: device.id,
+                            param_id: notwig_core::dsp::stock::band_param(band, 2),
+                            value: ParamValue::F64(next_frequency),
+                        });
+                        state.ui.emit(UiIntent::SetParam {
+                            device_id: device.id,
+                            param_id: notwig_core::dsp::stock::band_param(band, 3),
+                            value: ParamValue::F64(next_gain),
+                        });
+                    }
+                    notwig_ui::widgets::tooltip(
+                        &mut eq,
+                        &response,
+                        &format!("Band {} · {frequency:.0} Hz · {gain:+.1} dB", band + 1),
+                    );
+                }
                 column.add(eq);
                 column.label_with_style(
                     "EQ response",

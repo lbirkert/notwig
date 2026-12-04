@@ -5307,3 +5307,105 @@ fn builder_device_editor_has_the_legacy_empty_state() {
     let scene = ui.scene(vec2(400.0, 300.0));
     assert!(find_placed_label(&scene.root, "Select an Arrangement Lane to edit.").is_some());
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_device_editor_drags_eq_band_handles() {
+    let region = BuilderDeviceEditorRegion;
+    let track = id::<Track>(2);
+    let chain = id::<DeviceChain>(102);
+    let eq = id::<notwig_core::ids::Device>(302);
+    let mut doc = apply(
+        &doc_with_clip(),
+        &Command::new(CommandPayload::InsertDevice {
+            id: eq,
+            type_id: notwig_core::dsp::stock::EQ_TYPE_ID.to_owned(),
+            version: None,
+            kind: notwig_core::DeviceKind::AudioFx,
+            target_chain: chain,
+            index: None,
+            child_chain_ids: Vec::new(),
+            name: Some("EQ".into()),
+        }),
+    )
+    .unwrap()
+    .doc;
+    if let Some(device) = doc.devices.get_mut(&eq) {
+        device.param_values.insert(
+            notwig_core::dsp::stock::band_param(0, 0),
+            notwig_core::ParamValue::Bool(true),
+        );
+        device.param_values.insert(
+            notwig_core::dsp::stock::band_param(0, 2),
+            notwig_core::ParamValue::F64(1000.0),
+        );
+        device.param_values.insert(
+            notwig_core::dsp::stock::band_param(0, 3),
+            notwig_core::ParamValue::F64(6.0),
+        );
+    }
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+    ui_state.state.selection.select_device(eq, track, false);
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(700.0, 300.0));
+    let theme = notwig_ui::Theme::default();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
+    let scene = ui.scene(egui::vec2(700.0, 300.0));
+    fn handle_center(
+        node: &notwig_ext_core::ui_layout::PlacedNode,
+        accent: notwig_ext_core::ui_layout::UiColor,
+    ) -> Option<egui::Pos2> {
+        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+            shape:
+                notwig_ext_core::ui_layout::UiShape::Circle {
+                    center,
+                    radius,
+                    fill: Some(fill),
+                    ..
+                },
+        } = &node.kind
+            && (*radius - 4.5).abs() < 0.01
+            && *fill == accent
+        {
+            return Some(node.rect.min + center.to_vec2());
+        }
+        node.children
+            .iter()
+            .find_map(|child| handle_center(child, accent))
+    }
+    let center = handle_center(&scene.root, theme.accent).expect("EQ band handle");
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(
+        &mut state,
+        UiBuilder::new(
+            rect,
+            UiInput {
+                pointer_pos: Some(center),
+                pointer_down: true,
+                pointer_delta: vec2(24.0, -6.0),
+                active_id: Some("device.eq.band.0".into()),
+                ..Default::default()
+            },
+        ),
+    ))
+    .unwrap();
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::SetParam { param_id, value, .. }
+            if *param_id == notwig_core::dsp::stock::band_param(0, 2)
+                && value.as_f64().is_some_and(|value| value > 1000.0)
+    )));
+}
