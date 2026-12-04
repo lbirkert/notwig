@@ -420,7 +420,8 @@ minimal arranger. The legacy arranger is not ported.
 - [x] Vertical track scrolling with a persisted offset.
 - [ ] Master-track pinning and filler space at the end of the lane list.
 - [x] Horizontal scrollbar (`timeline_scrollbar`) and scroll offset persistence.
-- [ ] Mouse-wheel / pinch / middle-drag pan and zoom (`handle_navigation`).
+- [x] Mouse-wheel zoom and Shift/horizontal-wheel pan.
+- [ ] Pinch and middle-drag navigation.
 - [x] Track row height and ruler height (`ROW_H 64`, `RULER_H 38`) with the
   scrollbar reservation.
 - [x] Adaptive beat grid: bar lines plus zoom-dependent beat lines below them.

@@ -136,16 +136,49 @@ impl ArrangerRegion for BuilderArrangerRegion {
             })
             .sum::<f32>();
         let max_scroll = (content_height - body_height).max(0.0);
-        let scroll_delta = state.ctx.input(|input| input.smooth_scroll_delta.y);
+        let scroll_delta = state.ctx.input(|input| {
+            if input.raw_scroll_delta.length_sq() > 0.0 {
+                input.raw_scroll_delta
+            } else {
+                input.smooth_scroll_delta
+            }
+        });
         if let Some(pos) = pointer
             && pos.x >= area.left()
             && pos.x <= area.right()
             && pos.y >= body_top
             && pos.y <= area.bottom()
-            && scroll_delta.abs() > f32::EPSILON
         {
-            state.ui.arranger_scroll_y =
-                (state.ui.arranger_scroll_y - scroll_delta).clamp(0.0, max_scroll);
+            if command_modifier && scroll_delta.y.abs() > f32::EPSILON {
+                let old_ppb = state.ui.state.viewport.pixels_per_beat;
+                let next_ppb = (old_ppb * 2.0_f32.powf(scroll_delta.y / 240.0)).clamp(
+                    crate::state::Viewport::MIN_PPB,
+                    crate::state::Viewport::MAX_PPB,
+                );
+                let anchor = state.ui.state.viewport.x_to_beat(pos.x, lane_left).as_f64();
+                let anchor_offset = f64::from(pos.x - lane_left) / f64::from(next_ppb);
+                state.ui.state.viewport.start =
+                    crate::beats_to_time((anchor - anchor_offset).max(0.0));
+                state.ui.state.viewport.pixels_per_beat = next_ppb;
+            } else if shift_modifier || scroll_delta.x.abs() > scroll_delta.y.abs() {
+                let pan = if shift_modifier && scroll_delta.x.abs() > f32::EPSILON {
+                    scroll_delta.x
+                } else if shift_modifier {
+                    scroll_delta.y
+                } else {
+                    scroll_delta.x
+                };
+                if pan.abs() > f32::EPSILON {
+                    let ppb = state.ui.state.viewport.pixels_per_beat.max(0.001);
+                    state.ui.state.viewport.start = crate::beats_to_time(
+                        (state.ui.state.viewport.start.as_f64() - f64::from(pan) / f64::from(ppb))
+                            .max(0.0),
+                    );
+                }
+            } else if scroll_delta.y.abs() > f32::EPSILON {
+                state.ui.arranger_scroll_y =
+                    (state.ui.arranger_scroll_y - scroll_delta.y).clamp(0.0, max_scroll);
+            }
         }
         state.ui.arranger_scroll_y = state.ui.arranger_scroll_y.clamp(0.0, max_scroll);
         let scroll_y = state.ui.arranger_scroll_y;

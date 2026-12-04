@@ -6180,3 +6180,79 @@ fn builder_arranger_scrolls_tracks_vertically() {
     );
     assert!(ui_state.arranger_scroll_y > 0.0);
 }
+
+#[test]
+fn builder_arranger_wheel_zooms_and_pans() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = egui::Context::default();
+    let mut ui_state = AppUiState::default();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let pos = egui::pos2(300.0, 200.0);
+    let old_ppb = ui_state.state.viewport.pixels_per_beat;
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            modifiers: egui::Modifiers {
+                command: true,
+                ..Default::default()
+            },
+            events: vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: egui::vec2(0.0, 120.0),
+                    modifiers: egui::Modifiers {
+                        command: true,
+                        ..Default::default()
+                    },
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert!(ui_state.state.viewport.pixels_per_beat > old_ppb);
+
+    ui_state.state.viewport.start = notwig_core::TimeMus::zero();
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            modifiers: egui::Modifiers {
+                shift: true,
+                ..Default::default()
+            },
+            events: vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: egui::vec2(0.0, -120.0),
+                    modifiers: egui::Modifiers {
+                        shift: true,
+                        ..Default::default()
+                    },
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert!(ui_state.state.viewport.start > notwig_core::TimeMus::zero());
+}
