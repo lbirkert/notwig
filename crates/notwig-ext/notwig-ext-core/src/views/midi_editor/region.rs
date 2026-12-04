@@ -297,10 +297,23 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
                     length_mus: Some(note.length),
                 });
             }
+            let resize_start = Rect::from_min_max(
+                Pos2::new(rect.left(), rect.top()),
+                Pos2::new(rect.left() + 5.0, rect.bottom()),
+            );
             let resize_handle = Rect::from_min_max(
                 Pos2::new(rect.right() - 5.0, rect.top()),
                 Pos2::new(rect.right(), rect.bottom()),
             );
+            if note_width > 10.0 {
+                let mut resize_start_ui = notes_ui.child_at(resize_start);
+                resize_start_ui.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, resize_start.size()),
+                    theme.selection,
+                    1.0,
+                );
+                notes_ui.overlay(resize_start_ui, resize_start);
+            }
             let mut resize_ui = notes_ui.child_at(resize_handle);
             resize_ui.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, resize_handle.size()),
@@ -333,6 +346,8 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
                 };
                 let mode = if resize_handle.contains(origin) {
                     NoteDragMode::ResizeEnd
+                } else if note_width > 10.0 && resize_start.contains(origin) {
+                    NoteDragMode::ResizeStart
                 } else {
                     NoteDragMode::Move
                 };

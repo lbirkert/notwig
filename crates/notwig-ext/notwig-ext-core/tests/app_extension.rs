@@ -4739,3 +4739,46 @@ fn builder_arranger_track_header_draws_level_meters() {
     }
     assert_eq!(meter_bars(&scene.root, theme.accent), 2);
 }
+
+#[test]
+fn builder_midi_editor_trims_a_note_start() {
+    let region = BuilderMidiEditorRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    for (x, pressed) in [(12.0, true), (90.0, false)] {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events: vec![
+                    egui::Event::PointerMoved(egui::pos2(x, 140.0)),
+                    egui::Event::PointerButton {
+                        pos: egui::pos2(x, 140.0),
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::default(),
+                    },
+                ],
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert!(
+        ui_state
+            .intents
+            .iter()
+            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::EditMidiNotes { .. }))
+    );
+}

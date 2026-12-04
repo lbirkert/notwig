@@ -630,7 +630,7 @@ minimal piano roll; the legacy MIDI editor is not ported.
   velocity indication.
 - [ ] Note drag move with pitch change, multi-note group movement, snapping,
   clamping to clip bounds, and preview.
-- [ ] Resize-start handle and resize-end handle. Current only has an end handle.
+- [x] Resize-start handle and resize-end handle.
 - [ ] Delete via double-click and via Delete shortcut.
 - [ ] Create note at pointer with grid length and default velocity.
 - [ ] Note context menu / note preview highlights while playing
@@ -669,8 +669,7 @@ minimal piano roll; the legacy MIDI editor is not ported.
 - [ ] Current `content_offset` is computed once and used for creation/drag;
   verify it matches `absolute_offset(clip.range.start, midi.content_start)` for
   clips with non-zero content start.
-- [ ] Current note resize only resizes the end; check that start-trim from the
-  legacy editor is intentionally deferred.
+- [x] Note resize handles trim both the start and the end.
 - [ ] Current `PreviewNote` fires on click only; verify note audition on drag
   start/end and while the transport plays.
 
