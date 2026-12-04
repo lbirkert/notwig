@@ -12,7 +12,7 @@ An important consequence is that extensions can become reusable across applicati
 
 # The Rust Ecosystem
 
-Extension-based applications are commonly built using languages and runtimes with established support for dynamically loading and executing code. JavaScript and Python are prominent examples. Their runtime environments provide mechanisms for importing modules dynamically, and established application ecosystems such as Visual Studio Code demonstrate how extensive functionality can be distributed through independently developed extensions. [Sources: VS Code Extension API](https://code.visualstudio.com/api), [Python extension and embedding documentation](https://docs.python.org/3/library/)
+Extension-based applications are commonly built using languages and runtimes with established support for dynamically loading and executing code. JavaScript and Python are prominent examples. Their runtime environments provide mechanisms for importing modules dynamically, and established application ecosystems such as Visual Studio Code demonstrate how extensive functionality can be distributed through independently developed extensions. [See: VS Code Extension API](https://code.visualstudio.com/api)
 
 Rust provides many of the language-level features needed to implement this architecture. Traits allow developers to define explicit contracts, and Cargo provides an established distribution and dependency management system. However, there is no broadly adopted, cross-platform ecosystem that provides a common foundation for building extension-based Rust applications.
 
