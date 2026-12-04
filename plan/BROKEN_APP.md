@@ -55,6 +55,9 @@ Checked against the current tree:
 - **Track info**: record arm, input clear, monitor mode, and color swatches
   emit their intents; the arranger header exposes record arm.
 - **MIDI editor**: double-click creation uses the editor viewport.
+- **Audio editor**: clip start/end trim handles sit outside the waveform, and
+  slice start/end grips use the same snap grid with Alt bypass; trims emit
+  `SetClipRange` or `SetClipSlices`.
 - **Automation editor**: points can be selected, added by double-click,
   dragged in time/value, and deleted; edits commit through
   `SetAutomationCurve`. The arranger shows automation lane rows under tracks

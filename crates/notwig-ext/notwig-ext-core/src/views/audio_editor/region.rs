@@ -9,8 +9,8 @@ use crate::regions::AudioEditorBottomPanelRegion;
 use crate::ui_state::CoreUiState;
 use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 
-use super::geometry::finish_slice_drag;
-use super::state::{AudioSubEditor, SliceDrag, SliceDragMode};
+use super::geometry::{edge_preview_range, finish_slice_drag};
+use super::state::{AudioSubEditor, ClipEdge, ClipEdgeDrag, SliceDrag, SliceDragMode};
 
 const PANEL_HEIGHT: f32 = 200.0;
 const WAVE_HEIGHT: f32 = 100.0;
@@ -116,8 +116,85 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
         let additive = state
             .ctx
             .input(|input| input.modifiers.command || input.modifiers.shift);
+        let bypass = state.ctx.input(|input| input.modifiers.alt);
+        let handle_width = 6.0;
+        let start_handle = Rect::from_min_max(
+            Pos2::new(wave_rect.left() - handle_width, wave_rect.top()),
+            Pos2::new(wave_rect.left(), wave_rect.bottom()),
+        );
+        let end_handle = Rect::from_min_max(
+            Pos2::new(wave_rect.right(), wave_rect.top()),
+            Pos2::new(wave_rect.right() + handle_width, wave_rect.bottom()),
+        );
+        let mut edge_handles = wave.child_at(Rect::from_min_size(
+            Pos2::new(wave_rect.left() - handle_width, wave_rect.top()),
+            vec2(handle_width, wave_rect.height()),
+        ));
+        edge_handles.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, start_handle.size()),
+            UiColor::rgba(255, 208, 122, 40),
+            0.0,
+        );
+        edge_handles.set_min_size(start_handle.size());
+        wave.overlay(edge_handles, start_handle);
+        let mut edge_handles = wave.child_at(Rect::from_min_size(
+            Pos2::new(wave_rect.right(), wave_rect.top()),
+            vec2(handle_width, wave_rect.height()),
+        ));
+        edge_handles.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, end_handle.size()),
+            UiColor::rgba(255, 208, 122, 40),
+            0.0,
+        );
+        edge_handles.set_min_size(end_handle.size());
+        wave.overlay(edge_handles, end_handle);
+        if pointer.is_some_and(|pos| start_handle.contains(pos) || end_handle.contains(pos)) {
+            ui.set_cursor_icon(notwig_ext_api::UiCursor::ResizeHorizontal);
+        }
+        if pointer_pressed
+            && editor.edge_drag.is_none()
+            && let Some(pos) = pointer
+            && (start_handle.contains(pos) || end_handle.contains(pos))
+        {
+            editor.edge_drag = Some(ClipEdgeDrag {
+                edge: if start_handle.contains(pos) {
+                    ClipEdge::Start
+                } else {
+                    ClipEdge::End
+                },
+                start_pointer: pos,
+                origin: clip.range,
+            });
+        }
+        let ppb_wave = wave_rect.width() / duration as f32;
+        if let Some(drag) = editor.edge_drag
+            && pointer_down
+            && let Some(pos) = pointer
+            && let Some(preview) = edge_preview_range(drag, pos, ppb_wave, grid, bypass)
+        {
+            let x_for = |time: notwig_core::TimeMus| {
+                let ratio =
+                    ((time.as_f64() - clip.range.start.as_f64()) / duration).clamp(0.0, 1.0);
+                wave_rect.left() + wave_rect.width() * ratio as f32
+            };
+            let (from, to) = match drag.edge {
+                ClipEdge::Start => (x_for(clip.range.start), x_for(preview.start)),
+                ClipEdge::End => (x_for(preview.end), x_for(clip.range.end)),
+            };
+            let rect = Rect::from_min_max(
+                Pos2::new(from.min(to), wave_rect.top()),
+                Pos2::new(from.max(to), wave_rect.bottom()),
+            );
+            let mut preview_ui = wave.child_at(rect);
+            preview_ui.paint_rect_filled(
+                Rect::from_min_size(Pos2::ZERO, rect.size()),
+                UiColor::rgba(255, 208, 122, 36),
+                0.0,
+            );
+            wave.overlay(preview_ui, rect);
+        }
 
-        if !editor.sub_editor.is_curve() {
+        if !editor.sub_editor.is_curve() && editor.edge_drag.is_none() {
             for slice in &audio.slices {
                 let start = (slice.start.as_f64() - clip.range.start.as_f64()).clamp(0.0, duration)
                     / duration;
@@ -186,6 +263,20 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
                     0.0,
                 );
                 wave.overlay(marker, marker_rect);
+                let end_marker = Rect::from_min_size(
+                    Pos2::new(
+                        wave_rect.left() + x1.min(wave_rect.width()) - 3.0,
+                        wave_rect.top(),
+                    ),
+                    vec2(3.0, wave_rect.height()),
+                );
+                let mut end_ui = wave.child_at(end_marker);
+                end_ui.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, end_marker.size()),
+                    theme.selection,
+                    0.0,
+                );
+                wave.overlay(end_ui, end_marker);
             }
         }
 
@@ -236,6 +327,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
         };
         if pointer_pressed
             && editor.drag.is_none()
+            && editor.edge_drag.is_none()
             && let Some(pos) = pointer
             && wave_rect.contains(pos)
         {
@@ -276,6 +368,16 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
             }
         }
 
+        if pointer_released && let Some(drag) = editor.edge_drag.take() {
+            let pos = pointer.unwrap_or(drag.start_pointer);
+            if let Some(range) = edge_preview_range(drag, pos, ppb_wave, grid, bypass) {
+                state.ui.emit(crate::intent::UiIntent::SetClipRange {
+                    clip_id: editor.clip_id,
+                    range,
+                });
+            }
+        }
+
         if !editor.sub_editor.is_curve()
             && pointer_released
             && let Some(drag) = editor.drag.take()
@@ -289,7 +391,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
                 drag,
                 pointer,
                 &map,
-                false,
+                bypass,
                 clip.range,
                 ppb,
                 grid,

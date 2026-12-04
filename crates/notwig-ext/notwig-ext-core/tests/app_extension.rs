@@ -2238,3 +2238,108 @@ fn builder_device_editor_drags_devices_to_reorder() {
         } if *device_id == devices[0].0 && *to_chain == chain
     )));
 }
+
+#[test]
+fn builder_audio_editor_trims_clip_start_with_alt_bypassing_snap() {
+    let region = BuilderAudioEditorRegion;
+    let doc = doc_with_audio_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.clip_editor = Some(ClipEditorState::new(id::<Clip>(60)));
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    for (pos, pressed) in [
+        (egui::pos2(7.0, 100.0), true),
+        (egui::pos2(60.0, 100.0), false),
+    ] {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events: vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers {
+                            alt: true,
+                            ..Default::default()
+                        },
+                    },
+                ],
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::SetClipRange { clip_id, range }
+            if *clip_id == id::<Clip>(60)
+                && range.start.as_f64() > 0.4
+                && range.end == TimeMus::new(4, 1)
+    )));
+}
+
+#[test]
+fn builder_audio_editor_trims_slice_end_with_alt_bypassing_snap() {
+    let region = BuilderAudioEditorRegion;
+    let doc = doc_with_audio_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.clip_editor = Some(ClipEditorState::new(id::<Clip>(60)));
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    for (pos, pressed) in [
+        (egui::pos2(198.0, 100.0), true),
+        (egui::pos2(150.0, 100.0), false),
+    ] {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events: vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers {
+                            alt: true,
+                            ..Default::default()
+                        },
+                    },
+                ],
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert!(
+        ui_state
+            .intents
+            .iter()
+            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::SetClipSlices { .. }))
+    );
+    assert!(
+        !ui_state
+            .intents
+            .iter()
+            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::SetClipRange { .. }))
+    );
+}
