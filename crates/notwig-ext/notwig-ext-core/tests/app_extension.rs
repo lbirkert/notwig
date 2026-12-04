@@ -5894,3 +5894,56 @@ fn builder_arranger_shift_click_selects_a_track_range() {
     assert!(ui_state.state.selection.tracks.contains(&first));
     assert!(ui_state.state.selection.tracks.contains(&second));
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_arranger_track_header_toggles_automation_lanes() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let track = id::<Track>(2);
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
+    let scene = ui.scene(egui::vec2(800.0, 600.0));
+    let row = *ui_state.track_rows.get(&track).expect("track row");
+    fn find_a(
+        node: &notwig_ext_core::ui_layout::PlacedNode,
+        row: egui::Rect,
+    ) -> Option<egui::Rect> {
+        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind
+            && text == "A"
+            && row.contains(node.rect.center())
+        {
+            return Some(node.rect);
+        }
+        node.children.iter().find_map(|child| find_a(child, row))
+    }
+    let automation = find_a(&scene.root, row).expect("automation toggle");
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(
+        &mut state,
+        UiBuilder::new(
+            rect,
+            UiInput {
+                pointer_pos: Some(automation.center()),
+                pointer_pressed: true,
+                ..Default::default()
+            },
+        ),
+    ))
+    .unwrap();
+    assert!(ui_state.automation_visible_tracks.contains(&track));
+}

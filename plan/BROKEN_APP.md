@@ -441,8 +441,8 @@ minimal arranger. The legacy arranger is not ported.
   styling, and dimmed inactive state.
 - [x] Record-arm `R`, mute `M`, and solo `S` as small coloured toggles with
   tooltips.
-- [ ] Automation-lane menu button per track with
-  `Show active automation lanes` / `Hide automation lanes`.
+- [x] Automation-lane toggle button per track with
+  `Show automation lanes` / `Hide automation lanes` tooltips.
 - [x] Per-track volume fader and stereo meter in the header.
 - [x] Track drag/reorder:
   - [x] drag handle and grabbing cursor;

@@ -410,6 +410,31 @@ impl ArrangerRegion for BuilderArrangerRegion {
             };
             let name = clipped_name(&header_row, &track.name, &name_style, 52.0);
             header_row.label_with_style(name, name_style);
+            let automation_visible = state.ui.automation_visible_tracks.contains(track_id);
+            let automation = track_toggle(
+                &mut header_row,
+                format!("arranger.track.{}.automation", track.id),
+                "A",
+                automation_visible,
+                theme.accent_dim,
+                &theme,
+            );
+            if automation.pressed() {
+                if automation_visible {
+                    state.ui.automation_visible_tracks.remove(track_id);
+                } else {
+                    state.ui.automation_visible_tracks.insert(*track_id);
+                }
+            }
+            notwig_ui::widgets::tooltip(
+                &mut header_row,
+                &automation,
+                if automation_visible {
+                    "Hide automation lanes"
+                } else {
+                    "Show automation lanes"
+                },
+            );
             let arm = track_toggle(
                 &mut header_row,
                 format!("arranger.track.{}.arm", track.id),
