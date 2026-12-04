@@ -692,7 +692,7 @@ impl UiBuilder {
         self.merge_child_metadata(&mut content);
         let node = UiNode::scroll_with(Axis::Vertical, offset, viewport, content.finish());
         let rect = self.push(node);
-        self.response(id.into(), rect)
+        self.passive_response(id.into(), rect)
     }
 
     fn merge_child_metadata(&mut self, child: &mut Self) {
@@ -1410,6 +1410,35 @@ impl UiBuilder {
         self.layout.advance_cursor_after_rect(rect);
         self.nodes.push(node.with_size(SizePolicy::fixed(size)));
         rect
+    }
+
+    fn passive_response(&mut self, id: String, rect: Rect) -> Response {
+        let hovered = self
+            .input
+            .pointer_pos
+            .is_some_and(|pointer| rect.contains(pointer));
+        let pressed = hovered && self.input.pointer_pressed;
+        let released = hovered && self.input.pointer_released;
+        let active = self.input.active_id.as_deref() == Some(id.as_str());
+        let dragged = active && self.input.pointer_down;
+        let drag_delta = if dragged {
+            self.input.pointer_delta
+        } else {
+            Vec2::ZERO
+        };
+        Response {
+            id,
+            rect,
+            hovered,
+            pressed,
+            released,
+            clicked: released && active,
+            drag_started: pressed,
+            dragged,
+            drag_stopped: active && self.input.pointer_released,
+            focused: false,
+            drag_delta,
+        }
     }
 
     fn response(&mut self, id: String, rect: Rect) -> Response {

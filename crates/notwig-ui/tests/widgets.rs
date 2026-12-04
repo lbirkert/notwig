@@ -1182,3 +1182,46 @@ fn scroll_area_propagates_text_edit_state_and_cursor() {
     assert_eq!(ui.take_cursor(), Some(notwig_ui::UiCursor::Text));
     assert!(ui.take_focus_request().is_some());
 }
+
+#[test]
+fn nested_scrolled_text_edit_focuses_and_types() {
+    let mut text = "abc".to_string();
+    let mut offset = vec2(0.0, 0.0);
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(60.0, 16.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    let mut row = ui.row(0.0, notwig_ui::ui_layout::Padding::ZERO);
+    row.spacer(vec2(40.0, 0.0));
+    let mut column = row.column(8.0, notwig_ui::ui_layout::Padding::same(8.0));
+    let mut hit = None;
+    notwig_ui::widgets::scroll_area(&mut column, "scroll", &mut offset, 80.0, |content| {
+        let response = notwig_ui::widgets::text_edit(content, "inner.text", &mut text);
+        hit = Some(response.rect);
+    });
+    row.add(column);
+    ui.add(row);
+    assert!(hit.is_some(), "text edit not built");
+    let focus = ui.take_focus_request().expect("focus request");
+    assert_eq!(focus, "inner.text");
+    let states = ui.input().text_states.clone();
+    assert_eq!(ui.take_cursor(), Some(notwig_ui::UiCursor::Text));
+
+    let mut ui = root(UiInput {
+        focus_id: Some(focus),
+        text_states: states,
+        text: "x".into(),
+        key_space: false,
+        ..Default::default()
+    });
+    let mut row = ui.row(0.0, notwig_ui::ui_layout::Padding::ZERO);
+    row.spacer(vec2(40.0, 0.0));
+    let mut column = row.column(8.0, notwig_ui::ui_layout::Padding::same(8.0));
+    notwig_ui::widgets::scroll_area(&mut column, "scroll", &mut offset, 80.0, |content| {
+        let _ = notwig_ui::widgets::text_edit(content, "inner.text", &mut text);
+    });
+    row.add(column);
+    ui.add(row);
+    assert_eq!(text, "axbc");
+}
