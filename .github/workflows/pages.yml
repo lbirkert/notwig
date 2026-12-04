@@ -14,80 +14,62 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
-env:
-  CARGO_TERM_COLOR: always
-
 jobs:
   docs:
     uses: ./.github/workflows/build-docs.yml
 
-  web:
-    uses: ./.github/workflows/build-web.yml
-
-  extensions:
-    uses: ./.github/workflows/build-extensions.yml
+  # Web app and extension builds are temporarily disabled while the site is
+  # split into per-project sections. Their reusable workflows are kept so they
+  # can be wired back in without rewriting the build recipes.
+  # web:
+  #   uses: ./.github/workflows/build-web.yml
+  # extensions:
+  #   uses: ./.github/workflows/build-extensions.yml
 
   build-site:
-    needs: [docs, web, extensions]
-    # Docs are the site itself, so a failed docs build is fatal. Web app and
-    # extension failures fall back to their last cached successful build.
-    if: ${{ always() && needs.docs.result == 'success' }}
+    needs: [docs]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: docs-book
-          path: book
+          name: docs-notwig
+          path: site/notwig
 
-      - name: Download web app
-        if: needs.web.result == 'success'
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: web-app
-          path: web-app
+          name: docs-teilbar
+          path: site/teilbar
 
-      - name: Restore last successful web app
-        if: needs.web.result != 'success'
-        uses: actions/cache/restore@v4
+      - uses: actions/download-artifact@v4
         with:
-          path: web-app
-          key: web-app-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            web-app-
-          fail-on-cache-miss: true
-
-      - name: Download extension assets
-        if: needs.extensions.result == 'success'
-        uses: actions/download-artifact@v4
-        with:
-          name: extensions
-          path: ext-artifact
-
-      - name: Restore last successful extension assets
-        if: needs.extensions.result != 'success'
-        uses: actions/cache/restore@v4
-        with:
-          path: ext-artifact
-          key: extensions-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            extensions-
-          fail-on-cache-miss: true
+          name: docs-effekt
+          path: site/effekt
 
       - name: Assemble site
         run: |
-          mkdir -p book/app
-          cp -a web-app/. book/app/
-          cp ext-artifact/extensions.json book/extensions.json
-          mkdir -p book/extensions
-          for asset in ext-artifact/*.zip ext-artifact/*.png; do
-            if [ -e "$asset" ]; then cp "$asset" book/extensions/; fi
-          done
-          printf 'notwig.lbirkert.com\n' > book/CNAME
-          touch book/.nojekyll
+          cat > site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+            <head>
+              <meta charset="utf-8">
+              <title>Notwig documentation</title>
+            </head>
+            <body>
+              <h1>Documentation</h1>
+              <ul>
+                <li><a href="notwig/">Notwig</a></li>
+                <li><a href="teilbar/">Teilbar</a></li>
+                <li><a href="effekt/">Effekt</a></li>
+              </ul>
+            </body>
+          </html>
+          HTML
+          printf 'notwig.lbirkert.com\n' > site/CNAME
+          touch site/.nojekyll
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: book
+          path: site
 
   # Deploying in a separate job gives the artifact service time to make the
   # freshly uploaded github-pages artifact visible to actions/deploy-pages.

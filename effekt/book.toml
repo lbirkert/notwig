@@ -1,0 +1,22 @@
+[book]
+title = "The Effekt Book"
+description = "A guide to the Effekt audio-plugin host library"
+authors = ["Notwig contributors"]
+language = "en"
+src = "docs"
+
+[build]
+create-missing = false
+
+[output.html]
+default-theme = "light"
+site-url = "https://notwig.lbirkert.com/effekt/"
+git-repository-url = "https://github.com/lbirkert/notwig"
+edit-url-template = "https://github.com/lbirkert/notwig/edit/main/effekt/{path}"
+additional-css = ["docs/theme/mermaid.css"]
+
+[preprocessor.mermaid-ssr]
+command = "mdbook-mermaid-ssr"
+on-error = "fail"
+html-labels = false
+flowchart = { htmlLabels = false }

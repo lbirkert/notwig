@@ -114,6 +114,15 @@ pending; such plugins may require X11/XWayland. Editor PNG capture is X11-only.
 | `editor` | no | `effekt-editor` | macOS, Linux X11, Windows |
 | `ara` | no | `effekt-ara` + format ARA hooks | all desktop platforms |
 
+## Documentation
+
+The [Effekt book](https://notwig.lbirkert.com/effekt/) is built from
+[`docs/`](docs/) with mdBook. Install `mdbook` and `mdbook-mermaid-ssr`, then run
+`mdbook build` from this directory. Mermaid diagrams render to SVG during the
+build; in containers or CI, set `CHROME=../notwig/scripts/chrome-no-sandbox` to
+disable the browser sandbox. `docs/theme/mermaid.css` keeps the inline SVGs
+readable in dark themes.
+
 ## Design
 
 The core traits are `PluginScanner`, `PluginCore`, `Plugin<S>`, and

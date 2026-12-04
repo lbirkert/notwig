@@ -1,7 +1,9 @@
 target
 .DS_Store
-/book
-/docs/extensions.json
-/docs/extensions/
-/crates/notwig-truce-rack/**/target
-/crates/notwig-truce-rack/**/Cargo.lock
+/notwig/book
+/teilbar/book
+/effekt/book
+/notwig/docs/extensions.json
+/notwig/docs/extensions/
+/notwig/crates/notwig-truce-rack/**/target
+/notwig/crates/notwig-truce-rack/**/Cargo.lock

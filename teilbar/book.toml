@@ -5,7 +5,18 @@ authors = ["Notwig contributors"]
 language = "en"
 src = "docs"
 
+[build]
+create-missing = false
+
 [output.html]
 default-theme = "light"
-additional-css = []
+site-url = "https://notwig.lbirkert.com/teilbar/"
 git-repository-url = "https://github.com/lbirkert/notwig"
+edit-url-template = "https://github.com/lbirkert/notwig/edit/main/teilbar/{path}"
+additional-css = ["docs/theme/mermaid.css"]
+
+[preprocessor.mermaid-ssr]
+command = "mdbook-mermaid-ssr"
+on-error = "fail"
+html-labels = false
+flowchart = { htmlLabels = false }

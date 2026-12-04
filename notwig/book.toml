@@ -9,9 +9,9 @@ build-dir = "book"
 create-missing = false
 
 [output.html]
-site-url = "https://notwig.lbirkert.com/"
+site-url = "https://notwig.lbirkert.com/notwig/"
 git-repository-url = "https://github.com/lbirkert/notwig"
-edit-url-template = "https://github.com/lbirkert/notwig/edit/main/{path}"
+edit-url-template = "https://github.com/lbirkert/notwig/edit/main/notwig/{path}"
 additional-css = ["docs/theme/mermaid.css"]
 
 [preprocessor.mermaid-ssr]

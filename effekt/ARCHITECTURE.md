@@ -6,12 +6,12 @@ is not coupled to Notwig crates.
 
 ## Layers
 
-```text
-application
-  └── effekt (umbrella, feature selection)
-        ├── effekt-editor (optional native window host)
-        ├── format crate (clap / vst3 / vst2 / lv2 / au / au3)
-        └── effekt-core (traits and shared value types)
+```mermaid
+flowchart TD
+    application --> umbrella["effekt umbrella (feature selection)"]
+    umbrella --> editor["effekt-editor (optional native window host)"]
+    umbrella --> format["format crate (clap / vst3 / vst2 / lv2 / au / au3)"]
+    umbrella --> core["effekt-core (traits and shared value types)"]
 ```
 
 `effekt-core` has no format FFI and no platform windowing. Every format

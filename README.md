@@ -9,7 +9,7 @@ directory of the project you want to work on.
 | --- | --- | --- | --- |
 | [`notwig/`](notwig/) | Open-source, lightweight digital audio workstation | [`notwig/Cargo.toml`](notwig/Cargo.toml) | [`notwig/README.md`](notwig/README.md) |
 | [`effekt/`](effekt/) | Audio-plugin host library for CLAP, VST3, VST2, LV2, AU, and ARA | [`effekt/Cargo.toml`](effekt/Cargo.toml) | [`effekt/README.md`](effekt/README.md) |
-| [`teilbar/`](teilbar/) | Bare-metal extension host and UI composition framework | [`teilbar/Cargo.toml`](teilbar/Cargo.toml) | [`teilbar/README.md`](teilbar/README.md) |
+| [`teilbar/`](teilbar/) | Bare-metal extension host and UI composition framework | [`teilbar/Cargo.toml`](teilbar/Cargo.toml) | [`teilbar/docs/introduction.md`](teilbar/docs/introduction.md) |
 
 ## Projects
 
@@ -33,6 +33,7 @@ native plugin hosting.
 
 - Support matrix, quick start, and crate list: [`effekt/README.md`](effekt/README.md)
 - Architecture: [`effekt/ARCHITECTURE.md`](effekt/ARCHITECTURE.md)
+- mdBook sources: [`effekt/docs/`](effekt/docs/)
 
 ### Teilbar
 
@@ -42,8 +43,8 @@ model: extension points, typed async interfaces, `UiBuilder`, and the packaging
 CLI. It is an independent workspace in [`teilbar/`](teilbar/) and does not
 depend on Notwig.
 
-- Overview and minimal host/extension examples: [`teilbar/README.md`](teilbar/README.md)
-- Architecture: [`teilbar/ARCHITECTURE.md`](teilbar/ARCHITECTURE.md)
+- Overview and minimal host/extension examples: [`teilbar/docs/introduction.md`](teilbar/docs/introduction.md)
+- Technical reference: [`teilbar/docs/technical/core_concepts.md`](teilbar/docs/technical/core_concepts.md)
 
 ## Repository layout
 
@@ -80,9 +81,12 @@ the stable documentation. Notwig's mdBook builds from `notwig/book.toml`; run
 
 ## CI
 
-The workflows under `.github/workflows/` build and publish the Notwig docs, web
-app, and extension artifacts. They operate on the project directories above;
-Effekt and Teilbar are built and tested from their own workspace roots.
+The workflows under `.github/workflows/` operate on the project directories above.
+`build-docs.yml` builds all three mdBooks with Mermaid diagrams rendered to SVG,
+and `pages.yml` publishes them to `notwig.lbirkert.com/notwig/`,
+`notwig.lbirkert.com/teilbar/`, and `notwig.lbirkert.com/effekt/`. The web app and
+extension build workflows are temporarily disabled and are not part of the
+deploy. Effekt and Teilbar are built and tested from their own workspace roots.
 
 ## License
 

@@ -2,6 +2,10 @@
 
 [![OctoCounts](https://api.octocounts.com/badge/lbirkert/notwig/branch/main)](https://octocounts.com/github/lbirkert/notwig/tree/main)
 
+> This directory is an independent Cargo workspace inside the
+> [Notwig monorepo](../README.md). Run the commands in this guide from
+> `notwig/`.
+
 Notwig is an open-source, lightweight digital audio workstation for macOS,
 Linux, and Windows. It focuses on a deliberately small set of well-designed,
 extensible features instead of feature parity with a large commercial DAW.
@@ -40,7 +44,7 @@ milestones, and deferred scope live in the
 ## Build and run
 
 Requirements: a recent Rust toolchain and the platform audio/plugin SDKs needed
-by `cpal` and the vendored Effekt host. Linux needs ALSA and X11
+by `cpal` and the sibling Effekt workspace. Linux needs ALSA and X11
 development packages; Windows uses the MSVC toolchain with Visual Studio Build
 Tools. See [Platform Support](docs/03_development/27_platform_support.md).
 
@@ -149,13 +153,15 @@ The documentation is an mdBook under `docs/`, organized by audience:
 Each crate has its own `README.md` describing its exact responsibility and
 boundaries. Install `mdbook` and the `mdbook-mermaid-ssr` preprocessor
 (`cargo install mdbook mdbook-mermaid-ssr`), ensure Chromium or Chrome is
-available, then run `mdbook build` from the repository root. Set
+available, then run `mdbook build` from this directory (`notwig/`). Set
 `CHROME=./scripts/chrome-no-sandbox` when the build environment cannot use the
 Chrome sandbox (containers and CI). The preprocessor renders Mermaid diagrams
 to SVG during the build. `docs/theme/mermaid.css` gives those inline SVGs a
 light background so they stay readable in dark mdBook themes. Flowchart HTML
 labels are disabled in `book.toml` so node sizes follow SVG text metrics instead
-of a build-machine HTML layout that can clip in other browsers.
+of a build-machine HTML layout that can clip in other browsers. CI builds all
+three project books with the same preprocessor and publishes this one under
+`https://notwig.lbirkert.com/notwig/`.
 
 ## Inspiration
 

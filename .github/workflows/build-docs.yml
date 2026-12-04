@@ -10,6 +10,10 @@ env:
 jobs:
   docs:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [notwig, teilbar, effekt]
     steps:
       - uses: actions/checkout@v4
 
@@ -21,13 +25,15 @@ jobs:
         with:
           tool: mdbook-mermaid-ssr
 
-      - name: Build docs
+      # The preprocessor renders Mermaid blocks in headless Chrome, which cannot
+      # use its sandbox on CI runners. The shared wrapper only disables that.
+      - name: Build ${{ matrix.project }} docs
         env:
           CHROME: ${{ github.workspace }}/notwig/scripts/chrome-no-sandbox
-        run: mdbook build notwig
+        run: mdbook build ${{ matrix.project }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: docs-book
-          path: notwig/book
+          name: docs-${{ matrix.project }}
+          path: ${{ matrix.project }}/book
           if-no-files-found: error

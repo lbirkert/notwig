@@ -10,11 +10,11 @@ There is no root Cargo workspace.
   before changing code, and [`notwig/README.md`](notwig/README.md) for build and
   test commands. Stable documentation is the mdBook under [`notwig/docs/`](notwig/docs/).
 - [`effekt/`](effekt/) — the audio-plugin host library. Read
-  [`effekt/README.md`](effekt/README.md) and
-  [`effekt/ARCHITECTURE.md`](effekt/ARCHITECTURE.md).
+  [`effekt/README.md`](effekt/README.md),
+  [`effekt/ARCHITECTURE.md`](effekt/ARCHITECTURE.md), and the mdBook under
+  [`effekt/docs/`](effekt/docs/).
 - [`teilbar/`](teilbar/) — the extension host and UI composition framework. Read
-  [`teilbar/README.md`](teilbar/README.md) and
-  [`teilbar/ARCHITECTURE.md`](teilbar/ARCHITECTURE.md).
+  the mdBook under [`teilbar/docs/`](teilbar/docs/) and the crate READMEs.
 
 ## Repository rules
 
