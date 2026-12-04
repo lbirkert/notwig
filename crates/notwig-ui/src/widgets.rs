@@ -5,6 +5,25 @@ use egui::emath::{Pos2, Rect, Vec2, vec2};
 use crate::ui_layout::{Axis, Padding, UiColor, UiFont, UiNode, UiTextStyle};
 use crate::{Response, TextState, Theme, UiBuilder, WidgetInfo, WidgetType};
 
+fn paint_hover_background(ui: &mut UiBuilder, response: &Response, theme: Theme, corner: f32) {
+    if !response.hovered() {
+        return;
+    }
+    ui.set_cursor_icon(crate::UiCursor::PointingHand);
+    ui.paint_rect_at(
+        response.rect.min,
+        Rect::from_min_size(Pos2::ZERO, response.rect.size()),
+        Some(UiColor::rgba(
+            theme.accent.r,
+            theme.accent.g,
+            theme.accent.b,
+            26,
+        )),
+        None,
+        corner,
+    );
+}
+
 fn label_style(theme: Theme) -> UiTextStyle {
     UiTextStyle {
         font: UiFont::proportional(12.5),
@@ -48,6 +67,7 @@ pub fn checkbox(
     row.label_with_style(label, label_style(theme));
     let response = ui.add_with_response(row, id.clone());
     let response = ui.keyboard_activate(response);
+    paint_hover_background(ui, &response, theme, 4.0);
     ui.record_widget_info(WidgetInfo {
         id,
         widget_type: WidgetType::Checkbox,
@@ -837,6 +857,7 @@ pub fn select(
     );
     row.label_with_style("v", label_style(theme));
     let response = ui.add_with_response(row, id.clone());
+    paint_hover_background(ui, &response, theme, 5.0);
     if response.pressed() {
         *open = !*open;
     }
@@ -881,6 +902,7 @@ pub fn scroll_area(
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
     let theme = Theme::default();
+    let id = id.into();
     let width = ui.available_size().x;
     let scroll_origin = ui.next_widget_position();
     let viewport_guess = Rect::from_min_size(scroll_origin, vec2(width, max_height));
@@ -906,20 +928,43 @@ pub fn scroll_area(
         Some(vec2(width, max_height)),
         content.finish(),
     );
-    let response = ui.add_widget_with_response(node, id);
+    let response = ui.add_widget_with_response(node, id.clone());
     offset.y = drawn_offset;
     if max_offset > 0.0 {
         let viewport = response.rect;
         let track = Rect::from_min_size(
-            Pos2::new(viewport.right() - 6.0, viewport.top()),
-            vec2(6.0, viewport.height()),
+            Pos2::new(viewport.right() - 8.0, viewport.top()),
+            vec2(8.0, viewport.height()),
         );
+        let mut rail = ui.child_at(track);
+        rail.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, track.size()),
+            theme.panel_light,
+            4.0,
+        );
+        ui.overlay(rail, track);
         let thumb_height =
-            (viewport.height() * viewport.height() / content_height).clamp(16.0, viewport.height());
+            (viewport.height() * viewport.height() / content_height).clamp(24.0, viewport.height());
         let travel = (viewport.height() - thumb_height).max(0.0);
         let thumb_y = track.top() + travel * (drawn_offset / max_offset);
-        let thumb = Rect::from_min_size(Pos2::new(track.left(), thumb_y), vec2(6.0, thumb_height));
-        ui.paint_rect_at(viewport.min, thumb, Some(theme.grid), None, 3.0);
+        let thumb = Rect::from_min_size(
+            Pos2::new(track.left() + 1.0, thumb_y),
+            vec2(6.0, thumb_height),
+        );
+        let mut thumb_ui = ui.child_at(thumb);
+        thumb_ui.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, thumb.size()),
+            theme.grid_strong,
+            3.0,
+        );
+        let thumb_response = ui.overlay_with_response(thumb_ui, thumb, format!("{id}.thumb"));
+        if (thumb_response.pressed() || thumb_response.dragged())
+            && let Some(pointer) = ui.input().pointer_pos
+            && travel > 0.0
+        {
+            let t = ((pointer.y - track.top() - thumb_height * 0.5) / travel).clamp(0.0, 1.0);
+            offset.y = t * max_offset;
+        }
     }
     response
 }
@@ -1049,9 +1094,7 @@ pub fn color_edit_button(
     swatch.paint_rect(rect, Some(*color), Some((theme.grid, 1.0)), 5.0);
     swatch.set_min_size(size);
     let response = ui.add_with_response(swatch, id.clone());
-    if response.hovered() {
-        ui.set_cursor_icon(crate::UiCursor::PointingHand);
-    }
+    paint_hover_background(ui, &response, theme, 5.0);
     if response.pressed() {
         *open = !*open;
     }
@@ -1154,6 +1197,7 @@ pub fn collapsing_header(
     row.label_with_style(if *open { "v" } else { ">" }, label_style(theme));
     row.label_with_style(label, label_style(theme));
     let response = ui.add_with_response(row, id);
+    paint_hover_background(ui, &response, theme, 3.0);
     if response.clicked() {
         *open = !*open;
     }

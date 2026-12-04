@@ -31,7 +31,11 @@ impl UiHost {
             pointer_pressed: input.pointer.any_pressed(),
             pointer_released: input.pointer.any_released(),
             pointer_delta: input.pointer.delta(),
-            scroll_delta: input.smooth_scroll_delta,
+            scroll_delta: if input.raw_scroll_delta.length_sq() > 0.0 {
+                input.raw_scroll_delta
+            } else {
+                input.smooth_scroll_delta
+            },
             active_id: None,
             focus_id: None,
             time: input.time,

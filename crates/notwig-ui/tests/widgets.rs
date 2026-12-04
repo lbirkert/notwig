@@ -840,7 +840,7 @@ fn nested_scroll_area_scrolls_and_hit_tests() {
     let mut row = ui.row(0.0, notwig_ui::ui_layout::Padding::ZERO);
     row.spacer(vec2(200.0, 0.0));
     let mut column = row.column(8.0, notwig_ui::ui_layout::Padding::same(16.0));
-    let response =
+    let _response =
         notwig_ui::widgets::scroll_area(&mut column, "scroll", &mut offset, 80.0, |content| {
             content.spacer(vec2(0.0, 50.0));
             let _ = content.button_with_id("target", "Target");
@@ -901,4 +901,31 @@ fn select_closes_on_outside_click() {
     });
     let _ = notwig_ui::widgets::select(&mut ui, "select", &mut value, &mut open, &["A", "B"]);
     assert!(!open);
+}
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn checkbox_paints_a_hover_background_and_cursor() {
+    let mut checked = false;
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(4.0, 8.0)),
+        ..Default::default()
+    });
+    let _ = notwig_ui::widgets::checkbox(&mut ui, "hover", "Hover", &mut checked);
+    assert_eq!(ui.take_cursor(), Some(notwig_ui::UiCursor::PointingHand));
+    let scene = ui.scene(vec2(400.0, 300.0));
+    fn has_hover_fill(node: &notwig_ui::ui_layout::PlacedNode) -> bool {
+        if let notwig_ui::ui_layout::PlacedKind::Shape {
+            shape:
+                notwig_ui::ui_layout::UiShape::Rect {
+                    fill: Some(fill), ..
+                },
+        } = &node.kind
+            && fill.a == 26
+        {
+            return true;
+        }
+        node.children.iter().any(has_hover_fill)
+    }
+    assert!(has_hover_fill(&scene.root));
 }
