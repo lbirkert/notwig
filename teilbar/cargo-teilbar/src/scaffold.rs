@@ -135,16 +135,16 @@ fn display_name(name: &str) -> String {
 }
 
 fn cargo_toml(package_name: &str) -> String {
-    let crates = crates_root();
+    let repo = repo_root();
     CARGO_TEMPLATE
         .replace("__PACKAGE_NAME__", package_name)
         .replace(
             "__EXT_PATH__",
-            &toml_path(&crates.join("teilbar/teilbar-ext")),
+            &toml_path(&repo.join("teilbar/teilbar-ext")),
         )
 }
 
-fn crates_root() -> PathBuf {
+fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 

@@ -78,12 +78,12 @@ The example is a host, not a Teilbar feature. It proves that:
 Run it from the nested Teilbar workspace:
 
 ```sh
-cd crates/teilbar
+cd teilbar
 cargo run -p teilbar-example
 ```
 
 Or from the repository root:
 
 ```sh
-cargo run --manifest-path crates/teilbar/Cargo.toml -p teilbar-example
+cargo run --manifest-path teilbar/Cargo.toml -p teilbar-example
 ```

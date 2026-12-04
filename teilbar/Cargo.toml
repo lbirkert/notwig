@@ -23,7 +23,6 @@ eframe = { version = "0.32", default-features = false, features = [
   "default_fonts",
   "glow",
   "wayland",
-  "wgpu",
 ] }
 egui = "0.32"
 js-sys = "0.3"

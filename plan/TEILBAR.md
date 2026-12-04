@@ -2,8 +2,8 @@
 
 Status: implementation started. Documentation, crate scaffold, the generic UI
 layer, the extension SDK, the host loader, the CLI, and the example application
-exist in `crates/teilbar/`. The project is currently a nested workspace,
-excluded from the root workspace because the root is being changed concurrently.
+exist in `teilbar/`. The project is an independent workspace at the repository
+root, excluded from the main Notwig workspace.
 
 Teilbar is bare metal: extension loading/hosting plus the `UiBuilder` UI layer.
 It has no built-in extension points, no application shell, and no audio domain
@@ -13,7 +13,7 @@ types. Notwig imports Teilbar directly; there is no `notwig-ext-api` adapter.
 
 Done in the first pass:
 
-- `crates/teilbar/` is a self-contained nested workspace with
+- `teilbar/` is a self-contained independent workspace with
   `teilbar`, `teilbar-ext`, `teilbar-ext-macros`, `teilbar-ui`,
   `cargo-teilbar`, and `teilbar-example`.
 - `teilbar-ui` contains the copied `UiBuilder`, no-paint layout, widgets,
@@ -66,7 +66,7 @@ Next:
 ## 2. Workspace layout
 
 ```text
-crates/teilbar/
+teilbar/
   README.md
   ARCHITECTURE.md
   LICENSE-MIT
@@ -557,15 +557,15 @@ Notwig device support during the refactor.
 
 | Current | Target |
 | --- | --- |
-| `notwig-ui` generic modules | `crates/teilbar/teilbar-ui` |
+| `notwig-ui` generic modules | `teilbar/teilbar-ui` |
 | `notwig-ui` audio visuals | stays `crates/notwig-ui`, now depends on `teilbar-ui` |
 | `notwig-app::ui_renderer` | `teilbar-ui::paint` |
-| `notwig-ext-api` generic modules | `crates/teilbar/teilbar-ext` |
+| `notwig-ext-api` generic modules | `teilbar/teilbar-ext` |
 | `notwig-ext-api` Notwig points/contracts | `crates/notwig-ext` (`contracts` feature) |
-| `notwig-ext-macros` | `crates/teilbar/teilbar-ext-macros` |
-| `notwig-ext` generic host modules | `crates/teilbar/teilbar` |
+| `notwig-ext-macros` | `teilbar/teilbar-ext-macros` |
+| `notwig-ext` generic host modules | `teilbar/teilbar` |
 | `notwig-ext` device/command/panel policy | `crates/notwig-ext` (`host` feature) |
-| `cargo-notwig-ext` | `crates/teilbar/cargo-teilbar` |
+| `cargo-notwig-ext` | `teilbar/cargo-teilbar` |
 | `notwig-ext-core` | `crates/notwig-shell` |
 | `notwig-core::extension_panel::{panel_frame, geometry, cursor}`, `extension_target` | `teilbar-ui::panel` / `teilbar-ext`, re-exported during transition |
 | `notwig-core::extension_command/audio/bottom` domain types | stay in `notwig-core` |
@@ -591,7 +591,7 @@ The agreed order is: rename, then runtime/loading, then UI, then tests.
 
 ### Step 2 — Extract runtime/loading
 
-- Create `crates/teilbar/teilbar` and move the generic host modules from
+- Create `teilbar/teilbar` and move the generic host modules from
   `notwig-ext`: discovery, archive/install, loaders, scheduler, call state,
   host runtime, routing, generic panel host.
 - Leave Notwig device/command/panel policy in `crates/notwig-ext`.
@@ -613,7 +613,7 @@ The agreed order is: rename, then runtime/loading, then UI, then tests.
 - Move tests with their modules; add cross-package point tests and the
   architecture/dependency test.
 - Update `notwig-shell` imports after the rename.
-- Write `crates/teilbar/README.md` and `ARCHITECTURE.md` (after code, per the
+- Write `teilbar/README.md` and `ARCHITECTURE.md` (after code, per the
   agreed "move first, docs after").
 - Retire `cargo-notwig-ext`.
 
