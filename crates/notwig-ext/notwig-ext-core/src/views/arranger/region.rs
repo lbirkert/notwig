@@ -54,11 +54,10 @@ impl ArrangerRegion for BuilderArrangerRegion {
     ) -> Task<Result<UiBuilder, ExtensionError>> {
         let mut ui = ui;
         let size = ui.available_size();
-        let additive_modifier = ui.input().command
-            || ui.input().shift
-            || state
-                .ctx
-                .input(|input| input.modifiers.command || input.modifiers.shift);
+        let command_modifier =
+            ui.input().command || state.ctx.input(|input| input.modifiers.command);
+        let shift_modifier = ui.input().shift || state.ctx.input(|input| input.modifiers.shift);
+        let additive_modifier = command_modifier || shift_modifier;
         let origin = ui.min_rect().min;
         let area = Rect::from_min_size(origin, size);
         let header_width = state.ui.arranger_header_width.clamp(160.0, 520.0);
@@ -553,11 +552,31 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 format!("arranger.track.{}", track.id),
             );
             if header_response.pressed() {
-                state
-                    .ui
-                    .state
-                    .selection
-                    .select_track(track.id, additive_modifier);
+                if shift_modifier {
+                    let ids = tracks.iter().map(|(id, _)| *id).collect::<Vec<_>>();
+                    if let Some(primary) = state.ui.state.selection.primary_track()
+                        && let (Some(from), Some(to)) = (
+                            ids.iter().position(|id| *id == primary),
+                            ids.iter().position(|id| *id == track.id),
+                        )
+                    {
+                        let (start, end) = if from <= to { (from, to) } else { (to, from) };
+                        state.ui.state.selection.select_track(ids[start], false);
+                        for id in &ids[start..=end] {
+                            if *id != ids[start] {
+                                state.ui.state.selection.select_track(*id, true);
+                            }
+                        }
+                    } else {
+                        state.ui.state.selection.select_track(track.id, false);
+                    }
+                } else {
+                    state
+                        .ui
+                        .state
+                        .selection
+                        .select_track(track.id, command_modifier);
+                }
                 state.ui.emit(UiIntent::SelectTrack(track.id));
             }
             let header_double_clicked = pointer.is_some_and(|pos| header_rect.contains(pos))

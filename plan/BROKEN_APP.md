@@ -456,7 +456,7 @@ minimal arranger. The legacy arranger is not ported.
   - [x] group selected tracks;
   - [x] add audio/instrument/group track;
   - [x] delete track.
-- [ ] Shift-click range selection.
+- [x] Shift-click range selection for tracks.
 - [x] Command-click additive selection for tracks and clips.
 
 ### 3.3 Clips

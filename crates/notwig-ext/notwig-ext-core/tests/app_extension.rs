@@ -5838,3 +5838,59 @@ fn builder_arranger_clicks_select_clips_additively() {
     );
     assert!(!ui_state.state.selection.clips.contains(&clip));
 }
+
+#[test]
+fn builder_arranger_shift_click_selects_a_track_range() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let ids = doc.track_order.depth_first();
+    let first = ids[0];
+    let second = ids.get(1).copied().unwrap_or(first);
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.state.selection.select_track(first, false);
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 300.0));
+    let pos = egui::pos2(50.0, 38.0 + 64.0 + 10.0);
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(rect),
+            events: vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers {
+                        shift: true,
+                        ..Default::default()
+                    },
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(
+                &mut state,
+                UiBuilder::new(
+                    rect,
+                    UiInput {
+                        pointer_pos: Some(pos),
+                        pointer_pressed: true,
+                        shift: true,
+                        ..Default::default()
+                    },
+                ),
+            ))
+            .unwrap();
+        },
+    );
+    assert!(ui_state.state.selection.tracks.contains(&first));
+    assert!(ui_state.state.selection.tracks.contains(&second));
+}
