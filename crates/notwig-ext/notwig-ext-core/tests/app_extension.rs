@@ -5181,3 +5181,37 @@ fn builder_editor_regions_fill_the_available_height() {
     .unwrap();
     assert!(ui.size().y >= 440.0);
 }
+
+#[test]
+fn builder_midi_editor_centres_initial_pitch_scroll() {
+    let region = BuilderMidiEditorRegion::default();
+    let mut doc = doc_with_clip();
+    if let Some(clip) = doc.arranger.clips.get_mut(&id::<Clip>(60))
+        && let notwig_core::ClipPayload::Midi(midi) = &mut clip.payload
+    {
+        midi.notes[0].pitch = 20;
+    }
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(
+        &mut state,
+        UiBuilder::new(
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 440.0)),
+            UiInput::default(),
+        ),
+    ))
+    .unwrap();
+    let pitch_scroll = ui_state
+        .midi_editor
+        .as_ref()
+        .map_or(36.0, |editor| editor.pitch_scroll);
+    assert!((pitch_scroll - 36.0).abs() > f32::EPSILON);
+}

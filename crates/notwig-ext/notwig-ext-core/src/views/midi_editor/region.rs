@@ -12,7 +12,7 @@ use crate::regions::MidiEditorBottomPanelRegion;
 use crate::ui_state::CoreUiState;
 use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 
-use super::geometry::{ROW_HEIGHT, absolute_offset, y_for_pitch};
+use super::geometry::{ROW_HEIGHT, TOP_PITCH, absolute_offset, clamp_pitch_scroll, y_for_pitch};
 use super::panel::finish_note_drag;
 use super::state::{NoteDrag, NoteDragMode, NoteOrigin};
 
@@ -95,6 +95,25 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
                 (height - 64.0 - 4.0 - VELOCITY_HEIGHT - 40.0).max(96.0),
             ),
         );
+        if !editor.initialized {
+            let average = if midi.notes.is_empty() {
+                60.0
+            } else {
+                midi.notes
+                    .iter()
+                    .map(|note| f32::from(note.pitch))
+                    .sum::<f32>()
+                    / midi.notes.len() as f32
+            };
+            let visible = (note_area.height() / ROW_HEIGHT).max(1.0);
+            let top_pitch = TOP_PITCH - editor.pitch_scroll;
+            let bottom_pitch = top_pitch - visible;
+            if average > top_pitch || average < bottom_pitch {
+                editor.pitch_scroll =
+                    clamp_pitch_scroll(TOP_PITCH - average - visible * 0.5, note_area.height());
+            }
+            editor.initialized = true;
+        }
         let mut notes_ui = ui.child_at(note_area);
         notes_ui.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, note_area.size()),

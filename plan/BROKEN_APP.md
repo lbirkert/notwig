@@ -520,9 +520,9 @@ minimal editor; the legacy editor is not ported.
   `Drag down to close` tooltip.
 - [ ] Fixed header/content split (`CLIP_HEADER_W 120`, ruler 38, lanes,
   scrollbar 18).
-- [ ] Ruler `BeatStrip` with loop range, time selection, play start, and
+- [x] Ruler `BeatStrip` with loop range, time selection, play start, and
   playhead.
-- [ ] Snap controls (`snap_controls`) and horizontal scrollbar for the editor
+- [x] Snap controls (`snap_controls`) and horizontal scrollbar for the editor
   viewport.
 - [ ] Navigation pan/zoom for the clip editor viewport.
 - [ ] Placeholder panel when no clip is selected (`Select an Arrangement Clip
@@ -530,15 +530,15 @@ minimal editor; the legacy editor is not ported.
 
 ### 4.2 Waveform, slices, and clip chrome
 
-- [ ] Waveform drawing with preview range, per-slice waveform, colours, labels,
+- [x] Waveform drawing with preview range, per-slice waveform, colours, labels,
   and source name.
-- [ ] Slice body click/drag selection with additive Command/Shift.
+- [x] Slice body click/drag selection with additive Command/Shift.
 - [ ] Slice move with group movement and clamping to clip start.
-- [ ] Slice trim-start / trim-end handles with resize cursor, drag preview, and
+- [x] Slice trim-start / trim-end handles with resize cursor, drag preview, and
   snap/Alt behavior.
 - [ ] Slice drag preview and `preview_range`.
 - [ ] Slice context/selection paint and selected-slice highlighting.
-- [ ] Clip edge trim handles (`ClipChrome`) for clip start/end with
+- [x] Clip edge trim handles (`ClipChrome`) for clip start/end with
   `SetClipRange`.
 - [ ] Audio drop preview inside the editor.
 
@@ -553,12 +553,12 @@ minimal editor; the legacy editor is not ported.
 
 ### 4.4 Gain/curve sub-editor
 
-- [ ] Editable gain curve: add/move/delete points, select points, value labels,
+- [x] Editable gain curve: add/move/delete points, select points, value labels,
   line editor snap, and `SetClipGainCurve`.
 - [ ] Preview callbacks `PreviewClipGainCurve` / `PreviewClipPanCurve`.
-- [ ] Clip gain waveform and value formatting (`+x.xx dB`).
+- [x] Clip gain waveform and value formatting (`+x.xx dB`).
 - [ ] Pan curve support (state/intents exist).
-- [ ] Curve edit actions: copy/cut/paste/duplicate/delete/select all with
+- [x] Curve edit actions: copy/cut/paste/duplicate/delete/select all with
   clipboard type checks.
 - [ ] `Gain` tab currently only paints a read-only polyline; it has no pointer
   interaction.
@@ -608,36 +608,33 @@ minimal piano roll; the legacy MIDI editor is not ported.
 ### 5.1 Panel and piano-roll chrome
 
 - [x] Resizable bottom panel with a 440 px default, drag handle, and tooltip.
-- [ ] Piano keyboard strip (`KEY_WIDTH 56`) with white/black keys, hover/press
-  feedback, and click-to-audition notes.
-- [ ] Pitch-row shading for black/white keys across the note area.
-- [ ] Ruler `BeatStrip` with bars/beats, loop range, time selection, play start,
+- [x] Piano keyboard strip with white/black keys, hover/press feedback, and
+  click-to-audition notes.
+- [x] Pitch-row shading for black/white keys across the note area.
+- [x] Ruler `BeatStrip` with bars/beats, loop range, time selection, play start,
   and playhead.
-- [ ] `VELOCITY` lane header label and 0/1 value labels.
-- [ ] Horizontal and vertical scrollbars, wheel/pinch pan and zoom, and
+- [x] `VELOCITY` lane header label and 0/1 value labels.
+- [x] Horizontal and vertical scrollbars, wheel/pinch pan and zoom, and
   `clamp_pitch_scroll`.
-- [ ] Snap controls in the editor scrollbar row; updating `self.state.snap`
+- [x] Snap controls in the editor scrollbar row; updating `self.state.snap`
   from the editor.
-- [ ] Initial pitch scroll based on the average note pitch. Current
-  `BuilderMidiEditorRegion` never initializes `editor.pitch_scroll`, so a clip
-  whose notes are not near C4 can open with an empty visible range.
+- [x] Initial pitch scroll is centred on the average note pitch.
 - [ ] Placeholder panel (`Select a MIDI clip to edit.`) with panel chrome.
 
 ### 5.2 Notes
 
-- [ ] Note color from the clip color, selection emphasis, border/shadow, and
+- [x] Note color from the clip color, selection emphasis, border/shadow, and
   velocity indication.
-- [ ] Note drag move with pitch change, multi-note group movement, snapping,
+- [x] Note drag move with pitch change, multi-note group movement, snapping,
   clamping to clip bounds, and preview.
 - [x] Resize-start handle and resize-end handle.
-- [ ] Delete via double-click and via Delete shortcut.
-- [ ] Create note at pointer with grid length and default velocity.
+- [x] Delete via double-click and via Delete shortcut.
+- [x] Create note at pointer with grid length and default velocity.
 - [ ] Note context menu / note preview highlights while playing
   (`played_pitches`) and temporary preview highlights after audition.
-- [ ] Arrow-key move selection (`move_selection_with_arrows`).
-- [ ] Marquee selection with additive Command/Shift (current has basic marquee;
-  verify additive and selected-note repaint).
-- [ ] Select all, copy, cut, paste, duplicate, delete while the MIDI editor is
+- [x] Arrow-key move selection (`move_selection_with_arrows`).
+- [x] Marquee selection with additive Command/Shift.
+- [x] Select all, copy, cut, paste, duplicate, delete while the MIDI editor is
   focused, with `notwig-midi-notes` clipboard marker and type checks.
 - [ ] Time-selection synchronization with the global arranger selection.
 - [ ] Clip edge trim inside the MIDI editor (`ClipChrome` / `chrome_drag`).
