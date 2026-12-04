@@ -724,7 +724,7 @@ was already a stub; the legacy device editor is not ported.
 
 - [ ] Horizontal scrolling device chain with card widths from the spec
   (`card_width`), not a single column of buttons.
-- [ ] Insertion points (`+`) between devices and after the last device.
+- [x] Insertion points (`+`) between devices and after the last device.
 - [ ] Nested container chains, chain tabs, and bracket/nesting lines.
 - [ ] Device card layout:
   - [ ] drag handle;

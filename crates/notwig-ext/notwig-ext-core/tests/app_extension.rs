@@ -5477,3 +5477,66 @@ fn builder_device_editor_filters_plugin_parameters() {
     }
     assert!(!has_prefix(&scene.root, "Input Gain ·"));
 }
+
+#[test]
+fn builder_device_editor_opens_insertion_browser() {
+    let region = BuilderDeviceEditorRegion;
+    let track = id::<Track>(2);
+    let chain = id::<DeviceChain>(102);
+    let tool = id::<notwig_core::ids::Device>(301);
+    let doc = apply(
+        &doc_with_clip(),
+        &Command::new(CommandPayload::InsertDevice {
+            id: tool,
+            type_id: notwig_core::dsp::stock::TOOL_TYPE_ID.to_owned(),
+            version: None,
+            kind: notwig_core::DeviceKind::AudioFx,
+            target_chain: chain,
+            index: None,
+            child_chain_ids: Vec::new(),
+            name: Some("Tool".into()),
+        }),
+    )
+    .unwrap()
+    .doc;
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+    ui_state.state.selection.select_device(tool, track, false);
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(700.0, 400.0));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
+    let scene = ui.scene(egui::vec2(700.0, 400.0));
+    let add = find_placed_button(&scene.root, "+").expect("insertion point");
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(
+        &mut state,
+        UiBuilder::new(
+            rect,
+            UiInput {
+                pointer_pos: Some(add.center()),
+                pointer_pressed: true,
+                ..Default::default()
+            },
+        ),
+    ))
+    .unwrap();
+    assert_eq!(
+        ui_state
+            .device_browser
+            .as_ref()
+            .map(|browser| browser.index),
+        Some(1)
+    );
+}

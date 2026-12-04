@@ -120,7 +120,7 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
             {
                 let mut row = column.row(4.0, Padding::ZERO);
                 let mut cards = Vec::with_capacity(chain.devices.len());
-                for id in &chain.devices {
+                for (index, id) in chain.devices.iter().enumerate() {
                     let Some(item) = state.doc.devices.get(id) else {
                         continue;
                     };
@@ -130,6 +130,19 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
                         state.ui.emit(UiIntent::SelectDevice(*id));
                     }
                     cards.push((*id, response.rect));
+                    if row
+                        .button_with_id(format!("device.chain.insert.{}", index + 1), "+")
+                        .pressed()
+                    {
+                        state
+                            .ui
+                            .open_device_browser(track.id, track.main_chain, index + 1);
+                    }
+                }
+                if row.button_with_id("device.chain.insert.end", "+").pressed() {
+                    state
+                        .ui
+                        .open_device_browser(track.id, track.main_chain, chain.devices.len());
                 }
                 column.add(row);
 
