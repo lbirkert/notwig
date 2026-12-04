@@ -145,11 +145,20 @@ impl ShellRegion for BuilderShellRegion {
             let audio_open = state.ui.clip_editor.is_some() && !device_open;
             let midi_open = state.ui.midi_editor.is_some() && !audio_open && !device_open;
             let extension_panel = state.ui.extension_bottom_panel.clone();
+            let stored_extension_height = if state.ui.extension_panel_height > 0.0 {
+                state.ui.extension_panel_height
+            } else {
+                EXTENSION_PANEL_HEIGHT
+            };
             let extension_height = if extension_panel.is_some() {
-                EXTENSION_PANEL_HEIGHT.min(body_height)
+                stored_extension_height.clamp(100.0, (body_height - 240.0).max(100.0))
             } else {
                 0.0
             };
+            let extension_handle_height = if extension_panel.is_some() { 6.0 } else { 0.0 };
+            if extension_panel.is_some() {
+                state.ui.extension_panel_height = extension_height;
+            }
             let editor_open = device_open || automation_open || audio_open || midi_open;
             let preferred_height = if device_open {
                 DEVICE_EDITOR_HEIGHT
@@ -162,13 +171,20 @@ impl ShellRegion for BuilderShellRegion {
                 preferred_height
             };
             let editor_height = if editor_open {
-                stored_height.clamp(120.0, (body_height - extension_height - 120.0).max(120.0))
+                stored_height.clamp(
+                    120.0,
+                    (body_height - extension_height - extension_handle_height - 120.0).max(120.0),
+                )
             } else {
                 0.0
             };
             let handle_height = if editor_height > 0.0 { 6.0 } else { 0.0 };
-            let arranger_height =
-                (body_height - editor_height - handle_height - extension_height).max(0.0);
+            let arranger_height = (body_height
+                - editor_height
+                - handle_height
+                - extension_height
+                - extension_handle_height)
+                .max(0.0);
             if let Some(arranger) = self.arranger.clone() {
                 let arranger_ui = main.child_sized(vec2(main_width, arranger_height));
                 let arranger_ui = match notwig_ext_api::block_on(arranger.draw(state, arranger_ui))
@@ -245,6 +261,21 @@ impl ShellRegion for BuilderShellRegion {
                         ))
                     };
                     main.add(editor_ui);
+                }
+                if extension_panel.is_some() {
+                    let mut handle = main.child_sized(vec2(main_width, extension_handle_height));
+                    let handle_response = notwig_ui::widgets::resize_handle_axis(
+                        &mut handle,
+                        "extension.panel.resize",
+                        vec2(main_width, extension_handle_height),
+                        true,
+                    );
+                    if handle_response.dragged() {
+                        state.ui.extension_panel_height = (extension_height
+                            - handle_response.drag_delta().y)
+                            .clamp(100.0, (body_height - 240.0).max(100.0));
+                    }
+                    main.add(handle);
                 }
                 if let Some(panel_id) = extension_panel {
                     let theme = Theme::default();

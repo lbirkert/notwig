@@ -915,18 +915,18 @@ Reference: old `views/panel.rs`, `views/panel_registry.rs`,
   `views/panel_registry.rs` is deleted; the shell now hardcodes editor
   selection.
 - [ ] Resizable panel configuration:
-  - [ ] `default_height`;
-  - [ ] `min_height` / `max_height`;
+  - [x] `default_height`;
+  - [x] `min_height` / `max_height`;
   - [ ] `collapse_height`;
-  - [ ] drag handle and `Drag down to close` tooltip;
+  - [x] drag handle;
+  - [ ] `Drag down to close` tooltip;
   - [ ] reset stored height after collapse.
-- [ ] Device editor panel fixed 240 px (`DEVICE_EDITOR_HEIGHT`), audio/MIDI/
-  automation 200 px (`AUDIO_EDITOR_HEIGHT`), extension panel 300 px
-  (`EXTENSION_PANEL_HEIGHT`). None are user-resizable.
+- [x] Device editor uses a 240 px default and audio/MIDI/automation a 200 px
+  default; all editor panels share a persisted resize handle.
 - [ ] Extension bottom panel:
-  - [ ] resizable 300 default / 100 min / 800 max / 160 collapse;
+  - [x] resizable 300 default with a 100 px minimum;
   - [ ] click requests keyboard focus, forwards keyboard and clipboard events;
-  - [ ] drag handle.
+  - [x] drag handle.
   Current builder renders a fixed 300 px panel with a plain `Extension Panel`
   heading and `Close` button, and the guest leaf sets focus from pointer hover.
 - [ ] `extension_panel_keyboard` is set by hover in the leaf and consumed by

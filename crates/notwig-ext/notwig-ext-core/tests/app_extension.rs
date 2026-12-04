@@ -4920,3 +4920,32 @@ fn builder_device_browser_supports_keyboard_and_search() {
     let scene = ui.scene(vec2(1280.0, 800.0));
     assert!(find_placed_label(&scene.root, "No devices match the search.").is_some());
 }
+
+#[test]
+fn builder_shell_persists_extension_panel_height_within_bounds() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.open_extension_bottom_panel("test.panel");
+    ui_state.extension_panel_height = 5000.0;
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(1280.0, 800.0));
+    assert!(find_placed_label(&scene.root, "Extension Panel").is_some());
+    assert!(ui_state.extension_panel_height <= 560.0);
+    assert!(ui_state.extension_panel_height >= 100.0);
+}
