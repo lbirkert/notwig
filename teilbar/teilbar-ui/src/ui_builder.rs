@@ -170,6 +170,8 @@ pub struct UiStyle {
     pub indent: f32,
     /// Default control size for allocation helpers.
     pub interact_size: Vec2,
+    /// Text wrapping policy.
+    pub wrap_mode: TextWrapMode,
     /// Whether labels wrap at the available width.
     pub wrap_text: bool,
     /// Vertical alignment for text within allocated space.
@@ -197,8 +199,8 @@ impl UiStyle {
         let small = text_style_from_egui(&style, egui::TextStyle::Small);
         let monospace = text_style_from_egui(&style, egui::TextStyle::Monospace);
         let button = text_style_from_egui(&style, egui::TextStyle::Button);
-        let wrap_text =
-            style.wrap_mode.unwrap_or(egui::TextWrapMode::Wrap) != egui::TextWrapMode::Extend;
+        let wrap_mode = wrap_mode_from_egui(style.wrap_mode.unwrap_or(egui::TextWrapMode::Wrap));
+        let wrap_text = wrap_mode != TextWrapMode::Extend;
         Self {
             theme: Theme::default(),
             egui_style: style,
@@ -209,6 +211,7 @@ impl UiStyle {
             button,
             indent: 18.0,
             interact_size: egui::vec2(40.0, 18.0),
+            wrap_mode,
             wrap_text,
             text_valign: Align::Center,
             enabled: true,
@@ -245,6 +248,7 @@ impl UiStyle {
             },
             indent: 18.0,
             interact_size: egui::vec2(40.0, 18.0),
+            wrap_mode: TextWrapMode::Wrap,
             wrap_text: true,
             text_valign: Align::Center,
             enabled: true,
@@ -271,14 +275,22 @@ impl UiStyle {
         let small = text_style_from_egui(&style, egui::TextStyle::Small);
         let monospace = text_style_from_egui(&style, egui::TextStyle::Monospace);
         let button = text_style_from_egui(&style, egui::TextStyle::Button);
-        self.wrap_text =
-            style.wrap_mode.unwrap_or(egui::TextWrapMode::Wrap) != egui::TextWrapMode::Extend;
+        self.wrap_mode = wrap_mode_from_egui(style.wrap_mode.unwrap_or(egui::TextWrapMode::Wrap));
+        self.wrap_text = self.wrap_mode != TextWrapMode::Extend;
         self.egui_style = style;
         self.body = body;
         self.heading = heading;
         self.small = small;
         self.monospace = monospace;
         self.button = button;
+    }
+}
+
+fn wrap_mode_from_egui(mode: egui::TextWrapMode) -> TextWrapMode {
+    match mode {
+        egui::TextWrapMode::Extend => TextWrapMode::Extend,
+        egui::TextWrapMode::Wrap => TextWrapMode::Wrap,
+        egui::TextWrapMode::Truncate => TextWrapMode::Truncate,
     }
 }
 
@@ -1166,15 +1178,12 @@ impl UiBuilder {
     /// Returns the text wrapping policy.
     #[must_use]
     pub fn wrap_mode(&self) -> TextWrapMode {
-        if self.style.wrap_text {
-            TextWrapMode::Wrap
-        } else {
-            TextWrapMode::Extend
-        }
+        self.style.wrap_mode
     }
 
     /// Sets the text wrapping policy.
     pub fn set_wrap_mode(&mut self, mode: TextWrapMode) {
+        self.style.wrap_mode = mode;
         self.style.wrap_text = matches!(mode, TextWrapMode::Wrap | TextWrapMode::Truncate);
     }
 
@@ -2219,7 +2228,8 @@ impl UiBuilder {
 
     /// Adds a label with an explicit text style.
     pub fn label_with_style(&mut self, text: impl Into<String>, style: UiTextStyle) {
-        self.push(UiNode::label_with_style(text, style));
+        let truncate = self.wrap_mode() == TextWrapMode::Truncate;
+        self.push(UiNode::label_with_style(text, style).truncated(truncate));
     }
 
     /// Adds a left-aligned label vertically centered in a fixed-size box.
@@ -2273,13 +2283,11 @@ impl UiBuilder {
                 ..ButtonState::default()
             },
         );
-        let rect = self.push(UiNode::button_with_style(
-            id.clone(),
-            text.clone(),
-            style,
-            appearance,
-            enabled,
-        ));
+        let truncate = self.wrap_mode() == TextWrapMode::Truncate;
+        let rect = self.push(
+            UiNode::button_with_style(id.clone(), text.clone(), style, appearance, enabled)
+                .truncated(truncate),
+        );
         self.record_widget_info(WidgetInfo {
             id: id.clone(),
             widget_type: WidgetType::Button,
@@ -2341,13 +2349,11 @@ impl UiBuilder {
                 ..ButtonState::default()
             },
         );
-        let rect = self.push(UiNode::button_with_style(
-            id.clone(),
-            text,
-            style,
-            appearance,
-            true,
-        ));
+        let truncate = self.wrap_mode() == TextWrapMode::Truncate;
+        let rect = self.push(
+            UiNode::button_with_style(id.clone(), text, style, appearance, true)
+                .truncated(truncate),
+        );
         if let Some(node) = self.nodes.last_mut()
             && let UiKind::Button {
                 selected: node_selected,

@@ -264,3 +264,22 @@ fn text_edit_size_matches_egui_default() {
     let response = ui.text_edit_singleline("edit", &mut text);
     assert_eq!(response.rect.size(), egui_size.expect("egui text edit"));
 }
+
+#[test]
+fn truncate_wrap_mode_adds_an_ellipsis() {
+    use teilbar_ui::TextWrapMode;
+    use teilbar_ui::ui_layout::PlacedKind;
+
+    let mut ui = root();
+    ui.set_wrap_mode(TextWrapMode::Truncate);
+    ui.set_max_width(80.0);
+    let text = "This is a very long label that will not fit";
+    ui.label(text);
+
+    let scene = ui.scene(egui::vec2(80.0, 20.0));
+    let PlacedKind::Label { text: shown, .. } = &scene.root.kind else {
+        panic!("expected a label");
+    };
+    assert!(shown.ends_with('…'));
+    assert!(shown.len() < text.len());
+}

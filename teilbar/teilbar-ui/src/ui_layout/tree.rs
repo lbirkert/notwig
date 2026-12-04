@@ -425,6 +425,8 @@ pub enum UiKind {
         text: String,
         style: UiTextStyle,
         align: LabelAlign,
+        #[serde(default)]
+        truncate: bool,
     },
     TextEdit {
         text: String,
@@ -449,6 +451,8 @@ pub enum UiKind {
         style: UiTextStyle,
         #[serde(default)]
         appearance: ButtonAppearance,
+        #[serde(default)]
+        truncate: bool,
         enabled: bool,
         #[serde(default)]
         hovered: bool,
@@ -577,6 +581,7 @@ impl UiNode {
                 text: text.into(),
                 style,
                 align,
+                truncate: false,
             },
             size: SizePolicy::auto(),
         }
@@ -594,6 +599,7 @@ impl UiNode {
                 text: text.into(),
                 style,
                 align: LabelAlign::TopLeft,
+                truncate: false,
             },
             size: SizePolicy::auto(),
         }
@@ -699,6 +705,7 @@ impl UiNode {
                 text: text.into(),
                 style,
                 appearance,
+                truncate: false,
                 enabled,
                 hovered: false,
                 active: false,
@@ -706,6 +713,22 @@ impl UiNode {
             },
             size: SizePolicy::auto(),
         }
+    }
+
+    #[must_use]
+    pub fn truncated(mut self, truncate: bool) -> Self {
+        match &mut self.kind {
+            UiKind::Label {
+                truncate: value, ..
+            }
+            | UiKind::Button {
+                truncate: value, ..
+            } => {
+                *value = truncate;
+            }
+            _ => {}
+        }
+        self
     }
 
     #[must_use]
@@ -967,13 +990,23 @@ impl UiNode {
             }
             UiKind::Spacer { size } => *size,
             UiKind::Separator => vec2(available.x, 1.0),
-            UiKind::Label { text, style, .. } => {
+            UiKind::Label {
+                text,
+                style,
+                truncate,
+                ..
+            } => {
                 let wrap = if available.x.is_finite() {
                     available.x
                 } else {
                     f32::INFINITY
                 };
-                measurer.measure(text, &style.font, wrap)
+                if *truncate {
+                    let shown = truncate_text(measurer, text, &style.font, wrap);
+                    measurer.measure(&shown, &style.font, f32::INFINITY)
+                } else {
+                    measurer.measure(text, &style.font, wrap)
+                }
             }
             UiKind::TextEdit {
                 text,
@@ -998,10 +1031,18 @@ impl UiNode {
                 text,
                 style,
                 appearance,
+                truncate,
                 ..
             } => {
-                let galley = measurer.measure(text, &style.font, f32::INFINITY);
-                (galley + appearance.padding * 2.0).max(appearance.min_size)
+                if *truncate {
+                    let width = available.x - appearance.padding.x * 2.0;
+                    let shown = truncate_text(measurer, text, &style.font, width.max(0.0));
+                    let galley = measurer.measure(&shown, &style.font, f32::INFINITY);
+                    (galley + appearance.padding * 2.0).max(appearance.min_size)
+                } else {
+                    let galley = measurer.measure(text, &style.font, f32::INFINITY);
+                    (galley + appearance.padding * 2.0).max(appearance.min_size)
+                }
             }
             UiKind::GuestEgui { .. } | UiKind::Shape { .. } | UiKind::Overlay { .. } => Vec2::ZERO,
         };
@@ -1200,19 +1241,33 @@ impl UiNode {
                 kind: PlacedKind::Separator,
                 children: Vec::new(),
             },
-            UiKind::Label { text, style, align } => {
-                let wrap = if rect.width().is_finite() {
-                    rect.width()
+            UiKind::Label {
+                text,
+                style,
+                align,
+                truncate,
+            } => {
+                let (shown, wrap) = if *truncate {
+                    (
+                        truncate_text(measurer, text, &style.font, rect.width()),
+                        f32::INFINITY,
+                    )
                 } else {
-                    f32::INFINITY
+                    let wrap = if rect.width().is_finite() {
+                        rect.width()
+                    } else {
+                        f32::INFINITY
+                    };
+                    (text.clone(), wrap)
                 };
                 PlacedNode {
                     rect,
                     clip_rect,
                     kind: PlacedKind::Label {
-                        text: text.clone(),
+                        text: shown,
                         style: style.clone(),
                         align: *align,
+                        truncate: *truncate,
                         wrap_width: wrap,
                     },
                     children: Vec::new(),
@@ -1259,24 +1314,35 @@ impl UiNode {
                 text,
                 style,
                 appearance,
+                truncate,
                 enabled,
                 hovered,
                 active,
                 selected,
             } => {
-                let wrap = if rect.width().is_finite() {
-                    rect.width()
+                let (shown, wrap) = if *truncate {
+                    let width = rect.width() - appearance.padding.x * 2.0;
+                    (
+                        truncate_text(measurer, text, &style.font, width.max(0.0)),
+                        f32::INFINITY,
+                    )
                 } else {
-                    f32::INFINITY
+                    let wrap = if rect.width().is_finite() {
+                        rect.width()
+                    } else {
+                        f32::INFINITY
+                    };
+                    (text.clone(), wrap)
                 };
                 PlacedNode {
                     rect,
                     clip_rect,
                     kind: PlacedKind::Button {
                         id: id.clone(),
-                        text: text.clone(),
+                        text: shown,
                         style: style.clone(),
                         appearance: *appearance,
+                        truncate: *truncate,
                         wrap_width: wrap,
                         enabled: *enabled,
                         hovered: *hovered,
@@ -1311,6 +1377,37 @@ impl UiNode {
             }
         }
     }
+}
+
+fn floor_char_boundary(text: &str, mut index: usize) -> usize {
+    while index > 0 && !text.is_char_boundary(index) {
+        index -= 1;
+    }
+    index
+}
+
+fn truncate_text(measurer: &dyn TextMeasurer, text: &str, font: &UiFont, max_width: f32) -> String {
+    if !max_width.is_finite() || measurer.measure(text, font, f32::INFINITY).x <= max_width {
+        return text.to_owned();
+    }
+    let ellipsis = "…";
+    if measurer.measure(ellipsis, font, f32::INFINITY).x > max_width {
+        return String::new();
+    }
+    let mut low = 0;
+    let mut high = text.len();
+    let mut best = 0;
+    while low <= high {
+        let mid = floor_char_boundary(text, (low + high) / 2);
+        let candidate = format!("{}{}", &text[..mid], ellipsis);
+        if measurer.measure(&candidate, font, f32::INFINITY).x <= max_width {
+            best = mid;
+            low = mid + 1;
+        } else {
+            high = mid.saturating_sub(1);
+        }
+    }
+    format!("{}{}", &text[..best], ellipsis)
 }
 
 fn grid_cells(
@@ -1360,6 +1457,7 @@ pub enum PlacedKind {
         text: String,
         style: UiTextStyle,
         align: LabelAlign,
+        truncate: bool,
         wrap_width: f32,
     },
     TextEdit {
@@ -1381,6 +1479,7 @@ pub enum PlacedKind {
         text: String,
         style: UiTextStyle,
         appearance: ButtonAppearance,
+        truncate: bool,
         wrap_width: f32,
         enabled: bool,
         hovered: bool,
