@@ -1,61 +1,53 @@
 # The Five Ideas
 
-Almost everything in Teilbar reduces to five words.
+Let me introduce the vocabulary by describing something I actually build.
 
-| Idea | In plain language |
-| --- | --- |
-| **Extension Trait** | A Rust trait that says what an implementation can do. |
-| **Extension Point** | A named slot for implementations of one trait. |
-| **Extension** | A value bound to a point. |
-| **Extension Instance** | That same value once it is live on a point. |
-| **Extension Pack** | The thing you ship and install: a collection of extensions and the changes they make. |
-
-You can read them as a sentence:
-
-> A **pack** contributes **extensions** to **points**. Each **point** is typed by
-> a **trait**. Once bound, an extension is an **extension instance** the app can
-> call.
-
-## A point has a shape
-
-A point says two things: its id and how many implementations it accepts.
+Suppose I have an editor and I want other people to contribute lines to its footer. I start by writing a trait:
 
 ```rust
-pub const EP_HEADER: ExtensionPoint<dyn HeaderDispatch> =
-    ExtensionPoint::typed_single("demo.header");
+#[teilbar_ext_trait]
+pub trait Status {
+    async fn text(&self) -> Result<String, ExtensionError>;
+}
+```
 
+That trait is the **Extension Trait**. It says what an implementation must be able to do. Nothing more. It does not say where the text goes or who asked for it.
+
+Next I put a slot in my application:
+
+```rust
 pub const EP_STATUS: ExtensionPoint<dyn StatusDispatch> =
     ExtensionPoint::typed_many("demo.status");
 ```
 
-`typed_single` means "one active implementation". `typed_many` means "all of
-them". The `Dispatch` part of the type is generated for you; you only need to
-write it in the point declaration.
+That is an **Extension Point**. The `many` tells Teilbar that I want every contribution, not just the first one. The `StatusDispatch` part is generated from my trait. I never write it myself.
 
-## An extension is just an `impl`
+Now someone writes this:
 
 ```rust
-impl Header for MyHeader {
-    async fn draw(&self, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
-        ui.label("Hello");
-        Ok(ui)
+pub struct VersionStatus;
+
+impl Status for VersionStatus {
+    async fn text(&self) -> Result<String, ExtensionError> {
+        Ok("Teilbar 1.0".into())
     }
 }
 ```
 
-There is no registration macro on this block. The trait attribute generates the
-dispatch glue; your implementation stays ordinary Rust.
+`VersionStatus` is an **Extension**. Once it is bound to `demo.status` and my app starts calling it, it becomes an **Extension Instance**. I use those two names almost interchangeably: the first is what I wrote, the second is what is live.
 
-## A pack collects the changes
+Finally, the person who wrote `VersionStatus` packages it. The ZIP they hand me is an **Extension Pack**. Installing the pack is how its extensions reach my application.
 
-```rust
-#[teilbar_ext_pack]
-fn build(pack: &mut ExtensionPackBuilder) {
-    pack.define(EP_HEADER);
-    pack.add(EP_STATUS, || VersionStatus);
-}
+So the five ideas fit together like this:
+
+```text
+trait  ──types──▶  point  ◀──binds── extension
+                                      │
+                                      └── live on the point: instance
+
+pack ──carries──▶ extension
 ```
 
-`define` declares a point this pack owns. `add` contributes an implementation.
-`replace` says "this pack's additions replace whatever is already on the
-point". That is the whole authoring model.
+When I talk about what a pack contributes, I say *extension*. When I talk about what a point currently holds, I say *instance*. That is the entire distinction.
+
+One more thing about points: a point can be `typed_many`, like the footer, or `typed_single`, like a header that should only have one owner. I'll get into what happens when two packs want the same single point later. For now, just know that the choice is yours, and it lives in your contract crate.

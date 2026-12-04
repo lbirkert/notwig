@@ -1,10 +1,12 @@
 # What is a Pack?
 
-A pack is the unit you ship and install. It is a ZIP containing a `pack.json`
-manifest, one or more target binaries, an icon, and any declared assets. When a
-host installs a pack, its extensions become available on the points they target.
+So far we have been wiring pieces together inside one program. That is fine while you are building, but at some point you want to hand someone a file they can install. That file is an extension pack.
 
-## Declarations live in one function
+A pack is a ZIP with a `pack.json` manifest, one or more target binaries, an icon, and any assets the author declared. When a host installs it, its extensions become available on the points they target. From the host's point of view, installing a pack is how new behaviour arrives without rebuilding the application.
+
+## The build function
+
+Everything a pack contributes is declared in one function. I name it `build` and give it a `pack` argument:
 
 ```rust
 use teilbar_ext::{ExtensionPackBuilder, teilbar_ext_pack};
@@ -16,21 +18,18 @@ pub fn build(pack: &mut ExtensionPackBuilder) {
     pack.add(EP_GREETER, || Hello);
     pack.add(EP_STATUS, || VersionStatus);
     pack.on_unload(|| {
-        // release pack-owned resources
+        // release anything the pack owns
     });
 }
 ```
 
-The function runs once. Teilbar records its declarations and replays them when
-the host loads the pack: definitions before registrations, factories when the
-load phase runs, and cleanup callbacks on unload.
+I like that this reads like a list of decisions. Define what you own. Claim what you replace. Add what you contribute. Say what to clean up.
 
-You do not need to know how that replay works. Write `build`, declare what the
-pack contributes, and let the runtime handle the phases.
+The function runs once. Teilbar records the declarations, replays the definitions before the registrations, runs the factories when the pack is loaded, and calls the cleanup callbacks on unload. You don't have to write three lifecycle functions any more, and you don't need to know that three ABI exports exist underneath.
 
-## `pack.json`
+## The manifest
 
-`pack.json` is the author-facing configuration. A scaffolded pack starts with:
+`pack.json` holds the human-facing details. When you scaffold a pack, you get something like this:
 
 ```json
 {
@@ -47,21 +46,15 @@ pack contributes, and let the runtime handle the phases.
 }
 ```
 
-Identity fields (`id`, `name`, `version`, `image`, and so on) are yours. The
-`targets` field tells the CLI which entrypoints to package; it is not needed at
-runtime. Points, additions, claims, and dependencies are not written here —
-they come from the pack's registration data when it is activated.
+The identity fields are yours to edit. `targets` tells the CLI which entrypoints to package; the host does not need it at runtime. You will notice that points, additions, and dependencies are *not* in this file. They come from the pack's registration data when the host activates it, which means there is only one place to look for what the pack actually does.
 
 ## Targets
 
-A pack can ship a WASM binary, a native library, or both. The host picks the
-first entrypoint it supports, in manifest order. Building a pack for one target
-is a normal workflow: set `targets` in `pack.json` and build only that
-entrypoint.
+A pack can ship a WASM binary, a native library, or both. The host walks the entrypoints in manifest order and takes the first one it can run. If you only want to publish a WASM version, set `targets` to just `["wasm"]` and build that entrypoint. I use that when I want a small, sandboxed release with no native code to trust.
 
 ## Installing
 
-`cargo teilbar` installs nothing; it produces a ZIP. The host installs it:
+The CLI makes a ZIP. The host decides where it goes:
 
 ```rust
 use std::path::Path;
@@ -71,5 +64,4 @@ install_pack_zip_file(root, Path::new("hello.zip"), None)?;
 let host = ExtensionHost::load(root, &HostConfig::default())?;
 ```
 
-`host.infos()` then reports one entry per discovered pack, including load
-failures, so a broken pack does not stop the application.
+After that, `host.infos()` tells you what was found. A pack that fails to load gets an entry with an error, so one bad download does not stop your application from starting. I consider that a requirement, not a nicety.

@@ -1,36 +1,33 @@
 # Introduction
 
-Teilbar is a small framework for building applications out of independent
-pieces called **extensions**. It provides two things:
+I started Teilbar because I was tired of writing the same shell again and again.
 
-- a runtime that discovers, loads, and connects extensions;
-- a UI model that lets extensions build the parts of the screen they own.
+Every application seems to begin the same way. You need a window, a header, a place to put the main content, a status line at the bottom. Then someone asks whether they can add their own item to the sidebar. Then someone else wants to replace the status line entirely. Suddenly you are not writing an application anymore; you are writing a plugin system, and the plugin system has swallowed the application.
 
-Teilbar deliberately provides **no application**. It has no document model, no
-commands, no project format, and no built-in windows. You decide what your
-application does, which parts are extendable, and how those parts fit together.
+Teilbar is my attempt to keep that part small.
 
-This book is about the happy path. It will teach you to:
+It gives you two things:
 
-- describe the extendable parts of your app as small Rust traits;
-- implement those traits in plain Rust;
-- compose the results into one working application;
-- ship those pieces as installable extension packs.
+- a runtime that connects independent pieces to slots you define;
+- a way for those pieces to build the parts of the screen they own.
 
-You do not need to understand the wire protocol, task scheduling, or generated
-code to follow along. Teilbar hides that machinery behind two small attributes.
-When you do need the details, the [technical reference](technical/core_concepts.md)
-is there.
+It does not give you an application. There is no document model, no command palette, no project format, no idea of a "track" or a "note". I did not want to guess what your application is. You bring the domain; Teilbar brings the plumbing that lets other people extend it.
 
-Before you start, you should be comfortable with Rust — traits, async
-functions, and `Arc` are enough.
+Here is the shape of a typical application:
 
-## How this book is organized
+```text
+your code          teilbar                    other people's code
+─────────          ───────                    ───────────────────
 
-- **Learning the Basics** introduces the ideas and walks through a small
-  application.
-- **Building an Application** shows how to implement contracts, draw UI, and
-  compose pieces.
-- **Extension Packs** covers packaging and installation.
-- **Technical Reference** collects the design details for readers who want to
-  look under the hood.
+contracts   ──▶   points  ──▶  calls  ──▶   implementations
+   │                                             │
+   └───────────── trait ─────────────────────────┘
+```
+
+You write a trait. You put a point in your app. Someone writes an implementation. Teilbar connects the two and gets out of the way.
+
+You do not need to understand bitcode, task scheduling, ABI exports, or the generated code to follow this book. I wrote those parts so that you would not have to think about them. When you do want to look under the hood, the [technical reference](technical/core_concepts.md) is waiting at the end.
+
+I assume you know Rust — traits, async functions, and `Arc` are enough. If you know those, you can build a composable application with what follows.
+
+So let's start with why I made the choices I did.

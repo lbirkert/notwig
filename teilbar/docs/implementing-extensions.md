@@ -1,7 +1,6 @@
 # Implementing an Extension
 
-There is one rule to remember: **implement the trait you declared**. No second
-attribute is needed.
+Here is the part I like most. You implement the trait you wrote. Nothing else.
 
 ```rust
 use crate::contract::{Greeter, GreeterDispatch};
@@ -15,27 +14,9 @@ impl Greeter for Hello {
 }
 ```
 
-Comparing with older versions of Teilbar: you no longer write
-`#[teilbar_ext_impl(Greeter)]` on an inherent impl. The trait attribute
-generates the dispatch wrapper, the wire types, and the handle. Everything that
-is yours stays as normal Rust.
+Older versions of Teilbar asked you to put a second attribute on an inherent impl block. I removed that. Once `#[teilbar_ext_trait]` is on the trait, the dispatch code, wire types, and handle are generated from it. Your implementation stays a normal `impl` block with a normal `async fn`.
 
-## What the generated handle gives you
-
-For each trait, Teilbar creates a handle type. It has one method per trait
-method, with the context argument removed:
-
-```rust
-let greeter = cx.extension(EP_GREETER);
-let text = greeter.greet("Ada".into()).await?;
-```
-
-The handle is cheap to clone and can be passed around. Calling it schedules work
-through the host; you never construct requests yourself.
-
-## Calling another extension from an implementation
-
-Declare the context in the contract, then use it in the implementation:
+If your implementation calls other extensions, the trait says so and the context arrives as a parameter. Here is a small one that asks every greeter on a point for its text:
 
 ```rust
 #[teilbar_ext_trait]
@@ -54,12 +35,14 @@ impl Summary for MySummary {
 }
 ```
 
-Calls are cooperative and run on the host's scheduler. There is no spawning,
-no cancellation, and no timer API in Teilbar itself; an extension asks the host
-for work by calling a point.
+Calls are cooperative. An extension does not spawn threads or start timers; it asks the host to run another extension and waits for the answer. The host owns that execution stack, which is why Teilbar can run the same code in a sandboxed WASM module or directly in your process without the extension knowing the difference.
 
-## Errors
+When something goes wrong, return `ExtensionError`:
 
-Return `ExtensionError::new("message")` for recoverable failures. The error is
-serialized back to the caller as a typed error, so one broken extension does not
-take down the frame.
+```rust
+Err(ExtensionError::new("could not load the greeting template"))
+```
+
+It travels back as a typed error. One broken extension returns an error to its caller; it does not take the frame down with it.
+
+I would not worry about the generated handle while you are learning. Use it like a normal async method on a value you got from `cx.extension(...)`. The machinery underneath is not part of the API you think about day to day.

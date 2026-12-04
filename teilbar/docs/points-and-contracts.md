@@ -1,9 +1,8 @@
 # Points and Contracts
 
-A contract crate is the shared vocabulary between a host and its extensions.
-It contains two kinds of items.
+I put traits and point ids in a contract crate. That crate is the only thing an extension author needs to depend on. They don't need my application, my window type, or my state. That is deliberate: the smaller the contract, the more freedom everyone has.
 
-## Traits
+A trait looks like this:
 
 ```rust
 #[teilbar_ext_trait]
@@ -12,46 +11,28 @@ pub trait Greeter {
 }
 ```
 
-The attribute asks Teilbar to generate the plumbing. You keep writing ordinary
-async trait methods:
+I write ordinary async Rust. The receiver is `&self`. If the implementation needs to call another extension, I put `cx: &Cx` immediately after it. The rest are ordinary values that can go over the wire, and the return type is `Result<T, ExtensionError>`.
 
-- the receiver is `&self`;
-- an optional `Cx` context may come first;
-- the remaining arguments and the return value are bitcode-serializable values;
-- methods return `Result<T, ExtensionError>`.
+The context is the odd one out, and that is on purpose. It exists so an implementation can reach other points. It never goes into a request and never leaves the process. When someone calls the generated handle, they write:
 
-The context is special: it exists to call *other* extensions. It is not sent
-over the wire and it does not appear in the generated handle's methods. Callers
-simply write `greeter.greet("Ada".into()).await`.
+```rust
+let greeter = cx.extension(EP_GREETER);
+let text = greeter.greet("Ada".into()).await?;
+```
 
-## Points
+No `cx` argument at the call site. The handle is just the wire-shaped part of the trait.
+
+A point is where that trait becomes a slot in an application:
 
 ```rust
 pub const EP_GREETER: ExtensionPoint<dyn GreeterDispatch> =
     ExtensionPoint::typed_many("com.example.greeter");
 ```
 
-A point records a stable id and a cardinality:
+I use namespace-shaped ids, usually `<pack-id>.<role>`. Two people picking the same id is surprisingly common once a project gets popular, and a prefix makes that a rare accident instead of a daily one.
 
-- `typed_single` — at most one implementation is active;
-- `typed_many` — every registered implementation is available.
+The `typed_` part matters too. It records a hash and an ABI version from the trait's wire signatures. If someone builds an extension against a different version of `Greeter`, Teilbar notices while loading instead of trying to decode a payload that no longer matches. Changing only the context argument does not change that hash, which is what I want: the context is local to the runtime.
 
-The id should be namespace-shaped (`<pack-id>.<role>`) so two authors cannot
-accidentally define the same slot.
+The host is still in charge of which points it accepts. It can keep an allowlist, and it checks that a pack's own points sit under that pack's id unless the host declared them. I think of the contract crate as describing *shape* and the host config as deciding *policy*.
 
-## Contracts travel with points
-
-A typed point carries a structural hash and an ABI version derived from the
-trait's wire signatures. When an extension registers on a point built against a
-different contract, the load fails with a clear error instead of decoding a
-garbage payload.
-
-Changing only the context argument does **not** change the wire contract. That
-is intentional: context is injected locally.
-
-## Host rules
-
-The host decides which point ids it accepts. It may keep an allowlist, and it
-checks that a pack's declared points are namespaced under the pack id unless the
-host declared them. Your contract crate describes the shape; the host decides
-what is allowed.
+One last detail: the `Dispatch` name in the point type is generated alongside the trait. You will see it in every point declaration, but you will never implement it. It is the quiet piece of glue that lets a plain Rust trait travel across a process boundary.

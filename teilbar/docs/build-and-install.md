@@ -1,6 +1,8 @@
 # Building and Installing
 
-## Scaffold a pack
+Let's package the little pack from the last chapter.
+
+## Scaffold it
 
 ```sh
 cargo install --path cargo-teilbar
@@ -8,9 +10,7 @@ cargo teilbar new my-pack --name my-pack --id com.example.my-pack
 cd my-pack
 ```
 
-This writes `Cargo.toml`, `pack.json`, `icon.png`, `src/contract.rs`,
-`src/hello.rs`, and `src/lib.rs`. The generated `lib.rs` contains the pack
-function:
+You get a `Cargo.toml`, a `pack.json`, an `icon.png`, and three source files. The generated `lib.rs` is short:
 
 ```rust
 #[teilbar_ext_pack]
@@ -20,35 +20,33 @@ pub fn build(pack: &mut ExtensionPackBuilder) {
 }
 ```
 
+That is where you will spend your time. The contract goes in `src/contract.rs`, the implementations in their own modules, and the wiring stays in `lib.rs`.
+
 ## Build an entrypoint
 
 ```sh
 cargo teilbar build --entrypoint wasm
 ```
 
-For a native target, pass its name instead. Run this on each machine or CI job
-that can produce that target, then copy the artifacts into the same Cargo
-target directory.
+If you want a native library instead, pass a native target name. I usually build on each machine or CI job that actually has that target installed, then copy the artifacts into the same Cargo target directory before packaging. `cargo teilbar targets` lists the names I can use.
 
-## Package the binary
+## Make the ZIP
 
 ```sh
 cargo teilbar build --pack --out-dir dist
 ```
 
-The CLI reads `pack.json`, writes entrypoints for every artifact it finds, and
-produces a ZIP. Pass target names to select a subset:
+The CLI reads `pack.json`, finds the entrypoint binaries that are present, writes their paths into the packaged manifest, and packs everything into a ZIP. If I only want to publish one target, I say so:
 
 ```sh
 cargo teilbar build --pack wasm --out-dir dist --name hello-wasm
 ```
 
-You can check supported target names with `cargo teilbar targets`.
+I often end up with two ZIPs from the same source tree — one WASM, one native — and let the host pick whichever it can run.
 
-## Install into a host
+## Install it
 
-The host decides where packs live. The install API copies a ZIP into that
-directory and checks its identity:
+Installation belongs to the host, not the CLI. In my programs it looks like this:
 
 ```rust
 use std::path::Path;
@@ -62,12 +60,8 @@ for info in host.infos() {
 }
 ```
 
-`HostConfig` can declare host-owned points and an allowlist of accepted point
-ids. Keep it small: put your application's contracts in a shared crate instead
-of duplicating ids in configuration.
+I keep `HostConfig` small. It can hold host-owned points and an allowlist, but my contracts live in a crate that both the host and the packs depend on. Putting ids in configuration is easy to get wrong and hard to notice until something fails at load time.
 
-## Uninstalling
+If I need to turn a pack off without deleting it, I keep a setting for it in `HostConfig::settings`. When I really want it gone, `teilbar::uninstall` removes it by id.
 
-`teilbar::uninstall` removes an installed pack by id. A host may also keep
-per-pack settings in `HostConfig::settings` to disable a pack without deleting
-it.
+And that is the loop: write a contract, implement it, declare a pack, build a ZIP, install it, watch the host pick it up.
