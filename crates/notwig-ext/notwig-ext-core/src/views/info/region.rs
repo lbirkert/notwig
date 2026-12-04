@@ -481,28 +481,271 @@ fn device_content(
         heading(theme),
     );
     ui.label_with_style(device.type_id.clone(), muted(theme));
+    let enabled = device.active && !device.bypass;
     ui.label_with_style(
         if !device.active {
             "Deactivated"
         } else if device.bypass {
             "Bypassed"
         } else {
-            "Active"
+            "Enabled"
         },
-        muted(theme),
+        UiTextStyle {
+            font: UiFont::proportional(11.0),
+            color: if enabled {
+                theme.accent
+            } else {
+                theme.text_muted
+            },
+        },
     );
-    let mut bypass = device.bypass;
-    if notwig_ui::widgets::checkbox(ui, "info.device.bypass", "Bypass", &mut bypass).pressed() {
-        state
-            .ui
-            .emit(crate::intent::UiIntent::SetDeviceBypass { device_id, bypass });
+    let mut flags = ui.row(4.0, Padding::ZERO);
+    for (id, label, active) in [
+        ("info.device.active", "ON", device.active),
+        ("info.device.bypass", "BYP", device.bypass),
+    ] {
+        let mut chip = flags.stack(Padding::ZERO);
+        let size = vec2(34.0, 18.0);
+        chip.paint_rect(
+            Rect::from_min_size(Pos2::ZERO, size),
+            Some(if active {
+                theme.accent_dim
+            } else {
+                theme.panel
+            }),
+            Some((theme.grid, 1.0)),
+            3.0,
+        );
+        chip.label_centered(
+            label,
+            UiTextStyle {
+                font: UiFont::proportional(9.0),
+                color: if active { theme.text } else { theme.text_muted },
+            },
+            size,
+        );
+        chip.set_min_size(size);
+        if flags.add_with_response(chip, id).pressed() {
+            if id == "info.device.active" {
+                state.ui.emit(crate::intent::UiIntent::SetDevicesActive {
+                    device_ids: vec![device_id],
+                    active: !device.active,
+                });
+            } else {
+                state.ui.emit(crate::intent::UiIntent::SetDeviceBypass {
+                    device_id,
+                    bypass: !device.bypass,
+                });
+            }
+        }
     }
-    let mut active = device.active;
-    if notwig_ui::widgets::checkbox(ui, "info.device.active", "Active", &mut active).pressed() {
-        state.ui.emit(crate::intent::UiIntent::SetDevicesActive {
-            device_ids: vec![device_id],
-            active,
-        });
+    ui.add(flags);
+
+    let Some(spec) = state.ui.registry.resolve_latest(&device.type_id).cloned() else {
+        return;
+    };
+    if device.type_id == notwig_core::dsp::stock::EQ_TYPE_ID {
+        ui.separator();
+        ui.label_with_style("EQ bands", muted(theme));
+        let mut rows = ui.column(4.0, Padding::ZERO);
+        for pair in [[0usize, 1], [2, 3]] {
+            let mut row = rows.row(4.0, Padding::ZERO);
+            for band in pair {
+                let enabled = match device
+                    .param_values
+                    .get(&notwig_core::dsp::stock::band_param(band, 0))
+                {
+                    Some(notwig_core::ParamValue::Bool(value)) => *value,
+                    _ => false,
+                };
+                let type_index = match device
+                    .param_values
+                    .get(&notwig_core::dsp::stock::band_param(band, 1))
+                {
+                    Some(notwig_core::ParamValue::EnumIndex(value)) => *value,
+                    Some(notwig_core::ParamValue::I64(value)) => *value as u32,
+                    _ => 0,
+                };
+                let value_of = |offset| {
+                    device
+                        .param_values
+                        .get(&notwig_core::dsp::stock::band_param(band, offset))
+                        .and_then(notwig_core::ParamValue::as_f64)
+                        .unwrap_or(0.0)
+                };
+                let freq = value_of(2);
+                let gain = value_of(3);
+                let q = value_of(4);
+                let mut card = row.stack(Padding::same(3.0));
+                let size = vec2(112.0, 52.0);
+                let selected = state
+                    .ui
+                    .last_touched_param
+                    .get(&device_id)
+                    .is_some_and(|param| *param == notwig_core::dsp::stock::band_param(band, 0));
+                card.paint_rect(
+                    Rect::from_min_size(Pos2::ZERO, size),
+                    Some(if selected {
+                        theme.accent_dim
+                    } else {
+                        theme.panel
+                    }),
+                    Some((if selected { theme.accent } else { theme.grid }, 1.0)),
+                    4.0,
+                );
+                card.label_with_style(
+                    format!(
+                        "B{} · T{} · {}",
+                        band + 1,
+                        type_index,
+                        if enabled { "ON" } else { "OFF" }
+                    ),
+                    UiTextStyle {
+                        font: UiFont::proportional(9.0),
+                        color: if enabled {
+                            theme.text
+                        } else {
+                            theme.text_muted
+                        },
+                    },
+                );
+                card.label_with_style(
+                    format!(
+                        "{} · {} · Q {q:.2}",
+                        crate::format_param(notwig_core::dsp::Unit::Hertz, freq),
+                        crate::format_param(notwig_core::dsp::Unit::Decibels, gain)
+                    ),
+                    UiTextStyle {
+                        font: UiFont::proportional(8.0),
+                        color: theme.text_muted,
+                    },
+                );
+                card.set_min_size(size);
+                let response = row.add_with_response(card, format!("info.eq.band.{band}"));
+                if response.pressed() {
+                    let param = notwig_core::dsp::stock::band_param(band, 0);
+                    state.ui.last_touched_param.insert(device_id, param);
+                    state.ui.emit(crate::intent::UiIntent::SetParam {
+                        device_id,
+                        param_id: param,
+                        value: notwig_core::ParamValue::Bool(!enabled),
+                    });
+                }
+            }
+            rows.add(row);
+        }
+        ui.add(rows);
+
+        let mut spectrum = ui.row(4.0, Padding::ZERO);
+        if spectrum
+            .button_with_id(
+                "info.eq.spectrum",
+                if state.ui.analyzer_open {
+                    "Spectrum Analyzer ▾"
+                } else {
+                    "Spectrum Analyzer ▸"
+                },
+            )
+            .pressed()
+        {
+            state.ui.analyzer_open = !state.ui.analyzer_open;
+        }
+        ui.add(spectrum);
+        if state.ui.analyzer_open {
+            let mut taps = ui.row(4.0, Padding::ZERO);
+            if taps
+                .button_with_id(
+                    "info.eq.pre",
+                    if state.ui.analyzer_pre {
+                        "> Pre"
+                    } else {
+                        "Pre"
+                    },
+                )
+                .pressed()
+            {
+                state.ui.analyzer_pre = !state.ui.analyzer_pre;
+            }
+            if taps
+                .button_with_id(
+                    "info.eq.post",
+                    if state.ui.analyzer_post {
+                        "> Post"
+                    } else {
+                        "Post"
+                    },
+                )
+                .pressed()
+            {
+                state.ui.analyzer_post = !state.ui.analyzer_post;
+            }
+            ui.add(taps);
+            let mut settings = ui.row(4.0, Padding::ZERO);
+            if settings
+                .button_with_id(
+                    "info.eq.resolution",
+                    format!("Res {}", state.ui.analyzer_resolution),
+                )
+                .pressed()
+            {
+                state.ui.analyzer_resolution = (state.ui.analyzer_resolution + 1) % 4 + 1;
+            }
+            if settings
+                .button_with_id(
+                    "info.eq.speed",
+                    format!("Speed {}", state.ui.analyzer_speed),
+                )
+                .pressed()
+            {
+                state.ui.analyzer_speed = (state.ui.analyzer_speed + 1) % 4 + 1;
+            }
+            if settings
+                .button_with_id(
+                    "info.eq.tilt",
+                    format!("Tilt {:.1}", state.ui.analyzer_tilt),
+                )
+                .pressed()
+            {
+                state.ui.analyzer_tilt = (state.ui.analyzer_tilt * -1.5).clamp(-12.0, 12.0);
+            }
+            ui.add(settings);
+            ui.label_with_style(
+                format!(
+                    "Range {:.0}…{:.0} dB",
+                    state.ui.analyzer_range.0, state.ui.analyzer_range.1
+                ),
+                muted(theme),
+            );
+        }
+    } else {
+        ui.separator();
+        ui.label_with_style("Parameters", muted(theme));
+        let mut list = ui.column(2.0, Padding::ZERO);
+        for param in spec.params.iter().take(12) {
+            let value = device
+                .param_values
+                .get(&param.id)
+                .and_then(notwig_core::ParamValue::as_f64)
+                .unwrap_or_else(|| param.default.as_f64().unwrap_or_default());
+            let mut row = list.row(4.0, Padding::ZERO);
+            row.label_with_style(
+                param.name.clone(),
+                UiTextStyle {
+                    font: UiFont::proportional(10.0),
+                    color: theme.text,
+                },
+            );
+            row.spacer(vec2(28.0, 0.0));
+            row.label_with_style(
+                crate::format_param(param.unit, value),
+                UiTextStyle {
+                    font: UiFont::proportional(10.0),
+                    color: theme.text_muted,
+                },
+            );
+            list.add(row);
+        }
+        ui.add(list);
     }
 }
 

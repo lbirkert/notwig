@@ -83,6 +83,10 @@ Checked against the current tree:
   when enabled, paints their labels/curves, toggles them from the track menu,
   and opens the editor on lane double-click. The track context menu creates
   volume/pan/mute/solo lanes with default curves.
+- **Sidebar**: device info shows an enabled/bypassed/deactivated status,
+  compact power/bypass chips, up to twelve formatted parameters, four EQ band
+  cards with selection/type/frequency/gain/Q/enable actions, and a collapsible
+  spectrum analyzer with Pre/Post and resolution/speed/tilt/range controls.
 - **Sidebar**: clip info shows payload type, a muted-state power chip, hinted
   name field, start/end/length drag fields, colour swatches, audio metadata
   (gain, source duration, fades, slices), and MIDI note counts. Track info

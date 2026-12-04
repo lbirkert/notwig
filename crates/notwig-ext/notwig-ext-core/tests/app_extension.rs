@@ -3769,3 +3769,121 @@ fn builder_sidebar_clip_info_has_mute_fields_colors_and_metadata() {
         notwig_ext_core::UiIntent::SetClipColor { color: Some(_), .. }
     )));
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_sidebar_device_info_shows_parameters_eq_bands_and_spectrum() {
+    let region = BuilderSidebarRegion;
+    let track = id::<Track>(2);
+    let chain = id::<DeviceChain>(102);
+    let tool = id::<notwig_core::ids::Device>(301);
+    let eq = id::<notwig_core::ids::Device>(302);
+    let mut doc = doc_with_clip();
+    for (device, type_id, name) in [
+        (tool, notwig_core::dsp::stock::TOOL_TYPE_ID, "Tool"),
+        (eq, notwig_core::dsp::stock::EQ_TYPE_ID, "EQ"),
+    ] {
+        doc = apply(
+            &doc,
+            &Command::new(CommandPayload::InsertDevice {
+                id: device,
+                type_id: type_id.to_owned(),
+                version: None,
+                kind: notwig_core::DeviceKind::AudioFx,
+                target_chain: chain,
+                index: None,
+                child_chain_ids: Vec::new(),
+                name: Some(name.to_owned()),
+            }),
+        )
+        .unwrap()
+        .doc;
+    }
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.state.selection.select_device(tool, track, false);
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let mut labels = Vec::new();
+    fn collect(node: &notwig_ext_core::ui_layout::PlacedNode, labels: &mut Vec<String>) {
+        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
+            labels.push(text.clone());
+        }
+        for child in &node.children {
+            collect(child, labels);
+        }
+    }
+    collect(&scene.root, &mut labels);
+    assert!(labels.iter().any(|label| label == "Enabled"));
+    assert!(labels.iter().any(|label| label == "Parameters"));
+    assert!(labels.iter().any(|label| label == "Pan"));
+
+    ui_state.state.selection.select_device(eq, track, false);
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let band = find_placed_label(&scene.root, "B1 · T0 · OFF").expect("band card");
+    let input = UiInput {
+        pointer_pos: Some(band.center()),
+        pointer_pressed: true,
+        ..Default::default()
+    };
+    let ui = UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)),
+        input,
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(&mut state, ui)).unwrap();
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::SetParam {
+            value: notwig_core::ParamValue::Bool(true),
+            ..
+        }
+    )));
+    assert!(!ui_state.analyzer_open);
+
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let spectrum = find_placed_button(&scene.root, "Spectrum Analyzer ▸").expect("spectrum");
+    let input = UiInput {
+        pointer_pos: Some(spectrum.center()),
+        pointer_pressed: true,
+        ..Default::default()
+    };
+    let ui = UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)),
+        input,
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(&mut state, ui)).unwrap();
+    assert!(ui_state.analyzer_open);
+}

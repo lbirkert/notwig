@@ -105,6 +105,7 @@ pub struct AppUiState {
     /// Persisted vertical scroll offset of the sidebar.
     pub sidebar_scroll: egui::Vec2,
     pub platform_pointer: Option<egui::Pos2>,
+    pub analyzer_open: bool,
     pub analyzer_pre: bool,
     pub analyzer_post: bool,
     pub analyzer_resolution: usize,
@@ -187,6 +188,7 @@ impl Default for AppUiState {
             sidebar_width: 250.0,
             sidebar_scroll: egui::Vec2::ZERO,
             platform_pointer: None,
+            analyzer_open: false,
             analyzer_pre: true,
             analyzer_post: false,
             analyzer_resolution: 1,
