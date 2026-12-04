@@ -8,8 +8,8 @@ use egui::{Color32, FontFamily, FontId};
 use serde::{Deserialize, Serialize};
 
 use crate::ui_layout::{
-    Direction, Layout, LayoutUi, Padding, PlacedNode, Scene, SizePolicy, Spacing, TextMeasurer,
-    UiColor, UiFont, UiFontFamily, UiKind, UiNode, UiShape, UiTextStyle,
+    Axis, Direction, Layout, LayoutUi, Padding, PlacedNode, Scene, SizePolicy, Spacing,
+    TextMeasurer, UiColor, UiFont, UiFontFamily, UiKind, UiNode, UiShape, UiTextStyle,
 };
 
 /// Host theme colors made available to the guest layout engine.
@@ -667,29 +667,35 @@ impl UiBuilder {
 
     /// Merges a child builder into this builder and advances the parent cursor.
     pub fn add(&mut self, mut child: Self) {
-        self.actions.append(&mut child.actions);
-        self.overlays.append(&mut child.overlays);
-        self.focusables.append(&mut child.focusables);
-        self.widget_infos.append(&mut child.widget_infos);
-        self.input.text_states = std::mem::take(&mut child.input.text_states);
-        self.input
-            .scroll_metrics
-            .extend(std::mem::take(&mut child.input.scroll_metrics));
-        if child.clipboard_write.is_some() {
-            self.clipboard_write = child.clipboard_write.take();
-        }
-        if child.cursor.is_some() {
-            self.cursor = child.cursor;
-        }
-        if let Some(focus) = child.focus_request.take() {
-            self.focus_request = Some(focus);
-        }
+        self.merge_child_metadata(&mut child);
         let (node, size) = child.finish_with_size();
         self.add_node(node, size);
     }
 
     /// Merges a child builder and returns the interaction response for its rect.
     pub fn add_with_response(&mut self, mut child: Self, id: impl Into<String>) -> Response {
+        self.merge_child_metadata(&mut child);
+        let (node, size) = child.finish_with_size();
+        let rect = self.add_node(node, size);
+        self.response(id.into(), rect)
+    }
+
+    /// Adds a prebuilt vertical scroll viewport and merges the content's frame
+    /// metadata (actions, focus, text state, cursor, metrics) back into this builder.
+    pub(crate) fn add_vertical_scroll_area(
+        &mut self,
+        mut content: Self,
+        id: impl Into<String>,
+        offset: Vec2,
+        viewport: Option<Vec2>,
+    ) -> Response {
+        self.merge_child_metadata(&mut content);
+        let node = UiNode::scroll_with(Axis::Vertical, offset, viewport, content.finish());
+        let rect = self.push(node);
+        self.response(id.into(), rect)
+    }
+
+    fn merge_child_metadata(&mut self, child: &mut Self) {
         self.actions.append(&mut child.actions);
         self.overlays.append(&mut child.overlays);
         self.focusables.append(&mut child.focusables);
@@ -707,9 +713,6 @@ impl UiBuilder {
         if let Some(focus) = child.focus_request.take() {
             self.focus_request = Some(focus);
         }
-        let (node, size) = child.finish_with_size();
-        let rect = self.add_node(node, size);
-        self.response(id.into(), rect)
     }
 
     /// Creates a child builder with an explicit maximum size.

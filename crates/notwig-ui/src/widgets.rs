@@ -2,7 +2,7 @@
 
 use egui::emath::{Pos2, Rect, Vec2, vec2};
 
-use crate::ui_layout::{Axis, Padding, UiColor, UiFont, UiNode, UiTextStyle};
+use crate::ui_layout::{Padding, UiColor, UiFont, UiNode, UiTextStyle};
 use crate::{Response, TextState, Theme, UiBuilder, WidgetInfo, WidgetType};
 
 fn paint_hover_background(ui: &mut UiBuilder, response: &Response, theme: Theme, corner: f32) {
@@ -1097,13 +1097,12 @@ pub fn scroll_area(
         .insert(id.clone(), content_height);
     let max_offset = (content_height - max_height).max(0.0);
     let drawn_offset = build_offset.y.clamp(0.0, max_offset);
-    let node = UiNode::scroll_with(
-        Axis::Vertical,
+    let response = ui.add_vertical_scroll_area(
+        content,
+        id.clone(),
         Vec2::new(build_offset.x, drawn_offset),
         Some(vec2(width, max_height)),
-        content.finish(),
     );
-    let response = ui.add_widget_with_response(node, id.clone());
     offset.y = drawn_offset;
     if max_offset > 0.0 {
         let viewport = response.rect;

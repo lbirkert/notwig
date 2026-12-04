@@ -1147,3 +1147,38 @@ fn text_edit_drag_selects_text() {
     assert!(state.anchor.is_some());
     assert_ne!(state.anchor, Some(state.cursor));
 }
+
+#[test]
+fn scroll_area_propagates_widget_actions_and_cursor() {
+    let mut offset = vec2(0.0, 0.0);
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(10.0, 10.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut offset, 80.0, |content| {
+        let _ = content.button_with_id("inner.button", "Inner");
+    });
+    assert!(
+        ui.actions()
+            .iter()
+            .any(|action| action.id == "inner.button")
+    );
+}
+
+#[test]
+fn scroll_area_propagates_text_edit_state_and_cursor() {
+    let mut offset = vec2(0.0, 0.0);
+    let mut text = "abc".to_string();
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(10.0, 10.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut offset, 80.0, |content| {
+        let _ = notwig_ui::widgets::text_edit(content, "inner.text", &mut text);
+    });
+    assert!(ui.input().text_states.contains_key("inner.text"));
+    assert_eq!(ui.take_cursor(), Some(notwig_ui::UiCursor::Text));
+    assert!(ui.take_focus_request().is_some());
+}
