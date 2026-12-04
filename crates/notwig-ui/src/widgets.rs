@@ -985,7 +985,7 @@ pub fn scroll_area(
     let drawn_offset = build_offset.y.clamp(0.0, max_offset);
     let node = UiNode::scroll_with(
         Axis::Vertical,
-        build_offset,
+        Vec2::new(build_offset.x, drawn_offset),
         Some(vec2(width, max_height)),
         content.finish(),
     );

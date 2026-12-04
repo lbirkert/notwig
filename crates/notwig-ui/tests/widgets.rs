@@ -803,7 +803,7 @@ fn scrolled_button_receives_click_at_painted_rect() {
     let mut offset = vec2(0.0, 30.0);
     let mut ui = root(UiInput::default());
     let mut first_hit = None;
-    notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut offset, 80.0, |content| {
+    notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut offset, 40.0, |content| {
         content.spacer(vec2(0.0, 50.0));
         first_hit = Some(content.button_with_id("target", "Target").rect);
     });
@@ -998,4 +998,17 @@ fn text_edit_marks_hovered_state() {
         node.children.iter().any(hovered)
     }
     assert!(hovered(&scene.root));
+}
+
+#[test]
+fn scroll_offset_is_hard_clamped() {
+    let mut offset = vec2(0.0, 100.0);
+    let mut ui = root(UiInput::default());
+    notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut offset, 80.0, |content| {
+        content.label("Only item");
+    });
+    assert_eq!(offset.y, 0.0);
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let painted = find_button_rect(&scene.root, "Target");
+    assert!(painted.is_none());
 }
