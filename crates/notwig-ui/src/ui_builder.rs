@@ -799,6 +799,23 @@ impl UiBuilder {
         )
     }
 
+    /// Creates a visually centered row for non-interactive child content.
+    ///
+    /// Child hit rects are not corrected by the scene pass, so interactive
+    /// children must use [`Self::row`] or [`Self::row_centered`] instead.
+    #[must_use]
+    pub(crate) fn row_centered_visual(&self, gap: f32, padding: Padding) -> Self {
+        self.container_builder(
+            Layout::left_to_right(Align::Center),
+            Spacing::new(Vec2::new(gap, 0.0)),
+            ContainerKind::Row {
+                gap,
+                padding,
+                centered: true,
+            },
+        )
+    }
+
     /// Creates a row child builder.
     ///
     /// Vertical centering is intentionally not applied during the build pass:

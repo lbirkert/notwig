@@ -21,7 +21,7 @@ pub fn checkbox(
 ) -> Response {
     let theme = Theme::default();
     let id = id.into();
-    let mut row = ui.row_centered(2.0, Padding::ZERO);
+    let mut row = ui.row_centered_visual(2.0, Padding::ZERO);
     let mut marker = row.stack(Padding::ZERO);
     marker.set_min_size(Vec2::new(14.0, 24.0));
     let box_rect = Rect::from_min_size(Pos2::new(0.0, 5.0), Vec2::splat(14.0));
@@ -70,7 +70,7 @@ pub fn radio_button(
 ) -> Response {
     let theme = Theme::default();
     let id = id.into();
-    let mut row = ui.row_centered(4.0, Padding::ZERO);
+    let mut row = ui.row_centered_visual(4.0, Padding::ZERO);
     let mut marker = row.stack(Padding::ZERO);
     marker.set_min_size(vec2(14.0, 24.0));
     marker.paint_circle(
@@ -170,7 +170,7 @@ pub fn spinner(ui: &mut UiBuilder, id: impl Into<String>, size: f32) -> Response
 /// Draws a switch and toggles `on` when pressed.
 pub fn switch(ui: &mut UiBuilder, id: impl Into<String>, label: &str, on: &mut bool) -> Response {
     let theme = Theme::default();
-    let mut row = ui.row_centered(2.0, Padding::ZERO);
+    let mut row = ui.row_centered_visual(2.0, Padding::ZERO);
     let mut marker = row.stack(Padding::ZERO);
     let size = vec2(30.0, 16.0);
     let track = Rect::from_min_size(Pos2::ZERO, size);
@@ -1135,7 +1135,7 @@ pub fn collapsing_header(
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
     let theme = Theme::default();
-    let mut row = ui.row_centered(6.0, Padding::same(4.0));
+    let mut row = ui.row_centered_visual(6.0, Padding::same(4.0));
     row.label_with_style(if *open { "v" } else { ">" }, label_style(theme));
     row.label_with_style(label, label_style(theme));
     let response = ui.add_with_response(row, id);
@@ -1419,7 +1419,7 @@ fn window_impl(
         6.0,
     );
     let mut layout = panel.column(4.0, Padding::ZERO);
-    let mut title_row = layout.row_centered(6.0, Padding::symmetric(8.0, 4.0));
+    let mut title_row = layout.row_centered_visual(6.0, Padding::symmetric(8.0, 4.0));
     title_row.label_with_style(
         title,
         UiTextStyle {
