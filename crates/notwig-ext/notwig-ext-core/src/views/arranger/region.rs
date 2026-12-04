@@ -125,8 +125,24 @@ impl ArrangerRegion for BuilderArrangerRegion {
         for root in &forest.roots {
             collect_visible_tracks(forest, *root, 0, collapsed, &mut tracks);
         }
+        let master_ids = tracks
+            .iter()
+            .filter(|(track_id, _)| {
+                state
+                    .doc
+                    .tracks
+                    .get(track_id)
+                    .is_some_and(|track| track.kind == notwig_core::TrackKind::Master)
+            })
+            .map(|(track_id, _)| *track_id)
+            .collect::<Vec<_>>();
+        tracks.retain(|(track_id, _)| !master_ids.contains(track_id));
+        tracks.extend(master_ids.iter().map(|track_id| (*track_id, 0usize)));
+        let pinned_height = master_ids.len() as f32 * ROW_HEIGHT;
+        let scroll_body_height = (body_height - pinned_height).max(0.0);
         let content_height = tracks
             .iter()
+            .filter(|(track_id, _)| !master_ids.contains(track_id))
             .map(|(track_id, _)| {
                 let automation_height = if state.ui.automation_visible_tracks.contains(track_id) {
                     state.doc.automation.for_track(*track_id).len() as f32 * AUTOMATION_ROW_HEIGHT
@@ -136,7 +152,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 ROW_HEIGHT + automation_height
             })
             .sum::<f32>();
-        let max_scroll = (content_height - body_height).max(0.0);
+        let max_scroll = (content_height - scroll_body_height).max(0.0);
         let scroll_delta = state.ctx.input(|input| {
             if input.raw_scroll_delta.length_sq() > 0.0 {
                 input.raw_scroll_delta
@@ -388,9 +404,16 @@ impl ArrangerRegion for BuilderArrangerRegion {
 
         let mut row_y = body_top - scroll_y;
         for (index, (track_id, depth)) in tracks.iter().enumerate() {
-            let y = row_y;
-            if y > area.bottom() {
-                break;
+            let is_master = master_ids.contains(track_id);
+            let master_slot = master_ids.iter().position(|id| id == track_id).unwrap_or(0) as f32;
+            let y = if is_master {
+                body_top + body_height - pinned_height + master_slot * ROW_HEIGHT
+            } else {
+                row_y
+            };
+            if y > area.bottom() && !is_master {
+                row_y = y + ROW_HEIGHT;
+                continue;
             }
             let automation_height = if state.ui.automation_visible_tracks.contains(track_id) {
                 state.doc.automation.for_track(*track_id).len() as f32 * AUTOMATION_ROW_HEIGHT
@@ -398,7 +421,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 0.0
             };
             let next_y = y + ROW_HEIGHT + automation_height;
-            if y < body_top {
+            if !is_master && y < body_top {
                 row_y = next_y;
                 continue;
             }

@@ -341,9 +341,9 @@ fn builder_arranger_drags_a_clip() {
         egui::RawInput {
             screen_rect: Some(screen),
             events: vec![
-                egui::Event::PointerMoved(egui::pos2(240.0, 112.0)),
+                egui::Event::PointerMoved(egui::pos2(240.0, 70.0)),
                 egui::Event::PointerButton {
-                    pos: egui::pos2(240.0, 112.0),
+                    pos: egui::pos2(240.0, 70.0),
                     button: egui::PointerButton::Primary,
                     pressed: true,
                     modifiers: egui::Modifiers::default(),
@@ -365,9 +365,9 @@ fn builder_arranger_drags_a_clip() {
         egui::RawInput {
             screen_rect: Some(screen),
             events: vec![
-                egui::Event::PointerMoved(egui::pos2(300.0, 112.0)),
+                egui::Event::PointerMoved(egui::pos2(300.0, 70.0)),
                 egui::Event::PointerButton {
-                    pos: egui::pos2(300.0, 112.0),
+                    pos: egui::pos2(300.0, 70.0),
                     button: egui::PointerButton::Primary,
                     pressed: false,
                     modifiers: egui::Modifiers::default(),
@@ -1176,9 +1176,9 @@ fn builder_arranger_resizes_a_clip() {
             egui::RawInput {
                 screen_rect: Some(screen),
                 events: vec![
-                    egui::Event::PointerMoved(egui::pos2(x, 112.0)),
+                    egui::Event::PointerMoved(egui::pos2(x, 70.0)),
                     egui::Event::PointerButton {
-                        pos: egui::pos2(x, 112.0),
+                        pos: egui::pos2(x, 70.0),
                         button: egui::PointerButton::Primary,
                         pressed,
                         modifiers: egui::Modifiers::default(),
@@ -1376,7 +1376,7 @@ fn builder_arranger_creates_a_clip_on_double_click() {
     let mut ui_state = AppUiState::default();
     ui_state.state.viewport.pixels_per_beat = 20.0;
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 300.0));
-    let pos = egui::pos2(350.0, 112.0);
+    let pos = egui::pos2(350.0, 70.0);
     let frames = [
         (0.0, vec![egui::Event::PointerMoved(pos)]),
         (0.1, vec![pointer_event(pos, true)]),
@@ -1432,14 +1432,14 @@ fn builder_arranger_drags_a_time_selection() {
     let frames = [
         (
             0.0,
-            vec![egui::Event::PointerMoved(egui::pos2(350.0, 112.0))],
+            vec![egui::Event::PointerMoved(egui::pos2(350.0, 70.0))],
         ),
-        (0.1, vec![pointer_event(egui::pos2(350.0, 112.0), true)]),
+        (0.1, vec![pointer_event(egui::pos2(350.0, 70.0), true)]),
         (
             0.2,
-            vec![egui::Event::PointerMoved(egui::pos2(380.0, 112.0))],
+            vec![egui::Event::PointerMoved(egui::pos2(380.0, 70.0))],
         ),
-        (0.3, vec![pointer_event(egui::pos2(380.0, 112.0), false)]),
+        (0.3, vec![pointer_event(egui::pos2(380.0, 70.0), false)]),
     ];
     for (time, events) in frames {
         let _ = context.run(
@@ -1906,12 +1906,8 @@ fn doc_with_automation_lane() -> (
     notwig_core::TrackId,
     notwig_core::AutomationLaneId,
 ) {
-    let doc = doc();
-    let track_id = *doc
-        .track_order
-        .depth_first()
-        .first()
-        .expect("template should have at least one track");
+    let doc = doc_with_clip();
+    let track_id = id::<Track>(2);
     let lane_id = notwig_core::AutomationLaneId::from_uuid(Uuid::from_u128(77));
     let lane = notwig_core::AutomationLane {
         id: lane_id,
@@ -2005,13 +2001,13 @@ fn builder_arranger_opens_automation_editor_on_lane_double_click() {
 #[test]
 fn builder_arranger_creates_automation_lanes_from_the_track_menu() {
     let region = BuilderArrangerRegion::default();
-    let doc = doc();
-    let track_id = *doc.track_order.depth_first().first().expect("track");
+    let doc = doc_with_clip();
+    let track_id = id::<Track>(2);
     let runtime = RuntimeView::default();
     let context = ctx();
     let mut ui_state = AppUiState::default();
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
-    let header = egui::pos2(50.0, 40.0);
+    let header = egui::pos2(50.0, 70.0);
     let _ = context.run(
         egui::RawInput {
             screen_rect: Some(screen),
@@ -3426,18 +3422,18 @@ fn builder_arranger_drags_tracks_to_reorder() {
     let order = doc.track_order.depth_first();
     let movable = order
         .iter()
-        .enumerate()
-        .filter(|(_, id)| {
+        .filter(|id| {
             doc.tracks
                 .get(id)
                 .is_some_and(|track| track.kind != TrackKind::Master)
         })
+        .enumerate()
         .map(|(index, id)| (index, *id))
         .collect::<Vec<_>>();
     let (first_index, first_track) = movable[0];
     let (second_index, _) = movable[1];
-    let start = egui::pos2(50.0, 28.0 + first_index as f32 * 64.0 + 10.0);
-    let end = egui::pos2(50.0, 28.0 + second_index as f32 * 64.0 + 50.0);
+    let start = egui::pos2(50.0, 38.0 + first_index as f32 * 64.0 + 10.0);
+    let end = egui::pos2(50.0, 38.0 + second_index as f32 * 64.0 + 50.0);
     let runtime = RuntimeView::default();
     let context = ctx();
     let mut ui_state = AppUiState::default();
@@ -5598,7 +5594,7 @@ fn builder_arranger_groups_selected_tracks_from_the_menu() {
     let mut ui_state = AppUiState::default();
     ui_state.state.selection.select_track(first, false);
     ui_state.state.selection.select_track(second, true);
-    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 600.0));
     let header = egui::pos2(50.0, 48.0);
     let _ = context.run(
         egui::RawInput {
@@ -5621,7 +5617,14 @@ fn builder_arranger_groups_selected_tracks_from_the_menu() {
                 runtime: &runtime,
                 ctx,
             };
-            let _ = block_on(region.draw(&mut state, root())).unwrap();
+            let _ = block_on(region.draw(
+                &mut state,
+                UiBuilder::new(
+                    egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 600.0)),
+                    UiInput::default(),
+                ),
+            ))
+            .unwrap();
         },
     );
     let mut group = None;
@@ -5638,7 +5641,7 @@ fn builder_arranger_groups_selected_tracks_from_the_menu() {
                 ctx,
             };
             let ui = block_on(region.draw(&mut state, root())).unwrap();
-            let scene = ui.scene(vec2(400.0, 300.0));
+            let scene = ui.scene(vec2(400.0, 600.0));
             group = find_placed_button(&scene.root, "Group selected tracks");
         },
     );
@@ -5659,7 +5662,7 @@ fn builder_arranger_groups_selected_tracks_from_the_menu() {
         },
         |ctx| {
             let ui = UiBuilder::new(
-                egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)),
+                egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 600.0)),
                 UiInput {
                     pointer_pos: Some(group.center()),
                     pointer_pressed: true,
@@ -5733,7 +5736,7 @@ fn builder_arranger_opens_clip_editors_on_double_click() {
     let mut ui_state = AppUiState::default();
     ui_state.currently_opened = None;
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 300.0));
-    let pos = egui::pos2(350.0, 112.0);
+    let pos = egui::pos2(350.0, 70.0);
     let frames = [
         (0.0, vec![egui::Event::PointerMoved(pos)]),
         (0.1, vec![pointer_event(pos, true)]),
@@ -5776,7 +5779,7 @@ fn builder_arranger_clicks_select_clips_additively() {
     let context = ctx();
     let mut ui_state = AppUiState::default();
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 300.0));
-    let pos = egui::pos2(350.0, 112.0);
+    let pos = egui::pos2(350.0, 70.0);
     let mut state = CoreUiState {
         ui: &mut ui_state,
         doc: &doc,
@@ -5842,10 +5845,22 @@ fn builder_arranger_clicks_select_clips_additively() {
 #[test]
 fn builder_arranger_shift_click_selects_a_track_range() {
     let region = BuilderArrangerRegion::default();
-    let doc = doc_with_clip();
-    let ids = doc.track_order.depth_first();
-    let first = ids[0];
-    let second = ids.get(1).copied().unwrap_or(first);
+    let first = id::<Track>(2);
+    let second = id::<Track>(3);
+    let doc = apply(
+        &doc_with_clip(),
+        &Command::new(CommandPayload::CreateTrack {
+            id: second,
+            chain_id: id::<DeviceChain>(103),
+            kind: TrackKind::Audio,
+            name: "Track 3".into(),
+            parent: None,
+            index: None,
+            color: None,
+        }),
+    )
+    .unwrap()
+    .doc;
     let runtime = RuntimeView::default();
     let context = ctx();
     let mut ui_state = AppUiState::default();
@@ -6330,4 +6345,65 @@ fn builder_arranger_pinch_zooms() {
         },
     );
     assert!(ui_state.state.viewport.pixels_per_beat > old_ppb);
+}
+
+#[test]
+fn builder_arranger_pins_the_master_track_while_scrolling() {
+    let region = BuilderArrangerRegion::default();
+    let mut doc = doc();
+    for offset in 0..12u128 {
+        doc = apply(
+            &doc,
+            &Command::new(CommandPayload::CreateTrack {
+                id: id::<Track>(2 + offset),
+                chain_id: id::<DeviceChain>(102 + offset),
+                kind: TrackKind::Audio,
+                name: format!("Track {}", offset + 1),
+                parent: None,
+                index: None,
+                color: None,
+            }),
+        )
+        .unwrap()
+        .doc;
+    }
+    let runtime = RuntimeView::default();
+    let context = egui::Context::default();
+    let mut ui_state = AppUiState::default();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let pos = egui::pos2(300.0, 200.0);
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: egui::vec2(0.0, -120.0),
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let master = find_placed_label(&scene.root, "Master").expect("pinned master");
+    assert!(master.center().y > 200.0);
+    assert!(find_placed_label(&scene.root, "Track 1").is_none());
 }

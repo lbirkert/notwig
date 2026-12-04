@@ -418,7 +418,8 @@ minimal arranger. The legacy arranger is not ported.
 - [x] Resizable track-header width (`MIN_HEADER_W 160` … `MAX_HEADER_W 520`)
   with a 6 px resize handle, resize cursor, and persisted width.
 - [x] Vertical track scrolling with a persisted offset.
-- [ ] Master-track pinning and filler space at the end of the lane list.
+- [x] Master-track pinning at the bottom of the visible lane list with blank
+  filler space.
 - [x] Horizontal scrollbar (`timeline_scrollbar`) and scroll offset persistence.
 - [x] Mouse-wheel zoom and Shift/horizontal-wheel pan.
 - [x] Middle-drag pan.
