@@ -78,6 +78,10 @@ Checked against the current tree:
   when enabled, paints their labels/curves, toggles them from the track menu,
   and opens the editor on lane double-click. The track context menu creates
   volume/pan/mute/solo lanes with default curves.
+- **Sidebar**: the info panel honours the show/hide toggle, fills its resizable
+  width, scrolls vertically with persisted offset, shows a painted collapse
+  handle, and collapses below the drag threshold with a `Drag left to collapse`
+  tooltip.
 - **Shell bars**: app bar has a bordered project card with path tooltip, close
   tooltip, brand mark, and bottom border; top-bar transport buttons have
   tooltips and a red recording overlay; status-bar icon separators and tooltips

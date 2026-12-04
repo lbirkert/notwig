@@ -3263,3 +3263,67 @@ fn builder_shell_bars_have_brand_borders_and_tooltips() {
     let tooltip = find_placed_label(&scene.root, "Close project");
     assert!(tooltip.is_some(), "expected the close-button tooltip");
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_sidebar_collapses_scrolls_and_shows_the_collapse_tooltip() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let mut ui_state = AppUiState::default();
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let empty_text = "No selection. Click a track, clip, or device.";
+    assert!(find_placed_label(&scene.root, empty_text).is_some());
+    fn has_scroll(node: &notwig_ext_core::ui_layout::PlacedNode) -> bool {
+        if let notwig_ext_core::ui_layout::PlacedKind::Scroll { .. } = &node.kind {
+            return true;
+        }
+        node.children.iter().any(has_scroll)
+    }
+    assert!(has_scroll(&scene.root), "expected a sidebar scroll area");
+
+    let input = UiInput {
+        pointer_pos: Some(egui::pos2(253.0, 200.0)),
+        ..Default::default()
+    };
+    let ui = UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)),
+        input,
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, ui)).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    assert!(find_placed_label(&scene.root, "Drag left to collapse").is_some());
+
+    ui_state.show_info = false;
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    assert!(find_placed_label(&scene.root, empty_text).is_none());
+    assert!(!has_scroll(&scene.root));
+}

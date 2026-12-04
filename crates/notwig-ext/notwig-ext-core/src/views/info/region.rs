@@ -19,7 +19,7 @@ impl SidebarRegion for BuilderSidebarRegion {
         mut ui: UiBuilder,
     ) -> Task<Result<UiBuilder, ExtensionError>> {
         let theme = Theme::default();
-        let width = ui.available_size().x.min(250.0);
+        let width = ui.available_size().x.max(1.0);
         let height = ui.available_size().y.max(1.0);
         let size = vec2(width, height);
         let mut panel = ui.stack(Padding::ZERO);
@@ -28,9 +28,19 @@ impl SidebarRegion for BuilderSidebarRegion {
             theme.panel_light,
             0.0,
         );
-        let mut column = panel.column(6.0, Padding::same(8.0));
-        content(&mut column, state, theme);
-        panel.add(column);
+        let mut scroll = state.ui.sidebar_scroll;
+        notwig_ui::widgets::scroll_area(
+            &mut panel,
+            "sidebar.scroll",
+            &mut scroll,
+            (height - 16.0).max(1.0),
+            |list| {
+                let mut column = list.column(6.0, Padding::same(8.0));
+                content(&mut column, state, theme);
+                list.add(column);
+            },
+        );
+        state.ui.sidebar_scroll = scroll;
         panel.set_min_size(size);
         ui.add(panel);
         Task::ready(Ok(ui))

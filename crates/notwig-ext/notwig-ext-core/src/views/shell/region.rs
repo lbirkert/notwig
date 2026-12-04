@@ -75,7 +75,9 @@ impl ShellRegion for BuilderShellRegion {
         top_bar(&mut ui, state, available.x);
         let body_height =
             (available.y - APP_BAR_HEIGHT - TOP_BAR_HEIGHT - STATUS_BAR_HEIGHT).max(0.0);
-        if let Some(sidebar) = self.sidebar.clone() {
+        if let Some(sidebar) = self.sidebar.clone()
+            && state.ui.show_info
+        {
             let mut row = ui.row(0.0, Padding::ZERO);
             let sidebar_width = state.ui.sidebar_width.clamp(160.0, 520.0);
             let sidebar_ui = row.child_sized(vec2(sidebar_width, body_height));
@@ -94,11 +96,45 @@ impl ShellRegion for BuilderShellRegion {
                 vec2(6.0, body_height),
                 false,
             );
+            let divider_theme = Theme::default();
+            divider.paint_rect_filled(
+                Rect::from_min_size(Pos2::new(2.0, 0.0), vec2(1.0, body_height)),
+                divider_theme.grid,
+                0.0,
+            );
+            let divider_rect = divider.min_rect();
             if divider_response.dragged() {
-                state.ui.sidebar_width =
-                    (state.ui.sidebar_width + divider_response.drag_delta().x).clamp(160.0, 520.0);
+                let width =
+                    (state.ui.sidebar_width + divider_response.drag_delta().x).clamp(80.0, 520.0);
+                if width < 120.0 {
+                    state.ui.show_info = false;
+                    state.ui.sidebar_width = 250.0;
+                } else {
+                    state.ui.sidebar_width = width;
+                }
             }
             row.add(divider);
+            if let Some(pointer) = row.input().pointer_pos
+                && divider_rect.contains(pointer)
+            {
+                let theme = Theme::default();
+                let rect = Rect::from_min_size(pointer + vec2(12.0, 12.0), vec2(150.0, 20.0));
+                let mut tip = row.child_at(rect);
+                tip.paint_rect(
+                    Rect::from_min_size(Pos2::ZERO, rect.size()),
+                    Some(theme.panel_light),
+                    Some((theme.grid_strong, 1.0)),
+                    4.0,
+                );
+                tip.label_with_style(
+                    "Drag left to collapse",
+                    UiTextStyle {
+                        font: UiFont::proportional(11.0),
+                        color: theme.text,
+                    },
+                );
+                row.overlay(tip, rect);
+            }
             let main_width = (available.x - sidebar_width - 6.0).max(1.0);
             let mut main = row.column(0.0, Padding::ZERO);
             let device_open =

@@ -102,6 +102,8 @@ pub struct AppUiState {
     pub editor_panel_height: f32,
     /// Persisted width of the left sidebar.
     pub sidebar_width: f32,
+    /// Persisted vertical scroll offset of the sidebar.
+    pub sidebar_scroll: egui::Vec2,
     pub platform_pointer: Option<egui::Pos2>,
     pub analyzer_pre: bool,
     pub analyzer_post: bool,
@@ -183,6 +185,7 @@ impl Default for AppUiState {
             help_scroll: egui::Vec2::ZERO,
             editor_panel_height: 0.0,
             sidebar_width: 250.0,
+            sidebar_scroll: egui::Vec2::ZERO,
             platform_pointer: None,
             analyzer_pre: true,
             analyzer_post: false,
