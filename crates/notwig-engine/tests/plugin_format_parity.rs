@@ -1,6 +1,6 @@
 //! Cross-format parity scan for installed plugins.
 //!
-//! Run through `scripts/test-plugin-parity.sh`. The harness scans the
+//! Run through `effekt/scripts/test-plugin-parity.sh`. The harness scans the
 //! platform's installed plugin locations, groups descriptors that describe the
 //! same plugin, then checks each group across the formats that are installed:
 //!
@@ -81,7 +81,7 @@ mod desktop {
     pub fn main() {
         if std::env::var_os("NOTWIG_PLUGIN_PARITY").is_none() {
             eprintln!(
-                "skipping plugin format parity; run scripts/test-plugin-parity.sh or set NOTWIG_PLUGIN_PARITY=1"
+                "skipping plugin format parity; run effekt/scripts/test-plugin-parity.sh or set NOTWIG_PLUGIN_PARITY=1"
             );
             return;
         }
