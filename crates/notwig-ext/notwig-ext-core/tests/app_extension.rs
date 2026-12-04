@@ -3402,3 +3402,84 @@ fn builder_arranger_resizes_header_and_scrolls_timeline() {
         ui_state.state.viewport.start.as_f64()
     );
 }
+
+#[test]
+fn builder_arranger_drags_tracks_to_reorder() {
+    let region = BuilderArrangerRegion::default();
+    let mut doc = doc();
+    for (index, track) in [2u128, 3, 4].into_iter().enumerate() {
+        doc = apply(
+            &doc,
+            &Command::new(CommandPayload::CreateTrack {
+                id: id::<Track>(track),
+                chain_id: id::<DeviceChain>(102 + index as u128),
+                kind: TrackKind::Audio,
+                name: format!("Track {track}"),
+                parent: None,
+                index: None,
+                color: None,
+            }),
+        )
+        .unwrap()
+        .doc;
+    }
+    let order = doc.track_order.depth_first();
+    let movable = order
+        .iter()
+        .enumerate()
+        .filter(|(_, id)| {
+            doc.tracks
+                .get(id)
+                .is_some_and(|track| track.kind != TrackKind::Master)
+        })
+        .map(|(index, id)| (index, *id))
+        .collect::<Vec<_>>();
+    let (first_index, first_track) = movable[0];
+    let (second_index, _) = movable[1];
+    let start = egui::pos2(50.0, 28.0 + first_index as f32 * 64.0 + 10.0);
+    let end = egui::pos2(50.0, 28.0 + second_index as f32 * 64.0 + 50.0);
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let frames = [
+        vec![
+            egui::Event::PointerMoved(start),
+            egui::Event::PointerButton {
+                pos: start,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::default(),
+            },
+        ],
+        vec![egui::Event::PointerMoved(end)],
+        vec![egui::Event::PointerButton {
+            pos: end,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::default(),
+        }],
+    ];
+    for events in frames {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::MoveTrack { id, parent: None, .. } if *id == first_track
+    )));
+}

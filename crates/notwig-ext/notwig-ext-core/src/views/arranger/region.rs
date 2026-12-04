@@ -28,6 +28,14 @@ pub struct BuilderArrangerRegion {
     track_menu: Arc<Mutex<Option<(notwig_core::TrackId, Pos2)>>>,
     loop_drag: Arc<Mutex<Option<notwig_core::TimeMus>>>,
     header_resize: Arc<Mutex<Option<f32>>>,
+    track_drag: Arc<Mutex<Option<TrackDrag>>>,
+}
+
+#[derive(Clone, Copy)]
+struct TrackDrag {
+    track_id: notwig_core::TrackId,
+    start: Pos2,
+    target: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -351,6 +359,20 @@ impl ArrangerRegion for BuilderArrangerRegion {
             );
             if header_response.pressed() {
                 state.ui.emit(UiIntent::SelectTrack(track.id));
+            }
+            if pointer_pressed
+                && let Some(pos) = pointer
+                && header_rect.contains(pos)
+                && track.kind != notwig_core::TrackKind::Master
+            {
+                *self
+                    .track_drag
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(TrackDrag {
+                    track_id: track.id,
+                    start: pos,
+                    target: index,
+                });
             }
             let secondary = state
                 .ctx
@@ -825,6 +847,74 @@ impl ArrangerRegion for BuilderArrangerRegion {
             let start =
                 (ratio * total - visible_beats * 0.5).clamp(0.0, (total - visible_beats).max(0.0));
             state.ui.state.viewport.start = crate::beats_to_time(start);
+        }
+
+        let pending_drag = {
+            self.track_drag
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .take()
+        };
+        if let Some(mut drag) = pending_drag {
+            let mut rows = state
+                .ui
+                .track_rows
+                .iter()
+                .map(|(id, rect)| (*id, *rect))
+                .collect::<Vec<_>>();
+            rows.sort_by(|a, b| a.1.top().total_cmp(&b.1.top()));
+            if let Some(pos) = pointer {
+                drag.target = rows
+                    .iter()
+                    .filter(|(_, rect)| pos.y > rect.center().y)
+                    .count();
+                let moved = pos.distance(drag.start) > 4.0;
+                let line_y = rows
+                    .get(drag.target)
+                    .map_or_else(
+                        || rows.last().map(|(_, rect)| rect.bottom()),
+                        |(_, rect)| Some(rect.top()),
+                    )
+                    .unwrap_or(pos.y);
+                canvas.paint_rect_at(
+                    Pos2::ZERO,
+                    Rect::from_min_size(
+                        Pos2::new(area.left(), line_y - 1.0),
+                        vec2(area.width(), 2.0),
+                    ),
+                    Some(theme.accent),
+                    None,
+                    1.0,
+                );
+                if pointer_released {
+                    let origin = rows
+                        .iter()
+                        .position(|(id, _)| *id == drag.track_id)
+                        .unwrap_or(drag.target);
+                    if moved && drag.target != origin {
+                        let index = if drag.target > origin {
+                            drag.target - 1
+                        } else {
+                            drag.target
+                        };
+                        state.ui.emit(UiIntent::MoveTrack {
+                            id: drag.track_id,
+                            parent: None,
+                            index,
+                        });
+                    }
+                } else {
+                    *self
+                        .track_drag
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(drag);
+                }
+            } else {
+                *self
+                    .track_drag
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(drag);
+            }
         }
 
         let track_menu = *self
