@@ -57,7 +57,9 @@ Checked against the current tree:
 - **MIDI editor**: double-click creation uses the editor viewport.
 - **Audio/MIDI editors**: Cmd/Ctrl copy, cut, paste, duplicate, delete, and
   select-all act on the editor selection and emit `SetClipSlices` or
-  `EditMidiNotes`.
+  `EditMidiNotes`. Arrow keys nudge MIDI notes by the snap grid (time) and one
+  semitone (pitch), audio gain points in time/value, and automation points in
+  time/value.
 - **Audio editor**: clip start/end trim handles sit outside the waveform, and
   slice start/end grips use the same snap grid with Alt bypass; trims emit
   `SetClipRange` or `SetClipSlices`. The gain surface supports selecting,
@@ -76,8 +78,8 @@ Checked against the current tree:
   can be dragged between chain slots with a live drop-target line, and the
   reorder controls remain as an accessible fallback.
 
-Still open from this audit: the remaining region-specific chrome and advanced
-editor gestures such as arrow-key nudging and automation point nudging.
+Still open from this audit: the remaining region-specific chrome described
+below.
 
 ## Status summary
 

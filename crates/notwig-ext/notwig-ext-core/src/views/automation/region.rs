@@ -200,6 +200,37 @@ impl AutomationEditorRegion for BuilderAutomationEditorRegion {
         {
             commit = true;
         }
+        let (left, right, up, down) = state.ctx.input(|input| {
+            (
+                input.key_pressed(egui::Key::ArrowLeft),
+                input.key_pressed(egui::Key::ArrowRight),
+                input.key_pressed(egui::Key::ArrowUp),
+                input.key_pressed(egui::Key::ArrowDown),
+            )
+        });
+        let delta_time = i32::from(right) - i32::from(left);
+        let delta_value = f64::from(i32::from(up) - i32::from(down)) * value_span * 0.01;
+        if (delta_time != 0 || delta_value != 0.0) && !editor.selected.is_empty() {
+            let ppb = state.ui.state.viewport.pixels_per_beat.max(0.001);
+            let grid = state.ui.state.snap.step(ppb, state.doc.meta.bar_length());
+            let step = if delta_time < 0 {
+                notwig_core::TimeMus::zero() - grid
+            } else {
+                grid
+            };
+            let mut points = editor.curve.points().to_vec();
+            let selection = editor.selected.clone();
+            for index in selection {
+                if let Some(point) = points.get_mut(index) {
+                    point.time = (point.time + step).max(notwig_core::TimeMus::zero());
+                    point.value += delta_value;
+                }
+            }
+            if let Ok(curve) = notwig_core::Curve::from_points(points) {
+                editor.curve = curve;
+                commit = true;
+            }
+        }
 
         if commit {
             state.ui.emit(crate::intent::UiIntent::SetAutomationCurve {

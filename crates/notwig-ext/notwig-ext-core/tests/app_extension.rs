@@ -2695,3 +2695,161 @@ fn builder_midi_editor_handles_clipboard_shortcuts() {
             .is_some_and(|editor| editor.selected_contains(note))
     );
 }
+
+#[test]
+fn builder_midi_editor_nudges_selected_notes_with_arrows() {
+    let region = BuilderMidiEditorRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let note = notwig_core::NoteId::from_uuid(Uuid::from_u128(9000));
+    let mut ui_state = AppUiState::default();
+    let mut editor = MidiEditorState::new(id::<Clip>(60));
+    editor.select_note(note, false);
+    let grid = ui_state
+        .state
+        .snap
+        .step(editor.viewport.pixels_per_beat, doc.meta.bar_length());
+    ui_state.midi_editor = Some(editor);
+    let key = |key: egui::Key| egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::default(),
+    };
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![key(egui::Key::ArrowRight), key(egui::Key::ArrowUp)],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    let moved = ui_state
+        .intents
+        .iter()
+        .find_map(|intent| match intent {
+            notwig_ext_core::UiIntent::EditMidiNotes { notes, .. } => notes.first().cloned(),
+            _ => None,
+        })
+        .expect("nudged note");
+    assert_eq!(moved.start, grid);
+    assert_eq!(moved.pitch, 86);
+}
+
+#[test]
+fn builder_audio_editor_nudges_selected_gain_points_with_arrows() {
+    let region = BuilderAudioEditorRegion;
+    let doc = doc_with_gain_curve();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let mut ui_state = AppUiState::default();
+    let mut editor = gain_curve_editor();
+    editor.select_curve_point(1, false);
+    let grid = ui_state
+        .state
+        .snap
+        .step(editor.viewport.pixels_per_beat, doc.meta.bar_length());
+    ui_state.clip_editor = Some(editor);
+    let key = |key: egui::Key| egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::default(),
+    };
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![key(egui::Key::ArrowRight), key(egui::Key::ArrowUp)],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    let curve = ui_state
+        .intents
+        .iter()
+        .find_map(|intent| match intent {
+            notwig_ext_core::UiIntent::SetClipGainCurve {
+                curve: Some(curve), ..
+            } => Some(curve),
+            _ => None,
+        })
+        .expect("gain curve nudge");
+    assert_eq!(curve.points()[1].time, TimeMus::new(2, 1) + grid);
+    assert_eq!(curve.points()[1].value, 1.0);
+}
+
+#[test]
+fn builder_automation_editor_nudges_selected_points_with_arrows() {
+    let region = BuilderAutomationEditorRegion;
+    let mut ui_state = AppUiState::default();
+    let curve = notwig_core::Curve::from_points([
+        notwig_core::CurvePoint::new(TimeMus::new(0, 1), 0.1),
+        notwig_core::CurvePoint::new(TimeMus::new(2, 1), 0.5),
+        notwig_core::CurvePoint::new(TimeMus::new(4, 1), 0.9),
+    ])
+    .unwrap();
+    let mut editor = AutomationEditorState::new(
+        notwig_core::AutomationLaneId::from_uuid(Uuid::from_u128(54)),
+        curve,
+    );
+    editor.selected.insert(1);
+    ui_state.automation_editor = Some(editor);
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let key = |key: egui::Key| egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::default(),
+    };
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![key(egui::Key::ArrowRight), key(egui::Key::ArrowUp)],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    let curve = ui_state
+        .intents
+        .iter()
+        .find_map(|intent| match intent {
+            notwig_ext_core::UiIntent::SetAutomationCurve { curve, .. } => Some(curve),
+            _ => None,
+        })
+        .expect("automation nudge");
+    assert!(curve.points()[1].time > TimeMus::new(2, 1));
+    assert!(curve.points()[1].value > 0.5);
+}

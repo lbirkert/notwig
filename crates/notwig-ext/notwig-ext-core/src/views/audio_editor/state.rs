@@ -170,6 +170,18 @@ impl ClipEditorState {
     }
 
     #[doc(hidden)]
+    pub fn select_curve_point(&mut self, index: usize, additive: bool) {
+        if additive {
+            if !self.curve_selection.remove(&index) {
+                self.curve_selection.insert(index);
+            }
+        } else {
+            self.curve_selection.clear();
+            self.curve_selection.insert(index);
+        }
+    }
+
+    #[doc(hidden)]
     pub fn select_bar(&mut self, range: RangeMus) {
         self.selected.clear();
         self.bar_selection = Some(range);

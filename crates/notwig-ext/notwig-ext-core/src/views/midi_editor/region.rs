@@ -200,6 +200,44 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
                 removed,
             });
         }
+        let (left, right, up, down) = state.ctx.input(|input| {
+            (
+                input.key_pressed(egui::Key::ArrowLeft),
+                input.key_pressed(egui::Key::ArrowRight),
+                input.key_pressed(egui::Key::ArrowUp),
+                input.key_pressed(egui::Key::ArrowDown),
+            )
+        });
+        let delta_time = i32::from(right) - i32::from(left);
+        let delta_pitch = i16::from(up) - i16::from(down);
+        if (delta_time != 0 || delta_pitch != 0) && !editor.selected.is_empty() {
+            let step = if delta_time < 0 {
+                notwig_core::TimeMus::zero() - grid
+            } else {
+                grid
+            };
+            let mut changed = Vec::new();
+            for note in &mut midi.notes {
+                if !editor.selected.contains(&note.id) {
+                    continue;
+                }
+                if delta_time != 0 {
+                    note.start = (note.start + step).max(notwig_core::TimeMus::zero());
+                }
+                if delta_pitch != 0 {
+                    note.pitch = (i16::from(note.pitch) + delta_pitch).clamp(0, 127) as u8;
+                }
+                changed.push(note.clone());
+            }
+            if !changed.is_empty() {
+                editor.sync_notes(&midi.notes);
+                state.ui.emit(UiIntent::EditMidiNotes {
+                    clip_id: editor.clip_id,
+                    notes: changed,
+                    removed: Vec::new(),
+                });
+            }
+        }
 
         for note in &midi.notes {
             let x = note_area.left()

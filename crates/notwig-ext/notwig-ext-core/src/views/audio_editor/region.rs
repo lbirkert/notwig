@@ -513,6 +513,32 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
                     editor.curve_selection.clear();
                     commit = true;
                 }
+                let (left, right, up, down) = state.ctx.input(|input| {
+                    (
+                        input.key_pressed(egui::Key::ArrowLeft),
+                        input.key_pressed(egui::Key::ArrowRight),
+                        input.key_pressed(egui::Key::ArrowUp),
+                        input.key_pressed(egui::Key::ArrowDown),
+                    )
+                });
+                let delta_time = i32::from(right) - i32::from(left);
+                let delta_value = f64::from(i32::from(up) - i32::from(down));
+                if (delta_time != 0 || delta_value != 0.0) && !editor.curve_selection.is_empty() {
+                    let step = if delta_time < 0 {
+                        notwig_core::TimeMus::zero() - grid
+                    } else {
+                        grid
+                    };
+                    let selection = editor.curve_selection.clone();
+                    for index in selection {
+                        let Some(point) = gain_points.get_mut(index) else {
+                            continue;
+                        };
+                        point.time = (point.time + step).clamp(clip.range.start, clip.range.end);
+                        point.value = (point.value + delta_value).clamp(value_min, 12.0);
+                    }
+                    commit = true;
+                }
             }
             let curve = if gain_points.is_empty() {
                 None
