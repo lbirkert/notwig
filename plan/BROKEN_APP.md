@@ -83,7 +83,9 @@ Checked against the current tree:
   when enabled, paints their labels/curves, toggles them from the track menu,
   and opens the editor on lane double-click. The track context menu creates
   volume/pan/mute/solo lanes with default curves.
-- **Sidebar**: the info panel honours the show/hide toggle, fills its resizable
+- **Sidebar**: track info includes a compact mixer with a vertical volume
+  fader, pan slider, coloured mute/solo toggles, stereo peak meters, and a
+  peak/clip readout. The info panel honours the show/hide toggle, fills its resizable
   width, scrolls vertically with persisted offset, shows a painted collapse
   handle, and collapses below the drag threshold with a `Drag left to collapse`
   tooltip.

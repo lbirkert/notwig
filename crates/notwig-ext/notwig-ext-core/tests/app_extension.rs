@@ -3591,3 +3591,72 @@ fn builder_arranger_nested_tree_indents_collapses_and_draws_parent_strips() {
     assert!(find_placed_label(&scene.root, "Child B").is_none());
     assert!(find_placed_label(&scene.root, "▸").is_some());
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_sidebar_track_mixer_has_fader_meters_and_toggles() {
+    let region = BuilderSidebarRegion;
+    let doc = doc_with_clip();
+    let track = id::<Track>(2);
+    let mut runtime = RuntimeView::default();
+    runtime.meters.insert(
+        track,
+        notwig_ext_core::MeterValues {
+            peak_l: 0.8,
+            peak_r: 1.0,
+            rms_l: 0.3,
+            rms_r: 0.4,
+        },
+    );
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.state.selection.select_track(track, false);
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let mut labels = Vec::new();
+    fn collect(node: &notwig_ext_core::ui_layout::PlacedNode, labels: &mut Vec<String>) {
+        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
+            labels.push(text.clone());
+        }
+        for child in &node.children {
+            collect(child, labels);
+        }
+    }
+    collect(&scene.root, &mut labels);
+    assert!(labels.iter().any(|label| label == "Mixer"));
+    assert!(labels.iter().any(|label| label == "M"));
+    assert!(labels.iter().any(|label| label == "S"));
+    assert!(labels.iter().any(|label| label == "CLIP"));
+    assert!(labels.iter().any(|label| label.starts_with("Peak ")));
+
+    let mute = find_placed_label(&scene.root, "M").expect("mute toggle");
+    let input = UiInput {
+        pointer_pos: Some(mute.center()),
+        pointer_pressed: true,
+        ..Default::default()
+    };
+    let ui = UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)),
+        input,
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(&mut state, ui)).unwrap();
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::SetTrackMixer {
+            mute: Some(true),
+            ..
+        }
+    )));
+}

@@ -229,9 +229,18 @@ fn track_content(
     }
     ui.add(colors);
     ui.separator();
+    ui.label_with_style("Mixer", muted(theme));
+    let mut mixer = ui.row(8.0, Padding::ZERO);
+    let mut fader = mixer.column(2.0, Padding::ZERO);
     let mut volume = track.mixer.volume_db.0;
-    let volume_response =
-        notwig_ui::widgets::slider(ui, "info.volume", &mut volume, -60.0, 6.0, 200.0);
+    let volume_response = notwig_ui::widgets::vertical_slider(
+        &mut fader,
+        "info.volume",
+        &mut volume,
+        -60.0,
+        6.0,
+        110.0,
+    );
     if volume_response.dragged() || volume_response.pressed() {
         state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
             track_id,
@@ -241,9 +250,45 @@ fn track_content(
             solo: None,
         });
     }
-    ui.label_with_style(format!("Volume {volume:.1} dB"), muted(theme));
+    fader.label_with_style(format!("{volume:.1} dB"), muted(theme));
+    mixer.add(fader);
+
+    let meter_size = vec2(16.0, 110.0);
+    let mut meters = mixer.stack(Padding::ZERO);
+    meters.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, meter_size),
+        theme.extreme_bg,
+        2.0,
+    );
+    let meter = state
+        .runtime
+        .meters
+        .get(&track_id)
+        .copied()
+        .unwrap_or_default();
+    for (channel, peak) in [meter.peak_l, meter.peak_r].into_iter().enumerate() {
+        let ratio = peak.clamp(0.0, 1.0);
+        let height = ratio * (meter_size.y - 4.0);
+        meters.paint_rect_filled(
+            Rect::from_min_max(
+                Pos2::new(2.0 + channel as f32 * 6.0, meter_size.y - 2.0 - height),
+                Pos2::new(6.0 + channel as f32 * 6.0, meter_size.y - 2.0),
+            ),
+            if peak >= 1.0 {
+                theme.playhead
+            } else {
+                theme.accent
+            },
+            1.0,
+        );
+    }
+    meters.set_min_size(meter_size);
+    mixer.add(meters);
+
+    let mut controls = mixer.column(4.0, Padding::ZERO);
     let mut pan = track.mixer.pan.0;
-    let pan_response = notwig_ui::widgets::slider(ui, "info.pan", &mut pan, -1.0, 1.0, 200.0);
+    let pan_response =
+        notwig_ui::widgets::slider(&mut controls, "info.pan", &mut pan, -1.0, 1.0, 110.0);
     if pan_response.dragged() || pan_response.pressed() {
         state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
             track_id,
@@ -253,9 +298,50 @@ fn track_content(
             solo: None,
         });
     }
-    ui.label_with_style(format!("Pan {pan:.2}"), muted(theme));
+    controls.label_with_style(format!("Pan {pan:.2}"), muted(theme));
+
+    let mut toggles = controls.row(4.0, Padding::ZERO);
     let mut mute = track.mixer.mute;
-    if notwig_ui::widgets::checkbox(ui, "info.mute", "Mute", &mut mute).pressed() {
+    let mut solo = track.mixer.solo;
+    let mut mute_clicked = false;
+    let mut solo_clicked = false;
+    for (id, label, active, color) in [
+        ("info.mute", "M", mute, theme.playhead),
+        ("info.solo", "S", solo, theme.accent),
+    ] {
+        let mut chip = toggles.stack(Padding::ZERO);
+        let chip_size = vec2(22.0, 18.0);
+        chip.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, chip_size),
+            if active { color } else { theme.panel },
+            3.0,
+        );
+        chip.paint_rect_stroke(
+            Rect::from_min_size(Pos2::ZERO, chip_size),
+            theme.grid,
+            1.0,
+            3.0,
+        );
+        chip.label_centered(
+            label,
+            UiTextStyle {
+                font: UiFont::proportional(10.0),
+                color: if active { theme.panel } else { theme.text },
+            },
+            chip_size,
+        );
+        chip.set_min_size(chip_size);
+        if toggles.add_with_response(chip, id).pressed() {
+            if id == "info.mute" {
+                mute_clicked = true;
+            } else {
+                solo_clicked = true;
+            }
+        }
+    }
+    controls.add(toggles);
+    if mute_clicked {
+        mute = !mute;
         state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
             track_id,
             volume_db: None,
@@ -264,8 +350,8 @@ fn track_content(
             solo: None,
         });
     }
-    let mut solo = track.mixer.solo;
-    if notwig_ui::widgets::checkbox(ui, "info.solo", "Solo", &mut solo).pressed() {
+    if solo_clicked {
+        solo = !solo;
         state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
             track_id,
             volume_db: None,
@@ -274,6 +360,40 @@ fn track_content(
             solo: Some(solo),
         });
     }
+    let peak = meter.peak_l.max(meter.peak_r).max(0.0);
+    let peak_db = if peak > 1e-6 {
+        20.0 * peak.log10()
+    } else {
+        f32::NEG_INFINITY
+    };
+    let peak_text = if peak_db.is_finite() {
+        format!("Peak {peak_db:.1} dB")
+    } else {
+        "Peak -∞ dB".into()
+    };
+    controls.label_with_style(
+        peak_text,
+        UiTextStyle {
+            font: UiFont::proportional(10.0),
+            color: if peak >= 1.0 {
+                theme.playhead
+            } else {
+                theme.text_muted
+            },
+        },
+    );
+    if peak >= 1.0 {
+        controls.label_with_style(
+            "CLIP",
+            UiTextStyle {
+                font: UiFont::proportional(10.0),
+                color: theme.playhead,
+            },
+        );
+    }
+    mixer.add(controls);
+    ui.add(mixer);
+    ui.separator();
     let mut comment = track.comment.clone();
     notwig_ui::widgets::text_edit(ui, "info.track.comment", &mut comment);
     if comment != track.comment {
