@@ -5,9 +5,21 @@ extension**.
 
 ## Run
 
+Teilbar is a nested workspace, so run it from `crates/teilbar`:
+
 ```sh
+cd crates/teilbar
 cargo run -p teilbar-example
 ```
+
+Or from the repository root:
+
+```sh
+cargo run --manifest-path crates/teilbar/Cargo.toml -p teilbar-example
+```
+
+The built debug binary is at
+`crates/teilbar/target/debug/teilbar-example`.
 
 ## Structure
 

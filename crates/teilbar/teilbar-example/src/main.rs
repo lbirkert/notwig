@@ -44,9 +44,7 @@ impl eframe::App for ExampleWindow {
     }
 }
 
-fn main() -> eframe::Result<()> {
-    tracing_subscriber::fmt::init();
-
+fn build_app() -> Arc<DemoApp> {
     let registry = Rc::new(RefCell::new(CoreExtensionRegistry::new()));
     let page = Arc::new(Mutex::new(Page::Home));
 
@@ -90,6 +88,12 @@ fn main() -> eframe::Result<()> {
         let root: Arc<dyn App> = app.clone();
         registry.register(EP_APP, "demo.app", root).unwrap();
     }
+    app
+}
+
+fn main() -> eframe::Result<()> {
+    tracing_subscriber::fmt::init();
+    let app = build_app();
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size([900.0, 600.0]),
@@ -105,4 +109,19 @@ fn main() -> eframe::Result<()> {
             }))
         }),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn composes_the_application() {
+        teilbar_ui::update_assets(teilbar_ui::default_assets(1.0));
+        let app = build_app();
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0));
+        let builder = UiBuilder::new(rect, UiInput::default());
+        let result = block_on(app.draw(builder));
+        assert!(result.is_ok(), "root draw failed: {result:?}");
+    }
 }

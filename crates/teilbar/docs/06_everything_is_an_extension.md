@@ -75,8 +75,15 @@ The example is a host, not a Teilbar feature. It proves that:
 - composition is just typed calls over `UiBuilder`;
 - packages can contribute regions and commands without special cases.
 
-Run it with:
+Run it from the nested Teilbar workspace:
 
 ```sh
+cd crates/teilbar
 cargo run -p teilbar-example
+```
+
+Or from the repository root:
+
+```sh
+cargo run --manifest-path crates/teilbar/Cargo.toml -p teilbar-example
 ```
