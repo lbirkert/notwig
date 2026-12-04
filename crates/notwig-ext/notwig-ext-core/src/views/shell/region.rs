@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use egui::emath::{Pos2, Rect, vec2};
+use egui::emath::{Pos2, Rect, Vec2, vec2};
 use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
@@ -783,6 +783,20 @@ fn panel_child(ui: &mut UiBuilder, rect: Rect, fill: UiColor, stroke: UiColor) -
     panel
 }
 
+#[derive(Clone, Copy)]
+enum OverlayAnchor {
+    RightTop,
+    CenterTop,
+}
+
+fn anchored_rect(screen: Rect, size: Vec2, anchor: OverlayAnchor, offset_y: f32) -> Rect {
+    let x = match anchor {
+        OverlayAnchor::RightTop => screen.right() - size.x - 12.0,
+        OverlayAnchor::CenterTop => screen.center().x - size.x * 0.5,
+    };
+    Rect::from_min_size(Pos2::new(x, screen.top() + offset_y), size)
+}
+
 fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     let theme = notwig_ui::Theme::default();
     let screen = state.ctx.screen_rect();
@@ -805,10 +819,7 @@ fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         };
         let has_bar = note.progress.is_some() || note.indeterminate;
         let height = if has_bar { 56.0 } else { 40.0 };
-        let rect = Rect::from_min_size(
-            egui::pos2(screen.right() - 312.0, screen.top() + offset),
-            vec2(300.0, height),
-        );
+        let rect = anchored_rect(screen, vec2(300.0, height), OverlayAnchor::RightTop, offset);
         offset += height + 6.0;
         let mut panel = panel_child(ui, rect, theme.panel_light, color);
         let mut column = panel.column(4.0, Padding::symmetric(10.0, 8.0));
@@ -858,10 +869,7 @@ fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     }
 
     if let Some(progress) = state.ui.render_progress {
-        let rect = Rect::from_min_size(
-            egui::pos2(screen.right() - 272.0, screen.top() + 12.0),
-            vec2(260.0, 84.0),
-        );
+        let rect = anchored_rect(screen, vec2(260.0, 84.0), OverlayAnchor::RightTop, 12.0);
         let mut panel = panel_child(ui, rect, theme.panel_light, theme.grid_strong);
         let mut column = panel.column(6.0, Padding::same(10.0));
         column.label_with_style(
@@ -895,10 +903,7 @@ fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     }
 
     if state.runtime.engine_crashed {
-        let rect = Rect::from_min_size(
-            egui::pos2(screen.center().x - 300.0, screen.top() + 54.0),
-            vec2(600.0, 44.0),
-        );
+        let rect = anchored_rect(screen, vec2(600.0, 44.0), OverlayAnchor::CenterTop, 54.0);
         let mut panel = panel_child(
             ui,
             rect,
@@ -924,10 +929,7 @@ fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     }
 
     if state.runtime.audio_device_lost {
-        let rect = Rect::from_min_size(
-            egui::pos2(screen.center().x - 320.0, screen.top() + 54.0),
-            vec2(640.0, 72.0),
-        );
+        let rect = anchored_rect(screen, vec2(640.0, 92.0), OverlayAnchor::CenterTop, 54.0);
         let mut panel = panel_child(
             ui,
             rect,
@@ -944,6 +946,13 @@ fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
             UiTextStyle {
                 font: UiFont::proportional(12.0),
                 color: UiColor::rgb(255, 232, 178),
+            },
+        );
+        column.label_with_style(
+            "Playback is paused. Reconnect the device or choose another output in Audio Settings.",
+            UiTextStyle {
+                font: UiFont::proportional(11.0),
+                color: UiColor::rgb(238, 196, 96),
             },
         );
         let mut row = column.row(8.0, Padding::ZERO);

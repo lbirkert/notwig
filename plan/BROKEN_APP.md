@@ -96,6 +96,10 @@ Checked against the current tree:
   width, scrolls vertically with persisted offset, shows a painted collapse
   handle, and collapses below the drag threshold with a `Drag left to collapse`
   tooltip.
+- **Shell overlays**: notification cards include determinate/indeterminate
+  bars, render progress includes percentage/cancel, engine crashes offer a
+  restart action, and device-lost overlays include a second explanation line
+  plus retry/settings actions. Overlays share right-top/center-top anchors.
 - **Shell bars**: app bar has a bordered project card with path tooltip, close
   tooltip, brand mark, and bottom border; top-bar transport buttons have
   tooltips and a red recording overlay; status-bar icon separators and tooltips

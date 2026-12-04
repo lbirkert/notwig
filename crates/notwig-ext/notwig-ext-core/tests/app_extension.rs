@@ -3993,3 +3993,123 @@ fn builder_settings_window_scrolls_and_closes() {
     let _ = block_on(shell.draw(&mut state, ui)).unwrap();
     assert!(!ui_state.settings_open);
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_shell_overlays_show_progress_and_retry_actions() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let runtime = RuntimeView {
+        engine_crashed: true,
+        audio_device_lost: true,
+        audio_device_lost_message: Some("Device gone".into()),
+        ..RuntimeView::default()
+    };
+    let doc = doc();
+    let context = ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
+    let mut ui_state = AppUiState::default();
+    ui_state.render_progress = Some(0.5);
+    ui_state.state.notify_persistent_progress(
+        notwig_ext_core::NotificationKind::Info,
+        "Importing",
+        0.4,
+        "import",
+    );
+    ui_state.state.notify_persistent_indeterminate(
+        notwig_ext_core::NotificationKind::Warning,
+        "Scanning",
+        "scan",
+    );
+    ui_state
+        .state
+        .notify_persistent(notwig_ext_core::NotificationKind::Error, "Boom");
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let ui = block_on(shell.draw(&mut state, root())).unwrap();
+            let scene = ui.scene(egui::vec2(1280.0, 800.0));
+            let mut labels = Vec::new();
+            fn collect(node: &notwig_ext_core::ui_layout::PlacedNode, labels: &mut Vec<String>) {
+                if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
+                    labels.push(text.clone());
+                }
+                for child in &node.children {
+                    collect(child, labels);
+                }
+            }
+            collect(&scene.root, &mut labels);
+            for expected in [
+                "Importing",
+                "Scanning",
+                "Boom",
+                "Rendering mixdown · 50%",
+                "The audio engine crashed. Playback is stopped to protect the app.",
+                "Device gone",
+                "Playback is paused. Reconnect the device or choose another output in Audio Settings.",
+            ] {
+                assert!(labels.iter().any(|label| label == expected), "missing {expected}");
+            }
+            let render = find_placed_label(&scene.root, "Rendering mixdown · 50%").unwrap();
+            assert!(render.right() <= screen.right());
+            assert!(render.right() > screen.right() - 300.0);
+        },
+    );
+
+    let mut retry = None;
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let ui = block_on(shell.draw(&mut state, root())).unwrap();
+            let scene = ui.scene(egui::vec2(1280.0, 800.0));
+            retry = find_placed_button(&scene.root, "Retry now");
+        },
+    );
+    let retry = retry.expect("retry button");
+    let input = UiInput {
+        pointer_pos: Some(retry.center()),
+        pointer_pressed: true,
+        ..Default::default()
+    };
+    let ui = UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0)),
+        input,
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(shell.draw(&mut state, ui)).unwrap();
+    assert!(
+        ui_state
+            .intents
+            .iter()
+            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::RestartAudioEngine))
+    );
+}
