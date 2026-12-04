@@ -4677,3 +4677,65 @@ fn builder_arranger_track_toggles_emit_mixer_and_arm_intents() {
         );
     }
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_arranger_track_header_draws_level_meters() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let track = id::<Track>(2);
+    let theme = notwig_ui::Theme::default();
+    let mut runtime = RuntimeView::default();
+    runtime.meters.insert(
+        track,
+        notwig_ext_core::MeterValues {
+            peak_l: 0.5,
+            peak_r: 0.8,
+            ..Default::default()
+        },
+    );
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(
+        &mut state,
+        UiBuilder::new(
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0)),
+            UiInput::default(),
+        ),
+    ))
+    .unwrap();
+    let scene = ui.scene(egui::vec2(800.0, 600.0));
+    fn meter_bars(
+        node: &notwig_ext_core::ui_layout::PlacedNode,
+        accent: notwig_ext_core::ui_layout::UiColor,
+    ) -> usize {
+        let mut count = 0;
+        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+            shape:
+                notwig_ext_core::ui_layout::UiShape::Rect {
+                    rect,
+                    fill: Some(fill),
+                    ..
+                },
+        } = &node.kind
+            && (rect.width() - 2.0).abs() < 0.01
+            && rect.height() > 0.1
+            && *fill == accent
+        {
+            count += 1;
+        }
+        count
+            + node
+                .children
+                .iter()
+                .map(|child| meter_bars(child, accent))
+                .sum::<usize>()
+    }
+    assert_eq!(meter_bars(&scene.root, theme.accent), 2);
+}

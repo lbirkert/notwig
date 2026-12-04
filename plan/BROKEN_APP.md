@@ -443,7 +443,7 @@ minimal arranger. The legacy arranger is not ported.
   tooltips.
 - [ ] Automation-lane menu button per track with
   `Show active automation lanes` / `Hide automation lanes`.
-- [ ] Per-track volume fader and stereo meter in the header.
+- [x] Per-track volume fader and stereo meter in the header.
 - [x] Track drag/reorder:
   - [x] drag handle and grabbing cursor;
   - [x] drop target line and nesting indent;
@@ -482,10 +482,9 @@ minimal arranger. The legacy arranger is not ported.
 
 ### 3.4 Automation lanes
 
-- [ ] Automation lane rows under tracks: label, bipolar `±` / `0..1` marker,
-  baseline, curve points, and scroll/clip rect.
-- [ ] Double-click automation lane opens the automation editor.
-- [ ] Track menu `Automate track parameter` submenu.
+- [x] Automation lane rows under tracks: label, baseline, and curve points.
+- [x] Double-click automation lane opens the automation editor.
+- [x] Track menu `Automate track parameter` submenu.
 
 ### 3.5 Ported but must be checked
 

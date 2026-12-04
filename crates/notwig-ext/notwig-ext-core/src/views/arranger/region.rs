@@ -490,6 +490,57 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     },
                 },
             );
+            let mut strip = content.row(4.0, Padding::ZERO);
+            let mut volume = track.mixer.volume_db.0;
+            let volume_response = notwig_ui::widgets::slider(
+                &mut strip,
+                format!("arranger.track.{}.volume", track.id),
+                &mut volume,
+                -60.0,
+                6.0,
+                76.0,
+            );
+            if volume_response.dragged() || volume_response.pressed() {
+                state.ui.emit(UiIntent::SetTrackMixer {
+                    track_id: track.id,
+                    volume_db: Some(notwig_core::Db(volume)),
+                    pan: None,
+                    mute: None,
+                    solo: None,
+                });
+            }
+            let meter_size = vec2(12.0, 12.0);
+            let mut meter = strip.stack(Padding::ZERO);
+            meter.paint_rect_filled(
+                Rect::from_min_size(Pos2::ZERO, meter_size),
+                theme.extreme_bg,
+                2.0,
+            );
+            let levels = state
+                .runtime
+                .meters
+                .get(track_id)
+                .copied()
+                .unwrap_or_default();
+            for (channel, peak) in [levels.peak_l, levels.peak_r].into_iter().enumerate() {
+                let ratio = peak.clamp(0.0, 1.0);
+                let height = ratio * (meter_size.y - 2.0);
+                meter.paint_rect_filled(
+                    Rect::from_min_max(
+                        Pos2::new(2.0 + channel as f32 * 4.0, meter_size.y - 1.0 - height),
+                        Pos2::new(4.0 + channel as f32 * 4.0, meter_size.y - 1.0),
+                    ),
+                    if peak >= 1.0 {
+                        theme.playhead
+                    } else {
+                        theme.accent
+                    },
+                    1.0,
+                );
+            }
+            meter.set_min_size(meter_size);
+            strip.add(meter);
+            content.add(strip);
             header.add(content);
             let header_response = canvas.overlay_with_response(
                 header,
