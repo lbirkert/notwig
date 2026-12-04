@@ -550,6 +550,15 @@ impl ArrangerRegion for BuilderArrangerRegion {
             if header_response.pressed() {
                 state.ui.emit(UiIntent::SelectTrack(track.id));
             }
+            let header_double_clicked = pointer.is_some_and(|pos| header_rect.contains(pos))
+                && state.ctx.input(|input| {
+                    input
+                        .pointer
+                        .button_double_clicked(egui::PointerButton::Primary)
+                });
+            if header_double_clicked {
+                state.ui.currently_opened = Some(crate::state::OpenedEditor::DeviceEditor);
+            }
             if pointer_pressed
                 && let Some(pos) = pointer
                 && header_rect.contains(pos)

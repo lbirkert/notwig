@@ -449,7 +449,7 @@ minimal arranger. The legacy arranger is not ported.
   - [x] drop target line and nesting indent;
   - [x] reparent/insertion-index calculation;
   - [x] `MoveTrack`.
-- [ ] Track double-click opens the device editor.
+- [x] Track double-click opens the device editor.
 - [x] Track context menu:
   - [x] show/hide automation lanes;
   - [x] automate track parameter submenu;
