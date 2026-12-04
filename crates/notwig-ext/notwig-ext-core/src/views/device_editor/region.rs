@@ -227,7 +227,7 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
             }
             if let Some(spec) = spec {
                 let mut params = column.column(4.0, Padding::ZERO);
-                for param in spec.params.iter().take(8) {
+                for param in spec.params.iter().take(12) {
                     let value = device
                         .param_values
                         .get(&param.id)
@@ -252,21 +252,50 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
                                 });
                             }
                             params.label_with_style(
-                                param.name.clone(),
+                                format!(
+                                    "{} · {}",
+                                    param.name,
+                                    crate::format_param(param.unit, f64::from(slider_value))
+                                ),
                                 UiTextStyle {
                                     font: UiFont::proportional(11.0),
                                     color: theme.text_muted,
                                 },
                             );
                         }
-                        _ => {
-                            params.label_with_style(
-                                format!("{}: {value:?}", param.name),
-                                UiTextStyle {
-                                    font: UiFont::proportional(11.0),
-                                    color: theme.text_muted,
-                                },
-                            );
+                        ParamKind::Bool => {
+                            let mut enabled = matches!(value, ParamValue::Bool(true));
+                            if notwig_ui::widgets::checkbox(
+                                &mut params,
+                                format!("device.param.{}", param.id),
+                                &param.name,
+                                &mut enabled,
+                            )
+                            .pressed()
+                            {
+                                state.ui.emit(UiIntent::SetParam {
+                                    device_id: device.id,
+                                    param_id: param.id,
+                                    value: ParamValue::Bool(enabled),
+                                });
+                            }
+                        }
+                        ParamKind::Enum | ParamKind::Discrete => {
+                            let current = value.as_f64().unwrap_or(0.0) as u32;
+                            let count = param.range.enum_values.unwrap_or(1).max(1);
+                            if params
+                                .button_with_id(
+                                    format!("device.param.{}", param.id),
+                                    format!("{} · {}", param.name, current),
+                                )
+                                .pressed()
+                            {
+                                state.ui.emit(UiIntent::SetParam {
+                                    device_id: device.id,
+                                    param_id: param.id,
+                                    value: ParamValue::EnumIndex((current + 1) % count),
+                                });
+                            }
                         }
                     }
                 }

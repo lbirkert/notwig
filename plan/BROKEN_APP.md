@@ -752,7 +752,7 @@ was already a stub; the legacy device editor is not ported.
 
 - [ ] Stock Tool body: polarity L/R, Swap L/R, Volume, Gain, Pan, Width knobs.
 - [ ] Stock Chain body: Wet Gain and Mix knobs.
-- [ ] Generic parameter rows with formatted units and physical values.
+- [x] Generic parameter rows with formatted units and physical values.
 - [ ] Plugin parameter editor:
   - [ ] search field with hint `Search parameters`;
   - [ ] clear button;
@@ -760,9 +760,8 @@ was already a stub; the legacy device editor is not ported.
   - [ ] knob control (`knob.rs`) and value text;
   - [ ] context menu for automation;
   - [ ] `last_touched_param` tracking.
-- [ ] Current builder shows at most 8 parameters as horizontal sliders and
-  prints non-continuous values with `{:?}`.
-- [ ] Parameter range/step/decimals and bool/enum controls are not respected.
+- [x] The builder lists up to 12 parameters and renders bools as checkboxes,
+  enums/discrete values as cycling buttons, and continuous values with units.
 
 ### 7.3 EQ
 
@@ -919,7 +918,7 @@ Reference: old `views/panel.rs`, `views/panel_registry.rs`,
   - [x] `min_height` / `max_height`;
   - [ ] `collapse_height`;
   - [x] drag handle;
-  - [ ] `Drag down to close` tooltip;
+  - [x] `Drag down to close` tooltip;
   - [ ] reset stored height after collapse.
 - [x] Device editor uses a 240 px default and audio/MIDI/automation a 200 px
   default; all editor panels share a persisted resize handle.

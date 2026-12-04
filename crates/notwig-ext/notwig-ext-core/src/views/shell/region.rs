@@ -209,6 +209,11 @@ impl ShellRegion for BuilderShellRegion {
                             - handle_response.drag_delta().y)
                             .clamp(120.0, (body_height - extension_height - 120.0).max(120.0));
                     }
+                    notwig_ui::widgets::tooltip(
+                        &mut handle,
+                        &handle_response,
+                        "Drag down to close",
+                    );
                     main.add(handle);
                     let editor_ui = if let Some(automation_editor) = self.automation_editor.clone()
                         && automation_open
@@ -275,6 +280,11 @@ impl ShellRegion for BuilderShellRegion {
                             - handle_response.drag_delta().y)
                             .clamp(100.0, (body_height - 240.0).max(100.0));
                     }
+                    notwig_ui::widgets::tooltip(
+                        &mut handle,
+                        &handle_response,
+                        "Drag down to close",
+                    );
                     main.add(handle);
                 }
                 if let Some(panel_id) = extension_panel {
