@@ -24,7 +24,7 @@ Browser execution also imposes restrictions on concurrency. Although WebAssembly
 
 These differences make it difficult to establish a single extension interface that works consistently across native and browser environments without sacrificing performance or introducing substantial platform-specific infrastructure.
 
-## The UI Composition Problem
+# The Mess of Composable GUIs
 
 User interfaces introduce another significant challenge. Most Rust UI libraries are designed around a single application that owns the UI framework, its rendering context, and the associated state. They generally do not provide a standard mechanism for composing interfaces from independently loaded components running across execution boundaries.
 
