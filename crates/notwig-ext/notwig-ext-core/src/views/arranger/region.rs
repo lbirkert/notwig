@@ -54,6 +54,11 @@ impl ArrangerRegion for BuilderArrangerRegion {
     ) -> Task<Result<UiBuilder, ExtensionError>> {
         let mut ui = ui;
         let size = ui.available_size();
+        let additive_modifier = ui.input().command
+            || ui.input().shift
+            || state
+                .ctx
+                .input(|input| input.modifiers.command || input.modifiers.shift);
         let origin = ui.min_rect().min;
         let area = Rect::from_min_size(origin, size);
         let header_width = state.ui.arranger_header_width.clamp(160.0, 520.0);
@@ -548,6 +553,11 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 format!("arranger.track.{}", track.id),
             );
             if header_response.pressed() {
+                state
+                    .ui
+                    .state
+                    .selection
+                    .select_track(track.id, additive_modifier);
                 state.ui.emit(UiIntent::SelectTrack(track.id));
             }
             let header_double_clicked = pointer.is_some_and(|pos| header_rect.contains(pos))
@@ -686,6 +696,11 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     format!("arranger.clip.{}", clip.id),
                 );
                 if response.pressed() {
+                    state
+                        .ui
+                        .state
+                        .selection
+                        .select_clip(clip.id, clip.track_id, additive_modifier);
                     state.ui.emit(UiIntent::SelectClip(clip.id));
                 }
                 let clip_double_clicked = pointer.is_some_and(|pos| clip_rect.contains(pos))
