@@ -58,7 +58,7 @@ pub use runtime::{RuntimeRequest, RuntimeResponse};
 pub use serde;
 pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};
 pub use target::{self as targets, is_native, is_supported, is_wasm};
-pub use task::{Cx, HostApi, HostCallRequest, HostCalls, Task, TaskPoll, block_on};
+pub use task::{Cx, HostApi, HostCallRequest, HostCalls, LocalHostCalls, Task, TaskPoll, block_on};
 
 #[cfg(feature = "macros")]
 pub use teilbar_ext_macros::{teilbar_ext, teilbar_ext_impl, teilbar_ext_trait};

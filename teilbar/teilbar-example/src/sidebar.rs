@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex};
 
-use teilbar_ext::{ExtensionError, Task};
+use teilbar_ext::{ExtensionError, UiBuilder, teilbar_ext_impl};
 
-use crate::contract::{Page, Sidebar};
+use crate::contract::Page;
 use crate::style::DemoStyle;
 
 /// Left navigation extension.
@@ -16,11 +16,9 @@ impl SidebarView {
     }
 }
 
-impl Sidebar for SidebarView {
-    fn draw(
-        &self,
-        ui: teilbar_ext::UiBuilder,
-    ) -> Task<Result<teilbar_ext::UiBuilder, ExtensionError>> {
+#[teilbar_ext_impl(crate::contract::Sidebar)]
+impl SidebarView {
+    async fn draw(&self, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let style = DemoStyle::default();
         let sidebar_style = style.sidebar.with_min_size(egui::vec2(220.0, 360.0));
         let mut column = ui.styled_column(sidebar_style);
@@ -49,6 +47,6 @@ impl Sidebar for SidebarView {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = Page::Extensions;
         }
-        Task::ready(Ok(column))
+        Ok(column)
     }
 }

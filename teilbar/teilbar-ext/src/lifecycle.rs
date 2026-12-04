@@ -1,13 +1,13 @@
 //! Extension lifecycle phases and their author-facing builders.
 
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::abi::AbiStatus;
 use crate::extension::Extension;
 use crate::extension_point::ExtensionPoint;
 
 static PRELOADED: Mutex<Option<Extension>> = Mutex::new(None);
-static LOADED: OnceLock<Extension> = OnceLock::new();
+static LOADED: OnceLock<Arc<Extension>> = OnceLock::new();
 
 fn take_preloaded() -> Extension {
     PRELOADED
@@ -45,17 +45,21 @@ pub fn run_load(f: impl FnOnce(&mut ExtensionBuilder)) -> Result<(), AbiStatus> 
     if extension.registration_error().is_some() {
         return Err(AbiStatus::Error);
     }
-    LOADED.set(extension).map_err(|_| AbiStatus::Error)
+    LOADED
+        .set(extension.into_shared())
+        .map_err(|_| AbiStatus::Error)
 }
 
 /// Ensures the load phase has run and returns the initialized runtime.
 #[doc(hidden)]
 pub fn ensure_loaded(f: impl FnOnce(&mut ExtensionBuilder)) -> &'static Extension {
-    LOADED.get_or_init(|| {
-        let mut builder = ExtensionBuilder::from_extension(take_preloaded());
-        f(&mut builder);
-        builder.into_extension()
-    })
+    LOADED
+        .get_or_init(|| {
+            let mut builder = ExtensionBuilder::from_extension(take_preloaded());
+            f(&mut builder);
+            builder.into_extension().into_shared()
+        })
+        .as_ref()
 }
 
 /// Runs the unload phase.

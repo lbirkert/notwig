@@ -33,12 +33,41 @@ Preload and load failures become status entries instead of aborting the rest of
 the load. Point-contract violations currently abort the load; making those
 per-package is a follow-up.
 
+## In-process extensions
+
+An application can drive extensions entirely in-process. Register
+implementations on an `Extension`, share it, and create a root `Cx`:
+
+```rust
+use std::sync::Arc;
+use teilbar_ext::{Extension, LocalHostCalls};
+
+let mut extension = Extension::new();
+extension.register_extension(EP_HEADER, HeaderView)?;
+extension.register_extension(EP_APP, DemoApp)?;
+
+let extension = extension.into_shared();
+let cx = extension.root_cx(Arc::new(LocalHostCalls), 1);
+
+let header = cx.extension(EP_HEADER);
+let ui = header.draw(ui).await?;
+```
+
+The context first looks for the target in the runtime's typed instances and
+calls its `process`/`process_task` directly. If the target is not local, the
+call falls back to the attached `HostCalls` and suspends to the extension host.
+`LocalHostCalls` is the empty host used by purely in-process applications.
+
+Keep the `Arc<Extension>` alive for as long as any `Cx` derived from it is in
+use; contexts hold a weak reference to avoid ownership cycles through stored
+tasks.
+
 ## Call extensions
 
-The host can start a typed guest call through the loaded runtime. Today the host
-API is a root-task call: it takes an extension id and a `RuntimeRequest`
-(target implementation, trait hash, ABI version, method, payload) and runs the
-call chain to completion.
+The host can also start a typed guest call through the loaded runtime. Today
+the remote host API is a root-task call: it takes an extension id and a
+`RuntimeRequest` (target implementation, trait hash, ABI version, method,
+payload) and runs the call chain to completion.
 
 ```rust
 let reply = host.start_root(extension_id, request)?;

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::task::{Context, Poll, Waker};
 
 use crate::abi::{pack_ptr_len, packed_pointer};
@@ -13,7 +13,7 @@ use crate::registration::{
 use crate::registry::ExtensionContext;
 use crate::rpc::{
     ErasedExtensionInstance, ExtensionError, ExtensionInstance, ExtensionTrait, RegistrationError,
-    SharedRpcTransport,
+    RemoteTarget, RpcTransport, SharedRpcTransport,
 };
 use crate::runtime::{RuntimeRequest, RuntimeResponse};
 use crate::task::{Cx, HostCalls, TaskPoll};
@@ -30,6 +30,7 @@ pub struct Extension {
     tasks: Mutex<BTreeMap<u64, GuestTask>>,
     last_task_bytes: Mutex<Vec<u8>>,
     next_task: AtomicU64,
+    self_weak: OnceLock<Weak<Extension>>,
 }
 
 type TaskReply = Result<Vec<u8>, ExtensionError>;
@@ -50,7 +51,26 @@ impl Extension {
             tasks: Mutex::new(BTreeMap::new()),
             last_task_bytes: Mutex::new(Vec::new()),
             next_task: AtomicU64::new(0),
+            self_weak: OnceLock::new(),
         }
+    }
+
+    /// Wraps this runtime in an `Arc` and records a weak self-reference.
+    ///
+    /// The weak self-reference lets contexts dispatch local implementations
+    /// without creating an ownership cycle through stored tasks.
+    #[must_use]
+    pub fn into_shared(self) -> Arc<Self> {
+        let extension = Arc::new(self);
+        let _ = extension.self_weak.set(Arc::downgrade(&extension));
+        extension
+    }
+
+    /// Creates a root context that dispatches local implementations directly
+    /// and falls back to `calls` for remote targets.
+    #[must_use]
+    pub fn root_cx(self: &Arc<Self>, calls: Arc<dyn HostCalls>, generation: u64) -> Cx {
+        Cx::with_local(0, calls, Arc::downgrade(self), generation)
     }
 
     /// Registers one typed implementation on `point`.
@@ -118,7 +138,7 @@ impl Extension {
             .collect()
     }
 
-    fn find_typed(
+    pub(crate) fn find_typed(
         &self,
         implementation_id: &str,
         trait_hash: u64,
@@ -132,24 +152,71 @@ impl Extension {
         })
     }
 
+    fn find_local(
+        &self,
+        target: &RemoteTarget,
+        trait_hash: u64,
+        abi_version: u32,
+    ) -> Option<&dyn ErasedExtensionInstance> {
+        if let Some(call) = self.find_typed(&target.implementation_id, trait_hash, abi_version) {
+            return Some(call);
+        }
+        self.typed_extensions
+            .get(&target.implementation_id)
+            .and_then(|calls| {
+                calls
+                    .values()
+                    .find(|call| call.hash() == trait_hash && call.abi_version() == abi_version)
+                    .map(std::convert::AsRef::as_ref)
+            })
+    }
+
+    fn local_targets(
+        &self,
+        point_id: &str,
+        trait_hash: u64,
+        abi_version: u32,
+    ) -> Vec<RemoteTarget> {
+        self.typed_extensions
+            .get(point_id)
+            .into_iter()
+            .flat_map(|calls| calls.iter())
+            .filter(|(_, call)| call.hash() == trait_hash && call.abi_version() == abi_version)
+            .map(|(implementation_id, _)| RemoteTarget::new(implementation_id.clone(), 1))
+            .collect()
+    }
+
+    fn local_transport(&self, host_task: u64, generation: u64) -> Option<SharedRpcTransport> {
+        let local = self.self_weak.get()?.clone();
+        let calls = self.host_calls.get()?.clone();
+        Some(Arc::new(LocalTransport {
+            local,
+            calls,
+            host_task,
+            generation,
+        }))
+    }
+
     /// Dispatches one queued runtime request to a local typed implementation.
     #[must_use]
     pub fn invoke(&self, request: &RuntimeRequest) -> RuntimeResponse {
-        let Some(call) = self.find_typed(
-            &request.target.implementation_id,
-            request.trait_hash,
-            request.abi_version,
-        ) else {
+        let Some(call) = self.find_local(&request.target, request.trait_hash, request.abi_version)
+        else {
             return RuntimeResponse::Err(ExtensionError::new(format!(
                 "no typed implementation `{}` for trait hash {:016x}",
                 request.target.implementation_id, request.trait_hash
             )));
         };
-        let context = match self.transport.get().cloned() {
+        let context = match self.local_transport(0, request.target.generation) {
             Some(transport) => {
                 ExtensionContext::with_transport(transport, request.target.generation)
             }
-            None => ExtensionContext::empty(request.target.generation),
+            None => match self.transport.get().cloned() {
+                Some(transport) => {
+                    ExtensionContext::with_transport(transport, request.target.generation)
+                }
+                None => ExtensionContext::empty(request.target.generation),
+            },
         };
         RuntimeResponse::from(call.process(&context, &request.method, &request.payload))
     }
@@ -166,23 +233,26 @@ impl Extension {
         request: &RuntimeRequest,
     ) -> Result<u64, ExtensionError> {
         let call = self
-            .find_typed(
-                &request.target.implementation_id,
-                request.trait_hash,
-                request.abi_version,
-            )
+            .find_local(&request.target, request.trait_hash, request.abi_version)
             .ok_or_else(|| {
                 ExtensionError::new(format!(
                     "no typed implementation `{}` for trait hash {:016x}",
                     request.target.implementation_id, request.trait_hash
                 ))
             })?;
-        let context =
-            match self.host_calls.get().cloned() {
-                Some(calls) => ExtensionContext::empty(request.target.generation)
-                    .with_task(Cx::new(host_task, calls, request.target.generation)),
-                None => ExtensionContext::empty(request.target.generation),
-            };
+        let context = match self.host_calls.get().cloned() {
+            Some(calls) => {
+                let cx = match self.self_weak.get().cloned() {
+                    Some(local) => {
+                        Cx::with_local(host_task, calls, local, request.target.generation)
+                    }
+                    None => Cx::new(host_task, calls, request.target.generation),
+                };
+                ExtensionContext::with_transport(cx.transport(), request.target.generation)
+                    .with_task(cx)
+            }
+            None => ExtensionContext::empty(request.target.generation),
+        };
         let future = call.process_task(&context, &request.method, &request.payload);
         let task = self.next_task.fetch_add(1, Ordering::Relaxed) + 1;
         self.tasks
@@ -324,6 +394,107 @@ impl Extension {
     pub fn invoke_pointer(&self, bytes: &[u8]) -> i64 {
         self.invoke_result(bytes)
             .map_or(0, |(ptr, len)| pack_native_ptr_len(ptr as usize, len))
+    }
+}
+
+pub(crate) struct LocalTransport {
+    local: Weak<Extension>,
+    calls: Arc<dyn HostCalls>,
+    host_task: u64,
+    generation: u64,
+}
+
+impl LocalTransport {
+    pub(crate) fn new(
+        local: Weak<Extension>,
+        calls: Arc<dyn HostCalls>,
+        host_task: u64,
+        generation: u64,
+    ) -> Self {
+        Self {
+            local,
+            calls,
+            host_task,
+            generation,
+        }
+    }
+
+    fn remote(&self) -> SharedRpcTransport {
+        crate::task::host_transport(Arc::clone(&self.calls), self.host_task)
+    }
+
+    fn nested(&self) -> SharedRpcTransport {
+        Arc::new(Self {
+            local: self.local.clone(),
+            calls: Arc::clone(&self.calls),
+            host_task: self.host_task,
+            generation: self.generation,
+        })
+    }
+}
+
+impl RpcTransport for LocalTransport {
+    fn invoke(
+        &self,
+        target: &RemoteTarget,
+        trait_hash: u64,
+        abi_version: u32,
+        method: &'static str,
+        payload: &[u8],
+    ) -> Result<Vec<u8>, ExtensionError> {
+        if let Some(extension) = self.local.upgrade()
+            && let Some(instance) = extension.find_local(target, trait_hash, abi_version)
+        {
+            let context = ExtensionContext::with_transport(self.nested(), self.generation);
+            return instance.process(&context, method, payload);
+        }
+        self.remote()
+            .invoke(target, trait_hash, abi_version, method, payload)
+    }
+
+    fn invoke_task(
+        &self,
+        target: &RemoteTarget,
+        trait_hash: u64,
+        abi_version: u32,
+        method: &'static str,
+        payload: &[u8],
+    ) -> crate::Task<Result<Vec<u8>, ExtensionError>> {
+        if let Some(extension) = self.local.upgrade()
+            && let Some(instance) = extension.find_local(target, trait_hash, abi_version)
+        {
+            let cx = Cx::with_local(
+                self.host_task,
+                Arc::clone(&self.calls),
+                self.local.clone(),
+                self.generation,
+            );
+            let context =
+                ExtensionContext::with_transport(self.nested(), self.generation).with_task(cx);
+            return instance.process_task(&context, method, payload);
+        }
+        self.remote()
+            .invoke_task(target, trait_hash, abi_version, method, payload)
+    }
+
+    fn targets(
+        &self,
+        point_id: &str,
+        trait_hash: u64,
+        abi_version: u32,
+    ) -> Result<Vec<RemoteTarget>, ExtensionError> {
+        let mut targets = self.local.upgrade().map_or_else(Vec::new, |extension| {
+            extension.local_targets(point_id, trait_hash, abi_version)
+        });
+        for target in self.remote().targets(point_id, trait_hash, abi_version)? {
+            if !targets
+                .iter()
+                .any(|local| local.implementation_id == target.implementation_id)
+            {
+                targets.push(target);
+            }
+        }
+        Ok(targets)
     }
 }
 

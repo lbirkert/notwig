@@ -7,11 +7,12 @@
 use std::ffi::c_void;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::task::{Context, Poll, Waker};
 
 use serde::{Deserialize, Serialize};
 
+use crate::extension::Extension;
 use crate::extension_point::ExtensionPoint;
 use crate::rpc::{ExtensionError, ExtensionTrait, RemoteTarget, RpcTransport, SharedRpcTransport};
 
@@ -119,11 +120,50 @@ pub trait HostCalls: Send + Sync {
     ) -> Result<Vec<RemoteTarget>, ExtensionError>;
 }
 
+/// Host calls for a purely in-process runtime.
+///
+/// Local targets are resolved by [`Cx`] and dispatched directly. Any call that
+/// reaches the host fallback is reported as an error.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct LocalHostCalls;
+
+impl HostCalls for LocalHostCalls {
+    fn call_start(
+        &self,
+        _caller: u64,
+        _target: &RemoteTarget,
+        _trait_hash: u64,
+        _abi_version: u32,
+        _method: &'static str,
+        _payload: &[u8],
+    ) -> Result<u64, ExtensionError> {
+        Err(ExtensionError::new(
+            "no host extension runtime is attached to this in-process context",
+        ))
+    }
+
+    fn call_poll(&self, _call: u64) -> TaskPoll {
+        TaskPoll::Error(ExtensionError::new(
+            "no host extension runtime is attached to this in-process context",
+        ))
+    }
+
+    fn targets(
+        &self,
+        _point_id: &str,
+        _trait_hash: u64,
+        _abi_version: u32,
+    ) -> Result<Vec<RemoteTarget>, ExtensionError> {
+        Ok(Vec::new())
+    }
+}
+
 /// Per-task handle exposed to async extension implementations.
 #[derive(Clone)]
 pub struct Cx {
     host_task: u64,
     calls: Arc<dyn HostCalls>,
+    local: Option<Weak<Extension>>,
     generation: u64,
 }
 
@@ -134,6 +174,23 @@ impl Cx {
         Self {
             host_task,
             calls,
+            local: None,
+            generation,
+        }
+    }
+
+    /// Creates a task context with a local runtime fast path.
+    #[must_use]
+    pub fn with_local(
+        host_task: u64,
+        calls: Arc<dyn HostCalls>,
+        local: Weak<Extension>,
+        generation: u64,
+    ) -> Self {
+        Self {
+            host_task,
+            calls,
+            local: Some(local),
             generation,
         }
     }
@@ -147,10 +204,13 @@ impl Cx {
     /// Resolves the single active implementation of a typed point.
     #[must_use]
     pub fn extension<T: ExtensionTrait + ?Sized>(&self, point: ExtensionPoint<T>) -> T::Handle {
-        T::create_handle(
-            self.transport(),
-            RemoteTarget::new(point.id(), self.generation),
-        )
+        let transport = self.transport();
+        let target = transport
+            .targets(point.id(), T::HASH, T::ABI_VERSION)
+            .ok()
+            .and_then(|mut targets| targets.drain(..).next())
+            .unwrap_or_else(|| RemoteTarget::new(point.id(), self.generation));
+        T::create_handle(transport, target)
     }
 
     /// Resolves every active implementation of a typed point.
@@ -159,19 +219,29 @@ impl Cx {
         point: ExtensionPoint<T>,
     ) -> Result<Vec<T::Handle>, ExtensionError> {
         let transport = self.transport();
-        let targets = self.calls.targets(point.id(), T::HASH, T::ABI_VERSION)?;
+        let targets = transport.targets(point.id(), T::HASH, T::ABI_VERSION)?;
         Ok(targets
             .into_iter()
             .map(|target| T::create_handle(transport.clone(), target))
             .collect())
     }
 
-    fn transport(&self) -> SharedRpcTransport {
-        Arc::new(HostCallTransport {
-            calls: Arc::clone(&self.calls),
-            host_task: self.host_task,
-        })
+    pub(crate) fn transport(&self) -> SharedRpcTransport {
+        if let Some(local) = &self.local {
+            Arc::new(crate::extension::LocalTransport::new(
+                local.clone(),
+                Arc::clone(&self.calls),
+                self.host_task,
+                self.generation,
+            ))
+        } else {
+            host_transport(Arc::clone(&self.calls), self.host_task)
+        }
     }
+}
+
+pub(crate) fn host_transport(calls: Arc<dyn HostCalls>, host_task: u64) -> SharedRpcTransport {
+    Arc::new(HostCallTransport { calls, host_task })
 }
 
 struct HostCallTransport {

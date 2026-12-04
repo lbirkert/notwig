@@ -1,3 +1,5 @@
+#![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+
 mod app;
 mod content;
 mod contract;
@@ -6,26 +8,22 @@ mod sidebar;
 mod status;
 mod style;
 
-use std::cell::RefCell;
-use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use app::DemoApp;
 use content::ContentView;
-use contract::{
-    App, Content, EP_APP, EP_CONTENT, EP_HEADER, EP_SIDEBAR, EP_STATUS, Header, Page, Sidebar,
-    Status,
-};
+use contract::{App, EP_APP, EP_CONTENT, EP_HEADER, EP_SIDEBAR, EP_STATUS, Page};
 use eframe::egui;
 use header::HeaderView;
 use sidebar::SidebarView;
 use status::{CountStatus, VersionStatus};
-use teilbar_ext::{CoreExtensionRegistry, UiBuilder, UiInput, block_on};
+use teilbar_ext::{Cx, Extension, LocalHostCalls, UiBuilder, UiInput, block_on};
 use teilbar_ui::UiHost;
 
 struct ExampleWindow {
     ui_host: UiHost,
-    app: Arc<DemoApp>,
+    cx: Cx,
+    _extension: Arc<Extension>,
 }
 
 impl eframe::App for ExampleWindow {
@@ -35,7 +33,8 @@ impl eframe::App for ExampleWindow {
             .show(ctx, |ui| {
                 let rect = ui.max_rect();
                 let _frame = self.ui_host.show(ctx, rect, |builder| {
-                    block_on(self.app.draw(builder)).unwrap_or_else(|error| {
+                    let root = self.cx.extension(EP_APP);
+                    block_on(root.draw(builder)).unwrap_or_else(|error| {
                         let mut fallback = UiBuilder::new(rect, UiInput::default());
                         fallback.label(format!("draw error: {error}"));
                         fallback
@@ -45,56 +44,37 @@ impl eframe::App for ExampleWindow {
     }
 }
 
-fn build_app() -> Arc<DemoApp> {
-    let registry = Rc::new(RefCell::new(CoreExtensionRegistry::new()));
+fn build_runtime() -> (Arc<Extension>, Cx) {
     let page = Arc::new(Mutex::new(Page::Home));
+    let mut extension = Extension::new();
 
-    let (header, sidebar, content, statuses) = {
-        let mut registry = registry.borrow_mut();
+    extension
+        .register_extension(EP_HEADER, HeaderView)
+        .expect("header contract");
+    extension
+        .register_extension(EP_SIDEBAR, SidebarView::new(Arc::clone(&page)))
+        .expect("sidebar contract");
+    extension
+        .register_extension(EP_CONTENT, ContentView::new(page))
+        .expect("content contract");
+    extension
+        .register_extension(EP_STATUS, VersionStatus)
+        .expect("version status contract");
+    extension
+        .register_extension(EP_STATUS, CountStatus)
+        .expect("count status contract");
+    extension
+        .register_extension(EP_APP, DemoApp)
+        .expect("app contract");
 
-        let header: Arc<dyn Header> = Arc::new(HeaderView);
-        registry.register(EP_HEADER, "demo.header", header).unwrap();
-
-        let sidebar: Arc<dyn Sidebar> = Arc::new(SidebarView::new(Arc::clone(&page)));
-        registry
-            .register(EP_SIDEBAR, "demo.sidebar", sidebar)
-            .unwrap();
-
-        let content: Arc<dyn Content> = Arc::new(ContentView::new(Arc::clone(&page)));
-        registry
-            .register(EP_CONTENT, "demo.content", content)
-            .unwrap();
-
-        let version: Arc<dyn Status> = Arc::new(VersionStatus);
-        registry
-            .register(EP_STATUS, "demo.status.version", version)
-            .unwrap();
-
-        let count: Arc<dyn Status> = Arc::new(CountStatus);
-        registry
-            .register(EP_STATUS, "demo.status.count", count)
-            .unwrap();
-
-        (
-            registry.get_extension(EP_HEADER),
-            registry.get_extension(EP_SIDEBAR),
-            registry.get_extension(EP_CONTENT),
-            registry.get_extensions(EP_STATUS),
-        )
-    };
-
-    let app = Arc::new(DemoApp::new(header, sidebar, content, statuses));
-    {
-        let mut registry = registry.borrow_mut();
-        let root: Arc<dyn App> = app.clone();
-        registry.register(EP_APP, "demo.app", root).unwrap();
-    }
-    app
+    let extension = extension.into_shared();
+    let cx = extension.root_cx(Arc::new(LocalHostCalls), 1);
+    (extension, cx)
 }
 
 fn main() -> eframe::Result<()> {
     tracing_subscriber::fmt::init();
-    let app = build_app();
+    let (extension, cx) = build_runtime();
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size([900.0, 600.0]),
@@ -107,7 +87,8 @@ fn main() -> eframe::Result<()> {
         Box::new(move |cc| {
             Ok(Box::new(ExampleWindow {
                 ui_host: UiHost::new(cc.egui_ctx.clone()),
-                app,
+                cx,
+                _extension: extension,
             }))
         }),
     )
@@ -119,14 +100,15 @@ mod tests {
 
     #[test]
     fn composes_the_application() {
-        let app = build_app();
+        let (_extension, cx) = build_runtime();
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0));
         let context = egui::Context::default();
         let mut host = UiHost::new(context.clone());
         let mut frame = None;
         let _ = context.run(egui::RawInput::default(), |context| {
             frame = Some(host.show(context, rect, |builder| {
-                block_on(app.draw(builder)).unwrap_or_else(|error| {
+                let root = cx.extension(EP_APP);
+                block_on(root.draw(builder)).unwrap_or_else(|error| {
                     let mut fallback = UiBuilder::new(rect, UiInput::default());
                     fallback.label(format!("draw error: {error}"));
                     fallback

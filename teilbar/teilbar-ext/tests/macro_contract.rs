@@ -21,6 +21,20 @@ impl Echoer {
 }
 
 #[test]
+fn local_context_dispatches_directly() {
+    let mut extension = Extension::new();
+    extension
+        .register_extension(EP_ECHO, Echoer)
+        .expect("matching contract");
+    let extension = extension.into_shared();
+    let cx = extension.root_cx(std::sync::Arc::new(teilbar_ext::LocalHostCalls), 1);
+
+    let handle = cx.extension(EP_ECHO);
+    let reply = teilbar_ext::block_on(handle.echo("direct".into())).expect("local call");
+    assert_eq!(reply, "direct");
+}
+
+#[test]
 fn applies_ui_assets() {
     let assets = teilbar_ui::default_assets(1.0);
     let bytes = bitcode::serialize(&assets).unwrap();

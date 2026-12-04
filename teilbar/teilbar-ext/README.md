@@ -42,6 +42,20 @@ pub fn load(extension: &mut ExtensionBuilder) {
 The crate re-exports `bitcode`, `postcard`, and `serde` so generated code and
 wire types resolve without extra imports.
 
+## In-process runtime
+
+`Extension` can be used by a host as the in-process runtime. Wrap it with
+`into_shared`, register implementations, and create a root context:
+
+```rust
+let extension = Extension::new().into_shared();
+let cx = extension.root_cx(std::sync::Arc::new(LocalHostCalls), 1);
+```
+
+`Cx::extension` and `Cx::extensions` resolve local targets from the runtime.
+Local calls dispatch directly through the stored typed instances; only calls
+that do not resolve locally fall back to `HostCalls` and the extension host.
+
 ## ABI
 
 The wire ABI is `0`. Generated exports use the `teilbar_*` prefix. There is no

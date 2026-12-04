@@ -1,21 +1,21 @@
-use teilbar_ext::{ExtensionError, Task};
-
-use crate::contract::Status;
+use teilbar_ext::{ExtensionError, teilbar_ext_impl};
 
 /// One footer contribution.
 pub struct VersionStatus;
 
-impl Status for VersionStatus {
-    fn text(&self) -> Task<Result<String, ExtensionError>> {
-        Task::ready(Ok("Teilbar 1.0".into()))
+#[teilbar_ext_impl(crate::contract::Status)]
+impl VersionStatus {
+    async fn text(&self) -> Result<String, ExtensionError> {
+        Ok("Teilbar 1.0".into())
     }
 }
 
 /// A second footer contribution.
 pub struct CountStatus;
 
-impl Status for CountStatus {
-    fn text(&self) -> Task<Result<String, ExtensionError>> {
-        Task::ready(Ok("5 regions · 6 points".into()))
+#[teilbar_ext_impl(crate::contract::Status)]
+impl CountStatus {
+    async fn text(&self) -> Result<String, ExtensionError> {
+        Ok("5 regions · 6 points".into())
     }
 }

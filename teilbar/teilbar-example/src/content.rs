@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex};
 
-use teilbar_ext::{ExtensionError, Task};
+use teilbar_ext::{ExtensionError, UiBuilder, teilbar_ext_impl};
 
-use crate::contract::{Content, Page};
+use crate::contract::Page;
 use crate::style::DemoStyle;
 
 /// Main content extension.
@@ -16,20 +16,18 @@ impl ContentView {
     }
 }
 
-impl Content for ContentView {
-    fn draw(
-        &self,
-        ui: teilbar_ext::UiBuilder,
-    ) -> Task<Result<teilbar_ext::UiBuilder, ExtensionError>> {
-        let page = *self
-            .page
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+#[teilbar_ext_impl(crate::contract::Content)]
+impl ContentView {
+    async fn draw(&self, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let style = DemoStyle::default();
         let content_style = style
             .content
             .with_min_size(egui::vec2(ui.max_rect().width(), 360.0));
         let mut column = ui.styled_column(content_style);
+        let page = *self
+            .page
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         match page {
             Page::Home => {
                 column.label_with_style("Everything is an Extension", style.heading.clone());
@@ -66,6 +64,6 @@ impl Content for ContentView {
                 }
             }
         }
-        Task::ready(Ok(column))
+        Ok(column)
     }
 }
