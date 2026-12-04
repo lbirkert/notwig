@@ -332,7 +332,7 @@ pub fn advance_focus(order: &[String], current: Option<&str>, backwards: bool) -
     Some(order[next].clone())
 }
 
-fn ui_cursor(cursor: notwig_ext_core::UiCursor) -> egui::CursorIcon {
+pub(crate) fn ui_cursor(cursor: notwig_ext_core::UiCursor) -> egui::CursorIcon {
     match cursor {
         notwig_ext_core::UiCursor::Default => egui::CursorIcon::Default,
         notwig_ext_core::UiCursor::PointingHand => egui::CursorIcon::PointingHand,

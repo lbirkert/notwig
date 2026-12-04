@@ -605,16 +605,23 @@ pub fn text_edit_rows(
     );
     let response = ui.add_widget_with_response(node, id.clone());
     ui.set_last_text_edit_hovered(response.hovered || response.focused);
-    ui.set_last_text_edit_hovered(response.hovered || response.focused);
     if response.hovered() {
         ui.set_cursor_icon(crate::UiCursor::Text);
     }
-    if response.pressed() {
+    if response.pressed() || response.dragged() {
         ui.request_focus(id.clone());
         if let Some(pointer) = ui.input().pointer_pos {
             let local_x = pointer.x - response.rect.left() - 4.0;
-            state.cursor = cursor_at_x(ui, text, &style, local_x);
-            state.anchor = None;
+            let next = cursor_at_x(ui, text, &style, local_x);
+            if response.pressed() {
+                let shift = ui.input().shift;
+                state.anchor = if shift {
+                    state.anchor.or(Some(state.cursor))
+                } else {
+                    Some(next)
+                };
+            }
+            state.cursor = next;
         }
     }
     if focused && ui.input().key_enter && !multiline {
@@ -742,12 +749,20 @@ fn text_edit_full(
     if response.hovered() {
         ui.set_cursor_icon(crate::UiCursor::Text);
     }
-    if response.pressed() {
+    if response.pressed() || response.dragged() {
         ui.request_focus(id.clone());
         if let Some(pointer) = ui.input().pointer_pos {
             let local_x = pointer.x - response.rect.left() - 4.0;
-            state.cursor = cursor_at_x(ui, text, &style, local_x);
-            state.anchor = None;
+            let next = cursor_at_x(ui, text, &style, local_x);
+            if response.pressed() {
+                let shift = ui.input().shift;
+                state.anchor = if shift {
+                    state.anchor.or(Some(state.cursor))
+                } else {
+                    Some(next)
+                };
+            }
+            state.cursor = next;
         }
     }
     if focused && ui.input().key_enter && !multiline {

@@ -991,6 +991,7 @@ fn text_edit_marks_hovered_state() {
         ..Default::default()
     });
     let _ = notwig_ui::widgets::text_edit(&mut ui, "hover.text", &mut text);
+    assert_eq!(ui.take_cursor(), Some(notwig_ui::UiCursor::Text));
     let scene = ui.scene(vec2(400.0, 300.0));
     fn hovered(node: &notwig_ui::ui_layout::PlacedNode) -> bool {
         if let notwig_ui::ui_layout::PlacedKind::TextEdit { hovered, .. } = &node.kind {
@@ -1106,4 +1107,28 @@ fn scroll_end_positions_are_stable_across_frames() {
         painted.push(find_button_rect(&scene.root, "Target").expect("painted target"));
     }
     assert_eq!(painted[0], painted[1], "content jittered at the scroll end");
+}
+
+#[test]
+fn text_edit_drag_selects_text() {
+    let mut text = "abcdef".to_string();
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(5.0, 8.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    notwig_ui::widgets::text_edit(&mut ui, "select.text", &mut text);
+    let states = ui.input().text_states.clone();
+
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(40.0, 8.0)),
+        pointer_down: true,
+        active_id: Some("select.text".into()),
+        text_states: states,
+        ..Default::default()
+    });
+    notwig_ui::widgets::text_edit(&mut ui, "select.text", &mut text);
+    let state = &ui.input().text_states["select.text"];
+    assert!(state.anchor.is_some());
+    assert_ne!(state.anchor, Some(state.cursor));
 }

@@ -539,7 +539,9 @@ pub fn show_builder(
     if let Some(clipboard) = builder.take_clipboard() {
         ctx.copy_text(clipboard);
     }
-    let _ = builder.take_cursor();
+    if let Some(cursor) = builder.take_cursor() {
+        ctx.set_cursor_icon(crate::ui_host::ui_cursor(cursor));
+    }
     state.text_states.clone_from(&builder.input().text_states);
     state
         .scroll_metrics
