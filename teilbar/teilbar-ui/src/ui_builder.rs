@@ -799,6 +799,18 @@ impl TextMeasurer for GuestLayoutEngine {
             .fonts(|fonts| fonts.layout(text.to_owned(), font_id, Color32::WHITE, wrap_width))
             .size()
     }
+
+    fn row_height(&self, font: &UiFont) -> f32 {
+        let family = match &font.family {
+            UiFontFamily::Monospace => FontFamily::Monospace,
+            UiFontFamily::Name(name) if self.assets_version.is_some() => {
+                FontFamily::Name(Arc::from(name.as_str()))
+            }
+            UiFontFamily::Proportional | UiFontFamily::Name(_) => FontFamily::Proportional,
+        };
+        let font_id = FontId::new(font.size, family);
+        self.context.fonts(|fonts| fonts.row_height(&font_id))
+    }
 }
 
 /// One font asset supplied by the host after extension load.
@@ -2144,6 +2156,11 @@ impl UiBuilder {
     #[must_use]
     pub fn size(&self) -> Vec2 {
         self.min_rect().size() + self.container.padding().size()
+    }
+
+    /// Returns the most recently added node mutably, if any.
+    pub(crate) fn nodes_last_mut(&mut self) -> Option<&mut UiNode> {
+        self.nodes.last_mut()
     }
 
     /// Adds a raw widget node and returns its placed rectangle.

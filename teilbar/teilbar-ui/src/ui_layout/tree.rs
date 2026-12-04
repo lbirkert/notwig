@@ -240,6 +240,11 @@ pub struct UiTextStyle {
 pub trait TextMeasurer {
     /// Measures a text run at the given wrap width.
     fn measure(&self, text: &str, font: &UiFont, wrap_width: f32) -> Vec2;
+
+    /// Returns the row height egui uses for this font.
+    fn row_height(&self, font: &UiFont) -> f32 {
+        self.measure("M", font, f32::INFINITY).y
+    }
 }
 
 /// One renderer-neutral drawing primitive in node-local coordinates.
@@ -336,6 +341,36 @@ impl Default for ButtonAppearance {
     }
 }
 
+/// Resolved appearance for one text-edit state.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TextEditAppearance {
+    /// Field background.
+    pub fill: UiColor,
+    /// Frame stroke.
+    pub stroke: Option<(UiColor, f32)>,
+    /// Frame corner radius.
+    pub corner: f32,
+    /// Frame expansion outside the allocated rectangle.
+    pub expansion: f32,
+    /// Text color.
+    pub text_color: UiColor,
+    /// Hint text color.
+    pub hint_color: UiColor,
+}
+
+impl Default for TextEditAppearance {
+    fn default() -> Self {
+        Self {
+            fill: UiColor::rgb(30, 30, 30),
+            stroke: Some((UiColor::rgb(60, 60, 60), 1.0)),
+            corner: 2.0,
+            expansion: 0.0,
+            text_color: UiColor::rgb(180, 180, 180),
+            hint_color: UiColor::rgb(140, 140, 140),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum UiKind {
     Column {
@@ -394,6 +429,8 @@ pub enum UiKind {
     TextEdit {
         text: String,
         style: UiTextStyle,
+        #[serde(default)]
+        appearance: TextEditAppearance,
         cursor: usize,
         anchor: Option<usize>,
         focused: bool,
@@ -605,6 +642,7 @@ impl UiNode {
             kind: UiKind::TextEdit {
                 text: text.into(),
                 style,
+                appearance: TextEditAppearance::default(),
                 cursor,
                 anchor,
                 focused,
@@ -617,6 +655,18 @@ impl UiNode {
             },
             size: SizePolicy::auto(),
         }
+    }
+
+    #[must_use]
+    pub fn with_text_edit_appearance(mut self, appearance: TextEditAppearance) -> Self {
+        if let UiKind::TextEdit {
+            appearance: current,
+            ..
+        } = &mut self.kind
+        {
+            *current = appearance;
+        }
+        self
     }
 
     #[must_use]
@@ -940,8 +990,7 @@ impl UiNode {
                 };
                 let galley = measurer.measure(text, &style.font, wrap);
                 let width = desired_width + 8.0;
-                // epaint's default font height is 1.3x the point size.
-                let line_height = style.font.size * 1.3;
+                let line_height = measurer.row_height(&style.font);
                 let height = galley.y.max(*rows as f32 * line_height) + 4.0;
                 vec2(width, height)
             }
@@ -1172,6 +1221,7 @@ impl UiNode {
             UiKind::TextEdit {
                 text,
                 style,
+                appearance,
                 cursor,
                 anchor,
                 focused,
@@ -1185,6 +1235,7 @@ impl UiNode {
                 kind: PlacedKind::TextEdit {
                     text: text.clone(),
                     style: style.clone(),
+                    appearance: *appearance,
                     cursor: *cursor,
                     anchor: *anchor,
                     focused: *focused,
@@ -1314,6 +1365,7 @@ pub enum PlacedKind {
     TextEdit {
         text: String,
         style: UiTextStyle,
+        appearance: TextEditAppearance,
         cursor: usize,
         anchor: Option<usize>,
         focused: bool,

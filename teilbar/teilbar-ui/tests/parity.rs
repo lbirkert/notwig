@@ -245,3 +245,22 @@ fn slider_size_matches_egui_default() {
     let response = ui.slider("slider", &mut value, 0.0, 1.0, 0.0);
     assert_eq!(response.rect.size(), egui_size.expect("egui slider"));
 }
+
+#[test]
+fn text_edit_size_matches_egui_default() {
+    update_assets(default_assets(1.0));
+    let context = egui::Context::default();
+    context.set_pixels_per_point(1.0);
+    let mut egui_size = None;
+    let _ = context.run(egui::RawInput::default(), |context| {
+        egui::CentralPanel::default().show(context, |ui| {
+            let mut text = String::new();
+            egui_size = Some(ui.add(egui::TextEdit::singleline(&mut text)).rect.size());
+        });
+    });
+
+    let mut ui = root();
+    let mut text = String::new();
+    let response = ui.text_edit_singleline("edit", &mut text);
+    assert_eq!(response.rect.size(), egui_size.expect("egui text edit"));
+}

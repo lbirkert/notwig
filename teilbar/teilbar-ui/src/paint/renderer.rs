@@ -86,6 +86,10 @@ impl TextMeasurer for Renderer {
             .fonts(|fonts| fonts.layout(text.to_owned(), font_id, Color32::WHITE, wrap_width))
             .size()
     }
+
+    fn row_height(&self, font: &UiFont) -> f32 {
+        self.context.fonts(|fonts| fonts.row_height(&ui_font(font)))
+    }
 }
 
 fn ui_color(color: UiColor) -> Color32 {
@@ -154,32 +158,31 @@ fn paint_node(
         PlacedKind::TextEdit {
             text,
             style,
+            appearance,
             cursor,
             anchor,
             focused,
-            hovered,
             multiline,
             rows: _,
             hint,
             password,
             wrap_width,
+            ..
         } => {
-            let frame_rect = if *hovered { rect.expand(1.0) } else { rect };
+            let frame_rect = rect.expand(appearance.expansion);
+            let (stroke_width, stroke_color) = appearance
+                .stroke
+                .map_or((0.0, Color32::TRANSPARENT), |(color, width)| {
+                    (width, ui_color(color))
+                });
             paint_frame(
                 &painter,
                 frame_rect,
-                5.0,
-                theme.extreme_bg,
-                (
-                    1.0,
-                    if *hovered {
-                        theme.grid_strong
-                    } else {
-                        theme.grid
-                    },
-                ),
+                appearance.corner,
+                ui_color(appearance.fill),
+                (stroke_width, stroke_color),
             );
-            let color = ui_color(style.color);
+            let color = ui_color(appearance.text_color);
             let display = if *password {
                 "\u{2022}".repeat(text.chars().count())
             } else {
@@ -190,7 +193,11 @@ fn paint_node(
                 .as_deref()
                 .filter(|_| show_hint)
                 .unwrap_or(display.as_str());
-            let text_color = if show_hint { theme.text_muted } else { color };
+            let text_color = if show_hint {
+                ui_color(appearance.hint_color)
+            } else {
+                color
+            };
             let galley = layout_galley(
                 &painter,
                 display,

@@ -684,7 +684,13 @@ pub fn knob(
 
 /// Draws a single-line text field.
 pub fn text_edit(ui: &mut UiBuilder, id: impl Into<String>, text: &mut String) -> Response {
-    text_edit_sized(ui, id, text, 180.0, false)
+    text_edit_sized(
+        ui,
+        id,
+        text,
+        ui.style().egui_style.spacing.text_edit_width,
+        false,
+    )
 }
 
 /// Draws a text field with an explicit width.
@@ -699,6 +705,45 @@ pub fn text_edit_sized(
     text_edit_rows(ui, id, text, desired_width, multiline, rows)
 }
 
+fn text_edit_appearance(
+    style: &egui::Style,
+    focused: bool,
+    hovered: bool,
+) -> crate::ui_layout::TextEditAppearance {
+    let visuals = crate::ui_builder::interaction_visuals(
+        style,
+        crate::ui_builder::InteractionState {
+            enabled: true,
+            hovered,
+            focused,
+            ..crate::ui_builder::InteractionState::default()
+        },
+    );
+    let stroke = if focused {
+        Some((
+            crate::ui_builder::ui_color_from_egui(style.visuals.selection.stroke.color),
+            style.visuals.selection.stroke.width,
+        ))
+    } else if visuals.bg_stroke.width > 0.0 {
+        Some((
+            crate::ui_builder::ui_color_from_egui(visuals.bg_stroke.color),
+            visuals.bg_stroke.width,
+        ))
+    } else {
+        None
+    };
+    crate::ui_layout::TextEditAppearance {
+        fill: crate::ui_builder::ui_color_from_egui(style.visuals.text_edit_bg_color()),
+        stroke,
+        corner: f32::from(visuals.corner_radius.nw),
+        expansion: visuals.expansion,
+        text_color: crate::ui_builder::ui_color_from_egui(
+            style.visuals.widgets.inactive.text_color(),
+        ),
+        hint_color: crate::ui_builder::ui_color_from_egui(style.visuals.weak_text_color()),
+    }
+}
+
 /// Draws a text field with explicit width, multiline mode, and visible rows.
 pub fn text_edit_rows(
     ui: &mut UiBuilder,
@@ -708,8 +753,8 @@ pub fn text_edit_rows(
     multiline: bool,
     rows: usize,
 ) -> Response {
-    let theme = ui.style().theme;
-    let style = label_style(theme);
+    let egui_style = ui.style().egui_style.clone();
+    let style = ui.style().body.clone();
     let id = id.into();
     let focused = ui.focused(&id);
     let known_state = ui.input().text_states.contains_key(&id);
@@ -725,6 +770,7 @@ pub fn text_edit_rows(
     if focused {
         edit_text(ui, text, &mut state, multiline);
     }
+    let appearance = text_edit_appearance(&egui_style, focused, false);
     let node = UiNode::text_edit(
         text.clone(),
         style.clone(),
@@ -734,8 +780,18 @@ pub fn text_edit_rows(
         multiline,
         rows,
         desired_width,
-    );
+    )
+    .with_text_edit_appearance(appearance);
     let response = ui.add_widget_with_response(node, id.clone());
+    let final_appearance = text_edit_appearance(&egui_style, response.focused, response.hovered);
+    if let Some(node) = ui.nodes_last_mut()
+        && let crate::ui_layout::UiKind::TextEdit {
+            appearance: current,
+            ..
+        } = &mut node.kind
+    {
+        *current = final_appearance;
+    }
     ui.set_last_text_edit_hovered(response.hovered || response.focused);
     if response.hovered() {
         ui.set_cursor_icon(crate::UiCursor::Text);
@@ -778,7 +834,15 @@ pub fn text_edit_hint(
     text: &mut String,
     hint: &str,
 ) -> Response {
-    text_edit_with_options(ui, id, text, 180.0, false, Some(hint), false)
+    text_edit_with_options(
+        ui,
+        id,
+        text,
+        ui.style().egui_style.spacing.text_edit_width,
+        false,
+        Some(hint),
+        false,
+    )
 }
 
 /// Draws a multiline text field with hint text shown while empty and unfocused.
@@ -789,7 +853,17 @@ pub fn text_edit_rows_hint(
     hint: &str,
     rows: usize,
 ) -> Response {
-    text_edit_full(ui, id, text, 180.0, true, Some(hint), false, None, rows)
+    text_edit_full(
+        ui,
+        id,
+        text,
+        ui.style().egui_style.spacing.text_edit_width,
+        true,
+        Some(hint),
+        false,
+        None,
+        rows,
+    )
 }
 
 /// Draws a password field that masks its contents.
@@ -798,7 +872,15 @@ pub fn text_edit_password(
     id: impl Into<String>,
     text: &mut String,
 ) -> Response {
-    text_edit_with_options(ui, id, text, 180.0, false, None, true)
+    text_edit_with_options(
+        ui,
+        id,
+        text,
+        ui.style().egui_style.spacing.text_edit_width,
+        false,
+        None,
+        true,
+    )
 }
 
 fn text_edit_with_options(
@@ -831,7 +913,17 @@ pub fn text_edit_char_limit(
     text: &mut String,
     limit: usize,
 ) -> Response {
-    text_edit_full(ui, id, text, 180.0, false, None, false, Some(limit), 1)
+    text_edit_full(
+        ui,
+        id,
+        text,
+        ui.style().egui_style.spacing.text_edit_width,
+        false,
+        None,
+        false,
+        Some(limit),
+        1,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2110,7 +2202,13 @@ impl UiBuilder {
 
     /// Adds a multiline text field.
     pub fn text_edit_multiline(&mut self, id: impl Into<String>, text: &mut String) -> Response {
-        crate::widgets::text_edit_sized(self, id, text, 180.0, true)
+        crate::widgets::text_edit_sized(
+            self,
+            id,
+            text,
+            self.style().egui_style.spacing.text_edit_width,
+            true,
+        )
     }
 
     /// Adds a text field with an explicit width and multiline mode.
