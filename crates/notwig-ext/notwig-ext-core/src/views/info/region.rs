@@ -63,10 +63,6 @@ fn muted(theme: Theme) -> UiTextStyle {
 
 fn content(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, theme: Theme) {
     let selection = state.ui.state.selection.clone();
-    if let Some(track_id) = selection.tracks.primary() {
-        track_content(ui, state, theme, track_id);
-        return;
-    }
     if let Some(device_id) = selection.devices.primary() {
         device_content(ui, state, theme, device_id);
         return;
@@ -77,6 +73,10 @@ fn content(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, theme: Theme) {
     }
     if let Some(time) = &selection.time {
         time_content(ui, state, theme, time);
+        return;
+    }
+    if let Some(track_id) = selection.tracks.primary() {
+        track_content(ui, state, theme, track_id);
         return;
     }
     ui.label_with_style(
@@ -519,6 +519,26 @@ fn clip_content(
     if selected > 1 {
         ui.label_with_style(format!("{selected} clips selected"), muted(theme));
     }
+    let payload_label = match clip.payload {
+        notwig_core::ClipPayload::Audio(_) => "AUDIO CLIP",
+        notwig_core::ClipPayload::Midi(_) => "MIDI CLIP",
+    };
+    ui.label_with_style(
+        payload_label,
+        UiTextStyle {
+            font: UiFont::proportional(10.0),
+            color: if clip.muted {
+                UiColor::rgba(
+                    theme.text_muted.r,
+                    theme.text_muted.g,
+                    theme.text_muted.b,
+                    140,
+                )
+            } else {
+                theme.text_muted
+            },
+        },
+    );
     ui.label_with_style(
         clip.name
             .clone()
@@ -526,9 +546,9 @@ fn clip_content(
         heading(theme),
     );
     ui.label_with_style(inspect_range(clip.range), muted(theme));
-    ui.label_with_style(format!("{:?}", clip.kind), muted(theme));
+
     let mut name = clip.name.clone().unwrap_or_default();
-    notwig_ui::widgets::text_edit(ui, "info.clip.name", &mut name);
+    notwig_ui::widgets::text_edit_hint(ui, "info.clip.name", &mut name, "Clip name");
     let next_name = if name.is_empty() { None } else { Some(name) };
     if next_name != clip.name {
         state.ui.emit(crate::intent::UiIntent::RenameClip {
@@ -536,13 +556,128 @@ fn clip_content(
             name: next_name.unwrap_or_default(),
         });
     }
+
     let mut muted_flag = clip.muted;
-    if notwig_ui::widgets::checkbox(ui, "info.clip.muted", "Muted", &mut muted_flag).pressed() {
+    let mut mute_chip = ui.stack(Padding::ZERO);
+    let chip_size = vec2(22.0, 18.0);
+    mute_chip.paint_rect(
+        Rect::from_min_size(Pos2::ZERO, chip_size),
+        Some(if muted_flag {
+            theme.playhead
+        } else {
+            theme.panel
+        }),
+        Some((theme.grid, 1.0)),
+        3.0,
+    );
+    mute_chip.label_centered(
+        "M",
+        UiTextStyle {
+            font: UiFont::proportional(10.0),
+            color: if muted_flag { theme.panel } else { theme.text },
+        },
+        chip_size,
+    );
+    mute_chip.set_min_size(chip_size);
+    if ui.add_with_response(mute_chip, "info.clip.muted").pressed() {
+        muted_flag = !muted_flag;
         state.ui.emit(crate::intent::UiIntent::SetClipMuted {
             clip_id,
             muted: muted_flag,
         });
     }
+
+    let minimum = notwig_core::TimeMus::new(1, 16);
+    let mut start = clip.range.start.as_f64();
+    let mut end = clip.range.end.as_f64();
+    let mut length = (end - start).max(minimum.as_f64());
+    let mut fields = ui.column(2.0, Padding::ZERO);
+    let start_response =
+        notwig_ui::widgets::drag_value(&mut fields, "info.clip.start", &mut start, 0.01);
+    let end_response = notwig_ui::widgets::drag_value(&mut fields, "info.clip.end", &mut end, 0.01);
+    let length_response =
+        notwig_ui::widgets::drag_value(&mut fields, "info.clip.length", &mut length, 0.01);
+    ui.add(fields);
+    if start_response.dragged() || end_response.dragged() || length_response.dragged() {
+        let new_start = start.max(0.0);
+        let mut new_end = end;
+        if length_response.dragged() {
+            new_end = new_start + length.max(minimum.as_f64());
+        }
+        new_end = new_end.max(new_start + minimum.as_f64()).max(0.0);
+        let new_start = new_start.min(new_end - minimum.as_f64()).max(0.0);
+        if let Ok(range) = notwig_core::RangeMus::new(
+            crate::beats_to_time(new_start),
+            crate::beats_to_time(new_end),
+        ) {
+            state
+                .ui
+                .emit(crate::intent::UiIntent::SetClipRange { clip_id, range });
+        }
+    }
+    ui.label_with_style(
+        format!(
+            "Start {} · End {} · Length {}",
+            format_beats(clip.range.start, state.doc),
+            format_beats(clip.range.end, state.doc),
+            format_beats(clip.range.length(), state.doc)
+        ),
+        muted(theme),
+    );
+
+    let mut colors = ui.row(2.0, Padding::ZERO);
+    for (index, color) in [
+        (198, 158, 66),
+        (104, 140, 116),
+        (90, 140, 200),
+        (180, 110, 170),
+        (200, 110, 90),
+        (150, 150, 160),
+        (120, 180, 190),
+        (210, 170, 90),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let ui_color = UiColor::rgb(color.0, color.1, color.2);
+        let shown = clip.color.is_some_and(|current| {
+            current.r == color.0 && current.g == color.1 && current.b == color.2
+        });
+        let mut swatch = colors.stack(Padding::ZERO);
+        let size = vec2(18.0, 18.0);
+        swatch.paint_rect(
+            Rect::from_min_size(Pos2::ZERO, size),
+            Some(ui_color),
+            Some((if shown { theme.selection } else { theme.grid }, 1.0)),
+            3.0,
+        );
+        swatch.set_min_size(size);
+        if colors
+            .add_with_response(swatch, format!("info.clip.color.{index}"))
+            .pressed()
+        {
+            state.ui.emit(crate::intent::UiIntent::SetClipColor {
+                clip_id,
+                color: Some(notwig_core::Color {
+                    r: color.0,
+                    g: color.1,
+                    b: color.2,
+                    a: 255,
+                }),
+            });
+        }
+    }
+    if colors
+        .button_with_id("info.clip.color.clear", "×")
+        .pressed()
+    {
+        state.ui.emit(crate::intent::UiIntent::SetClipColor {
+            clip_id,
+            color: None,
+        });
+    }
+    ui.add(colors);
+
     if let notwig_core::ClipPayload::Audio(audio) = &clip.payload {
         let mut gain = audio.gain_db.0;
         let response =
@@ -554,12 +689,23 @@ fn clip_content(
             });
         }
         ui.label_with_style(format!("Gain {gain:.1} dB"), muted(theme));
+        let rate = f64::from(state.doc.meta.sample_rate.0.max(1));
+        let source_seconds = (audio
+            .source_end_sample
+            .saturating_sub(audio.source_start_sample)) as f64
+            / rate;
+        let fade_in = audio.fade_in_samples as f64 / rate;
+        let fade_out = audio.fade_out_samples as f64 / rate;
+        ui.label_with_style(
+            format!(
+                "Source {source_seconds:.2} s · fade in {fade_in:.2} s · fade out {fade_out:.2} s"
+            ),
+            muted(theme),
+        );
+        ui.label_with_style(format!("{} slice(s)", audio.slices.len()), muted(theme));
     }
     if let notwig_core::ClipPayload::Midi(midi) = &clip.payload {
         ui.label_with_style(format!("{} note(s)", midi.notes.len()), muted(theme));
-    }
-    if let notwig_core::ClipPayload::Audio(audio) = &clip.payload {
-        ui.label_with_style(format!("{} slice(s)", audio.slices.len()), muted(theme));
     }
     ui.separator();
     let mut actions = ui.row(6.0, Padding::ZERO);

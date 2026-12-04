@@ -83,7 +83,10 @@ Checked against the current tree:
   when enabled, paints their labels/curves, toggles them from the track menu,
   and opens the editor on lane double-click. The track context menu creates
   volume/pan/mute/solo lanes with default curves.
-- **Sidebar**: track info includes a compact mixer with a vertical volume
+- **Sidebar**: clip info shows payload type, a muted-state power chip, hinted
+  name field, start/end/length drag fields, colour swatches, audio metadata
+  (gain, source duration, fades, slices), and MIDI note counts. Track info
+  includes a compact mixer with a vertical volume
   fader, pan slider, coloured mute/solo toggles, stereo peak meters, and a
   peak/clip readout. The info panel honours the show/hide toggle, fills its resizable
   width, scrolls vertically with persisted offset, shows a painted collapse
