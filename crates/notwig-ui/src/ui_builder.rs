@@ -799,16 +799,21 @@ impl UiBuilder {
         )
     }
 
-    /// Creates a vertically centered row child builder.
+    /// Creates a row child builder.
+    ///
+    /// Vertical centering is intentionally not applied during the build pass:
+    /// responses are produced before the final row height is known, so centering
+    /// there would make hit rects disagree with the painted scene. Call sites
+    /// that need fixed-height centering should use an explicit sized container.
     #[must_use]
     pub fn row_centered(&self, gap: f32, padding: Padding) -> Self {
         self.container_builder(
-            Layout::left_to_right(Align::Center),
+            Layout::left_to_right(Align::TOP),
             Spacing::new(Vec2::new(gap, 0.0)),
             ContainerKind::Row {
                 gap,
                 padding,
-                centered: true,
+                centered: false,
             },
         )
     }
@@ -885,6 +890,19 @@ impl UiBuilder {
     pub fn add_widget_with_response(&mut self, node: UiNode, id: impl Into<String>) -> Response {
         let rect = self.push(node);
         self.response(id.into(), rect)
+    }
+
+    pub(crate) fn translate_layout(&mut self, delta: Vec2) {
+        self.layout.translate(delta);
+        self.clip_rect = self.clip_rect.translate(delta);
+    }
+
+    pub(crate) fn next_widget_position(&self) -> Pos2 {
+        self.layout.next_widget_position()
+    }
+
+    pub(crate) fn layout_origin(&self) -> Pos2 {
+        self.layout.available_rect_before_wrap().min
     }
 
     /// Returns the remaining space before wrapping.
@@ -1287,8 +1305,8 @@ impl UiBuilder {
         let size = (content_size + self.container.padding().size())
             .max(self.min_size.unwrap_or(Vec2::ZERO));
         let gap = self.layout.spacing().item_spacing.y;
-        let mut nodes = self.paint_nodes;
-        nodes.extend(self.nodes);
+        let paint_nodes = self.paint_nodes;
+        let mut nodes = self.nodes;
         let flow = match self.container {
             ContainerKind::None => match nodes.len() {
                 0 => UiNode::spacer(Vec2::ZERO),
@@ -1309,10 +1327,12 @@ impl UiBuilder {
             ContainerKind::Stack { padding } => UiNode::stack(nodes).with_padding(padding),
             ContainerKind::Grid { columns, spacing } => UiNode::grid(columns, spacing, nodes),
         };
-        let node = if self.overlays.is_empty() {
+        let node = if self.overlays.is_empty() && paint_nodes.is_empty() {
             flow
         } else {
-            let mut children = Vec::with_capacity(self.overlays.len() + 1);
+            let mut children = Vec::with_capacity(paint_nodes.len() + self.overlays.len() + 1);
+            // Decorative paint nodes sit behind the flow layout and never consume space.
+            children.extend(paint_nodes);
             children.push(flow);
             children.extend(self.overlays);
             UiNode::stack(children)

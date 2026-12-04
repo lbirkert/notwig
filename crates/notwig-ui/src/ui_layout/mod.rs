@@ -106,6 +106,10 @@ impl LayoutUi {
     pub fn set_max_width(&mut self, width: f32) {
         self.placer.set_max_width(width);
     }
+    pub fn translate(&mut self, delta: Vec2) {
+        self.placer.translate(delta);
+    }
+
     pub fn set_max_height(&mut self, height: f32) {
         self.placer.set_max_height(height);
     }

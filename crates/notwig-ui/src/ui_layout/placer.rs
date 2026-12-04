@@ -35,6 +35,12 @@ impl Placer {
         self.region.max_rect
     }
 
+    pub fn translate(&mut self, delta: Vec2) {
+        self.region.min_rect = self.region.min_rect.translate(delta);
+        self.region.max_rect = self.region.max_rect.translate(delta);
+        self.region.cursor = self.region.cursor.translate(delta);
+    }
+
     pub fn force_set_min_rect(&mut self, min_rect: Rect) {
         self.region.min_rect = min_rect;
     }

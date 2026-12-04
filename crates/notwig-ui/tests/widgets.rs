@@ -745,3 +745,86 @@ fn fader_drag_uses_vertical_travel() {
     notwig_ui::widgets::fader(&mut ui, "fader", &mut value, -60.0, 6.0, 120.0);
     assert!(value > 5.9);
 }
+
+#[test]
+fn centered_row_button_hit_rect_matches_painted_rect() {
+    let mut ui = root(UiInput::default());
+    let mut row = ui.row_centered(6.0, notwig_ui::ui_layout::Padding::ZERO);
+    let response = row.button_with_id("target", "Target");
+    let hit_rect = response.rect;
+    ui.add(row);
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let painted = find_button_rect(&scene.root, "Target").expect("painted target");
+    assert_eq!(
+        hit_rect, painted,
+        "centered-row button hit rect does not match the painted rect"
+    );
+}
+
+#[test]
+fn scrolled_button_hit_rect_matches_painted_rect() {
+    let mut hit_rect = None;
+    let mut ui = root(UiInput::default());
+    let mut offset = vec2(0.0, 30.0);
+    let _scroll_response =
+        notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut offset, 80.0, |content| {
+            let response = content.button_with_id("target", "Target");
+            hit_rect = Some(response.rect);
+            for index in 0..8 {
+                content.label(format!("Item {index}"));
+            }
+        });
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let painted = find_button_rect(&scene.root, "Target").expect("painted target");
+    assert_eq!(
+        hit_rect.expect("hit rect"),
+        painted,
+        "scrolled button hit rect does not match the painted rect"
+    );
+}
+
+#[test]
+fn paint_shapes_do_not_consume_layout_space() {
+    let mut ui = root(UiInput::default());
+    ui.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, vec2(20.0, 20.0)),
+        notwig_ui::ui_layout::UiColor::rgb(20, 20, 20),
+        0.0,
+    );
+    let response = ui.button_with_id("target", "Target");
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let painted = find_button_rect(&scene.root, "Target").expect("painted target");
+    assert_eq!(response.rect, painted);
+    assert_eq!(painted.top(), 0.0);
+}
+
+#[test]
+fn scrolled_button_receives_click_at_painted_rect() {
+    let mut offset = vec2(0.0, 30.0);
+    let mut ui = root(UiInput::default());
+    let mut first_hit = None;
+    notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut offset, 80.0, |content| {
+        content.spacer(vec2(0.0, 50.0));
+        first_hit = Some(content.button_with_id("target", "Target").rect);
+    });
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let painted = find_button_rect(&scene.root, "Target").expect("painted target");
+    assert_eq!(first_hit.expect("hit rect"), painted);
+    assert!(
+        painted.top() >= 0.0,
+        "button should be visible: {painted:?}"
+    );
+
+    let mut offset = vec2(0.0, 30.0);
+    let mut pressed = false;
+    let mut ui = root(UiInput {
+        pointer_pos: Some(painted.center()),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut offset, 80.0, |content| {
+        content.spacer(vec2(0.0, 50.0));
+        pressed = content.button_with_id("target", "Target").pressed();
+    });
+    assert!(pressed, "scrolled button did not receive the click");
+}

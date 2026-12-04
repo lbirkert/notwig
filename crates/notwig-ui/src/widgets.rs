@@ -881,24 +881,31 @@ pub fn scroll_area(
 ) -> Response {
     let theme = Theme::default();
     let width = ui.available_size().x;
+    let requested_offset = *offset;
+    let scroll_origin = ui.next_widget_position();
     let mut content = ui.column(4.0, Padding::ZERO);
+    let content_origin = content.layout_origin();
+    content.translate_layout(scroll_origin - content_origin - requested_offset);
     build(&mut content);
     let content_height = content.size().y;
     let max_offset = (content_height - max_height).max(0.0);
-    offset.y = offset.y.clamp(0.0, max_offset);
+    let drawn_offset = requested_offset.y.clamp(0.0, max_offset);
     let node = UiNode::scroll_with(
         Axis::Vertical,
-        *offset,
+        requested_offset,
         Some(vec2(width, max_height)),
         content.finish(),
     );
     let response = ui.add_widget_with_response(node, id);
-    if response.hovered()
+    let next_offset = if response.hovered()
         && let Some(pointer) = ui.input().pointer_pos
         && response.rect.contains(pointer)
     {
-        offset.y = (offset.y - ui.input().scroll_delta.y).clamp(0.0, max_offset);
-    }
+        (requested_offset.y - ui.input().scroll_delta.y).clamp(0.0, max_offset)
+    } else {
+        drawn_offset
+    };
+    offset.y = next_offset;
     if max_offset > 0.0 {
         let viewport = response.rect;
         let track = Rect::from_min_size(
@@ -908,7 +915,7 @@ pub fn scroll_area(
         let thumb_height =
             (viewport.height() * viewport.height() / content_height).clamp(16.0, viewport.height());
         let travel = (viewport.height() - thumb_height).max(0.0);
-        let thumb_y = track.top() + travel * (offset.y / max_offset);
+        let thumb_y = track.top() + travel * (drawn_offset / max_offset);
         let thumb = Rect::from_min_size(Pos2::new(track.left(), thumb_y), vec2(6.0, thumb_height));
         ui.paint_rect_at(viewport.min, thumb, Some(theme.grid), None, 3.0);
     }
