@@ -1,7 +1,6 @@
 # Summary
 
 [Introduction](introduction.md)
-[Philosophy](philosophy.md)
 
 # Learning the Basics
 
