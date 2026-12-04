@@ -5215,3 +5215,76 @@ fn builder_midi_editor_centres_initial_pitch_scroll() {
         .map_or(36.0, |editor| editor.pitch_scroll);
     assert!((pitch_scroll - 36.0).abs() > f32::EPSILON);
 }
+
+#[test]
+fn builder_device_editor_opens_plugin_windows() {
+    let region = BuilderDeviceEditorRegion;
+    let track = id::<Track>(2);
+    let chain = id::<DeviceChain>(102);
+    let plugin_id = id::<notwig_core::ids::Device>(401);
+    let type_id = "example.plugin";
+    let doc = apply(
+        &doc_with_clip(),
+        &Command::new(CommandPayload::InsertDevice {
+            id: plugin_id,
+            type_id: type_id.to_owned(),
+            version: None,
+            kind: notwig_core::DeviceKind::AudioFx,
+            target_chain: chain,
+            index: None,
+            child_chain_ids: Vec::new(),
+            name: Some("Example".into()),
+        }),
+    )
+    .unwrap()
+    .doc;
+    let runtime = RuntimeView {
+        plugins: vec![notwig_ext_core::PluginEntry {
+            type_id: type_id.to_owned(),
+            name: "Example".into(),
+            vendor: "Vendor".into(),
+            is_instrument: false,
+            kind: notwig_core::DeviceKind::AudioFx,
+        }],
+        ..RuntimeView::default()
+    };
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+    ui_state
+        .state
+        .selection
+        .select_device(plugin_id, track, false);
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(700.0, 300.0));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
+    let scene = ui.scene(egui::vec2(700.0, 300.0));
+    let open = find_placed_button(&scene.root, "Open plugin window").expect("plugin button");
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(
+        &mut state,
+        UiBuilder::new(
+            rect,
+            UiInput {
+                pointer_pos: Some(open.center()),
+                pointer_pressed: true,
+                ..Default::default()
+            },
+        ),
+    ))
+    .unwrap();
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::OpenPluginWindow { device_id } if *device_id == plugin_id
+    )));
+}

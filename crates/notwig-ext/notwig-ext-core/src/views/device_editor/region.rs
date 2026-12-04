@@ -91,6 +91,30 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
                 });
             }
             column.add(flags);
+            if state
+                .runtime
+                .plugins
+                .iter()
+                .any(|plugin| plugin.type_id == device.type_id)
+            {
+                let mut actions = column.row(8.0, Padding::ZERO);
+                if actions
+                    .button_with_id("device.open-plugin", "Open plugin window")
+                    .pressed()
+                {
+                    state.ui.emit(UiIntent::OpenPluginWindow {
+                        device_id: device.id,
+                    });
+                }
+                actions.label_with_style(
+                    "Plugin",
+                    UiTextStyle {
+                        font: UiFont::proportional(10.0),
+                        color: theme.text_muted,
+                    },
+                );
+                column.add(actions);
+            }
             if let Some(track) = &track
                 && let Some(chain) = state.doc.chains.get(&track.main_chain)
             {

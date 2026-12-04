@@ -731,7 +731,7 @@ was already a stub; the legacy device editor is not ported.
   - [ ] power/bypass button;
   - [ ] name/type header;
   - [ ] collapse/expand on double-click;
-  - [ ] plugin window button (`Open plugin window`);
+  - [x] plugin window button (`Open plugin window`);
   - [ ] plugin format tag (VST3/VST2/AU3/AU/CLAP/LV2).
 - [ ] Device drag/reorder:
   - [ ] drag started on handle;
