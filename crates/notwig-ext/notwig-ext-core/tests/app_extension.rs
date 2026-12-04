@@ -4579,3 +4579,32 @@ fn builder_arranger_add_track_menu_creates_group_tracks() {
         notwig_ext_core::UiIntent::CreateTrack(notwig_core::TrackKind::Group)
     )));
 }
+
+#[test]
+fn builder_arranger_draws_the_play_start_marker() {
+    let region = BuilderArrangerRegion::default();
+    let mut ui_state = AppUiState::default();
+    let doc = doc();
+    let runtime = RuntimeView {
+        play_start: notwig_core::TimeMus::new(2, 1),
+        ..RuntimeView::default()
+    };
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(
+        &mut state,
+        UiBuilder::new(
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0)),
+            UiInput::default(),
+        ),
+    ))
+    .unwrap();
+    let scene = ui.scene(egui::vec2(800.0, 600.0));
+    let marker = find_placed_label(&scene.root, "▶").expect("play start marker");
+    eprintln!("MARKER {marker:?}");
+}

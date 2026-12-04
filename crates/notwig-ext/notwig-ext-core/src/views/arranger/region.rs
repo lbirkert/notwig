@@ -14,7 +14,7 @@ use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 
 const SCROLLBAR_HEIGHT: f32 = 14.0;
 const ROW_HEIGHT: f32 = 64.0;
-const RULER_HEIGHT: f32 = 28.0;
+const RULER_HEIGHT: f32 = 38.0;
 const AUTOMATION_ROW_HEIGHT: f32 = 40.0;
 
 /// Arranger region drawn with `UiBuilder`.
@@ -207,6 +207,54 @@ impl ArrangerRegion for BuilderArrangerRegion {
             ruler.overlay(
                 label,
                 Rect::from_min_size(Pos2::new(x + 3.0, 2.0), vec2(48.0, 14.0)),
+            );
+        }
+        let ruler_step = beat_grid_step(ruler_ppb as f32);
+        if ruler_step > 0.0 && ruler_step < bar {
+            let first = (ruler_start / ruler_step).floor() as i64;
+            let last =
+                ((ruler_start + f64::from(lane_width) / ruler_ppb) / ruler_step).ceil() as i64;
+            for index in first..=last {
+                let beat = index as f64 * ruler_step;
+                if (beat / bar).fract().abs() < 1e-6 {
+                    continue;
+                }
+                let x = ((beat - ruler_start) as f32) * state.ui.state.viewport.pixels_per_beat;
+                if x < 0.0 || x > lane_width {
+                    continue;
+                }
+                ruler.paint_line(
+                    vec![Pos2::new(x, RULER_HEIGHT - 5.0), Pos2::new(x, RULER_HEIGHT)],
+                    theme.grid,
+                    1.0,
+                    vec2(lane_width, RULER_HEIGHT),
+                );
+            }
+        }
+        let play_start_x = state
+            .ui
+            .state
+            .viewport
+            .beat_to_x(state.runtime.play_start, lane_left)
+            - lane_left;
+        if play_start_x >= 0.0 && play_start_x <= lane_width {
+            let mut marker = ruler.child_at(Rect::from_min_size(
+                Pos2::new(play_start_x - 4.0, RULER_HEIGHT - 14.0),
+                vec2(10.0, 12.0),
+            ));
+            marker.label_with_style(
+                "▶",
+                UiTextStyle {
+                    font: UiFont::proportional(8.0),
+                    color: theme.accent,
+                },
+            );
+            ruler.overlay(
+                marker,
+                Rect::from_min_size(
+                    Pos2::new(play_start_x - 4.0, RULER_HEIGHT - 14.0),
+                    vec2(10.0, 12.0),
+                ),
             );
         }
         canvas.overlay(
@@ -1354,6 +1402,18 @@ fn clipped_name(ui: &UiBuilder, text: &str, style: &UiTextStyle, max_width: f32)
     }
 }
 
+fn beat_grid_step(pixels_per_beat: f32) -> f64 {
+    if pixels_per_beat >= 32.0 {
+        1.0
+    } else if pixels_per_beat >= 18.0 {
+        2.0
+    } else if pixels_per_beat >= 10.0 {
+        4.0
+    } else {
+        0.0
+    }
+}
+
 fn draw_grid(
     canvas: &mut UiBuilder,
     state: &CoreUiState<'_>,
@@ -1383,5 +1443,25 @@ fn draw_grid(
             0.0,
         );
         canvas.overlay(line, rect);
+    }
+    let step = beat_grid_step(viewport.pixels_per_beat);
+    if step > 0.0 && step < bar {
+        let first = (start / step).floor() as i64;
+        let last = ((start + visible) / step).ceil() as i64;
+        let dim = UiColor::rgba(theme.grid.r, theme.grid.g, theme.grid.b, 90);
+        for index in first..=last {
+            let beat = index as f64 * step;
+            if (beat / bar).fract().abs() < 1e-6 {
+                continue;
+            }
+            let x = lane_left + ((beat - start) as f32) * viewport.pixels_per_beat;
+            if x < lane_left || x > lane_left + lane_width {
+                continue;
+            }
+            let rect = Rect::from_min_max(Pos2::new(x, top), Pos2::new(x + 1.0, top + height));
+            let mut line = canvas.child_at(rect);
+            line.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, rect.size()), dim, 0.0);
+            canvas.overlay(line, rect);
+        }
     }
 }

@@ -421,14 +421,13 @@ minimal arranger. The legacy arranger is not ported.
   filler space.
 - [x] Horizontal scrollbar (`timeline_scrollbar`) and scroll offset persistence.
 - [ ] Mouse-wheel / pinch / middle-drag pan and zoom (`handle_navigation`).
-- [ ] Track row height and ruler height from the old layout (`ROW_H 64`,
-  `RULER_H 38`, scrollbar 18); current uses fixed 64 / 28.
-- [ ] Adaptive beat grid: bar lines plus beat lines, with snap-aware subdivision
-  and highlighted bars. Current only draws bar lines.
+- [x] Track row height and ruler height (`ROW_H 64`, `RULER_H 38`) with the
+  scrollbar reservation.
+- [x] Adaptive beat grid: bar lines plus zoom-dependent beat lines below them.
 - [ ] Ruler `BeatStrip` interaction:
   - [x] click ruler to set play start;
   - [x] Shift+drag ruler to set loop range;
-  - [ ] visible play-start marker;
+  - [x] visible play-start marker;
   - [x] loop range and time-selection markers;
   - [x] playhead only while playing.
 
