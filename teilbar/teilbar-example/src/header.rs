@@ -13,7 +13,10 @@ impl Header for HeaderView {
         ui: teilbar_ext::UiBuilder,
     ) -> Task<Result<teilbar_ext::UiBuilder, ExtensionError>> {
         let style = DemoStyle::default();
-        let mut column = ui.styled_column(style.header);
+        let header_style = style
+            .header
+            .with_min_size(egui::vec2(ui.max_rect().width(), 76.0));
+        let mut column = ui.styled_column(header_style);
         column.label_with_style("Teilbar Example", style.title.clone());
         column.label_with_style("Everything is an Extension", style.muted.clone());
         Task::ready(Ok(column))

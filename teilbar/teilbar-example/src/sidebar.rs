@@ -22,7 +22,8 @@ impl Sidebar for SidebarView {
         ui: teilbar_ext::UiBuilder,
     ) -> Task<Result<teilbar_ext::UiBuilder, ExtensionError>> {
         let style = DemoStyle::default();
-        let mut column = ui.styled_column(style.sidebar);
+        let sidebar_style = style.sidebar.with_min_size(egui::vec2(220.0, 360.0));
+        let mut column = ui.styled_column(sidebar_style);
         column.label_with_style("NAVIGATION", style.nav.clone());
         column.spacer(egui::vec2(0.0, 2.0));
 

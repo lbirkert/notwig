@@ -26,7 +26,10 @@ impl Content for ContentView {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let style = DemoStyle::default();
-        let mut column = ui.styled_column(style.content);
+        let content_style = style
+            .content
+            .with_min_size(egui::vec2(ui.max_rect().width(), 360.0));
+        let mut column = ui.styled_column(content_style);
         match page {
             Page::Home => {
                 column.label_with_style("Everything is an Extension", style.heading.clone());

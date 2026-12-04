@@ -59,7 +59,10 @@ impl App for DemoApp {
 
             column.add(row);
 
-            let mut footer = column.styled_row(style.status);
+            let status_style = style
+                .status
+                .with_min_size(egui::vec2(column.max_rect().width(), 0.0));
+            let mut footer = column.styled_row(status_style);
             for status in &statuses {
                 let text = status.text().await?;
                 footer.label_with_style(text, style.muted.clone());

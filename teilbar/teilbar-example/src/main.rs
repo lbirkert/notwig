@@ -136,5 +136,7 @@ mod tests {
         let frame = frame.expect("one UI frame");
         assert!(frame.scene.size.x > 0.0);
         assert!(frame.scene.size.y > 0.0);
+        assert!(frame.scene.size.x <= rect.width() + 0.5);
+        assert!(frame.scene.size.y <= rect.height() + 0.5);
     }
 }
