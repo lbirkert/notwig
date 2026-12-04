@@ -688,6 +688,28 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 if response.pressed() {
                     state.ui.emit(UiIntent::SelectClip(clip.id));
                 }
+                let clip_double_clicked = pointer.is_some_and(|pos| clip_rect.contains(pos))
+                    && state.ctx.input(|input| {
+                        input
+                            .pointer
+                            .button_double_clicked(egui::PointerButton::Primary)
+                    });
+                if clip_double_clicked {
+                    match &clip.payload {
+                        notwig_core::ClipPayload::Audio(_) => {
+                            state.ui.clip_editor =
+                                Some(crate::views::audio_editor::ClipEditorState::new(clip.id));
+                            state.ui.currently_opened =
+                                Some(crate::state::OpenedEditor::ClipEditor);
+                        }
+                        notwig_core::ClipPayload::Midi(_) => {
+                            state.ui.midi_editor =
+                                Some(crate::views::midi_editor::MidiEditorState::new(clip.id));
+                            state.ui.currently_opened =
+                                Some(crate::state::OpenedEditor::MidiEditor);
+                        }
+                    }
+                }
                 let secondary = state
                     .ctx
                     .input(|input| input.pointer.button_pressed(egui::PointerButton::Secondary));

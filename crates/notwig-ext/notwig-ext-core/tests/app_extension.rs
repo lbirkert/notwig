@@ -5723,3 +5723,46 @@ fn builder_arranger_opens_device_editor_on_track_double_click() {
         Some(notwig_ext_core::OpenedEditor::DeviceEditor)
     );
 }
+
+#[test]
+fn builder_arranger_opens_clip_editors_on_double_click() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = egui::Context::default();
+    let mut ui_state = AppUiState::default();
+    ui_state.currently_opened = None;
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 300.0));
+    let pos = egui::pos2(350.0, 112.0);
+    let frames = [
+        (0.0, vec![egui::Event::PointerMoved(pos)]),
+        (0.1, vec![pointer_event(pos, true)]),
+        (0.11, vec![pointer_event(pos, false)]),
+        (0.2, vec![pointer_event(pos, true)]),
+        (0.21, vec![pointer_event(pos, false)]),
+    ];
+    for (time, events) in frames {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                time: Some(time),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert_eq!(
+        ui_state.currently_opened,
+        Some(notwig_ext_core::OpenedEditor::MidiEditor)
+    );
+    assert!(ui_state.midi_editor.is_some());
+}

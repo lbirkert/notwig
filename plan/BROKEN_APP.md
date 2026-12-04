@@ -464,7 +464,8 @@ minimal arranger. The legacy arranger is not ported.
 - [ ] Recording-take clip rendering.
 - [ ] Audio waveform preview inside clips and MIDI note preview inside clips.
 - [x] Clip context menu: Mute/Unmute, Duplicate, Split at playhead, Delete.
-- [ ] Double-click clip name to rename; double-click header to open editor.
+- [x] Double-click a clip opens its audio or MIDI editor.
+- [ ] Double-click clip name to rename.
 - [x] Drag clip body to move, with cross-track compatibility checks and
   `MoveClips`.
 - [x] Trim-start and trim-end handles with resize cursor and `SetClipRange`.
