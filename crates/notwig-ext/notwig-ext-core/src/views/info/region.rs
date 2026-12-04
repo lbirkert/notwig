@@ -175,6 +175,50 @@ fn track_content(
         }
     }
     ui.add(monitor);
+    let input_channels = state
+        .runtime
+        .audio_settings
+        .current
+        .channels
+        .iter()
+        .filter(|channel| channel.direction == crate::runtime::AudioChannelDirection::Input)
+        .cloned()
+        .collect::<Vec<_>>();
+    if input_channels.is_empty() {
+        ui.label_with_style("No inputs configured in Audio Settings.", muted(theme));
+    } else {
+        ui.label_with_style("Audio input", muted(theme));
+        let mut inputs = ui.column(2.0, Padding::ZERO);
+        for (index, channel) in input_channels.iter().enumerate() {
+            let label = format!("{} · {}", channel.name, channel.format.label());
+            if inputs
+                .button_with_id(format!("info.track.input.{index}"), label)
+                .pressed()
+            {
+                state.ui.emit(crate::intent::UiIntent::SetTrackInput {
+                    track_id,
+                    input: Some(notwig_core::tracks::AudioInputRef {
+                        driver: channel.driver.clone(),
+                        device: channel.device.clone(),
+                        channel: channel.left_channel,
+                        channels: channel.format.channel_count(),
+                        right_channel: channel.right_channel,
+                    }),
+                });
+            }
+        }
+        ui.add(inputs);
+        if track.io.audio_input.is_some()
+            && ui
+                .button_with_id("info.track.input.clear", "Clear input")
+                .pressed()
+        {
+            state.ui.emit(crate::intent::UiIntent::SetTrackInput {
+                track_id,
+                input: None,
+            });
+        }
+    }
     let mut colors = ui.row(2.0, Padding::ZERO);
     for (index, color) in [
         (198, 158, 66),
@@ -401,9 +445,22 @@ fn track_content(
             .ui
             .emit(crate::intent::UiIntent::SetTrackComment { track_id, comment });
     }
-    if let Some(chain) = state.doc.chains.get(&track.main_chain) {
+    if let Some(chain) = state.doc.chains.get(&track.main_chain).cloned() {
         ui.separator();
         ui.label_with_style("Devices", muted(theme));
+        if chain.devices.is_empty() {
+            ui.label_with_style("No devices on this track.", muted(theme));
+        }
+        let mut latency_samples = 0u32;
+        for device_id in &chain.devices {
+            let Some(device) = state.doc.devices.get(device_id) else {
+                continue;
+            };
+            if let Some(spec) = state.ui.registry.resolve_latest(&device.type_id) {
+                latency_samples = latency_samples.saturating_add(spec.latency_samples);
+            }
+        }
+        let additive = ui.input().command || ui.input().shift;
         let mut list = ui.column(2.0, Padding::ZERO);
         for device_id in chain.devices.clone() {
             let Some(device) = state.doc.devices.get(&device_id) else {
@@ -413,20 +470,73 @@ fn track_content(
                 .name
                 .clone()
                 .unwrap_or_else(|| device.type_id.clone());
-            let suffix = if device.bypass { " (bypassed)" } else { "" };
+            let selected = state.ui.state.selection.devices.contains(&device_id);
+            let mut row = list.stack(Padding::symmetric(4.0, 2.0));
+            let row_width = 200.0;
+            row.paint_rect_filled(
+                Rect::from_min_size(Pos2::ZERO, vec2(row_width, 20.0)),
+                if selected {
+                    theme.accent_dim
+                } else {
+                    theme.panel
+                },
+                2.0,
+            );
+            row.label_with_style(
+                format!(
+                    "{} {name}",
+                    if device.active && !device.bypass {
+                        "●"
+                    } else {
+                        "○"
+                    }
+                ),
+                UiTextStyle {
+                    font: UiFont::proportional(11.0),
+                    color: if device.active && !device.bypass {
+                        theme.text
+                    } else {
+                        theme.text_muted
+                    },
+                },
+            );
+            row.label_with_style(
+                if !device.active {
+                    "DEACT"
+                } else if device.bypass {
+                    "BYP"
+                } else {
+                    ""
+                },
+                UiTextStyle {
+                    font: UiFont::proportional(9.0),
+                    color: theme.text_muted,
+                },
+            );
+            row.set_min_size(vec2(row_width, 20.0));
             if list
-                .button_with_id(
-                    format!("info.device.select.{device_id}"),
-                    format!("{name}{suffix}"),
-                )
+                .add_with_response(row, format!("info.device.select.{device_id}"))
                 .pressed()
             {
                 state
                     .ui
-                    .emit(crate::intent::UiIntent::SelectDevice(device_id));
+                    .state
+                    .selection
+                    .select_device(device_id, track_id, additive);
             }
         }
         ui.add(list);
+        if latency_samples > 0 {
+            let seconds =
+                f64::from(latency_samples) / f64::from(state.doc.meta.sample_rate.0.max(1));
+            ui.label_with_style(
+                format!(
+                    "Chain latency {latency_samples} samples · {:.2} ms",
+                    seconds * 1000.0
+                ),
+                muted(theme),
+            );
+        }
     }
 }
 
@@ -463,11 +573,14 @@ fn device_content(
             } else {
                 name
             };
+            let additive = list.input().command || list.input().shift;
             if list
                 .button_with_id(format!("info.device.primary.{id}"), label)
                 .pressed()
             {
-                state.ui.emit(crate::intent::UiIntent::SelectDevice(id));
+                if let Some(track) = state.ui.state.selection.primary_track() {
+                    state.ui.state.selection.select_device(id, track, additive);
+                }
             }
         }
         ui.add(list);

@@ -329,20 +329,21 @@ missing.
   swatch, selected outline, and `SetTrackColor` emission.
 - [ ] Multiline comment editor with `Add a note for this track` hint and
   `desired_rows(4)`. Current uses a single-line text edit.
-- [ ] Audio input selector:
-  - [ ] named inputs from Audio Settings;
-  - [ ] `Stereo` / `Mono` labels;
-  - [ ] `No inputs configured in Audio Settings.` empty state;
-  - [ ] `Clear input` action;
-  - [ ] emits `SetTrackInput`.
-- [ ] Monitor mode selector with `Disabled` / `Enabled` / `Low Latency` and the
-  low-latency explanatory text. Emits `SetTrackMonitorMode`.
-- [ ] Device list rows:
-  - [ ] per-device power/bypass icon;
-  - [ ] selected state using the current selection group;
-  - [ ] additive selection with Command/Shift;
-  - [ ] `No devices on this track.` empty state;
-  - [ ] chain latency readout (`Chain latency …`).
+- [x] Audio input selector:
+  - [x] named inputs from Audio Settings;
+  - [x] `Stereo` / `Mono` labels;
+  - [x] `No inputs configured in Audio Settings.` empty state;
+  - [x] `Clear input` action;
+  - [x] emits `SetTrackInput`.
+- [x] Monitor mode selector with `Disabled` / `Enabled` / `Low Latency`.
+  Emits `SetTrackMonitorMode`.
+- [x] Device list rows:
+  - [x] per-device power/bypass icon;
+  - [x] selected state using the current selection group;
+  - [x] additive selection with Command/Shift;
+  - [x] `No devices on this track.` empty state;
+  - [x] chain latency readout (`Chain latency …`).
+- [x] Multi-track selection list and primary selection switching.
 - [ ] Record-arm button with tooltip and armed styling. Emits
   `SetTrackRecordArm`.
 - [ ] Mixer row with coloured `S` and `M` toggles (solo accent, mute playhead

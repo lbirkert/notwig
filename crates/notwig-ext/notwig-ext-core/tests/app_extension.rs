@@ -4212,3 +4212,147 @@ fn builder_render_and_dsp_windows_have_chrome_and_escape() {
     );
     assert!(!ui_state.dsp_open);
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_sidebar_track_input_and_device_selection() {
+    let region = BuilderSidebarRegion;
+    let track = id::<Track>(2);
+    let chain = id::<DeviceChain>(102);
+    let tool = id::<notwig_core::ids::Device>(301);
+    let eq = id::<notwig_core::ids::Device>(302);
+    let mut doc = doc_with_clip();
+    for (device, type_id, name) in [
+        (tool, notwig_core::dsp::stock::TOOL_TYPE_ID, "Tool"),
+        (eq, notwig_core::dsp::stock::EQ_TYPE_ID, "EQ"),
+    ] {
+        doc = apply(
+            &doc,
+            &Command::new(CommandPayload::InsertDevice {
+                id: device,
+                type_id: type_id.to_owned(),
+                version: None,
+                kind: notwig_core::DeviceKind::AudioFx,
+                target_chain: chain,
+                index: None,
+                child_chain_ids: Vec::new(),
+                name: Some(name.to_owned()),
+            }),
+        )
+        .unwrap()
+        .doc;
+    }
+    let mut runtime = RuntimeView::default();
+    runtime
+        .audio_settings
+        .current
+        .channels
+        .push(notwig_ext_core::runtime::AudioChannelConfig {
+            id: "input-1".into(),
+            name: "Mic 1".into(),
+            direction: notwig_ext_core::runtime::AudioChannelDirection::Input,
+            format: notwig_ext_core::runtime::AudioChannelFormat::Stereo,
+            driver: "alsa".into(),
+            device: "interface".into(),
+            left_channel: 0,
+            right_channel: Some(1),
+        });
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.state.selection.select_track(track, false);
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    assert!(find_placed_label(&scene.root, "● Tool").is_some());
+    assert!(find_placed_label(&scene.root, "● EQ").is_some());
+
+    let input = find_placed_button(&scene.root, "Mic 1 · Stereo").expect("input selector");
+    let ui_input = UiInput {
+        pointer_pos: Some(input.center()),
+        pointer_pressed: true,
+        ..Default::default()
+    };
+    let ui = UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)),
+        ui_input,
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(&mut state, ui)).unwrap();
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::SetTrackInput { input: Some(_), .. }
+    )));
+
+    ui_state.state.selection.select_device(tool, track, false);
+    ui_state.state.selection.devices.clear();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let eq_row = find_placed_label(&scene.root, "● EQ").expect("EQ row");
+    let ui_input = UiInput {
+        pointer_pos: Some(eq_row.center()),
+        pointer_pressed: true,
+        shift: true,
+        ..Default::default()
+    };
+    let ui = UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)),
+        ui_input,
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(&mut state, ui)).unwrap();
+    assert!(ui_state.state.selection.devices.contains(&eq));
+
+    ui_state.intents.clear();
+    ui_state.state.selection.select_device(tool, track, false);
+    ui_state.state.selection.select_device(eq, track, true);
+    assert_eq!(ui_state.state.selection.devices.len(), 2);
+    assert_eq!(ui_state.state.selection.primary_device(), Some(eq));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let tool_button = find_placed_button(&scene.root, "Tool").expect("Tool selector");
+    let ui_input = UiInput {
+        pointer_pos: Some(tool_button.center()),
+        pointer_pressed: true,
+        ..Default::default()
+    };
+    let ui = UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)),
+        ui_input,
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(&mut state, ui)).unwrap();
+    assert_eq!(ui_state.state.selection.primary_device(), Some(tool));
+    assert!(!ui_state.state.selection.devices.contains(&eq));
+}
