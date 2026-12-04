@@ -832,7 +832,7 @@ simplified content.
 
 - [x] Resizable/movable settings window with close button, Escape close, and a
   scrollable content pane.
-- [ ] 236 px settings sidebar with selected/hover background and pointer
+- [x] 236 px settings sidebar with selected/hover background and pointer
   cursor.
 - [x] The settings window uses the shared window chrome, resize handle, close
   action, and persisted content scroll area.

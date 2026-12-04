@@ -1466,25 +1466,27 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                 return;
             }
             let mut row = ui.row(14.0, Padding::ZERO);
-            let mut nav = row.column(2.0, Padding::same(6.0));
+            let mut nav = row.column(2.0, Padding::same(8.0));
             for category in [
                 crate::views::settings::SettingsCategory::Shortcuts,
                 crate::views::settings::SettingsCategory::Extensions,
                 crate::views::settings::SettingsCategory::Audio,
             ] {
                 let selected = state.ui.settings_category == category;
-                let label = if selected {
-                    format!("> {}", settings_category_label(category))
-                } else {
-                    settings_category_label(category).to_owned()
-                };
-                if nav
-                    .button_with_id(format!("settings.category.{label}"), label)
-                    .pressed()
+                let label = settings_category_label(category);
+                if settings_nav_item(
+                    &mut nav,
+                    format!("settings.category.{label}"),
+                    label,
+                    selected,
+                    theme,
+                )
+                .pressed()
                 {
                     state.ui.settings_category = category;
                 }
             }
+            nav.set_min_size(vec2(236.0, 0.0));
             row.add(nav);
             let mut settings_scroll = state.ui.settings_scroll;
             notwig_ui::widgets::scroll_area(
@@ -2306,6 +2308,51 @@ fn device_browser_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     } else {
         state.ui.device_browser = Some(browser);
     }
+}
+
+fn settings_nav_item(
+    ui: &mut UiBuilder,
+    id: String,
+    label: &str,
+    selected: bool,
+    theme: Theme,
+) -> notwig_ext_api::Response {
+    let mut item = ui.stack(Padding::ZERO);
+    let size = vec2(220.0, 24.0);
+    item.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, size),
+        if selected {
+            theme.accent_dim
+        } else {
+            theme.panel
+        },
+        4.0,
+    );
+    item.label_left_centered(
+        label,
+        UiTextStyle {
+            font: UiFont::proportional(12.0),
+            color: if selected {
+                theme.text
+            } else {
+                theme.text_muted
+            },
+        },
+        vec2(208.0, size.y),
+    );
+    item.set_min_size(size);
+    let response = ui.add_with_response(item, id);
+    if response.hovered() {
+        ui.set_cursor_icon(crate::UiCursor::PointingHand);
+        ui.paint_rect_at(
+            response.rect.min,
+            Rect::from_min_size(Pos2::ZERO, response.rect.size()),
+            None,
+            Some((theme.grid_strong, 1.0)),
+            4.0,
+        );
+    }
+    response
 }
 
 fn settings_category_label(category: crate::views::settings::SettingsCategory) -> &'static str {
