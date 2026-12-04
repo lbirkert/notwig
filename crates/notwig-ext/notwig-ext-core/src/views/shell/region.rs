@@ -1340,7 +1340,7 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
             ui.add(actions);
         },
     );
-    draw_window(
+    let settings_closed = draw_window_closable(
         ui,
         state,
         "settings",
@@ -1351,6 +1351,13 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         ),
         state.ui.settings_open,
         |ui, state| {
+            if state
+                .ctx
+                .input(|input| input.key_pressed(egui::Key::Escape))
+            {
+                state.ui.settings_open = false;
+                return;
+            }
             let mut row = ui.row(14.0, Padding::ZERO);
             let mut nav = row.column(2.0, Padding::same(6.0));
             for category in [
@@ -1372,347 +1379,368 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                 }
             }
             row.add(nav);
-            let mut content = row.column(4.0, Padding::same(14.0));
-            match state.ui.settings_category {
-                crate::views::settings::SettingsCategory::Audio => {
-                    state
-                        .ui
-                        .audio_settings_page_builder(&mut content, state.runtime);
-                }
-                crate::views::settings::SettingsCategory::Shortcuts => {
-                    state.ui.capture_shortcut(state.ctx);
-                    content.label_with_style(
-                        "Shortcuts",
-                        UiTextStyle {
-                            font: UiFont::proportional(16.0),
-                            color: theme.text,
-                        },
-                    );
-                    let mut filter = state.ui.shortcut_editor.filter.clone();
-                    notwig_ui::widgets::text_edit_hint(
-                        &mut content,
-                        "settings.shortcuts.search",
-                        &mut filter,
-                        "Search commands",
-                    );
-                    state.ui.shortcut_editor.filter = filter;
-                    let filter = state.ui.shortcut_editor.filter.to_lowercase();
-                    let mut reset = false;
-                    let mut begin_capture = None;
-                    let mut cancel_capture = false;
-                    let mut remove = None;
-                    let mut scroll = state.ui.settings_scroll;
-                    notwig_ui::widgets::scroll_area(
-                        &mut content,
-                        "settings.shortcuts.list",
-                        &mut scroll,
-                        470.0,
-                        |list| {
-                            for spec in crate::commands::COMMANDS {
-                                if !filter.is_empty()
-                                    && !spec.label.to_lowercase().contains(&filter)
-                                {
-                                    continue;
-                                }
-                                let mut row = list.row_centered(6.0, Padding::ZERO);
+            let mut settings_scroll = state.ui.settings_scroll;
+            notwig_ui::widgets::scroll_area(
+                &mut row,
+                "settings.content",
+                &mut settings_scroll,
+                540.0,
+                |area| {
+                    let mut content = area.column(4.0, Padding::same(14.0));
+
+                    match state.ui.settings_category {
+                        crate::views::settings::SettingsCategory::Audio => {
+                            state
+                                .ui
+                                .audio_settings_page_builder(&mut content, state.runtime);
+                        }
+                        crate::views::settings::SettingsCategory::Shortcuts => {
+                            state.ui.capture_shortcut(state.ctx);
+                            content.label_with_style(
+                                "Shortcuts",
+                                UiTextStyle {
+                                    font: UiFont::proportional(16.0),
+                                    color: theme.text,
+                                },
+                            );
+                            let mut filter = state.ui.shortcut_editor.filter.clone();
+                            notwig_ui::widgets::text_edit_hint(
+                                &mut content,
+                                "settings.shortcuts.search",
+                                &mut filter,
+                                "Search commands",
+                            );
+                            state.ui.shortcut_editor.filter = filter;
+                            let filter = state.ui.shortcut_editor.filter.to_lowercase();
+                            let mut reset = false;
+                            let mut begin_capture = None;
+                            let mut cancel_capture = false;
+                            let mut remove = None;
+                            let mut scroll = state.ui.settings_scroll;
+                            notwig_ui::widgets::scroll_area(
+                                &mut content,
+                                "settings.shortcuts.list",
+                                &mut scroll,
+                                470.0,
+                                |list| {
+                                    for spec in crate::commands::COMMANDS {
+                                        if !filter.is_empty()
+                                            && !spec.label.to_lowercase().contains(&filter)
+                                        {
+                                            continue;
+                                        }
+                                        let mut row = list.row_centered(6.0, Padding::ZERO);
+                                        row.label_with_style(
+                                            spec.label,
+                                            UiTextStyle {
+                                                font: UiFont::proportional(12.0),
+                                                color: theme.text,
+                                            },
+                                        );
+                                        let capturing = state.ui.shortcut_editor.capture.as_deref()
+                                            == Some(spec.command.id());
+                                        if capturing {
+                                            row.label_with_style(
+                                                "Press keys…",
+                                                UiTextStyle {
+                                                    font: UiFont::proportional(12.0),
+                                                    color: theme.accent,
+                                                },
+                                            );
+                                            if row
+                                                .button_with_id(
+                                                    format!(
+                                                        "settings.shortcuts.cancel.{}",
+                                                        spec.command.id()
+                                                    ),
+                                                    "Cancel",
+                                                )
+                                                .pressed()
+                                            {
+                                                cancel_capture = true;
+                                            }
+                                        } else {
+                                            let chords =
+                                                state.ui.shortcuts.bindings(spec.command).to_vec();
+                                            if chords.is_empty() {
+                                                row.label_with_style(
+                                                    "—",
+                                                    UiTextStyle {
+                                                        font: UiFont::proportional(12.0),
+                                                        color: theme.text_muted,
+                                                    },
+                                                );
+                                            }
+                                            for chord in chords {
+                                                if row
+                                                    .button_with_id(
+                                                        format!(
+                                                            "settings.shortcuts.{}.{}",
+                                                            spec.command.id(),
+                                                            chord.label()
+                                                        ),
+                                                        chord.label(),
+                                                    )
+                                                    .pressed()
+                                                {
+                                                    remove = Some((spec.command, chord));
+                                                }
+                                            }
+                                            if row
+                                                .button_with_id(
+                                                    format!(
+                                                        "settings.shortcuts.add.{}",
+                                                        spec.command.id()
+                                                    ),
+                                                    "+",
+                                                )
+                                                .pressed()
+                                            {
+                                                begin_capture = Some(spec.command);
+                                            }
+                                        }
+                                        list.add(row);
+                                    }
+                                },
+                            );
+                            state.ui.settings_scroll = scroll;
+                            content.separator();
+                            let mut actions = content.row(8.0, Padding::ZERO);
+                            if actions
+                                .button_with_id("settings.shortcuts.reset", "Reset defaults")
+                                .pressed()
+                            {
+                                reset = true;
+                            }
+                            content.add(actions);
+                            if reset {
+                                state.ui.set_shortcuts(crate::Shortcuts::default());
+                            }
+                            if let Some(command) = begin_capture {
+                                state.ui.shortcut_editor.capture = Some(command.id().to_owned());
+                            }
+                            if cancel_capture {
+                                state.ui.shortcut_editor.capture = None;
+                            }
+                            if let Some((command, chord)) = remove {
+                                state.ui.shortcuts.remove(command, chord);
+                            }
+                        }
+                        crate::views::settings::SettingsCategory::Extensions => {
+                            content.label_with_style(
+                                "Extensions",
+                                UiTextStyle {
+                                    font: UiFont::proportional(16.0),
+                                    color: theme.text,
+                                },
+                            );
+                            if state.runtime.extensions.is_empty() {
+                                content.label_with_style(
+                                    "No extensions installed.",
+                                    UiTextStyle {
+                                        font: UiFont::proportional(12.0),
+                                        color: theme.text_muted,
+                                    },
+                                );
+                            }
+                            let mut top_actions = content.row(6.0, Padding::ZERO);
+                            if top_actions
+                                .button_with_id("settings.extensions.import", "Import .ZIP")
+                                .pressed()
+                            {
+                                state.ui.emit(crate::intent::UiIntent::ImportExtensionZip);
+                            }
+                            if top_actions
+                                .button_with_id("settings.extensions.reload", "Reload")
+                                .pressed()
+                            {
+                                state.ui.emit(crate::intent::UiIntent::ReloadExtensions);
+                            }
+                            if top_actions
+                                .button_with_id("settings.extensions.refresh", "Refresh index")
+                                .pressed()
+                            {
+                                state
+                                    .ui
+                                    .emit(crate::intent::UiIntent::RefreshExtensionIndex);
+                            }
+                            content.add(top_actions);
+                            content.separator();
+                            content.label_with_style(
+                                "Extension indexes",
+                                UiTextStyle {
+                                    font: UiFont::proportional(12.0),
+                                    color: theme.text_muted,
+                                },
+                            );
+                            let indexes = state.runtime.extension_indexes.clone();
+                            let mut remove_index = None;
+                            for (index, url) in indexes.iter().enumerate() {
+                                let mut row = content.row(6.0, Padding::ZERO);
                                 row.label_with_style(
-                                    spec.label,
+                                    url.clone(),
+                                    UiTextStyle {
+                                        font: UiFont::proportional(11.0),
+                                        color: theme.text,
+                                    },
+                                );
+                                if row
+                                    .button_with_id(
+                                        format!("settings.extensions.index.remove.{index}"),
+                                        "Remove",
+                                    )
+                                    .pressed()
+                                {
+                                    remove_index = Some(index);
+                                }
+                                content.add(row);
+                            }
+                            let mut input = state.ui.extension_index_input.clone();
+                            notwig_ui::widgets::text_edit_hint(
+                                &mut content,
+                                "settings.extensions.index.input",
+                                &mut input,
+                                "Index URL",
+                            );
+                            state.ui.extension_index_input = input;
+                            let mut add_index = false;
+                            let mut refresh_index = false;
+                            let mut index_actions = content.row(6.0, Padding::ZERO);
+                            if index_actions
+                                .button_with_id("settings.extensions.index.add", "Add index")
+                                .pressed()
+                            {
+                                add_index = true;
+                            }
+                            if index_actions
+                                .button_with_id("settings.extensions.index.refresh", "Refresh")
+                                .pressed()
+                            {
+                                refresh_index = true;
+                            }
+                            content.add(index_actions);
+                            for error in &state.runtime.extension_index_errors {
+                                content.label_with_style(
+                                    error.clone(),
+                                    UiTextStyle {
+                                        font: UiFont::proportional(11.0),
+                                        color: UiColor::rgb(240, 120, 110),
+                                    },
+                                );
+                            }
+                            let mut next_indexes = indexes;
+                            if let Some(index) = remove_index {
+                                next_indexes.remove(index);
+                                state.ui.emit(crate::intent::UiIntent::SetExtensionIndexes {
+                                    indexes: next_indexes,
+                                });
+                            } else if add_index {
+                                let url = state.ui.extension_index_input.trim().to_owned();
+                                if !url.is_empty() && !next_indexes.contains(&url) {
+                                    next_indexes.push(url);
+                                    state.ui.emit(crate::intent::UiIntent::SetExtensionIndexes {
+                                        indexes: next_indexes,
+                                    });
+                                    state.ui.extension_index_input.clear();
+                                }
+                            }
+                            if refresh_index {
+                                state
+                                    .ui
+                                    .emit(crate::intent::UiIntent::RefreshExtensionIndex);
+                            }
+                            content.separator();
+                            for extension in &state.runtime.extensions {
+                                content.label_with_style(
+                                    format!(
+                                        "{} · {} · {} device(s) · {:?}",
+                                        extension.name,
+                                        extension.version,
+                                        extension.device_count,
+                                        extension.status
+                                    ),
                                     UiTextStyle {
                                         font: UiFont::proportional(12.0),
                                         color: theme.text,
                                     },
                                 );
-                                let capturing = state.ui.shortcut_editor.capture.as_deref()
-                                    == Some(spec.command.id());
-                                if capturing {
-                                    row.label_with_style(
-                                        "Press keys…",
+                                if let Some(description) = &extension.description {
+                                    content.label_with_style(
+                                        description.clone(),
                                         UiTextStyle {
-                                            font: UiFont::proportional(12.0),
-                                            color: theme.accent,
+                                            font: UiFont::proportional(11.0),
+                                            color: theme.text_muted,
                                         },
                                     );
-                                    if row
+                                }
+                                if let Some(error) = &extension.error {
+                                    content.label_with_style(
+                                        error.clone(),
+                                        UiTextStyle {
+                                            font: UiFont::proportional(11.0),
+                                            color: UiColor::rgb(240, 120, 110),
+                                        },
+                                    );
+                                }
+                                let mut actions = content.row(6.0, Padding::ZERO);
+                                if actions
+                                    .button_with_id(
+                                        format!("settings.extensions.toggle.{}", extension.id),
+                                        if extension.enabled {
+                                            "Disable"
+                                        } else {
+                                            "Enable"
+                                        },
+                                    )
+                                    .pressed()
+                                {
+                                    state.ui.emit(crate::intent::UiIntent::SetExtensionEnabled {
+                                        id: extension.id.clone(),
+                                        enabled: !extension.enabled,
+                                    });
+                                }
+                                if actions
+                                    .button_with_id(
+                                        format!("settings.extensions.reload.{}", extension.id),
+                                        "Reload",
+                                    )
+                                    .pressed()
+                                {
+                                    state.ui.emit(crate::intent::UiIntent::ReloadExtensions);
+                                }
+                                if extension.installed_hash.is_some()
+                                    && actions
                                         .button_with_id(
                                             format!(
-                                                "settings.shortcuts.cancel.{}",
-                                                spec.command.id()
+                                                "settings.extensions.uninstall.{}",
+                                                extension.id
                                             ),
-                                            "Cancel",
+                                            "Uninstall",
                                         )
                                         .pressed()
-                                    {
-                                        cancel_capture = true;
-                                    }
-                                } else {
-                                    let chords = state.ui.shortcuts.bindings(spec.command).to_vec();
-                                    if chords.is_empty() {
-                                        row.label_with_style(
-                                            "—",
-                                            UiTextStyle {
-                                                font: UiFont::proportional(12.0),
-                                                color: theme.text_muted,
-                                            },
-                                        );
-                                    }
-                                    for chord in chords {
-                                        if row
-                                            .button_with_id(
-                                                format!(
-                                                    "settings.shortcuts.{}.{}",
-                                                    spec.command.id(),
-                                                    chord.label()
-                                                ),
-                                                chord.label(),
-                                            )
-                                            .pressed()
-                                        {
-                                            remove = Some((spec.command, chord));
-                                        }
-                                    }
-                                    if row
-                                        .button_with_id(
-                                            format!("settings.shortcuts.add.{}", spec.command.id()),
-                                            "+",
-                                        )
-                                        .pressed()
-                                    {
-                                        begin_capture = Some(spec.command);
-                                    }
+                                {
+                                    state.ui.emit(crate::intent::UiIntent::UninstallExtension {
+                                        id: extension.id.clone(),
+                                    });
                                 }
-                                list.add(row);
+                                content.add(actions);
+                                content.separator();
                             }
-                        },
-                    );
-                    state.ui.settings_scroll = scroll;
-                    content.separator();
-                    let mut actions = content.row(8.0, Padding::ZERO);
-                    if actions
-                        .button_with_id("settings.shortcuts.reset", "Reset defaults")
-                        .pressed()
-                    {
-                        reset = true;
-                    }
-                    content.add(actions);
-                    if reset {
-                        state.ui.set_shortcuts(crate::Shortcuts::default());
-                    }
-                    if let Some(command) = begin_capture {
-                        state.ui.shortcut_editor.capture = Some(command.id().to_owned());
-                    }
-                    if cancel_capture {
-                        state.ui.shortcut_editor.capture = None;
-                    }
-                    if let Some((command, chord)) = remove {
-                        state.ui.shortcuts.remove(command, chord);
-                    }
-                }
-                crate::views::settings::SettingsCategory::Extensions => {
-                    content.label_with_style(
-                        "Extensions",
-                        UiTextStyle {
-                            font: UiFont::proportional(16.0),
-                            color: theme.text,
-                        },
-                    );
-                    if state.runtime.extensions.is_empty() {
-                        content.label_with_style(
-                            "No extensions installed.",
-                            UiTextStyle {
-                                font: UiFont::proportional(12.0),
-                                color: theme.text_muted,
-                            },
-                        );
-                    }
-                    let mut top_actions = content.row(6.0, Padding::ZERO);
-                    if top_actions
-                        .button_with_id("settings.extensions.import", "Import .ZIP")
-                        .pressed()
-                    {
-                        state.ui.emit(crate::intent::UiIntent::ImportExtensionZip);
-                    }
-                    if top_actions
-                        .button_with_id("settings.extensions.reload", "Reload")
-                        .pressed()
-                    {
-                        state.ui.emit(crate::intent::UiIntent::ReloadExtensions);
-                    }
-                    if top_actions
-                        .button_with_id("settings.extensions.refresh", "Refresh index")
-                        .pressed()
-                    {
-                        state
-                            .ui
-                            .emit(crate::intent::UiIntent::RefreshExtensionIndex);
-                    }
-                    content.add(top_actions);
-                    content.separator();
-                    content.label_with_style(
-                        "Extension indexes",
-                        UiTextStyle {
-                            font: UiFont::proportional(12.0),
-                            color: theme.text_muted,
-                        },
-                    );
-                    let indexes = state.runtime.extension_indexes.clone();
-                    let mut remove_index = None;
-                    for (index, url) in indexes.iter().enumerate() {
-                        let mut row = content.row(6.0, Padding::ZERO);
-                        row.label_with_style(
-                            url.clone(),
-                            UiTextStyle {
-                                font: UiFont::proportional(11.0),
-                                color: theme.text,
-                            },
-                        );
-                        if row
-                            .button_with_id(
-                                format!("settings.extensions.index.remove.{index}"),
-                                "Remove",
-                            )
-                            .pressed()
-                        {
-                            remove_index = Some(index);
-                        }
-                        content.add(row);
-                    }
-                    let mut input = state.ui.extension_index_input.clone();
-                    notwig_ui::widgets::text_edit_hint(
-                        &mut content,
-                        "settings.extensions.index.input",
-                        &mut input,
-                        "Index URL",
-                    );
-                    state.ui.extension_index_input = input;
-                    let mut add_index = false;
-                    let mut refresh_index = false;
-                    let mut index_actions = content.row(6.0, Padding::ZERO);
-                    if index_actions
-                        .button_with_id("settings.extensions.index.add", "Add index")
-                        .pressed()
-                    {
-                        add_index = true;
-                    }
-                    if index_actions
-                        .button_with_id("settings.extensions.index.refresh", "Refresh")
-                        .pressed()
-                    {
-                        refresh_index = true;
-                    }
-                    content.add(index_actions);
-                    for error in &state.runtime.extension_index_errors {
-                        content.label_with_style(
-                            error.clone(),
-                            UiTextStyle {
-                                font: UiFont::proportional(11.0),
-                                color: UiColor::rgb(240, 120, 110),
-                            },
-                        );
-                    }
-                    let mut next_indexes = indexes;
-                    if let Some(index) = remove_index {
-                        next_indexes.remove(index);
-                        state.ui.emit(crate::intent::UiIntent::SetExtensionIndexes {
-                            indexes: next_indexes,
-                        });
-                    } else if add_index {
-                        let url = state.ui.extension_index_input.trim().to_owned();
-                        if !url.is_empty() && !next_indexes.contains(&url) {
-                            next_indexes.push(url);
-                            state.ui.emit(crate::intent::UiIntent::SetExtensionIndexes {
-                                indexes: next_indexes,
-                            });
-                            state.ui.extension_index_input.clear();
                         }
                     }
-                    if refresh_index {
-                        state
-                            .ui
-                            .emit(crate::intent::UiIntent::RefreshExtensionIndex);
-                    }
-                    content.separator();
-                    for extension in &state.runtime.extensions {
-                        content.label_with_style(
-                            format!(
-                                "{} · {} · {} device(s) · {:?}",
-                                extension.name,
-                                extension.version,
-                                extension.device_count,
-                                extension.status
-                            ),
-                            UiTextStyle {
-                                font: UiFont::proportional(12.0),
-                                color: theme.text,
-                            },
-                        );
-                        if let Some(description) = &extension.description {
-                            content.label_with_style(
-                                description.clone(),
-                                UiTextStyle {
-                                    font: UiFont::proportional(11.0),
-                                    color: theme.text_muted,
-                                },
-                            );
-                        }
-                        if let Some(error) = &extension.error {
-                            content.label_with_style(
-                                error.clone(),
-                                UiTextStyle {
-                                    font: UiFont::proportional(11.0),
-                                    color: UiColor::rgb(240, 120, 110),
-                                },
-                            );
-                        }
-                        let mut actions = content.row(6.0, Padding::ZERO);
-                        if actions
-                            .button_with_id(
-                                format!("settings.extensions.toggle.{}", extension.id),
-                                if extension.enabled {
-                                    "Disable"
-                                } else {
-                                    "Enable"
-                                },
-                            )
-                            .pressed()
-                        {
-                            state.ui.emit(crate::intent::UiIntent::SetExtensionEnabled {
-                                id: extension.id.clone(),
-                                enabled: !extension.enabled,
-                            });
-                        }
-                        if actions
-                            .button_with_id(
-                                format!("settings.extensions.reload.{}", extension.id),
-                                "Reload",
-                            )
-                            .pressed()
-                        {
-                            state.ui.emit(crate::intent::UiIntent::ReloadExtensions);
-                        }
-                        if extension.installed_hash.is_some()
-                            && actions
-                                .button_with_id(
-                                    format!("settings.extensions.uninstall.{}", extension.id),
-                                    "Uninstall",
-                                )
-                                .pressed()
-                        {
-                            state.ui.emit(crate::intent::UiIntent::UninstallExtension {
-                                id: extension.id.clone(),
-                            });
-                        }
-                        content.add(actions);
-                        content.separator();
-                    }
-                }
-            }
-            row.add(content);
+                    area.add(content);
+                },
+            );
+            state.ui.settings_scroll = settings_scroll;
             ui.add(row);
             if ui.button_with_id("settings.close", "Close").pressed() {
                 state.ui.settings_open = false;
             }
         },
     );
+    if settings_closed {
+        state.ui.settings_open = false;
+    }
     if let Some(picker) = state.runtime.project_picker.clone() {
         if picker.epoch != state.ui.project_picker_epoch {
             state.ui.project_picker_epoch = picker.epoch;
@@ -1888,6 +1916,32 @@ fn draw_window(
         build(ui, state);
     });
     state.ui.window_rects.insert(key.to_owned(), rect);
+}
+
+fn draw_window_closable(
+    ui: &mut UiBuilder,
+    state: &mut CoreUiState<'_>,
+    key: &str,
+    title: &str,
+    default_rect: egui::Rect,
+    open: bool,
+    build: impl FnOnce(&mut UiBuilder, &mut CoreUiState<'_>),
+) -> bool {
+    if !open {
+        return false;
+    }
+    let mut rect = *state.ui.window_rects.get(key).unwrap_or(&default_rect);
+    let closed = notwig_ui::widgets::window_with_close(
+        ui,
+        format!("window.{key}"),
+        &mut rect,
+        title,
+        |ui| {
+            build(ui, state);
+        },
+    );
+    state.ui.window_rects.insert(key.to_owned(), rect);
+    closed
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

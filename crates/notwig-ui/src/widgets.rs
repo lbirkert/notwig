@@ -1236,6 +1236,30 @@ pub fn window(
     title: &str,
     build: impl FnOnce(&mut UiBuilder),
 ) {
+    let _ = window_impl(ui, id, rect, title, false, build);
+}
+
+/// Draws a window with a title-bar close action.
+///
+/// Returns `true` when the close button was pressed this frame.
+pub fn window_with_close(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    rect: &mut Rect,
+    title: &str,
+    build: impl FnOnce(&mut UiBuilder),
+) -> bool {
+    window_impl(ui, id, rect, title, true, build)
+}
+
+fn window_impl(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    rect: &mut Rect,
+    title: &str,
+    closable: bool,
+    build: impl FnOnce(&mut UiBuilder),
+) -> bool {
     let theme = Theme::default();
     let id = id.into();
     ui.record_widget_info(WidgetInfo {
@@ -1269,6 +1293,35 @@ pub fn window(
         *rect = rect.translate(response.drag_delta());
     }
     let title_height = response.rect.height();
+    let mut closed = false;
+    if closable {
+        let close_rect = Rect::from_min_size(
+            Pos2::new(origin.x + size.x - 28.0, origin.y + 6.0),
+            vec2(18.0, 18.0),
+        );
+        let mut close = panel.child_at(close_rect);
+        close.paint_rect(
+            Rect::from_min_size(Pos2::ZERO, close_rect.size()),
+            Some(theme.panel),
+            Some((theme.grid, 1.0)),
+            3.0,
+        );
+        close.label_centered(
+            "×",
+            UiTextStyle {
+                font: UiFont::proportional(12.0),
+                color: theme.text,
+            },
+            close_rect.size(),
+        );
+        close.set_min_size(close_rect.size());
+        if panel
+            .overlay_with_response(close, close_rect, format!("{id}.close"))
+            .pressed()
+        {
+            closed = true;
+        }
+    }
     let header = Rect::from_min_size(
         Pos2::new(1.0, 1.0),
         vec2((size.x - 2.0).max(0.0), title_height),
@@ -1296,4 +1349,5 @@ pub fn window(
     panel.add(layout);
     panel.set_min_size(size);
     ui.overlay(panel, *rect);
+    closed
 }

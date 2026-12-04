@@ -100,7 +100,9 @@ Checked against the current tree:
   tooltip, brand mark, and bottom border; top-bar transport buttons have
   tooltips and a red recording overlay; status-bar icon separators and tooltips
   are restored.
-- **Settings**: shortcut capture/rebinding, audio channel add/remove/rename,
+- **Settings window**: content scrolls with a persisted offset, Escape closes
+  the window, and a title-bar close action is available. Shortcut
+  capture/rebinding, audio channel add/remove/rename,
   master output selection, extension import/reload/enable/uninstall actions,
   and extension index listing/add/remove/refresh are present.
 - **Device editor**: selected device bypass/active toggles are present. Devices

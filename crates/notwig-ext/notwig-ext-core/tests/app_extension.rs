@@ -3887,3 +3887,109 @@ fn builder_sidebar_device_info_shows_parameters_eq_bands_and_spectrum() {
     let _ = block_on(region.draw(&mut state, ui)).unwrap();
     assert!(ui_state.analyzer_open);
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_settings_window_scrolls_and_closes() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let mut ui_state = AppUiState::default();
+    ui_state.settings_open = true;
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let ui = block_on(shell.draw(&mut state, root())).unwrap();
+            let scene = ui.scene(egui::vec2(1280.0, 800.0));
+            assert!(find_placed_label(&scene.root, "Settings").is_some());
+            fn has_scroll(node: &notwig_ext_core::ui_layout::PlacedNode) -> bool {
+                if let notwig_ext_core::ui_layout::PlacedKind::Scroll { .. } = &node.kind {
+                    return true;
+                }
+                node.children.iter().any(has_scroll)
+            }
+            assert!(has_scroll(&scene.root));
+        },
+    );
+    assert!(ui_state.settings_open);
+
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            }],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(shell.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert!(!ui_state.settings_open);
+
+    ui_state.settings_open = true;
+    let mut close_rect = None;
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let ui = block_on(shell.draw(&mut state, root())).unwrap();
+            let scene = ui.scene(egui::vec2(1280.0, 800.0));
+            close_rect = find_placed_label(&scene.root, "×");
+        },
+    );
+    let close = close_rect.expect("settings close button");
+    let input = UiInput {
+        pointer_pos: Some(close.center()),
+        pointer_pressed: true,
+        ..Default::default()
+    };
+    let ui = UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0)),
+        input,
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(shell.draw(&mut state, ui)).unwrap();
+    assert!(!ui_state.settings_open);
+}
