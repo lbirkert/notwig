@@ -783,14 +783,13 @@ was already a stub; the legacy device editor is not ported.
 
 ### 7.4 Device browser
 
-- [ ] `Add Device` window with search focus, search hint, selected row, and
+- [x] `Add Device` window with search focus, search hint, selected row, and
   keyboard Up/Down/Enter/Escape.
-- [ ] Stock / Extensions / Plugins sections and tags. Current builder window
-  renders a simple text list.
+- [x] Stock / Extensions / Plugins sections and tags.
 - [ ] Device row hover/selection colours and pointer cursor.
-- [ ] Scroll to selected row.
-- [ ] Opening the browser from an insertion point inserts at that exact chain
-  index; verify the builder passes `DeviceBrowserState.index`.
+- [x] Scroll to the selected row.
+- [x] Opening the browser from an insertion point passes
+  `DeviceBrowserState.index`.
 - [ ] Current `device_editor/browser.rs` only defines state; the window lives in
   `shell/region.rs` and does not implement keyboard selection or icons.
 

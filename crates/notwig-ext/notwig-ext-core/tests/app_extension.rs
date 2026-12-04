@@ -4829,3 +4829,94 @@ fn builder_midi_velocity_lane_draws_note_handles() {
     }
     assert!(handles(&scene.root, theme.text) >= 1);
 }
+
+#[test]
+fn builder_device_browser_supports_keyboard_and_search() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let doc = doc_with_clip();
+    let track = id::<Track>(2);
+    let chain = id::<DeviceChain>(102);
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.open_device_browser(track, chain, 0);
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![egui::Event::Key {
+                key: egui::Key::ArrowDown,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            }],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(shell.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert_eq!(
+        ui_state
+            .device_browser
+            .as_ref()
+            .map(|browser| browser.selected),
+        Some(1)
+    );
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![egui::Event::Key {
+                key: egui::Key::Enter,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            }],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(shell.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert!(ui_state.device_browser.is_none());
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::InsertStockDevice { type_id, .. }
+            if type_id == notwig_core::dsp::stock::EQ_TYPE_ID
+    )));
+
+    ui_state.open_device_browser(track, chain, 0);
+    if let Some(browser) = ui_state.device_browser.as_mut() {
+        browser.search = "nothing".into();
+    }
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(1280.0, 800.0));
+    assert!(find_placed_label(&scene.root, "No devices match the search.").is_some());
+}

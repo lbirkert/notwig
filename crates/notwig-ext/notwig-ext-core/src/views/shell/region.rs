@@ -2099,14 +2099,19 @@ fn device_browser_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     let mut chosen: Option<BrowserChoice> = None;
     let mut close = false;
     notwig_ui::widgets::window(ui, "window.device-browser", &mut rect, "Add Device", |ui| {
-        let response =
-            notwig_ui::widgets::text_edit(ui, "device.browser.search", &mut browser.search);
+        let response = notwig_ui::widgets::text_edit_hint(
+            ui,
+            "device.browser.search",
+            &mut browser.search,
+            "Search devices",
+        );
         if browser.focus_search {
             ui.request_focus("device.browser.search");
             browser.focus_search = false;
         }
         if response.pressed() {
             browser.selected = 0;
+            browser.scroll = 0.0;
         }
         ui.separator();
         let needle = browser.search.to_lowercase();
@@ -2115,45 +2120,112 @@ fn device_browser_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                 || choice.name.to_lowercase().contains(&needle)
                 || choice.type_id.to_lowercase().contains(&needle)
         };
-        let mut rows = ui.column(2.0, Padding::ZERO);
-        let mut section = |rows: &mut UiBuilder, label: &str, entries: &[BrowserChoice]| {
-            let filtered = entries
-                .iter()
-                .filter(|choice| matches(choice))
-                .collect::<Vec<_>>();
-            if filtered.is_empty() {
-                return;
+        let sections = [
+            (
+                "STOCK",
+                stock
+                    .iter()
+                    .filter(|choice| matches(choice))
+                    .collect::<Vec<_>>(),
+            ),
+            (
+                "EXTENSIONS",
+                extensions
+                    .iter()
+                    .filter(|choice| matches(choice))
+                    .collect::<Vec<_>>(),
+            ),
+            (
+                "PLUGINS",
+                plugins
+                    .iter()
+                    .filter(|choice| matches(choice))
+                    .collect::<Vec<_>>(),
+            ),
+        ];
+        let all = sections
+            .iter()
+            .flat_map(|(_, entries)| entries.iter().copied())
+            .collect::<Vec<_>>();
+        if all.is_empty() {
+            browser.selected = 0;
+        } else {
+            browser.selected = browser.selected.min(all.len() - 1);
+        }
+        if let Some(choice) = state.ctx.input(|input| {
+            if input.key_pressed(egui::Key::ArrowDown) && !all.is_empty() {
+                browser.selected = (browser.selected + 1).min(all.len() - 1);
+                browser.scroll = (browser.selected as f32 * 22.0 - 88.0).max(0.0);
+            }
+            if input.key_pressed(egui::Key::ArrowUp) && !all.is_empty() {
+                browser.selected = browser.selected.saturating_sub(1);
+                browser.scroll = (browser.selected as f32 * 22.0 - 88.0).max(0.0);
+            }
+            if input.key_pressed(egui::Key::Enter) {
+                all.get(browser.selected).map(|choice| (*choice).clone())
+            } else {
+                None
+            }
+        }) {
+            chosen = Some(choice);
+        }
+        if state
+            .ctx
+            .input(|input| input.key_pressed(egui::Key::Escape))
+        {
+            close = true;
+        }
+        let mut scroll = vec2(0.0, browser.scroll);
+        notwig_ui::widgets::scroll_area(ui, "device.browser.scroll", &mut scroll, 280.0, |area| {
+            let mut rows = area.column(2.0, Padding::ZERO);
+            let mut index = 0usize;
+            for (label, entries) in &sections {
+                if entries.is_empty() {
+                    continue;
+                }
+                rows.label_with_style(
+                    *label,
+                    UiTextStyle {
+                        font: UiFont::proportional(10.0),
+                        color: theme.text_muted,
+                    },
+                );
+                for choice in entries {
+                    let selected = index == browser.selected;
+                    index += 1;
+                    let tag = match choice.category {
+                        BrowserCategory::Stock => "",
+                        BrowserCategory::Extension => "EXT",
+                        BrowserCategory::Plugin => "PLUGIN",
+                    };
+                    let prefix = if selected { "> " } else { "  " };
+                    let label = if tag.is_empty() {
+                        format!("{prefix}{}", choice.name)
+                    } else {
+                        format!("{prefix}{}  ·  {tag}", choice.name)
+                    };
+                    if rows
+                        .button_with_id(format!("device.browser.{}", choice.type_id), label)
+                        .pressed()
+                    {
+                        chosen = Some((*choice).clone());
+                    }
+                }
             }
             rows.label_with_style(
-                label,
+                if all.is_empty() {
+                    "No devices match the search."
+                } else {
+                    ""
+                },
                 UiTextStyle {
                     font: UiFont::proportional(10.0),
                     color: theme.text_muted,
                 },
             );
-            for choice in filtered {
-                let tag = match choice.category {
-                    BrowserCategory::Stock => "",
-                    BrowserCategory::Extension => "EXT",
-                    BrowserCategory::Plugin => "PLUGIN",
-                };
-                let label = if tag.is_empty() {
-                    choice.name.clone()
-                } else {
-                    format!("{}  ·  {tag}", choice.name)
-                };
-                if rows
-                    .button_with_id(format!("device.browser.{}", choice.type_id), label)
-                    .pressed()
-                {
-                    chosen = Some(choice.clone());
-                }
-            }
-        };
-        section(&mut rows, "STOCK", &stock);
-        section(&mut rows, "EXTENSIONS", &extensions);
-        section(&mut rows, "PLUGINS", &plugins);
-        ui.add(rows);
+            area.add(rows);
+        });
+        browser.scroll = scroll.y;
         if ui
             .button_with_id("device.browser.cancel", "Close")
             .pressed()
