@@ -124,6 +124,7 @@ pub use views::shell::{
     AppUiState, BuilderShellRegion, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH,
 };
 pub use waveform::{AudioWaveform, WaveformCache};
+pub use widgets::drop_target::DragPreview;
 pub use widgets::format_beats;
 pub use widgets::icons::Icon;
 

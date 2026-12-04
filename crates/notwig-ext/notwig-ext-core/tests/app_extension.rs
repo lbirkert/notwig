@@ -1954,7 +1954,7 @@ fn builder_arranger_draws_automation_lane_rows() {
     };
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     let scene = ui.scene(vec2(400.0, 300.0));
-    assert!(find_placed_label(&scene.root, "Pan automation").is_some());
+    assert!(find_placed_label(&scene.root, "Pan automation · ±").is_some());
 }
 
 #[test]
@@ -5539,4 +5539,37 @@ fn builder_device_editor_opens_insertion_browser() {
             .map(|browser| browser.index),
         Some(1)
     );
+}
+
+#[test]
+fn builder_arranger_draws_audio_drop_preview() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let track = id::<Track>(2);
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.drag_preview = Some(notwig_ext_core::DragPreview {
+        path: "loop.wav".into(),
+        target: notwig_ext_core::DropAudioTarget::Track(track),
+        at: notwig_core::TimeMus::new(1, 1),
+        duration: notwig_core::TimeMus::new(2, 1),
+        analyzing: false,
+    });
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(
+        &mut state,
+        UiBuilder::new(
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0)),
+            UiInput::default(),
+        ),
+    ))
+    .unwrap();
+    let scene = ui.scene(egui::vec2(800.0, 600.0));
+    assert!(find_placed_label(&scene.root, "loop.wav").is_some());
 }

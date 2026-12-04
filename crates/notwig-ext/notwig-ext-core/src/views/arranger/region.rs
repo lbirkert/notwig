@@ -896,9 +896,10 @@ impl ArrangerRegion for BuilderArrangerRegion {
                         theme.panel_light,
                         0.0,
                     );
+                    let marker = if lane.bipolar { "±" } else { "0..1" };
                     let label = match lane.target {
                         notwig_core::AutomationTarget::Track { param, .. } => {
-                            format!("{} automation", param.label())
+                            format!("{} automation · {marker}", param.label())
                         }
                         notwig_core::AutomationTarget::Device { device_id, .. } => {
                             let name = state
@@ -907,7 +908,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                                 .get(&device_id)
                                 .and_then(|device| device.name.clone())
                                 .unwrap_or_else(|| "Device".into());
-                            format!("{name} automation")
+                            format!("{name} automation · {marker}")
                         }
                     };
                     row.label_left_centered(
@@ -1110,6 +1111,53 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     .track_drag
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(drag);
+            }
+        }
+
+        if let Some(preview) = state.ui.drag_preview.clone()
+            && let crate::intent::DropAudioTarget::Track(track_id) = preview.target
+            && let Some(row) = state.ui.track_rows.get(&track_id)
+        {
+            let start = state
+                .ui
+                .state
+                .viewport
+                .beat_to_x(preview.at, lane_left)
+                .max(lane_left);
+            let end = state
+                .ui
+                .state
+                .viewport
+                .beat_to_x(preview.at + preview.duration, lane_left)
+                .min(lane_left + lane_width);
+            if end > start {
+                let rect = Rect::from_min_max(
+                    Pos2::new(start, row.top()),
+                    Pos2::new(end, row.top() + ROW_HEIGHT),
+                );
+                let mut ghost = canvas.child_at(rect);
+                ghost.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, rect.size()),
+                    UiColor::rgba(126, 170, 96, 70),
+                    2.0,
+                );
+                ghost.paint_rect_stroke(
+                    Rect::from_min_size(Pos2::ZERO, rect.size()),
+                    theme.accent,
+                    1.0,
+                    2.0,
+                );
+                ghost.label_with_style(
+                    preview
+                        .path
+                        .file_name()
+                        .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
+                    UiTextStyle {
+                        font: UiFont::proportional(10.0),
+                        color: theme.text,
+                    },
+                );
+                canvas.overlay(ghost, rect);
             }
         }
 

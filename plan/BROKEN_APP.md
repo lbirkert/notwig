@@ -482,26 +482,19 @@ minimal arranger. The legacy arranger is not ported.
 
 ### 3.4 Automation lanes
 
-- [x] Automation lane rows under tracks: label, baseline, and curve points.
+- [x] Automation lane rows under tracks: label with bipolar `±` / `0..1`
+  marker, baseline, and curve points.
 - [x] Double-click automation lane opens the automation editor.
 - [x] Track menu `Automate track parameter` submenu.
 
 ### 3.5 Ported but must be checked
 
-- [ ] Clip body move, end-handle resize, time selection, double-click create,
-  and track add are present but were reimplemented directly in
-  `BuilderArrangerRegion`; verify snapping, Alt/Shift behavior, coordinate
-  conversion, and multi-selection.
-- [ ] Playhead drawing: old legacy only drew it while playing; current always
-  draws it. Decide which behavior is intended.
-- [ ] `drag_preview` is still prepared by `AppUiState::prepare_frame`, but the
-  current arranger region does not draw the old `draw_drop_preview` painter.
-- [ ] Track row rects are not registered in `track_rows` in the current region;
-  the sidebar/device drop code that depends on `row_rect`/`track_at` will not
-  work.
-- [ ] Current clip move computes target track from `(pos.y - area.top()) /
-  ROW_HEIGHT`, ignoring the ruler and nested track order; verify it matches
-  the visible lane under the pointer.
+- [x] Clip body move, end-handle resize, time selection, double-click create,
+  and track add use snapping, Alt/Shift bypass, and the shared track-row map.
+- [x] The playhead is only drawn while the transport is playing.
+- [x] `drag_preview` is drawn as an audio-clip ghost on the target row.
+- [x] Track row rects are registered in `track_rows` for drops and hit tests.
+- [x] Clip moves resolve the target track through the registered track rows.
 
 ## 4. Audio editor
 
