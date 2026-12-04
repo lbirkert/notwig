@@ -828,3 +828,77 @@ fn scrolled_button_receives_click_at_painted_rect() {
     });
     assert!(pressed, "scrolled button did not receive the click");
 }
+
+#[test]
+fn nested_scroll_area_scrolls_and_hit_tests() {
+    let mut offset = vec2(0.0, 0.0);
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(250.0, 40.0)),
+        scroll_delta: vec2(0.0, -20.0),
+        ..Default::default()
+    });
+    let mut row = ui.row(0.0, notwig_ui::ui_layout::Padding::ZERO);
+    row.spacer(vec2(200.0, 0.0));
+    let mut column = row.column(8.0, notwig_ui::ui_layout::Padding::same(16.0));
+    let response =
+        notwig_ui::widgets::scroll_area(&mut column, "scroll", &mut offset, 80.0, |content| {
+            content.spacer(vec2(0.0, 50.0));
+            let _ = content.button_with_id("target", "Target");
+            for index in 0..6 {
+                content.label(format!("Item {index}"));
+            }
+        });
+    row.add(column);
+    ui.add(row);
+    assert!(offset.y > 0.0);
+}
+
+#[test]
+fn scroll_wheel_moves_content_in_the_same_frame() {
+    let mut offset = vec2(0.0, 0.0);
+    let mut hit_rect = None;
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(20.0, 20.0)),
+        scroll_delta: vec2(0.0, -20.0),
+        ..Default::default()
+    });
+    notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut offset, 80.0, |content| {
+        content.spacer(vec2(0.0, 50.0));
+        hit_rect = Some(content.button_with_id("target", "Target").rect);
+        for index in 0..6 {
+            content.label(format!("Item {index}"));
+        }
+    });
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let painted = find_button_rect(&scene.root, "Target").expect("painted target");
+    assert_eq!(hit_rect.expect("hit rect"), painted);
+    assert_eq!(painted.top(), 34.0);
+    assert_eq!(offset.y, 20.0);
+}
+
+#[test]
+fn menu_button_closes_on_outside_click() {
+    let mut open = true;
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(350.0, 250.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    let _ = notwig_ui::widgets::menu_button(&mut ui, "menu", "Menu", &mut open, |content| {
+        content.label("Item");
+    });
+    assert!(!open);
+}
+
+#[test]
+fn select_closes_on_outside_click() {
+    let mut open = true;
+    let mut value = 0;
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(350.0, 250.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    let _ = notwig_ui::widgets::select(&mut ui, "select", &mut value, &mut open, &["A", "B"]);
+    assert!(!open);
+}

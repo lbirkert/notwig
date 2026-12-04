@@ -867,6 +867,7 @@ pub fn select(
             }
         }
         ui.overlay(list, list_rect);
+        dismiss_on_outside_click(ui, open, response.rect, list_rect);
     }
     response
 }
@@ -881,31 +882,32 @@ pub fn scroll_area(
 ) -> Response {
     let theme = Theme::default();
     let width = ui.available_size().x;
-    let requested_offset = *offset;
     let scroll_origin = ui.next_widget_position();
+    let viewport_guess = Rect::from_min_size(scroll_origin, vec2(width, max_height));
+    let mut requested_offset = *offset;
+    if ui
+        .input()
+        .pointer_pos
+        .is_some_and(|pointer| viewport_guess.contains(pointer))
+    {
+        requested_offset.y -= ui.input().scroll_delta.y;
+    }
+    let build_offset = requested_offset;
     let mut content = ui.column(4.0, Padding::ZERO);
     let content_origin = content.layout_origin();
-    content.translate_layout(scroll_origin - content_origin - requested_offset);
+    content.translate_layout(scroll_origin - content_origin - build_offset);
     build(&mut content);
     let content_height = content.size().y;
     let max_offset = (content_height - max_height).max(0.0);
-    let drawn_offset = requested_offset.y.clamp(0.0, max_offset);
+    let drawn_offset = build_offset.y.clamp(0.0, max_offset);
     let node = UiNode::scroll_with(
         Axis::Vertical,
-        requested_offset,
+        build_offset,
         Some(vec2(width, max_height)),
         content.finish(),
     );
     let response = ui.add_widget_with_response(node, id);
-    let next_offset = if response.hovered()
-        && let Some(pointer) = ui.input().pointer_pos
-        && response.rect.contains(pointer)
-    {
-        (requested_offset.y - ui.input().scroll_delta.y).clamp(0.0, max_offset)
-    } else {
-        drawn_offset
-    };
-    offset.y = next_offset;
+    offset.y = drawn_offset;
     if max_offset > 0.0 {
         let viewport = response.rect;
         let track = Rect::from_min_size(
@@ -941,6 +943,18 @@ pub fn group(
         5.0,
     );
     response
+}
+
+fn dismiss_on_outside_click(ui: &UiBuilder, open: &mut bool, anchor: Rect, panel: Rect) {
+    if *open
+        && ui.input().pointer_pressed
+        && ui
+            .input()
+            .pointer_pos
+            .is_some_and(|pointer| !panel.contains(pointer) && !anchor.contains(pointer))
+    {
+        *open = false;
+    }
 }
 
 /// Draws a button that opens a content menu below itself.
@@ -986,6 +1000,7 @@ pub fn menu_button(
         if ui.input().key_escape {
             *open = false;
         }
+        dismiss_on_outside_click(ui, open, response.rect, list_rect);
     }
     response
 }
@@ -1303,6 +1318,7 @@ pub fn popup(
     if ui.input().key_escape {
         *open = false;
     }
+    dismiss_on_outside_click(ui, open, anchor, rect);
     response
 }
 
