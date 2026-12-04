@@ -23,11 +23,11 @@ jobs:
 
       - name: Build docs
         env:
-          CHROME: ${{ github.workspace }}/scripts/chrome-no-sandbox
-        run: mdbook build
+          CHROME: ${{ github.workspace }}/notwig/scripts/chrome-no-sandbox
+        run: mdbook build notwig
 
       - uses: actions/upload-artifact@v4
         with:
           name: docs-book
-          path: book
+          path: notwig/book
           if-no-files-found: error

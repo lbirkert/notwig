@@ -18,7 +18,7 @@ jobs:
             slug: wasm
             rust_targets: wasm32-unknown-unknown
           # Temporarily disabled: macOS extension builds cost too much runner time.
-          # Re-enable this entry together with the macOS rows in docs/extensions.csv.
+          # Re-enable this entry together with the macOS rows in notwig/docs/extensions.csv.
           # - os: macos-15
           #   target: macos-aarch64
           #   slug: macos-arm64
@@ -32,20 +32,25 @@ jobs:
           targets: ${{ matrix.rust_targets }}
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: notwig
 
       # This job is also a minimal recipe for building an extension in CI:
-      # 1. install the packaging CLI from this workspace
+      # 1. install the packaging CLI from the Notwig workspace
       # 2. build one target entrypoint on the matching runner
       # 3. package the artifacts present in target/ into the publishable ZIP
       - name: Install cargo-notwig-ext
+        working-directory: notwig
         run: cargo install --path crates/notwig-ext/cargo-notwig-ext --locked
 
       - name: Build extension entrypoint
+        working-directory: notwig
         run: >-
           cargo notwig-ext build --entrypoint "${{ matrix.target }}"
           --path crates/notwig-ext/notwig-ext-devices
 
       - name: Package stock extension
+        working-directory: notwig
         run: >-
           cargo notwig-ext build --package "${{ matrix.target }}"
           --path crates/notwig-ext/notwig-ext-devices
@@ -53,11 +58,13 @@ jobs:
           --name "ext-devices-${{ matrix.slug }}"
 
       - name: Build example extension entrypoint
+        working-directory: notwig
         run: >-
           cargo notwig-ext build --entrypoint "${{ matrix.target }}"
           --path crates/notwig-ext/notwig-ext-example
 
       - name: Package example extension
+        working-directory: notwig
         run: >-
           cargo notwig-ext build --package "${{ matrix.target }}"
           --path crates/notwig-ext/notwig-ext-example
@@ -67,7 +74,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: extension-${{ matrix.target }}
-          path: docs/extensions/*.zip
+          path: notwig/docs/extensions/*.zip
           if-no-files-found: error
 
   index:
@@ -79,18 +86,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: extension-*
-          path: docs/extensions
+          path: notwig/docs/extensions
           merge-multiple: true
 
       - name: Build extension index
+        working-directory: notwig
         run: ./scripts/build-extensions.sh
 
       - name: Assemble publishable extension assets
         run: |
           mkdir -p ext-artifact
-          cp docs/extensions.json ext-artifact/
-          cp docs/extensions/*.zip ext-artifact/
-          for icon in docs/extensions/*.png; do
+          cp notwig/docs/extensions.json ext-artifact/
+          cp notwig/docs/extensions/*.zip ext-artifact/
+          for icon in notwig/docs/extensions/*.png; do
             if [ -e "$icon" ]; then cp "$icon" ext-artifact/; fi
           done
 

@@ -1,0 +1,95 @@
+# Notwig monorepo
+
+This repository is a **multi-project monorepo**. It contains several
+independent Cargo workspaces that are developed together but can be built,
+tested, and released separately. There is no root Cargo workspace; open the
+directory of the project you want to work on.
+
+| Project | What it is | Workspace | Start here |
+| --- | --- | --- | --- |
+| [`notwig/`](notwig/) | Open-source, lightweight digital audio workstation | [`notwig/Cargo.toml`](notwig/Cargo.toml) | [`notwig/README.md`](notwig/README.md) |
+| [`effekt/`](effekt/) | Audio-plugin host library for CLAP, VST3, VST2, LV2, AU, and ARA | [`effekt/Cargo.toml`](effekt/Cargo.toml) | [`effekt/README.md`](effekt/README.md) |
+| [`teilbar/`](teilbar/) | Bare-metal extension host and UI composition framework | [`teilbar/Cargo.toml`](teilbar/Cargo.toml) | [`teilbar/README.md`](teilbar/README.md) |
+
+## Projects
+
+### Notwig
+
+Notwig is an open-source, lightweight DAW for macOS, Linux, and Windows. It
+focuses on a small set of carefully designed, extensible features instead of
+feature parity with a commercial DAW. The workspace lives in [`notwig/`](notwig/)
+and its mdBook documentation lives in [`notwig/docs/`](notwig/docs/).
+
+- User guide, extension guide, and architecture: [`notwig/docs/00_introduction.md`](notwig/docs/00_introduction.md)
+- Build, run, test, and packaging instructions: [`notwig/README.md`](notwig/README.md)
+- Project conventions: [`notwig/AGENTS.md`](notwig/AGENTS.md)
+
+### Effekt
+
+Effekt is a Rust audio-plugin host with one trait surface for CLAP, VST3,
+VST 2.4, LV2, Audio Unit v2/v3, and ARA. It is an independent workspace in
+[`effekt/`](effekt/) and does not depend on Notwig. Notwig consumes Effekt for
+native plugin hosting.
+
+- Support matrix, quick start, and crate list: [`effekt/README.md`](effekt/README.md)
+- Architecture: [`effekt/ARCHITECTURE.md`](effekt/ARCHITECTURE.md)
+
+### Teilbar
+
+Teilbar is a bare-metal modular application framework built around the idea that
+everything is an extension. It owns the extension runtime and UI composition
+model: extension points, typed async interfaces, `UiBuilder`, and the packaging
+CLI. It is an independent workspace in [`teilbar/`](teilbar/) and does not
+depend on Notwig.
+
+- Overview and minimal host/extension examples: [`teilbar/README.md`](teilbar/README.md)
+- Architecture: [`teilbar/ARCHITECTURE.md`](teilbar/ARCHITECTURE.md)
+
+## Repository layout
+
+```text
+.
+├── notwig/       Notwig DAW workspace, documentation, brand, packaging, scripts
+├── effekt/       Effekt plugin-host workspace
+├── teilbar/      Teilbar extension/UI framework workspace
+├── .github/      Repository-level CI workflows for the Notwig site and artifacts
+├── .gitignore    Repository-wide ignore rules
+├── AGENTS.md     Monorepo-wide agent guidance
+└── README.md     This file
+```
+
+## Working in a project
+
+Each project owns its own `Cargo.toml`, `Cargo.lock`, README, license, and
+build/test commands. Change into the project directory before running Cargo or
+its scripts:
+
+```sh
+cd notwig
+cargo run -p notwig-app
+```
+
+Run the checks for the project you changed, for example
+`cargo test --workspace` from `notwig/`, `effekt/`, or `teilbar/`. Do not add a
+crate to the repository root; add it to the owning project's workspace.
+
+The `notwig/plan/` directory contains scratch planning notes and is not part of
+the stable documentation. Notwig's mdBook builds from `notwig/book.toml`; run
+`mdbook build notwig` from the repository root or `mdbook build` inside
+`notwig/`.
+
+## CI
+
+The workflows under `.github/workflows/` build and publish the Notwig docs, web
+app, and extension artifacts. They operate on the project directories above;
+Effekt and Teilbar are built and tested from their own workspace roots.
+
+## License
+
+Each project carries its own license:
+
+- **Notwig:** Mozilla Public License 2.0 — [`notwig/LICENSE`](notwig/LICENSE)
+- **Effekt:** MIT OR Apache-2.0 — [`effekt/LICENSE-MIT`](effekt/LICENSE-MIT),
+  [`effekt/LICENSE-APACHE`](effekt/LICENSE-APACHE)
+- **Teilbar:** MIT OR Apache-2.0 — [`teilbar/LICENSE-MIT`](teilbar/LICENSE-MIT),
+  [`teilbar/LICENSE-APACHE`](teilbar/LICENSE-APACHE)

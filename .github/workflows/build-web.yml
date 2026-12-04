@@ -18,6 +18,8 @@ jobs:
           targets: wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: notwig
 
       - uses: taiki-e/install-action@v2
         with:
@@ -30,16 +32,16 @@ jobs:
           # unrecognized flag (and everything after it) as cargo arguments, so
           # placing `--features web` before `--target` would turn the bindgen
           # target `web` into a Rust target triple.
-          wasm-pack build crates/notwig-app \
+          wasm-pack build notwig/crates/notwig-app \
             --target web \
             --release \
             --out-dir "$GITHUB_WORKSPACE/web-app/pkg" \
             --out-name notwig_web \
             -- --no-default-features --features web
-          cp package/web/index.html web-app/index.html
-          cp package/web/styles.css web-app/styles.css
-          cp package/web/favicon.svg web-app/favicon.svg
-          cp package/web/favicon.png web-app/favicon.png
+          cp notwig/package/web/index.html web-app/index.html
+          cp notwig/package/web/styles.css web-app/styles.css
+          cp notwig/package/web/favicon.svg web-app/favicon.svg
+          cp notwig/package/web/favicon.png web-app/favicon.png
 
       - uses: actions/upload-artifact@v4
         with:
