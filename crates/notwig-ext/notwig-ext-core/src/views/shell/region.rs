@@ -287,7 +287,29 @@ fn icon_button(ui: &mut UiBuilder, id: &str, icon: Icon, selected: bool) -> notw
     }
     stack.label_centered(icon.glyph().to_string(), icon_style(theme, selected), size);
     stack.set_min_size(size);
-    ui.add_with_response(stack, id)
+    let response = ui.add_with_response(stack, id);
+    if response.hovered() && !selected {
+        ui.paint_rect_at(
+            Pos2::ZERO,
+            response.rect,
+            Some(theme.panel_light),
+            None,
+            3.0,
+        );
+    }
+    response
+}
+
+fn vertical_separator(row: &mut UiBuilder, height: f32) {
+    let theme = Theme::default();
+    let mut separator = row.stack(Padding::ZERO);
+    separator.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, vec2(1.0, height)),
+        theme.grid,
+        0.0,
+    );
+    separator.set_min_size(vec2(1.0, height));
+    row.add(separator);
 }
 
 fn action_button(ui: &mut UiBuilder, id: &str, text: &str) -> notwig_ui::Response {
@@ -314,28 +336,44 @@ fn status_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     );
     let mut row = bar.row(6.0, Padding::symmetric(8.0, 8.0));
 
-    if icon_button(&mut row, "status.info", Icon::Info, state.ui.show_info).pressed() {
+    let info = icon_button(&mut row, "status.info", Icon::Info, state.ui.show_info);
+    if info.hovered() {
+        notwig_ui::widgets::tooltip(&mut row, &info, "Show or hide the info panel");
+    }
+    if info.pressed() {
         state.ui.show_info = !state.ui.show_info;
     }
-    row.spacer(vec2(1.0, 24.0));
+    vertical_separator(&mut row, 24.0);
     let device_open = state.ui.currently_opened == Some(OpenedEditor::DeviceEditor);
-    if icon_button(&mut row, "status.device", Icon::Sliders, device_open).pressed() {
+    let device = icon_button(&mut row, "status.device", Icon::Sliders, device_open);
+    if device.hovered() {
+        notwig_ui::widgets::tooltip(&mut row, &device, "Show or hide the device editor");
+    }
+    if device.pressed() {
         state.ui.toggle_device_editor();
     }
     let clip_open = matches!(
         state.ui.currently_opened,
         Some(OpenedEditor::ClipEditor | OpenedEditor::MidiEditor)
     );
-    if icon_button(&mut row, "status.clip", Icon::Clip, clip_open).pressed() {
+    let clip = icon_button(&mut row, "status.clip", Icon::Clip, clip_open);
+    if clip.hovered() {
+        notwig_ui::widgets::tooltip(&mut row, &clip, "Show or hide the clip editor");
+    }
+    if clip.pressed() {
         state.ui.toggle_clip_editor(state.doc);
     }
-    row.spacer(vec2(12.0, 0.0));
+    vertical_separator(&mut row, 24.0);
     let (action, id) = if device_open {
         ("Hide Device Editor", "status.hide_device")
     } else {
         ("Show Device Editor", "status.show_device")
     };
-    if action_button(&mut row, id, action).pressed() {
+    let action_response = action_button(&mut row, id, action);
+    if action_response.hovered() {
+        notwig_ui::widgets::tooltip(&mut row, &action_response, action);
+    }
+    if action_response.pressed() {
         state.ui.toggle_device_editor();
     }
 
@@ -372,24 +410,73 @@ fn app_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     let mut row = bar.row(6.0, Padding::symmetric(10.0, 2.0));
     let name = project_display_name(state.doc, state.runtime);
     let dirty = if state.runtime.dirty { "*" } else { "" };
-    row.label_with_style(
+    let mut project = row.stack(Padding::symmetric(6.0, 2.0));
+    let card_size = vec2(180.0, 20.0);
+    project.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, card_size),
+        color32(crate::theme::PANEL_LIGHT),
+        3.0,
+    );
+    project.paint_rect_stroke(
+        Rect::from_min_size(Pos2::ZERO, card_size),
+        color32(crate::theme::GRID),
+        1.0,
+        3.0,
+    );
+    project.label_with_style(
         format!("{name}{dirty}"),
         UiTextStyle {
             font: UiFont::proportional(11.0),
             color: color32(crate::theme::TEXT_PRIMARY),
         },
     );
-    if row.button_with_id("app.close", "x").pressed() {
+    project.set_min_size(card_size);
+    let project_response = row.add_with_response(project, "app.project");
+    if project_response.hovered() {
+        let path = state
+            .runtime
+            .bundle_path
+            .as_ref()
+            .map_or_else(|| name.clone(), |path| path.display().to_string());
+        notwig_ui::widgets::tooltip(&mut row, &project_response, &path);
+    }
+    let close = icon_button(&mut row, "app.close", Icon::Close, false);
+    if close.hovered() {
+        notwig_ui::widgets::tooltip(&mut row, &close, "Close project");
+    }
+    if close.pressed() {
         state.ui.emit(UiIntent::CloseProject);
     }
-    let gap = (width * 0.5 - 90.0).max(0.0);
+    let gap = (width * 0.5 - 120.0).max(0.0);
     row.spacer(vec2(gap, 0.0));
+    let mut brand = row.stack(Padding::ZERO);
+    let mark = vec2(14.0, 14.0);
+    brand.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, mark),
+        color32(crate::theme::ACCENT),
+        3.0,
+    );
+    brand.label_centered(
+        "N",
+        UiTextStyle {
+            font: UiFont::proportional(10.0),
+            color: color32(crate::theme::APP_BAR),
+        },
+        mark,
+    );
+    brand.set_min_size(mark);
+    row.add(brand);
     row.label_with_style(
         "NOTWIG",
         UiTextStyle {
             font: UiFont::proportional(13.0),
             color: color32(crate::theme::TEXT_PRIMARY),
         },
+    );
+    bar.paint_rect_filled(
+        Rect::from_min_size(Pos2::new(0.0, size.y - 1.0), vec2(width, 1.0)),
+        color32(crate::theme::GRID_STRONG),
+        0.0,
     );
     bar.add(row);
     bar.set_min_size(size);
@@ -447,51 +534,72 @@ fn top_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     }
 
     let playing = state.runtime.playing;
-    if icon_button(
+    let play = icon_button(
         &mut row,
         "top.play",
         if playing { Icon::Pause } else { Icon::Play },
         playing,
-    )
-    .pressed()
-    {
+    );
+    if play.hovered() {
+        notwig_ui::widgets::tooltip(&mut row, &play, if playing { "Pause" } else { "Play" });
+    }
+    if play.pressed() {
         state.ui.emit(if playing {
             UiIntent::Pause
         } else {
             UiIntent::Play
         });
     }
-    if icon_button(&mut row, "top.stop", Icon::Stop, false).pressed() {
+    let stop = icon_button(&mut row, "top.stop", Icon::Stop, false);
+    if stop.hovered() {
+        notwig_ui::widgets::tooltip(&mut row, &stop, "Stop");
+    }
+    if stop.pressed() {
         state.ui.emit(UiIntent::Stop);
     }
-    if icon_button(
+    let record = icon_button(
         &mut row,
         "top.record",
         Icon::Record,
         state.doc.transport.recording,
-    )
-    .pressed()
-    {
+    );
+    if record.hovered() {
+        notwig_ui::widgets::tooltip(&mut row, &record, "Record");
+    }
+    if record.pressed() {
         state.ui.emit(UiIntent::ToggleRecord);
     }
-    if icon_button(
+    if state.doc.transport.recording {
+        row.paint_rect_at(
+            Pos2::ZERO,
+            record.rect,
+            Some(UiColor::rgba(255, 122, 92, 70)),
+            None,
+            3.0,
+        );
+    }
+    let loop_button = icon_button(
         &mut row,
         "top.loop",
         Icon::Loop,
         state.doc.transport.loop_enabled,
-    )
-    .pressed()
-    {
+    );
+    if loop_button.hovered() {
+        notwig_ui::widgets::tooltip(&mut row, &loop_button, "Loop");
+    }
+    if loop_button.pressed() {
         state.ui.emit(UiIntent::ToggleLoop);
     }
-    if icon_button(
+    let metronome = icon_button(
         &mut row,
         "top.metronome",
         Icon::Metronome,
         state.doc.transport.metronome_enabled,
-    )
-    .pressed()
-    {
+    );
+    if metronome.hovered() {
+        notwig_ui::widgets::tooltip(&mut row, &metronome, "Metronome");
+    }
+    if metronome.pressed() {
         state.ui.emit(UiIntent::ToggleMetronome);
     }
 

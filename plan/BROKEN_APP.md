@@ -78,6 +78,10 @@ Checked against the current tree:
   when enabled, paints their labels/curves, toggles them from the track menu,
   and opens the editor on lane double-click. The track context menu creates
   volume/pan/mute/solo lanes with default curves.
+- **Shell bars**: app bar has a bordered project card with path tooltip, close
+  tooltip, brand mark, and bottom border; top-bar transport buttons have
+  tooltips and a red recording overlay; status-bar icon separators and tooltips
+  are restored.
 - **Settings**: shortcut capture/rebinding, audio channel add/remove/rename,
   master output selection, extension import/reload/enable/uninstall actions,
   and extension index listing/add/remove/refresh are present.

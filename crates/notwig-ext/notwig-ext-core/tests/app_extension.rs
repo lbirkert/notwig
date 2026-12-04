@@ -3158,3 +3158,108 @@ fn builder_midi_editor_draws_ruler_keyboard_and_controls() {
             .is_some_and(|editor| editor.viewport.start > old_start)
     );
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_shell_bars_have_brand_borders_and_tooltips() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let mut ui_state = AppUiState::default();
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let mut labels = Vec::new();
+    fn collect(node: &notwig_ext_core::ui_layout::PlacedNode, labels: &mut Vec<String>) {
+        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
+            labels.push(text.clone());
+        }
+        for child in &node.children {
+            collect(child, labels);
+        }
+    }
+    collect(&scene.root, &mut labels);
+    assert!(labels.iter().any(|label| label == "NOTWIG"));
+    assert!(find_placed_button(&scene.root, "CPU 0%").is_some());
+
+    let theme = notwig_ui::Theme::default();
+    fn count_bars(
+        node: &notwig_ext_core::ui_layout::PlacedNode,
+        theme: notwig_ui::Theme,
+        wide: &mut usize,
+        vertical: &mut usize,
+    ) {
+        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+            shape:
+                notwig_ext_core::ui_layout::UiShape::Rect {
+                    rect,
+                    fill: Some(fill),
+                    ..
+                },
+        } = &node.kind
+            && fill.r == theme.grid_strong.r
+            && fill.g == theme.grid_strong.g
+            && fill.b == theme.grid_strong.b
+            && (rect.height() - 1.0).abs() < 0.01
+            && rect.width() > 100.0
+        {
+            *wide += 1;
+        }
+        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+            shape:
+                notwig_ext_core::ui_layout::UiShape::Rect {
+                    rect,
+                    fill: Some(fill),
+                    ..
+                },
+        } = &node.kind
+            && fill.r == theme.grid.r
+            && fill.g == theme.grid.g
+            && fill.b == theme.grid.b
+            && (rect.width() - 1.0).abs() < 0.01
+            && (rect.height() - 24.0).abs() < 0.01
+        {
+            *vertical += 1;
+        }
+        for child in &node.children {
+            count_bars(child, theme, wide, vertical);
+        }
+    }
+    let mut wide = 0;
+    let mut vertical = 0;
+    count_bars(&scene.root, theme, &mut wide, &mut vertical);
+    assert!(wide >= 1, "expected the app-bar bottom border");
+    assert!(vertical >= 2, "expected status-bar separators");
+
+    let input = UiInput {
+        pointer_pos: Some(egui::pos2(208.0, 14.0)),
+        ..Default::default()
+    };
+    let ui = UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)),
+        input,
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, ui)).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let tooltip = find_placed_label(&scene.root, "Close project");
+    assert!(tooltip.is_some(), "expected the close-button tooltip");
+}
