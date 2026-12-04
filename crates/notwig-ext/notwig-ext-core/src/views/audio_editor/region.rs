@@ -108,6 +108,11 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
         let snap = state.ui.state.snap;
         let grid = snap.step(ppb, state.doc.meta.bar_length());
         let duration = (clip.range.end.as_f64() - clip.range.start.as_f64()).max(f64::EPSILON);
+        editor.viewport.start = editor
+            .viewport
+            .start
+            .clamp(clip.range.start, clip.range.end);
+        let view_start = editor.viewport.start;
         let pointer = state.ctx.input(|input| input.pointer.interact_pos());
         let press_origin = state.ctx.input(|input| input.pointer.press_origin());
         let pointer_released = state.ctx.input(|input| input.pointer.any_released());
@@ -255,8 +260,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
             && let Some(preview) = edge_preview_range(drag, pos, ppb_wave, grid, bypass)
         {
             let x_for = |time: notwig_core::TimeMus| {
-                let ratio =
-                    ((time.as_f64() - clip.range.start.as_f64()) / duration).clamp(0.0, 1.0);
+                let ratio = ((time.as_f64() - view_start.as_f64()) / duration).clamp(0.0, 1.0);
                 wave_rect.left() + wave_rect.width() * ratio as f32
             };
             let (from, to) = match drag.edge {
@@ -278,8 +282,8 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
 
         if !editor.sub_editor.is_curve() && editor.edge_drag.is_none() {
             for slice in &audio.slices {
-                let start = (slice.start.as_f64() - clip.range.start.as_f64()).clamp(0.0, duration)
-                    / duration;
+                let start =
+                    (slice.start.as_f64() - view_start.as_f64()).clamp(0.0, duration) / duration;
                 let slice_duration = f64::from(
                     (slice
                         .source_end_sample
@@ -385,8 +389,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
             let value_min = -48.0f64;
             let value_span = 60.0f64;
             let x_of = |time: notwig_core::TimeMus| {
-                let ratio =
-                    ((time.as_f64() - clip.range.start.as_f64()) / duration).clamp(0.0, 1.0);
+                let ratio = ((time.as_f64() - view_start.as_f64()) / duration).clamp(0.0, 1.0);
                 wave_rect.left() + wave_rect.width() * ratio as f32
             };
             let y_of = |value: f64| {
@@ -395,7 +398,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
             };
             let x_to_time = |x: f32| {
                 let ratio = f64::from((x - wave_rect.left()) / wave_rect.width().max(1.0));
-                crate::beats_to_time(clip.range.start.as_f64() + ratio * duration)
+                crate::beats_to_time(view_start.as_f64() + ratio * duration)
             };
             let y_to_value = |y: f32| {
                 value_min
@@ -596,7 +599,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
 
         let beat_at = |x: f32| {
             let ratio = f64::from((x - wave_rect.left()) / wave_rect.width().max(1.0));
-            clip.range.start + notwig_ext_api::beats_to_time(ratio * duration)
+            view_start + notwig_ext_api::beats_to_time(ratio * duration)
         };
         if pointer_pressed
             && editor.drag.is_none()
@@ -614,8 +617,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
         {
             let current = beat_at(pos.x);
             let x_for = |time: notwig_core::TimeMus| {
-                let ratio =
-                    (time.as_f64() - clip.range.start.as_f64()).clamp(0.0, duration) / duration;
+                let ratio = (time.as_f64() - view_start.as_f64()).clamp(0.0, duration) / duration;
                 wave_rect.left() + wave_rect.width() * ratio as f32
             };
             let from = x_for(start).clamp(wave_rect.left(), wave_rect.right());
@@ -671,6 +673,135 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
                 grid,
             );
         }
+
+        let ruler_rect = Rect::from_min_size(
+            Pos2::new(wave_rect.left(), wave_rect.bottom() + 2.0),
+            vec2(wave_rect.width(), 16.0),
+        );
+        let mut ruler = ui.child_at(ruler_rect);
+        ruler.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, ruler_rect.size()),
+            theme.panel_light,
+            0.0,
+        );
+        let bar_length = state.doc.meta.bar_length();
+        let bar = bar_length.as_f64().max(f64::EPSILON);
+        let view_end = view_start.as_f64() + duration;
+        let first_bar = (view_start.as_f64() / bar).floor() as i64;
+        let last_bar = (view_end / bar).ceil() as i64;
+        for index in first_bar..=last_bar {
+            let beat = index as f64 * bar;
+            let x = ((beat - view_start.as_f64()) / duration) as f32 * wave_rect.width();
+            if x < 0.0 || x > wave_rect.width() {
+                continue;
+            }
+            ruler.paint_line(
+                vec![Pos2::new(x, 0.0), Pos2::new(x, 16.0)],
+                theme.grid_strong,
+                1.0,
+                ruler_rect.size(),
+            );
+            let mut label = ruler.child_at(Rect::from_min_size(
+                Pos2::new(x + 2.0, 1.0),
+                vec2(28.0, 12.0),
+            ));
+            label.label_with_style(
+                format!("{}", index + 1),
+                UiTextStyle {
+                    font: UiFont::proportional(9.0),
+                    color: theme.text_muted,
+                },
+            );
+            ruler.overlay(
+                label,
+                Rect::from_min_size(Pos2::new(x + 2.0, 1.0), vec2(28.0, 12.0)),
+            );
+        }
+        let mark = |ruler: &mut UiBuilder, range: notwig_core::RangeMus, color: UiColor| {
+            let from = (range.start.as_f64() - view_start.as_f64()) / duration;
+            let to = (range.end.as_f64() - view_start.as_f64()) / duration;
+            let x0 = (from as f32 * wave_rect.width()).clamp(0.0, wave_rect.width());
+            let x1 = (to as f32 * wave_rect.width()).clamp(0.0, wave_rect.width());
+            if x1 > x0 {
+                let rect = Rect::from_min_size(Pos2::new(x0, 0.0), vec2(x1 - x0, 16.0));
+                let mut band = ruler.child_at(rect);
+                band.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, rect.size()), color, 0.0);
+                ruler.overlay(band, rect);
+            }
+        };
+        if let Some(selection) = editor.bar_selection {
+            mark(&mut ruler, selection, UiColor::rgba(120, 160, 255, 70));
+        }
+        if let Some(range) = state.doc.transport.loop_range
+            && state.doc.transport.loop_enabled
+        {
+            mark(&mut ruler, range, UiColor::rgba(255, 208, 122, 50));
+        }
+        let playhead_x = ((state.runtime.playhead.as_f64() - view_start.as_f64()) / duration)
+            as f32
+            * wave_rect.width();
+        if (0.0..=wave_rect.width()).contains(&playhead_x) {
+            ruler.paint_line(
+                vec![Pos2::new(playhead_x, 0.0), Pos2::new(playhead_x, 16.0)],
+                theme.playhead,
+                2.0,
+                ruler_rect.size(),
+            );
+        }
+        if pointer_pressed
+            && let Some(pos) = pointer
+            && ruler_rect.contains(pos)
+        {
+            let ratio = f64::from((pos.x - ruler_rect.left()) / ruler_rect.width().max(1.0));
+            let beat = crate::beats_to_time(view_start.as_f64() + ratio * duration);
+            state.ui.emit(crate::intent::UiIntent::SetPlayStart(beat));
+        }
+        ui.overlay(ruler, ruler_rect);
+
+        let controls_rect = Rect::from_min_size(
+            Pos2::new(wave_rect.left(), ruler_rect.bottom() + 2.0),
+            vec2(wave_rect.width(), 16.0),
+        );
+        let mut controls = ui.child_at(controls_rect);
+        let mut row = controls.row_centered(6.0, Padding::ZERO);
+        let mut snap_enabled = state.ui.state.snap.enabled;
+        let _ =
+            notwig_ui::widgets::checkbox(&mut row, "audio.snap.enabled", "Snap", &mut snap_enabled);
+        state.ui.state.snap.enabled = snap_enabled;
+        let snap_label = notwig_ext_api::snap_step_label(grid, bar_length);
+        if row.button_with_id("audio.snap.level", snap_label).pressed() {
+            let snap = &mut state.ui.state.snap;
+            if snap.adaptive {
+                snap.adaptive = false;
+                snap.level = notwig_ext_api::SNAP_LEVELS[0];
+            } else if let Some(index) = notwig_ext_api::SNAP_LEVELS
+                .iter()
+                .position(|level| *level == snap.level)
+            {
+                if index + 1 < notwig_ext_api::SNAP_LEVELS.len() {
+                    snap.level = notwig_ext_api::SNAP_LEVELS[index + 1];
+                } else {
+                    snap.adaptive = true;
+                }
+            } else {
+                snap.adaptive = true;
+            }
+        }
+        if row.button_with_id("audio.scroll.left", "◀").pressed() {
+            editor.viewport.start = (editor.viewport.start - bar_length).max(clip.range.start);
+        }
+        if row.button_with_id("audio.scroll.right", "▶").pressed() {
+            editor.viewport.start = (editor.viewport.start + bar_length).min(clip.range.end);
+        }
+        row.label_with_style(
+            format!("{:.1}", view_start.as_f64()),
+            UiTextStyle {
+                font: UiFont::proportional(10.0),
+                color: theme.text_muted,
+            },
+        );
+        controls.add(row);
+        ui.add(controls);
 
         ui.overlay(wave, wave_rect);
         state.ui.clip_editor = Some(editor);

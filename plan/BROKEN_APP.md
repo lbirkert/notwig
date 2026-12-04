@@ -66,7 +66,9 @@ Checked against the current tree:
   slice start/end grips use the same snap grid with Alt bypass; trims emit
   `SetClipRange` or `SetClipSlices`. The gain surface supports selecting,
   adding, dragging, and deleting curve points with snapping, previewing via
-  `PreviewClipGainCurve` and committing through `SetClipGainCurve`.
+  `PreviewClipGainCurve` and committing through `SetClipGainCurve`. The panel
+  has a ruler with bar labels, loop/time-selection bands, a playhead marker,
+  snap enable/level controls, and horizontal scroll controls.
 - **Automation editor**: points can be selected, added by double-click,
   dragged in time/value, and deleted; edits commit through
   `SetAutomationCurve`. The arranger shows automation lane rows under tracks
