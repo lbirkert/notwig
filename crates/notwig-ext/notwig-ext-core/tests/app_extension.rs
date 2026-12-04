@@ -2343,3 +2343,156 @@ fn builder_audio_editor_trims_slice_end_with_alt_bypassing_snap() {
             .any(|intent| matches!(intent, notwig_ext_core::UiIntent::SetClipRange { .. }))
     );
 }
+
+fn doc_with_gain_curve() -> ProjectDoc {
+    let doc = doc_with_audio_clip();
+    apply(
+        &doc,
+        &Command::new(CommandPayload::SetClipGainCurve {
+            clip_id: id::<Clip>(60),
+            curve: Some(
+                notwig_core::Curve::from_points([
+                    notwig_core::CurvePoint::new(TimeMus::new(1, 1), -12.0),
+                    notwig_core::CurvePoint::new(TimeMus::new(2, 1), 0.0),
+                    notwig_core::CurvePoint::new(TimeMus::new(3, 1), 12.0),
+                ])
+                .unwrap(),
+            ),
+        }),
+    )
+    .unwrap()
+    .doc
+}
+
+fn gain_curve_editor() -> ClipEditorState {
+    let mut editor = ClipEditorState::new(id::<Clip>(60));
+    editor.sub_editor = AudioSubEditor::Gain;
+    editor
+}
+
+#[test]
+fn builder_audio_editor_adds_gain_curve_points() {
+    let region = BuilderAudioEditorRegion;
+    let doc = doc_with_audio_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.clip_editor = Some(gain_curve_editor());
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let pos = egui::pos2(100.0, 84.0);
+    for pressed in [true, false, true, false] {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events: vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::default(),
+                    },
+                ],
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::SetClipGainCurve {
+            clip_id,
+            curve: Some(curve)
+        } if *clip_id == id::<Clip>(60) && curve.len() == 1
+    )));
+}
+
+#[test]
+fn builder_audio_editor_drags_and_deletes_gain_curve_points() {
+    let region = BuilderAudioEditorRegion;
+    let doc = doc_with_gain_curve();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.clip_editor = Some(gain_curve_editor());
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    for (pos, pressed) in [
+        (egui::pos2(200.0, 84.0), true),
+        (egui::pos2(240.0, 64.0), false),
+    ] {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events: vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::default(),
+                    },
+                ],
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    let moved = ui_state
+        .intents
+        .iter()
+        .find_map(|intent| match intent {
+            notwig_ext_core::UiIntent::SetClipGainCurve {
+                curve: Some(curve), ..
+            } => Some(curve.points()[1]),
+            _ => None,
+        })
+        .expect("gain curve commit");
+    assert!(moved.time.as_f64() > 2.0);
+    assert!(moved.value > 0.0);
+
+    ui_state.intents.clear();
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![egui::Event::Key {
+                key: egui::Key::Delete,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            }],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::SetClipGainCurve {
+            curve: Some(curve), ..
+        } if curve.len() == 2
+    )));
+}

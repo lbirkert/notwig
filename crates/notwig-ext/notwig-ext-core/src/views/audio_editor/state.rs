@@ -66,6 +66,8 @@ pub struct ClipEditorState {
     pub(super) range_start: Option<TimeMus>,
     pub(super) bar_drag: Option<BarDrag>,
     pub(super) curve_selection: BTreeSet<usize>,
+    pub(super) curve_drag: Option<CurveDrag>,
+    pub(super) curve_last_click: Option<(f64, egui::Pos2)>,
     pub(super) line_editor: LineEditorState,
     pub(super) initialized: bool,
 }
@@ -88,6 +90,14 @@ pub struct SliceDrag {
     pub(super) origin_source_start: u64,
     pub(super) origin_source_end: u64,
     pub(super) origin_silent_prefix: u64,
+}
+
+/// In-progress gain-curve point drag with frozen mapping.
+#[derive(Debug, Clone)]
+pub(super) struct CurveDrag {
+    pub(super) last: egui::Pos2,
+    pub(super) time_span: f64,
+    pub(super) value_span: f64,
 }
 
 #[doc(hidden)]
@@ -129,6 +139,8 @@ impl ClipEditorState {
             range_start: None,
             bar_drag: None,
             curve_selection: BTreeSet::new(),
+            curve_drag: None,
+            curve_last_click: None,
             line_editor: LineEditorState::default(),
             initialized: false,
         }
@@ -139,6 +151,8 @@ impl ClipEditorState {
         self.sub_editor = sub_editor;
         self.drag = None;
         self.curve_selection.clear();
+        self.curve_drag = None;
+        self.curve_last_click = None;
         self.line_editor.cancel_gestures();
     }
 

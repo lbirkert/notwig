@@ -293,32 +293,197 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
             wave.overlay(leaf, Rect::from_min_size(Pos2::ZERO, wave_size));
         }
 
+        let mut curve_consumed = false;
         if editor.sub_editor.is_curve() {
-            let curve_points = audio
+            let mut gain_points = audio
                 .gain_curve
                 .as_ref()
                 .map(|curve| curve.points().to_vec())
                 .unwrap_or_default();
-            let points = if curve_points.is_empty() {
-                vec![
-                    Pos2::new(0.0, wave_rect.height() * 0.5),
-                    Pos2::new(wave_rect.width(), wave_rect.height() * 0.5),
-                ]
-            } else {
-                curve_points
-                    .iter()
-                    .map(|point| {
-                        let ratio = ((point.time.as_f64() - clip.range.start.as_f64()) / duration)
-                            .clamp(0.0, 1.0);
-                        let value = ((point.value.clamp(-48.0, 12.0) + 48.0) / 60.0) as f32;
-                        Pos2::new(
-                            ratio as f32 * wave_rect.width(),
-                            (1.0 - value) * wave_rect.height(),
-                        )
-                    })
-                    .collect()
+            let value_min = -48.0f64;
+            let value_span = 60.0f64;
+            let x_of = |time: notwig_core::TimeMus| {
+                let ratio =
+                    ((time.as_f64() - clip.range.start.as_f64()) / duration).clamp(0.0, 1.0);
+                wave_rect.left() + wave_rect.width() * ratio as f32
             };
-            wave.paint_line(points, theme.accent, 1.5, wave_rect.size());
+            let y_of = |value: f64| {
+                let value = ((value.clamp(value_min, 12.0) - value_min) / value_span) as f32;
+                wave_rect.top() + (1.0 - value) * wave_rect.height()
+            };
+            let x_to_time = |x: f32| {
+                let ratio = f64::from((x - wave_rect.left()) / wave_rect.width().max(1.0));
+                crate::beats_to_time(clip.range.start.as_f64() + ratio * duration)
+            };
+            let y_to_value = |y: f32| {
+                value_min
+                    + (1.0 - f64::from((y - wave_rect.top()) / wave_rect.height().max(1.0)))
+                        * value_span
+            };
+
+            let mut commit = false;
+            let mut preview = false;
+            if editor.sub_editor == AudioSubEditor::Gain {
+                let local_pointer = pointer.map(|pos| pos - wave_rect.min.to_vec2());
+                let mut hit = None;
+                if let Some(local) = local_pointer {
+                    hit = gain_points.iter().enumerate().find_map(|(index, point)| {
+                        let center = Pos2::new(
+                            x_of(point.time) - wave_rect.left(),
+                            y_of(point.value) - wave_rect.top(),
+                        );
+                        (center.distance(local) <= 9.0).then_some(index)
+                    });
+                }
+                let double_clicked = if pointer_pressed
+                    && let Some(pos) = pointer
+                    && wave_rect.contains(pos)
+                {
+                    let now = state.ctx.input(|input| input.time);
+                    let double = editor
+                        .curve_last_click
+                        .is_some_and(|(time, last)| now - time < 0.35 && last.distance(pos) < 5.0);
+                    editor.curve_last_click = Some((now, pos));
+                    double
+                } else {
+                    false
+                };
+                if pointer_pressed
+                    && let Some(pos) = pointer
+                    && wave_rect.contains(pos)
+                    && hit.is_none()
+                {
+                    if !additive {
+                        editor.curve_selection.clear();
+                    }
+                    if double_clicked {
+                        let time = notwig_ext_api::snap_time(x_to_time(pos.x), grid, bypass)
+                            .clamp(clip.range.start, clip.range.end);
+                        gain_points.push(notwig_core::CurvePoint::new(
+                            time,
+                            y_to_value(pos.y).clamp(value_min, 12.0),
+                        ));
+                        curve_consumed = true;
+                        commit = true;
+                    }
+                }
+                if pointer_pressed && let Some(index) = hit {
+                    if additive {
+                        if !editor.curve_selection.remove(&index) {
+                            editor.curve_selection.insert(index);
+                        }
+                    } else if !editor.curve_selection.contains(&index) {
+                        editor.curve_selection.clear();
+                        editor.curve_selection.insert(index);
+                    }
+                    if let Some(pos) = pointer {
+                        editor.curve_drag = Some(super::state::CurveDrag {
+                            last: pos,
+                            time_span: duration,
+                            value_span,
+                        });
+                    }
+                }
+                if let Some(pos) = pointer
+                    && let Some(drag) = editor.curve_drag.as_ref()
+                {
+                    let local = pos - wave_rect.min.to_vec2();
+                    let last = drag.last - wave_rect.min.to_vec2();
+                    let delta_time = f64::from(local.x - last.x)
+                        / f64::from(wave_rect.width().max(1.0))
+                        * drag.time_span;
+                    let delta_value = -f64::from(local.y - last.y)
+                        / f64::from(wave_rect.height().max(1.0))
+                        * drag.value_span;
+                    if delta_time != 0.0 || delta_value != 0.0 {
+                        let selection = editor.curve_selection.clone();
+                        for index in selection {
+                            let Some(point) = gain_points.get_mut(index) else {
+                                continue;
+                            };
+                            let proposed = point.time + crate::beats_to_time(delta_time);
+                            let snapped = notwig_ext_api::snap_time(proposed, grid, bypass)
+                                .clamp(clip.range.start, clip.range.end);
+                            point.time = snapped;
+                            point.value = (point.value + delta_value).clamp(value_min, 12.0);
+                        }
+                        preview = true;
+                    }
+                    if let Some(drag) = editor.curve_drag.as_mut() {
+                        drag.last = pos;
+                    }
+                }
+                if pointer_released && editor.curve_drag.take().is_some() {
+                    commit = true;
+                }
+                if state
+                    .ctx
+                    .input(|input| input.key_pressed(egui::Key::Delete))
+                    && !editor.curve_selection.is_empty()
+                {
+                    let selection = editor.curve_selection.clone();
+                    gain_points = gain_points
+                        .into_iter()
+                        .enumerate()
+                        .filter(|(index, _)| !selection.contains(index))
+                        .map(|(_, point)| point)
+                        .collect();
+                    editor.curve_selection.clear();
+                    commit = true;
+                }
+            }
+            let curve = if gain_points.is_empty() {
+                None
+            } else {
+                notwig_core::Curve::from_points(gain_points.clone()).ok()
+            };
+            if preview && let Some(curve) = &curve {
+                state
+                    .ui
+                    .emit(crate::intent::UiIntent::PreviewClipGainCurve {
+                        clip_id: editor.clip_id,
+                        curve: Some(curve.clone()),
+                    });
+            }
+            if commit {
+                audio.gain_curve.clone_from(&curve);
+                state.ui.emit(crate::intent::UiIntent::SetClipGainCurve {
+                    clip_id: editor.clip_id,
+                    curve,
+                });
+            }
+            let display = gain_points
+                .iter()
+                .map(|point| Pos2::new(x_of(point.time), y_of(point.value)))
+                .collect::<Vec<_>>();
+            if display.len() > 1 {
+                wave.paint_line(display.clone(), theme.accent, 1.5, wave_rect.size());
+            } else {
+                let anchor = y_of(0.0);
+                wave.paint_line(
+                    vec![
+                        Pos2::new(wave_rect.left(), anchor),
+                        Pos2::new(wave_rect.right(), anchor),
+                    ],
+                    UiColor::rgba(255, 255, 255, 18),
+                    1.0,
+                    wave_rect.size(),
+                );
+            }
+            for (index, point) in gain_points.iter().enumerate() {
+                let selected = editor.curve_selection.contains(&index);
+                wave.paint_circle(
+                    Pos2::new(x_of(point.time), y_of(point.value)),
+                    if selected { 5.0 } else { 4.0 },
+                    Some(if selected {
+                        theme.selection
+                    } else {
+                        theme.text
+                    }),
+                    Some((theme.panel, 1.0)),
+                    wave_rect.size(),
+                );
+            }
         }
 
         let beat_at = |x: f32| {
@@ -328,6 +493,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
         if pointer_pressed
             && editor.drag.is_none()
             && editor.edge_drag.is_none()
+            && !curve_consumed
             && let Some(pos) = pointer
             && wave_rect.contains(pos)
         {
