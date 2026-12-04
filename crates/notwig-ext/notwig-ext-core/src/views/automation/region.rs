@@ -57,7 +57,7 @@ impl AutomationEditorRegion for BuilderAutomationEditorRegion {
 
         let curve_rect = Rect::from_min_size(
             Pos2::new(ui.min_rect().min.x + 10.0, ui.min_rect().min.y + 64.0),
-            vec2((width - 20.0).max(1.0), 100.0),
+            vec2((width - 20.0).max(1.0), (height - 84.0).max(100.0)),
         );
         let mut curve_ui = ui.child_at(curve_rect);
         curve_ui.paint_rect_filled(

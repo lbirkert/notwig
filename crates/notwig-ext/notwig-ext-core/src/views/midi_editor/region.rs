@@ -16,7 +16,6 @@ use super::geometry::{ROW_HEIGHT, absolute_offset, y_for_pitch};
 use super::panel::finish_note_drag;
 use super::state::{NoteDrag, NoteDragMode, NoteOrigin};
 
-const NOTE_AREA_HEIGHT: f32 = 96.0;
 const KEY_WIDTH: f32 = 16.0;
 const VELOCITY_HEIGHT: f32 = 28.0;
 
@@ -91,7 +90,10 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
 
         let note_area = Rect::from_min_size(
             Pos2::new(origin.x + 10.0, origin.y + 64.0),
-            vec2((width - 20.0).max(1.0), NOTE_AREA_HEIGHT),
+            vec2(
+                (width - 20.0).max(1.0),
+                (height - 64.0 - 4.0 - VELOCITY_HEIGHT - 40.0).max(96.0),
+            ),
         );
         let mut notes_ui = ui.child_at(note_area);
         notes_ui.paint_rect_filled(
@@ -648,7 +650,10 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
         ui.overlay(ruler, ruler_rect);
 
         let velocity_rect = Rect::from_min_size(
-            Pos2::new(origin.x + 10.0, origin.y + 64.0 + NOTE_AREA_HEIGHT + 4.0),
+            Pos2::new(
+                origin.x + 10.0,
+                origin.y + 64.0 + (height - 64.0 - 4.0 - VELOCITY_HEIGHT - 40.0).max(96.0) + 4.0,
+            ),
             vec2((width - 20.0).max(1.0), VELOCITY_HEIGHT),
         );
         let mut velocity_ui = ui.child_at(velocity_rect);

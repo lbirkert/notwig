@@ -12,8 +12,6 @@ use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 use super::geometry::{edge_preview_range, finish_slice_drag};
 use super::state::{AudioSubEditor, ClipEdge, ClipEdgeDrag, SliceDrag, SliceDragMode};
 
-const WAVE_HEIGHT: f32 = 100.0;
-
 /// Guest-leaf key prefix for an extension audio sub-editor.
 pub const AUDIO_SUB_EDITOR_LEAF_PREFIX: &str = "notwig.core.audio_sub_editor:";
 
@@ -91,9 +89,10 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
         panel.set_min_size(size);
         ui.add(panel);
 
+        let wave_height = (height - 64.0 - 56.0).max(60.0);
         let wave_rect = Rect::from_min_size(
             Pos2::new(origin.x + 10.0, origin.y + 64.0),
-            vec2((width - 20.0).max(1.0), WAVE_HEIGHT),
+            vec2((width - 20.0).max(1.0), wave_height),
         );
         let mut wave = ui.child_at(wave_rect);
         wave.paint_rect_filled(

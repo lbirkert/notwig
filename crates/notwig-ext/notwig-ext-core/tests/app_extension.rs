@@ -1214,7 +1214,7 @@ fn builder_midi_editor_edits_velocity() {
     let mut ui_state = AppUiState::default();
     ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
-    for (y, pressed) in [(180.0, true), (170.0, false)] {
+    for (y, pressed) in [(250.0, true), (240.0, false)] {
         let _ = context.run(
             egui::RawInput {
                 screen_rect: Some(screen),
@@ -1817,8 +1817,8 @@ fn builder_automation_editor_drags_a_point() {
     let context = ctx();
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
     for (pos, pressed) in [
-        (egui::pos2(200.0, 114.0), true),
-        (egui::pos2(240.0, 94.0), false),
+        (egui::pos2(200.0, 172.0), true),
+        (egui::pos2(240.0, 129.0), false),
     ] {
         let _ = context.run(
             egui::RawInput {
@@ -2425,8 +2425,8 @@ fn builder_audio_editor_drags_and_deletes_gain_curve_points() {
     ui_state.clip_editor = Some(gain_curve_editor());
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
     for (pos, pressed) in [
-        (egui::pos2(200.0, 84.0), true),
-        (egui::pos2(240.0, 64.0), false),
+        (egui::pos2(200.0, 100.0), true),
+        (egui::pos2(240.0, 80.0), false),
     ] {
         let _ = context.run(
             egui::RawInput {
