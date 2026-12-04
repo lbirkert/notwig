@@ -97,6 +97,8 @@ pub struct UiInput {
     pub pointer_pressed: bool,
     /// Whether a pointer button went up this frame.
     pub pointer_released: bool,
+    /// Whether the primary pointer button was double-clicked this frame.
+    pub pointer_double_clicked: bool,
     /// Pointer movement this frame, in points.
     pub pointer_delta: Vec2,
     /// Scroll wheel movement this frame.

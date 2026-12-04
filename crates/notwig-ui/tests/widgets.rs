@@ -1110,6 +1110,21 @@ fn scroll_end_positions_are_stable_across_frames() {
 }
 
 #[test]
+fn text_edit_double_click_selects_a_word() {
+    let mut text = "hello world".to_string();
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(60.0, 8.0)),
+        pointer_pressed: true,
+        pointer_double_clicked: true,
+        ..Default::default()
+    });
+    notwig_ui::widgets::text_edit(&mut ui, "double.text", &mut text);
+    let state = &ui.input().text_states["double.text"];
+    assert_eq!(state.anchor, Some(6));
+    assert_eq!(state.cursor, 11);
+}
+
+#[test]
 fn text_edit_drag_selects_text() {
     let mut text = "abcdef".to_string();
     let mut ui = root(UiInput {

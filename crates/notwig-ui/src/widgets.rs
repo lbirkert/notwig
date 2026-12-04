@@ -614,14 +614,22 @@ pub fn text_edit_rows(
             let local_x = pointer.x - response.rect.left() - 4.0;
             let next = cursor_at_x(ui, text, &style, local_x);
             if response.pressed() {
-                let shift = ui.input().shift;
-                state.anchor = if shift {
-                    state.anchor.or(Some(state.cursor))
+                if ui.input().pointer_double_clicked {
+                    let (start, end) = word_range_at(ui, text, &style, local_x);
+                    state.anchor = Some(start);
+                    state.cursor = end;
                 } else {
-                    Some(next)
-                };
+                    let shift = ui.input().shift;
+                    state.anchor = if shift {
+                        state.anchor.or(Some(state.cursor))
+                    } else {
+                        Some(next)
+                    };
+                    state.cursor = next;
+                }
+            } else {
+                state.cursor = next;
             }
-            state.cursor = next;
         }
     }
     if focused && ui.input().key_enter && !multiline {
@@ -755,14 +763,22 @@ fn text_edit_full(
             let local_x = pointer.x - response.rect.left() - 4.0;
             let next = cursor_at_x(ui, text, &style, local_x);
             if response.pressed() {
-                let shift = ui.input().shift;
-                state.anchor = if shift {
-                    state.anchor.or(Some(state.cursor))
+                if ui.input().pointer_double_clicked {
+                    let (start, end) = word_range_at(ui, text, &style, local_x);
+                    state.anchor = Some(start);
+                    state.cursor = end;
                 } else {
-                    Some(next)
-                };
+                    let shift = ui.input().shift;
+                    state.anchor = if shift {
+                        state.anchor.or(Some(state.cursor))
+                    } else {
+                        Some(next)
+                    };
+                    state.cursor = next;
+                }
+            } else {
+                state.cursor = next;
             }
-            state.cursor = next;
         }
     }
     if focused && ui.input().key_enter && !multiline {
@@ -790,6 +806,25 @@ fn char_to_byte(text: &str, index: usize) -> usize {
     text.char_indices()
         .nth(index)
         .map_or(text.len(), |(byte, _)| byte)
+}
+
+fn word_range_at(ui: &UiBuilder, text: &str, style: &UiTextStyle, x: f32) -> (usize, usize) {
+    let chars = text.chars().collect::<Vec<_>>();
+    let cursor = cursor_at_x(ui, text, style, x).min(chars.len());
+    let is_word = |ch: char| ch.is_alphanumeric() || ch == '_';
+    let mut start = cursor;
+    let mut end = cursor;
+    while start > 0 && is_word(chars[start - 1]) {
+        start -= 1;
+    }
+    while end < chars.len() && is_word(chars[end]) {
+        end += 1;
+    }
+    if start == end {
+        (cursor, cursor)
+    } else {
+        (start, end)
+    }
 }
 
 fn cursor_at_x(ui: &UiBuilder, text: &str, style: &UiTextStyle, x: f32) -> usize {

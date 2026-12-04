@@ -30,6 +30,9 @@ impl UiHost {
             pointer_down: input.pointer.any_down(),
             pointer_pressed: input.pointer.any_pressed(),
             pointer_released: input.pointer.any_released(),
+            pointer_double_clicked: input
+                .pointer
+                .button_double_clicked(egui::PointerButton::Primary),
             pointer_delta: input.pointer.delta(),
             // Use the raw wheel delta only. Mixing in egui's smoothed delta
             // replays the same gesture over later frames and causes overscroll jitter.
