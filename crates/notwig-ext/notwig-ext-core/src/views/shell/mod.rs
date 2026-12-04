@@ -103,6 +103,7 @@ pub struct AppUiState {
     /// Persisted height of the active bottom editor panel.
     pub editor_panel_height: f32,
     pub extension_panel_height: f32,
+    pub extension_filter: u8,
     /// Persisted width of the left sidebar.
     pub sidebar_width: f32,
     /// Persisted vertical scroll offset of the sidebar.
@@ -191,6 +192,7 @@ impl Default for AppUiState {
             help_scroll: egui::Vec2::ZERO,
             editor_panel_height: 0.0,
             extension_panel_height: 0.0,
+            extension_filter: 0,
             sidebar_width: 250.0,
             sidebar_scroll: egui::Vec2::ZERO,
             platform_pointer: None,

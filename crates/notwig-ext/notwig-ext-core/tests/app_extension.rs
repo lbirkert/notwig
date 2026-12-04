@@ -5997,3 +5997,104 @@ fn builder_settings_extension_cards_show_vendor_and_targets() {
     );
     assert!(find_placed_label(&scene.root, "Targets: linux, windows").is_some());
 }
+
+#[test]
+fn builder_settings_extension_filters_cards() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let installed = notwig_ext_core::ExtensionInfoView {
+        id: "installed.ext".into(),
+        name: "Installed".into(),
+        vendor: "Vendor".into(),
+        version: "1.0.0".into(),
+        description: None,
+        image_path: None,
+        status: notwig_ext_core::ExtensionStatusView::Loaded,
+        enabled: true,
+        device_count: 1,
+        targets: Vec::new(),
+        installed_hash: Some("hash".into()),
+        error: None,
+    };
+    let available = notwig_ext_core::ExtensionInfoView {
+        id: "available.ext".into(),
+        name: "Available".into(),
+        vendor: "Vendor".into(),
+        version: "1.0.0".into(),
+        description: None,
+        image_path: None,
+        status: notwig_ext_core::ExtensionStatusView::Discovered,
+        enabled: false,
+        device_count: 1,
+        targets: Vec::new(),
+        installed_hash: None,
+        error: None,
+    };
+    let runtime = RuntimeView {
+        extensions: vec![installed, available],
+        ..RuntimeView::default()
+    };
+    let doc = doc();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.settings_open = true;
+    ui_state.settings_category = notwig_ext_core::SettingsCategory::Extensions;
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
+    let scene = ui.scene(egui::vec2(1280.0, 800.0));
+    let available_button =
+        find_placed_button(&scene.root, "Available (1)").expect("available filter");
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(shell.draw(
+        &mut state,
+        UiBuilder::new(
+            rect,
+            UiInput {
+                pointer_pos: Some(available_button.center()),
+                pointer_pressed: true,
+                ..Default::default()
+            },
+        ),
+    ))
+    .unwrap();
+    assert_eq!(ui_state.extension_filter, 1);
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
+    let scene = ui.scene(egui::vec2(1280.0, 800.0));
+    assert!(
+        find_placed_label(
+            &scene.root,
+            "Available · Vendor · v1.0.0 · 1 device(s) · Discovered"
+        )
+        .is_some()
+    );
+    assert!(
+        find_placed_label(
+            &scene.root,
+            "Installed · Vendor · v1.0.0 · 1 device(s) · Loaded"
+        )
+        .is_none()
+    );
+}

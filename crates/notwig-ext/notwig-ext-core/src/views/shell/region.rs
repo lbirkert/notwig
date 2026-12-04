@@ -1765,7 +1765,60 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                                     .emit(crate::intent::UiIntent::RefreshExtensionIndex);
                             }
                             content.separator();
-                            for extension in &state.runtime.extensions {
+                            let available_count = state
+                                .runtime
+                                .extensions
+                                .iter()
+                                .filter(|extension| {
+                                    matches!(
+                                        extension.status,
+                                        crate::runtime::ExtensionStatusView::Discovered
+                                    )
+                                })
+                                .count();
+                            let installed_count = state
+                                .runtime
+                                .extensions
+                                .iter()
+                                .filter(|extension| extension.installed_hash.is_some())
+                                .count();
+                            let mut filters = content.row(6.0, Padding::ZERO);
+                            for (index, label, count) in [
+                                (0u8, "All", state.runtime.extensions.len()),
+                                (1, "Available", available_count),
+                                (2, "Installed", installed_count),
+                            ] {
+                                let text = if state.ui.extension_filter == index {
+                                    format!("{label} ({count}) ·")
+                                } else {
+                                    format!("{label} ({count})")
+                                };
+                                if filters
+                                    .button_with_id(
+                                        format!("settings.extensions.filter.{index}"),
+                                        text,
+                                    )
+                                    .pressed()
+                                {
+                                    state.ui.extension_filter = index;
+                                }
+                            }
+                            content.add(filters);
+                            let filter = state.ui.extension_filter;
+                            for extension in
+                                state
+                                    .runtime
+                                    .extensions
+                                    .iter()
+                                    .filter(|extension| match filter {
+                                        1 => matches!(
+                                            extension.status,
+                                            crate::runtime::ExtensionStatusView::Discovered
+                                        ),
+                                        2 => extension.installed_hash.is_some(),
+                                        _ => true,
+                                    })
+                            {
                                 content.label_with_style(
                                     format!(
                                         "{} · {} · v{} · {} device(s) · {:?}",
