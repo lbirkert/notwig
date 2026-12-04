@@ -23,19 +23,19 @@ impl ContentView {
         let content_style = style
             .content
             .with_min_size(egui::vec2(ui.max_rect().width(), 360.0));
-        let mut column = ui.styled_column(content_style);
+        let mut ui = ui.styled_column(content_style);
         let page = *self
             .page
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         match page {
             Page::Home => {
-                column.label_with_style("Everything is an Extension", style.heading.clone());
-                column.label_with_style(
+                ui.label_with_style("Everything is an Extension", style.heading.clone());
+                ui.label_with_style(
                     "The shell, header, sidebar, content, and status line are all implementations of the example's own points.",
                     style.muted.clone(),
                 );
-                column.separator();
+                ui.separator();
                 for line in [
                     "demo.app composes the regions",
                     "demo.header draws the top bar",
@@ -43,16 +43,16 @@ impl ContentView {
                     "demo.content renders this view",
                     "demo.status contributes footer entries",
                 ] {
-                    column.label_with_style(format!("• {line}"), style.body.clone());
+                    ui.label_with_style(format!("• {line}"), style.body.clone());
                 }
             }
             Page::Extensions => {
-                column.label_with_style("Extension points", style.heading.clone());
-                column.label_with_style(
+                ui.label_with_style("Extension points", style.heading.clone());
+                ui.label_with_style(
                     "These points belong to the example, not to Teilbar.",
                     style.muted.clone(),
                 );
-                column.separator();
+                ui.separator();
                 for point in [
                     "demo.app",
                     "demo.header",
@@ -60,10 +60,10 @@ impl ContentView {
                     "demo.content",
                     "demo.status",
                 ] {
-                    column.label_with_style(point, style.body.clone());
+                    ui.label_with_style(point, style.body.clone());
                 }
             }
         }
-        Ok(column)
+        Ok(ui)
     }
 }

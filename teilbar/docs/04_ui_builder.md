@@ -10,13 +10,16 @@ The host creates a `UiHost` and a root builder:
 
 ```rust
 let mut host_ui = teilbar_ui::UiHost::new(egui_context.clone());
-host_ui.show(&egui_context, rect, |root| {
-    let mut column = root.column(8.0, Padding::same(12.0));
-    column.label("Hello");
-    let child = column.child();
-    let child = draw_child(child);
-    column.add(child);
-    root.add(column);
+host_ui.show(&egui_context, rect, |mut ui| {
+    ui.add({
+        let mut ui = ui.column(8.0, Padding::same(12.0));
+        ui.label("Hello");
+        let child = ui.child();
+        let child = draw_child(child);
+        ui.add(child);
+        ui
+    });
+    ui
 });
 ```
 

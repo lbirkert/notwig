@@ -21,15 +21,15 @@ impl SidebarView {
     async fn draw(&self, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let style = DemoStyle::default();
         let sidebar_style = style.sidebar.with_min_size(egui::vec2(220.0, 360.0));
-        let mut column = ui.styled_column(sidebar_style);
-        column.label_with_style("NAVIGATION", style.nav.clone());
-        column.spacer(egui::vec2(0.0, 2.0));
+        let mut ui = ui.styled_column(sidebar_style);
+        ui.label_with_style("NAVIGATION", style.nav.clone());
+        ui.spacer(egui::vec2(0.0, 2.0));
 
         let selected = *self
             .page
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if column
+        if ui
             .button_selectable_with_id("nav.home", "Home", selected == Page::Home)
             .clicked()
         {
@@ -38,7 +38,7 @@ impl SidebarView {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = Page::Home;
         }
-        if column
+        if ui
             .button_selectable_with_id("nav.extensions", "Extensions", selected == Page::Extensions)
             .clicked()
         {
@@ -47,6 +47,6 @@ impl SidebarView {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = Page::Extensions;
         }
-        Ok(column)
+        Ok(ui)
     }
 }

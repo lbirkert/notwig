@@ -46,47 +46,51 @@ pub fn checkbox(
     let hovered = ui.input().pointer_pos.is_some_and(|pointer| {
         Rect::from_min_size(hover_origin, vec2(hover_width, 16.0)).contains(pointer)
     });
-    let mut row = ui.row_centered_visual(2.0, Padding::ZERO);
-    let mut marker = row.stack(Padding::ZERO);
-    marker.set_min_size(Vec2::new(14.0, 24.0));
-    let box_rect = Rect::from_min_size(Pos2::new(0.0, 5.0), Vec2::splat(14.0)).expand(if hovered {
-        1.0
-    } else {
-        0.0
-    });
-    marker.paint_rect(
-        box_rect,
-        Some(if hovered {
-            UiColor::rgb(54, 54, 60)
-        } else {
-            theme.panel_light
-        }),
-        Some((
-            if hovered {
-                theme.grid_strong
-            } else {
-                theme.grid
-            },
-            1.0,
-        )),
-        5.0,
+    let response = ui.add_with_response(
+        {
+            let mut ui = ui.row_centered_visual(2.0, Padding::ZERO);
+            ui.add({
+                let mut ui = ui.stack(Padding::ZERO);
+                ui.set_min_size(Vec2::new(14.0, 24.0));
+                let box_rect = Rect::from_min_size(Pos2::new(0.0, 5.0), Vec2::splat(14.0))
+                    .expand(if hovered { 1.0 } else { 0.0 });
+                ui.paint_rect(
+                    box_rect,
+                    Some(if hovered {
+                        UiColor::rgb(54, 54, 60)
+                    } else {
+                        theme.panel_light
+                    }),
+                    Some((
+                        if hovered {
+                            theme.grid_strong
+                        } else {
+                            theme.grid
+                        },
+                        1.0,
+                    )),
+                    5.0,
+                );
+                if *checked {
+                    ui.paint_line(
+                        vec![
+                            Pos2::new(3.0, 12.0),
+                            Pos2::new(7.0, 16.0),
+                            Pos2::new(11.0, 8.0),
+                        ],
+                        theme.text,
+                        1.0,
+                        Vec2::new(14.0, 24.0),
+                    );
+                }
+                ui.set_min_size(Vec2::splat(16.0));
+                ui
+            });
+            ui.label_with_style(label, style);
+            ui
+        },
+        id.clone(),
     );
-    if *checked {
-        marker.paint_line(
-            vec![
-                Pos2::new(3.0, 12.0),
-                Pos2::new(7.0, 16.0),
-                Pos2::new(11.0, 8.0),
-            ],
-            theme.text,
-            1.0,
-            Vec2::new(14.0, 24.0),
-        );
-    }
-    marker.set_min_size(Vec2::splat(16.0));
-    row.add(marker);
-    row.label_with_style(label, style);
-    let response = ui.add_with_response(row, id.clone());
     let response = ui.keyboard_activate(response);
     if hovered {
         ui.set_cursor_icon(crate::UiCursor::PointingHand);
@@ -119,39 +123,46 @@ pub fn radio_button(
     let hovered = ui.input().pointer_pos.is_some_and(|pointer| {
         Rect::from_min_size(hover_origin, vec2(hover_width, 24.0)).contains(pointer)
     });
-    let mut row = ui.row_centered_visual(4.0, Padding::ZERO);
-    let mut marker = row.stack(Padding::ZERO);
-    marker.set_min_size(vec2(14.0, 24.0));
-    marker.paint_circle(
-        Pos2::new(7.0, 12.0),
-        if hovered { 8.0 } else { 7.0 },
-        Some(if hovered {
-            UiColor::rgb(54, 54, 60)
-        } else {
-            theme.panel_light
-        }),
-        Some((
-            if hovered {
-                theme.grid_strong
-            } else {
-                theme.grid
-            },
-            1.0,
-        )),
-        vec2(14.0, 24.0),
+    let response = ui.add_with_response(
+        {
+            let mut ui = ui.row_centered_visual(4.0, Padding::ZERO);
+            ui.add({
+                let mut ui = ui.stack(Padding::ZERO);
+                ui.set_min_size(vec2(14.0, 24.0));
+                ui.paint_circle(
+                    Pos2::new(7.0, 12.0),
+                    if hovered { 8.0 } else { 7.0 },
+                    Some(if hovered {
+                        UiColor::rgb(54, 54, 60)
+                    } else {
+                        theme.panel_light
+                    }),
+                    Some((
+                        if hovered {
+                            theme.grid_strong
+                        } else {
+                            theme.grid
+                        },
+                        1.0,
+                    )),
+                    vec2(14.0, 24.0),
+                );
+                if checked {
+                    ui.paint_circle(
+                        Pos2::new(7.0, 12.0),
+                        8.0 / 3.0,
+                        Some(theme.text),
+                        None,
+                        vec2(14.0, 24.0),
+                    );
+                }
+                ui
+            });
+            ui.label_with_style(label, label_style(theme));
+            ui
+        },
+        id.clone(),
     );
-    if checked {
-        marker.paint_circle(
-            Pos2::new(7.0, 12.0),
-            8.0 / 3.0,
-            Some(theme.text),
-            None,
-            vec2(14.0, 24.0),
-        );
-    }
-    row.add(marker);
-    row.label_with_style(label, label_style(theme));
-    let response = ui.add_with_response(row, id.clone());
     ui.record_widget_info(WidgetInfo {
         id,
         widget_type: WidgetType::RadioButton,
@@ -230,21 +241,28 @@ pub fn spinner(ui: &mut UiBuilder, id: impl Into<String>, size: f32) -> Response
 /// Draws a switch and toggles `on` when pressed.
 pub fn switch(ui: &mut UiBuilder, id: impl Into<String>, label: &str, on: &mut bool) -> Response {
     let theme = Theme::default();
-    let mut row = ui.row_centered_visual(2.0, Padding::ZERO);
-    let mut marker = row.stack(Padding::ZERO);
-    let size = vec2(30.0, 16.0);
-    let track = Rect::from_min_size(Pos2::ZERO, size);
-    marker.paint_rect_filled(track, if *on { theme.accent } else { theme.grid }, 8.0);
-    marker.paint_circle(
-        Pos2::new(if *on { 22.0 } else { 8.0 }, 8.0),
-        6.0,
-        Some(theme.text),
-        None,
-        size,
+    let response = ui.add_with_response(
+        {
+            let mut ui = ui.row_centered_visual(2.0, Padding::ZERO);
+            ui.add({
+                let mut ui = ui.stack(Padding::ZERO);
+                let size = vec2(30.0, 16.0);
+                let track = Rect::from_min_size(Pos2::ZERO, size);
+                ui.paint_rect_filled(track, if *on { theme.accent } else { theme.grid }, 8.0);
+                ui.paint_circle(
+                    Pos2::new(if *on { 22.0 } else { 8.0 }, 8.0),
+                    6.0,
+                    Some(theme.text),
+                    None,
+                    size,
+                );
+                ui
+            });
+            ui.label_with_style(label, label_style(theme));
+            ui
+        },
+        id,
     );
-    row.add(marker);
-    row.label_with_style(label, label_style(theme));
-    let response = ui.add_with_response(row, id);
     if response.pressed() {
         *on = !*on;
     }
@@ -973,36 +991,44 @@ pub fn select(
         .input()
         .pointer_pos
         .is_some_and(|pointer| Rect::from_min_size(origin, size).contains(pointer));
-    let mut row = ui.stack(Padding::ZERO);
-    let frame = Rect::from_min_size(Pos2::ZERO, size).expand(if hovered { 1.0 } else { 0.0 });
-    row.paint_rect(
-        frame,
-        Some(if hovered {
-            UiColor::rgb(54, 54, 60)
-        } else {
-            theme.panel_light
-        }),
-        Some((
-            if hovered {
-                theme.grid_strong
-            } else {
-                theme.grid
-            },
-            1.0,
-        )),
-        5.0,
+    let response = ui.add_with_response(
+        {
+            let mut ui = ui.stack(Padding::ZERO);
+            let frame =
+                Rect::from_min_size(Pos2::ZERO, size).expand(if hovered { 1.0 } else { 0.0 });
+            ui.paint_rect(
+                frame,
+                Some(if hovered {
+                    UiColor::rgb(54, 54, 60)
+                } else {
+                    theme.panel_light
+                }),
+                Some((
+                    if hovered {
+                        theme.grid_strong
+                    } else {
+                        theme.grid
+                    },
+                    1.0,
+                )),
+                5.0,
+            );
+            ui.add({
+                let mut ui = ui.column(0.0, Padding::symmetric(8.0, 0.0));
+                ui.label_left_centered(selected, style, vec2((size.x - 32.0).max(1.0), size.y));
+                ui
+            });
+            let arrow = vec![
+                Pos2::new(size.x - 19.0, size.y * 0.5 - 3.0),
+                Pos2::new(size.x - 8.0, size.y * 0.5 - 3.0),
+                Pos2::new(size.x - 13.5, size.y * 0.5 + 3.0),
+            ];
+            ui.paint_polygon(arrow, theme.text, size);
+            ui.set_min_size(size);
+            ui
+        },
+        id.clone(),
     );
-    let mut text_column = row.column(0.0, Padding::symmetric(8.0, 0.0));
-    text_column.label_left_centered(selected, style, vec2((size.x - 32.0).max(1.0), size.y));
-    row.add(text_column);
-    let arrow = vec![
-        Pos2::new(size.x - 19.0, size.y * 0.5 - 3.0),
-        Pos2::new(size.x - 8.0, size.y * 0.5 - 3.0),
-        Pos2::new(size.x - 13.5, size.y * 0.5 + 3.0),
-    ];
-    row.paint_polygon(arrow, theme.text, size);
-    row.set_min_size(size);
-    let response = ui.add_with_response(row, id.clone());
     if hovered {
         ui.set_cursor_icon(crate::UiCursor::PointingHand);
     }
@@ -1050,10 +1076,13 @@ pub fn combo_box_labeled(
     open: &mut bool,
     options: &[&str],
 ) -> Response {
-    let mut row = ui.row(6.0, Padding::ZERO);
-    let response = combo_box(&mut row, id, value, open, options);
-    row.label(label);
-    ui.add(row);
+    let response;
+    ui.add({
+        let mut ui = ui.row(6.0, Padding::ZERO);
+        response = combo_box(&mut ui, id, value, open, options);
+        ui.label(label);
+        ui
+    });
     response
 }
 
@@ -1288,17 +1317,19 @@ pub fn color_edit_button(
         let mut channels = [color.r, color.g, color.b, color.a];
         for (index, channel) in channels.iter_mut().enumerate() {
             let mut value = f32::from(*channel);
-            let mut row = content.row_centered(6.0, Padding::ZERO);
-            row.label(["R", "G", "B", "A"][index]);
-            slider(
-                &mut row,
-                format!("{id}.channel.{index}"),
-                &mut value,
-                0.0,
-                255.0,
-                96.0,
-            );
-            content.add(row);
+            content.add({
+                let mut ui = content.row_centered(6.0, Padding::ZERO);
+                ui.label(["R", "G", "B", "A"][index]);
+                slider(
+                    &mut ui,
+                    format!("{id}.channel.{index}"),
+                    &mut value,
+                    0.0,
+                    255.0,
+                    96.0,
+                );
+                ui
+            });
             *channel = value.round().clamp(0.0, 255.0) as u8;
         }
         *color = UiColor::rgba(channels[0], channels[1], channels[2], channels[3]);
@@ -1368,18 +1399,25 @@ pub fn collapsing_header(
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
     let theme = Theme::default();
-    let mut row = ui.row_centered_visual(6.0, Padding::same(4.0));
-    row.label_with_style(if *open { "v" } else { ">" }, label_style(theme));
-    row.label_with_style(label, label_style(theme));
-    let response = ui.add_with_response(row, id);
+    let response = ui.add_with_response(
+        {
+            let mut ui = ui.row_centered_visual(6.0, Padding::same(4.0));
+            ui.label_with_style(if *open { "v" } else { ">" }, label_style(theme));
+            ui.label_with_style(label, label_style(theme));
+            ui
+        },
+        id,
+    );
     paint_hover_background(ui, &response, theme, 3.0);
     if response.clicked() {
         *open = !*open;
     }
     if *open {
-        let mut content = ui.column(4.0, Padding::symmetric(18.0, 4.0));
-        build(&mut content);
-        ui.add(content);
+        ui.add({
+            let mut ui = ui.column(4.0, Padding::symmetric(18.0, 4.0));
+            build(&mut ui);
+            ui
+        });
     }
     response
 }

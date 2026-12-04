@@ -28,23 +28,24 @@ The root implementation composes the app:
 #[teilbar_ext_impl(App)]
 impl ExampleApp {
     async fn draw(&self, cx: &Cx, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
-        let mut column = ui.column(0.0, Padding::ZERO);
+        let mut ui = ui.column(0.0, Padding::ZERO);
 
-        let header = column.child();
+        let header = ui.child();
         let header = cx.extension(EP_HEADER).draw(header).await?;
-        column.add(header);
+        ui.add(header);
 
-        let mut row = column.row(0.0, Padding::ZERO);
-        let sidebar = row.child();
-        let sidebar = cx.extension(EP_SIDEBAR).draw(sidebar).await?;
-        row.add(sidebar);
+        ui.add({
+            let mut ui = ui.row(0.0, Padding::ZERO);
+            let sidebar = ui.child();
+            let sidebar = cx.extension(EP_SIDEBAR).draw(sidebar).await?;
+            ui.add(sidebar);
 
-        let content = row.child();
-        let content = cx.extension(EP_CONTENT).draw(content).await?;
-        row.add(content);
+            let content = ui.child();
+            let content = cx.extension(EP_CONTENT).draw(content).await?;
+            ui.add(content);
 
-        column.add(row);
-        ui.add(column);
+            ui
+        });
         Ok(ui)
     }
 }

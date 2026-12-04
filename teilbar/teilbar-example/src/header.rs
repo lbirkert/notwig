@@ -13,9 +13,9 @@ impl HeaderView {
         let header_style = style
             .header
             .with_min_size(egui::vec2(ui.max_rect().width(), 76.0));
-        let mut column = ui.styled_column(header_style);
-        column.label_with_style("Teilbar Example", style.title.clone());
-        column.label_with_style("Everything is an Extension", style.muted.clone());
-        Ok(column)
+        let mut ui = ui.styled_column(header_style);
+        ui.label_with_style("Teilbar Example", style.title.clone());
+        ui.label_with_style("Everything is an Extension", style.muted.clone());
+        Ok(ui)
     }
 }
