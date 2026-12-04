@@ -4998,6 +4998,7 @@ fn builder_device_editor_renders_bool_enum_and_formatted_params() {
         node.children.iter().any(|child| has_prefix(child, prefix))
     }
     assert!(has_prefix(&scene.root, "Band 1 Frequency · "));
+    assert!(find_placed_label(&scene.root, "EQ response").is_some());
     let mut state = CoreUiState {
         ui: &mut ui_state,
         doc: &doc,

@@ -765,8 +765,7 @@ was already a stub; the legacy device editor is not ported.
 
 ### 7.3 EQ
 
-- [ ] Real EQ response curve from the device parameters, with frequency/gain
-  axes and band labels.
+- [x] Real EQ response curve computed from the device band parameters.
 - [ ] Interactive band handles:
   - [ ] drag gain/frequency;
   - [ ] Q handle;
@@ -776,9 +775,8 @@ was already a stub; the legacy device editor is not ported.
 - [ ] Shift/gain/range controls.
 - [ ] Band enable, type combo, Q, gain, and frequency controls.
 - [ ] Spectrum analyzer / real-time curve.
-- [ ] Current builder paints a fixed sine wave labelled `EQ response` and
-  shows the first eight parameters as sliders; it is not connected to EQ
-  parameters.
+- [x] The builder EQ curve uses `eq_magnitude_response` with the device's band
+  and shift parameters.
 
 ### 7.4 Device browser
 

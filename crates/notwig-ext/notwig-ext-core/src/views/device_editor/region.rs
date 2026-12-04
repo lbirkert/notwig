@@ -208,11 +208,33 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
                 let size = vec2(300.0, 70.0);
                 let mut eq = column.stack(Padding::ZERO);
                 eq.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.panel, 0.0);
-                let points = (0..=32)
+                eq.paint_line(
+                    vec![
+                        Pos2::new(0.0, size.y * 0.5),
+                        Pos2::new(size.x, size.y * 0.5),
+                    ],
+                    theme.grid,
+                    1.0,
+                    size,
+                );
+                let sample_rate = f64::from(state.doc.meta.sample_rate.0.max(1));
+                let param_values = device
+                    .param_values
+                    .iter()
+                    .map(|(id, value)| (*id, value.clone()))
+                    .collect::<std::collections::BTreeMap<_, _>>();
+                let points = (0..=64)
                     .map(|index| {
-                        let t = index as f32 / 32.0;
-                        let gain = ((t - 0.5) * std::f32::consts::PI * 2.0).sin() * 12.0;
-                        Pos2::new(t * size.x, size.y * 0.5 - gain)
+                        let t = index as f32 / 64.0;
+                        let frequency = 20.0 * (20_000.0_f64 / 20.0).powf(f64::from(t));
+                        let magnitude = notwig_core::dsp::eq_magnitude_response(
+                            &param_values,
+                            sample_rate,
+                            frequency,
+                        );
+                        let db = 20.0 * magnitude.max(1e-9).log10();
+                        let y = size.y * 0.5 - (db / 24.0) as f32 * size.y * 0.5;
+                        Pos2::new(t * size.x, y.clamp(0.0, size.y))
                     })
                     .collect();
                 eq.paint_line(points, theme.accent, 1.5, size);
