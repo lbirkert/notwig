@@ -1347,6 +1347,35 @@ fn window_impl(
     build(&mut content);
     layout.add(content);
     panel.add(layout);
+    let handle_size = vec2(14.0, 14.0);
+    let handle_rect = Rect::from_min_size(
+        Pos2::new(
+            (size.x - handle_size.x).max(0.0),
+            (size.y - handle_size.y).max(0.0),
+        ),
+        handle_size,
+    );
+    let mut handle = panel.child_at(handle_rect);
+    handle.paint_line(
+        vec![Pos2::new(4.0, 13.0), Pos2::new(13.0, 4.0)],
+        theme.grid_strong,
+        1.5,
+        handle_size,
+    );
+    handle.paint_line(
+        vec![Pos2::new(8.0, 13.0), Pos2::new(13.0, 8.0)],
+        theme.grid_strong,
+        1.5,
+        handle_size,
+    );
+    handle.set_min_size(handle_size);
+    let resize = panel.overlay_with_response(handle, handle_rect, format!("{id}.resize"));
+    if resize.dragged() {
+        *rect = Rect::from_min_size(
+            rect.min,
+            (rect.size() + resize.drag_delta()).max(vec2(240.0, 150.0)),
+        );
+    }
     panel.set_min_size(size);
     ui.overlay(panel, *rect);
     closed

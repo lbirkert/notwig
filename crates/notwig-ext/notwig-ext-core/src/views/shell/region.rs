@@ -1114,14 +1114,21 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         "dsp",
         "DSP Load",
         egui::Rect::from_min_size(
-            egui::pos2(screen.center().x - 300.0, screen.top() + 80.0),
-            vec2(600.0, 420.0),
+            egui::pos2(screen.center().x - 450.0, screen.top() + 80.0),
+            vec2(900.0, 450.0),
         ),
         state.ui.dsp_open,
         |ui, state| {
+            if state
+                .ctx
+                .input(|input| input.key_pressed(egui::Key::Escape))
+            {
+                state.ui.dsp_open = false;
+                return;
+            }
             let dsp = &state.runtime.dsp;
-            let chart_width = 560.0;
-            let chart_height = 190.0;
+            let chart_width = ui.available_size().x.max(200.0);
+            let chart_height = (ui.available_size().y - 210.0).clamp(120.0, 260.0);
             let mut chart = ui.stack(Padding::ZERO);
             chart.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, vec2(chart_width, chart_height)),
@@ -1182,15 +1189,38 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                 ),
                 ("Timing", dsp.timing.clone()),
             ];
-            for (label, value) in info_rows {
-                ui.label_with_style(
-                    format!("{label}: {value}"),
-                    UiTextStyle {
-                        font: UiFont::proportional(12.0),
-                        color: theme.text,
-                    },
-                );
+            let mut cards = ui.column(4.0, Padding::ZERO);
+            for row in info_rows.chunks(3) {
+                let mut card_row = cards.row(4.0, Padding::ZERO);
+                for (label, value) in row {
+                    let mut card = card_row.stack(Padding::same(6.0));
+                    let size = vec2(180.0, 40.0);
+                    card.paint_rect(
+                        Rect::from_min_size(Pos2::ZERO, size),
+                        Some(theme.panel),
+                        Some((theme.grid, 1.0)),
+                        3.0,
+                    );
+                    card.label_with_style(
+                        (*label).to_owned(),
+                        UiTextStyle {
+                            font: UiFont::proportional(10.0),
+                            color: theme.text_muted,
+                        },
+                    );
+                    card.label_with_style(
+                        value.clone(),
+                        UiTextStyle {
+                            font: UiFont::proportional(12.0),
+                            color: theme.text,
+                        },
+                    );
+                    card.set_min_size(size);
+                    card_row.add(card);
+                }
+                cards.add(card_row);
             }
+            ui.add(cards);
             if ui.button_with_id("dsp.close", "Close").pressed() {
                 state.ui.dsp_open = false;
             }
@@ -1202,12 +1232,19 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         "render",
         "Render Mixdown",
         egui::Rect::from_min_size(
-            egui::pos2(screen.center().x - 240.0, screen.top() + 80.0),
-            vec2(480.0, 420.0),
+            egui::pos2(screen.center().x - 260.0, screen.top() + 80.0),
+            vec2(520.0, 460.0),
         ),
         state.ui.render_open,
         |ui, state| {
             use crate::intent::{ExportBitDepth, ExportFormat};
+            if state
+                .ctx
+                .input(|input| input.key_pressed(egui::Key::Escape))
+            {
+                state.ui.render_open = false;
+                return;
+            }
             ui.label_with_style(
                 "Format",
                 UiTextStyle {
@@ -1287,17 +1324,37 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                     color: theme.text,
                 },
             );
-            let mut start = state.ui.render_start.as_f64() as f32;
+            let mut start = state.ui.render_start.as_f64();
+            let mut end = state.ui.render_end.as_f64();
+            let mut fields = ui.column(2.0, Padding::ZERO);
+            let mut start_row = fields.row_centered(6.0, Padding::ZERO);
+            start_row.label_with_style(
+                "Start",
+                UiTextStyle {
+                    font: UiFont::proportional(10.0),
+                    color: theme.text_muted,
+                },
+            );
             let start_response =
-                notwig_ui::widgets::slider(ui, "render.start", &mut start, 0.0, 512.0, 260.0);
-            if start_response.dragged() || start_response.pressed() {
-                state.ui.render_start = notwig_ext_api::beats_to_time(f64::from(start.max(0.0)));
-            }
-            let mut end = state.ui.render_end.as_f64() as f32;
+                notwig_ui::widgets::drag_value(&mut start_row, "render.start", &mut start, 0.01);
+            fields.add(start_row);
+            let mut end_row = fields.row_centered(6.0, Padding::ZERO);
+            end_row.label_with_style(
+                "End",
+                UiTextStyle {
+                    font: UiFont::proportional(10.0),
+                    color: theme.text_muted,
+                },
+            );
             let end_response =
-                notwig_ui::widgets::slider(ui, "render.end", &mut end, 0.0, 512.0, 260.0);
-            if end_response.dragged() || end_response.pressed() {
-                state.ui.render_end = notwig_ext_api::beats_to_time(f64::from(end.max(0.0)));
+                notwig_ui::widgets::drag_value(&mut end_row, "render.end", &mut end, 0.01);
+            fields.add(end_row);
+            ui.add(fields);
+            if start_response.dragged() || end_response.dragged() {
+                let start = start.max(0.0);
+                let end = end.max(start + 1.0 / 16.0);
+                state.ui.render_start = notwig_ext_api::beats_to_time(start);
+                state.ui.render_end = notwig_ext_api::beats_to_time(end);
             }
             let bar_length = state.doc.meta.bar_length();
             let beat_length = state.doc.meta.beat_length();

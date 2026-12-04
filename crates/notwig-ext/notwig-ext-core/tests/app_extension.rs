@@ -4113,3 +4113,102 @@ fn builder_shell_overlays_show_progress_and_retry_actions() {
             .any(|intent| matches!(intent, notwig_ext_core::UiIntent::RestartAudioEngine))
     );
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_render_and_dsp_windows_have_chrome_and_escape() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let mut ui_state = AppUiState::default();
+    ui_state.render_open = true;
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(egui::vec2(1280.0, 800.0));
+    assert!(find_placed_label(&scene.root, "Start").is_some());
+    assert!(find_placed_label(&scene.root, "End").is_some());
+    assert!(find_placed_button(&scene.root, "WAV").is_some());
+    assert!(find_placed_button(&scene.root, "16-bit").is_some());
+
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            }],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(shell.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert!(!ui_state.render_open);
+
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        },
+        |_| {},
+    );
+    ui_state.dsp_open = true;
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(egui::vec2(1280.0, 800.0));
+    assert!(find_placed_label(&scene.root, "Block").is_some());
+    assert!(find_placed_label(&scene.root, "Load (AVG)").is_some());
+    assert!(find_placed_label(&scene.root, "Timing").is_some());
+
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            }],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(shell.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert!(!ui_state.dsp_open);
+}

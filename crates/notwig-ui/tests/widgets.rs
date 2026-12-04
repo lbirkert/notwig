@@ -706,3 +706,18 @@ fn resize_handle_axis_selects_the_cursor() {
     let _ = notwig_ui::widgets::resize_handle_axis(&mut ui, "resize", vec2(200.0, 6.0), true);
     assert_eq!(ui.cursor(), Some(notwig_ui::UiCursor::ResizeVertical));
 }
+
+#[test]
+fn window_resizes_from_the_corner_handle() {
+    let mut rect = Rect::from_min_size(Pos2::new(50.0, 60.0), vec2(300.0, 200.0));
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(340.0, 250.0)),
+        pointer_down: true,
+        active_id: Some("win.resize".into()),
+        pointer_delta: vec2(40.0, 30.0),
+        ..Default::default()
+    });
+    notwig_ui::widgets::window(&mut ui, "win", &mut rect, "Window", |_| {});
+    assert_eq!(rect.width(), 340.0);
+    assert_eq!(rect.height(), 230.0);
+}

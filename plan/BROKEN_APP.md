@@ -96,6 +96,10 @@ Checked against the current tree:
   width, scrolls vertically with persisted offset, shows a painted collapse
   handle, and collapses below the drag threshold with a `Drag left to collapse`
   tooltip.
+- **Render/DSP windows**: windows are draggable and corner-resizable; render
+  has format/bit-depth selectors and exact start/end drag fields with Escape
+  close; DSP has a responsive chart, horizontal stat cards, Escape close, and
+  the shared resize handle.
 - **Shell overlays**: notification cards include determinate/indeterminate
   bars, render progress includes percentage/cancel, engine crashes offer a
   restart action, and device-lost overlays include a second explanation line
