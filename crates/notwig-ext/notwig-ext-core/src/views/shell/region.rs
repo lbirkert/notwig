@@ -2069,6 +2069,51 @@ struct BrowserChoice {
     category: BrowserCategory,
 }
 
+fn browser_row(
+    ui: &mut UiBuilder,
+    id: String,
+    label: &str,
+    selected: bool,
+    theme: Theme,
+) -> notwig_ext_api::Response {
+    let mut row = ui.stack(Padding::ZERO);
+    let size = vec2(250.0, 22.0);
+    row.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, size),
+        if selected {
+            theme.accent_dim
+        } else {
+            theme.panel
+        },
+        3.0,
+    );
+    row.label_left_centered(
+        label,
+        UiTextStyle {
+            font: UiFont::proportional(12.0),
+            color: if selected {
+                theme.text
+            } else {
+                theme.text_muted
+            },
+        },
+        vec2(244.0, size.y),
+    );
+    row.set_min_size(size);
+    let response = ui.add_with_response(row, id);
+    if response.hovered() {
+        ui.set_cursor_icon(crate::UiCursor::PointingHand);
+        ui.paint_rect_at(
+            response.rect.min,
+            Rect::from_min_size(Pos2::ZERO, response.rect.size()),
+            None,
+            Some((theme.grid_strong, 1.0)),
+            3.0,
+        );
+    }
+    response
+}
+
 fn device_browser_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     let Some(mut browser) = state.ui.device_browser.take() else {
         return;
@@ -2247,9 +2292,14 @@ fn device_browser_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                     } else {
                         format!("{prefix}{}  ·  {tag}", choice.name)
                     };
-                    if rows
-                        .button_with_id(format!("device.browser.{}", choice.type_id), label)
-                        .pressed()
+                    if browser_row(
+                        &mut rows,
+                        format!("device.browser.{}", choice.type_id),
+                        &label,
+                        selected,
+                        theme,
+                    )
+                    .pressed()
                     {
                         chosen = Some((*choice).clone());
                     }

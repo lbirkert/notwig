@@ -783,7 +783,7 @@ was already a stub; the legacy device editor is not ported.
 - [x] `Add Device` window with search focus, search hint, selected row, and
   keyboard Up/Down/Enter/Escape.
 - [x] Stock / Extensions / Plugins sections and tags.
-- [ ] Device row hover/selection colours and pointer cursor.
+- [x] Device row hover/selection colours and pointer cursor.
 - [x] Scroll to the selected row.
 - [x] Opening the browser from an insertion point passes
   `DeviceBrowserState.index`.
