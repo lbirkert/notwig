@@ -1,23 +1,41 @@
-# Motivation
+# Increasing Demands on Software
 
-Most applications have their shape decided on the first day. You open a project and see a window with a header, a sidebar, a main area, and a status line. That is what the program is. When somebody wants a different sidebar, you add an option. When they want a panel of their own, you add a plugin API. After a while the application is mostly hooks around the original shape, and the hooks are harder to change than the code they were meant to extend.
+The demands placed on modern software have changed considerably over the past few years. Users expect applications to offer an increasingly broad range of features, integrate with their existing workflows, and accommodate highly individual requirements. At the same time, applications have become increasingly easy to replace. When a competing product offers a better feature set or fits a particular workflow more closely, users have fewer reasons to stay.
 
-I think there is a better way to start.
+For application developers, this creates a difficult trade-off. Feature quality and feature quantity both require development time, but the resources available to a team are finite. Every additional feature introduces implementation, maintenance, and testing costs. Small development teams in particular struggle to keep up with growing feature demands without compromising the quality of the software they already maintain.
 
-A collection of extensions working together in an ordered way can produce any application imaginable. Nothing has to be the core. The window, the header, the file format, the tool somebody added last week — each of them is an extension, fitted into a place the host chose and arranged so the pieces make sense together. You decide the order and the contracts. The extensions decide what happens inside them.
+The *Everything Is An Extension* paradigm addresses this problem by making users responsible for extending the functionality of their applications. Instead of implementing every conceivable feature, developers provide a well-designed application foundation and a set of contracts through which additional functionality can be integrated. Users can then assemble collections of extensions that match their individual requirements.
 
-That changes who gets to build. A user can replace one part without waiting for a release or forking the repository. Someone outside your team can add a feature by writing code against a small trait, not by learning your whole application. If several applications agree on the same contracts, one extension works in all of them. The ecosystem gathers around those contracts instead of scattering into a private plugin API per program. There is less to write and less to keep in sync. An application becomes harder to replace, because it can grow without being torn apart and rebuilt.
+This allows development teams to concentrate their resources on the quality, stability, and capabilities of the application foundation, while the extension ecosystem takes responsibility for much of the variation in functionality demanded by individual users. It also makes applications less vulnerable to replacement: users can adapt their existing software to new requirements without having to migrate to another product whenever a particular feature is missing.
 
-That is the idea behind Teilbar.
+An important consequence is that extensions can become reusable across applications. When different applications implement the same extension contracts, developers can distribute functionality without maintaining separate integrations for every host. Over time, this creates a shared ecosystem in which improvements, integrations, and entirely new features can benefit multiple applications.
 
-## The Ecosystem
+# The Rust Ecosystem
 
-Rust is not the problem. Traits describe boundaries cleanly, the compiler checks both sides, and Cargo makes code easy to share. What is missing is the ecosystem around extension-based applications. There is no widely used set of crates that says how a host declares a slot, how an extension describes what it contributes, how it gets packaged, or how it is loaded. Every team ends up inventing those pieces again.
+Extension-based applications are commonly built using languages and runtimes with established support for dynamically loading and executing code. JavaScript and Python are prominent examples. Their runtime environments provide mechanisms for importing modules dynamically, and established application ecosystems such as Visual Studio Code demonstrate how extensive functionality can be distributed through independently developed extensions. [Sources: VS Code Extension API](https://code.visualstudio.com/api), [Python extension and embedding documentation](https://docs.python.org/3/library/)
 
-The obvious answer is a dynamic library, but that carries a cost. Rust has no stable ABI, so a host and a plugin have to agree on much more than a function signature. People fall back to C-shaped exports, and then the Rust types they wanted to share are gone. A version mismatch becomes a failure at load time. A dylib also lives in the host's address space: it can hold a pointer into host memory, corrupt state, or bring the whole process down. Sometimes that is acceptable. Often it is not.
+Rust provides many of the language-level features needed to implement this architecture. Traits allow developers to define explicit contracts, and Cargo provides an established distribution and dependency management system. However, there is no broadly adopted, cross-platform ecosystem that provides a common foundation for building extension-based Rust applications.
 
-A browser gives you even less to work with. There are no dylibs, no `dlopen`, and no shared address space. WASM modules do not link to each other the way native libraries do. Web Workers and shared memory exist, but the coordination code starts to dominate the application.
+One difficulty is the runtime loading of independently compiled Rust code. Rust does not guarantee a stable ABI, meaning that Rust types and trait objects cannot safely be exchanged between independently compiled dynamic libraries without additional compatibility guarantees. Existing approaches therefore commonly rely on C-compatible interfaces or specialized ABI-stability frameworks. Both introduce additional constraints on how extensions are implemented and distributed.
 
-The UI is where the gap becomes most visible. egui works well inside a single WASM module. What does not work is handing the host's `egui::Context` to a guest and letting the guest draw into it. Fonts, textures, painter state, and input all live on the host side. And if every extension draws raw widgets with its own spacing and styling, the result stops feeling like one application. It feels like several applications glued together.
+WebAssembly introduces further complications. Browsers do not provide the native dynamic library loading mechanisms available on desktop operating systems. WebAssembly modules have separate memories and execution environments by default, so extensions cannot simply share Rust objects or link against one another as ordinary native libraries.
 
-So the boundary has to be smaller than a UI toolkit: values in, values out, with the host doing the painting and the runtime doing the connecting. That is the gap Teilbar fills.
+Browser execution also imposes restrictions on concurrency. Although WebAssembly threads and shared memory are supported in suitable environments, their use depends on browser capabilities, deployment requirements, and explicit synchronization. Web Workers execute in separate contexts and communicate through message passing. An extension architecture that assumes shared memory or unrestricted thread creation therefore cannot be transferred directly to the browser.
+
+These differences make it difficult to establish a single extension interface that works consistently across native and browser environments without sacrificing performance or introducing substantial platform-specific infrastructure.
+
+## The UI Composition Problem
+
+User interfaces introduce another significant challenge. Most Rust UI libraries are designed around a single application that owns the UI framework, its rendering context, and the associated state. They generally do not provide a standard mechanism for composing interfaces from independently loaded components running across execution boundaries.
+
+This becomes particularly apparent with immediate-mode frameworks such as egui.
+
+An egui application operates through an `egui::Context`, which manages the state required to process input and produce rendering output. This includes resources such as fonts, textures, input state, and painter information. Within a single application, individual components can access this context and contribute their UI during each frame.
+
+However, this model does not translate directly across WebAssembly module boundaries. A guest module cannot simply receive the host's Rust `egui::Context` and use it as though it were part of the same application. The underlying types, memory ownership, and execution contexts are not shared in the required way.
+
+A communication mechanism would therefore be necessary to transport UI contributions across the boundary. Simply forwarding raw widget calls would also leave each extension responsible for its own presentation decisions, making it difficult for the host to maintain consistent styling, layout, and interaction behavior.
+
+The host needs to retain control over rendering while allowing extensions to contribute meaningful UI elements. This requires an interface that operates independently of the underlying UI framework and can represent contributions as data rather than relying on shared framework state.
+
+Teilbar addresses these challenges by providing a common extension infrastructure based on explicit contracts and communication across execution boundaries.
