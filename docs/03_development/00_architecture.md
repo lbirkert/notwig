@@ -108,7 +108,7 @@ Edges in detail:
 | `cargo-notwig-ext` | `notwig-ext-api` | Scaffolding and packaging. |
 | `notwig-engine` | `notwig-core`; optional `effekt`, `effekt-editor` | Real-time execution and plugin hosting. |
 | `notwig-app` | `notwig-core`, `notwig-project`, `notwig-ext-core`, `notwig-ext-api`, `notwig-ext`, `notwig-engine` | Native binary and browser cdylib; renderer and web entry live here. |
-| `effekt` | none (separate workspace) | Effekt plugin wrappers consumed by `notwig-engine::plugins`. |
+| `effekt` | none (standalone workspace at `effekt/`) | Effekt plugin wrappers consumed by `notwig-engine::plugins`. |
 
 The graph must stay acyclic. Shared boundary types belong in the lowest crate
 that needs them; most cross-layer types live in `notwig-core`.
@@ -278,7 +278,7 @@ engine.
 | `notwig-ui` | Pure `egui` palette, drag helpers, no-paint layout core, and the `UiBuilder` input/action model | Workspace dependencies, domain or extension types, canonical state |
 | `notwig-app` | Composition, workspace policy, audio I/O, thread wiring, dialogs, history | Reusable domain/DSP logic |
 | `notwig-app` | Browser entry point, wasm-bindgen handle, WebRunner startup | UI/domain/DSP behavior |
-| `effekt` | VST3/VST2/CLAP/LV2/AU/AU3 wrapper crates outside the workspace | Notwig domain or UI behavior |
+| `effekt` | Standalone VST3/VST2/CLAP/LV2/AU/AU3 workspace at `effekt/` | Notwig domain or UI behavior |
 
 ## Threads and processes
 

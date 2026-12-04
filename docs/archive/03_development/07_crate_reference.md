@@ -21,14 +21,14 @@ This page is a quick map of the workspace crates. Each crate also has a
 | `notwig-app` | Composition, workspace policy, audio I/O, thread wiring, dialogs, history | UI, project, core/DSP, engine, plugins, extensions |
 | `notwig-web` | Browser entry point, wasm-bindgen handle, WebRunner startup | `notwig-app` on wasm targets |
 
-`effekt` is a self-contained project under `crates/effekt/`, included
-as members of the main Cargo workspace. It vendors the VST3, VST2, CLAP, LV2,
+`effekt` is a standalone Cargo workspace under `effekt/`. It vendors the
+VST3, VST2, CLAP, LV2,
 AU v2, and AU v3 wrapper crates used by `notwig-plugins`, plus
 `effekt-ara` (the framework-level ARA host runtime) and
 `effekt-editor` (native editor-window hosting). Its crates do not depend on
 Notwig crates; it has its own README, architecture guide, examples, license
 files, and package metadata so another host can use it independently. See
-[`crates/effekt/ARCHITECTURE.md`](../../crates/effekt/ARCHITECTURE.md).
+[`effekt/ARCHITECTURE.md`](../../effekt/ARCHITECTURE.md).
 
 ## Where to make a change
 
@@ -64,7 +64,7 @@ files, and package metadata so another host can use it independently. See
 - `crates/notwig-ui/README.md`
 - `crates/notwig-app/README.md`
 - `crates/notwig-web/README.md`
-- `crates/effekt/*/README.md`
+- `effekt/*/README.md`
 
 ## Development documents
 

@@ -23,8 +23,8 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
-effekt = { path = "../effekt/effekt", default-features = false, optional = true }
-effekt-editor = { path = "../effekt/effekt-editor" }
+effekt = { path = "../../effekt/effekt", default-features = false, optional = true }
+effekt-editor = { path = "../../effekt/effekt-editor" }
 
 [lints]
 workspace = true

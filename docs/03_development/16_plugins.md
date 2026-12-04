@@ -12,7 +12,7 @@ Related: [`Audio Processing`](02_audio_processing.md),
 
 ## Effekt plugin host
 
-Effekt is a self-contained plugin-host library under `crates/effekt`. It is not
+Effekt is a standalone plugin-host workspace under `effekt/`. It is not
 coupled to Notwig crates and has its own architecture guide, examples, and
 license files. Notwig consumes it through `notwig-engine::plugins`; Effekt
 knows formats and native windows, while Notwig owns
@@ -39,7 +39,7 @@ flowchart TB
   Editor --> Core
 ```
 
-| Rack crate | Responsibility |
+| Effekt crate | Responsibility |
 | --- | --- |
 | `effekt-core` | Format-agnostic traits and values: `PluginScanner`, `PluginCore`, `Plugin<S>`, `PluginEditor`, `ProcessContext`, `WindowHandle` |
 | `effekt-<format>` | One native SDK/ABI per crate; discovers descriptors, loads instances, maps parameters/state/latency/editor |
@@ -335,7 +335,7 @@ runs the ignored integration tests.
 | --- | --- |
 | `tests/plugin_integration.rs` | Per-format discovery, descriptor shape, load, capabilities, editor capability, latency expectations, parameter updates, state round-trip, wrong-UID rejection, corrupt-state safety, re-prepare at another rate/block size, zero-frame and silent blocks, and repeated instantiation. |
 | `tests/plugin_editor.rs` | `NativePluginWindow` open/size/pump/focus, host-to-editor parameter change, editor state save/load, and reopen on macOS, Linux X11/Wayland, and Windows. |
-| `tests/plugin_format_parity.rs` | Installed-plugin matrix: groups the same plugin across formats, compares native editor size and PNG content, randomizes matched parameters, renders the same clip through each format, aligns by reported latency, and writes a JSON report plus failure artifacts. Run through `scripts/test-plugin-parity.sh`. |
+| `tests/plugin_format_parity.rs` | Installed-plugin matrix: groups the same plugin across formats, compares native editor size and PNG content, randomizes matched parameters, renders the same clip through each format, aligns by reported latency, and writes a JSON report plus failure artifacts. Run through `effekt/scripts/test-plugin-parity.sh`. |
 
 The format matrix is intentionally explicit about adapter gaps:
 
@@ -359,5 +359,5 @@ Run the matrix manually:
 cargo install cargo-truce --version 6.3.0
 scripts/test-plugins.sh
 NOTWIG_PLUGIN_TEST_AU3=1 scripts/test-plugins.sh   # macOS AU v3 as well
-scripts/test-plugin-parity.sh                     # installed-plugin format parity
+effekt/scripts/test-plugin-parity.sh                     # installed-plugin format parity
 ```

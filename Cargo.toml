@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-exclude = ["crates/teilbar"]
+exclude = ["teilbar", "effekt"]
 members = [
   "crates/notwig-core",
   "crates/notwig-project",
@@ -14,16 +14,6 @@ members = [
   "crates/notwig-ext/notwig-ext",
   "crates/notwig-ui",
   "crates/notwig-app",
-  "crates/effekt/effekt",
-  "crates/effekt/effekt-core",
-  "crates/effekt/effekt-editor",
-  "crates/effekt/effekt-clap",
-  "crates/effekt/effekt-vst2",
-  "crates/effekt/effekt-vst3",
-  "crates/effekt/effekt-lv2",
-  "crates/effekt/effekt-au",
-  "crates/effekt/effekt-au3",
-  "crates/effekt/effekt-ara",
 ]
 
 [workspace.package]

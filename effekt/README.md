@@ -7,36 +7,22 @@ all major plugin formats.
 
 ## Support matrix
 
-Legend: ✅ Tested · ⚠️ Untested · 🚧 Planned · ❌ Not Planned
+Legend: ✅ Tested · ⚠️ Untested · 🚧 Planned · ❌ Not Planned. `x64` means `x86_64`.
 
 Tested means validated end-to-end with real plugins on that target. **Only
 Apple Silicon is currently tested this way.** Other entries describe
 implementation support, not verified test coverage. LV2 and ARA are opt-in
 and are not yet part of that end-to-end coverage.
 
-### 64-bit desktop
-
-| Format | macOS x86_64 | macOS arm64 | Linux x86_64 | Linux arm64 | Windows x86_64 | Windows arm64 |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| CLAP | ⚠️ | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
-| VST3 | ⚠️ | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
-| VST 2.4 | ⚠️ | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
-| LV2 | ⚠️ | ⚠️ | ⚠️ | ⚠️ | 🚧 | 🚧 |
-| AU v2 | ⚠️ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| AU v3 | ⚠️ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| ARA | ⚠️ | ⚠️ | ⚠️ | ❌ | ⚠️ | ❌ |
-
-### 32-bit x86 desktop
-
-| Format | macOS x86 | Linux x86 | Windows x86 |
-| --- | :---: | :---: | :---: |
-| CLAP | ❌ | ⚠️ | ⚠️ |
-| VST3 | ❌ | ⚠️ | ⚠️ |
-| VST 2.4 | ❌ | ⚠️ | ⚠️ |
-| LV2 | ❌ | ⚠️ | 🚧 |
-| AU v2 | ❌ | ❌ | ❌ |
-| AU v3 | ❌ | ❌ | ❌ |
-| ARA | ❌ | ❌ | ❌ |
+| Format | macOS x64 | macOS arm64 | macOS x86 | Linux x64 | Linux arm64 | Linux x86 | Windows x64 | Windows arm64 | Windows x86 |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| CLAP | ⚠️ | ✅ | ❌ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
+| VST3 | ⚠️ | ✅ | ❌ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
+| VST 2.4 | ⚠️ | ✅ | ❌ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
+| LV2 | ⚠️ | ⚠️ | ❌ | ⚠️ | ⚠️ | ⚠️ | 🚧 | 🚧 | 🚧 |
+| AU v2 | ⚠️ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| AU v3 | ⚠️ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| ARA | ⚠️ | ⚠️ | ❌ | ⚠️ | ❌ | ❌ | ⚠️ | ❌ | ❌ |
 
 Native editor windows: macOS AppKit, Linux X11/Wayland, Windows Win32.
 
@@ -75,7 +61,7 @@ The umbrella enables CLAP, VST3, and VST 2.4 by default. LV2, AU v2, AU v3,
 native editor hosting, and ARA are opt-in features. To keep the dependency
 graph small, depend on a per-format crate directly.
 
-Run the included examples from the Notwig repository root:
+Run the included examples from the Effekt workspace root:
 
 ```sh
 cargo run -p effekt --example scan

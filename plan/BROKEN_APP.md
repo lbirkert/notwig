@@ -158,7 +158,7 @@ contain migration regressions:
 - `crates/notwig-core`
 - `crates/notwig-engine`
 - `crates/notwig-project`
-- `crates/effekt`
+- `effekt`
 - `crates/notwig-ext/notwig-ext`
 - `crates/notwig-ext/notwig-ext-devices`
 - `crates/notwig-ext/cargo-notwig-ext`

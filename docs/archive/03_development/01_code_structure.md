@@ -33,9 +33,8 @@ and test layer before editing.
     notwig-ui/
     notwig-app/
     notwig-web/              wasm-bindgen browser entry point
-    effekt/             vendored VST3/VST2/CLAP/LV2/AU/AU3 host crates
-                             plus effekt-ara and a pinned ara2-bridge-host
-                             fork (part of the main Cargo workspace, separate project layout)
+    effekt/             standalone VST3/VST2/CLAP/LV2/AU/AU3 workspace
+                             plus effekt-ara and a vendored ARA bridge
 ```
 
 Every crate has a `README.md` describing its purpose and boundaries. The
@@ -65,8 +64,8 @@ notwig-core -> (no workspace dependencies)
 ```
 
 `crates/notwig-ext/` groups the extension SDK, host, examples, and CLI like
-`crates/effekt/` groups the plugin-host crates. The group folder has its own
-README but is not a crate.
+`effekt/` is a standalone workspace for the plugin-host crates. It has its
+own README, architecture guide, and license files.
 
 The graph must stay acyclic. Shared boundary types belong in the lowest crate
 that needs them; most cross-layer types live in `notwig-core`.

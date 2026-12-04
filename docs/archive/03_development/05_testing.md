@@ -51,7 +51,7 @@ cargo install cargo-truce --version 6.3.0
 scripts/test-plugins.sh          # CLAP/VST3/VST2, plus LV2 when lilv is installed
 NOTWIG_PLUGIN_TEST_AU3=1 scripts/test-plugins.sh   # macOS AU v2 + AU v3
 scripts/test-plugins.sh --editor-only              # only native editor windows
-scripts/test-plugin-parity.sh    # installed plugins across formats
+effekt/scripts/test-plugin-parity.sh    # installed plugins across formats
 
 # Cargo-native parity path (defaults to CLAP/VST3/VST2):
 cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio --no-gui
@@ -61,7 +61,7 @@ The script builds `crates/notwig-plugins/tests/fixtures/truce_test_plugin`,
 sets `LV2_PATH`, and runs the ignored `plugin_integration` tests. Native editor
 tests run on macOS, Linux (X11/Wayland), and Windows; Linux needs a display
 session (`xvfb-run` for headless X11). Windows runs the same script from Git
-Bash/MSYS, or `scripts/test-plugin-parity.ps1` for parity. LV2 is skipped on
+Bash/MSYS, or `effekt/scripts/test-plugin-parity.ps1` for parity. LV2 is skipped on
 Windows because the runner does not install lilv. All enabled formats exercise parameter updates and state
 round-trips; VST3/VST2 values are normalized while CLAP/LV2/AU use native units.
 
@@ -136,7 +136,7 @@ tables below summarize test groups. One row can cover several test functions.
 | Engine control exchange and prepared runtimes | ✅ Implemented | ⭐⭐⭐⭐⭐ | `notwig-engine/tests/control.rs` covers the shared slot, fixed-frame sync interval, prepared-runtime installation, transport application, and playhead publication. |
 | Plugin scan, cache, and blacklist | ✅ Implemented | ⭐⭐⭐⭐ | |
 | Real plugin load and process (CLAP/VST3/VST2/LV2/AU) | ✅ Implemented | ⭐⭐⭐⭐⭐ | Manual `scripts/test-plugins.sh` builds the truce fixture and runs `notwig-plugins/tests/plugin_integration.rs`: discovery, load, capabilities, parameter updates, state round-trip, latency, re-prepare, silence, zero-frame blocks, and repeated instantiation. |
-| Installed plugin cross-format parity | ✅ Implemented | ⭐⭐⭐⭐ | `cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio` or `scripts/test-plugin-parity.sh` runs `plugin_format_parity.rs` on macOS, Linux, and Windows: groups the same installed plugin across formats, compares editor size and PNG content across native windows, randomizes matched parameters deterministically, renders one generated clip per format, aligns by reported latency, and writes a JSON report plus failure artifacts. |
+| Installed plugin cross-format parity | ✅ Implemented | ⭐⭐⭐⭐ | `cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio` or `effekt/scripts/test-plugin-parity.sh` runs `plugin_format_parity.rs` on macOS, Linux, and Windows: groups the same installed plugin across formats, compares editor size and PNG content across native windows, randomizes matched parameters deterministically, renders one generated clip per format, aligns by reported latency, and writes a JSON report plus failure artifacts. |
 | Plugin delay compensation across tracks | 🧪 Partial | ⭐⭐⭐⭐⭐ | `notwig-engine/tests/pdc.rs` covers flat and nested latent tracks and send-vs-direct phase coherence. Hosted plugin latency is queried through the vendored VST3/VST2/AU wrappers but is not exercised by the headless test suite. |
 
 ## Unit tests

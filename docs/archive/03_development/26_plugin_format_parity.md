@@ -13,7 +13,7 @@ VST3, and VST2:
 cargo test -p notwig-plugins --test plugin_format_parity -- --no-audio
 ```
 
-`scripts/test-plugin-parity.sh` is a convenience wrapper that enables the
+`effekt/scripts/test-plugin-parity.sh` is a convenience wrapper that enables the
 formats available on the host OS, sets the platform cache path, and writes a
 timestamped report. `cargo test --workspace` does not run it; the harness skips
 itself unless `NOTWIG_PLUGIN_PARITY=1` is set.

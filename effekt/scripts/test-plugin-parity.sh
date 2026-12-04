@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Cross-format parity scan for installed plugins.
 #
+# This wrapper lives with Effekt, but the parity harness itself currently
+# lives in the Notwig workspace (`notwig-engine`).
+#
 # Scans the platform plugin locations, groups the same plugin across the
 # formats that are installed, compares native editor size/content, randomizes
 # matched parameters, renders a generated clip through
@@ -8,15 +11,15 @@
 # artifacts.
 #
 # Usage:
-#   scripts/test-plugin-parity.sh
-#   scripts/test-plugin-parity.sh --filter=pro
-#   scripts/test-plugin-parity.sh --formats=clap,vst3 --rounds=1
-#   scripts/test-plugin-parity.sh --no-gui --audio-tolerance=0.005
-#   scripts/test-plugin-parity.sh --au3
-#   scripts/test-plugin-parity.sh --cache --jobs=4
-#   scripts/test-plugin-parity.sh --no-cache --rescan
-#   scripts/test-plugin-parity.sh --quick
-#   NOTWIG_PLUGIN_PARITY_FEATURES=clap,vst3,lv2 scripts/test-plugin-parity.sh
+#   effekt/scripts/test-plugin-parity.sh
+#   effekt/scripts/test-plugin-parity.sh --filter=pro
+#   effekt/scripts/test-plugin-parity.sh --formats=clap,vst3 --rounds=1
+#   effekt/scripts/test-plugin-parity.sh --no-gui --audio-tolerance=0.005
+#   effekt/scripts/test-plugin-parity.sh --au3
+#   effekt/scripts/test-plugin-parity.sh --cache --jobs=4
+#   effekt/scripts/test-plugin-parity.sh --no-cache --rescan
+#   effekt/scripts/test-plugin-parity.sh --quick
+#   NOTWIG_PLUGIN_PARITY_FEATURES=clap,vst3,lv2 effekt/scripts/test-plugin-parity.sh
 #
 # Requirements:
 #   macOS, Linux (X11), or Windows 11.
@@ -25,7 +28,7 @@
 #   AU/AU v3 are macOS-only; AU v3 is opt-in.
 #
 # The same workflow is available without this script:
-#   cargo test -p notwig-plugins --test plugin_format_parity \
+#   cargo test --manifest-path /path/to/notwig/Cargo.toml -p notwig-engine --test plugin_format_parity \
 #     --features clap,vst3,vst2 -- --no-audio [harness args]
 #
 # The report defaults to target/plugin-parity/run-<timestamp>/report.json.
@@ -46,7 +49,7 @@
 #   --quick          1 round, 0.5s audio, 250ms GUI settle
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 run_dir="${NOTWIG_PLUGIN_PARITY_DIR:-$ROOT/target/plugin-parity/run-$(date +%Y%m%d-%H%M%S)}"
 report="${NOTWIG_PLUGIN_PARITY_REPORT:-$run_dir/report.json}"
@@ -167,7 +170,7 @@ fi
 echo "==> jobs: $jobs"
 echo "==> report: $report"
 echo "==> artifacts: $artifacts"
-cargo test -p notwig-plugins \
+cargo test --manifest-path "$ROOT/Cargo.toml" -p notwig-engine \
   --test plugin_format_parity \
   --features "$feature_list" \
   -- "${harness_args[@]}" "${forward[@]}"

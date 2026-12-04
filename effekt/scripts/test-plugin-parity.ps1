@@ -4,9 +4,9 @@
 # the default Windows plugin formats, cache path, and report directory.
 #
 # Usage:
-#   powershell -ExecutionPolicy Bypass -File scripts/test-plugin-parity.ps1
-#   .\scripts\test-plugin-parity.ps1 -NoAudio -Quick
-#   .\scripts\test-plugin-parity.ps1 -Filter surge -Jobs 8
+#   powershell -ExecutionPolicy Bypass -File effekt/scripts/test-plugin-parity.ps1
+#   .\effekt\scripts\test-plugin-parity.ps1 -NoAudio -Quick
+#   .\effekt\scripts\test-plugin-parity.ps1 -Filter surge -Jobs 8
 
 param(
     [switch]$NoAudio,
@@ -22,7 +22,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+$EffektRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+$Root = Split-Path -Parent $EffektRoot
 $Stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $RunDir = if ($env:NOTWIG_PLUGIN_PARITY_DIR) { $env:NOTWIG_PLUGIN_PARITY_DIR } else { Join-Path $Root "target/plugin-parity/run-$Stamp" }
 $Report = if ($env:NOTWIG_PLUGIN_PARITY_REPORT) { $env:NOTWIG_PLUGIN_PARITY_REPORT } else { Join-Path $RunDir "report.json" }
@@ -53,5 +54,5 @@ $env:NOTWIG_PLUGIN_PARITY_DIR = $RunDir
 Write-Host "==> features: $features"
 Write-Host "==> report: $Report"
 Write-Host "==> artifacts: $Artifacts"
-cargo test -p notwig-plugins --test plugin_format_parity --features $features -- @harness
+cargo test --manifest-path (Join-Path $Root "Cargo.toml") -p notwig-engine --test plugin_format_parity --features $features -- @harness
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

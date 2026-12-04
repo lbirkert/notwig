@@ -1,8 +1,8 @@
 # Effekt architecture
 
-`effekt` is a self-contained library family that currently lives inside the
-main Notwig Cargo workspace. It has its own crate family, README, architecture
-guide, examples, and license files, but it is not coupled to Notwig crates.
+`effekt` is a standalone Cargo workspace in the Notwig repository. It has its
+own crate family, README, architecture guide, examples, and license files, and
+is not coupled to Notwig crates.
 
 ## Layers
 

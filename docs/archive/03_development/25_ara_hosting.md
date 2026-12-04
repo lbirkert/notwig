@@ -24,7 +24,7 @@ effekt-ara
 
 The safe ARA runtime is the `ara2-bridge` 0.3.0 family (`ara2-bridge-core`,
 `-sys`, and `-host`). `ara2-bridge-host` is vendored under
-`crates/effekt/effekt-ara/src/bridge` because the published 0.3.0
+`effekt/effekt-ara/src/bridge` because the published 0.3.0
 API hides two values the companion binding and audio provider need:
 `DocumentSession::controller_ref()` and `DocumentSession::audio_source_id()`.
 `FORK.md` records the exact additive changes. Everything else is unchanged.
