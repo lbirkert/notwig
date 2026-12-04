@@ -218,15 +218,6 @@ dependencies = [
 [[package]]
 name = "ara2-bridge-host"
 version = "0.3.0"
-dependencies = [
- "ara2-bridge-core",
- "ara2-bridge-sys",
- "bitflags 2.13.2",
-]
-
-[[package]]
-name = "ara2-bridge-host"
-version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "736a86b4844d67ec9c10cd88a1b143ab8bdf3056ac9de775a72ec5e0557f3533"
 dependencies = [
@@ -260,7 +251,7 @@ checksum = "211a178428af5bb88881fcdea7ddc0399ee8589ab94114cbf873f089801b584f"
 dependencies = [
  "ara2-bridge-companion",
  "ara2-bridge-core",
- "ara2-bridge-host 0.3.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "ara2-bridge-host",
  "ara2-bridge-plugin",
  "ara2-bridge-sys",
  "cc",
@@ -1291,6 +1282,138 @@ checksum = "94bdf37f8d5bd9aa7f753573fdda9cf7343afa73dd28d7bfe9593bd9798fc07e"
 dependencies = [
  "bytemuck",
  "emath",
+]
+
+[[package]]
+name = "effekt"
+version = "0.1.0"
+dependencies = [
+ "effekt-ara",
+ "effekt-au",
+ "effekt-au3",
+ "effekt-clap",
+ "effekt-core",
+ "effekt-editor",
+ "effekt-lv2",
+ "effekt-vst2",
+ "effekt-vst3",
+]
+
+[[package]]
+name = "effekt-ara"
+version = "0.1.1"
+dependencies = [
+ "ara2-bridge-core",
+ "ara2-bridge-plugin",
+ "ara2-bridge-sys",
+ "ara2-bridge-testkit",
+ "bitflags 2.13.2",
+ "tracing",
+]
+
+[[package]]
+name = "effekt-au"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "effekt-ara",
+ "effekt-core",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-audio-toolbox",
+ "objc2-core-audio-types",
+ "objc2-core-foundation",
+ "objc2-foundation 0.3.2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "effekt-au3"
+version = "0.1.0"
+dependencies = [
+ "effekt-au",
+ "effekt-core",
+ "objc2 0.6.5",
+ "objc2-audio-toolbox",
+ "objc2-core-foundation",
+ "objc2-foundation 0.3.2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "effekt-clap"
+version = "0.1.0"
+dependencies = [
+ "clap-sys",
+ "effekt-ara",
+ "effekt-core",
+ "libloading",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "effekt-core"
+version = "0.1.0"
+dependencies = [
+ "bitflags 2.13.2",
+ "smallvec",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "effekt-editor"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "effekt-core",
+ "image",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "windows-sys 0.52.0",
+ "winit",
+ "x11rb",
+]
+
+[[package]]
+name = "effekt-lv2"
+version = "0.1.0"
+dependencies = [
+ "effekt-core",
+ "libc",
+ "libloading",
+ "lilv-sys",
+ "lv2_raw",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "effekt-vst2"
+version = "0.1.0"
+dependencies = [
+ "core-foundation 0.10.1",
+ "core-foundation-sys",
+ "crossbeam-queue",
+ "effekt-core",
+ "libloading",
+ "tracing",
+]
+
+[[package]]
+name = "effekt-vst3"
+version = "0.1.0"
+dependencies = [
+ "core-foundation 0.10.1",
+ "core-foundation-sys",
+ "effekt-ara",
+ "effekt-core",
+ "libloading",
+ "thiserror 2.0.21",
+ "tracing",
+ "vst3",
 ]
 
 [[package]]
@@ -2614,11 +2737,11 @@ name = "notwig-engine"
 version = "0.1.0"
 dependencies = [
  "crossbeam-queue",
+ "effekt",
+ "effekt-editor",
  "hound",
  "image",
  "notwig-core",
- "notwig-rack",
- "notwig-rack-editor",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -2724,139 +2847,6 @@ dependencies = [
  "thiserror 2.0.21",
  "uuid",
  "zip",
-]
-
-[[package]]
-name = "notwig-rack"
-version = "1.1.5"
-dependencies = [
- "notwig-rack-ara",
- "notwig-rack-au",
- "notwig-rack-au3",
- "notwig-rack-clap",
- "notwig-rack-core",
- "notwig-rack-editor",
- "notwig-rack-lv2",
- "notwig-rack-vst2",
- "notwig-rack-vst3",
-]
-
-[[package]]
-name = "notwig-rack-ara"
-version = "1.1.5"
-dependencies = [
- "ara2-bridge-core",
- "ara2-bridge-host 0.3.0",
- "ara2-bridge-plugin",
- "ara2-bridge-sys",
- "ara2-bridge-testkit",
- "bitflags 2.13.2",
- "tracing",
-]
-
-[[package]]
-name = "notwig-rack-au"
-version = "1.1.5"
-dependencies = [
- "block2 0.6.2",
- "notwig-rack-ara",
- "notwig-rack-core",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-audio-toolbox",
- "objc2-core-audio-types",
- "objc2-core-foundation",
- "objc2-foundation 0.3.2",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "notwig-rack-au3"
-version = "1.1.5"
-dependencies = [
- "notwig-rack-au",
- "notwig-rack-core",
- "objc2 0.6.5",
- "objc2-audio-toolbox",
- "objc2-core-foundation",
- "objc2-foundation 0.3.2",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "notwig-rack-clap"
-version = "1.1.5"
-dependencies = [
- "clap-sys",
- "libloading",
- "notwig-rack-ara",
- "notwig-rack-core",
- "thiserror 2.0.21",
- "tracing",
-]
-
-[[package]]
-name = "notwig-rack-core"
-version = "1.1.5"
-dependencies = [
- "bitflags 2.13.2",
- "smallvec",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "notwig-rack-editor"
-version = "1.1.5"
-dependencies = [
- "block2 0.6.2",
- "image",
- "notwig-rack-core",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "windows-sys 0.52.0",
- "winit",
- "x11rb",
-]
-
-[[package]]
-name = "notwig-rack-lv2"
-version = "1.1.5"
-dependencies = [
- "libc",
- "libloading",
- "lilv-sys",
- "lv2_raw",
- "notwig-rack-core",
- "objc2 0.6.5",
- "objc2-foundation 0.3.2",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "notwig-rack-vst2"
-version = "1.1.5"
-dependencies = [
- "core-foundation 0.10.1",
- "core-foundation-sys",
- "crossbeam-queue",
- "libloading",
- "notwig-rack-core",
- "tracing",
-]
-
-[[package]]
-name = "notwig-rack-vst3"
-version = "1.1.5"
-dependencies = [
- "core-foundation 0.10.1",
- "core-foundation-sys",
- "libloading",
- "notwig-rack-ara",
- "notwig-rack-core",
- "thiserror 2.0.21",
- "tracing",
- "vst3",
 ]
 
 [[package]]

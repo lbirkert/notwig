@@ -1,0 +1,24 @@
+[package]
+name = "effekt-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+description = "Core traits and types for Effekt, a library for hosting audio plugins"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/lbirkert/notwig"
+keywords = ["audio", "plugin-host", "vst", "clap"]
+categories = ["multimedia::audio"]
+
+[lib]
+name = "effekt_core"
+path = "src/lib.rs"
+
+[dependencies]
+bitflags = "2"
+smallvec = "1.13"
+thiserror = "2.0"
+
+[lints.clippy.pedantic]
+level = "warn"
+priority = -1

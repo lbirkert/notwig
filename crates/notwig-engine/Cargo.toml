@@ -8,13 +8,13 @@ repository.workspace = true
 
 [features]
 default = ["clap", "vst3", "vst2"]
-au = ["notwig-rack/au"]
-au3 = ["notwig-rack/au3"]
-clap = ["notwig-rack/clap"]
-lv2 = ["notwig-rack/lv2"]
-vst3 = ["notwig-rack/vst3"]
-vst2 = ["notwig-rack/vst2"]
-ara = ["notwig-rack/ara"]
+au = ["effekt/au"]
+au3 = ["effekt/au3"]
+clap = ["effekt/clap"]
+lv2 = ["effekt/lv2"]
+vst3 = ["effekt/vst3"]
+vst2 = ["effekt/vst2"]
+ara = ["effekt/ara"]
 
 [dependencies]
 notwig-core.workspace = true
@@ -23,8 +23,8 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
-notwig-rack = { path = "../notwig-rack/notwig-rack", default-features = false, optional = true }
-notwig-rack-editor = { path = "../notwig-rack/notwig-rack-editor" }
+effekt = { path = "../effekt/effekt", default-features = false, optional = true }
+effekt-editor = { path = "../effekt/effekt-editor" }
 
 [lints]
 workspace = true

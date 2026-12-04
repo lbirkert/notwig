@@ -3,7 +3,7 @@
 ## Verdict
 
 AAX Native hosting is **technically possible but not a good fit for
-notwig-rack right now**. It is not a small adapter like CLAP/VST3/AU:
+effekt right now**. It is not a small adapter like CLAP/VST3/AU:
 
 - It requires Avid's C++ AAX SDK and a C++ shim; there is no pure-Rust path.
 - The SDK is dual-licensed GPLv3 or commercial. GPLv3 would cover the
@@ -49,7 +49,7 @@ AAX checker). That proves loading and processing are technically possible for
 compatible/unsigned bundles; it is not evidence that arbitrary retail AAX
 plugins work correctly or are contractually allowed in a non-Avid host.
 
-## Hard blockers for notwig-rack
+## Hard blockers for effekt
 
 ### 1. C++ ABI and SDK build dependency
 
@@ -60,7 +60,7 @@ set of C++ virtual interfaces. Hosting it from Rust needs either:
 - a hand-maintained pure-Rust model of ACF/vtable layout for each interface
   version.
 
-The first is realistic; the second is fragile. Either way, `notwig-rack`
+The first is realistic; the second is fragile. Either way, `effekt`
 would stop being a no-SDK/pure-Rust workspace for this format. The shim needs
 `AAX_SDK_PATH`, a C++17 compiler, and CMake/Xcode/Visual Studio.
 
@@ -151,7 +151,7 @@ it would run straight into the same plugin assumptions, PACE-wrapped retail
 binaries, and Avid licensing/NDA issues. Reverse engineering beyond
 interoperability, or circumventing PACE signing/wrapping, can violate the SDK
 agreement and anti-circumvention law. This is not a practical or advisable
-route for notwig-rack.
+route for effekt.
 
 ## If pursued later
 

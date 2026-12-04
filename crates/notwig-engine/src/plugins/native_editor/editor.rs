@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
+use effekt_editor::{EditorWindow, WindowHost};
 use notwig_core::dsp::{AudioMonitor, MonitorBlock};
-use notwig_rack_editor::{EditorWindow, WindowHost};
 
 use crate::plugins::types::{PluginDescriptor, PluginError, PluginFormat, PluginState};
 

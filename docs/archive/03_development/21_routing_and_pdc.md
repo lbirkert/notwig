@@ -229,4 +229,4 @@ path, along with flat latent tracks, nested group latency, and bypassed devices.
 - Mixing and delay lines: `crates/notwig-engine/src/runtime/routing.rs`.
 - Runtime state and delay-line construction: `crates/notwig-engine/src/runtime.rs`.
 - Plugin latency querying: `crates/notwig-plugins/src/rack.rs` and the vendored
-  `notwig-rack-*` wrappers.
+  `effekt-*` wrappers.

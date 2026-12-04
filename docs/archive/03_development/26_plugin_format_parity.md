@@ -57,7 +57,7 @@ formats.
 
 For each format that advertises an editor, the harness opens a
 `notwig_plugins::NativePluginWindow` (which delegates to
-`notwig_rack_editor::EditorWindow`). While it pumps the UI for
+`effekt_editor::EditorWindow`). While it pumps the UI for
 `--gui-settle-ms`, it also processes a stereo probe signal through the editor's
 plugin instance so meters, scopes, and other visualizers reach a live state
 before capture. It then records the logical content size and captures the
@@ -81,7 +81,7 @@ harness reports capture failure rather than pretending the images matched.
 `--no-gui` disables this phase. Editor capture uses AppKit on macOS, X11
 `GetImage` on Linux, and GDI on Windows. Wayland capture is not implemented, so
 the harness defaults to `--no-gui` in Wayland sessions unless
-`NOTWIG_PLUGIN_EDITOR_BACKEND=x11` forces XWayland. Headless Linux runs need an
+`EFFEKT_PLUGIN_EDITOR_BACKEND=x11` forces XWayland. Headless Linux runs need an
 X server (Xvfb) or `--no-gui`.
 
 With `--no-audio`, the harness skips the audio-probe instances entirely and
@@ -123,7 +123,7 @@ maximum absolute difference is within `--audio-max-tolerance`, and the reported
 latencies match. Passing
 `--ignore-latency` tolerates latency differences but still aligns by the
 reported values. This matters because CLAP latency is not wired through
-`notwig-rack` yet and reports zero; a latent plugin will therefore fail a CLAP
+`effekt` yet and reports zero; a latent plugin will therefore fail a CLAP
 versus VST3/AU/LV2 comparison unless latency differences are ignored.
 
 ## 5. Report and artifacts

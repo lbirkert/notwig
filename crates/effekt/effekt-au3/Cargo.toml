@@ -1,0 +1,34 @@
+[package]
+name = "effekt-au3"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+description = "Audio Unit v3 plugin hosting for Effekt (Apple platforms)"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/lbirkert/notwig"
+keywords = ["audio", "plugin-host", "audio-unit"]
+categories = ["multimedia::audio", "os::macos-apis"]
+
+[lib]
+name = "effekt_au3"
+path = "src/lib.rs"
+
+[features]
+ara = ["effekt-au/ara"]
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+effekt-core = { version = "0.1.0", path = "../effekt-core" }
+thiserror = "2.0"
+effekt-au = { version = "0.1.0", path = "../effekt-au" }
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-audio-toolbox = { version = "0.3", features = [
+    "AudioComponent",
+    "AUComponent",
+] }
+objc2-core-foundation = { version = "0.3", features = ["CFBase", "CFString"] }
+
+[lints.clippy.pedantic]
+level = "warn"
+priority = -1

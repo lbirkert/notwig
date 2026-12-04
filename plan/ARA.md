@@ -1,9 +1,9 @@
-# ARA support in notwig-rack
+# ARA support in effekt
 
 ## Goal
 
 Add framework-level ARA (Audio Random Access) hosting to the vendored
-`notwig-rack` workspace for CLAP, VST3, and Audio Unit v2, without integrating
+`effekt` workspace for CLAP, VST3, and Audio Unit v2, without integrating
 ARA into `notwig-app`, `notwig-engine`, or the UI. Capability detection should
 reach `notwig-plugins` so a later app integration can use it.
 
@@ -26,28 +26,29 @@ reach `notwig-plugins` so a later app integration can use it.
 
 ## Patch list
 
-- `notwig-rack-core`
+- `effekt-core`
   - Add `PluginInfo::supports_ara`.
-- `notwig-rack-ara` (new)
+- `effekt-ara` (new)
   - ARA document builder/lifecycle, factory/extension handles, `AraPlugin`,
     roles, default in-memory audio and archive providers.
-- `notwig-rack-clap`
+- `effekt-clap`
   - Scan ARA feature flags, cache the ARA extension, expose factory/binding.
-- `notwig-rack-vst3`
+- `effekt-vst3`
   - Pure-Rust ARA entry-point COM interfaces, scan-time class matching,
     factory/binding, defer editor probing for ARA plugins.
-- `notwig-rack-au`
+- `effekt-au`
   - Query `'AraF'` / bind through `'AraE'`, report capability on load.
-- `notwig-rack-au3`
-  - Forward the `ara` feature to `notwig-rack-au`.
-- `notwig-rack`
+- `effekt-au3`
+  - Forward the `ara` feature to `effekt-au`.
+- `effekt`
   - New `ara` feature and re-export.
 - `notwig-plugins`
   - Forward the `ara` feature; carry `supports_ara` on descriptors and
     capabilities.
-- `third_party/ara2-bridge-host`
-  - Pinned fork with `DocumentSession::controller_ref`,
-    `DocumentSession::audio_source_id`, and provider address accessors.
+- `effekt-ara/src/bridge`
+  - Vendored `ara2-bridge-host` fork with
+    `DocumentSession::controller_ref`, `DocumentSession::audio_source_id`,
+    and provider address accessors. It is not a separately published crate.
 - Docs
   - New `docs/03_development/25_ara_hosting.md`, plugin-hosting and crate
     reference updates, READMEs, NOTICE.
@@ -56,7 +57,7 @@ reach `notwig-plugins` so a later app integration can use it.
 
 - [x] Vendor/patch `ara2-bridge-host`.
 - [x] Add `PluginInfo::supports_ara`.
-- [x] Create `notwig-rack-ara`.
+- [x] Create `effekt-ara`.
 - [x] Add format/umbrella features.
 - [x] CLAP discovery, factory, role-aware binding.
 - [x] VST3 discovery, pure-Rust entry points, binding.

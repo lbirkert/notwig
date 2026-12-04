@@ -1,15 +1,15 @@
 use std::collections::BTreeMap;
 
+use effekt::core::buffer::BusRange;
+use effekt::core::{
+    AudioBuffer, BusLayout, Event, EventBody, EventList, MidiData, Plugin,
+    ProcessContext as RackContext, ProcessStatus as RackStatus, TransportInfo,
+};
 use notwig_core::dsp::{
     DeviceProcessor, GraphError, Latency, NormMap, NoteKind, ParamFlags, ParamKind, ParamSpec,
     ProcessContext, ProcessStatus, RangeSpec, RenderConfig, Unit,
 };
 use notwig_core::{ParamId, ParamValue};
-use notwig_rack::core::buffer::BusRange;
-use notwig_rack::core::{
-    AudioBuffer, BusLayout, Event, EventBody, EventList, MidiData, Plugin,
-    ProcessContext as RackContext, ProcessStatus as RackStatus, TransportInfo,
-};
 use uuid::Uuid;
 
 use crate::plugins::types::{
@@ -240,7 +240,7 @@ impl PluginInstance for RackPluginInstance {
                 && (info.max - 1.0).abs() < f64::EPSILON;
             let is_enum = info
                 .flags
-                .contains(notwig_rack::core::info::ParameterFlags::ENUMERATED);
+                .contains(effekt::core::info::ParameterFlags::ENUMERATED);
             let unit = unit_from_name(&info.unit);
             let use_logarithmic_norm = info.min > 0.0
                 && info.max > info.min
@@ -279,10 +279,10 @@ impl PluginInstance for RackPluginInstance {
                 flags: ParamFlags {
                     automatable: info
                         .flags
-                        .contains(notwig_rack::core::info::ParameterFlags::AUTOMATABLE),
+                        .contains(effekt::core::info::ParameterFlags::AUTOMATABLE),
                     visible: !info
                         .flags
-                        .contains(notwig_rack::core::info::ParameterFlags::HIDDEN),
+                        .contains(effekt::core::info::ParameterFlags::HIDDEN),
                     modulatable_reserved: true,
                     macro_assignable_reserved: true,
                 },

@@ -190,7 +190,7 @@ pub fn expected_latency(format: PluginFormat) -> u32 {
         | PluginFormat::Au
         | PluginFormat::Au3
         | PluginFormat::Lv2 => FIXTURE_LATENCY,
-        // Documented adapter gap: CLAP latency is not wired through notwig-rack.
+        // Documented adapter gap: CLAP latency is not wired through effekt.
         PluginFormat::Clap => 0,
     }
 }

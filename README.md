@@ -40,7 +40,7 @@ milestones, and deferred scope live in the
 ## Build and run
 
 Requirements: a recent Rust toolchain and the platform audio/plugin SDKs needed
-by `cpal` and the vendored `notwig-rack` host. Linux needs ALSA and X11
+by `cpal` and the vendored Effekt host. Linux needs ALSA and X11
 development packages; Windows uses the MSVC toolchain with Visual Studio Build
 Tools. See [Platform Support](docs/03_development/27_platform_support.md).
 

@@ -1,0 +1,53 @@
+[package]
+name = "effekt-au"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+description = "Audio Unit v2 plugin hosting for Effekt (Apple platforms)"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/lbirkert/notwig"
+keywords = ["audio", "plugin-host", "audio-unit"]
+categories = ["multimedia::audio", "os::macos-apis"]
+
+[lib]
+name = "effekt_au"
+path = "src/lib.rs"
+
+[features]
+ara = ["dep:effekt-ara"]
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+effekt-core = { version = "0.1.0", path = "../effekt-core" }
+thiserror = "2.0"
+effekt-ara = { version = "0.1.1", path = "../effekt-ara", optional = true }
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSGeometry"] }
+objc2-audio-toolbox = { version = "0.3", features = [
+    "AudioComponent",
+    "AUComponent",
+    "AudioUnit",
+    "AudioUnitProperties",
+    "AUCocoaUIView",
+    "MusicDevice",
+    "objc2-core-foundation",
+    "block2",
+] }
+objc2-core-audio-types = { version = "0.3", features = ["CoreAudioBaseTypes"] }
+objc2-core-foundation = { version = "0.3", features = [
+    "CFBase",
+    "CFString",
+    "CFData",
+    "CFArray",
+    "CFError",
+    "CFPropertyList",
+    "CFURL",
+    "CFRunLoop",
+    "CFDate",
+] }
+objc2-app-kit = { version = "0.3", features = ["NSView", "NSResponder"] }
+block2 = "0.6"
+
+[lints.clippy.pedantic]
+level = "warn"
+priority = -1

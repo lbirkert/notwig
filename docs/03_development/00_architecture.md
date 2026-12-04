@@ -77,7 +77,7 @@ flowchart TD
   Engine --> Core
   Engine --> Plugins
   Plugins --> Core
-  Plugins -.->|optional| Rack["notwig-rack"]
+  Plugins -.->|optional| Rack["Effekt"]
   Ext --> Core
   Ext --> Api
   Api --> UI
@@ -106,9 +106,9 @@ Edges in detail:
 | `notwig-ext-devices` | `notwig-core`, `notwig-ext-api`, `notwig-ui` | All without default features. |
 | `notwig-ext-example` | `notwig-core`, `notwig-ext-api` | Example extension UI. |
 | `cargo-notwig-ext` | `notwig-ext-api` | Scaffolding and packaging. |
-| `notwig-engine` | `notwig-core`; optional `notwig-rack`, `notwig-rack-editor` | Real-time execution and plugin hosting. |
+| `notwig-engine` | `notwig-core`; optional `effekt`, `effekt-editor` | Real-time execution and plugin hosting. |
 | `notwig-app` | `notwig-core`, `notwig-project`, `notwig-ext-core`, `notwig-ext-api`, `notwig-ext`, `notwig-engine` | Native binary and browser cdylib; renderer and web entry live here. |
-| `notwig-rack` | none (separate workspace) | Vendored plugin wrappers consumed by `notwig-engine::plugins`. |
+| `effekt` | none (separate workspace) | Effekt plugin wrappers consumed by `notwig-engine::plugins`. |
 
 The graph must stay acyclic. Shared boundary types belong in the lowest crate
 that needs them; most cross-layer types live in `notwig-core`.
@@ -278,7 +278,7 @@ engine.
 | `notwig-ui` | Pure `egui` palette, drag helpers, no-paint layout core, and the `UiBuilder` input/action model | Workspace dependencies, domain or extension types, canonical state |
 | `notwig-app` | Composition, workspace policy, audio I/O, thread wiring, dialogs, history | Reusable domain/DSP logic |
 | `notwig-app` | Browser entry point, wasm-bindgen handle, WebRunner startup | UI/domain/DSP behavior |
-| `notwig-rack` | Vendored VST3/VST2/CLAP/LV2/AU/AU3 wrapper crates outside the workspace | Notwig domain or UI behavior |
+| `effekt` | VST3/VST2/CLAP/LV2/AU/AU3 wrapper crates outside the workspace | Notwig domain or UI behavior |
 
 ## Threads and processes
 

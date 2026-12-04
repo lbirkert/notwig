@@ -1,7 +1,7 @@
 # ARA Hosting
 
-`notwig-rack-ara` is the framework-level ARA (Audio Random Access) host layer
-inside the vendored `notwig-rack` workspace. It is deliberately separate from
+`effekt-ara` is the framework-level ARA (Audio Random Access) host layer
+inside the vendored `effekt` workspace. It is deliberately separate from
 `notwig-app`, `notwig-engine`, and the UI: the framework can build and bind ARA
 documents, but Notwig does not yet map arranger clips to ARA sources or host ARA
 editors. Related: [`Plugins`](16_plugins.md) and
@@ -10,32 +10,32 @@ editors. Related: [`Plugins`](16_plugins.md) and
 ## 1. Scope and layout
 
 ```text
-notwig-rack-ara
+effekt-ara
   ├─ AraDocument / AraDocumentBuilder   host services + document graph + binding
   ├─ AraFactory / AraPlugin             format-agnostic discovery/binding handles
   ├─ AraRoles                           ARAPlugInInstanceRoleFlags wrapper
   ├─ MemoryAudioAccess                  default AudioAccessProvider
   └─ MemoryArchiving                    default ArchivingProvider
         │
-        ├─ notwig-rack-clap   ARACLAP.h plug-in extension
-        ├─ notwig-rack-vst3   pure-Rust ARAVST3 entry-point COM interfaces
-        └─ notwig-rack-au     AU v2 'AraF' / 'AraE' private properties
+        ├─ effekt-clap   ARACLAP.h plug-in extension
+        ├─ effekt-vst3   pure-Rust ARAVST3 entry-point COM interfaces
+        └─ effekt-au     AU v2 'AraF' / 'AraE' private properties
 ```
 
 The safe ARA runtime is the `ara2-bridge` 0.3.0 family (`ara2-bridge-core`,
 `-sys`, and `-host`). `ara2-bridge-host` is vendored under
-`crates/notwig-rack/third_party/ara2-bridge-host` because the published 0.3.0
+`crates/effekt/effekt-ara/src/bridge` because the published 0.3.0
 API hides two values the companion binding and audio provider need:
 `DocumentSession::controller_ref()` and `DocumentSession::audio_source_id()`.
 `FORK.md` records the exact additive changes. Everything else is unchanged.
 
 ## 2. Feature flags
 
-- `notwig-rack/ara` re-exports `notwig-rack-ara` and forwards `ara` to the CLAP,
+- `effekt/ara` re-exports `effekt-ara` and forwards `ara` to the CLAP,
   VST3, AU, and AU3 wrappers that are enabled.
-- `notwig-rack-clap/ara` adds the CLAP ARA plug-in extension.
-- `notwig-rack-vst3/ara` adds the VST3 ARA entry-point interfaces.
-- `notwig-rack-au/ara` adds the AU v2 ARA properties; `notwig-rack-au3/ara`
+- `effekt-clap/ara` adds the CLAP ARA plug-in extension.
+- `effekt-vst3/ara` adds the VST3 ARA entry-point interfaces.
+- `effekt-au/ara` adds the AU v2 ARA properties; `effekt-au3/ara`
   forwards to it.
 - `notwig-plugins/ara` forwards the feature and carries `supports_ara` on
   descriptors and capabilities for future app-level integration.
@@ -127,7 +127,7 @@ checks before invoking the plugin.
 
 ## 8. Testing
 
-`notwig-rack-ara` uses `ara2-bridge-testkit` in dev-dependencies to build a
+`effekt-ara` uses `ara2-bridge-testkit` in dev-dependencies to build a
 conformant mock factory without native plugins. Tests cover factory metadata,
 audio source registration/reads (including reads past the end), archive
 store/restore round-trips, and role constants. Format crates add ABI-level tests

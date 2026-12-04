@@ -841,7 +841,7 @@ Options:
         if cfg!(not(target_os = "linux")) {
             return true;
         }
-        let forced_x11 = std::env::var("NOTWIG_PLUGIN_EDITOR_BACKEND")
+        let forced_x11 = std::env::var("EFFEKT_PLUGIN_EDITOR_BACKEND")
             .is_ok_and(|value| value.eq_ignore_ascii_case("x11"));
         let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some() && !forced_x11;
         !wayland && std::env::var_os("DISPLAY").is_some()

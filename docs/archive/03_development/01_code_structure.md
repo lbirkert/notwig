@@ -33,8 +33,8 @@ and test layer before editing.
     notwig-ui/
     notwig-app/
     notwig-web/              wasm-bindgen browser entry point
-    notwig-rack/             vendored VST3/VST2/CLAP/LV2/AU/AU3 host crates
-                             plus notwig-rack-ara and a pinned ara2-bridge-host
+    effekt/             vendored VST3/VST2/CLAP/LV2/AU/AU3 host crates
+                             plus effekt-ara and a pinned ara2-bridge-host
                              fork (part of the main Cargo workspace, separate project layout)
 ```
 
@@ -65,7 +65,7 @@ notwig-core -> (no workspace dependencies)
 ```
 
 `crates/notwig-ext/` groups the extension SDK, host, examples, and CLI like
-`crates/notwig-rack/` groups the plugin-host crates. The group folder has its own
+`crates/effekt/` groups the plugin-host crates. The group folder has its own
 README but is not a crate.
 
 The graph must stay acyclic. Shared boundary types belong in the lowest crate
@@ -247,11 +247,11 @@ describes the extension subsystem and crate boundaries.
 | Module | Responsibility |
 |---|---|
 | `host.rs` | `PluginHost`, `HostAdapter`, and crash-isolating `PluginProbe` boundary |
-| `adapters.rs` | VST3/VST2/CLAP/LV2/AU/AU3 adapters built on vendored `notwig-rack` |
+| `adapters.rs` | VST3/VST2/CLAP/LV2/AU/AU3 adapters built on vendored `effekt` |
 | `cache.rs` | Persisted plugin scan cache |
 | `types.rs` | Format-agnostic descriptors, metadata, states, capabilities, errors |
-| `native_editor/` | Adapter over `notwig-rack-editor`: descriptor/state mapping, engine monitor tap, and platform stub |
-| `rack.rs` | Vendored `notwig-rack` integration details and latency reporting |
+| `native_editor/` | Adapter over `effekt-editor`: descriptor/state mapping, engine monitor tap, and platform stub |
+| `rack.rs` | Vendored `effekt` integration details and latency reporting |
 
 ### `notwig-ui` — views and interaction
 

@@ -1,0 +1,34 @@
+[package]
+name = "effekt-vst3"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+description = "VST3 plugin hosting for Effekt"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/lbirkert/notwig"
+keywords = ["audio", "plugin-host", "vst3"]
+categories = ["multimedia::audio"]
+
+[lib]
+name = "effekt_vst3"
+path = "src/lib.rs"
+
+[features]
+ara = ["dep:effekt-ara"]
+
+[dependencies]
+libloading = "0.8"
+effekt-ara = { version = "0.1.1", path = "../effekt-ara", optional = true }
+effekt-core = { version = "0.1.0", path = "../effekt-core" }
+thiserror = "2.0"
+tracing = "0.1"
+vst3 = "0.3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10"
+core-foundation-sys = "0.8"
+
+[lints.clippy.pedantic]
+level = "warn"
+priority = -1

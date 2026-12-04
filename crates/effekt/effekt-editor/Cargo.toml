@@ -1,0 +1,43 @@
+[package]
+name = "effekt-editor"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+description = "Native plugin editor windows for Effekt"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/lbirkert/notwig"
+keywords = ["audio", "plugin-host", "plugin-editor"]
+categories = ["multimedia::audio", "gui"]
+
+[lib]
+name = "effekt_editor"
+path = "src/lib.rs"
+
+[dependencies]
+effekt-core = { version = "0.1.0", path = "../effekt-core" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSEvent", "block2"] }
+objc2-foundation = "0.3"
+block2 = "0.6"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen"] }
+x11rb = "0.13"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
+windows-sys = { version = "0.52", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_Xps",
+    "Win32_UI_WindowsAndMessaging",
+] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[lints.clippy.pedantic]
+level = "warn"
+priority = -1

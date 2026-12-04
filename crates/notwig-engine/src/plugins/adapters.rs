@@ -5,10 +5,7 @@ use crate::plugins::host::HostAdapter;
 use crate::plugins::rack::RackPluginInstance;
 use crate::plugins::types::{PluginDescriptor, PluginError, PluginFormat, PluginInstance};
 
-fn descriptor_from_info(
-    format: PluginFormat,
-    info: notwig_rack::core::PluginInfo,
-) -> PluginDescriptor {
+fn descriptor_from_info(format: PluginFormat, info: effekt::core::PluginInfo) -> PluginDescriptor {
     let metadata = std::fs::metadata(&info.path).ok();
     let binary_size = metadata.as_ref().map_or(0, std::fs::Metadata::len);
     let modified_utc = metadata
@@ -25,7 +22,7 @@ fn descriptor_from_info(
         vendor: info.vendor,
         version: info.version.to_string(),
         uid: info.unique_id,
-        is_instrument: matches!(info.category, notwig_rack::core::PluginCategory::Instrument),
+        is_instrument: matches!(info.category, effekt::core::PluginCategory::Instrument),
         binary_size,
         modified_utc,
         supports_ara: info.supports_ara,
@@ -34,7 +31,7 @@ fn descriptor_from_info(
 
 fn descriptors_from_infos(
     format: PluginFormat,
-    infos: impl IntoIterator<Item = notwig_rack::core::PluginInfo>,
+    infos: impl IntoIterator<Item = effekt::core::PluginInfo>,
 ) -> Vec<PluginDescriptor> {
     infos
         .into_iter()
@@ -42,15 +39,15 @@ fn descriptors_from_infos(
         .collect()
 }
 
-pub(crate) fn info_from_descriptor(descriptor: &PluginDescriptor) -> notwig_rack::core::PluginInfo {
-    notwig_rack::core::PluginInfo {
+pub(crate) fn info_from_descriptor(descriptor: &PluginDescriptor) -> effekt::core::PluginInfo {
+    effekt::core::PluginInfo {
         name: descriptor.name.clone(),
         vendor: descriptor.vendor.clone(),
         version: descriptor.version.parse().unwrap_or(0),
         category: if descriptor.is_instrument {
-            notwig_rack::core::PluginCategory::Instrument
+            effekt::core::PluginCategory::Instrument
         } else {
-            notwig_rack::core::PluginCategory::Effect
+            effekt::core::PluginCategory::Effect
         },
         path: descriptor.path.clone(),
         unique_id: descriptor.uid.clone(),
@@ -63,19 +60,19 @@ pub(crate) fn info_from_descriptor(descriptor: &PluginDescriptor) -> notwig_rack
 
 pub(crate) fn load_plugin(
     descriptor: &PluginDescriptor,
-) -> Result<Box<dyn notwig_rack::core::Plugin<f32>>, PluginError> {
+) -> Result<Box<dyn effekt::core::Plugin<f32>>, PluginError> {
     catch_load(|| load_plugin_inner(descriptor))
 }
 
 #[allow(unreachable_patterns)]
 fn load_plugin_inner(
     descriptor: &PluginDescriptor,
-) -> Result<Box<dyn notwig_rack::core::Plugin<f32>>, PluginError> {
+) -> Result<Box<dyn effekt::core::Plugin<f32>>, PluginError> {
     match descriptor.format {
         #[cfg(feature = "vst3")]
         PluginFormat::Vst3 => {
-            use notwig_rack::core::scanner::PluginScanner;
-            let scanner = notwig_rack::vst3::Vst3Scanner::new();
+            use effekt::core::scanner::PluginScanner;
+            let scanner = effekt::vst3::Vst3Scanner::new();
             let plugin = scanner
                 .load(&info_from_descriptor(descriptor))
                 .map_err(|err| PluginError::Load(err.to_string()))?;
@@ -83,8 +80,8 @@ fn load_plugin_inner(
         }
         #[cfg(feature = "vst2")]
         PluginFormat::Vst2 => {
-            use notwig_rack::core::scanner::PluginScanner;
-            let scanner = notwig_rack::vst2::Vst2Scanner::new();
+            use effekt::core::scanner::PluginScanner;
+            let scanner = effekt::vst2::Vst2Scanner::new();
             let plugin = scanner
                 .load(&info_from_descriptor(descriptor))
                 .map_err(|err| PluginError::Load(err.to_string()))?;
@@ -92,8 +89,8 @@ fn load_plugin_inner(
         }
         #[cfg(all(feature = "au", target_vendor = "apple"))]
         PluginFormat::Au => {
-            use notwig_rack::core::scanner::PluginScanner;
-            let scanner = notwig_rack::au::AuScanner::new();
+            use effekt::core::scanner::PluginScanner;
+            let scanner = effekt::au::AuScanner::new();
             let plugin = scanner
                 .load(&info_from_descriptor(descriptor))
                 .map_err(|err| PluginError::Load(err.to_string()))?;
@@ -101,8 +98,8 @@ fn load_plugin_inner(
         }
         #[cfg(feature = "clap")]
         PluginFormat::Clap => {
-            use notwig_rack::core::scanner::PluginScanner;
-            let scanner = notwig_rack::clap::ClapScanner::new();
+            use effekt::core::scanner::PluginScanner;
+            let scanner = effekt::clap::ClapScanner::new();
             let plugin = scanner
                 .load(&info_from_descriptor(descriptor))
                 .map_err(|err| PluginError::Load(err.to_string()))?;
@@ -110,8 +107,8 @@ fn load_plugin_inner(
         }
         #[cfg(feature = "lv2")]
         PluginFormat::Lv2 => {
-            use notwig_rack::core::scanner::PluginScanner;
-            let scanner = notwig_rack::lv2::Lv2Scanner::new();
+            use effekt::core::scanner::PluginScanner;
+            let scanner = effekt::lv2::Lv2Scanner::new();
             let plugin = scanner
                 .load(&info_from_descriptor(descriptor))
                 .map_err(|err| PluginError::Load(err.to_string()))?;
@@ -119,8 +116,8 @@ fn load_plugin_inner(
         }
         #[cfg(all(feature = "au3", target_vendor = "apple"))]
         PluginFormat::Au3 => {
-            use notwig_rack::core::scanner::PluginScanner;
-            let scanner = notwig_rack::au3::Au3Scanner::new();
+            use effekt::core::scanner::PluginScanner;
+            let scanner = effekt::au3::Au3Scanner::new();
             let plugin = scanner
                 .load(&info_from_descriptor(descriptor))
                 .map_err(|err| PluginError::Load(err.to_string()))?;
@@ -137,7 +134,7 @@ fn scan_with<S>(
     paths: &[PathBuf],
 ) -> Result<Vec<PluginDescriptor>, PluginError>
 where
-    S: notwig_rack::core::scanner::PluginScanner,
+    S: effekt::core::scanner::PluginScanner,
 {
     let mut found = Vec::new();
     if paths.is_empty() {
@@ -166,7 +163,7 @@ where
 ))]
 fn scan_registry<S>(scanner: &S, format: PluginFormat) -> Result<Vec<PluginDescriptor>, PluginError>
 where
-    S: notwig_rack::core::scanner::PluginScanner,
+    S: effekt::core::scanner::PluginScanner,
 {
     let found = scanner
         .scan()
@@ -179,8 +176,8 @@ fn load_with<S>(
     descriptor: &PluginDescriptor,
 ) -> Result<Box<dyn PluginInstance>, PluginError>
 where
-    S: notwig_rack::core::scanner::PluginScanner,
-    S::Plugin: notwig_rack::core::Plugin<f32> + 'static,
+    S: effekt::core::scanner::PluginScanner,
+    S::Plugin: effekt::core::Plugin<f32> + 'static,
 {
     catch_load(|| {
         let plugin = scanner
@@ -224,11 +221,11 @@ impl HostAdapter for Vst3Adapter {
     }
 
     fn scan(&self, paths: &[PathBuf]) -> Result<Vec<PluginDescriptor>, PluginError> {
-        scan_with(&notwig_rack::vst3::Vst3Scanner::new(), self.format(), paths)
+        scan_with(&effekt::vst3::Vst3Scanner::new(), self.format(), paths)
     }
 
     fn load(&self, descriptor: &PluginDescriptor) -> Result<Box<dyn PluginInstance>, PluginError> {
-        load_with(&notwig_rack::vst3::Vst3Scanner::new(), descriptor)
+        load_with(&effekt::vst3::Vst3Scanner::new(), descriptor)
     }
 }
 
@@ -243,11 +240,11 @@ impl HostAdapter for Vst2Adapter {
     }
 
     fn scan(&self, paths: &[PathBuf]) -> Result<Vec<PluginDescriptor>, PluginError> {
-        scan_with(&notwig_rack::vst2::Vst2Scanner::new(), self.format(), paths)
+        scan_with(&effekt::vst2::Vst2Scanner::new(), self.format(), paths)
     }
 
     fn load(&self, descriptor: &PluginDescriptor) -> Result<Box<dyn PluginInstance>, PluginError> {
-        load_with(&notwig_rack::vst2::Vst2Scanner::new(), descriptor)
+        load_with(&effekt::vst2::Vst2Scanner::new(), descriptor)
     }
 }
 
@@ -262,11 +259,11 @@ impl HostAdapter for AuAdapter {
     }
 
     fn scan(&self, _paths: &[PathBuf]) -> Result<Vec<PluginDescriptor>, PluginError> {
-        scan_registry(&notwig_rack::au::AuScanner::new(), self.format())
+        scan_registry(&effekt::au::AuScanner::new(), self.format())
     }
 
     fn load(&self, descriptor: &PluginDescriptor) -> Result<Box<dyn PluginInstance>, PluginError> {
-        load_with(&notwig_rack::au::AuScanner::new(), descriptor)
+        load_with(&effekt::au::AuScanner::new(), descriptor)
     }
 }
 
@@ -281,11 +278,11 @@ impl HostAdapter for ClapAdapter {
     }
 
     fn scan(&self, paths: &[PathBuf]) -> Result<Vec<PluginDescriptor>, PluginError> {
-        scan_with(&notwig_rack::clap::ClapScanner::new(), self.format(), paths)
+        scan_with(&effekt::clap::ClapScanner::new(), self.format(), paths)
     }
 
     fn load(&self, descriptor: &PluginDescriptor) -> Result<Box<dyn PluginInstance>, PluginError> {
-        load_with(&notwig_rack::clap::ClapScanner::new(), descriptor)
+        load_with(&effekt::clap::ClapScanner::new(), descriptor)
     }
 }
 
@@ -300,11 +297,11 @@ impl HostAdapter for Lv2Adapter {
     }
 
     fn scan(&self, _paths: &[PathBuf]) -> Result<Vec<PluginDescriptor>, PluginError> {
-        scan_registry(&notwig_rack::lv2::Lv2Scanner::new(), self.format())
+        scan_registry(&effekt::lv2::Lv2Scanner::new(), self.format())
     }
 
     fn load(&self, descriptor: &PluginDescriptor) -> Result<Box<dyn PluginInstance>, PluginError> {
-        load_with(&notwig_rack::lv2::Lv2Scanner::new(), descriptor)
+        load_with(&effekt::lv2::Lv2Scanner::new(), descriptor)
     }
 }
 
@@ -319,10 +316,10 @@ impl HostAdapter for Au3Adapter {
     }
 
     fn scan(&self, _paths: &[PathBuf]) -> Result<Vec<PluginDescriptor>, PluginError> {
-        scan_registry(&notwig_rack::au3::Au3Scanner::new(), self.format())
+        scan_registry(&effekt::au3::Au3Scanner::new(), self.format())
     }
 
     fn load(&self, descriptor: &PluginDescriptor) -> Result<Box<dyn PluginInstance>, PluginError> {
-        load_with(&notwig_rack::au3::Au3Scanner::new(), descriptor)
+        load_with(&effekt::au3::Au3Scanner::new(), descriptor)
     }
 }

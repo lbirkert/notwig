@@ -1,0 +1,49 @@
+[package]
+name = "effekt"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+description = "Effekt - A library for hosting audio plugins"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/lbirkert/notwig"
+keywords = ["audio", "plugin-host", "vst", "clap", "host"]
+categories = ["multimedia::audio"]
+
+[lib]
+name = "effekt"
+path = "src/lib.rs"
+
+[dependencies]
+effekt-ara = { version = "0.1.1", path = "../effekt-ara", optional = true }
+effekt-clap = { version = "0.1.0", path = "../effekt-clap", optional = true }
+effekt-core = { version = "0.1.0", path = "../effekt-core" }
+effekt-editor = { version = "0.1.0", path = "../effekt-editor", optional = true }
+effekt-lv2 = { version = "0.1.0", path = "../effekt-lv2", optional = true }
+effekt-vst2 = { version = "0.1.0", path = "../effekt-vst2", optional = true }
+effekt-vst3 = { version = "0.1.0", path = "../effekt-vst3", optional = true }
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+effekt-au = { version = "0.1.0", path = "../effekt-au", optional = true }
+effekt-au3 = { version = "0.1.0", path = "../effekt-au3", optional = true }
+
+[features]
+default = ["clap", "vst3", "vst2"]
+clap = ["dep:effekt-clap"]
+vst3 = ["dep:effekt-vst3"]
+vst2 = ["dep:effekt-vst2"]
+lv2 = ["dep:effekt-lv2"]
+au = ["dep:effekt-au"]
+au3 = ["dep:effekt-au3"]
+editor = ["dep:effekt-editor"]
+ara = [
+  "dep:effekt-ara",
+  "effekt-clap?/ara",
+  "effekt-vst3?/ara",
+  "effekt-au?/ara",
+  "effekt-au3?/ara",
+]
+
+[lints.clippy.pedantic]
+level = "warn"
+priority = -1

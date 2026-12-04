@@ -10,26 +10,26 @@ Related: [`Audio Processing`](02_audio_processing.md),
 [`Engine Process and Supervision`](15_engine_process_and_supervision.md), and
 [`Logging and Diagnostics`](22_logging_and_diagnostics.md).
 
-## Vendored notwig-rack
+## Effekt plugin host
 
-`notwig-rack` is a self-contained plugin-wrapper family vendored under
-`crates/notwig-rack`. It is not coupled to Notwig crates and has its own
-architecture guide, examples, and license files. Notwig consumes it through
-`notwig-engine::plugins`; the rack knows formats and native windows, while Notwig owns
+Effekt is a self-contained plugin-host library under `crates/effekt`. It is not
+coupled to Notwig crates and has its own architecture guide, examples, and
+license files. Notwig consumes it through `notwig-engine::plugins`; Effekt
+knows formats and native windows, while Notwig owns
 device graphs, policy, project state, and transport.
 
 ```mermaid
 flowchart TB
-  App[notwig-engine::plugins adapters] --> Umbrella[notwig-rack umbrella]
-  Umbrella --> Editor[notwig-rack-editor]
-  Umbrella --> VST3[notwig-rack-vst3]
-  Umbrella --> VST2[notwig-rack-vst2]
-  Umbrella --> CLAP[notwig-rack-clap]
-  Umbrella --> LV2[notwig-rack-lv2]
-  Umbrella --> AU[notwig-rack-au]
-  Umbrella --> AU3[notwig-rack-au3]
-  Umbrella --> ARA[notwig-rack-ara]
-  VST3 --> Core[notwig-rack-core]
+  App[notwig-engine::plugins adapters] --> Umbrella[effekt umbrella]
+  Umbrella --> Editor[effekt-editor]
+  Umbrella --> VST3[effekt-vst3]
+  Umbrella --> VST2[effekt-vst2]
+  Umbrella --> CLAP[effekt-clap]
+  Umbrella --> LV2[effekt-lv2]
+  Umbrella --> AU[effekt-au]
+  Umbrella --> AU3[effekt-au3]
+  Umbrella --> ARA[effekt-ara]
+  VST3 --> Core[effekt-core]
   VST2 --> Core
   CLAP --> Core
   LV2 --> Core
@@ -41,11 +41,11 @@ flowchart TB
 
 | Rack crate | Responsibility |
 | --- | --- |
-| `notwig-rack-core` | Format-agnostic traits and values: `PluginScanner`, `PluginCore`, `Plugin<S>`, `PluginEditor`, `ProcessContext`, `WindowHandle` |
-| `notwig-rack-<format>` | One native SDK/ABI per crate; discovers descriptors, loads instances, maps parameters/state/latency/editor |
-| `notwig-rack-editor` | Outer native window, platform event pump, editor sizing, parameter polling, PNG capture |
-| `notwig-rack-ara` | Format-agnostic ARA 2.3 host runtime and document graph |
-| `notwig-rack` | Umbrella crate with feature-selected format crates |
+| `effekt-core` | Format-agnostic traits and values: `PluginScanner`, `PluginCore`, `Plugin<S>`, `PluginEditor`, `ProcessContext`, `WindowHandle` |
+| `effekt-<format>` | One native SDK/ABI per crate; discovers descriptors, loads instances, maps parameters/state/latency/editor |
+| `effekt-editor` | Outer native window, platform event pump, editor sizing, parameter polling, PNG capture |
+| `effekt-ara` | Format-agnostic ARA 2.3 host runtime and document graph |
+| `effekt` | Umbrella crate with feature-selected format crates |
 
 The core crate has no format FFI and no platform windowing. Format crates depend
 only on core, never on the umbrella. A host can depend on one format crate
@@ -58,7 +58,7 @@ turns these wrappers into `DeviceProcessor`s.
 sequenceDiagram
   participant Catalog as UI PluginCatalog
   participant Adapter as Format adapter
-  participant Rack as notwig-rack plugin
+  participant Rack as Effekt plugin
   participant Factory as PluginDeviceFactory
   participant Engine as Engine loader
   participant Audio as Audio callback
@@ -97,7 +97,7 @@ ABI types and platform windows inside their own crate.
 | `PluginScanner` | `HostAdapter::scan` per format adapter |
 | `PluginCore` | Metadata, parameters, state, latency, editor capability |
 | `Plugin<S>` | `RackPluginInstance` as a `DeviceProcessor` |
-| `PluginEditor` | `notwig-rack-editor` window driven by `NativePluginWindow` |
+| `PluginEditor` | `effekt-editor` window driven by `NativePluginWindow` |
 | `ProcessContext` | Engine block, events, transport, and scratch buffers |
 
 `notwig-engine` never names a format. It asks `PluginDeviceFactory` for a
@@ -175,7 +175,7 @@ if present, optionally attaches a monitor for an open editor, and returns a
 then omits that processor without failing the build, so the chain passes audio
 through silently.
 
-`RackPluginInstance` maps the format-agnostic call to a `notwig_rack::Plugin<f32>`.
+`RackPluginInstance` maps the format-agnostic call to an `effekt::core::Plugin<f32>`.
 It uses a stereo contract: `prepare` deactivates, chooses a 2-in/2-out layout,
 activates at the configured sample rate and block size, and sizes per-channel
 scratch buffers. VST3 parameter updates are delivered to both the edit
@@ -222,7 +222,7 @@ to host.
 ## 5. Editor hosting
 
 Native editors live in the engine child, not the UI process. The adapter
-`open_editor` hook is unused. The vendored `notwig-rack-editor` crate owns the
+`open_editor` hook is unused. The vendored `effekt-editor` crate owns the
 outer native window, platform event pump, editor sizing, parameter polling,
 Space-key handling, and PNG capture. AppKit hosts macOS windows; Linux and
 Windows use `winit` and pass an X11 window id, a Wayland surface, or `HWND` to
@@ -232,7 +232,7 @@ descriptor/state types, and feeds the engine monitor tap into the rack editor
 instance. Each editor is a separate plugin instance from the DSP instance, so
 state crosses the boundary only at open/close and through parameter messages.
 Linux selects X11 or Wayland at runtime through `WindowHost`; set
-`NOTWIG_PLUGIN_EDITOR_BACKEND=x11|wayland` to override `Auto`. Editor PNG
+`EFFEKT_PLUGIN_EDITOR_BACKEND=x11|wayland` to override `Auto`. Editor PNG
 capture uses AppKit on macOS, X11 `GetImage` on Linux, and GDI on Windows;
 Wayland capture is not implemented.
 
@@ -272,7 +272,7 @@ and mirrors UI-originated changes back with `SetEditorParam`. A monitor tap feed
 the editor instance so plugin meters and visualizers receive audio. Closing saves
 state into the workspace and marks the project dirty; the app shutdown path waits
 up to two seconds for these close events. Native windows are available on macOS,
-Linux X11/Wayland, and Windows through `notwig-rack-editor`; unsupported targets
+Linux X11/Wayland, and Windows through `effekt-editor`; unsupported targets
 return `BackendUnavailable`. A crash loses live editor state that was not
 previously closed.
 
@@ -294,14 +294,15 @@ targets. Format enablement in `PluginFormat::enabled` is compiled-feature based.
 
 ## 7. ARA
 
-`notwig-rack-ara` adds the format-agnostic ARA 2.3 host runtime, in-memory audio
+`effekt-ara` adds the format-agnostic ARA 2.3 host runtime, in-memory audio
 and archive providers, and a checked document graph. CLAP, VST3, and AU expose
 their companion discovery/binding entry points behind the `ara` feature; AU3
 forwards to AU. `PluginInfo::supports_ara` carries scan-time capability.
 `notwig-engine` forwards the feature and exposes `supports_ara` on descriptors
 and capabilities; the app, engine, and UI do not yet map clips to ARA sources or
-host ARA editors. The ARA host runtime lives in the vendored
-`notwig-rack-ara` crate.
+host ARA editors. The ARA host runtime lives in `effekt-ara`, with the
+`ara2-bridge-host` fork vendored internally under `effekt-ara/src/bridge` rather
+than published as a separate crate.
 
 ## 8. Real-time constraints and gaps
 

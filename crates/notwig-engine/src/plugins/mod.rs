@@ -2,7 +2,7 @@
 //!
 //! This crate owns the `PluginHost`/`HostAdapter` boundary, plugin scan cache,
 //! format-agnostic descriptors and state, and native editor adapters. Format
-//! crates live under `notwig-rack`; format-specific types stay behind the
+//! crates live under `effekt`; format-specific types stay behind the
 //! adapters here.
 
 #[cfg(any(

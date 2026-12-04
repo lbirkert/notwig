@@ -1,0 +1,30 @@
+[package]
+name = "effekt-clap"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+description = "CLAP plugin hosting for Effekt"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/lbirkert/notwig"
+keywords = ["audio", "plugin-host", "clap"]
+categories = ["multimedia::audio"]
+
+[lib]
+name = "effekt_clap"
+path = "src/lib.rs"
+
+[features]
+ara = ["dep:effekt-ara"]
+
+[dependencies]
+clap-sys = "0.5"
+libloading = "0.8"
+effekt-ara = { version = "0.1.1", path = "../effekt-ara", optional = true }
+effekt-core = { version = "0.1.0", path = "../effekt-core" }
+thiserror = "2.0"
+tracing = "0.1"
+
+[lints.clippy.pedantic]
+level = "warn"
+priority = -1

@@ -21,7 +21,7 @@ editor windows, app directories, and packaging are platform-specific.
 | Distribution | App bundle | AppImage | NSIS installer |
 
 Linux editor hosting selects X11 or Wayland at runtime. Set
-`NOTWIG_PLUGIN_EDITOR_BACKEND=auto|x11|wayland`, or choose a backend with
+`EFFEKT_PLUGIN_EDITOR_BACKEND=auto|x11|wayland`, or choose a backend with
 `WindowHostOptions`. Wayland passes a `wl_surface` to CLAP and uses the VST3
 Wayland platform type. VST3 plugins that require the full `IWaylandFrame`
 contract (parent `xdg_surface`/`xdg_toplevel`) and LV2 Wayland UIs are not fully
@@ -30,7 +30,7 @@ headless Linux use `xvfb-run` when testing editor windows.
 
 The parity harness runs editor capture on macOS, X11, and Windows. It defaults to
 `--no-gui` in Wayland sessions because Wayland capture is not implemented; force
-XWayland with `NOTWIG_PLUGIN_EDITOR_BACKEND=x11` if you need GUI comparison.
+XWayland with `EFFEKT_PLUGIN_EDITOR_BACKEND=x11` if you need GUI comparison.
 
 ## 2. Build and run
 
@@ -73,17 +73,17 @@ the Desktop development with C++ workload.
 
 ## 4. Native editor windows
 
-`notwig-rack-editor` owns the outer editor window after a format wrapper opens
+`effekt-editor` owns the outer editor window after a format wrapper opens
 the plugin's embedded view.
 
 - macOS uses `NSWindow`/`NSView` through AppKit.
 - Linux and Windows use `winit` and pass an X11 window id, a Wayland
   `wl_display`/`wl_surface`, or an `HWND` through
-  `notwig_rack_core::WindowHandle`.
+  `effekt_core::WindowHandle`.
 - `WindowHost` owns the window-system event loop and backend choice. Create it
   once per process on the main/UI thread.
 - Linux `Auto` prefers Wayland when `WAYLAND_DISPLAY` is set, otherwise X11.
-  `NOTWIG_PLUGIN_EDITOR_BACKEND` overrides the choice.
+  `EFFEKT_PLUGIN_EDITOR_BACKEND` overrides the choice.
 - X11 editor capture translates the editor window into root coordinates and
   reads that rectangle through `GetImage`; keep the editor focused/unobscured.
   Wayland capture is not implemented.

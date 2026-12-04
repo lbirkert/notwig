@@ -21,14 +21,14 @@ This page is a quick map of the workspace crates. Each crate also has a
 | `notwig-app` | Composition, workspace policy, audio I/O, thread wiring, dialogs, history | UI, project, core/DSP, engine, plugins, extensions |
 | `notwig-web` | Browser entry point, wasm-bindgen handle, WebRunner startup | `notwig-app` on wasm targets |
 
-`notwig-rack` is a self-contained project under `crates/notwig-rack/`, included
+`effekt` is a self-contained project under `crates/effekt/`, included
 as members of the main Cargo workspace. It vendors the VST3, VST2, CLAP, LV2,
 AU v2, and AU v3 wrapper crates used by `notwig-plugins`, plus
-`notwig-rack-ara` (the framework-level ARA host runtime) and
-`notwig-rack-editor` (native editor-window hosting). Its crates do not depend on
+`effekt-ara` (the framework-level ARA host runtime) and
+`effekt-editor` (native editor-window hosting). Its crates do not depend on
 Notwig crates; it has its own README, architecture guide, examples, license
 files, and package metadata so another host can use it independently. See
-[`crates/notwig-rack/ARCHITECTURE.md`](../../crates/notwig-rack/ARCHITECTURE.md).
+[`crates/effekt/ARCHITECTURE.md`](../../crates/effekt/ARCHITECTURE.md).
 
 ## Where to make a change
 
@@ -42,8 +42,8 @@ files, and package metadata so another host can use it independently. See
 | Extension scaffolding and package ZIPs | `notwig-ext/cargo-notwig-ext` |
 | Playback, scheduling, transport, routing, latency compensation | `notwig-engine` |
 | VST3/VST2/CLAP/LV2/AU/AU3 discovery and hosting | `notwig-plugins` |
-| Native editor window, editor pump, parameter polling, PNG capture | `notwig-rack-editor` |
-| ARA host runtime, document graph, audio/archive providers | `notwig-rack-ara` |
+| Native editor window, editor pump, parameter polling, PNG capture | `effekt-editor` |
+| ARA host runtime, document graph, audio/archive providers | `effekt-ara` |
 | View, widget, gesture, editor UI | `notwig-ui` |
 | Intent handling, workspace policy, audio device, dialogs | `notwig-app` |
 | Browser startup, OPFS `Projects` folder storage, WebAudio gate | `notwig-app::web`, `notwig-web` |
@@ -64,7 +64,7 @@ files, and package metadata so another host can use it independently. See
 - `crates/notwig-ui/README.md`
 - `crates/notwig-app/README.md`
 - `crates/notwig-web/README.md`
-- `crates/notwig-rack/*/README.md`
+- `crates/effekt/*/README.md`
 
 ## Development documents
 
@@ -92,7 +92,7 @@ files, and package metadata so another host can use it independently. See
   schema, autosave, locks, and recovery.
 - [Engine Process and Supervision](15_engine_process_and_supervision.md) — IPC
   protocol, lifecycle, and restart policy.
-- [Plugins](16_plugins.md) — vendored `notwig-rack`, adapter contract,
+- [Plugins](16_plugins.md) — vendored `effekt`, adapter contract,
   probing, state, and editor lifecycle.
 - [ARA Hosting](25_ara_hosting.md) — ARA lifecycle, companion binding, providers,
   threading, persistence, and current gaps.
