@@ -11,13 +11,11 @@ The host creates a `UiHost` and a root builder:
 ```rust
 let mut host_ui = teilbar_ui::UiHost::new(egui_context.clone());
 host_ui.show(&egui_context, rect, |mut ui| {
-    ui.add({
-        let mut ui = ui.column(8.0, Padding::same(12.0));
+    ui_scope!(ui.column(8.0, Padding::same(12.0)), {
         ui.label("Hello");
         let child = ui.child();
         let child = draw_child(child);
         ui.add(child);
-        ui
     });
     ui
 });
@@ -36,6 +34,25 @@ The host supplies a `UiInput` snapshot. An egui adapter can build it from
 `egui::Context`, but the headless path only needs the snapshot.
 
 ## Children
+
+```rust
+ui_scope!(ui.column(8.0, Padding::same(12.0)), {
+    ui.label("Hello");
+    ui.button("Press");
+});
+```
+
+`ui_scope!` creates the child container, rebinds `ui` to it for the block, and
+adds it to the parent afterwards. The first argument must be a method call on
+the builder binding, for example `ui.column(...)`, `ui.row(...)`, or
+`ui.styled_column(...)`. Nesting works because each scope shadows `ui`.
+
+The block is expanded inline, so `.await`, `?`, and early returns behave as
+they do in the surrounding function. If the block exits early, the partial
+child is dropped instead of being added.
+
+Extension calls move the builder across a contract boundary, so they keep the
+explicit owned-child form:
 
 ```rust
 let child = ui.child();
@@ -71,10 +88,10 @@ let card_style = SurfaceStyle::panel(theme)
     .with_gap(6.0)
     .with_min_size(egui::vec2(220.0, 0.0));
 
-let mut card = ui.styled_column(card_style);
-card.label_with_style("Header", SurfaceStyle::heading(theme));
-card.label("The surface paints the bounds behind this content.");
-ui.add(card);
+ui_scope!(ui.styled_column(card_style), {
+    ui.label_with_style("Header", SurfaceStyle::heading(theme));
+    ui.label("The surface paints the bounds behind this content.");
+});
 ```
 
 `SurfaceStyle` groups fill, stroke, corner radius, padding, gap, and minimum

@@ -27,15 +27,14 @@ The root implementation composes the app:
 ```rust
 #[teilbar_ext_impl(App)]
 impl ExampleApp {
-    async fn draw(&self, cx: &Cx, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
+    async fn draw(&self, cx: &Cx, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let mut ui = ui.column(0.0, Padding::ZERO);
 
         let header = ui.child();
         let header = cx.extension(EP_HEADER).draw(header).await?;
         ui.add(header);
 
-        ui.add({
-            let mut ui = ui.row(0.0, Padding::ZERO);
+        ui_scope!(ui.row(0.0, Padding::ZERO), {
             let sidebar = ui.child();
             let sidebar = cx.extension(EP_SIDEBAR).draw(sidebar).await?;
             ui.add(sidebar);
@@ -43,8 +42,6 @@ impl ExampleApp {
             let content = ui.child();
             let content = cx.extension(EP_CONTENT).draw(content).await?;
             ui.add(content);
-
-            ui
         });
         Ok(ui)
     }

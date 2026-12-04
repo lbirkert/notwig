@@ -4,7 +4,7 @@
 pub use teilbar_ui::{
     Response, SurfaceStyle, TextState, Theme, UiAction, UiAssets, UiBuilder, UiColor, UiCursor,
     UiFont, UiFontAsset, UiFontFamilyAsset, UiInput, UiShape, UiTextStyle, WidgetInfo, WidgetType,
-    update_assets,
+    ui_scope, update_assets,
 };
 
 #[cfg(feature = "panel")]

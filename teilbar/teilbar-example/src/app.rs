@@ -1,4 +1,4 @@
-use teilbar_ext::{Cx, ExtensionError, UiBuilder, teilbar_ext_impl};
+use teilbar_ext::{Cx, ExtensionError, UiBuilder, teilbar_ext_impl, ui_scope};
 use teilbar_ui::Padding;
 
 use crate::contract::{
@@ -21,9 +21,7 @@ impl DemoApp {
         let child = cx.extension(EP_HEADER).draw(child).await?;
         ui.add(child);
 
-        ui.add({
-            let mut ui = ui.row(0.0, Padding::ZERO);
-
+        ui_scope!(ui.row(0.0, Padding::ZERO), {
             let child = ui.child();
             let child = cx.extension(EP_SIDEBAR).draw(child).await?;
             ui.add(child);
@@ -31,20 +29,16 @@ impl DemoApp {
             let child = ui.child();
             let child = cx.extension(EP_CONTENT).draw(child).await?;
             ui.add(child);
-
-            ui
         });
 
         let status_style = style
             .status
             .with_min_size(egui::vec2(ui.max_rect().width(), 0.0));
-        ui.add({
-            let mut ui = ui.styled_row(status_style);
+        ui_scope!(ui.styled_row(status_style), {
             for status in cx.extensions(EP_STATUS)? {
                 let text = status.text().await?;
                 ui.label_with_style(text, style.muted.clone());
             }
-            ui
         });
 
         Ok(ui)
