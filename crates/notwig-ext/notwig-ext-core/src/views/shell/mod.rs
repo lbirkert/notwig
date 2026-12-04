@@ -126,6 +126,7 @@ pub struct AppUiState {
     pub ui_focus_id: Option<String>,
     /// Persistent text cursor/selection state, keyed by widget id.
     pub ui_text_states: BTreeMap<String, notwig_ext_api::TextState>,
+    pub ui_scroll_metrics: BTreeMap<String, f32>,
     /// Interactive ids in build order, for Tab focus traversal.
     pub ui_focus_order: Vec<String>,
 }
@@ -211,6 +212,7 @@ impl Default for AppUiState {
             ui_active_id: None,
             ui_focus_id: None,
             ui_text_states: BTreeMap::new(),
+            ui_scroll_metrics: BTreeMap::new(),
             ui_focus_order: Vec::new(),
         }
     }

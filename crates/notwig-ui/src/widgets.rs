@@ -911,14 +911,51 @@ pub fn select(
 ) -> Response {
     let theme = Theme::default();
     let id = id.into();
-    let mut row = ui.row(6.0, Padding::same(4.0));
-    row.label_with_style(
-        options.get(*value).copied().unwrap_or_default(),
-        label_style(theme),
+    let style = UiTextStyle {
+        font: UiFont::proportional(12.0),
+        color: theme.text,
+    };
+    let selected = options.get(*value).copied().unwrap_or_default();
+    let text_width = ui.measure_text(selected, &style, f32::INFINITY).x;
+    let size = vec2((text_width + 34.0).max(180.0), 24.0);
+    let origin = ui.next_widget_position();
+    let hovered = ui
+        .input()
+        .pointer_pos
+        .is_some_and(|pointer| Rect::from_min_size(origin, size).contains(pointer));
+    let mut row = ui.stack(Padding::ZERO);
+    let frame = Rect::from_min_size(Pos2::ZERO, size).expand(if hovered { 1.0 } else { 0.0 });
+    row.paint_rect(
+        frame,
+        Some(if hovered {
+            UiColor::rgb(54, 54, 60)
+        } else {
+            theme.panel_light
+        }),
+        Some((
+            if hovered {
+                theme.grid_strong
+            } else {
+                theme.grid
+            },
+            1.0,
+        )),
+        5.0,
     );
-    row.label_with_style("v", label_style(theme));
+    let mut text_column = row.column(0.0, Padding::symmetric(8.0, 0.0));
+    text_column.label_left_centered(selected, style, vec2((size.x - 32.0).max(1.0), size.y));
+    row.add(text_column);
+    let arrow = vec![
+        Pos2::new(size.x - 19.0, size.y * 0.5 - 3.0),
+        Pos2::new(size.x - 8.0, size.y * 0.5 - 3.0),
+        Pos2::new(size.x - 13.5, size.y * 0.5 + 3.0),
+    ];
+    row.paint_polygon(arrow, theme.text, size);
+    row.set_min_size(size);
     let response = ui.add_with_response(row, id.clone());
-    paint_hover_background(ui, &response, theme, 5.0);
+    if hovered {
+        ui.set_cursor_icon(crate::UiCursor::PointingHand);
+    }
     if response.pressed() {
         *open = !*open;
     }
@@ -929,7 +966,7 @@ pub fn select(
         let list_rect = Rect::from_min_size(
             egui::pos2(response.rect.left(), response.rect.bottom()),
             vec2(
-                response.rect.width().max(140.0),
+                response.rect.width().max(100.0),
                 (options.len() as f32) * 24.0 + 8.0,
             ),
         );
@@ -954,6 +991,22 @@ pub fn select(
     response
 }
 
+/// Draws a labelled combo box with a closed button and option list.
+pub fn combo_box_labeled(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    label: &str,
+    value: &mut usize,
+    open: &mut bool,
+    options: &[&str],
+) -> Response {
+    let mut row = ui.row(6.0, Padding::ZERO);
+    let response = combo_box(&mut row, id, value, open, options);
+    row.label(label);
+    ui.add(row);
+    response
+}
+
 /// Draws a vertically scrolling viewport whose offset the caller persists.
 pub fn scroll_area(
     ui: &mut UiBuilder,
@@ -967,6 +1020,11 @@ pub fn scroll_area(
     let width = ui.available_size().x;
     let scroll_origin = ui.next_widget_position();
     let viewport_guess = Rect::from_min_size(scroll_origin, vec2(width, max_height));
+    let known_max = ui
+        .input()
+        .scroll_metrics
+        .get(&id)
+        .map_or(0.0, |height| (height - max_height).max(0.0));
     let mut requested_offset = *offset;
     if ui
         .input()
@@ -975,12 +1033,18 @@ pub fn scroll_area(
     {
         requested_offset.y -= ui.input().scroll_delta.y;
     }
+    if known_max > 0.0 {
+        requested_offset.y = requested_offset.y.clamp(0.0, known_max);
+    }
     let build_offset = requested_offset;
     let mut content = ui.column(4.0, Padding::ZERO);
     let content_origin = content.layout_origin();
     content.translate_layout(scroll_origin - content_origin - build_offset);
     build(&mut content);
     let content_height = content.size().y;
+    ui.input_mut()
+        .scroll_metrics
+        .insert(id.clone(), content_height);
     let max_offset = (content_height - max_height).max(0.0);
     let drawn_offset = build_offset.y.clamp(0.0, max_offset);
     let node = UiNode::scroll_with(

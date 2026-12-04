@@ -207,6 +207,7 @@ impl UiHost {
                 )
             }),
             text_states: std::collections::BTreeMap::new(),
+            scroll_metrics: std::collections::BTreeMap::new(),
             shift: input.modifiers.shift,
             ctrl: input.modifiers.ctrl,
             alt: input.modifiers.alt,
@@ -239,6 +240,7 @@ impl UiHost {
             active_id: state.ui.ui_active_id.clone(),
             focus_id: state.ui.ui_focus_id.clone(),
             text_states: state.ui.ui_text_states.clone(),
+            scroll_metrics: state.ui.ui_scroll_metrics.clone(),
             ..input
         };
         let builder = UiBuilder::new(rect, input);
@@ -254,6 +256,10 @@ impl UiHost {
             .ui
             .ui_text_states
             .clone_from(&builder.input().text_states);
+        state
+            .ui
+            .ui_scroll_metrics
+            .clone_from(&builder.input().scroll_metrics);
         let scene = self.renderer.layout(&builder.finish(), rect.size());
         let (pressed, released) =
             context.input(|input| (input.pointer.any_pressed(), input.pointer.any_released()));

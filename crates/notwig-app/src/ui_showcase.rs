@@ -70,6 +70,7 @@ pub struct BuilderState {
     active_id: Option<String>,
     focus_id: Option<String>,
     text_states: std::collections::BTreeMap<String, notwig_ext_api::TextState>,
+    scroll_metrics: std::collections::BTreeMap<String, f32>,
 }
 
 impl BuilderState {
@@ -108,6 +109,7 @@ impl Default for BuilderState {
             active_id: None,
             focus_id: None,
             text_states: std::collections::BTreeMap::new(),
+            scroll_metrics: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -316,18 +318,19 @@ pub fn show_builder(
     input.active_id.clone_from(&state.active_id);
     input.focus_id.clone_from(&state.focus_id);
     input.text_states.clone_from(&state.text_states);
+    input.scroll_metrics.clone_from(&state.scroll_metrics);
     let mut builder = UiBuilder::new(
         egui::Rect::from_min_size(egui::Pos2::ZERO, rect.size()),
         input,
     );
     let theme = notwig_ext_core::Theme::default();
     let body = UiTextStyle {
-        font: UiFont::proportional(13.0),
+        font: UiFont::proportional(12.5),
         color: theme.text,
     };
-    let muted = UiTextStyle {
-        font: UiFont::proportional(11.0),
-        color: theme.text_muted,
+    let mono = UiTextStyle {
+        font: UiFont::monospace(12.5),
+        color: theme.text,
     };
     state.hovered = None;
     let mut row = builder.row(0.0, Padding::ZERO);
@@ -348,6 +351,7 @@ pub fn show_builder(
                     color: theme.text,
                 },
             );
+            column.spacer(egui::vec2(0.0, 8.0));
             column.label_with_style(
                 "Buttons, sliders, text, checkbox, and a popout window.",
                 body.clone(),
@@ -380,13 +384,13 @@ pub fn show_builder(
             if response.hovered() {
                 state.hovered = Some("Text".into());
             }
-            widgets::text_edit_hint(column, "builder.hint", &mut state.hint, "Search");
-            widgets::text_edit_char_limit(column, "builder.password", &mut state.password, 8);
             let response =
                 widgets::checkbox(column, "builder.checked", "Checkbox", &mut state.checked);
             if response.hovered() {
                 state.hovered = Some("Checkbox".into());
             }
+            widgets::text_edit_hint(column, "builder.hint", &mut state.hint, "Search");
+            widgets::text_edit_char_limit(column, "builder.password", &mut state.password, 8);
             let mut radios = column.row_centered(6.0, Padding::ZERO);
             let response =
                 widgets::radio_button(&mut radios, "builder.radio.a", "Radio A", state.radio == 0);
@@ -441,15 +445,6 @@ pub fn show_builder(
             }
             spinner_row.label_with_style("Spinner", body.clone());
             column.add(spinner_row);
-            widgets::group(column, "builder.group", |ui| {
-                ui.label("Grouped");
-            });
-            let mut grid = column.grid(2, egui::vec2(6.0, 4.0));
-            grid.label("A");
-            grid.label("B");
-            grid.label("C");
-            grid.label("D");
-            column.add(grid);
             let response = widgets::collapsing_header(
                 column,
                 "builder.section",
@@ -460,9 +455,23 @@ pub fn show_builder(
             if response.hovered() {
                 state.hovered = Some("Section".into());
             }
-            let _ = widgets::combo_box(
+            if column
+                .button_with_id(
+                    "builder.section.toggle",
+                    if state.section_open {
+                        "Close section"
+                    } else {
+                        "Open section"
+                    },
+                )
+                .pressed()
+            {
+                state.section_open = !state.section_open;
+            }
+            let _ = widgets::combo_box_labeled(
                 column,
                 "builder.combo",
+                "Combo",
                 &mut state.combo,
                 &mut state.combo_open,
                 &["One", "Two"],
@@ -475,17 +484,16 @@ pub fn show_builder(
                 state.settings_open = true;
             }
             column.separator();
+            column.label_with_style(LONG_TEXT, body.clone());
+            column.separator();
             column.label_with_style(
                 format!(
                     "clicks: {}  slider: {:.2}  checked: {}",
                     state.clicks, state.slider, state.checked
                 ),
-                body,
+                mono.clone(),
             );
-            column.label_with_style(
-                format!("active: {:?}  focus: {:?}", state.active_id, state.focus_id),
-                muted,
-            );
+            column.label_with_style(format!("hovered: {:?}", state.hovered), mono);
             let tip = column.button_with_id("builder.tip", "Hover for tip");
             widgets::tooltip(column, &tip, "Tip");
 
@@ -494,9 +502,9 @@ pub fn show_builder(
                     column,
                     "builder.settings.window",
                     &mut state.settings_rect,
-                    "Settings (UiBuilder)",
+                    "Settings (egui)",
                     |ui| {
-                        ui.label("This is a UiBuilder popout window.");
+                        ui.label("This is a regular egui Window.");
                         widgets::slider(
                             ui,
                             "builder.settings.slider",
@@ -533,6 +541,9 @@ pub fn show_builder(
     }
     let _ = builder.take_cursor();
     state.text_states.clone_from(&builder.input().text_states);
+    state
+        .scroll_metrics
+        .clone_from(&builder.input().scroll_metrics);
     let scene = renderer.layout(&builder.finish(), rect.size());
 
     let (pressed, released) =

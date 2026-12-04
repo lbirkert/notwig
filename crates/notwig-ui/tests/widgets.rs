@@ -1012,3 +1012,62 @@ fn scroll_offset_is_hard_clamped() {
     let painted = find_button_rect(&scene.root, "Target");
     assert!(painted.is_none());
 }
+
+#[test]
+fn known_scroll_metrics_clamp_before_layout() {
+    let mut warmup_offset = vec2(0.0, 0.0);
+    let mut ui = root(UiInput::default());
+    notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut warmup_offset, 80.0, |content| {
+        content.spacer(vec2(0.0, 50.0));
+        let _ = content.button_with_id("target", "Target");
+        for index in 0..6 {
+            content.label(format!("Item {index}"));
+        }
+    });
+    let metrics = ui.input().scroll_metrics.clone();
+    let content_height = metrics["scroll"];
+    let expected = content_height - 80.0;
+
+    let mut offset = vec2(0.0, 190.0);
+    let mut hit_rect = None;
+    let mut ui = root(UiInput {
+        scroll_metrics: metrics,
+        ..Default::default()
+    });
+    notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut offset, 80.0, |content| {
+        content.spacer(vec2(0.0, 50.0));
+        hit_rect = Some(content.button_with_id("target", "Target").rect);
+        for index in 0..6 {
+            content.label(format!("Item {index}"));
+        }
+    });
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let painted = find_button_rect(&scene.root, "Target").expect("painted target");
+    assert_eq!(offset.y, expected);
+    assert_eq!(hit_rect.expect("hit rect"), painted);
+}
+
+#[test]
+fn slider_drag_continues_across_frames() {
+    let mut value = 0.5_f32;
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(60.0, 12.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    notwig_ui::widgets::slider(&mut ui, "drag.slider", &mut value, 0.0, 1.0, 120.0);
+    let after_press = value;
+
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(100.0, 12.0)),
+        pointer_down: true,
+        pointer_delta: vec2(40.0, 0.0),
+        active_id: Some("drag.slider".into()),
+        ..Default::default()
+    });
+    notwig_ui::widgets::slider(&mut ui, "drag.slider", &mut value, 0.0, 1.0, 120.0);
+    assert!(
+        value > after_press,
+        "slider did not continue dragging: {after_press} -> {value}"
+    );
+}

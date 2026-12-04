@@ -137,6 +137,8 @@ pub struct UiInput {
     pub key_space: bool,
     /// Per-widget text editing state, keyed by widget id.
     pub text_states: BTreeMap<String, TextState>,
+    /// Measured content height of scroll areas, keyed by widget id.
+    pub scroll_metrics: BTreeMap<String, f32>,
     /// Clipboard paste payload for this frame, if any.
     pub clipboard_paste: Option<String>,
     /// Whether a copy shortcut was pressed this frame.
@@ -1223,6 +1225,18 @@ impl UiBuilder {
     }
 
     /// Paints a circle without advancing layout.
+    pub fn paint_polygon(&mut self, points: Vec<Pos2>, fill: UiColor, size: Vec2) {
+        self.paint_shape_at(
+            Pos2::ZERO,
+            UiShape::Polygon {
+                points,
+                fill: Some(fill),
+                stroke: None,
+            },
+            size,
+        );
+    }
+
     pub fn paint_circle(
         &mut self,
         center: Pos2,
