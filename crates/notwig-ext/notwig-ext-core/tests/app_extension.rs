@@ -4608,3 +4608,72 @@ fn builder_arranger_draws_the_play_start_marker() {
     let marker = find_placed_label(&scene.root, "▶").expect("play start marker");
     eprintln!("MARKER {marker:?}");
 }
+
+#[test]
+fn builder_arranger_track_toggles_emit_mixer_and_arm_intents() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
+    let scene = ui.scene(egui::vec2(800.0, 600.0));
+    let arm = find_placed_label(&scene.root, "R").expect("arm toggle");
+    let mute = find_placed_label(&scene.root, "M").expect("mute toggle");
+    let solo = find_placed_label(&scene.root, "S").expect("solo toggle");
+    for (pos, expected) in [
+        (arm.center(), "arm"),
+        (mute.center(), "mute"),
+        (solo.center(), "solo"),
+    ] {
+        ui_state.intents.clear();
+        let mut state = CoreUiState {
+            ui: &mut ui_state,
+            doc: &doc,
+            runtime: &runtime,
+            ctx: &context,
+        };
+        let _ = block_on(region.draw(
+            &mut state,
+            UiBuilder::new(
+                rect,
+                UiInput {
+                    pointer_pos: Some(pos),
+                    pointer_pressed: true,
+                    ..Default::default()
+                },
+            ),
+        ))
+        .unwrap();
+        assert!(
+            ui_state.intents.iter().any(|intent| match expected {
+                "arm" => matches!(
+                    intent,
+                    notwig_ext_core::UiIntent::SetTrackRecordArm { armed: true, .. }
+                ),
+                "mute" => matches!(
+                    intent,
+                    notwig_ext_core::UiIntent::SetTrackMixer {
+                        mute: Some(true),
+                        ..
+                    }
+                ),
+                _ => matches!(
+                    intent,
+                    notwig_ext_core::UiIntent::SetTrackMixer {
+                        solo: Some(true),
+                        ..
+                    }
+                ),
+            }),
+            "missing {expected} intent"
+        );
+    }
+}

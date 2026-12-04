@@ -439,8 +439,8 @@ minimal arranger. The legacy arranger is not ported.
 - [x] `+ Add track` row with a menu for audio, instrument, and group tracks.
 - [x] Track header colour strip, track-kind icon, clipped name, selection
   styling, and dimmed inactive state.
-- [ ] Record-arm `R`, mute `M`, and solo `S` as small coloured toggles with
-  tooltips. Current uses text buttons that change to `M*` / `S*`.
+- [x] Record-arm `R`, mute `M`, and solo `S` as small coloured toggles with
+  tooltips.
 - [ ] Automation-lane menu button per track with
   `Show active automation lanes` / `Hide automation lanes`.
 - [ ] Per-track volume fader and stereo meter in the header.

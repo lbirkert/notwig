@@ -406,21 +406,38 @@ impl ArrangerRegion for BuilderArrangerRegion {
             };
             let name = clipped_name(&header_row, &track.name, &name_style, 52.0);
             header_row.label_with_style(name, name_style);
-            let arm_label = if track.record_armed { "R*" } else { "R" };
-            if header_row
-                .button_with_id(format!("arranger.track.{}.arm", track.id), arm_label)
-                .pressed()
-            {
+            let arm = track_toggle(
+                &mut header_row,
+                format!("arranger.track.{}.arm", track.id),
+                "R",
+                track.record_armed,
+                theme.playhead,
+                &theme,
+            );
+            if arm.pressed() {
                 state.ui.emit(UiIntent::SetTrackRecordArm {
                     track_id: track.id,
                     armed: !track.record_armed,
                 });
             }
-            let mute_label = if track.mixer.mute { "M*" } else { "M" };
-            if header_row
-                .button_with_id(format!("arranger.track.{}.mute", track.id), mute_label)
-                .pressed()
-            {
+            notwig_ui::widgets::tooltip(
+                &mut header_row,
+                &arm,
+                if track.record_armed {
+                    "Disarm track"
+                } else {
+                    "Record arm track"
+                },
+            );
+            let mute = track_toggle(
+                &mut header_row,
+                format!("arranger.track.{}.mute", track.id),
+                "M",
+                track.mixer.mute,
+                theme.playhead,
+                &theme,
+            );
+            if mute.pressed() {
                 state.ui.emit(UiIntent::SetTrackMixer {
                     track_id: track.id,
                     volume_db: None,
@@ -429,11 +446,20 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     solo: None,
                 });
             }
-            let solo_label = if track.mixer.solo { "S*" } else { "S" };
-            if header_row
-                .button_with_id(format!("arranger.track.{}.solo", track.id), solo_label)
-                .pressed()
-            {
+            notwig_ui::widgets::tooltip(
+                &mut header_row,
+                &mute,
+                if track.mixer.mute { "Unmute" } else { "Mute" },
+            );
+            let solo = track_toggle(
+                &mut header_row,
+                format!("arranger.track.{}.solo", track.id),
+                "S",
+                track.mixer.solo,
+                theme.accent,
+                &theme,
+            );
+            if solo.pressed() {
                 state.ui.emit(UiIntent::SetTrackMixer {
                     track_id: track.id,
                     volume_db: None,
@@ -442,6 +468,11 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     solo: Some(!track.mixer.solo),
                 });
             }
+            notwig_ui::widgets::tooltip(
+                &mut header_row,
+                &solo,
+                if track.mixer.solo { "Unsolo" } else { "Solo" },
+            );
             content.add(header_row);
             content.label_with_style(
                 track.kind.name().to_owned(),
@@ -1400,6 +1431,34 @@ fn clipped_name(ui: &UiBuilder, text: &str, style: &UiTextStyle, max_width: f32)
     } else {
         format!("{clipped}…")
     }
+}
+
+fn track_toggle(
+    ui: &mut UiBuilder,
+    id: String,
+    label: &str,
+    active: bool,
+    color: UiColor,
+    theme: &Theme,
+) -> notwig_ext_api::Response {
+    let mut chip = ui.stack(Padding::ZERO);
+    let size = vec2(18.0, 16.0);
+    chip.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, size),
+        if active { color } else { theme.panel },
+        3.0,
+    );
+    chip.paint_rect_stroke(Rect::from_min_size(Pos2::ZERO, size), theme.grid, 1.0, 3.0);
+    chip.label_centered(
+        label,
+        UiTextStyle {
+            font: UiFont::proportional(9.0),
+            color: if active { theme.panel } else { theme.text },
+        },
+        size,
+    );
+    chip.set_min_size(size);
+    ui.add_with_response(chip, id)
 }
 
 fn beat_grid_step(pixels_per_beat: f32) -> f64 {
