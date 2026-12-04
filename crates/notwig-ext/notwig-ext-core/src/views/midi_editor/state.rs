@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use notwig_core::edit::{Extract, Selection, TimeSelection};
+use notwig_core::edit::{Selection, TimeSelection};
 use notwig_core::{ClipId, Norm01, NoteEntity, NoteId, RangeMus, TimeMus, TrackId};
 
 use crate::state::{SelectionGroup, Viewport};
@@ -31,7 +31,7 @@ pub struct MidiEditorState {
 
 #[derive(Debug, Clone, Default)]
 pub(super) struct NoteClipboard {
-    pub(super) extract: Option<Extract<Pitch, NoteEntity>>,
+    pub(super) notes: Vec<NoteEntity>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

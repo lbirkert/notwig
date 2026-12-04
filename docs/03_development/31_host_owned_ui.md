@@ -380,8 +380,8 @@ example binary and can be reused by parity tests.
 
 ## 9. Current gaps
 
-- Application feature parity work continues for the full settings pages and
-  audio gain/fade editing. These are product gaps, not
+- Application feature parity work continues for the remaining region chrome and
+  advanced editor gestures such as arrow-key nudging. These are product gaps, not
   legacy UI paths. The migration audit lives in
   [`plan/BROKEN_APP.md`](../../plan/BROKEN_APP.md).
 - `UiBuilder` carries input, actions, focus traversal, widget metadata, and

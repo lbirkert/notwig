@@ -110,6 +110,96 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
         let additive = state
             .ctx
             .input(|input| input.modifiers.command || input.modifiers.shift);
+        let (command, copy, cut, paste, duplicate, delete, select_all) = state.ctx.input(|input| {
+            (
+                input.modifiers.command || input.modifiers.ctrl,
+                input.key_pressed(egui::Key::C),
+                input.key_pressed(egui::Key::X),
+                input.key_pressed(egui::Key::V),
+                input.key_pressed(egui::Key::D),
+                input.key_pressed(egui::Key::Delete) || input.key_pressed(egui::Key::Backspace),
+                input.key_pressed(egui::Key::A),
+            )
+        });
+        let selected_notes = midi
+            .notes
+            .iter()
+            .filter(|note| editor.selected.contains(&note.id))
+            .cloned()
+            .collect::<Vec<_>>();
+        if command && (copy || cut) && !selected_notes.is_empty() {
+            editor.clipboard.notes.clone_from(&selected_notes);
+            if cut {
+                let removed = selected_notes
+                    .iter()
+                    .map(|note| note.id)
+                    .collect::<Vec<_>>();
+                midi.notes.retain(|note| !removed.contains(&note.id));
+                editor.select_notes(Vec::new());
+                state.ui.emit(UiIntent::EditMidiNotes {
+                    clip_id: editor.clip_id,
+                    notes: Vec::new(),
+                    removed,
+                });
+            }
+        }
+        if command && paste && !editor.clipboard.notes.is_empty() {
+            let anchor = state.runtime.playhead.max(clip.range.start);
+            let first = editor
+                .clipboard
+                .notes
+                .iter()
+                .map(|note| note.start)
+                .min()
+                .unwrap_or(anchor);
+            let shift = anchor - first;
+            let mut pasted = Vec::with_capacity(editor.clipboard.notes.len());
+            for mut note in editor.clipboard.notes.clone() {
+                note.id = notwig_core::NoteId::from_uuid(Uuid::new_v4());
+                note.start = note.start + shift;
+                pasted.push(note);
+            }
+            let ids = pasted.iter().map(|note| note.id).collect::<Vec<_>>();
+            midi.notes.extend(pasted.clone());
+            editor.select_notes(ids);
+            editor.sync_notes(&midi.notes);
+            state.ui.emit(UiIntent::EditMidiNotes {
+                clip_id: editor.clip_id,
+                notes: pasted,
+                removed: Vec::new(),
+            });
+        }
+        if command && duplicate && !selected_notes.is_empty() {
+            let mut duplicated = Vec::with_capacity(selected_notes.len());
+            for mut note in selected_notes.iter().cloned() {
+                note.id = notwig_core::NoteId::from_uuid(Uuid::new_v4());
+                note.start = note.start + notwig_core::TimeMus::new(1, 1);
+                duplicated.push(note);
+            }
+            let ids = duplicated.iter().map(|note| note.id).collect::<Vec<_>>();
+            midi.notes.extend(duplicated.clone());
+            editor.select_notes(ids);
+            editor.sync_notes(&midi.notes);
+            state.ui.emit(UiIntent::EditMidiNotes {
+                clip_id: editor.clip_id,
+                notes: duplicated,
+                removed: Vec::new(),
+            });
+        }
+        if command && select_all {
+            editor.select_all_notes(&midi.notes);
+        }
+        if delete && !editor.selected.is_empty() {
+            let removed = editor.selected_ids();
+            midi.notes.retain(|note| !removed.contains(&note.id));
+            editor.select_notes(Vec::new());
+            editor.sync_notes(&midi.notes);
+            state.ui.emit(UiIntent::EditMidiNotes {
+                clip_id: editor.clip_id,
+                notes: Vec::new(),
+                removed,
+            });
+        }
 
         for note in &midi.notes {
             let x = note_area.left()

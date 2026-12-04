@@ -117,6 +117,88 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
             .ctx
             .input(|input| input.modifiers.command || input.modifiers.shift);
         let bypass = state.ctx.input(|input| input.modifiers.alt);
+        if !editor.sub_editor.is_curve() {
+            let (command, copy, cut, paste, duplicate, delete, select_all) =
+                state.ctx.input(|input| {
+                    (
+                        input.modifiers.command || input.modifiers.ctrl,
+                        input.key_pressed(egui::Key::C),
+                        input.key_pressed(egui::Key::X),
+                        input.key_pressed(egui::Key::V),
+                        input.key_pressed(egui::Key::D),
+                        input.key_pressed(egui::Key::Delete)
+                            || input.key_pressed(egui::Key::Backspace),
+                        input.key_pressed(egui::Key::A),
+                    )
+                });
+            let selected: Vec<notwig_core::sequencer::AudioSlice> = audio
+                .slices
+                .iter()
+                .filter(|slice| editor.selected.contains(&slice.id))
+                .cloned()
+                .collect();
+            let mut next_slices = audio.slices.clone();
+            let mut next_selection = None;
+            let mut changed = false;
+            if command && (copy || cut) && !selected.is_empty() {
+                editor.slice_clipboard.clone_from(&selected);
+                if cut {
+                    let ids = selected.iter().map(|slice| slice.id).collect::<Vec<_>>();
+                    next_slices.retain(|slice| !ids.contains(&slice.id));
+                    editor.selected.clear();
+                    changed = true;
+                }
+            }
+            if command && paste && !editor.slice_clipboard.is_empty() {
+                let anchor = state.runtime.playhead.max(clip.range.start);
+                let first = editor
+                    .slice_clipboard
+                    .iter()
+                    .map(|slice| slice.start)
+                    .min()
+                    .unwrap_or(anchor);
+                let shift = anchor - first;
+                let mut pasted = Vec::with_capacity(editor.slice_clipboard.len());
+                for mut slice in editor.slice_clipboard.clone() {
+                    slice.id = notwig_core::SliceId::from_uuid(uuid::Uuid::new_v4());
+                    slice.start = slice.start + shift;
+                    pasted.push(slice);
+                }
+                next_selection = Some(pasted.iter().map(|slice| slice.id).collect::<Vec<_>>());
+                next_slices.extend(pasted);
+                changed = true;
+            }
+            if command && duplicate && !selected.is_empty() {
+                let mut duplicated = Vec::with_capacity(selected.len());
+                for mut slice in selected.iter().cloned() {
+                    slice.id = notwig_core::SliceId::from_uuid(uuid::Uuid::new_v4());
+                    slice.start = slice.start + notwig_core::TimeMus::new(1, 1);
+                    duplicated.push(slice);
+                }
+                next_selection = Some(duplicated.iter().map(|slice| slice.id).collect::<Vec<_>>());
+                next_slices.extend(duplicated);
+                changed = true;
+            }
+            if command && select_all {
+                editor.select_all(next_slices.iter().map(|slice| slice.id));
+            }
+            if delete && !editor.selected.is_empty() {
+                let ids = editor.selected.iter().copied().collect::<Vec<_>>();
+                next_slices.retain(|slice| !ids.contains(&slice.id));
+                editor.selected.clear();
+                changed = true;
+            }
+            if changed {
+                audio.slices = next_slices;
+                if let Some(selection) = next_selection {
+                    editor.select_all(selection);
+                }
+                state.ui.emit(crate::intent::UiIntent::SetClipSlices {
+                    clip_id: editor.clip_id,
+                    slices: audio.slices.clone(),
+                });
+            }
+        }
         let handle_width = 6.0;
         let start_handle = Rect::from_min_max(
             Pos2::new(wave_rect.left() - handle_width, wave_rect.top()),

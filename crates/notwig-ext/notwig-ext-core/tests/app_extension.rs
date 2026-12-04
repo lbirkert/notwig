@@ -2496,3 +2496,202 @@ fn builder_audio_editor_drags_and_deletes_gain_curve_points() {
         } if curve.len() == 2
     )));
 }
+
+fn command_key_input(key: egui::Key, screen: egui::Rect) -> egui::RawInput {
+    egui::RawInput {
+        screen_rect: Some(screen),
+        modifiers: egui::Modifiers {
+            command: true,
+            ..Default::default()
+        },
+        events: vec![egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers {
+                command: true,
+                ..Default::default()
+            },
+        }],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn builder_audio_editor_handles_clipboard_shortcuts() {
+    let region = BuilderAudioEditorRegion;
+    let doc = doc_with_audio_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let slice = SliceId::from_uuid(Uuid::from_u128(3000));
+    let mut ui_state = AppUiState::default();
+    let mut editor = ClipEditorState::new(id::<Clip>(60));
+    editor.select_all([slice]);
+    ui_state.clip_editor = Some(editor);
+
+    for key in [egui::Key::C, egui::Key::V] {
+        let _ = context.run(command_key_input(key, screen), |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        });
+    }
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::SetClipSlices { slices, .. } if slices.len() == 2
+    )));
+
+    ui_state.intents.clear();
+    let mut editor = ClipEditorState::new(id::<Clip>(60));
+    editor.select_all([slice]);
+    ui_state.clip_editor = Some(editor);
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![egui::Event::Key {
+                key: egui::Key::Delete,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            }],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::SetClipSlices { slices, .. } if slices.is_empty()
+    )));
+
+    ui_state.intents.clear();
+    ui_state.clip_editor = Some(ClipEditorState::new(id::<Clip>(60)));
+    let _ = context.run(command_key_input(egui::Key::A, screen), |ctx| {
+        let mut state = CoreUiState {
+            ui: &mut ui_state,
+            doc: &doc,
+            runtime: &runtime,
+            ctx,
+        };
+        let _ = block_on(region.draw(&mut state, root())).unwrap();
+    });
+    assert!(
+        ui_state
+            .clip_editor
+            .as_ref()
+            .is_some_and(|editor| editor.selected_contains(slice))
+    );
+}
+
+#[test]
+fn builder_midi_editor_handles_clipboard_shortcuts() {
+    let region = BuilderMidiEditorRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let note = notwig_core::NoteId::from_uuid(Uuid::from_u128(9000));
+    let mut ui_state = AppUiState::default();
+    let mut editor = MidiEditorState::new(id::<Clip>(60));
+    editor.select_note(note, false);
+    ui_state.midi_editor = Some(editor);
+
+    for key in [egui::Key::C, egui::Key::V] {
+        let _ = context.run(command_key_input(key, screen), |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        });
+    }
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::EditMidiNotes { notes, removed, .. }
+            if notes.len() == 1 && removed.is_empty()
+    )));
+
+    ui_state.intents.clear();
+    let mut editor = MidiEditorState::new(id::<Clip>(60));
+    editor.select_note(note, false);
+    ui_state.midi_editor = Some(editor);
+    let _ = context.run(command_key_input(egui::Key::D, screen), |ctx| {
+        let mut state = CoreUiState {
+            ui: &mut ui_state,
+            doc: &doc,
+            runtime: &runtime,
+            ctx,
+        };
+        let _ = block_on(region.draw(&mut state, root())).unwrap();
+    });
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::EditMidiNotes { notes, .. } if notes.len() == 1
+    )));
+
+    ui_state.intents.clear();
+    let mut editor = MidiEditorState::new(id::<Clip>(60));
+    editor.select_note(note, false);
+    ui_state.midi_editor = Some(editor);
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![egui::Event::Key {
+                key: egui::Key::Delete,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            }],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::EditMidiNotes { removed, .. }
+            if removed == &[note]
+    )));
+
+    ui_state.intents.clear();
+    ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
+    let _ = context.run(command_key_input(egui::Key::A, screen), |ctx| {
+        let mut state = CoreUiState {
+            ui: &mut ui_state,
+            doc: &doc,
+            runtime: &runtime,
+            ctx,
+        };
+        let _ = block_on(region.draw(&mut state, root())).unwrap();
+    });
+    assert!(
+        ui_state
+            .midi_editor
+            .as_ref()
+            .is_some_and(|editor| editor.selected_contains(note))
+    );
+}
