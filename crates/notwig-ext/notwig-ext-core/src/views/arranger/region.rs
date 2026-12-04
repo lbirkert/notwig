@@ -808,6 +808,16 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 0.0,
             );
             canvas.overlay(lane, lane_rect);
+            // Draw the beat grid over the lane fill but below clips.
+            draw_grid(
+                &mut canvas,
+                state,
+                lane_left,
+                lane_width,
+                y,
+                ROW_HEIGHT,
+                &theme,
+            );
 
             for clip in state.doc.arranger.clips.values() {
                 if clip.track_id != *track_id {
