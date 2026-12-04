@@ -909,6 +909,17 @@ impl UiBuilder {
         self.response(id.into(), rect)
     }
 
+    pub(crate) fn set_last_text_edit_hovered(&mut self, hovered: bool) {
+        if let Some(node) = self.nodes.last_mut()
+            && let crate::ui_layout::UiKind::TextEdit {
+                hovered: node_hovered,
+                ..
+            } = &mut node.kind
+        {
+            *node_hovered = hovered;
+        }
+    }
+
     pub(crate) fn translate_layout(&mut self, delta: Vec2) {
         self.layout.translate(delta);
         self.clip_rect = self.clip_rect.translate(delta);

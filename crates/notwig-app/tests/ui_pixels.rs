@@ -718,3 +718,122 @@ fn hovered_radio_pixels_match_egui() {
         "hovered radio differs in {differing} pixels (worst {worst})"
     );
 }
+
+#[test]
+fn hovered_text_edit_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let hovered_reference = reference_at(
+        &ctx,
+        vec![egui::Event::PointerMoved(pos2(10.0, 10.0))],
+        Vec::new(),
+        |ui| {
+            let mut text = "Text".to_string();
+            ui.add(egui::TextEdit::singleline(&mut text).desired_width(180.0));
+        },
+    );
+    let builder = builder_at(
+        &ctx,
+        UiInput {
+            pointer_pos: Some(pos2(10.0, 10.0)),
+            ..Default::default()
+        },
+        |ui| {
+            let mut text = "Text".to_string();
+            notwig_ui::widgets::text_edit_sized(ui, "pixels.text.hover", &mut text, 180.0, false);
+        },
+    );
+    let (differing, worst) = difference(&hovered_reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "hovered text edit differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn hovered_slider_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference_at(
+        &ctx,
+        vec![egui::Event::PointerMoved(pos2(60.0, 12.0))],
+        Vec::new(),
+        |ui| {
+            ui.add(egui::Slider::new(&mut 0.5_f32, 0.0..=1.0).show_value(false));
+        },
+    );
+    let builder = builder_at(
+        &ctx,
+        UiInput {
+            pointer_pos: Some(pos2(60.0, 12.0)),
+            ..Default::default()
+        },
+        |ui| {
+            notwig_ui::widgets::slider(ui, "pixels.slider.hover", &mut 0.5, 0.0, 1.0, 120.0);
+        },
+    );
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "hovered slider differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn singleline_text_edit_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference(&ctx, |ui| {
+        let mut text = "Text".to_string();
+        ui.add(egui::TextEdit::singleline(&mut text).desired_width(180.0));
+    });
+    let builder = builder(&ctx, |ui| {
+        let mut text = "Text".to_string();
+        notwig_ui::widgets::text_edit_sized(ui, "pixels.text", &mut text, 180.0, false);
+    });
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "singleline text edit differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn hovered_vertical_slider_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference_at(
+        &ctx,
+        vec![egui::Event::PointerMoved(pos2(12.0, 60.0))],
+        Vec::new(),
+        |ui| {
+            ui.add(egui::Slider::new(&mut 0.5_f32, 0.0..=1.0).vertical());
+        },
+    );
+    let builder = builder_at(
+        &ctx,
+        UiInput {
+            pointer_pos: Some(pos2(12.0, 60.0)),
+            ..Default::default()
+        },
+        |ui| {
+            notwig_ui::widgets::vertical_slider(
+                ui,
+                "pixels.vertical.hover",
+                &mut 0.5,
+                0.0,
+                1.0,
+                120.0,
+            );
+        },
+    );
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "hovered vertical slider differs in {differing} pixels (worst {worst})"
+    );
+}

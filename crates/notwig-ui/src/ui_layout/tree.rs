@@ -336,6 +336,7 @@ pub enum UiKind {
         cursor: usize,
         anchor: Option<usize>,
         focused: bool,
+        hovered: bool,
         multiline: bool,
         rows: usize,
         desired_width: f32,
@@ -515,6 +516,7 @@ impl UiNode {
                 cursor,
                 anchor,
                 focused,
+                hovered: false,
                 multiline,
                 rows,
                 desired_width,
@@ -766,7 +768,7 @@ impl UiNode {
                 // epaint's default font height is 1.3x the point size.
                 let line_height = style.font.size * 1.3;
                 let height = galley.y.max(*rows as f32 * line_height) + 4.0;
-                vec2(width, height.max(24.0))
+                vec2(width, height)
             }
             UiKind::Button { text, style, .. } => {
                 let galley = measurer.measure(text, &style.font, f32::INFINITY);
@@ -957,6 +959,7 @@ impl UiNode {
                 cursor,
                 anchor,
                 focused,
+                hovered,
                 multiline,
                 rows,
                 desired_width,
@@ -969,6 +972,7 @@ impl UiNode {
                     cursor: *cursor,
                     anchor: *anchor,
                     focused: *focused,
+                    hovered: *hovered,
                     multiline: *multiline,
                     rows: *rows,
                     hint: hint.clone(),
@@ -1094,6 +1098,7 @@ pub enum PlacedKind {
         cursor: usize,
         anchor: Option<usize>,
         focused: bool,
+        hovered: bool,
         multiline: bool,
         rows: usize,
         hint: Option<String>,

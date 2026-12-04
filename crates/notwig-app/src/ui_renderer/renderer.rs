@@ -149,13 +149,28 @@ fn paint_node(
             cursor,
             anchor,
             focused,
+            hovered,
             multiline: _,
             rows: _,
             hint,
             password,
             wrap_width,
         } => {
-            paint_frame(&painter, rect, 5.0, theme.extreme_bg, (1.0, theme.grid));
+            let frame_rect = if *hovered { rect.expand(1.0) } else { rect };
+            paint_frame(
+                &painter,
+                frame_rect,
+                5.0,
+                theme.extreme_bg,
+                (
+                    1.0,
+                    if *hovered {
+                        theme.grid_strong
+                    } else {
+                        theme.grid
+                    },
+                ),
+            );
             let color = ui_color(style.color);
             let display = if *password {
                 "\u{2022}".repeat(text.chars().count())

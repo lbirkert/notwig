@@ -263,6 +263,11 @@ pub fn slider(
     let theme = Theme::default();
     let id = id.into();
     let size = vec2(width, 24.0);
+    let hover_origin = ui.next_widget_position();
+    let hovered = ui
+        .input()
+        .pointer_pos
+        .is_some_and(|pointer| Rect::from_min_size(hover_origin, size).contains(pointer));
     let rail_height = 8.0;
     let mut stack = ui.stack(Padding::ZERO);
     stack.paint_rect_filled(
@@ -275,12 +280,16 @@ pub fn slider(
     );
     let span = (max - min).max(f32::EPSILON);
     let t = ((*value - min) / span).clamp(0.0, 1.0);
-    let radius = size.y / 2.5;
+    let radius = size.y / 2.5 + if hovered { 1.0 } else { 0.0 };
     let center_x = (width * t).clamp(radius, (width - radius).max(radius));
     stack.paint_circle(
         Pos2::new(center_x, size.y * 0.5),
         radius,
-        Some(theme.panel_light),
+        Some(if hovered {
+            UiColor::rgb(54, 54, 60)
+        } else {
+            theme.panel_light
+        }),
         Some((theme.text, 1.0)),
         size,
     );
@@ -378,6 +387,11 @@ pub fn vertical_slider(
 ) -> Response {
     let theme = Theme::default();
     let size = vec2(24.0, height);
+    let hover_origin = ui.next_widget_position();
+    let hovered = ui
+        .input()
+        .pointer_pos
+        .is_some_and(|pointer| Rect::from_min_size(hover_origin, size).contains(pointer));
     let rail_width = 8.0;
     let mut stack = ui.stack(Padding::ZERO);
     stack.paint_rect_filled(
@@ -390,12 +404,16 @@ pub fn vertical_slider(
     );
     let span = (max - min).max(f32::EPSILON);
     let t = ((*value - min) / span).clamp(0.0, 1.0);
-    let radius = size.x / 2.5;
+    let radius = size.x / 2.5 + if hovered { 1.0 } else { 0.0 };
     let center_y = ((height - radius) - t * (height - radius * 2.0)).max(radius);
     stack.paint_circle(
         Pos2::new(size.x * 0.5, center_y),
         radius,
-        Some(theme.panel_light),
+        Some(if hovered {
+            UiColor::rgb(54, 54, 60)
+        } else {
+            theme.panel_light
+        }),
         Some((theme.text, 1.0)),
         size,
     );
@@ -586,6 +604,8 @@ pub fn text_edit_rows(
         desired_width,
     );
     let response = ui.add_widget_with_response(node, id.clone());
+    ui.set_last_text_edit_hovered(response.hovered || response.focused);
+    ui.set_last_text_edit_hovered(response.hovered || response.focused);
     if response.hovered() {
         ui.set_cursor_icon(crate::UiCursor::Text);
     }
@@ -718,6 +738,7 @@ fn text_edit_full(
         password,
     );
     let response = ui.add_widget_with_response(node, id.clone());
+    ui.set_last_text_edit_hovered(response.hovered || response.focused);
     if response.hovered() {
         ui.set_cursor_icon(crate::UiCursor::Text);
     }
@@ -1174,6 +1195,7 @@ pub fn color_edit_button(
         if ui.input().key_escape {
             *open = false;
         }
+        dismiss_on_outside_click(ui, open, response.rect, panel_rect);
     }
     response
 }

@@ -967,3 +967,35 @@ fn scroll_area_draws_a_visible_track_and_thumb() {
     assert!(has_rect(&scene.root, 8.0, theme.panel_light), "track");
     assert!(has_rect(&scene.root, 6.0, theme.grid_strong), "thumb");
 }
+
+#[test]
+fn color_edit_closes_on_outside_click() {
+    let mut open = true;
+    let mut color = notwig_ui::ui_layout::UiColor::rgb(20, 30, 40);
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(350.0, 250.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    let _ = notwig_ui::widgets::color_edit_button(&mut ui, "color", &mut color, &mut open);
+    assert!(!open);
+}
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn text_edit_marks_hovered_state() {
+    let mut text = "Text".to_string();
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(10.0, 10.0)),
+        ..Default::default()
+    });
+    let _ = notwig_ui::widgets::text_edit(&mut ui, "hover.text", &mut text);
+    let scene = ui.scene(vec2(400.0, 300.0));
+    fn hovered(node: &notwig_ui::ui_layout::PlacedNode) -> bool {
+        if let notwig_ui::ui_layout::PlacedKind::TextEdit { hovered, .. } = &node.kind {
+            return *hovered;
+        }
+        node.children.iter().any(hovered)
+    }
+    assert!(hovered(&scene.root));
+}

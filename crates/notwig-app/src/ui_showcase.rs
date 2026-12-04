@@ -72,6 +72,14 @@ pub struct BuilderState {
     text_states: std::collections::BTreeMap<String, notwig_ext_api::TextState>,
 }
 
+impl BuilderState {
+    /// Current outer page scroll offset, for integration tests and hosts.
+    #[must_use]
+    pub fn scroll_offset(&self) -> egui::Vec2 {
+        self.scroll
+    }
+}
+
 impl Default for BuilderState {
     fn default() -> Self {
         Self {
@@ -324,214 +332,198 @@ pub fn show_builder(
     state.hovered = None;
     let mut row = builder.row(0.0, Padding::ZERO);
     row.spacer(egui::vec2(left_width, 0.0));
-    let mut column = row.column(8.0, Padding::same(16.0));
-    column.set_max_size(egui::vec2(rect.width() - left_width, rect.height()));
-    column.label_with_style(
-        "Controls",
-        UiTextStyle {
-            font: UiFont::proportional(18.0),
-            color: theme.text,
-        },
-    );
-    column.label_with_style(
-        "Buttons, sliders, text, checkbox, and a popout window.",
-        body.clone(),
-    );
-    column.spacer(egui::vec2(0.0, 8.0));
-    let response = column.button_with_id("builder.click", "Click me");
-    if response.hovered() {
-        state.hovered = Some("Click me".into());
-    }
-    if response.pressed() {
-        state.clicks += 1;
-    }
-    let response = widgets::slider(
-        &mut column,
-        "builder.slider",
-        &mut state.slider,
-        0.0,
-        1.0,
-        220.0,
-    );
-    if response.hovered() {
-        state.hovered = Some("Slider".into());
-    }
-    let response = widgets::vertical_slider(
-        &mut column,
-        "builder.vertical-slider",
-        &mut state.vertical,
-        0.0,
-        1.0,
-        120.0,
-    );
-    if response.hovered() {
-        state.hovered = Some("Vertical slider".into());
-    }
-    let response = widgets::text_edit(&mut column, "builder.text", &mut state.text);
-    if response.hovered() {
-        state.hovered = Some("Text".into());
-    }
-    widgets::text_edit_hint(&mut column, "builder.hint", &mut state.hint, "Search");
-    widgets::text_edit_char_limit(&mut column, "builder.password", &mut state.password, 8);
-    let response = widgets::checkbox(
-        &mut column,
-        "builder.checked",
-        "Checkbox",
-        &mut state.checked,
-    );
-    if response.hovered() {
-        state.hovered = Some("Checkbox".into());
-    }
+    let mut page = row.column(0.0, Padding::ZERO);
+    page.set_max_size(egui::vec2(rect.width() - left_width, rect.height()));
     widgets::scroll_area(
-        &mut column,
-        "builder.scroll",
+        &mut page,
+        "builder.page",
         &mut state.scroll,
-        80.0,
-        |content| {
-            for index in 0..8 {
-                content.label(format!("Scroll item {index}"));
+        rect.height().max(1.0),
+        |column| {
+            column.set_max_size(egui::vec2(rect.width() - left_width, rect.height()));
+            column.label_with_style(
+                "Controls",
+                UiTextStyle {
+                    font: UiFont::proportional(18.0),
+                    color: theme.text,
+                },
+            );
+            column.label_with_style(
+                "Buttons, sliders, text, checkbox, and a popout window.",
+                body.clone(),
+            );
+            column.spacer(egui::vec2(0.0, 8.0));
+            let response = column.button_with_id("builder.click", "Click me");
+            if response.hovered() {
+                state.hovered = Some("Click me".into());
+            }
+            if response.pressed() {
+                state.clicks += 1;
+            }
+            let response =
+                widgets::slider(column, "builder.slider", &mut state.slider, 0.0, 1.0, 220.0);
+            if response.hovered() {
+                state.hovered = Some("Slider".into());
+            }
+            let response = widgets::vertical_slider(
+                column,
+                "builder.vertical-slider",
+                &mut state.vertical,
+                0.0,
+                1.0,
+                120.0,
+            );
+            if response.hovered() {
+                state.hovered = Some("Vertical slider".into());
+            }
+            let response = widgets::text_edit(column, "builder.text", &mut state.text);
+            if response.hovered() {
+                state.hovered = Some("Text".into());
+            }
+            widgets::text_edit_hint(column, "builder.hint", &mut state.hint, "Search");
+            widgets::text_edit_char_limit(column, "builder.password", &mut state.password, 8);
+            let response =
+                widgets::checkbox(column, "builder.checked", "Checkbox", &mut state.checked);
+            if response.hovered() {
+                state.hovered = Some("Checkbox".into());
+            }
+            let mut radios = column.row_centered(6.0, Padding::ZERO);
+            let response =
+                widgets::radio_button(&mut radios, "builder.radio.a", "Radio A", state.radio == 0);
+            if response.hovered() {
+                state.hovered = Some("Radio A".into());
+            }
+            if response.clicked() {
+                state.radio = 0;
+            }
+            let response =
+                widgets::radio_button(&mut radios, "builder.radio.b", "Radio B", state.radio == 1);
+            if response.hovered() {
+                state.hovered = Some("Radio B".into());
+            }
+            if response.clicked() {
+                state.radio = 1;
+            }
+            column.add(radios);
+            widgets::menu_button(column, "builder.menu", "Menu", &mut state.menu_open, |ui| {
+                ui.label("Item");
+            });
+            widgets::color_edit_button(
+                column,
+                "builder.color",
+                &mut state.color,
+                &mut state.color_open,
+            );
+            let response = widgets::hyperlink(column, "builder.link", "Link");
+            if response.hovered() {
+                state.hovered = Some("Link".into());
+            }
+            let response = widgets::selectable_label(
+                column,
+                "builder.selectable",
+                "Selectable label",
+                state.selected_label,
+            );
+            if response.hovered() {
+                state.hovered = Some("Selectable label".into());
+            }
+            if response.clicked() {
+                state.selected_label = !state.selected_label;
+            }
+            let response = widgets::progress_bar(column, "builder.progress", 0.6, 220.0);
+            if response.hovered() {
+                state.hovered = Some("Progress".into());
+            }
+            let mut spinner_row = column.row_centered(6.0, Padding::ZERO);
+            let response = widgets::spinner(&mut spinner_row, "builder.spinner", 24.0);
+            if response.hovered() {
+                state.hovered = Some("Spinner".into());
+            }
+            spinner_row.label_with_style("Spinner", body.clone());
+            column.add(spinner_row);
+            widgets::group(column, "builder.group", |ui| {
+                ui.label("Grouped");
+            });
+            let mut grid = column.grid(2, egui::vec2(6.0, 4.0));
+            grid.label("A");
+            grid.label("B");
+            grid.label("C");
+            grid.label("D");
+            column.add(grid);
+            let response = widgets::collapsing_header(
+                column,
+                "builder.section",
+                "Section",
+                &mut state.section_open,
+                |content| content.label("Section content"),
+            );
+            if response.hovered() {
+                state.hovered = Some("Section".into());
+            }
+            let _ = widgets::combo_box(
+                column,
+                "builder.combo",
+                &mut state.combo,
+                &mut state.combo_open,
+                &["One", "Two"],
+            );
+            let response = column.button_with_id("builder.settings", "Open settings");
+            if response.hovered() {
+                state.hovered = Some("Open settings".into());
+            }
+            if response.pressed() {
+                state.settings_open = true;
+            }
+            column.separator();
+            column.label_with_style(
+                format!(
+                    "clicks: {}  slider: {:.2}  checked: {}",
+                    state.clicks, state.slider, state.checked
+                ),
+                body,
+            );
+            column.label_with_style(
+                format!("active: {:?}  focus: {:?}", state.active_id, state.focus_id),
+                muted,
+            );
+            let tip = column.button_with_id("builder.tip", "Hover for tip");
+            widgets::tooltip(column, &tip, "Tip");
+
+            if state.settings_open {
+                widgets::window(
+                    column,
+                    "builder.settings.window",
+                    &mut state.settings_rect,
+                    "Settings (UiBuilder)",
+                    |ui| {
+                        ui.label("This is a UiBuilder popout window.");
+                        widgets::slider(
+                            ui,
+                            "builder.settings.slider",
+                            &mut state.slider,
+                            0.0,
+                            1.0,
+                            220.0,
+                        );
+                        widgets::text_edit(ui, "builder.settings.text", &mut state.text);
+                        widgets::checkbox(
+                            ui,
+                            "builder.settings.checked",
+                            "Checkbox",
+                            &mut state.checked,
+                        );
+                        if ui
+                            .button_with_id("builder.settings.close", "Close")
+                            .pressed()
+                        {
+                            state.settings_open = false;
+                        }
+                    },
+                );
             }
         },
     );
-    let mut radios = column.row_centered(6.0, Padding::ZERO);
-    let response =
-        widgets::radio_button(&mut radios, "builder.radio.a", "Radio A", state.radio == 0);
-    if response.hovered() {
-        state.hovered = Some("Radio A".into());
-    }
-    if response.clicked() {
-        state.radio = 0;
-    }
-    let response =
-        widgets::radio_button(&mut radios, "builder.radio.b", "Radio B", state.radio == 1);
-    if response.hovered() {
-        state.hovered = Some("Radio B".into());
-    }
-    if response.clicked() {
-        state.radio = 1;
-    }
-    column.add(radios);
-    widgets::menu_button(
-        &mut column,
-        "builder.menu",
-        "Menu",
-        &mut state.menu_open,
-        |ui| ui.label("Item"),
-    );
-    widgets::color_edit_button(
-        &mut column,
-        "builder.color",
-        &mut state.color,
-        &mut state.color_open,
-    );
-    let response = widgets::hyperlink(&mut column, "builder.link", "Link");
-    if response.hovered() {
-        state.hovered = Some("Link".into());
-    }
-    let response = widgets::selectable_label(
-        &mut column,
-        "builder.selectable",
-        "Selectable label",
-        state.selected_label,
-    );
-    if response.hovered() {
-        state.hovered = Some("Selectable label".into());
-    }
-    if response.clicked() {
-        state.selected_label = !state.selected_label;
-    }
-    let response = widgets::progress_bar(&mut column, "builder.progress", 0.6, 220.0);
-    if response.hovered() {
-        state.hovered = Some("Progress".into());
-    }
-    let mut spinner_row = column.row_centered(6.0, Padding::ZERO);
-    let response = widgets::spinner(&mut spinner_row, "builder.spinner", 24.0);
-    if response.hovered() {
-        state.hovered = Some("Spinner".into());
-    }
-    spinner_row.label_with_style("Spinner", body.clone());
-    column.add(spinner_row);
-    widgets::group(&mut column, "builder.group", |ui| {
-        ui.label("Grouped");
-    });
-    let mut grid = column.grid(2, egui::vec2(6.0, 4.0));
-    grid.label("A");
-    grid.label("B");
-    grid.label("C");
-    grid.label("D");
-    column.add(grid);
-    let response = widgets::collapsing_header(
-        &mut column,
-        "builder.section",
-        "Section",
-        &mut state.section_open,
-        |content| content.label("Section content"),
-    );
-    if response.hovered() {
-        state.hovered = Some("Section".into());
-    }
-    let _ = widgets::combo_box(
-        &mut column,
-        "builder.combo",
-        &mut state.combo,
-        &mut state.combo_open,
-        &["One", "Two"],
-    );
-    let response = column.button_with_id("builder.settings", "Open settings");
-    if response.hovered() {
-        state.hovered = Some("Open settings".into());
-    }
-    if response.pressed() {
-        state.settings_open = true;
-    }
-    column.separator();
-    column.label_with_style(
-        format!(
-            "clicks: {}  slider: {:.2}  checked: {}",
-            state.clicks, state.slider, state.checked
-        ),
-        body,
-    );
-    column.label_with_style(
-        format!("active: {:?}  focus: {:?}", state.active_id, state.focus_id),
-        muted,
-    );
-    let tip = column.button_with_id("builder.tip", "Hover for tip");
-    widgets::tooltip(&mut column, &tip, "Tip");
-
-    if state.settings_open {
-        widgets::window(
-            &mut column,
-            "builder.settings.window",
-            &mut state.settings_rect,
-            "Settings (UiBuilder)",
-            |ui| {
-                ui.label("This is a UiBuilder popout window.");
-                widgets::slider(
-                    ui,
-                    "builder.settings.slider",
-                    &mut state.slider,
-                    0.0,
-                    1.0,
-                    220.0,
-                );
-                widgets::text_edit(ui, "builder.settings.text", &mut state.text);
-                widgets::checkbox(
-                    ui,
-                    "builder.settings.checked",
-                    "Checkbox",
-                    &mut state.checked,
-                );
-                if ui
-                    .button_with_id("builder.settings.close", "Close")
-                    .pressed()
-                {
-                    state.settings_open = false;
-                }
-            },
-        );
-    }
-    row.add(column);
+    row.add(page);
     builder.add(row);
 
     let actions = builder.take_actions();
