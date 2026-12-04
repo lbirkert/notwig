@@ -26,6 +26,7 @@ pub struct BuilderArrangerRegion {
     time_drag: Arc<Mutex<Option<(notwig_core::TrackId, notwig_core::TimeMus)>>>,
     menu: Arc<Mutex<Option<(notwig_core::ClipId, Pos2)>>>,
     track_menu: Arc<Mutex<Option<(notwig_core::TrackId, Pos2)>>>,
+    add_menu: Arc<Mutex<Option<Pos2>>>,
     loop_drag: Arc<Mutex<Option<notwig_core::TimeMus>>>,
     header_resize: Arc<Mutex<Option<f32>>>,
     track_drag: Arc<Mutex<Option<TrackDrag>>>,
@@ -147,21 +148,15 @@ impl ArrangerRegion for BuilderArrangerRegion {
             0.0,
         );
         let mut add_row = header_bar.row(4.0, Padding::same(3.0));
-        if add_row
-            .button_with_id("arranger.add.audio", "+ Audio")
-            .pressed()
-        {
-            state
-                .ui
-                .emit(UiIntent::CreateTrack(notwig_core::TrackKind::Audio));
-        }
-        if add_row
-            .button_with_id("arranger.add.instrument", "+ Instrument")
-            .pressed()
-        {
-            state
-                .ui
-                .emit(UiIntent::CreateTrack(notwig_core::TrackKind::Instrument));
+        let add_response = add_row.button_with_id("arranger.add.track", "+ Add track");
+        if add_response.pressed() {
+            *self
+                .add_menu
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Pos2::new(
+                area.left() + add_response.rect.left(),
+                area.top() + add_response.rect.bottom() + 2.0,
+            ));
         }
         header_bar.add(add_row);
         canvas.overlay(
@@ -985,6 +980,65 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     .track_drag
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(drag);
+            }
+        }
+
+        let add_menu = *self
+            .add_menu
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(pos) = add_menu {
+            let menu_rect = Rect::from_min_size(pos, vec2(150.0, 94.0));
+            let mut panel = canvas.child_at(menu_rect);
+            panel.paint_rect(
+                Rect::from_min_size(Pos2::ZERO, menu_rect.size()),
+                Some(theme.panel_light),
+                Some((theme.grid_strong, 1.0)),
+                4.0,
+            );
+            let mut column = panel.column(2.0, Padding::same(4.0));
+            let mut action = None;
+            for (id, label, kind) in [
+                (
+                    "add.menu.audio",
+                    "Audio track",
+                    notwig_core::TrackKind::Audio,
+                ),
+                (
+                    "add.menu.instrument",
+                    "Instrument track",
+                    notwig_core::TrackKind::Instrument,
+                ),
+                (
+                    "add.menu.group",
+                    "Group track",
+                    notwig_core::TrackKind::Group,
+                ),
+            ] {
+                if column.button_with_id(id, label).pressed() {
+                    action = Some(UiIntent::CreateTrack(kind));
+                }
+            }
+            panel.add(column);
+            canvas.overlay(panel, menu_rect);
+            if let Some(action) = action {
+                state.ui.emit(action);
+                *self
+                    .add_menu
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            } else {
+                let pressed = state.ctx.input(|input| input.pointer.primary_pressed());
+                let escape = state
+                    .ctx
+                    .input(|input| input.key_pressed(egui::Key::Escape));
+                let outside = pointer.is_some_and(|pos| !menu_rect.contains(pos));
+                if escape || (pressed && outside) {
+                    *self
+                        .add_menu
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+                }
             }
         }
 

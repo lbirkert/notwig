@@ -4508,3 +4508,74 @@ fn builder_sidebar_mixer_scale_and_peak_reset() {
         notwig_ext_core::UiIntent::ResetTrackMeters { track_id: id } if *id == track
     )));
 }
+
+#[test]
+fn builder_arranger_add_track_menu_creates_group_tracks() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
+    let scene = ui.scene(egui::vec2(800.0, 600.0));
+    let add = find_placed_button(&scene.root, "+ Add track").expect("add track button");
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(
+        &mut state,
+        UiBuilder::new(
+            rect,
+            UiInput {
+                pointer_pos: Some(add.center()),
+                pointer_pressed: true,
+                ..Default::default()
+            },
+        ),
+    ))
+    .unwrap();
+
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
+    let scene = ui.scene(egui::vec2(800.0, 600.0));
+    assert!(find_placed_button(&scene.root, "Audio track").is_some());
+    assert!(find_placed_button(&scene.root, "Instrument track").is_some());
+    let group = find_placed_button(&scene.root, "Group track").expect("group menu item");
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(
+        &mut state,
+        UiBuilder::new(
+            rect,
+            UiInput {
+                pointer_pos: Some(group.center()),
+                pointer_pressed: true,
+                ..Default::default()
+            },
+        ),
+    ))
+    .unwrap();
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::CreateTrack(notwig_core::TrackKind::Group)
+    )));
+}

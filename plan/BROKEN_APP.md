@@ -415,44 +415,41 @@ minimal arranger. The legacy arranger is not ported.
 
 ### 3.1 Layout and navigation
 
-- [ ] Resizable track-header width (`MIN_HEADER_W 160` … `MAX_HEADER_W 520`)
-  with a 6 px resize handle, resize cursor, and persisted width. Current is a
-  fixed 230 px `HEADER_WIDTH`.
+- [x] Resizable track-header width (`MIN_HEADER_W 160` … `MAX_HEADER_W 520`)
+  with a 6 px resize handle, resize cursor, and persisted width.
 - [ ] Vertical scroll area for tracks, including master-track pinning and
   filler space.
-- [ ] Horizontal scrollbar (`timeline_scrollbar`) and scroll offset persistence.
+- [x] Horizontal scrollbar (`timeline_scrollbar`) and scroll offset persistence.
 - [ ] Mouse-wheel / pinch / middle-drag pan and zoom (`handle_navigation`).
 - [ ] Track row height and ruler height from the old layout (`ROW_H 64`,
   `RULER_H 38`, scrollbar 18); current uses fixed 64 / 28.
 - [ ] Adaptive beat grid: bar lines plus beat lines, with snap-aware subdivision
   and highlighted bars. Current only draws bar lines.
 - [ ] Ruler `BeatStrip` interaction:
-  - [ ] click ruler to set play start;
-  - [ ] Shift+drag ruler to set loop range;
+  - [x] click ruler to set play start;
+  - [x] Shift+drag ruler to set loop range;
   - [ ] visible play-start marker;
-  - [ ] loop range and time-selection markers;
-  - [ ] playhead only while playing (legacy), current always draws it.
+  - [x] loop range and time-selection markers;
+  - [x] playhead only while playing.
 
 ### 3.2 Track headers and track tree
 
-- [ ] Nested track tree with indentation, ancestor colour strips, and
+- [x] Nested track tree with indentation, ancestor colour strips, and
   collapse/expand twisty.
 - [ ] Master track pinned at the bottom of the visible lane list.
-- [ ] `+ Add track` row with context menu for audio, instrument, and group
-  tracks. Current only has `+ Audio` and `+ Instrument` buttons; no group and
-  no context menu.
-- [ ] Track header colour strip, track-kind icon, clipped name, selection
+- [x] `+ Add track` row with a menu for audio, instrument, and group tracks.
+- [x] Track header colour strip, track-kind icon, clipped name, selection
   styling, and dimmed inactive state.
 - [ ] Record-arm `R`, mute `M`, and solo `S` as small coloured toggles with
   tooltips. Current uses text buttons that change to `M*` / `S*`.
 - [ ] Automation-lane menu button per track with
   `Show active automation lanes` / `Hide automation lanes`.
 - [ ] Per-track volume fader and stereo meter in the header.
-- [ ] Track drag/reorder:
-  - [ ] drag handle and grabbing cursor;
-  - [ ] drop target line and nesting indent;
-  - [ ] reparent/insertion-index calculation;
-  - [ ] `MoveTrack`.
+- [x] Track drag/reorder:
+  - [x] drag handle and grabbing cursor;
+  - [x] drop target line and nesting indent;
+  - [x] reparent/insertion-index calculation;
+  - [x] `MoveTrack`.
 - [ ] Track double-click opens the device editor.
 - [ ] Track context menu:
   - [ ] show/hide automation lanes;
