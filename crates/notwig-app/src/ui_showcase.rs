@@ -382,6 +382,17 @@ pub fn show_builder(
     if response.hovered() {
         state.hovered = Some("Checkbox".into());
     }
+    widgets::scroll_area(
+        &mut column,
+        "builder.scroll",
+        &mut state.scroll,
+        80.0,
+        |content| {
+            for index in 0..8 {
+                content.label(format!("Scroll item {index}"));
+            }
+        },
+    );
     let mut radios = column.row_centered(6.0, Padding::ZERO);
     let response =
         widgets::radio_button(&mut radios, "builder.radio.a", "Radio A", state.radio == 0);
@@ -449,17 +460,6 @@ pub fn show_builder(
     grid.label("C");
     grid.label("D");
     column.add(grid);
-    widgets::scroll_area(
-        &mut column,
-        "builder.scroll",
-        &mut state.scroll,
-        80.0,
-        |content| {
-            for index in 0..8 {
-                content.label(format!("Scroll item {index}"));
-            }
-        },
-    );
     let response = widgets::collapsing_header(
         &mut column,
         "builder.section",

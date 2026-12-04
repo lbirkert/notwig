@@ -40,14 +40,35 @@ pub fn checkbox(
 ) -> Response {
     let theme = Theme::default();
     let id = id.into();
+    let style = label_style(theme);
+    let hover_origin = ui.next_widget_position();
+    let hover_width = 16.0 + 2.0 + ui.measure_text(label, &style, f32::INFINITY).x;
+    let hovered = ui.input().pointer_pos.is_some_and(|pointer| {
+        Rect::from_min_size(hover_origin, vec2(hover_width, 16.0)).contains(pointer)
+    });
     let mut row = ui.row_centered_visual(2.0, Padding::ZERO);
     let mut marker = row.stack(Padding::ZERO);
     marker.set_min_size(Vec2::new(14.0, 24.0));
-    let box_rect = Rect::from_min_size(Pos2::new(0.0, 5.0), Vec2::splat(14.0));
+    let box_rect = Rect::from_min_size(Pos2::new(0.0, 5.0), Vec2::splat(14.0)).expand(if hovered {
+        1.0
+    } else {
+        0.0
+    });
     marker.paint_rect(
         box_rect,
-        Some(theme.panel_light),
-        Some((theme.grid, 1.0)),
+        Some(if hovered {
+            UiColor::rgb(54, 54, 60)
+        } else {
+            theme.panel_light
+        }),
+        Some((
+            if hovered {
+                theme.grid_strong
+            } else {
+                theme.grid
+            },
+            1.0,
+        )),
         5.0,
     );
     if *checked {
@@ -64,10 +85,12 @@ pub fn checkbox(
     }
     marker.set_min_size(Vec2::splat(16.0));
     row.add(marker);
-    row.label_with_style(label, label_style(theme));
+    row.label_with_style(label, style);
     let response = ui.add_with_response(row, id.clone());
     let response = ui.keyboard_activate(response);
-    paint_hover_background(ui, &response, theme, 4.0);
+    if hovered {
+        ui.set_cursor_icon(crate::UiCursor::PointingHand);
+    }
     ui.record_widget_info(WidgetInfo {
         id,
         widget_type: WidgetType::Checkbox,
@@ -90,14 +113,31 @@ pub fn radio_button(
 ) -> Response {
     let theme = Theme::default();
     let id = id.into();
+    let style = label_style(theme);
+    let hover_origin = ui.next_widget_position();
+    let hover_width = 14.0 + 4.0 + ui.measure_text(label, &style, f32::INFINITY).x;
+    let hovered = ui.input().pointer_pos.is_some_and(|pointer| {
+        Rect::from_min_size(hover_origin, vec2(hover_width, 24.0)).contains(pointer)
+    });
     let mut row = ui.row_centered_visual(4.0, Padding::ZERO);
     let mut marker = row.stack(Padding::ZERO);
     marker.set_min_size(vec2(14.0, 24.0));
     marker.paint_circle(
         Pos2::new(7.0, 12.0),
-        7.0,
-        Some(theme.panel_light),
-        Some((theme.grid, 1.0)),
+        if hovered { 8.0 } else { 7.0 },
+        Some(if hovered {
+            UiColor::rgb(54, 54, 60)
+        } else {
+            theme.panel_light
+        }),
+        Some((
+            if hovered {
+                theme.grid_strong
+            } else {
+                theme.grid
+            },
+            1.0,
+        )),
         vec2(14.0, 24.0),
     );
     if checked {

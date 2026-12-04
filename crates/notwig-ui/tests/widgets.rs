@@ -921,11 +921,49 @@ fn checkbox_paints_a_hover_background_and_cursor() {
                     fill: Some(fill), ..
                 },
         } = &node.kind
-            && fill.a == 26
+            && *fill == notwig_ui::ui_layout::UiColor::rgb(54, 54, 60)
         {
             return true;
         }
         node.children.iter().any(has_hover_fill)
     }
     assert!(has_hover_fill(&scene.root));
+}
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn scroll_area_draws_a_visible_track_and_thumb() {
+    let mut offset = vec2(0.0, 0.0);
+    let mut ui = root(UiInput::default());
+    notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut offset, 80.0, |content| {
+        for index in 0..10 {
+            content.label(format!("Item {index}"));
+        }
+    });
+    let scene = ui.scene(vec2(400.0, 300.0));
+    fn has_rect(
+        node: &notwig_ui::ui_layout::PlacedNode,
+        width: f32,
+        fill: notwig_ui::ui_layout::UiColor,
+    ) -> bool {
+        if let notwig_ui::ui_layout::PlacedKind::Shape {
+            shape:
+                notwig_ui::ui_layout::UiShape::Rect {
+                    rect,
+                    fill: Some(node_fill),
+                    ..
+                },
+        } = &node.kind
+            && (rect.width() - width).abs() < 0.01
+            && *node_fill == fill
+        {
+            return true;
+        }
+        node.children
+            .iter()
+            .any(|child| has_rect(child, width, fill))
+    }
+    let theme = notwig_ui::Theme::default();
+    assert!(has_rect(&scene.root, 8.0, theme.panel_light), "track");
+    assert!(has_rect(&scene.root, 6.0, theme.grid_strong), "thumb");
 }

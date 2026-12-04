@@ -653,3 +653,68 @@ fn pressed_button_pixels_match_egui() {
         "pressed button differs in {differing} pixels (worst {worst})"
     );
 }
+
+#[test]
+fn hovered_checkbox_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference_at(
+        &ctx,
+        vec![egui::Event::PointerMoved(pos2(5.0, 5.0))],
+        Vec::new(),
+        |ui| {
+            ui.checkbox(&mut true.clone(), "Checkbox");
+        },
+    );
+    let builder = builder_at(
+        &ctx,
+        UiInput {
+            pointer_pos: Some(pos2(5.0, 5.0)),
+            ..Default::default()
+        },
+        |ui| {
+            notwig_ui::widgets::checkbox(
+                ui,
+                "pixels.checkbox.hover",
+                "Checkbox",
+                &mut true.clone(),
+            );
+        },
+    );
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "hovered checkbox differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn hovered_radio_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_ext_core::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let reference = reference_at(
+        &ctx,
+        vec![egui::Event::PointerMoved(pos2(5.0, 5.0))],
+        Vec::new(),
+        |ui| {
+            ui.radio(false, "Radio");
+        },
+    );
+    let builder = builder_at(
+        &ctx,
+        UiInput {
+            pointer_pos: Some(pos2(5.0, 5.0)),
+            ..Default::default()
+        },
+        |ui| {
+            notwig_ui::widgets::radio_button(ui, "pixels.radio.hover", "Radio", false);
+        },
+    );
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "hovered radio differs in {differing} pixels (worst {worst})"
+    );
+}
