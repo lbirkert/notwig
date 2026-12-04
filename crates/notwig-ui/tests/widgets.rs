@@ -1071,3 +1071,38 @@ fn slider_drag_continues_across_frames() {
         "slider did not continue dragging: {after_press} -> {value}"
     );
 }
+
+#[test]
+fn scroll_end_positions_are_stable_across_frames() {
+    let mut warmup_offset = vec2(0.0, 0.0);
+    let mut ui = root(UiInput::default());
+    notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut warmup_offset, 80.0, |content| {
+        content.spacer(vec2(0.0, 50.0));
+        let _ = content.button_with_id("target", "Target");
+        for index in 0..8 {
+            content.label(format!("Item {index}"));
+        }
+    });
+    let metrics = ui.input().scroll_metrics.clone();
+
+    let mut offset = vec2(0.0, 0.0);
+    let mut painted = Vec::new();
+    for _ in 0..2 {
+        let mut ui = root(UiInput {
+            pointer_pos: Some(Pos2::new(20.0, 40.0)),
+            scroll_delta: vec2(0.0, -1000.0),
+            scroll_metrics: metrics.clone(),
+            ..Default::default()
+        });
+        notwig_ui::widgets::scroll_area(&mut ui, "scroll", &mut offset, 80.0, |content| {
+            content.spacer(vec2(0.0, 50.0));
+            let _ = content.button_with_id("target", "Target");
+            for index in 0..8 {
+                content.label(format!("Item {index}"));
+            }
+        });
+        let scene = ui.scene(vec2(400.0, 300.0));
+        painted.push(find_button_rect(&scene.root, "Target").expect("painted target"));
+    }
+    assert_eq!(painted[0], painted[1], "content jittered at the scroll end");
+}
