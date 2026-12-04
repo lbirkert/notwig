@@ -242,33 +242,32 @@ fn paint_node(
         PlacedKind::Button {
             text,
             style,
+            appearance,
             wrap_width,
-            enabled,
-            hovered,
-            active,
-            selected,
             ..
         } => {
-            let (fill, stroke, color) = if !*enabled {
-                (theme.button_disabled, theme.border, theme.text_muted)
-            } else if *selected {
-                (theme.accent_dim, theme.border, theme.accent)
-            } else if *active {
-                (theme.accent_dim, theme.accent, theme.text)
-            } else if *hovered {
-                (theme.button_hover, theme.grid_strong, theme.text)
-            } else {
-                (theme.button, theme.border, ui_color(style.color))
-            };
-            let frame_rect = if *enabled && (*hovered || *active) && !*selected {
-                rect.expand(1.0)
-            } else {
-                rect
-            };
-            paint_frame(&painter, frame_rect, 5.0, fill, (1.0, stroke));
-            let galley = layout_galley(&painter, text, &style.font, color, *wrap_width);
+            let frame_rect = rect.expand(appearance.expansion);
+            let (stroke_width, stroke_color) = appearance
+                .stroke
+                .map_or((0.0, Color32::TRANSPARENT), |(color, width)| {
+                    (width, ui_color(color))
+                });
+            paint_frame(
+                &painter,
+                frame_rect,
+                appearance.corner,
+                ui_color(appearance.fill),
+                (stroke_width, stroke_color),
+            );
+            let galley = layout_galley(
+                &painter,
+                text,
+                &style.font,
+                ui_color(appearance.text_color),
+                *wrap_width,
+            );
             let pos = rect.center() - galley.size() / 2.0;
-            painter.galley(pos, galley, color);
+            painter.galley(pos, galley, ui_color(appearance.text_color));
         }
     }
     for child in &node.children {

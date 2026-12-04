@@ -190,21 +190,36 @@ pub fn progress_bar(
     progress: f32,
     width: f32,
 ) -> Response {
-    let theme = ui.style().theme;
-    let height = 24.0;
+    let visuals = ui.style().egui_style.visuals.clone();
+    let height = ui.style().egui_style.spacing.interact_size.y;
     let progress = progress.clamp(0.0, 1.0);
+    let width = if width > 0.0 {
+        width
+    } else {
+        ui.available_width().max(96.0)
+    };
     let size = vec2(width, height);
     let radius = height * 0.5;
     let mut stack = ui.stack(Padding::ZERO);
     stack.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, size),
-        theme.extreme_bg,
+        crate::ui_layout::UiColor::rgba(
+            visuals.extreme_bg_color.r(),
+            visuals.extreme_bg_color.g(),
+            visuals.extreme_bg_color.b(),
+            visuals.extreme_bg_color.a(),
+        ),
         radius,
     );
-    let filled = (width * progress).max(radius.min(width));
+    let filled = (width * progress).max(height.min(width));
     stack.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, vec2(filled, height)),
-        theme.accent_dim,
+        crate::ui_layout::UiColor::rgba(
+            visuals.selection.bg_fill.r(),
+            visuals.selection.bg_fill.g(),
+            visuals.selection.bg_fill.b(),
+            visuals.selection.bg_fill.a(),
+        ),
         radius,
     );
     stack.set_min_size(size);
@@ -213,7 +228,8 @@ pub fn progress_bar(
 
 /// Draws an animated loading spinner.
 pub fn spinner(ui: &mut UiBuilder, id: impl Into<String>, size: f32) -> Response {
-    let theme = ui.style().theme;
+    let color = ui.style().egui_style.visuals.strong_text_color();
+    let color = UiColor::rgba(color.r(), color.g(), color.b(), color.a());
     let time = ui.input().time;
     let size = vec2(size, size);
     let radius = (size.y * 0.5 - 2.0).max(1.0);
@@ -233,7 +249,7 @@ pub fn spinner(ui: &mut UiBuilder, id: impl Into<String>, size: f32) -> Response
         })
         .collect();
     let mut stack = ui.stack(Padding::ZERO);
-    stack.paint_line(points, theme.text, 3.0, size);
+    stack.paint_line(points, color, 3.0, size);
     stack.set_min_size(size);
     ui.add_with_response(stack, id)
 }
@@ -2239,7 +2255,21 @@ impl UiBuilder {
         rgba: &mut [f32; 4],
         open: &mut bool,
     ) -> Response {
-        self.color_edit_button_rgba_unmultiplied(id, rgba, open)
+        let a = rgba[3].clamp(0.0, 1.0);
+        let mut unmultiplied = if a > 0.0 {
+            [rgba[0] / a, rgba[1] / a, rgba[2] / a, a]
+        } else {
+            [0.0, 0.0, 0.0, 0.0]
+        };
+        let response = self.color_edit_button_rgba_unmultiplied(id, &mut unmultiplied, open);
+        let alpha = unmultiplied[3].clamp(0.0, 1.0);
+        *rgba = [
+            unmultiplied[0] * alpha,
+            unmultiplied[1] * alpha,
+            unmultiplied[2] * alpha,
+            alpha,
+        ];
+        response
     }
 
     /// Adds a premultiplied sRGBA colour editor.
@@ -2249,7 +2279,18 @@ impl UiBuilder {
         srgba: &mut [u8; 4],
         open: &mut bool,
     ) -> Response {
-        self.color_edit_button_srgba_unmultiplied(id, srgba, open)
+        let mut unmultiplied =
+            egui::Color32::from_rgba_premultiplied(srgba[0], srgba[1], srgba[2], srgba[3])
+                .to_srgba_unmultiplied();
+        let response = self.color_edit_button_srgba_unmultiplied(id, &mut unmultiplied, open);
+        let color = egui::Color32::from_rgba_unmultiplied(
+            unmultiplied[0],
+            unmultiplied[1],
+            unmultiplied[2],
+            unmultiplied[3],
+        );
+        *srgba = [color.r(), color.g(), color.b(), color.a()];
+        response
     }
 
     /// Adds an HSVA colour editor.

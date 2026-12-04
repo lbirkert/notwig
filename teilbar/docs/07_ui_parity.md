@@ -8,7 +8,7 @@ type-identical:
 | --- | --- |
 | `egui::Ui` | `UiBuilder` |
 | `egui::Id` | `String` widget ids |
-| `egui::Style` / `Visuals` | `UiStyle` / `Theme` |
+| `egui::Style` / `Visuals` | `UiStyle.egui_style` (the real `egui::Style`) |
 | `egui::Painter` | `UiPainter`, `UiBuilder::paint_*` |
 | closure scopes (`vertical`, `horizontal`, `group`, `scope`, ...) | `ui_scope!(ui.<container>(...), { ... })` |
 | `Ui::add(widget)` | dedicated `UiBuilder` widget methods |
@@ -19,7 +19,8 @@ type-identical:
 ### Style and theme
 
 - `style`, `style_mut`, `set_style`, `reset_style`
-- `theme`, `set_theme`
+- `egui_style`, `egui_style_mut`, `set_egui_style`
+- `theme`, `set_theme` (legacy application surface palette)
 - `enabled`, `set_enabled`, `disable`
 - `visible`, `set_visible`, `set_invisible`
 - `opacity`, `set_opacity`, `multiply_opacity`
@@ -29,13 +30,38 @@ type-identical:
 - `spacing`, `spacing_mut`, `set_spacing`
 - `text_style_height`, `set_row_height`
 
-`UiStyle` carries the theme, body/heading/small/monospace/button text styles,
-indent, interact size, wrapping, enabled/visible state, and opacity. Children
-clone their parent's style.
+`UiStyle` carries the real `egui::Style` as `egui_style`. That makes egui’s
+default dark theme, light theme, custom visuals, spacing, text styles,
+interaction radii, and widget visuals available directly:
+
+```rust
+let mut style = egui::Style::default();
+style.visuals = egui::Visuals::light();
+ui.set_egui_style(style);
+```
+
+`Theme` remains only as the application-owned surface palette used by
+`SurfaceStyle`; widget drawing reads `egui_style`.
 
 `TextWrapMode::Truncate` currently behaves like `Wrap`; the layout engine does
-not clip text to an ellipsis yet. `visuals_mut` edits the theme in place and
-does not rebuild the derived text styles; use `set_theme` for that.
+not clip text to an ellipsis yet. `visuals_mut` edits the visuals in place and
+does not rebuild the derived text styles; use `set_egui_style` for that.
+
+## Port status
+
+The egui-style port is staged. These widgets already use egui’s default
+geometry and visuals and have size-parity tests against `egui::Ui`:
+
+- `label`
+- `button`, `button_with_id`, `button_with_style`,
+  `button_selectable_with_id`
+- `separator`
+- `progress_bar`
+- `spinner`
+
+The remaining widgets still use the legacy hand-drawn surface layer and are
+being ported one at a time. Their APIs are in place, but their exact visuals
+are not yet egui-identical.
 
 ### Sizing and layout queries
 
@@ -66,8 +92,6 @@ does not rebuild the derived text styles; use `set_theme` for that.
   `allocate_ui_at_rect`, `allocate_ui_with_layout`
 - `allocate_space`, `allocate_exact_size`, `allocate_at_least`,
   `allocate_response`, `allocate_rect`, `allocate_painter`
-
-`allocate_at_least` currently behaves like `allocate_exact_size`.
 - `interact`, `interact_with_sense`, `interact_bg`
 - `close`, `close_menu`, `should_close`, `will_parent_close`
 
@@ -120,9 +144,6 @@ Selection and disclosure: `combo_box`, `collapsing`, `collapsing_header`,
 `color_edit_button_rgba_premultiplied`, `color_edit_button_srgba`,
 `color_edit_button_srgba_unmultiplied`, `color_edit_button_srgba_premultiplied`,
 `color_edit_button_srgb`, `color_edit_button_hsva`, `image_button`.
-
-The premultiplied colour editors currently treat their values as
-unmultiplied.
 
 ### Painting
 

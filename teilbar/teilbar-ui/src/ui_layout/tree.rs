@@ -303,6 +303,39 @@ pub struct UiNode {
     pub size: SizePolicy,
 }
 
+/// Resolved appearance for one button state.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ButtonAppearance {
+    /// Inner padding around the label.
+    pub padding: Vec2,
+    /// Minimum allocated size.
+    pub min_size: Vec2,
+    /// Frame fill.
+    pub fill: UiColor,
+    /// Optional frame stroke.
+    pub stroke: Option<(UiColor, f32)>,
+    /// Uniform corner radius.
+    pub corner: f32,
+    /// Frame expansion outside the allocated rectangle.
+    pub expansion: f32,
+    /// Label color.
+    pub text_color: UiColor,
+}
+
+impl Default for ButtonAppearance {
+    fn default() -> Self {
+        Self {
+            padding: Vec2::new(4.0, 1.0),
+            min_size: Vec2::new(0.0, 18.0),
+            fill: UiColor::rgb(60, 60, 60),
+            stroke: None,
+            corner: 2.0,
+            expansion: 0.0,
+            text_color: UiColor::rgb(180, 180, 180),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum UiKind {
     Column {
@@ -377,6 +410,8 @@ pub enum UiKind {
         id: String,
         text: String,
         style: UiTextStyle,
+        #[serde(default)]
+        appearance: ButtonAppearance,
         enabled: bool,
         #[serde(default)]
         hovered: bool,
@@ -591,7 +626,13 @@ impl UiNode {
 
     #[must_use]
     pub fn button_with_id(id: impl Into<String>, text: impl Into<String>) -> Self {
-        Self::button_with_style(id, text, UiTextStyle::default(), true)
+        Self::button_with_style(
+            id,
+            text,
+            UiTextStyle::default(),
+            ButtonAppearance::default(),
+            true,
+        )
     }
 
     #[must_use]
@@ -599,6 +640,7 @@ impl UiNode {
         id: impl Into<String>,
         text: impl Into<String>,
         style: UiTextStyle,
+        appearance: ButtonAppearance,
         enabled: bool,
     ) -> Self {
         Self {
@@ -606,6 +648,7 @@ impl UiNode {
                 id: id.into(),
                 text: text.into(),
                 style,
+                appearance,
                 enabled,
                 hovered: false,
                 active: false,
@@ -902,9 +945,14 @@ impl UiNode {
                 let height = galley.y.max(*rows as f32 * line_height) + 4.0;
                 vec2(width, height)
             }
-            UiKind::Button { text, style, .. } => {
+            UiKind::Button {
+                text,
+                style,
+                appearance,
+                ..
+            } => {
                 let galley = measurer.measure(text, &style.font, f32::INFINITY);
-                (galley + vec2(16.0, 8.0)).max(vec2(44.0, 24.0))
+                (galley + appearance.padding * 2.0).max(appearance.min_size)
             }
             UiKind::GuestEgui { .. } | UiKind::Shape { .. } | UiKind::Overlay { .. } => Vec2::ZERO,
         };
@@ -1159,6 +1207,7 @@ impl UiNode {
                 id,
                 text,
                 style,
+                appearance,
                 enabled,
                 hovered,
                 active,
@@ -1176,6 +1225,7 @@ impl UiNode {
                         id: id.clone(),
                         text: text.clone(),
                         style: style.clone(),
+                        appearance: *appearance,
                         wrap_width: wrap,
                         enabled: *enabled,
                         hovered: *hovered,
@@ -1278,6 +1328,7 @@ pub enum PlacedKind {
         id: String,
         text: String,
         style: UiTextStyle,
+        appearance: ButtonAppearance,
         wrap_width: f32,
         enabled: bool,
         hovered: bool,

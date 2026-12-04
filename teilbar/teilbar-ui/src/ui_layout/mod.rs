@@ -13,8 +13,8 @@ mod tree;
 pub use layout::{Direction, Layout, Region};
 pub use placer::Placer;
 pub use tree::{
-    Axis, LabelAlign, Length, Padding, PlacedKind, PlacedNode, Scene, SizePolicy, TextMeasurer,
-    UiColor, UiFont, UiFontFamily, UiKind, UiNode, UiShape, UiTextStyle,
+    Axis, ButtonAppearance, LabelAlign, Length, Padding, PlacedKind, PlacedNode, Scene, SizePolicy,
+    TextMeasurer, UiColor, UiFont, UiFontFamily, UiKind, UiNode, UiShape, UiTextStyle,
 };
 
 use emath::{Pos2, Rect, Vec2, vec2};
@@ -101,6 +101,9 @@ impl LayoutUi {
     pub fn allocate_exact_size(&mut self, desired_size: Vec2) -> Rect {
         let rect = self.allocate_space(desired_size);
         self.placer.align_size_within_rect(desired_size, rect)
+    }
+    pub fn align_size_within_rect(&self, size: Vec2, outer: Rect) -> Rect {
+        self.placer.align_size_within_rect(size, outer)
     }
     pub fn advance_cursor_after_rect(&mut self, rect: Rect) {
         self.placer

@@ -74,16 +74,63 @@ fn from_palette(color: egui::Color32) -> UiColor {
     UiColor::rgb(color.r(), color.g(), color.b())
 }
 
+#[derive(Clone, Copy, Default)]
+struct ButtonState {
+    enabled: bool,
+    hovered: bool,
+    active: bool,
+    selected: bool,
+    focused: bool,
+    clicked: bool,
+}
+
+fn button_appearance(
+    style: &egui::Style,
+    state: ButtonState,
+) -> crate::ui_layout::ButtonAppearance {
+    let widgets = &style.visuals.widgets;
+    let mut visuals = if !state.enabled {
+        widgets.noninteractive
+    } else if state.active || state.focused || state.clicked {
+        widgets.active
+    } else if state.hovered {
+        widgets.hovered
+    } else {
+        widgets.inactive
+    };
+    if state.selected {
+        visuals.weak_bg_fill = style.visuals.selection.bg_fill;
+        visuals.bg_fill = style.visuals.selection.bg_fill;
+        visuals.fg_stroke = style.visuals.selection.stroke;
+    }
+    crate::ui_layout::ButtonAppearance {
+        padding: style.spacing.button_padding,
+        min_size: Vec2::new(0.0, style.spacing.interact_size.y),
+        fill: ui_color_from_egui(visuals.weak_bg_fill),
+        stroke: (visuals.bg_stroke.width > 0.0).then(|| {
+            (
+                ui_color_from_egui(visuals.bg_stroke.color),
+                visuals.bg_stroke.width,
+            )
+        }),
+        corner: f32::from(visuals.corner_radius.nw),
+        expansion: visuals.expansion,
+        text_color: ui_color_from_egui(visuals.text_color()),
+    }
+}
+
 /// Inherited widget and text style for one builder subtree.
 ///
 /// A child builder clones its parent's style, so a change applies only to the
-/// builder it is set on and to builders created after it. This mirrors
-/// `egui::Ui`'s style inheritance without exposing egui's non-serializable
-/// style internals.
+/// builder it is set on and to builders created after it. `egui_style` is the
+/// source of truth for widget visuals, spacing, and text sizes; setting it
+/// gives `UiBuilder` the same theming surface as `egui::Ui`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct UiStyle {
-    /// Theme colors used by built-in widgets.
+    /// Application-owned surface palette. Widget drawing uses `egui_style`.
     pub theme: Theme,
+    /// Full egui style: visuals, spacing, text styles, interaction, animation.
+    pub egui_style: egui::Style,
     /// Default label and body text.
     pub body: UiTextStyle,
     /// Section heading text.
@@ -112,16 +159,45 @@ pub struct UiStyle {
 
 impl Default for UiStyle {
     fn default() -> Self {
-        Self::from_theme(Theme::default())
+        Self::from_egui_style(egui::Style::default())
     }
 }
 
 impl UiStyle {
-    /// Builds a style from a theme using the default text scale.
+    /// Builds a style from egui's full style. This is the parity path.
+    #[must_use]
+    pub fn from_egui_style(style: egui::Style) -> Self {
+        let body = text_style_from_egui(&style, egui::TextStyle::Body);
+        let heading = text_style_from_egui(&style, egui::TextStyle::Heading);
+        let small = text_style_from_egui(&style, egui::TextStyle::Small);
+        let monospace = text_style_from_egui(&style, egui::TextStyle::Monospace);
+        let button = text_style_from_egui(&style, egui::TextStyle::Button);
+        let wrap_text =
+            style.wrap_mode.unwrap_or(egui::TextWrapMode::Wrap) != egui::TextWrapMode::Extend;
+        Self {
+            theme: Theme::default(),
+            egui_style: style,
+            body,
+            heading,
+            small,
+            monospace,
+            button,
+            indent: 18.0,
+            interact_size: egui::vec2(40.0, 18.0),
+            wrap_text,
+            text_valign: Align::Center,
+            enabled: true,
+            visible: true,
+            opacity: 1.0,
+        }
+    }
+
+    /// Builds a legacy style from the application-owned `Theme` palette.
     #[must_use]
     pub fn from_theme(theme: Theme) -> Self {
         Self {
             theme,
+            egui_style: egui::Style::default(),
             body: UiTextStyle {
                 font: UiFont::proportional(12.5),
                 color: theme.text,
@@ -150,6 +226,62 @@ impl UiStyle {
             visible: true,
             opacity: 1.0,
         }
+    }
+
+    /// Returns the full egui style.
+    #[must_use]
+    pub fn egui_style(&self) -> &egui::Style {
+        &self.egui_style
+    }
+
+    /// Returns the full egui style mutably.
+    pub fn egui_style_mut(&mut self) -> &mut egui::Style {
+        &mut self.egui_style
+    }
+
+    /// Replaces the full egui style and refreshes the derived text styles.
+    pub fn set_egui_style(&mut self, style: egui::Style) {
+        let body = text_style_from_egui(&style, egui::TextStyle::Body);
+        let heading = text_style_from_egui(&style, egui::TextStyle::Heading);
+        let small = text_style_from_egui(&style, egui::TextStyle::Small);
+        let monospace = text_style_from_egui(&style, egui::TextStyle::Monospace);
+        let button = text_style_from_egui(&style, egui::TextStyle::Button);
+        self.wrap_text =
+            style.wrap_mode.unwrap_or(egui::TextWrapMode::Wrap) != egui::TextWrapMode::Extend;
+        self.egui_style = style;
+        self.body = body;
+        self.heading = heading;
+        self.small = small;
+        self.monospace = monospace;
+        self.button = button;
+    }
+}
+
+fn ui_font_from_egui(font_id: &egui::FontId) -> UiFont {
+    let family = match &font_id.family {
+        egui::FontFamily::Proportional => UiFontFamily::Proportional,
+        egui::FontFamily::Monospace => UiFontFamily::Monospace,
+        egui::FontFamily::Name(name) => UiFontFamily::Name(name.to_string()),
+    };
+    UiFont {
+        family,
+        size: font_id.size,
+    }
+}
+
+fn ui_color_from_egui(color: egui::Color32) -> UiColor {
+    UiColor::rgba(color.r(), color.g(), color.b(), color.a())
+}
+
+fn text_style_from_egui(style: &egui::Style, text_style: egui::TextStyle) -> UiTextStyle {
+    let font_id = style
+        .text_styles
+        .get(&text_style)
+        .cloned()
+        .unwrap_or_else(|| text_style.resolve(style));
+    UiTextStyle {
+        font: ui_font_from_egui(&font_id),
+        color: ui_color_from_egui(style.visuals.text_color()),
     }
 }
 
@@ -903,6 +1035,22 @@ impl UiBuilder {
         self.style = style;
     }
 
+    /// Returns the full egui style.
+    #[must_use]
+    pub fn egui_style(&self) -> &egui::Style {
+        self.style.egui_style()
+    }
+
+    /// Returns the full egui style mutably.
+    pub fn egui_style_mut(&mut self) -> &mut egui::Style {
+        self.style.egui_style_mut()
+    }
+
+    /// Replaces the full egui style and refreshes derived text styles.
+    pub fn set_egui_style(&mut self, style: egui::Style) {
+        self.style.set_egui_style(style);
+    }
+
     /// Returns the style theme.
     #[must_use]
     pub fn theme(&self) -> Theme {
@@ -1004,18 +1152,18 @@ impl UiBuilder {
         self.style.text_valign = align;
     }
 
-    /// Returns the theme as a visuals-like snapshot.
+    /// Returns the egui visuals.
     #[must_use]
-    pub fn visuals(&self) -> &Theme {
-        &self.style.theme
+    pub fn visuals(&self) -> &egui::Visuals {
+        &self.style.egui_style.visuals
     }
 
-    /// Returns the theme mutably.
+    /// Returns the egui visuals mutably.
     ///
-    /// This does not rebuild the derived text styles; use [`Self::set_theme`]
-    /// for that.
-    pub fn visuals_mut(&mut self) -> &mut Theme {
-        &mut self.style.theme
+    /// This does not rebuild the derived text styles; use
+    /// [`Self::set_egui_style`] for that.
+    pub fn visuals_mut(&mut self) -> &mut egui::Visuals {
+        &mut self.style.egui_style.visuals
     }
 
     /// Returns the line height for a text style.
@@ -2076,10 +2224,18 @@ impl UiBuilder {
     ) -> Response {
         let id = id.into();
         let text = text.into();
+        let appearance = button_appearance(
+            &self.style.egui_style,
+            ButtonState {
+                enabled,
+                ..ButtonState::default()
+            },
+        );
         let rect = self.push(UiNode::button_with_style(
             id.clone(),
             text.clone(),
             style,
+            appearance,
             enabled,
         ));
         self.record_widget_info(WidgetInfo {
@@ -2091,13 +2247,29 @@ impl UiBuilder {
         });
         let response = self.widget_response(id, rect);
         let response = self.keyboard_activate(response);
+        let active = response.pressed || (response.dragged && response.hovered);
+        let final_appearance = button_appearance(
+            &self.style.egui_style,
+            ButtonState {
+                enabled,
+                hovered: response.hovered,
+                active,
+                selected: false,
+                focused: response.focused,
+                clicked: response.clicked,
+            },
+        );
         if let Some(node) = self.nodes.last_mut()
             && let UiKind::Button {
-                hovered, active, ..
+                hovered,
+                active,
+                appearance,
+                ..
             } = &mut node.kind
         {
             *hovered = response.hovered;
             *active = response.pressed || (response.dragged && response.hovered);
+            *appearance = final_appearance;
         }
         response
     }
@@ -2119,7 +2291,21 @@ impl UiBuilder {
             enabled: true,
             selected: Some(selected),
         });
-        let rect = self.push(UiNode::button_with_style(id.clone(), text, style, true));
+        let appearance = button_appearance(
+            &self.style.egui_style,
+            ButtonState {
+                enabled: true,
+                selected,
+                ..ButtonState::default()
+            },
+        );
+        let rect = self.push(UiNode::button_with_style(
+            id.clone(),
+            text,
+            style,
+            appearance,
+            true,
+        ));
         if let Some(node) = self.nodes.last_mut()
             && let UiKind::Button {
                 selected: node_selected,
@@ -2129,7 +2315,25 @@ impl UiBuilder {
             *node_selected = selected;
         }
         let response = self.widget_response(id, rect);
-        self.keyboard_activate(response)
+        let response = self.keyboard_activate(response);
+        let active = response.pressed || (response.dragged && response.hovered);
+        let final_appearance = button_appearance(
+            &self.style.egui_style,
+            ButtonState {
+                enabled: true,
+                hovered: response.hovered,
+                active,
+                selected,
+                focused: response.focused,
+                clicked: response.clicked,
+            },
+        );
+        if let Some(node) = self.nodes.last_mut()
+            && let UiKind::Button { appearance, .. } = &mut node.kind
+        {
+            *appearance = final_appearance;
+        }
+        response
     }
 
     /// Allocates a widget area and returns its interaction response.
@@ -2160,14 +2364,17 @@ impl UiBuilder {
 
     /// Allocates an exact size and returns its rectangle and response.
     pub fn allocate_exact_size(&mut self, desired_size: Vec2, sense: Sense) -> (Rect, Response) {
-        let (id, rect) = self.allocate_space(desired_size);
+        let (id, frame_rect) = self.allocate_space(desired_size);
+        let rect = self.layout.align_size_within_rect(desired_size, frame_rect);
         let response = self.response_with_sense(id, rect, sense);
         (rect, response)
     }
 
     /// Allocates at least `desired_size` and returns its rectangle and response.
     pub fn allocate_at_least(&mut self, desired_size: Vec2, sense: Sense) -> (Rect, Response) {
-        self.allocate_exact_size(desired_size, sense)
+        let (id, rect) = self.allocate_space(desired_size);
+        let response = self.response_with_sense(id, rect, sense);
+        (rect, response)
     }
 
     /// Allocates an exact size and returns its response.
@@ -2201,10 +2408,43 @@ impl UiBuilder {
         id
     }
 
-    /// Adds a separator spanning the current available width.
+    /// Adds a separator spanning the current available width or height.
     pub fn separator(&mut self) -> Response {
+        let horizontal = !self.layout().main_dir.is_horizontal();
+        let available = self.layout.available_size_before_wrap();
+        let spacing = 6.0;
+        let stroke = self
+            .style
+            .egui_style
+            .visuals
+            .widgets
+            .noninteractive
+            .bg_stroke;
+        let size = if horizontal {
+            Vec2::new(available.x, spacing)
+        } else {
+            Vec2::new(spacing, available.y)
+        };
+        let points = if horizontal {
+            vec![
+                Pos2::new(0.0, spacing * 0.5),
+                Pos2::new(size.x, spacing * 0.5),
+            ]
+        } else {
+            vec![
+                Pos2::new(spacing * 0.5, 0.0),
+                Pos2::new(spacing * 0.5, size.y),
+            ]
+        };
         let id = self.next_auto_id();
-        let rect = self.push(UiNode::separator());
+        let rect = self.push(UiNode::shape(
+            UiShape::Line {
+                points,
+                color: ui_color_from_egui(stroke.color),
+                width: stroke.width,
+            },
+            size,
+        ));
         self.passive_response(id, rect)
     }
 

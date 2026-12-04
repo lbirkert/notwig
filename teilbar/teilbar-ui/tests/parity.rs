@@ -123,3 +123,62 @@ fn paint_text_returns_a_measured_rect() {
     assert!(rect.width() > 0.0);
     assert!(rect.height() > 0.0);
 }
+
+#[test]
+fn button_size_matches_egui_default() {
+    update_assets(default_assets(1.0));
+    let context = egui::Context::default();
+    context.set_pixels_per_point(1.0);
+    let mut egui_size = None;
+    let _ = context.run(egui::RawInput::default(), |context| {
+        egui::CentralPanel::default().show(context, |ui| {
+            egui_size = Some(ui.add(egui::Button::new("Save")).rect.size());
+        });
+    });
+
+    let mut ui = root();
+    let response = ui.button("Save");
+    assert_eq!(response.rect.size(), egui_size.expect("egui button"));
+}
+
+#[test]
+fn label_size_matches_egui_default() {
+    update_assets(default_assets(1.0));
+    let context = egui::Context::default();
+    context.set_pixels_per_point(1.0);
+    let mut egui_size = None;
+    let _ = context.run(egui::RawInput::default(), |context| {
+        egui::CentralPanel::default().show(context, |ui| {
+            egui_size = Some(ui.label("Hello").rect.size());
+        });
+    });
+
+    let mut ui = root();
+    ui.label("Hello");
+    let scene = ui.scene(egui::vec2(400.0, 300.0));
+    assert_eq!(scene.root.rect.size(), egui_size.expect("egui label"));
+}
+
+#[test]
+fn separator_uses_egui_spacing() {
+    let mut ui = root();
+    let response = ui.separator();
+    assert_eq!(response.rect.height(), 6.0);
+}
+
+#[test]
+fn progress_bar_uses_egui_interact_height() {
+    let mut ui = root();
+    let response = ui.progress_bar("progress", 0.5, 200.0);
+    assert_eq!(
+        response.rect.height(),
+        ui.style().egui_style.spacing.interact_size.y
+    );
+}
+
+#[test]
+fn spinner_uses_requested_size() {
+    let mut ui = root();
+    let response = ui.spinner("spinner", 18.0);
+    assert_eq!(response.rect.size(), egui::vec2(18.0, 18.0));
+}

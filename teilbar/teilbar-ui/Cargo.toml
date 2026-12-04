@@ -17,7 +17,7 @@ full = ["widgets", "panel", "paint"]
 
 [dependencies]
 emath = { version = "0.32", features = ["serde"] }
-egui.workspace = true
+egui = { workspace = true, features = ["serde"] }
 serde.workspace = true
 thiserror.workspace = true
 

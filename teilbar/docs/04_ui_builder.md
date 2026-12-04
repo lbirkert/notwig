@@ -129,14 +129,22 @@ The example keeps its app-owned style in `teilbar-example/src/style.rs`, which
 shows the intended pattern: Teilbar provides the primitives, the application
 owns the visual system.
 
-`UiStyle` is the inherited widget style: theme, text styles, indent, interact
-size, wrapping, enabled/visible state, and opacity. Children clone it.
+`UiStyle` is the inherited widget style. It stores the real `egui::Style` in
+`UiStyle::egui_style`, so egui’s default dark theme, light theme, spacing,
+text styles, and widget visuals apply directly:
 
 ```rust
 let mut style = ui.style().clone();
 style.enabled = false;
 ui.set_style(style);
+
+let mut egui_style = egui::Style::default();
+egui_style.visuals = egui::Visuals::light();
+ui.set_egui_style(egui_style);
 ```
+
+Children clone their parent’s style. `Theme` remains the app-owned palette for
+`SurfaceStyle`; widgets read `egui_style`.
 
 ## Interaction
 
