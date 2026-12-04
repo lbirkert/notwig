@@ -1765,6 +1765,33 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                                     .emit(crate::intent::UiIntent::RefreshExtensionIndex);
                             }
                             content.separator();
+                            if state.runtime.extension_index_loading {
+                                content.label_with_style(
+                                    "Loading extension index…",
+                                    UiTextStyle {
+                                        font: UiFont::proportional(11.0),
+                                        color: theme.text_muted,
+                                    },
+                                );
+                            }
+                            if let Some(error) = &state.runtime.extensions_error {
+                                content.label_with_style(
+                                    error.clone(),
+                                    UiTextStyle {
+                                        font: UiFont::proportional(11.0),
+                                        color: UiColor::rgb(240, 120, 110),
+                                    },
+                                );
+                            }
+                            if state.runtime.extensions.is_empty() {
+                                content.label_with_style(
+                                    "No extensions installed.",
+                                    UiTextStyle {
+                                        font: UiFont::proportional(11.0),
+                                        color: theme.text_muted,
+                                    },
+                                );
+                            }
                             let available_count = state
                                 .runtime
                                 .extensions

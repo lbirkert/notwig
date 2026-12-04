@@ -6098,3 +6098,34 @@ fn builder_settings_extension_filters_cards() {
         .is_none()
     );
 }
+
+#[test]
+fn builder_settings_extensions_show_empty_state() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let doc = doc();
+    let runtime = RuntimeView {
+        extension_index_loading: true,
+        ..RuntimeView::default()
+    };
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.settings_open = true;
+    ui_state.settings_category = notwig_ext_core::SettingsCategory::Extensions;
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    assert!(find_placed_label(&scene.root, "No extensions installed.").is_some());
+    assert!(find_placed_label(&scene.root, "Loading extension index…").is_some());
+}

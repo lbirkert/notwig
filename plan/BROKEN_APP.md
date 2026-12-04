@@ -868,7 +868,7 @@ simplified content.
   count, target tags, enable/disable, uninstall, and error text.
 - [ ] Extension thumbnails and package size.
 - [x] Filter tabs All / Available / Installed with counts.
-- [ ] Loading and index-error states.
+- [x] Loading, empty, and index-error states.
 - [x] Add `.ZIP` and Manage Indices actions.
 - [x] Manage Indices window: list index URLs, add, remove, refresh, loading
   state, errors.
