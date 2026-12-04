@@ -38,7 +38,7 @@ pub fn checkbox(
     label: &str,
     checked: &mut bool,
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let id = id.into();
     let style = label_style(theme);
     let hover_origin = ui.next_widget_position();
@@ -115,7 +115,7 @@ pub fn radio_button(
     label: &str,
     checked: bool,
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let id = id.into();
     let style = label_style(theme);
     let hover_origin = ui.next_widget_position();
@@ -190,7 +190,7 @@ pub fn progress_bar(
     progress: f32,
     width: f32,
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let height = 24.0;
     let progress = progress.clamp(0.0, 1.0);
     let size = vec2(width, height);
@@ -213,7 +213,7 @@ pub fn progress_bar(
 
 /// Draws an animated loading spinner.
 pub fn spinner(ui: &mut UiBuilder, id: impl Into<String>, size: f32) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let time = ui.input().time;
     let size = vec2(size, size);
     let radius = (size.y * 0.5 - 2.0).max(1.0);
@@ -240,7 +240,7 @@ pub fn spinner(ui: &mut UiBuilder, id: impl Into<String>, size: f32) -> Response
 
 /// Draws a switch and toggles `on` when pressed.
 pub fn switch(ui: &mut UiBuilder, id: impl Into<String>, label: &str, on: &mut bool) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let response = ui.add_with_response(
         {
             let mut ui = ui.row_centered_visual(2.0, Padding::ZERO);
@@ -278,7 +278,7 @@ pub fn slider(
     max: f32,
     width: f32,
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let id = id.into();
     let size = vec2(width, 24.0);
     let hover_origin = ui.next_widget_position();
@@ -350,7 +350,7 @@ pub fn pan_slider(
     value: &mut f32,
     width: f32,
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let id = id.into();
     let size = vec2(width, 22.0);
     let radius = 5.0;
@@ -403,7 +403,7 @@ pub fn vertical_slider(
     max: f32,
     height: f32,
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let size = vec2(24.0, height);
     let hover_origin = ui.next_widget_position();
     let hovered = ui
@@ -460,7 +460,7 @@ pub fn fader(
     max: f32,
     height: f32,
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let size = vec2(24.0, height);
     let rail_width = 8.0;
     let left = (size.x - rail_width) * 0.5;
@@ -516,7 +516,7 @@ pub fn drag_value(
     value: &mut f64,
     speed: f64,
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let mut child = ui.child();
     child.label_with_style(format!("{value:.2}"), label_style(theme));
     let response = ui.add_with_response(child, id);
@@ -534,7 +534,7 @@ pub fn knob(
     min: f32,
     max: f32,
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let size = vec2(36.0, 36.0);
     let center = Pos2::new(18.0, 18.0);
     let mut stack = ui.stack(Padding::ZERO);
@@ -594,7 +594,7 @@ pub fn text_edit_rows(
     multiline: bool,
     rows: usize,
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let style = label_style(theme);
     let id = id.into();
     let focused = ui.focused(&id);
@@ -732,7 +732,7 @@ fn text_edit_full(
     char_limit: Option<usize>,
     rows: usize,
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let style = label_style(theme);
     let id = id.into();
     let focused = ui.focused(&id);
@@ -977,7 +977,7 @@ pub fn select(
     open: &mut bool,
     options: &[&str],
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let id = id.into();
     let style = UiTextStyle {
         font: UiFont::proportional(12.0),
@@ -1094,7 +1094,7 @@ pub fn scroll_area(
     max_height: f32,
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let id = id.into();
     let width = ui.available_size().x;
     let scroll_origin = ui.next_widget_position();
@@ -1178,7 +1178,7 @@ pub fn group(
     id: impl Into<String>,
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let mut content = ui.column(4.0, Padding::same(7.0));
     build(&mut content);
     let response = ui.add_with_response(content, id);
@@ -1215,7 +1215,7 @@ pub fn menu_button(
     open: &mut bool,
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let id = id.into();
     let response = ui.button_with_id(id.clone(), label);
     if response.pressed() {
@@ -1260,7 +1260,7 @@ pub fn image_button(
     texture: &str,
     size: Vec2,
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let size = size.max(vec2(24.0, 24.0));
     let mut stack = ui.stack(Padding::ZERO);
     stack.paint_rect(
@@ -1289,7 +1289,7 @@ pub fn color_edit_button(
     color: &mut UiColor,
     open: &mut bool,
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let id = id.into();
     let size = vec2(24.0, 24.0);
     let mut swatch = ui.stack(Padding::ZERO);
@@ -1369,7 +1369,7 @@ pub fn resize_handle_axis(
 
 /// Draws a hyperlink-styled label.
 pub fn hyperlink(ui: &mut UiBuilder, id: impl Into<String>, text: &str) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let style = UiTextStyle {
         font: UiFont::proportional(12.5),
         color: theme.accent,
@@ -1398,7 +1398,7 @@ pub fn collapsing_header(
     open: &mut bool,
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let response = ui.add_with_response(
         {
             let mut ui = ui.row_centered_visual(6.0, Padding::same(4.0));
@@ -1427,7 +1427,7 @@ pub fn tooltip(ui: &mut UiBuilder, response: &Response, text: &str) {
     if !response.hovered() {
         return;
     }
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let style = label_style(theme);
     let measured = ui.measure_text(text, &style, f32::INFINITY);
     let padding = 6.0;
@@ -1496,7 +1496,7 @@ pub fn side_panel(
     width: f32,
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let rect = Rect::from_min_size(screen.min, vec2(width, screen.height()));
     panel(
         ui,
@@ -1516,7 +1516,7 @@ pub fn top_panel(
     height: f32,
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let rect = Rect::from_min_size(screen.min, vec2(screen.width(), height));
     panel(
         ui,
@@ -1535,7 +1535,7 @@ pub fn central_panel(
     screen: Rect,
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     panel(ui, id, screen, Padding::same(8.0), theme.panel, build)
 }
 
@@ -1551,7 +1551,7 @@ pub fn popup(
     if !*open {
         return ui.interact(id, Vec2::ZERO);
     }
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let mut panel = ui.child_at(Rect::from_min_size(
         Pos2::new(anchor.left(), anchor.bottom() + 4.0),
         vec2(width, 24.0),
@@ -1608,7 +1608,7 @@ pub fn scrollbar(
     content: f32,
     height: f32,
 ) -> Response {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let size = vec2(10.0, height);
     let mut stack = ui.stack(Padding::ZERO);
     let track = Rect::from_min_size(Pos2::ZERO, size);
@@ -1672,7 +1672,7 @@ fn window_impl(
     closable: bool,
     build: impl FnOnce(&mut UiBuilder),
 ) -> bool {
-    let theme = Theme::default();
+    let theme = ui.style().theme;
     let id = id.into();
     ui.record_widget_info(WidgetInfo {
         id: id.clone(),
@@ -1791,4 +1791,504 @@ fn window_impl(
     panel.set_min_size(size);
     ui.overlay(panel, *rect);
     closed
+}
+
+impl UiBuilder {
+    /// Adds a section heading using the inherited heading style.
+    pub fn heading(&mut self, text: impl Into<String>) {
+        self.label_with_style(text, self.style().heading.clone());
+    }
+
+    /// Adds small secondary text.
+    pub fn small(&mut self, text: impl Into<String>) {
+        self.label_with_style(text, self.style().small.clone());
+    }
+
+    /// Adds emphasized body text.
+    pub fn strong(&mut self, text: impl Into<String>) {
+        let mut style = self.style().body.clone();
+        style.font.size += 1.0;
+        self.label_with_style(text, style);
+    }
+
+    /// Adds de-emphasized body text.
+    pub fn weak(&mut self, text: impl Into<String>) {
+        self.label_with_style(text, self.style().small.clone());
+    }
+
+    /// Adds monospace code text.
+    pub fn code(&mut self, text: impl Into<String>) {
+        self.label_with_style(text, self.style().monospace.clone());
+    }
+
+    /// Adds monospace text.
+    pub fn monospace(&mut self, text: impl Into<String>) {
+        self.label_with_style(text, self.style().monospace.clone());
+    }
+
+    /// Adds a label with an explicit color.
+    pub fn colored_label(&mut self, color: UiColor, text: impl Into<String>) {
+        let mut style = self.style().body.clone();
+        style.color = color;
+        self.label_with_style(text, style);
+    }
+
+    /// Adds a hyperlink-styled label.
+    pub fn hyperlink(&mut self, id: impl Into<String>, text: &str) -> Response {
+        crate::widgets::hyperlink(self, id, text)
+    }
+
+    /// Adds a hyperlink that uses its text as the id.
+    pub fn link(&mut self, text: impl Into<String>) -> Response {
+        let text = text.into();
+        crate::widgets::hyperlink(self, text.clone(), &text)
+    }
+
+    /// Adds a small button.
+    pub fn small_button(&mut self, text: impl Into<String>) -> Response {
+        let mut style = self.style().button.clone();
+        style.font.size = (style.font.size - 2.0).max(8.0);
+        let text = text.into();
+        let enabled = self.style().enabled;
+        self.button_with_style(text.clone(), text, style, enabled)
+    }
+
+    /// Adds a checkbox.
+    pub fn checkbox(&mut self, id: impl Into<String>, label: &str, checked: &mut bool) -> Response {
+        crate::widgets::checkbox(self, id, label, checked)
+    }
+
+    /// Adds a radio button.
+    pub fn radio_button(&mut self, id: impl Into<String>, label: &str, checked: bool) -> Response {
+        crate::widgets::radio_button(self, id, label, checked)
+    }
+
+    /// Adds a selectable label.
+    pub fn selectable_label(
+        &mut self,
+        id: impl Into<String>,
+        text: &str,
+        selected: bool,
+    ) -> Response {
+        crate::widgets::selectable_label(self, id, text, selected)
+    }
+
+    /// Adds a radio value that writes `value` into `current` when clicked.
+    pub fn radio_value<T: PartialEq + Clone>(
+        &mut self,
+        id: impl Into<String>,
+        current: &mut T,
+        value: T,
+        text: &str,
+    ) -> Response {
+        let selected = *current == value;
+        let mut response = crate::widgets::radio_button(self, id, text, selected);
+        if response.clicked() {
+            *current = value;
+            response.changed = true;
+        }
+        response
+    }
+
+    /// Adds a selectable value that writes `value` into `current` when clicked.
+    pub fn selectable_value<T: PartialEq + Clone>(
+        &mut self,
+        id: impl Into<String>,
+        current: &mut T,
+        value: T,
+        text: &str,
+    ) -> Response {
+        let selected = *current == value;
+        let mut response = crate::widgets::selectable_label(self, id, text, selected);
+        if response.clicked() {
+            *current = value;
+            response.changed = true;
+        }
+        response
+    }
+
+    /// Adds a toggle value backed by a switch.
+    pub fn toggle_value(
+        &mut self,
+        id: impl Into<String>,
+        label: &str,
+        selected: &mut bool,
+    ) -> Response {
+        let mut response = crate::widgets::switch(self, id, label, selected);
+        response.changed = response.pressed();
+        response
+    }
+
+    /// Adds a horizontal slider.
+    pub fn slider(
+        &mut self,
+        id: impl Into<String>,
+        value: &mut f32,
+        min: f32,
+        max: f32,
+        width: f32,
+    ) -> Response {
+        let mut response = crate::widgets::slider(self, id, value, min, max, width);
+        response.changed = response.pressed() || response.dragged() || response.focused;
+        response
+    }
+
+    /// Adds a bipolar pan slider.
+    pub fn pan_slider(&mut self, id: impl Into<String>, value: &mut f32, width: f32) -> Response {
+        let mut response = crate::widgets::pan_slider(self, id, value, width);
+        response.changed = response.pressed() || response.dragged() || response.focused;
+        response
+    }
+
+    /// Adds a vertical slider.
+    pub fn vertical_slider(
+        &mut self,
+        id: impl Into<String>,
+        value: &mut f32,
+        min: f32,
+        max: f32,
+        height: f32,
+    ) -> Response {
+        let mut response = crate::widgets::vertical_slider(self, id, value, min, max, height);
+        response.changed = response.pressed() || response.dragged() || response.focused;
+        response
+    }
+
+    /// Adds a fader.
+    pub fn fader(
+        &mut self,
+        id: impl Into<String>,
+        value: &mut f32,
+        min: f32,
+        max: f32,
+        height: f32,
+    ) -> Response {
+        let mut response = crate::widgets::fader(self, id, value, min, max, height);
+        response.changed = response.pressed() || response.dragged() || response.focused;
+        response
+    }
+
+    /// Adds a drag value.
+    pub fn drag_value(&mut self, id: impl Into<String>, value: &mut f64, speed: f64) -> Response {
+        let mut response = crate::widgets::drag_value(self, id, value, speed);
+        response.changed = response.dragged();
+        response
+    }
+
+    /// Adds a rotary knob.
+    pub fn knob(&mut self, id: impl Into<String>, value: &mut f32, min: f32, max: f32) -> Response {
+        let mut response = crate::widgets::knob(self, id, value, min, max);
+        response.changed = response.pressed() || response.dragged() || response.focused;
+        response
+    }
+
+    /// Adds a switch.
+    pub fn switch(&mut self, id: impl Into<String>, label: &str, on: &mut bool) -> Response {
+        let mut response = crate::widgets::switch(self, id, label, on);
+        response.changed = response.pressed();
+        response
+    }
+
+    /// Adds a single-line text field.
+    pub fn text_edit_singleline(&mut self, id: impl Into<String>, text: &mut String) -> Response {
+        crate::widgets::text_edit(self, id, text)
+    }
+
+    /// Adds a multiline text field.
+    pub fn text_edit_multiline(&mut self, id: impl Into<String>, text: &mut String) -> Response {
+        crate::widgets::text_edit_sized(self, id, text, 180.0, true)
+    }
+
+    /// Adds a text field with an explicit width and multiline mode.
+    pub fn text_edit_sized(
+        &mut self,
+        id: impl Into<String>,
+        text: &mut String,
+        desired_width: f32,
+        multiline: bool,
+    ) -> Response {
+        crate::widgets::text_edit_sized(self, id, text, desired_width, multiline)
+    }
+
+    /// Adds a text field with hint text.
+    pub fn text_edit_hint(
+        &mut self,
+        id: impl Into<String>,
+        text: &mut String,
+        hint: &str,
+    ) -> Response {
+        crate::widgets::text_edit_hint(self, id, text, hint)
+    }
+
+    /// Adds a password text field.
+    pub fn text_edit_password(&mut self, id: impl Into<String>, text: &mut String) -> Response {
+        crate::widgets::text_edit_password(self, id, text)
+    }
+
+    /// Adds a text field with a character limit.
+    pub fn text_edit_char_limit(
+        &mut self,
+        id: impl Into<String>,
+        text: &mut String,
+        limit: usize,
+    ) -> Response {
+        crate::widgets::text_edit_char_limit(self, id, text, limit)
+    }
+
+    /// Adds a progress bar.
+    pub fn progress_bar(&mut self, id: impl Into<String>, progress: f32, width: f32) -> Response {
+        let mut response = crate::widgets::progress_bar(self, id, progress, width);
+        response.changed = response.pressed();
+        response
+    }
+
+    /// Adds an animated spinner.
+    pub fn spinner(&mut self, id: impl Into<String>, size: f32) -> Response {
+        crate::widgets::spinner(self, id, size)
+    }
+
+    /// Adds a combo box.
+    pub fn combo_box(
+        &mut self,
+        id: impl Into<String>,
+        value: &mut usize,
+        open: &mut bool,
+        options: &[&str],
+    ) -> Response {
+        let mut response = crate::widgets::combo_box(self, id, value, open, options);
+        response.changed = response.pressed();
+        response
+    }
+
+    /// Adds a colour swatch with RGBA editing.
+    pub fn color_edit_button(
+        &mut self,
+        id: impl Into<String>,
+        color: &mut UiColor,
+        open: &mut bool,
+    ) -> Response {
+        let mut response = crate::widgets::color_edit_button(self, id, color, open);
+        response.changed = response.pressed();
+        response
+    }
+
+    /// Adds a textured image button.
+    pub fn image_button(&mut self, id: impl Into<String>, texture: &str, size: Vec2) -> Response {
+        crate::widgets::image_button(self, id, texture, size)
+    }
+
+    /// Adds a resize handle.
+    pub fn resize_handle(&mut self, id: impl Into<String>, size: Vec2) -> Response {
+        crate::widgets::resize_handle(self, id, size)
+    }
+
+    /// Adds a collapsing section.
+    pub fn collapsing_header(
+        &mut self,
+        id: impl Into<String>,
+        label: &str,
+        open: &mut bool,
+        build: impl FnOnce(&mut UiBuilder),
+    ) -> Response {
+        crate::widgets::collapsing_header(self, id, label, open, build)
+    }
+
+    /// Adds a menu button whose content is built by `build`.
+    pub fn menu_button(
+        &mut self,
+        id: impl Into<String>,
+        label: &str,
+        open: &mut bool,
+        build: impl FnOnce(&mut UiBuilder),
+    ) -> Response {
+        crate::widgets::menu_button(self, id, label, open, build)
+    }
+
+    /// Adds a vertically scrolling area whose offset the caller persists.
+    pub fn scroll_area(
+        &mut self,
+        id: impl Into<String>,
+        offset: &mut Vec2,
+        max_height: f32,
+        build: impl FnOnce(&mut UiBuilder),
+    ) -> Response {
+        crate::widgets::scroll_area(self, id, offset, max_height, build)
+    }
+}
+
+impl UiBuilder {
+    /// Adds a multiline monospace text editor.
+    pub fn code_editor(&mut self, id: impl Into<String>, text: &mut String) -> Response {
+        crate::widgets::text_edit_sized(self, id, text, 320.0, true)
+    }
+
+    /// Adds an RGB colour editor.
+    pub fn color_edit_button_rgb(
+        &mut self,
+        id: impl Into<String>,
+        rgb: &mut [f32; 3],
+        open: &mut bool,
+    ) -> Response {
+        let mut color = UiColor::rgb(
+            (rgb[0].clamp(0.0, 1.0) * 255.0).round() as u8,
+            (rgb[1].clamp(0.0, 1.0) * 255.0).round() as u8,
+            (rgb[2].clamp(0.0, 1.0) * 255.0).round() as u8,
+        );
+        let mut response = crate::widgets::color_edit_button(self, id, &mut color, open);
+        *rgb = [
+            f32::from(color.r) / 255.0,
+            f32::from(color.g) / 255.0,
+            f32::from(color.b) / 255.0,
+        ];
+        response.changed |= response.pressed();
+        response
+    }
+
+    /// Adds an unmultiplied RGBA colour editor.
+    pub fn color_edit_button_rgba_unmultiplied(
+        &mut self,
+        id: impl Into<String>,
+        rgba: &mut [f32; 4],
+        open: &mut bool,
+    ) -> Response {
+        let mut color = UiColor::rgba(
+            (rgba[0].clamp(0.0, 1.0) * 255.0).round() as u8,
+            (rgba[1].clamp(0.0, 1.0) * 255.0).round() as u8,
+            (rgba[2].clamp(0.0, 1.0) * 255.0).round() as u8,
+            (rgba[3].clamp(0.0, 1.0) * 255.0).round() as u8,
+        );
+        let mut response = crate::widgets::color_edit_button(self, id, &mut color, open);
+        *rgba = [
+            f32::from(color.r) / 255.0,
+            f32::from(color.g) / 255.0,
+            f32::from(color.b) / 255.0,
+            f32::from(color.a) / 255.0,
+        ];
+        response.changed |= response.pressed();
+        response
+    }
+
+    /// Adds an unmultiplied sRGBA colour editor.
+    pub fn color_edit_button_srgba_unmultiplied(
+        &mut self,
+        id: impl Into<String>,
+        srgba: &mut [u8; 4],
+        open: &mut bool,
+    ) -> Response {
+        let mut color = UiColor::rgba(srgba[0], srgba[1], srgba[2], srgba[3]);
+        let mut response = crate::widgets::color_edit_button(self, id, &mut color, open);
+        *srgba = [color.r, color.g, color.b, color.a];
+        response.changed |= response.pressed();
+        response
+    }
+
+    /// Adds an sRGBA colour editor.
+    pub fn color_edit_button_srgba(
+        &mut self,
+        id: impl Into<String>,
+        color: &mut egui::Color32,
+        open: &mut bool,
+    ) -> Response {
+        let [r, g, b, a] = color.to_srgba_unmultiplied();
+        let mut rgba = [r, g, b, a];
+        let response = self.color_edit_button_srgba_unmultiplied(id, &mut rgba, open);
+        *color = egui::Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], rgba[3]);
+        response
+    }
+
+    /// Adds an sRGB colour editor.
+    pub fn color_edit_button_srgb(
+        &mut self,
+        id: impl Into<String>,
+        srgb: &mut [u8; 3],
+        open: &mut bool,
+    ) -> Response {
+        let mut rgba = [srgb[0], srgb[1], srgb[2], 255];
+        let response = self.color_edit_button_srgba_unmultiplied(id, &mut rgba, open);
+        *srgb = [rgba[0], rgba[1], rgba[2]];
+        response
+    }
+}
+
+impl UiBuilder {
+    /// Adds a radio button without owning the selected value.
+    pub fn radio(&mut self, id: impl Into<String>, text: &str, selected: bool) -> Response {
+        self.radio_button(id, text, selected)
+    }
+
+    /// Adds a collapsing section.
+    pub fn collapsing(
+        &mut self,
+        id: impl Into<String>,
+        label: &str,
+        open: &mut bool,
+        build: impl FnOnce(&mut UiBuilder),
+    ) -> Response {
+        self.collapsing_header(id, label, open, build)
+    }
+
+    /// Adds a hyperlink-styled label for `url`.
+    pub fn hyperlink_to(&mut self, label: &str, url: &str) -> Response {
+        self.hyperlink(url.to_owned(), label)
+    }
+
+    /// Adds a premultiplied RGBA colour editor.
+    pub fn color_edit_button_rgba_premultiplied(
+        &mut self,
+        id: impl Into<String>,
+        rgba: &mut [f32; 4],
+        open: &mut bool,
+    ) -> Response {
+        self.color_edit_button_rgba_unmultiplied(id, rgba, open)
+    }
+
+    /// Adds a premultiplied sRGBA colour editor.
+    pub fn color_edit_button_srgba_premultiplied(
+        &mut self,
+        id: impl Into<String>,
+        srgba: &mut [u8; 4],
+        open: &mut bool,
+    ) -> Response {
+        self.color_edit_button_srgba_unmultiplied(id, srgba, open)
+    }
+
+    /// Adds an HSVA colour editor.
+    pub fn color_edit_button_hsva(
+        &mut self,
+        id: impl Into<String>,
+        hsva: &mut egui::ecolor::Hsva,
+        open: &mut bool,
+    ) -> Response {
+        let mut color = egui::Color32::from(*hsva);
+        let response = self.color_edit_button_srgba(id, &mut color, open);
+        *hsva = egui::ecolor::Hsva::from(color);
+        response
+    }
+}
+
+impl UiBuilder {
+    /// Drags an angle in radians around the widget centre.
+    pub fn drag_angle(&mut self, id: impl Into<String>, radians: &mut f32) -> Response {
+        let response = self.interact(id, self.style().interact_size);
+        if response.dragged()
+            && let Some(pos) = self.input().pointer_pos
+        {
+            let center = response.rect.center();
+            let current = pos - center;
+            let previous = pos - self.input().pointer_delta - center;
+            let delta = current.y.atan2(current.x) - previous.y.atan2(previous.x);
+            let delta = (delta + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+                - std::f32::consts::PI;
+            *radians += delta;
+            self.set_cursor_icon(crate::UiCursor::Grabbing);
+        }
+        response
+    }
+
+    /// Drags an angle in radians in the range `0..TAU`.
+    pub fn drag_angle_tau(&mut self, id: impl Into<String>, radians: &mut f32) -> Response {
+        let response = self.drag_angle(id, radians);
+        *radians = radians.rem_euclid(std::f32::consts::TAU);
+        response
+    }
 }

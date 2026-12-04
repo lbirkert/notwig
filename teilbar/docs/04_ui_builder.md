@@ -66,6 +66,31 @@ ui.add(child);
 - A child cannot mutate the parent's existing siblings or cursor.
 - A child error discards only the child builder.
 
+## Layout containers
+
+The egui layout scopes are builder constructors used with `ui_scope!`:
+
+```rust
+ui_scope!(ui.horizontal_wrapped(6.0, Padding::ZERO), {
+    ui.label("one");
+    ui.label("two");
+});
+
+ui_scope!(ui.columns(2, 12.0), {
+    ui.label("left");
+    ui.label("right");
+});
+```
+
+Available constructors include `column`, `row`, `vertical`, `horizontal`,
+`horizontal_centered`, `horizontal_wrapped`, `right_to_left`, `bottom_up`,
+`vertical_centered`, `vertical_centered_justified`, `centered`, `indent`,
+`grid`, `columns`, `columns_const`, `stack`, and `group`.
+
+Sizing helpers such as `set_width`, `set_height`, `set_min_width`,
+`set_max_width`, `set_width_range`, `shrink_width_to_current`, and
+`expand_to_include_rect` apply to the current builder.
+
 ## Widgets
 
 `teilbar-ui` owns the generic egui widget set: labels, buttons, checkboxes,
@@ -73,8 +98,9 @@ radios, sliders, drag values, text edits, dropdowns, scroll areas, tooltips,
 menus, popups, windows, modals, progress bars, separators, spinners, areas,
 panels, grids, and resize handles.
 
-The parity target is egui itself. Widget coverage is incremental; the parity
-matrix and pixel tests live with the crate.
+Widgets are `UiBuilder` methods. The closure-based egui layout scopes use
+`ui_scope!` instead. See [`07_ui_parity.md`](07_ui_parity.md) for the full
+mapping and the egui APIs that remain host-owned.
 
 ## Styling
 
@@ -102,6 +128,51 @@ behind the builder's content and covers its final size, including padding.
 The example keeps its app-owned style in `teilbar-example/src/style.rs`, which
 shows the intended pattern: Teilbar provides the primitives, the application
 owns the visual system.
+
+`UiStyle` is the inherited widget style: theme, text styles, indent, interact
+size, wrapping, enabled/visible state, and opacity. Children clone it.
+
+```rust
+let mut style = ui.style().clone();
+style.enabled = false;
+ui.set_style(style);
+```
+
+## Interaction
+
+`Response` exposes egui-style verbs:
+
+```rust
+let response = ui.button("Save");
+if response.clicked() {
+    // primary click
+}
+if response.clicked_by(PointerButton::Secondary) {
+    // context click
+}
+if response.changed() {
+    // value widget changed
+}
+```
+
+`UiInput` carries per-button press/release/double-click state, and `Sense`
+selects hover, click, drag, or focus behavior for allocated rectangles.
+
+## Painting
+
+Non-layout drawing is available directly and through `UiPainter`:
+
+```rust
+ui.paint_rect_filled(rect, color, 6.0);
+ui.line_segment([a, b], (color, 1.0));
+ui.text(pos, Align2::LEFT_TOP, "label", style);
+
+let mut painter = ui.painter_at(rect);
+painter.circle_filled(center, radius, color);
+```
+
+These primitives never advance the layout cursor. Layout space comes from
+`spacer`, `interact`, `allocate_*`, or a widget.
 
 ## Guest egui panels
 

@@ -23,9 +23,9 @@ pub mod widgets;
 
 pub use style::SurfaceStyle;
 pub use ui_builder::{
-    Response, TextState, Theme, UiAction, UiAssets, UiBuilder, UiCursor, UiFontAsset,
-    UiFontFamilyAsset, UiInput, WidgetInfo, WidgetType, default_assets, layout_scene,
-    update_assets,
+    PointerButton, Response, Sense, TextState, TextWrapMode, Theme, UiAction, UiAssets, UiBuilder,
+    UiCursor, UiFontAsset, UiFontFamilyAsset, UiInput, UiPainter, UiStyle, WidgetInfo, WidgetType,
+    default_assets, layout_scene, update_assets,
 };
 
 /// Builds a child container, runs a block against it, then adds it to the

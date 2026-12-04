@@ -309,6 +309,9 @@ pub enum UiKind {
         gap: f32,
         padding: Padding,
         children: Vec<UiNode>,
+        /// Place children bottom-to-top.
+        #[serde(default)]
+        reverse: bool,
     },
     Row {
         gap: f32,
@@ -316,6 +319,12 @@ pub enum UiKind {
         children: Vec<UiNode>,
         #[serde(default)]
         centered: bool,
+        /// Place children right-to-left.
+        #[serde(default)]
+        reverse: bool,
+        /// Wrap children onto new rows.
+        #[serde(default)]
+        wrap: bool,
     },
     Stack {
         padding: Padding,
@@ -324,6 +333,12 @@ pub enum UiKind {
     Grid {
         columns: usize,
         spacing: Vec2,
+        children: Vec<UiNode>,
+    },
+    Columns {
+        columns: usize,
+        gap: f32,
+        padding: Padding,
         children: Vec<UiNode>,
     },
     Scroll {
@@ -390,6 +405,7 @@ impl UiNode {
                 gap: 8.0,
                 padding: Padding::ZERO,
                 children,
+                reverse: false,
             },
             size: SizePolicy::auto().width(Length::Fill),
         }
@@ -403,6 +419,8 @@ impl UiNode {
                 padding: Padding::ZERO,
                 children,
                 centered: false,
+                reverse: false,
+                wrap: false,
             },
             size: SizePolicy::auto(),
         }
@@ -412,6 +430,19 @@ impl UiNode {
     pub fn stack(children: Vec<Self>) -> Self {
         Self {
             kind: UiKind::Stack {
+                padding: Padding::ZERO,
+                children,
+            },
+            size: SizePolicy::auto(),
+        }
+    }
+
+    #[must_use]
+    pub fn columns(columns: usize, gap: f32, children: Vec<Self>) -> Self {
+        Self {
+            kind: UiKind::Columns {
+                columns: columns.max(1),
+                gap,
                 padding: Padding::ZERO,
                 children,
             },
@@ -620,11 +651,17 @@ impl UiNode {
     #[must_use]
     pub fn with_padding(self, padding: Padding) -> Self {
         match self.kind {
-            UiKind::Column { gap, children, .. } => Self {
+            UiKind::Column {
+                gap,
+                children,
+                reverse,
+                ..
+            } => Self {
                 kind: UiKind::Column {
                     gap,
                     padding,
                     children,
+                    reverse,
                 },
                 size: self.size,
             },
@@ -632,6 +669,8 @@ impl UiNode {
                 gap,
                 children,
                 centered,
+                reverse,
+                wrap,
                 ..
             } => Self {
                 kind: UiKind::Row {
@@ -639,11 +678,27 @@ impl UiNode {
                     padding,
                     children,
                     centered,
+                    reverse,
+                    wrap,
                 },
                 size: self.size,
             },
             UiKind::Stack { children, .. } => Self {
                 kind: UiKind::Stack { padding, children },
+                size: self.size,
+            },
+            UiKind::Columns {
+                columns,
+                gap,
+                children,
+                ..
+            } => Self {
+                kind: UiKind::Columns {
+                    columns,
+                    gap,
+                    padding,
+                    children,
+                },
                 size: self.size,
             },
             kind => Self {
@@ -660,6 +715,30 @@ impl UiNode {
         } = &mut self.kind
         {
             *current = centered;
+        }
+        self
+    }
+
+    #[must_use]
+    pub fn with_reverse(mut self, reverse: bool) -> Self {
+        match &mut self.kind {
+            UiKind::Column {
+                reverse: current, ..
+            }
+            | UiKind::Row {
+                reverse: current, ..
+            } => {
+                *current = reverse;
+            }
+            _ => {}
+        }
+        self
+    }
+
+    #[must_use]
+    pub fn with_wrap(mut self, wrap: bool) -> Self {
+        if let UiKind::Row { wrap: current, .. } = &mut self.kind {
+            *current = wrap;
         }
         self
     }
@@ -687,6 +766,7 @@ impl UiNode {
                 gap,
                 padding,
                 children,
+                ..
             } => {
                 let inner = (available - padding.size()).max(Vec2::ZERO);
                 let mut max_width: f32 = 0.0;
@@ -710,20 +790,34 @@ impl UiNode {
                 gap,
                 padding,
                 children,
+                wrap,
                 ..
             } => {
                 let inner = (available - padding.size()).max(Vec2::ZERO);
-                let mut total_width = 0.0;
-                let mut max_height: f32 = 0.0;
-                for (index, child) in children.iter().enumerate() {
-                    let child_size = child.measure(measurer, inner);
-                    total_width += child_size.x;
-                    max_height = max_height.max(child_size.y);
-                    if index + 1 < children.len() {
-                        total_width += *gap;
+                if *wrap {
+                    let mut ui = LayoutUi::new(
+                        Rect::from_min_size(Pos2::ZERO, inner),
+                        Layout::left_to_right(Align::TOP).with_main_wrap(true),
+                        Spacing::new(vec2(*gap, 0.0)),
+                    );
+                    for child in children {
+                        let child_size = child.measure(measurer, inner);
+                        ui.allocate_space(child_size);
                     }
+                    ui.min_rect().size() + padding.size()
+                } else {
+                    let mut total_width = 0.0;
+                    let mut max_height: f32 = 0.0;
+                    for (index, child) in children.iter().enumerate() {
+                        let child_size = child.measure(measurer, inner);
+                        total_width += child_size.x;
+                        max_height = max_height.max(child_size.y);
+                        if index + 1 < children.len() {
+                            total_width += *gap;
+                        }
+                    }
+                    vec2(total_width, max_height) + padding.size()
                 }
-                vec2(total_width, max_height) + padding.size()
             }
             UiKind::Stack { padding, children } => {
                 let inner = (available - padding.size()).max(Vec2::ZERO);
@@ -761,6 +855,22 @@ impl UiNode {
                 let height = heights.iter().sum::<f32>()
                     + spacing.y * (heights.len().saturating_sub(1)) as f32;
                 vec2(width, height)
+            }
+            UiKind::Columns {
+                columns,
+                gap,
+                padding,
+                children,
+            } => {
+                let inner = (available - padding.size()).max(Vec2::ZERO);
+                let count = (*columns).max(1);
+                let width: f32 =
+                    ((inner.x - *gap * count.saturating_sub(1) as f32) / count as f32).max(0.0);
+                let mut height: f32 = 0.0;
+                for child in children {
+                    height = height.max(child.measure(measurer, vec2(width, inner.y)).y);
+                }
+                vec2(inner.x, height) + padding.size()
             }
             UiKind::Spacer { size } => *size,
             UiKind::Separator => vec2(available.x, 1.0),
@@ -818,13 +928,15 @@ impl UiNode {
                 gap,
                 padding,
                 children,
+                reverse,
             } => {
                 let inner = inner_rect(rect, *padding);
-                let mut ui = LayoutUi::new(
-                    inner,
-                    Layout::top_down(Align::LEFT),
-                    Spacing::new(vec2(0.0, *gap)),
-                );
+                let layout = if *reverse {
+                    Layout::bottom_up(Align::LEFT)
+                } else {
+                    Layout::top_down(Align::LEFT)
+                };
+                let mut ui = LayoutUi::new(inner, layout, Spacing::new(vec2(0.0, *gap)));
                 let placed = children
                     .iter()
                     .map(|child| {
@@ -845,19 +957,23 @@ impl UiNode {
                 padding,
                 children,
                 centered,
+                reverse,
+                wrap,
             } => {
                 let inner = inner_rect(rect, *padding);
-                let mut ui = LayoutUi::new(
-                    inner,
-                    Layout::left_to_right(Align::TOP),
-                    Spacing::new(vec2(*gap, 0.0)),
-                );
+                let layout = if *reverse {
+                    Layout::right_to_left(Align::TOP)
+                } else {
+                    Layout::left_to_right(Align::TOP)
+                }
+                .with_main_wrap(*wrap);
+                let mut ui = LayoutUi::new(inner, layout, Spacing::new(vec2(*gap, 0.0)));
                 let placed = children
                     .iter()
                     .map(|child| {
                         let size = child.measure(measurer, inner.size());
                         let mut child_rect = ui.allocate_space(size);
-                        if *centered {
+                        if *centered && !*wrap {
                             child_rect =
                                 child_rect.translate(vec2(0.0, (inner.height() - size.y) * 0.5));
                         }
@@ -939,6 +1055,35 @@ impl UiNode {
                     }
                     y += height + spacing.y;
                 }
+                PlacedNode {
+                    rect,
+                    clip_rect,
+                    kind: PlacedKind::Container,
+                    children: placed,
+                }
+            }
+            UiKind::Columns {
+                columns,
+                gap,
+                padding,
+                children,
+            } => {
+                let inner = inner_rect(rect, *padding);
+                let count = (*columns).max(1);
+                let width: f32 = ((inner.width() - *gap * count.saturating_sub(1) as f32)
+                    / count as f32)
+                    .max(0.0);
+                let placed = children
+                    .iter()
+                    .enumerate()
+                    .map(|(index, child)| {
+                        let size = child.measure(measurer, vec2(width, inner.height()));
+                        let x = inner.left() + index as f32 * (width + *gap);
+                        let child_rect =
+                            Rect::from_min_size(Pos2::new(x, inner.top()), vec2(width, size.y));
+                        child.place(measurer, child_rect, clip_rect)
+                    })
+                    .collect();
                 PlacedNode {
                     rect,
                     clip_rect,

@@ -65,9 +65,10 @@ pub use teilbar_ext_macros::{teilbar_ext, teilbar_ext_impl, teilbar_ext_trait};
 
 #[cfg(feature = "ui")]
 pub use crate::ui::{
-    Response, SurfaceStyle, TextState, Theme, UiAction, UiAssets, UiBuilder, UiColor, UiCursor,
-    UiFont, UiFontAsset, UiFontFamilyAsset, UiInput, UiShape, UiTextStyle, WidgetInfo, WidgetType,
-    ui_scope, update_assets, update_assets_bytes,
+    PointerButton, Response, Sense, SurfaceStyle, TextState, TextWrapMode, Theme, UiAction,
+    UiAssets, UiBuilder, UiColor, UiCursor, UiFont, UiFontAsset, UiFontFamilyAsset, UiInput,
+    UiPainter, UiShape, UiStyle, UiTextStyle, WidgetInfo, WidgetType, ui_scope, update_assets,
+    update_assets_bytes,
 };
 
 /// No-op UI asset update for data-only guests.
@@ -92,7 +93,8 @@ pub mod prelude {
     pub use teilbar_ext_macros::{teilbar_ext, teilbar_ext_impl, teilbar_ext_trait};
     #[cfg(feature = "ui")]
     pub use teilbar_ui::{
-        Response, SurfaceStyle, Theme, UiAction, UiAssets, UiBuilder, UiColor, UiFont, UiInput,
-        UiTextStyle, WidgetInfo, WidgetType, ui_scope, update_assets,
+        PointerButton, Response, Sense, SurfaceStyle, TextWrapMode, Theme, UiAction, UiAssets,
+        UiBuilder, UiColor, UiFont, UiInput, UiPainter, UiStyle, UiTextStyle, WidgetInfo,
+        WidgetType, ui_scope, update_assets,
     };
 }

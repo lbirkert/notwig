@@ -4,13 +4,13 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use egui::emath::{Align, Pos2, Rect, Vec2};
-use egui::{Color32, FontFamily, FontId};
+use egui::{Align2, Color32, FontFamily, FontId};
 use serde::{Deserialize, Serialize};
 
 use crate::style::SurfaceStyle;
 use crate::ui_layout::{
-    Axis, Layout, LayoutUi, Padding, PlacedNode, Scene, SizePolicy, Spacing, TextMeasurer, UiColor,
-    UiFont, UiFontFamily, UiKind, UiNode, UiShape, UiTextStyle,
+    Axis, Direction, Layout, LayoutUi, Padding, PlacedNode, Scene, SizePolicy, Spacing,
+    TextMeasurer, UiColor, UiFont, UiFontFamily, UiKind, UiNode, UiShape, UiTextStyle,
 };
 
 /// Host theme colors made available to the guest layout engine.
@@ -74,6 +74,85 @@ fn from_palette(color: egui::Color32) -> UiColor {
     UiColor::rgb(color.r(), color.g(), color.b())
 }
 
+/// Inherited widget and text style for one builder subtree.
+///
+/// A child builder clones its parent's style, so a change applies only to the
+/// builder it is set on and to builders created after it. This mirrors
+/// `egui::Ui`'s style inheritance without exposing egui's non-serializable
+/// style internals.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct UiStyle {
+    /// Theme colors used by built-in widgets.
+    pub theme: Theme,
+    /// Default label and body text.
+    pub body: UiTextStyle,
+    /// Section heading text.
+    pub heading: UiTextStyle,
+    /// Small and secondary text.
+    pub small: UiTextStyle,
+    /// Monospace code text.
+    pub monospace: UiTextStyle,
+    /// Default button text.
+    pub button: UiTextStyle,
+    /// Indentation used by [`UiBuilder::indent`].
+    pub indent: f32,
+    /// Default control size for allocation helpers.
+    pub interact_size: Vec2,
+    /// Whether labels wrap at the available width.
+    pub wrap_text: bool,
+    /// Vertical alignment for text within allocated space.
+    pub text_valign: Align,
+    /// Whether widgets accept input.
+    pub enabled: bool,
+    /// Whether this builder is painted.
+    pub visible: bool,
+    /// Multiplicative opacity in `0..=1`.
+    pub opacity: f32,
+}
+
+impl Default for UiStyle {
+    fn default() -> Self {
+        Self::from_theme(Theme::default())
+    }
+}
+
+impl UiStyle {
+    /// Builds a style from a theme using the default text scale.
+    #[must_use]
+    pub fn from_theme(theme: Theme) -> Self {
+        Self {
+            theme,
+            body: UiTextStyle {
+                font: UiFont::proportional(12.5),
+                color: theme.text,
+            },
+            heading: UiTextStyle {
+                font: UiFont::proportional(16.0),
+                color: theme.text,
+            },
+            small: UiTextStyle {
+                font: UiFont::proportional(10.5),
+                color: theme.text_muted,
+            },
+            monospace: UiTextStyle {
+                font: UiFont::monospace(12.0),
+                color: theme.text,
+            },
+            button: UiTextStyle {
+                font: UiFont::proportional(12.5),
+                color: theme.text,
+            },
+            indent: 18.0,
+            interact_size: egui::vec2(40.0, 18.0),
+            wrap_text: true,
+            text_valign: Align::Center,
+            enabled: true,
+            visible: true,
+            opacity: 1.0,
+        }
+    }
+}
+
 /// Persistent cursor and selection state for one text input.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TextState {
@@ -81,6 +160,78 @@ pub struct TextState {
     pub cursor: usize,
     /// Selection anchor byte offset, if a selection is active.
     pub anchor: Option<usize>,
+}
+
+/// Pointer button identity.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PointerButton {
+    /// Primary button.
+    #[default]
+    Primary,
+    /// Secondary button.
+    Secondary,
+    /// Middle button.
+    Middle,
+    /// Extra button one.
+    Extra1,
+    /// Extra button two.
+    Extra2,
+}
+
+/// Text wrapping policy.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TextWrapMode {
+    /// Do not wrap; let text extend horizontally.
+    #[default]
+    Extend,
+    /// Wrap at the available width.
+    Wrap,
+    /// Truncate at the available width.
+    Truncate,
+}
+
+/// Interaction sense for an allocated widget rectangle.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sense {
+    /// Respond to clicks.
+    pub click: bool,
+    /// Respond to drags.
+    pub drag: bool,
+    /// Accept keyboard focus.
+    pub focusable: bool,
+}
+
+impl Sense {
+    /// Hover-only sense.
+    pub const HOVER: Self = Self {
+        click: false,
+        drag: false,
+        focusable: false,
+    };
+    /// Click sense.
+    pub const CLICK: Self = Self {
+        click: true,
+        drag: false,
+        focusable: true,
+    };
+    /// Drag sense.
+    pub const DRAG: Self = Self {
+        click: false,
+        drag: true,
+        focusable: true,
+    };
+    /// Click and drag sense.
+    pub const CLICK_AND_DRAG: Self = Self {
+        click: true,
+        drag: true,
+        focusable: true,
+    };
+    /// Keyboard-focusable but not pointer-interactive.
+    pub const FOCUSABLE_NONINTERACTIVE: Self = Self {
+        click: false,
+        drag: false,
+        focusable: true,
+    };
 }
 
 /// Host-provided input snapshot for one UI frame.
@@ -100,6 +251,21 @@ pub struct UiInput {
     pub pointer_released: bool,
     /// Whether the primary pointer button was double-clicked this frame.
     pub pointer_double_clicked: bool,
+    /// Pointer buttons currently held.
+    #[serde(default)]
+    pub pointer_buttons_down: Vec<PointerButton>,
+    /// Pointer button pressed this frame.
+    #[serde(default)]
+    pub pointer_button_pressed: Option<PointerButton>,
+    /// Pointer button released this frame.
+    #[serde(default)]
+    pub pointer_button_released: Option<PointerButton>,
+    /// Pointer button double-clicked this frame.
+    #[serde(default)]
+    pub pointer_button_double_clicked: Option<PointerButton>,
+    /// Position where the current pointer press started.
+    #[serde(default)]
+    pub pointer_press_origin: Option<Pos2>,
     /// Pointer movement this frame, in points.
     pub pointer_delta: Vec2,
     /// Scroll wheel movement this frame.
@@ -108,6 +274,9 @@ pub struct UiInput {
     pub active_id: Option<String>,
     /// Widget id currently holding keyboard focus, if any.
     pub focus_id: Option<String>,
+    /// Widget id that held keyboard focus on the previous frame.
+    #[serde(default)]
+    pub previous_focus_id: Option<String>,
     /// Seconds since the previous frame.
     pub time: f64,
     /// Text typed this frame.
@@ -245,6 +414,30 @@ pub struct Response {
     pub focused: bool,
     /// Pointer movement while dragging.
     pub drag_delta: Vec2,
+    /// Whether the widget was double-clicked this frame.
+    pub double_clicked: bool,
+    /// Whether the widget was clicked with a non-primary button.
+    pub secondary_clicked: bool,
+    /// Whether the widget was middle-clicked this frame.
+    pub middle_clicked: bool,
+    /// Pointer button that produced the click.
+    pub clicked_button: Option<PointerButton>,
+    /// Whether the widget's value changed this frame.
+    pub changed: bool,
+    /// Whether the widget gained keyboard focus this frame.
+    pub gained_focus: bool,
+    /// Whether the widget lost keyboard focus this frame.
+    pub lost_focus: bool,
+    /// Pointer button held down on the widget.
+    pub pointer_button_down_on: Option<PointerButton>,
+    /// Pointer position when the interaction started.
+    pub interact_pointer_pos: Option<Pos2>,
+    /// Pointer position while hovering.
+    pub hover_pos: Option<Pos2>,
+    /// Whether the widget accepts input.
+    pub enabled: bool,
+    /// Interaction sense of the widget.
+    pub sense: Sense,
 }
 
 impl Response {
@@ -306,6 +499,108 @@ impl Response {
     #[must_use]
     pub fn id(&self) -> &str {
         &self.id
+    }
+
+    /// Returns whether the widget was double-clicked this frame.
+    #[must_use]
+    pub fn double_clicked(&self) -> bool {
+        self.double_clicked
+    }
+
+    /// Returns whether the widget was clicked with `button`.
+    #[must_use]
+    pub fn clicked_by(&self, button: PointerButton) -> bool {
+        self.clicked && self.clicked_button == Some(button)
+    }
+
+    /// Returns whether the widget was clicked with a secondary button.
+    #[must_use]
+    pub fn secondary_clicked(&self) -> bool {
+        self.clicked_by(PointerButton::Secondary)
+    }
+
+    /// Returns whether the widget was clicked with the middle button.
+    #[must_use]
+    pub fn middle_clicked(&self) -> bool {
+        self.clicked_by(PointerButton::Middle)
+    }
+
+    /// Returns whether the widget was double-clicked with `button`.
+    #[must_use]
+    pub fn double_clicked_by(&self, button: PointerButton) -> bool {
+        self.double_clicked && self.clicked_button == Some(button)
+    }
+
+    /// Returns whether a drag started with `button`.
+    #[must_use]
+    pub fn drag_started_by(&self, button: PointerButton) -> bool {
+        self.drag_started && self.pointer_button_down_on == Some(button)
+    }
+
+    /// Returns whether a drag stopped with `button`.
+    #[must_use]
+    pub fn drag_stopped_by(&self, button: PointerButton) -> bool {
+        self.drag_stopped && self.pointer_button_down_on == Some(button)
+    }
+
+    /// Returns whether the widget's value changed this frame.
+    #[must_use]
+    pub fn changed(&self) -> bool {
+        self.changed
+    }
+
+    /// Returns whether the widget gained keyboard focus this frame.
+    #[must_use]
+    pub fn gained_focus(&self) -> bool {
+        self.gained_focus
+    }
+
+    /// Returns whether the widget lost keyboard focus this frame.
+    #[must_use]
+    pub fn lost_focus(&self) -> bool {
+        self.lost_focus
+    }
+
+    /// Returns whether the widget has keyboard focus.
+    #[must_use]
+    pub fn has_focus(&self) -> bool {
+        self.focused
+    }
+
+    /// Returns the pointer button held down on the widget.
+    #[must_use]
+    pub fn pointer_button_down_on(&self) -> Option<PointerButton> {
+        self.pointer_button_down_on
+    }
+
+    /// Returns the pointer position when the interaction started.
+    #[must_use]
+    pub fn interact_pointer_pos(&self) -> Option<Pos2> {
+        self.interact_pointer_pos
+    }
+
+    /// Returns the pointer position while hovering.
+    #[must_use]
+    pub fn hover_pos(&self) -> Option<Pos2> {
+        self.hover_pos
+    }
+
+    /// Returns whether the widget accepts input.
+    #[must_use]
+    pub fn enabled(&self) -> bool {
+        self.enabled
+    }
+
+    /// Returns the widget's interaction sense.
+    #[must_use]
+    pub fn sense(&self) -> Sense {
+        self.sense
+    }
+
+    /// Returns whether the widget contains the pointer.
+    #[must_use]
+    pub fn contains_pointer(&self) -> bool {
+        self.hovered
     }
 }
 
@@ -494,6 +789,11 @@ pub struct UiBuilder {
     clipboard_write: Option<String>,
     min_size: Option<Vec2>,
     surface: Option<SurfaceStyle>,
+    style: UiStyle,
+    auto_id: u64,
+    close_requested: bool,
+    close_menu_requested: bool,
+    sizing_pass: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -503,11 +803,14 @@ enum ContainerKind {
     Column {
         gap: f32,
         padding: Padding,
+        reverse: bool,
     },
     Row {
         gap: f32,
         padding: Padding,
         centered: bool,
+        reverse: bool,
+        wrap: bool,
     },
     Stack {
         padding: Padding,
@@ -516,12 +819,16 @@ enum ContainerKind {
         columns: usize,
         spacing: Vec2,
     },
+    Columns {
+        columns: usize,
+        gap: f32,
+    },
 }
 
 impl ContainerKind {
     fn padding(self) -> Padding {
         match self {
-            Self::None | Self::Grid { .. } => Padding::ZERO,
+            Self::None | Self::Grid { .. } | Self::Columns { .. } => Padding::ZERO,
             Self::Column { padding, .. } | Self::Row { padding, .. } | Self::Stack { padding } => {
                 padding
             }
@@ -561,6 +868,11 @@ impl UiBuilder {
             clipboard_write: None,
             min_size: None,
             surface: None,
+            style: UiStyle::default(),
+            auto_id: 0,
+            close_requested: false,
+            close_menu_requested: false,
+            sizing_pass: false,
         }
     }
 
@@ -573,6 +885,257 @@ impl UiBuilder {
     /// Returns the frame input mutably.
     pub fn input_mut(&mut self) -> &mut UiInput {
         &mut self.input
+    }
+
+    /// Returns the inherited style for this builder.
+    #[must_use]
+    pub fn style(&self) -> &UiStyle {
+        &self.style
+    }
+
+    /// Returns the inherited style mutably.
+    pub fn style_mut(&mut self) -> &mut UiStyle {
+        &mut self.style
+    }
+
+    /// Replaces the inherited style.
+    pub fn set_style(&mut self, style: UiStyle) {
+        self.style = style;
+    }
+
+    /// Returns the style theme.
+    #[must_use]
+    pub fn theme(&self) -> Theme {
+        self.style.theme
+    }
+
+    /// Replaces the theme and rebuilds the default text styles.
+    pub fn set_theme(&mut self, theme: Theme) {
+        let mut style = UiStyle::from_theme(theme);
+        style.enabled = self.style.enabled;
+        style.visible = self.style.visible;
+        style.opacity = self.style.opacity;
+        style.wrap_text = self.style.wrap_text;
+        self.style = style;
+    }
+
+    /// Returns whether widgets in this builder accept input.
+    #[must_use]
+    pub fn is_enabled(&self) -> bool {
+        self.style.enabled
+    }
+
+    /// Enables or disables widgets in this builder subtree.
+    pub fn set_enabled(&mut self, enabled: bool) {
+        self.style.enabled = enabled;
+    }
+
+    /// Disables widgets in this builder subtree.
+    pub fn disable(&mut self) {
+        self.style.enabled = false;
+    }
+
+    /// Returns whether this builder is painted.
+    #[must_use]
+    pub fn is_visible(&self) -> bool {
+        self.style.visible
+    }
+
+    /// Shows or hides this builder subtree.
+    pub fn set_visible(&mut self, visible: bool) {
+        self.style.visible = visible;
+    }
+
+    /// Hides this builder subtree.
+    pub fn set_invisible(&mut self) {
+        self.style.visible = false;
+    }
+
+    /// Returns the inherited opacity.
+    #[must_use]
+    pub fn opacity(&self) -> f32 {
+        self.style.opacity
+    }
+
+    /// Replaces the inherited opacity, clamped to `0..=1`.
+    pub fn set_opacity(&mut self, opacity: f32) {
+        self.style.opacity = opacity.clamp(0.0, 1.0);
+    }
+
+    /// Multiplies the inherited opacity.
+    pub fn multiply_opacity(&mut self, opacity: f32) {
+        self.style.opacity = (self.style.opacity * opacity).clamp(0.0, 1.0);
+    }
+
+    /// Returns whether labels wrap at the available width.
+    #[must_use]
+    pub fn wrap_text(&self) -> bool {
+        self.style.wrap_text
+    }
+
+    /// Enables or disables label wrapping.
+    pub fn set_wrap_text(&mut self, wrap: bool) {
+        self.style.wrap_text = wrap;
+    }
+
+    /// Returns the text wrapping policy.
+    #[must_use]
+    pub fn wrap_mode(&self) -> TextWrapMode {
+        if self.style.wrap_text {
+            TextWrapMode::Wrap
+        } else {
+            TextWrapMode::Extend
+        }
+    }
+
+    /// Sets the text wrapping policy.
+    pub fn set_wrap_mode(&mut self, mode: TextWrapMode) {
+        self.style.wrap_text = matches!(mode, TextWrapMode::Wrap | TextWrapMode::Truncate);
+    }
+
+    /// Returns the vertical text alignment.
+    #[must_use]
+    pub fn text_valign(&self) -> Align {
+        self.style.text_valign
+    }
+
+    /// Sets the vertical text alignment.
+    pub fn set_text_valign(&mut self, align: Align) {
+        self.style.text_valign = align;
+    }
+
+    /// Returns the theme as a visuals-like snapshot.
+    #[must_use]
+    pub fn visuals(&self) -> &Theme {
+        &self.style.theme
+    }
+
+    /// Returns the theme mutably.
+    ///
+    /// This does not rebuild the derived text styles; use [`Self::set_theme`]
+    /// for that.
+    pub fn visuals_mut(&mut self) -> &mut Theme {
+        &mut self.style.theme
+    }
+
+    /// Returns the line height for a text style.
+    #[must_use]
+    pub fn text_style_height(&self, style: &UiTextStyle) -> f32 {
+        self.measure_text("M", style, f32::INFINITY).y
+    }
+
+    /// Returns the item spacing for this builder.
+    #[must_use]
+    pub fn spacing(&self) -> Spacing {
+        self.layout.spacing()
+    }
+
+    /// Returns the item spacing mutably.
+    pub fn spacing_mut(&mut self) -> &mut Spacing {
+        self.layout.spacing_mut()
+    }
+
+    /// Replaces the item spacing.
+    pub fn set_spacing(&mut self, spacing: Spacing) {
+        self.layout.set_spacing(spacing);
+    }
+
+    /// Returns the current layout direction and alignment.
+    #[must_use]
+    pub fn layout(&self) -> &Layout {
+        self.layout.layout()
+    }
+
+    /// Returns the current clip rectangle.
+    #[must_use]
+    pub fn clip_rect(&self) -> Rect {
+        self.clip_rect
+    }
+
+    /// Replaces the clip rectangle.
+    pub fn set_clip_rect(&mut self, rect: Rect) {
+        self.clip_rect = rect;
+    }
+
+    /// Intersects the clip rectangle with `rect`.
+    pub fn shrink_clip_rect(&mut self, rect: Rect) {
+        self.clip_rect = self.clip_rect.intersect(rect);
+    }
+
+    /// Resets the inherited style to the default theme.
+    pub fn reset_style(&mut self) {
+        self.style = UiStyle::default();
+    }
+
+    /// Requests that the containing window or menu close.
+    pub fn close(&mut self) {
+        self.close_requested = true;
+    }
+
+    /// Requests that the containing menu close.
+    pub fn close_menu(&mut self) {
+        self.close_menu_requested = true;
+    }
+
+    /// Returns whether this builder requested a close.
+    #[must_use]
+    pub fn should_close(&self) -> bool {
+        self.close_requested
+    }
+
+    /// Returns whether a parent should close this builder.
+    #[must_use]
+    pub fn will_parent_close(&self) -> bool {
+        self.close_requested || self.close_menu_requested
+    }
+
+    /// Marks this builder as a sizing pass.
+    pub fn set_sizing_pass(&mut self) {
+        self.sizing_pass = true;
+    }
+
+    /// Returns whether this builder is a sizing pass.
+    #[must_use]
+    pub fn is_sizing_pass(&self) -> bool {
+        self.sizing_pass
+    }
+
+    /// Sets the row height used for wrapped rows.
+    pub fn set_row_height(&mut self, height: f32) {
+        self.spacing_mut().item_spacing.y = height;
+    }
+
+    /// Returns a stable id derived from `salt`.
+    #[must_use]
+    pub fn auto_id_with(&self, salt: impl std::fmt::Display) -> String {
+        format!("{}.{}", self.id, salt)
+    }
+
+    /// Returns a persistent id derived from `salt`.
+    #[must_use]
+    pub fn make_persistent_id(&self, salt: impl std::fmt::Display) -> String {
+        self.auto_id_with(salt)
+    }
+
+    /// Returns an id unique within this builder.
+    #[must_use]
+    pub fn unique_id(&self) -> String {
+        format!("{}.unique.{}", self.id, self.auto_id)
+    }
+
+    /// Advances the automatic id counter.
+    pub fn skip_ahead_auto_ids(&mut self, count: usize) {
+        self.auto_id = self.auto_id.wrapping_add(count as u64);
+    }
+
+    /// Adds space along the current main layout direction.
+    pub fn add_space(&mut self, amount: f32) {
+        let size = if self.layout().main_dir.is_vertical() {
+            Vec2::new(0.0, amount)
+        } else {
+            Vec2::new(amount, 0.0)
+        };
+        self.spacer(size);
     }
 
     /// Returns the actions recorded so far.
@@ -698,6 +1261,11 @@ impl UiBuilder {
             clipboard_write: None,
             min_size: None,
             surface: None,
+            style: self.style.clone(),
+            auto_id: 0,
+            close_requested: false,
+            close_menu_requested: false,
+            sizing_pass: self.sizing_pass,
         }
     }
 
@@ -713,7 +1281,7 @@ impl UiBuilder {
         self.merge_child_metadata(&mut child);
         let (node, size) = child.finish_with_size();
         let rect = self.add_node(node, size);
-        self.response(id.into(), rect)
+        self.widget_response(id.into(), rect)
     }
 
     /// Adds a prebuilt vertical scroll viewport and merges the content's frame
@@ -749,6 +1317,8 @@ impl UiBuilder {
         if let Some(focus) = child.focus_request.take() {
             self.focus_request = Some(focus);
         }
+        self.close_requested |= child.close_requested;
+        self.close_menu_requested |= child.close_menu_requested;
     }
 
     /// Creates a child builder with an explicit maximum size.
@@ -779,6 +1349,11 @@ impl UiBuilder {
             clipboard_write: None,
             min_size: None,
             surface: None,
+            style: self.style.clone(),
+            auto_id: 0,
+            close_requested: false,
+            close_menu_requested: false,
+            sizing_pass: self.sizing_pass,
         }
     }
 
@@ -828,7 +1403,7 @@ impl UiBuilder {
             self.focus_request = Some(focus);
         }
         self.overlays.push(UiNode::overlay(rect, child.finish()));
-        self.response(id.into(), rect)
+        self.widget_response(id.into(), rect)
     }
 
     /// Creates a column child builder at the current layout point.
@@ -837,7 +1412,11 @@ impl UiBuilder {
         self.container_builder(
             Layout::top_down(Align::LEFT),
             Spacing::new(Vec2::new(0.0, gap)),
-            ContainerKind::Column { gap, padding },
+            ContainerKind::Column {
+                gap,
+                padding,
+                reverse: false,
+            },
         )
     }
 
@@ -851,6 +1430,8 @@ impl UiBuilder {
                 gap,
                 padding,
                 centered: false,
+                reverse: false,
+                wrap: false,
             },
         )
     }
@@ -868,6 +1449,8 @@ impl UiBuilder {
                 gap,
                 padding,
                 centered: true,
+                reverse: false,
+                wrap: false,
             },
         )
     }
@@ -887,6 +1470,8 @@ impl UiBuilder {
                 gap,
                 padding,
                 centered: false,
+                reverse: false,
+                wrap: false,
             },
         )
     }
@@ -909,6 +1494,249 @@ impl UiBuilder {
             Spacing::default(),
             ContainerKind::Stack { padding },
         )
+    }
+
+    /// Creates equally sized columns.
+    #[must_use]
+    pub fn columns(&self, columns: usize, gap: f32) -> Self {
+        self.container_builder(
+            Layout::top_down(Align::LEFT),
+            Spacing::default(),
+            ContainerKind::Columns { columns, gap },
+        )
+    }
+
+    /// Creates equally sized columns with a compile-time column count.
+    #[must_use]
+    pub fn columns_const<const NUM_COL: usize>(&self, gap: f32) -> Self {
+        self.columns(NUM_COL, gap)
+    }
+
+    /// Creates a vertical child builder.
+    #[must_use]
+    pub fn vertical(&self, gap: f32, padding: Padding) -> Self {
+        self.column(gap, padding)
+    }
+
+    /// Creates a horizontal child builder.
+    #[must_use]
+    pub fn horizontal(&self, gap: f32, padding: Padding) -> Self {
+        self.row(gap, padding)
+    }
+
+    /// Creates a horizontal row whose children are vertically centered.
+    #[must_use]
+    pub fn horizontal_centered(&self, gap: f32, padding: Padding) -> Self {
+        self.container_builder(
+            Layout::left_to_right(Align::Center),
+            Spacing::new(Vec2::new(gap, 0.0)),
+            ContainerKind::Row {
+                gap,
+                padding,
+                centered: true,
+                reverse: false,
+                wrap: false,
+            },
+        )
+    }
+
+    /// Creates a top-aligned horizontal child builder.
+    #[must_use]
+    pub fn horizontal_top(&self, gap: f32, padding: Padding) -> Self {
+        self.row(gap, padding)
+    }
+
+    /// Creates a horizontal child builder that wraps onto new rows.
+    #[must_use]
+    pub fn horizontal_wrapped(&self, gap: f32, padding: Padding) -> Self {
+        self.container_builder(
+            Layout::left_to_right(Align::TOP).with_main_wrap(true),
+            Spacing::new(Vec2::new(gap, 0.0)),
+            ContainerKind::Row {
+                gap,
+                padding,
+                centered: false,
+                reverse: false,
+                wrap: true,
+            },
+        )
+    }
+
+    /// Creates a right-to-left horizontal child builder.
+    #[must_use]
+    pub fn right_to_left(&self, gap: f32, padding: Padding) -> Self {
+        self.container_builder(
+            Layout::right_to_left(Align::TOP),
+            Spacing::new(Vec2::new(gap, 0.0)),
+            ContainerKind::Row {
+                gap,
+                padding,
+                centered: false,
+                reverse: true,
+                wrap: false,
+            },
+        )
+    }
+
+    /// Creates a bottom-to-top vertical child builder.
+    #[must_use]
+    pub fn bottom_up(&self, gap: f32, padding: Padding) -> Self {
+        self.container_builder(
+            Layout::bottom_up(Align::LEFT),
+            Spacing::new(Vec2::new(0.0, gap)),
+            ContainerKind::Column {
+                gap,
+                padding,
+                reverse: true,
+            },
+        )
+    }
+
+    /// Creates an indented vertical child builder.
+    #[must_use]
+    pub fn indent(&self, amount: f32, gap: f32, padding: Padding) -> Self {
+        let padding = Padding {
+            left: padding.left + amount,
+            ..padding
+        };
+        self.column(gap, padding)
+    }
+
+    /// Creates a vertically laid out child constrained to `max_width` and
+    /// centered in the available width.
+    #[must_use]
+    pub fn centered(&self, max_width: f32, gap: f32, padding: Padding) -> Self {
+        let available = self.layout.available_rect_before_wrap();
+        let width = max_width.clamp(0.0, available.width());
+        let outer = Rect::from_min_size(
+            Pos2::new(available.center().x - width * 0.5, available.min.y),
+            Vec2::new(width, available.height()),
+        );
+        let inner = Rect::from_min_size(
+            outer.min + Vec2::new(padding.left, padding.top),
+            (outer.size() - padding.size()).max(Vec2::ZERO),
+        );
+        let mut child = self.column(gap, padding);
+        child.layout = LayoutUi::new(
+            inner,
+            Layout::top_down(Align::Center),
+            Spacing::new(Vec2::new(0.0, gap)),
+        );
+        child.clip_rect = self.clip_rect.intersect(inner);
+        child
+    }
+
+    /// Creates a centered vertical child whose children are justified across
+    /// the available width.
+    #[must_use]
+    pub fn centered_and_justified(&self, gap: f32, padding: Padding) -> Self {
+        let mut child = self.column(gap, padding);
+        let rect = child.layout.max_rect();
+        child.layout = LayoutUi::new(
+            rect,
+            Layout::top_down_justified(Align::Center),
+            Spacing::new(Vec2::new(0.0, gap)),
+        );
+        child
+    }
+
+    /// Creates a vertically centered child.
+    #[must_use]
+    pub fn vertical_centered(&self, gap: f32, padding: Padding) -> Self {
+        let mut child = self.column(gap, padding);
+        let rect = child.layout.max_rect();
+        child.layout = LayoutUi::new(
+            rect,
+            Layout::top_down(Align::Center),
+            Spacing::new(Vec2::new(0.0, gap)),
+        );
+        child
+    }
+
+    /// Creates a vertically centered and justified child.
+    #[must_use]
+    pub fn vertical_centered_justified(&self, gap: f32, padding: Padding) -> Self {
+        self.centered_and_justified(gap, padding)
+    }
+
+    /// Creates a child with an explicit maximum size.
+    #[must_use]
+    pub fn allocate_ui(&self, size: Vec2) -> Self {
+        self.child_sized(size)
+    }
+
+    /// Alias for [`Self::allocate_ui`].
+    #[must_use]
+    pub fn allocate_new_ui(&self, size: Vec2) -> Self {
+        self.allocate_ui(size)
+    }
+
+    /// Creates a child rooted at an explicit rectangle.
+    #[must_use]
+    pub fn allocate_ui_at_rect(&self, rect: Rect) -> Self {
+        self.child_at(rect)
+    }
+
+    /// Creates a child with an explicit maximum size and layout.
+    #[must_use]
+    pub fn allocate_ui_with_layout(&self, size: Vec2, layout: Layout, spacing: Spacing) -> Self {
+        let rect = self.layout.available_rect_before_wrap();
+        let rect = Rect::from_min_size(rect.min, size.min(rect.size()));
+        let mut child = self.child_at(rect);
+        child.layout = LayoutUi::new(rect, layout, spacing);
+        child
+    }
+
+    /// Alias for [`Self::child`].
+    #[must_use]
+    pub fn child_ui(&self) -> Self {
+        self.child()
+    }
+
+    /// Alias for [`Self::child`] that ignores an id source.
+    #[must_use]
+    pub fn child_ui_with_id_source(&self, _id_source: impl std::fmt::Display) -> Self {
+        self.child()
+    }
+
+    /// Alias for [`Self::interact`] over the whole available rectangle.
+    pub fn interact_bg(&mut self, sense: Sense) -> Response {
+        let rect = self.available_rect_before_wrap();
+        self.allocate_rect(rect, sense)
+    }
+
+    /// Creates a child builder with an explicit layout and spacing.
+    #[must_use]
+    pub fn child_with_layout(&self, layout: Layout, spacing: Spacing) -> Self {
+        let container = if layout.main_dir.is_vertical() {
+            ContainerKind::Column {
+                gap: spacing.item_spacing.y,
+                padding: Padding::ZERO,
+                reverse: layout.main_dir == Direction::BottomUp,
+            }
+        } else {
+            ContainerKind::Row {
+                gap: spacing.item_spacing.x,
+                padding: Padding::ZERO,
+                centered: false,
+                reverse: layout.main_dir == Direction::RightToLeft,
+                wrap: layout.main_wrap,
+            }
+        };
+        self.container_builder(layout, spacing, container)
+    }
+
+    /// Creates a framed group child builder.
+    #[must_use]
+    pub fn group(&self) -> Self {
+        let theme = self.style.theme;
+        let style = SurfaceStyle::plain()
+            .with_fill(theme.panel)
+            .with_stroke(theme.grid, 1.0)
+            .with_corner(6.0)
+            .with_padding(Padding::same(6.0))
+            .with_gap(4.0);
+        self.styled_column(style)
     }
 
     fn container_builder(
@@ -940,6 +1768,11 @@ impl UiBuilder {
             clipboard_write: None,
             min_size: None,
             surface: None,
+            style: self.style.clone(),
+            auto_id: 0,
+            close_requested: false,
+            close_menu_requested: false,
+            sizing_pass: self.sizing_pass,
         }
     }
 
@@ -947,6 +1780,144 @@ impl UiBuilder {
     #[must_use]
     pub fn max_rect(&self) -> Rect {
         self.layout.max_rect()
+    }
+
+    /// Returns the rectangle available for the next child before wrapping.
+    #[must_use]
+    pub fn available_rect_before_wrap(&self) -> Rect {
+        self.layout.available_rect_before_wrap()
+    }
+
+    /// Returns the size available for the next child before wrapping.
+    #[must_use]
+    pub fn available_size_before_wrap(&self) -> Vec2 {
+        self.layout.available_size_before_wrap()
+    }
+
+    /// Returns the available width before wrapping.
+    #[must_use]
+    pub fn available_width(&self) -> f32 {
+        self.available_size_before_wrap().x
+    }
+
+    /// Returns the available height before wrapping.
+    #[must_use]
+    pub fn available_height(&self) -> f32 {
+        self.available_size_before_wrap().y
+    }
+
+    /// Returns the current content size.
+    #[must_use]
+    pub fn min_size(&self) -> Vec2 {
+        self.min_rect().size()
+    }
+
+    /// Sets both the minimum and maximum width.
+    pub fn set_width(&mut self, width: f32) {
+        self.set_min_width(width);
+        self.set_max_width(width);
+    }
+
+    /// Sets both the minimum and maximum height.
+    pub fn set_height(&mut self, height: f32) {
+        self.set_min_height(height);
+        self.set_max_height(height);
+    }
+
+    /// Sets the minimum width.
+    pub fn set_min_width(&mut self, width: f32) {
+        self.layout.set_min_width(width);
+    }
+
+    /// Sets the minimum height.
+    pub fn set_min_height(&mut self, height: f32) {
+        self.layout.set_min_height(height);
+    }
+
+    /// Sets the maximum width.
+    pub fn set_max_width(&mut self, width: f32) {
+        self.layout.set_max_width(width);
+    }
+
+    /// Sets the maximum height.
+    pub fn set_max_height(&mut self, height: f32) {
+        self.layout.set_max_height(height);
+    }
+
+    /// Sets the width range.
+    pub fn set_width_range(&mut self, range: impl Into<egui::Rangef>) {
+        let range = range.into();
+        self.set_min_width(range.min);
+        self.set_max_width(range.max);
+    }
+
+    /// Sets the height range.
+    pub fn set_height_range(&mut self, range: impl Into<egui::Rangef>) {
+        let range = range.into();
+        self.set_min_height(range.min);
+        self.set_max_height(range.max);
+    }
+
+    /// Shrinks the maximum width to the current content width.
+    pub fn shrink_width_to_current(&mut self) {
+        self.set_max_width(self.min_rect().width());
+    }
+
+    /// Shrinks the maximum height to the current content height.
+    pub fn shrink_height_to_current(&mut self) {
+        self.set_max_height(self.min_rect().height());
+    }
+
+    /// Expands the builder bounds to include `rect`.
+    pub fn expand_to_include_rect(&mut self, rect: Rect) {
+        self.layout.expand_to_include_rect(rect);
+    }
+
+    /// Expands the builder bounds to include `x`.
+    pub fn expand_to_include_x(&mut self, x: f32) {
+        self.layout.expand_to_include_x(x);
+    }
+
+    /// Expands the builder bounds to include `y`.
+    pub fn expand_to_include_y(&mut self, y: f32) {
+        self.layout.expand_to_include_y(y);
+    }
+
+    /// Ends the current row and moves to the next line.
+    pub fn end_row(&mut self) {
+        self.layout.end_row();
+    }
+
+    /// Advances the layout cursor after an externally placed rectangle.
+    pub fn advance_cursor_after_rect(&mut self, rect: Rect) {
+        self.layout.advance_cursor_after_rect(rect);
+    }
+
+    /// Returns whether `rect` intersects the current clip rectangle.
+    #[must_use]
+    pub fn is_rect_visible(&self, rect: Rect) -> bool {
+        self.clip_rect.intersects(rect)
+    }
+
+    /// Returns whether the pointer is inside `rect`.
+    #[must_use]
+    pub fn rect_contains_pointer(&self, rect: Rect) -> bool {
+        self.input
+            .pointer_pos
+            .is_some_and(|pointer| rect.contains(pointer))
+    }
+
+    /// Returns whether the pointer is inside this builder's maximum rectangle.
+    #[must_use]
+    pub fn ui_contains_pointer(&self) -> bool {
+        self.rect_contains_pointer(self.max_rect())
+    }
+
+    /// Returns the interaction response for the whole builder rectangle.
+    pub fn response(&mut self) -> Response {
+        let rect = self.max_rect();
+        let id = self.next_auto_id();
+        self.passive_response(id, rect)
     }
 
     /// Applies a surface style to this builder.
@@ -1010,7 +1981,7 @@ impl UiBuilder {
     /// Adds a raw widget node and returns its interaction response.
     pub fn add_widget_with_response(&mut self, node: UiNode, id: impl Into<String>) -> Response {
         let rect = self.push(node);
-        self.response(id.into(), rect)
+        self.widget_response(id.into(), rect)
     }
 
     pub(crate) fn set_last_text_edit_hovered(&mut self, hovered: bool) {
@@ -1029,7 +2000,9 @@ impl UiBuilder {
         self.clip_rect = self.clip_rect.translate(delta);
     }
 
-    pub(crate) fn next_widget_position(&self) -> Pos2 {
+    /// Returns the position where the next widget will be placed.
+    #[must_use]
+    pub fn next_widget_position(&self) -> Pos2 {
         self.layout.next_widget_position()
     }
 
@@ -1049,9 +2022,9 @@ impl UiBuilder {
         with_engine(|engine| engine.measure(text, &style.font, wrap_width))
     }
 
-    /// Adds a label with the default text style.
+    /// Adds a label with the inherited body text style.
     pub fn label(&mut self, text: impl Into<String>) {
-        self.label_with_style(text, UiTextStyle::default());
+        self.label_with_style(text, self.style.body.clone());
     }
 
     /// Adds a label with an explicit text style.
@@ -1081,20 +2054,16 @@ impl UiBuilder {
     /// when labels may repeat.
     pub fn button(&mut self, text: impl Into<String>) -> Response {
         let text = text.into();
-        self.button_with_style(text.clone(), text, UiTextStyle::default(), true)
+        let style = self.style.button.clone();
+        let enabled = self.style.enabled;
+        self.button_with_style(text.clone(), text, style, enabled)
     }
 
     /// Adds a button with an explicit stable id.
     pub fn button_with_id(&mut self, id: impl Into<String>, text: impl Into<String>) -> Response {
-        self.button_with_style(
-            id,
-            text,
-            UiTextStyle {
-                font: UiFont::proportional(12.0),
-                color: Theme::default().text,
-            },
-            true,
-        )
+        let style = self.style.button.clone();
+        let enabled = self.style.enabled;
+        self.button_with_style(id, text, style, enabled)
     }
 
     /// Adds a button with an explicit text style.
@@ -1120,7 +2089,7 @@ impl UiBuilder {
             enabled,
             selected: None,
         });
-        let response = self.response(id, rect);
+        let response = self.widget_response(id, rect);
         let response = self.keyboard_activate(response);
         if let Some(node) = self.nodes.last_mut()
             && let UiKind::Button {
@@ -1142,10 +2111,7 @@ impl UiBuilder {
     ) -> Response {
         let id = id.into();
         let text = text.into();
-        let style = UiTextStyle {
-            font: UiFont::proportional(12.0),
-            color: Theme::default().text,
-        };
+        let style = self.style.button.clone();
         self.record_widget_info(WidgetInfo {
             id: id.clone(),
             widget_type: WidgetType::Button,
@@ -1162,7 +2128,7 @@ impl UiBuilder {
         {
             *node_selected = selected;
         }
-        let response = self.response(id, rect);
+        let response = self.widget_response(id, rect);
         self.keyboard_activate(response)
     }
 
@@ -1170,12 +2136,76 @@ impl UiBuilder {
     pub fn interact(&mut self, id: impl Into<String>, size: Vec2) -> Response {
         let id = id.into();
         let rect = self.push(UiNode::spacer(size));
-        self.response(id, rect)
+        self.widget_response(id, rect)
+    }
+
+    /// Allocates a widget area with an explicit interaction sense.
+    pub fn interact_with_sense(
+        &mut self,
+        id: impl Into<String>,
+        size: Vec2,
+        sense: Sense,
+    ) -> Response {
+        let id = id.into();
+        let rect = self.push(UiNode::spacer(size));
+        self.response_with_sense(id, rect, sense)
+    }
+
+    /// Allocates space and returns its generated id and rectangle.
+    pub fn allocate_space(&mut self, desired_size: Vec2) -> (String, Rect) {
+        let id = self.next_auto_id();
+        let rect = self.layout.allocate_space(desired_size);
+        (id, rect)
+    }
+
+    /// Allocates an exact size and returns its rectangle and response.
+    pub fn allocate_exact_size(&mut self, desired_size: Vec2, sense: Sense) -> (Rect, Response) {
+        let (id, rect) = self.allocate_space(desired_size);
+        let response = self.response_with_sense(id, rect, sense);
+        (rect, response)
+    }
+
+    /// Allocates at least `desired_size` and returns its rectangle and response.
+    pub fn allocate_at_least(&mut self, desired_size: Vec2, sense: Sense) -> (Rect, Response) {
+        self.allocate_exact_size(desired_size, sense)
+    }
+
+    /// Allocates an exact size and returns its response.
+    pub fn allocate_response(&mut self, desired_size: Vec2, sense: Sense) -> Response {
+        self.allocate_exact_size(desired_size, sense).1
+    }
+
+    /// Allocates an explicit rectangle and returns its response.
+    pub fn allocate_rect(&mut self, rect: Rect, sense: Sense) -> Response {
+        self.layout.advance_cursor_after_rect(rect);
+        let id = self.next_auto_id();
+        self.response_with_sense(id, rect, sense)
+    }
+
+    /// Allocates a rectangle and returns its response and a painter anchored to
+    /// that rectangle.
+    pub fn allocate_painter(
+        &mut self,
+        desired_size: Vec2,
+        sense: Sense,
+    ) -> (Response, UiPainter<'_>) {
+        let (rect, response) = self.allocate_exact_size(desired_size, sense);
+        let painter = self.painter_at(rect);
+        (response, painter)
+    }
+
+    /// Returns a new automatic widget id.
+    pub fn next_auto_id(&mut self) -> String {
+        let id = format!("{}.auto.{}", self.id, self.auto_id);
+        self.auto_id = self.auto_id.wrapping_add(1);
+        id
     }
 
     /// Adds a separator spanning the current available width.
-    pub fn separator(&mut self) {
-        self.push(UiNode::separator());
+    pub fn separator(&mut self) -> Response {
+        let id = self.next_auto_id();
+        let rect = self.push(UiNode::separator());
+        self.passive_response(id, rect)
     }
 
     /// Adds fixed empty space.
@@ -1348,6 +2378,85 @@ impl UiBuilder {
         );
     }
 
+    /// Paints a text run at `pos` without advancing layout.
+    pub fn paint_text(&mut self, pos: Pos2, text: impl Into<String>, style: UiTextStyle) {
+        let text = text.into();
+        let size = self.measure_text(&text, &style, f32::INFINITY);
+        let rect = Rect::from_min_size(pos, size);
+        self.paint_nodes
+            .push(UiNode::overlay(rect, UiNode::label_with_style(text, style)));
+    }
+
+    /// Paints an anchored text run without advancing layout and returns its
+    /// rectangle.
+    pub fn text(
+        &mut self,
+        pos: Pos2,
+        anchor: Align2,
+        text: impl Into<String>,
+        style: UiTextStyle,
+    ) -> Rect {
+        let text = text.into();
+        let size = self.measure_text(&text, &style, f32::INFINITY);
+        let rect = anchor.anchor_size(pos, size);
+        self.paint_nodes
+            .push(UiNode::overlay(rect, UiNode::label_with_style(text, style)));
+        rect
+    }
+
+    /// Paints a line segment without advancing layout.
+    pub fn line_segment(&mut self, points: [Pos2; 2], stroke: (UiColor, f32)) {
+        let size = Rect::from_two_pos(points[0], points[1]).size();
+        self.paint_line(points.to_vec(), stroke.0, stroke.1, size);
+    }
+
+    /// Paints a horizontal line without advancing layout.
+    pub fn hline(&mut self, x_min: f32, x_max: f32, y: f32, stroke: (UiColor, f32)) {
+        self.line_segment([Pos2::new(x_min, y), Pos2::new(x_max, y)], stroke);
+    }
+
+    /// Paints a vertical line without advancing layout.
+    pub fn vline(&mut self, x: f32, y_min: f32, y_max: f32, stroke: (UiColor, f32)) {
+        self.line_segment([Pos2::new(x, y_min), Pos2::new(x, y_max)], stroke);
+    }
+
+    /// Paints an arrow without advancing layout.
+    pub fn arrow(&mut self, rect: Rect, direction: Vec2, stroke: (UiColor, f32)) {
+        let direction = direction.normalized();
+        let start = if direction.x >= 0.0 {
+            rect.left_center()
+        } else {
+            rect.right_center()
+        };
+        let end = if direction.x >= 0.0 {
+            rect.right_center()
+        } else {
+            rect.left_center()
+        };
+        self.line_segment([start, end], stroke);
+        let head = 8.0;
+        let perpendicular = Vec2::new(-direction.y, direction.x) * head * 0.5;
+        let back = end - direction * head;
+        self.line_segment([end, back + perpendicular], stroke);
+        self.line_segment([end, back - perpendicular], stroke);
+    }
+
+    /// Paints a filled circle without advancing layout.
+    pub fn circle_filled(&mut self, center: Pos2, radius: f32, color: UiColor) {
+        self.paint_circle(center, radius, Some(color), None, Vec2::splat(radius * 2.0));
+    }
+
+    /// Paints a stroked circle without advancing layout.
+    pub fn circle_stroke(&mut self, center: Pos2, radius: f32, stroke: (UiColor, f32)) {
+        self.paint_circle(
+            center,
+            radius,
+            None,
+            Some(stroke),
+            Vec2::splat(radius * 2.0),
+        );
+    }
+
     /// Adds a filled rounded rectangle in node-local coordinates.
     pub fn rect_filled(&mut self, rect: Rect, color: UiColor, corner: f32) -> Rect {
         let size = rect.size();
@@ -1463,19 +2572,29 @@ impl UiBuilder {
                 1 => nodes.remove(0),
                 _ => UiNode::column(nodes).with_gap(gap),
             },
-            ContainerKind::Column { gap, padding } => {
-                UiNode::column(nodes).with_gap(gap).with_padding(padding)
-            }
+            ContainerKind::Column {
+                gap,
+                padding,
+                reverse,
+            } => UiNode::column(nodes)
+                .with_gap(gap)
+                .with_padding(padding)
+                .with_reverse(reverse),
             ContainerKind::Row {
                 gap,
                 padding,
                 centered,
+                reverse,
+                wrap,
             } => UiNode::row(nodes)
                 .with_gap(gap)
                 .with_padding(padding)
-                .with_centered(centered),
+                .with_centered(centered)
+                .with_reverse(reverse)
+                .with_wrap(wrap),
             ContainerKind::Stack { padding } => UiNode::stack(nodes).with_padding(padding),
             ContainerKind::Grid { columns, spacing } => UiNode::grid(columns, spacing, nodes),
+            ContainerKind::Columns { columns, gap } => UiNode::columns(columns, gap, nodes),
         };
         let node = if self.overlays.is_empty() && paint_nodes.is_empty() {
             flow
@@ -1497,10 +2616,72 @@ impl UiBuilder {
     }
 
     fn add_node(&mut self, node: UiNode, size: Vec2) -> Rect {
-        let rect = Rect::from_min_size(self.layout.next_widget_position(), size);
-        self.layout.advance_cursor_after_rect(rect);
+        let rect = if self.layout.layout().main_wrap {
+            self.layout.allocate_space(size)
+        } else {
+            let rect = Rect::from_min_size(self.layout.next_widget_position(), size);
+            self.layout.advance_cursor_after_rect(rect);
+            rect
+        };
         self.nodes.push(node.with_size(SizePolicy::fixed(size)));
         rect
+    }
+
+    fn pressed_pointer_button(&self) -> Option<PointerButton> {
+        self.input
+            .pointer_button_pressed
+            .or_else(|| self.input.pointer_pressed.then_some(PointerButton::Primary))
+    }
+
+    fn released_pointer_button(&self) -> Option<PointerButton> {
+        self.input.pointer_button_released.or_else(|| {
+            self.input
+                .pointer_released
+                .then_some(PointerButton::Primary)
+        })
+    }
+
+    fn double_clicked_pointer_button(&self) -> Option<PointerButton> {
+        self.input.pointer_button_double_clicked.or_else(|| {
+            self.input
+                .pointer_double_clicked
+                .then_some(PointerButton::Primary)
+        })
+    }
+
+    fn down_pointer_button(&self) -> Option<PointerButton> {
+        self.input
+            .pointer_buttons_down
+            .first()
+            .copied()
+            .or_else(|| self.input.pointer_down.then_some(PointerButton::Primary))
+    }
+
+    fn response_with_sense(&mut self, id: String, rect: Rect, sense: Sense) -> Response {
+        let mut response = self.widget_response(id, rect);
+        response.sense = sense;
+        if !sense.click {
+            response.pressed = false;
+            response.released = false;
+            response.clicked = false;
+            response.double_clicked = false;
+            response.secondary_clicked = false;
+            response.middle_clicked = false;
+            response.clicked_button = None;
+        }
+        if !sense.drag {
+            response.drag_started = false;
+            response.dragged = false;
+            response.drag_stopped = false;
+            response.drag_delta = Vec2::ZERO;
+            response.pointer_button_down_on = None;
+        }
+        if !sense.focusable {
+            response.focused = false;
+            response.gained_focus = false;
+            response.lost_focus = false;
+        }
+        response
     }
 
     fn passive_response(&mut self, id: String, rect: Rect) -> Response {
@@ -1529,10 +2710,22 @@ impl UiBuilder {
             drag_stopped: active && self.input.pointer_released,
             focused: false,
             drag_delta,
+            double_clicked: hovered && self.input.pointer_double_clicked,
+            secondary_clicked: false,
+            middle_clicked: false,
+            clicked_button: None,
+            changed: false,
+            gained_focus: false,
+            lost_focus: false,
+            pointer_button_down_on: None,
+            interact_pointer_pos: None,
+            hover_pos: self.input.pointer_pos.filter(|_| hovered),
+            enabled: self.style.enabled,
+            sense: Sense::HOVER,
         }
     }
 
-    fn response(&mut self, id: String, rect: Rect) -> Response {
+    fn widget_response(&mut self, id: String, rect: Rect) -> Response {
         let hovered = self
             .input
             .pointer_pos
@@ -1549,6 +2742,21 @@ impl UiBuilder {
         } else {
             Vec2::ZERO
         };
+        let clicked = released && active;
+        let clicked_button = if clicked {
+            self.released_pointer_button()
+                .or_else(|| self.pressed_pointer_button())
+        } else {
+            None
+        };
+        let double_clicked = hovered && self.double_clicked_pointer_button().is_some();
+        let pointer_button_down_on = if active {
+            self.down_pointer_button()
+        } else {
+            None
+        };
+        let gained_focus = focused && self.input.previous_focus_id.as_deref() != Some(id.as_str());
+        let lost_focus = !focused && self.input.previous_focus_id.as_deref() == Some(id.as_str());
         self.focusables.push(id.clone());
         if pressed {
             self.actions.push(UiAction { id: id.clone() });
@@ -1560,18 +2768,140 @@ impl UiBuilder {
             hovered,
             pressed,
             released,
-            clicked: released && active,
+            clicked,
             drag_started,
             dragged,
             drag_stopped,
             focused,
             drag_delta,
+            double_clicked,
+            secondary_clicked: clicked_button == Some(PointerButton::Secondary),
+            middle_clicked: clicked_button == Some(PointerButton::Middle),
+            clicked_button,
+            changed: false,
+            gained_focus,
+            lost_focus,
+            pointer_button_down_on,
+            interact_pointer_pos: self.input.pointer_press_origin.or(if active {
+                self.input.pointer_pos
+            } else {
+                None
+            }),
+            hover_pos: self.input.pointer_pos.filter(|_| hovered),
+            enabled: self.style.enabled,
+            sense: Sense::CLICK_AND_DRAG,
         }
     }
 }
 
+/// Painter-style access to a builder's non-layout drawing primitives.
+pub struct UiPainter<'a> {
+    ui: &'a mut UiBuilder,
+    offset: Vec2,
+}
+
 impl UiBuilder {
-    /// Returns the placed root for tests and host adapters.
+    /// Returns a painter that draws at the builder's coordinate origin.
+    pub fn painter(&mut self) -> UiPainter<'_> {
+        UiPainter {
+            ui: self,
+            offset: Vec2::ZERO,
+        }
+    }
+
+    /// Returns a painter offset to `rect.min`.
+    pub fn painter_at(&mut self, rect: Rect) -> UiPainter<'_> {
+        UiPainter {
+            ui: self,
+            offset: rect.min.to_vec2(),
+        }
+    }
+}
+
+impl UiPainter<'_> {
+    fn translate_rect(&self, rect: Rect) -> Rect {
+        rect.translate(self.offset)
+    }
+
+    fn translate_pos(&self, pos: Pos2) -> Pos2 {
+        pos + self.offset
+    }
+
+    /// Paints a filled rounded rectangle.
+    pub fn rect_filled(&mut self, rect: Rect, corner: f32, color: UiColor) {
+        let rect = self.translate_rect(rect);
+        self.ui.paint_rect_filled(rect, color, corner);
+    }
+
+    /// Paints a stroked rounded rectangle.
+    pub fn rect_stroke(&mut self, rect: Rect, corner: f32, stroke: (UiColor, f32)) {
+        let rect = self.translate_rect(rect);
+        self.ui.paint_rect_stroke(rect, stroke.0, stroke.1, corner);
+    }
+
+    /// Paints a filled and/or stroked rounded rectangle.
+    pub fn rect(
+        &mut self,
+        rect: Rect,
+        corner: f32,
+        fill: Option<UiColor>,
+        stroke: Option<(UiColor, f32)>,
+    ) {
+        let rect = self.translate_rect(rect);
+        self.ui.paint_rect(rect, fill, stroke, corner);
+    }
+
+    /// Paints a filled circle.
+    pub fn circle_filled(&mut self, center: Pos2, radius: f32, color: UiColor) {
+        let center = self.translate_pos(center);
+        self.ui.circle_filled(center, radius, color);
+    }
+
+    /// Paints a stroked circle.
+    pub fn circle_stroke(&mut self, center: Pos2, radius: f32, stroke: (UiColor, f32)) {
+        let center = self.translate_pos(center);
+        self.ui.circle_stroke(center, radius, stroke);
+    }
+
+    /// Paints a line segment.
+    pub fn line_segment(&mut self, points: [Pos2; 2], stroke: (UiColor, f32)) {
+        let points = [self.translate_pos(points[0]), self.translate_pos(points[1])];
+        self.ui.line_segment(points, stroke);
+    }
+
+    /// Paints a polyline.
+    pub fn line(&mut self, points: Vec<Pos2>, stroke: (UiColor, f32)) {
+        let points: Vec<Pos2> = points
+            .into_iter()
+            .map(|point| self.translate_pos(point))
+            .collect();
+        let mut bounds = Rect::NOTHING;
+        for point in &points {
+            bounds.extend_with(*point);
+        }
+        let size = bounds.size();
+        self.ui.paint_line(points, stroke.0, stroke.1, size);
+    }
+
+    /// Paints a text run.
+    pub fn text(
+        &mut self,
+        pos: Pos2,
+        anchor: Align2,
+        text: impl Into<String>,
+        style: UiTextStyle,
+    ) -> Rect {
+        self.ui.text(self.translate_pos(pos), anchor, text, style)
+    }
+
+    /// Paints a host texture.
+    pub fn image(&mut self, rect: Rect, key: impl Into<String>, tint: UiColor) {
+        let rect = self.translate_rect(rect);
+        self.ui.paint_image(rect, key, tint);
+    }
+}
+
+impl UiBuilder {
     #[must_use]
     pub fn placed(self, available: Vec2) -> PlacedNode {
         self.scene(available).root

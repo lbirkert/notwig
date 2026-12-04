@@ -12,7 +12,8 @@ fn has_filled_rect(node: &teilbar_ui::ui_layout::UiNode) -> bool {
         UiKind::Column { children, .. }
         | UiKind::Row { children, .. }
         | UiKind::Stack { children, .. }
-        | UiKind::Grid { children, .. } => children.iter().any(has_filled_rect),
+        | UiKind::Grid { children, .. }
+        | UiKind::Columns { children, .. } => children.iter().any(has_filled_rect),
         UiKind::Scroll { child, .. } | UiKind::Overlay { child, .. } => has_filled_rect(child),
         _ => false,
     }

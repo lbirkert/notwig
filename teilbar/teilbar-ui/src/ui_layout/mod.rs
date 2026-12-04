@@ -62,6 +62,9 @@ impl LayoutUi {
     pub fn spacing(&self) -> Spacing {
         self.spacing
     }
+    pub fn spacing_mut(&mut self) -> &mut Spacing {
+        &mut self.spacing
+    }
     pub fn set_spacing(&mut self, spacing: Spacing) {
         self.spacing = spacing;
     }
@@ -129,6 +132,15 @@ impl LayoutUi {
     }
     pub fn end_row(&mut self) {
         self.placer.end_row(self.spacing.item_spacing);
+    }
+    pub fn expand_to_include_rect(&mut self, rect: Rect) {
+        self.placer.expand_to_include_rect(rect);
+    }
+    pub fn expand_to_include_x(&mut self, x: f32) {
+        self.placer.expand_to_include_x(x);
+    }
+    pub fn expand_to_include_y(&mut self, y: f32) {
+        self.placer.expand_to_include_y(y);
     }
     pub fn next_space(&self, child_size: Vec2) -> Rect {
         self.placer

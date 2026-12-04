@@ -4,7 +4,8 @@ use egui::{Context, Id, LayerId, Order, Rect};
 
 use crate::ui_layout::Scene;
 use crate::{
-    Renderer, TextState, UiAction, UiBuilder, UiCursor, UiInput, default_assets, update_assets,
+    PointerButton, Renderer, TextState, UiAction, UiBuilder, UiCursor, UiInput, default_assets,
+    update_assets,
 };
 
 /// Persistent state owned by the host across UI frames.
@@ -73,10 +74,29 @@ impl UiHost {
             pointer_double_clicked: input
                 .pointer
                 .button_double_clicked(egui::PointerButton::Primary),
+            pointer_buttons_down: pointer_buttons()
+                .into_iter()
+                .filter(|button| input.pointer.button_down(*button))
+                .map(pointer_button)
+                .collect(),
+            pointer_button_pressed: pointer_buttons()
+                .into_iter()
+                .find(|button| input.pointer.button_pressed(*button))
+                .map(pointer_button),
+            pointer_button_released: pointer_buttons()
+                .into_iter()
+                .find(|button| input.pointer.button_released(*button))
+                .map(pointer_button),
+            pointer_button_double_clicked: pointer_buttons()
+                .into_iter()
+                .find(|button| input.pointer.button_double_clicked(*button))
+                .map(pointer_button),
+            pointer_press_origin: input.pointer.press_origin(),
             pointer_delta: input.pointer.delta(),
             scroll_delta: input.raw_scroll_delta,
             active_id: None,
             focus_id: None,
+            previous_focus_id: None,
             time: input.time,
             text: input
                 .events
@@ -145,6 +165,7 @@ impl UiHost {
     ) -> UiHostFrame {
         update_assets(default_assets(context.pixels_per_point()));
         let input = Self::input(context);
+        let previous_focus_id = self.state.focus_id.clone();
         if input.key_tab {
             self.state.focus_id = advance_focus(
                 &self.state.focus_order,
@@ -155,6 +176,7 @@ impl UiHost {
         let input = UiInput {
             active_id: self.state.active_id.clone(),
             focus_id: self.state.focus_id.clone(),
+            previous_focus_id,
             text_states: self.state.text_states.clone(),
             scroll_metrics: self.state.scroll_metrics.clone(),
             ..input
@@ -246,6 +268,26 @@ pub fn advance_focus(order: &[String], current: Option<&str>, backwards: bool) -
         (None, false) => 0,
     };
     Some(order[next].clone())
+}
+
+fn pointer_buttons() -> [egui::PointerButton; 5] {
+    [
+        egui::PointerButton::Primary,
+        egui::PointerButton::Secondary,
+        egui::PointerButton::Middle,
+        egui::PointerButton::Extra1,
+        egui::PointerButton::Extra2,
+    ]
+}
+
+fn pointer_button(button: egui::PointerButton) -> PointerButton {
+    match button {
+        egui::PointerButton::Primary => PointerButton::Primary,
+        egui::PointerButton::Secondary => PointerButton::Secondary,
+        egui::PointerButton::Middle => PointerButton::Middle,
+        egui::PointerButton::Extra1 => PointerButton::Extra1,
+        egui::PointerButton::Extra2 => PointerButton::Extra2,
+    }
 }
 
 fn ui_cursor(cursor: UiCursor) -> egui::CursorIcon {
