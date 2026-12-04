@@ -38,60 +38,90 @@ pub fn checkbox(
     label: &str,
     checked: &mut bool,
 ) -> Response {
-    let theme = ui.style().theme;
     let id = id.into();
-    let style = label_style(theme);
-    let hover_origin = ui.next_widget_position();
-    let hover_width = 16.0 + 2.0 + ui.measure_text(label, &style, f32::INFINITY).x;
-    let hovered = ui.input().pointer_pos.is_some_and(|pointer| {
-        Rect::from_min_size(hover_origin, vec2(hover_width, 16.0)).contains(pointer)
-    });
+    let style = ui.style().egui_style.clone();
+    let icon_width = style.spacing.icon_width;
+    let icon_spacing = style.spacing.icon_spacing;
+    let min_height = style.spacing.interact_size.y;
+    let body = ui.style().body.clone();
+    let text_size = ui.measure_text(label, &body, f32::INFINITY);
+    let size = vec2(
+        icon_width + icon_spacing + text_size.x,
+        min_height.max(text_size.y),
+    );
+    let origin = ui.next_widget_position();
+    let rect = Rect::from_min_size(origin, size);
+    let hovered = ui
+        .input()
+        .pointer_pos
+        .is_some_and(|pointer| rect.contains(pointer));
+    let active = hovered && ui.input().pointer_pressed
+        || ui.input().active_id.as_deref() == Some(id.as_str());
+    let focused = ui.input().focus_id.as_deref() == Some(id.as_str());
+    let clicked = active && hovered && ui.input().pointer_released;
+    let visuals = crate::ui_builder::interaction_visuals(
+        &style,
+        crate::ui_builder::InteractionState {
+            enabled: ui.is_enabled(),
+            hovered,
+            active,
+            focused,
+            clicked,
+        },
+    );
+    let text_color = crate::ui_builder::ui_color_from_egui(visuals.text_color());
+    let text_style = UiTextStyle {
+        color: text_color,
+        ..body
+    };
+
     let response = ui.add_with_response(
         {
-            let mut ui = ui.row_centered_visual(2.0, Padding::ZERO);
+            let mut ui = ui.row_centered_visual(icon_spacing, Padding::ZERO);
+            ui.set_min_size(size);
             ui.add({
                 let mut ui = ui.stack(Padding::ZERO);
-                ui.set_min_size(Vec2::new(14.0, 24.0));
-                let box_rect = Rect::from_min_size(Pos2::new(0.0, 5.0), Vec2::splat(14.0))
-                    .expand(if hovered { 1.0 } else { 0.0 });
+                ui.set_min_size(vec2(icon_width, size.y));
+                let big = Rect::from_center_size(
+                    Pos2::new(icon_width * 0.5, size.y * 0.5),
+                    Vec2::splat(icon_width),
+                )
+                .expand(visuals.expansion);
                 ui.paint_rect(
-                    box_rect,
-                    Some(if hovered {
-                        UiColor::rgb(54, 54, 60)
-                    } else {
-                        theme.panel_light
+                    big,
+                    Some(crate::ui_builder::ui_color_from_egui(visuals.bg_fill)),
+                    (visuals.bg_stroke.width > 0.0).then(|| {
+                        (
+                            crate::ui_builder::ui_color_from_egui(visuals.bg_stroke.color),
+                            visuals.bg_stroke.width,
+                        )
                     }),
-                    Some((
-                        if hovered {
-                            theme.grid_strong
-                        } else {
-                            theme.grid
-                        },
-                        1.0,
-                    )),
-                    5.0,
+                    f32::from(visuals.corner_radius.nw),
                 );
                 if *checked {
+                    let small = Rect::from_center_size(
+                        big.center(),
+                        Vec2::splat(style.spacing.icon_width_inner),
+                    );
                     ui.paint_line(
                         vec![
-                            Pos2::new(3.0, 12.0),
-                            Pos2::new(7.0, 16.0),
-                            Pos2::new(11.0, 8.0),
+                            Pos2::new(small.left(), small.center().y),
+                            Pos2::new(small.center().x, small.bottom()),
+                            Pos2::new(small.right(), small.top()),
                         ],
-                        theme.text,
-                        1.0,
-                        Vec2::new(14.0, 24.0),
+                        crate::ui_builder::ui_color_from_egui(visuals.fg_stroke.color),
+                        visuals.fg_stroke.width,
+                        size,
                     );
                 }
-                ui.set_min_size(Vec2::splat(16.0));
                 ui
             });
-            ui.label_with_style(label, style);
+            ui.label_with_style(label, text_style);
             ui
         },
         id.clone(),
     );
-    let response = ui.keyboard_activate(response);
+    let mut response = ui.keyboard_activate(response);
     if hovered {
         ui.set_cursor_icon(crate::UiCursor::PointingHand);
     }
@@ -99,11 +129,12 @@ pub fn checkbox(
         id,
         widget_type: WidgetType::Checkbox,
         label: Some(label.to_owned()),
-        enabled: true,
+        enabled: ui.is_enabled(),
         selected: Some(*checked),
     });
-    if response.pressed() {
+    if response.clicked() {
         *checked = !*checked;
+        response.changed = true;
     }
     response
 }
@@ -115,62 +146,93 @@ pub fn radio_button(
     label: &str,
     checked: bool,
 ) -> Response {
-    let theme = ui.style().theme;
     let id = id.into();
-    let style = label_style(theme);
-    let hover_origin = ui.next_widget_position();
-    let hover_width = 14.0 + 4.0 + ui.measure_text(label, &style, f32::INFINITY).x;
-    let hovered = ui.input().pointer_pos.is_some_and(|pointer| {
-        Rect::from_min_size(hover_origin, vec2(hover_width, 24.0)).contains(pointer)
-    });
+    let style = ui.style().egui_style.clone();
+    let icon_width = style.spacing.icon_width;
+    let icon_spacing = style.spacing.icon_spacing;
+    let min_height = style.spacing.interact_size.y;
+    let body = ui.style().body.clone();
+    let text_size = ui.measure_text(label, &body, f32::INFINITY);
+    let size = vec2(
+        icon_width + icon_spacing + text_size.x,
+        min_height.max(text_size.y),
+    );
+    let origin = ui.next_widget_position();
+    let rect = Rect::from_min_size(origin, size);
+    let hovered = ui
+        .input()
+        .pointer_pos
+        .is_some_and(|pointer| rect.contains(pointer));
+    let active = hovered && ui.input().pointer_pressed
+        || ui.input().active_id.as_deref() == Some(id.as_str());
+    let focused = ui.input().focus_id.as_deref() == Some(id.as_str());
+    let clicked = active && hovered && ui.input().pointer_released;
+    let visuals = crate::ui_builder::interaction_visuals(
+        &style,
+        crate::ui_builder::InteractionState {
+            enabled: ui.is_enabled(),
+            hovered,
+            active,
+            focused,
+            clicked,
+        },
+    );
+    let text_color = crate::ui_builder::ui_color_from_egui(visuals.text_color());
+    let text_style = UiTextStyle {
+        color: text_color,
+        ..body
+    };
+
     let response = ui.add_with_response(
         {
-            let mut ui = ui.row_centered_visual(4.0, Padding::ZERO);
+            let mut ui = ui.row_centered_visual(icon_spacing, Padding::ZERO);
+            ui.set_min_size(size);
             ui.add({
                 let mut ui = ui.stack(Padding::ZERO);
-                ui.set_min_size(vec2(14.0, 24.0));
+                ui.set_min_size(vec2(icon_width, size.y));
+                let center = Pos2::new(icon_width * 0.5, size.y * 0.5);
                 ui.paint_circle(
-                    Pos2::new(7.0, 12.0),
-                    if hovered { 8.0 } else { 7.0 },
-                    Some(if hovered {
-                        UiColor::rgb(54, 54, 60)
-                    } else {
-                        theme.panel_light
+                    center,
+                    icon_width * 0.5 + visuals.expansion,
+                    Some(crate::ui_builder::ui_color_from_egui(visuals.bg_fill)),
+                    (visuals.bg_stroke.width > 0.0).then(|| {
+                        (
+                            crate::ui_builder::ui_color_from_egui(visuals.bg_stroke.color),
+                            visuals.bg_stroke.width,
+                        )
                     }),
-                    Some((
-                        if hovered {
-                            theme.grid_strong
-                        } else {
-                            theme.grid
-                        },
-                        1.0,
-                    )),
-                    vec2(14.0, 24.0),
+                    vec2(icon_width, size.y),
                 );
                 if checked {
                     ui.paint_circle(
-                        Pos2::new(7.0, 12.0),
-                        8.0 / 3.0,
-                        Some(theme.text),
+                        center,
+                        style.spacing.icon_width_inner / 3.0,
+                        Some(crate::ui_builder::ui_color_from_egui(
+                            visuals.fg_stroke.color,
+                        )),
                         None,
-                        vec2(14.0, 24.0),
+                        vec2(icon_width, size.y),
                     );
                 }
                 ui
             });
-            ui.label_with_style(label, label_style(theme));
+            ui.label_with_style(label, text_style);
             ui
         },
         id.clone(),
     );
+    let response = ui.keyboard_activate(response);
+    if hovered {
+        ui.set_cursor_icon(crate::UiCursor::PointingHand);
+    }
     ui.record_widget_info(WidgetInfo {
         id,
         widget_type: WidgetType::RadioButton,
         label: Some(label.to_owned()),
-        enabled: true,
+        enabled: ui.is_enabled(),
         selected: Some(checked),
     });
-    ui.keyboard_activate(response)
+    response
 }
 
 /// Draws a selectable label with the egui selected-state colors.
@@ -294,37 +356,74 @@ pub fn slider(
     max: f32,
     width: f32,
 ) -> Response {
-    let theme = ui.style().theme;
     let id = id.into();
-    let size = vec2(width, 24.0);
-    let hover_origin = ui.next_widget_position();
+    let style = ui.style().egui_style.clone();
+    let spacing = style.spacing.clone();
+    let thickness = ui
+        .text_style_height(&ui.style().body)
+        .max(spacing.interact_size.y);
+    let width = if width > 0.0 {
+        width
+    } else {
+        spacing.slider_width
+    };
+    let size = vec2(width, thickness);
+    let origin = ui.next_widget_position();
+    let rect = Rect::from_min_size(origin, size);
     let hovered = ui
         .input()
         .pointer_pos
-        .is_some_and(|pointer| Rect::from_min_size(hover_origin, size).contains(pointer));
-    let rail_height = 8.0;
-    let mut stack = ui.stack(Padding::ZERO);
-    stack.paint_rect_filled(
-        Rect::from_min_size(
-            Pos2::new(0.0, (size.y - rail_height) * 0.5),
-            vec2(width, rail_height),
-        ),
-        theme.panel_light,
-        5.0,
+        .is_some_and(|pointer| rect.contains(pointer));
+    let active = hovered && ui.input().pointer_pressed
+        || ui.input().active_id.as_deref() == Some(id.as_str());
+    let focused = ui.input().focus_id.as_deref() == Some(id.as_str());
+    let clicked = active && hovered && ui.input().pointer_released;
+    let visuals = crate::ui_builder::interaction_visuals(
+        &style,
+        crate::ui_builder::InteractionState {
+            enabled: ui.is_enabled(),
+            hovered,
+            active,
+            focused,
+            clicked,
+        },
     );
+    let rail_center = size.y * 0.5;
+    let rail_half = spacing.slider_rail_height * 0.5;
+    let rail_rect = Rect::from_min_max(
+        Pos2::new(0.0, rail_center - rail_half),
+        Pos2::new(width, rail_center + rail_half),
+    );
+    let corner = f32::from(style.visuals.widgets.inactive.corner_radius.nw);
+    let handle_radius = thickness / 2.5;
     let span = (max - min).max(f32::EPSILON);
     let t = ((*value - min) / span).clamp(0.0, 1.0);
-    let radius = size.y / 2.5 + if hovered { 1.0 } else { 0.0 };
-    let center_x = (width * t).clamp(radius, (width - radius).max(radius));
+    let usable = (width - handle_radius * 2.0).max(1.0);
+    let center_x = (handle_radius + usable * t).clamp(handle_radius, width - handle_radius);
+    let mut stack = ui.stack(Padding::ZERO);
+    stack.paint_rect_filled(
+        rail_rect,
+        crate::ui_builder::ui_color_from_egui(style.visuals.widgets.inactive.bg_fill),
+        corner,
+    );
+    if style.visuals.slider_trailing_fill {
+        stack.paint_rect_filled(
+            Rect::from_min_max(
+                rail_rect.min,
+                Pos2::new((center_x + corner).min(width), rail_rect.max.y),
+            ),
+            crate::ui_builder::ui_color_from_egui(style.visuals.selection.bg_fill),
+            corner,
+        );
+    }
     stack.paint_circle(
         Pos2::new(center_x, size.y * 0.5),
-        radius,
-        Some(if hovered {
-            UiColor::rgb(54, 54, 60)
-        } else {
-            theme.panel_light
-        }),
-        Some((theme.text, 1.0)),
+        handle_radius + visuals.expansion,
+        Some(crate::ui_builder::ui_color_from_egui(visuals.bg_fill)),
+        Some((
+            crate::ui_builder::ui_color_from_egui(visuals.fg_stroke.color),
+            visuals.fg_stroke.width,
+        )),
         size,
     );
     stack.set_min_size(size);
@@ -333,7 +432,7 @@ pub fn slider(
         id,
         widget_type: WidgetType::Slider,
         label: None,
-        enabled: true,
+        enabled: ui.is_enabled(),
         selected: None,
     });
     if response.hovered() || response.dragged() {
@@ -352,8 +451,7 @@ pub fn slider(
         && let Some(pointer) = ui.input().pointer_pos
         && response.rect.width() > 0.0
     {
-        let usable = (response.rect.width() - radius * 2.0).max(1.0);
-        let t = ((pointer.x - response.rect.left() - radius) / usable).clamp(0.0, 1.0);
+        let t = ((pointer.x - response.rect.left() - handle_radius) / usable).clamp(0.0, 1.0);
         *value = min + t * span;
     }
     response

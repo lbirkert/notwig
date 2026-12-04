@@ -182,3 +182,66 @@ fn spinner_uses_requested_size() {
     let response = ui.spinner("spinner", 18.0);
     assert_eq!(response.rect.size(), egui::vec2(18.0, 18.0));
 }
+
+#[test]
+fn checkbox_size_matches_egui_default() {
+    update_assets(default_assets(1.0));
+    let context = egui::Context::default();
+    context.set_pixels_per_point(1.0);
+    let mut egui_size = None;
+    let _ = context.run(egui::RawInput::default(), |context| {
+        egui::CentralPanel::default().show(context, |ui| {
+            let mut checked = false;
+            egui_size = Some(
+                ui.add(egui::Checkbox::new(&mut checked, "Check"))
+                    .rect
+                    .size(),
+            );
+        });
+    });
+
+    let mut ui = root();
+    let mut checked = false;
+    let response = ui.checkbox("check", "Check", &mut checked);
+    assert_eq!(response.rect.size(), egui_size.expect("egui checkbox"));
+}
+
+#[test]
+fn radio_size_matches_egui_default() {
+    update_assets(default_assets(1.0));
+    let context = egui::Context::default();
+    context.set_pixels_per_point(1.0);
+    let mut egui_size = None;
+    let _ = context.run(egui::RawInput::default(), |context| {
+        egui::CentralPanel::default().show(context, |ui| {
+            egui_size = Some(ui.add(egui::RadioButton::new(false, "Radio")).rect.size());
+        });
+    });
+
+    let mut ui = root();
+    let response = ui.radio_button("radio", "Radio", false);
+    assert_eq!(response.rect.size(), egui_size.expect("egui radio"));
+}
+
+#[test]
+fn slider_size_matches_egui_default() {
+    update_assets(default_assets(1.0));
+    let context = egui::Context::default();
+    context.set_pixels_per_point(1.0);
+    let mut egui_size = None;
+    let _ = context.run(egui::RawInput::default(), |context| {
+        egui::CentralPanel::default().show(context, |ui| {
+            let mut value = 0.5_f32;
+            egui_size = Some(
+                ui.add(egui::Slider::new(&mut value, 0.0..=1.0).show_value(false))
+                    .rect
+                    .size(),
+            );
+        });
+    });
+
+    let mut ui = root();
+    let mut value = 0.5_f32;
+    let response = ui.slider("slider", &mut value, 0.0, 1.0, 0.0);
+    assert_eq!(response.rect.size(), egui_size.expect("egui slider"));
+}

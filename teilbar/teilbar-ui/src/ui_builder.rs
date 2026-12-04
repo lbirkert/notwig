@@ -88,16 +88,16 @@ fn button_appearance(
     style: &egui::Style,
     state: ButtonState,
 ) -> crate::ui_layout::ButtonAppearance {
-    let widgets = &style.visuals.widgets;
-    let mut visuals = if !state.enabled {
-        widgets.noninteractive
-    } else if state.active || state.focused || state.clicked {
-        widgets.active
-    } else if state.hovered {
-        widgets.hovered
-    } else {
-        widgets.inactive
-    };
+    let mut visuals = interaction_visuals(
+        style,
+        InteractionState {
+            enabled: state.enabled,
+            hovered: state.hovered,
+            active: state.active,
+            focused: state.focused,
+            clicked: state.clicked,
+        },
+    );
     if state.selected {
         visuals.weak_bg_fill = style.visuals.selection.bg_fill;
         visuals.bg_fill = style.visuals.selection.bg_fill;
@@ -116,6 +116,31 @@ fn button_appearance(
         corner: f32::from(visuals.corner_radius.nw),
         expansion: visuals.expansion,
         text_color: ui_color_from_egui(visuals.text_color()),
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct InteractionState {
+    pub enabled: bool,
+    pub hovered: bool,
+    pub active: bool,
+    pub focused: bool,
+    pub clicked: bool,
+}
+
+pub(crate) fn interaction_visuals(
+    style: &egui::Style,
+    state: InteractionState,
+) -> egui::style::WidgetVisuals {
+    let widgets = &style.visuals.widgets;
+    if !state.enabled {
+        widgets.noninteractive
+    } else if state.active || state.focused || state.clicked {
+        widgets.active
+    } else if state.hovered {
+        widgets.hovered
+    } else {
+        widgets.inactive
     }
 }
 
@@ -269,7 +294,7 @@ fn ui_font_from_egui(font_id: &egui::FontId) -> UiFont {
     }
 }
 
-fn ui_color_from_egui(color: egui::Color32) -> UiColor {
+pub(crate) fn ui_color_from_egui(color: egui::Color32) -> UiColor {
     UiColor::rgba(color.r(), color.g(), color.b(), color.a())
 }
 
