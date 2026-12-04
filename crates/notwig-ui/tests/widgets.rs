@@ -851,6 +851,7 @@ fn nested_scroll_area_scrolls_and_hit_tests() {
     row.add(column);
     ui.add(row);
     assert!(offset.y > 0.0);
+    assert!(ui.input().scroll_metrics.contains_key("scroll"));
 }
 
 #[test]

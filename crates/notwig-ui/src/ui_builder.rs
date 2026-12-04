@@ -670,6 +670,9 @@ impl UiBuilder {
         self.focusables.append(&mut child.focusables);
         self.widget_infos.append(&mut child.widget_infos);
         self.input.text_states = std::mem::take(&mut child.input.text_states);
+        self.input
+            .scroll_metrics
+            .extend(std::mem::take(&mut child.input.scroll_metrics));
         if child.clipboard_write.is_some() {
             self.clipboard_write = child.clipboard_write.take();
         }
@@ -690,6 +693,9 @@ impl UiBuilder {
         self.focusables.append(&mut child.focusables);
         self.widget_infos.append(&mut child.widget_infos);
         self.input.text_states = std::mem::take(&mut child.input.text_states);
+        self.input
+            .scroll_metrics
+            .extend(std::mem::take(&mut child.input.scroll_metrics));
         if child.clipboard_write.is_some() {
             self.clipboard_write = child.clipboard_write.take();
         }
@@ -740,6 +746,9 @@ impl UiBuilder {
         self.focusables.append(&mut child.focusables);
         self.widget_infos.append(&mut child.widget_infos);
         self.input.text_states = std::mem::take(&mut child.input.text_states);
+        self.input
+            .scroll_metrics
+            .extend(std::mem::take(&mut child.input.scroll_metrics));
         if child.clipboard_write.is_some() {
             self.clipboard_write = child.clipboard_write.take();
         }
@@ -764,6 +773,9 @@ impl UiBuilder {
         self.focusables.append(&mut child.focusables);
         self.widget_infos.append(&mut child.widget_infos);
         self.input.text_states = std::mem::take(&mut child.input.text_states);
+        self.input
+            .scroll_metrics
+            .extend(std::mem::take(&mut child.input.scroll_metrics));
         if child.clipboard_write.is_some() {
             self.clipboard_write = child.clipboard_write.take();
         }
