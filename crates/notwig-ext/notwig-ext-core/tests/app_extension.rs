@@ -4462,3 +4462,49 @@ fn builder_sidebar_track_arm_chip_emits_arm_intent() {
         notwig_ext_core::UiIntent::SetTrackRecordArm { armed: true, .. }
     )));
 }
+
+#[test]
+fn builder_sidebar_mixer_scale_and_peak_reset() {
+    let region = BuilderSidebarRegion;
+    let track = id::<Track>(2);
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.state.selection.select_track(track, false);
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 620.0));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
+    let scene = ui.scene(egui::vec2(400.0, 620.0));
+    for label in ["0", "6", "12", "18", "24", "30", "36", "48", "∞"] {
+        assert!(
+            find_placed_label(&scene.root, label).is_some(),
+            "scale {label}"
+        );
+    }
+    let peak = find_placed_label(&scene.root, "Peak -∞ dB").expect("peak readout");
+    let ui = UiBuilder::new(
+        rect,
+        UiInput {
+            pointer_pos: Some(peak.center()),
+            pointer_pressed: true,
+            ..Default::default()
+        },
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(&mut state, ui)).unwrap();
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::ResetTrackMeters { track_id: id } if *id == track
+    )));
+}

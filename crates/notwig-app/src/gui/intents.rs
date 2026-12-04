@@ -345,6 +345,9 @@ impl NotwigApp {
                 });
                 let _ = self.report(result);
             }
+            UiIntent::ResetTrackMeters { track_id } => {
+                self.meter_smoother.reset(track_id);
+            }
             UiIntent::MoveTrack { id, parent, index } => {
                 let result = self
                     .workspace

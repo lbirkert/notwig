@@ -355,6 +355,64 @@ pub fn vertical_slider(
     response
 }
 
+/// Draws a vertical fader with a fill and handle line.
+pub fn fader(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    value: &mut f32,
+    min: f32,
+    max: f32,
+    height: f32,
+) -> Response {
+    let theme = Theme::default();
+    let size = vec2(24.0, height);
+    let rail_width = 8.0;
+    let left = (size.x - rail_width) * 0.5;
+    let right = size.x.midpoint(rail_width);
+    let mut stack = ui.stack(Padding::ZERO);
+    stack.paint_rect_filled(
+        Rect::from_min_size(Pos2::new(left, 0.0), vec2(rail_width, height)),
+        theme.panel_light,
+        rail_width * 0.5,
+    );
+    let span = (max - min).max(f32::EPSILON);
+    let t = ((*value - min) / span).clamp(0.0, 1.0);
+    let radius = size.x / 2.5;
+    let center_y = ((height - radius) - t * (height - radius * 2.0)).max(radius);
+    stack.paint_rect_filled(
+        Rect::from_min_max(Pos2::new(left, center_y), Pos2::new(right, height)),
+        theme.accent_dim,
+        rail_width * 0.5,
+    );
+    stack.paint_line(
+        vec![Pos2::new(left, center_y), Pos2::new(right, center_y)],
+        theme.text,
+        1.5,
+        size,
+    );
+    stack.paint_circle(
+        Pos2::new(size.x * 0.5, center_y),
+        radius,
+        Some(theme.panel_light),
+        Some((theme.text, 1.0)),
+        size,
+    );
+    stack.set_min_size(size);
+    let response = ui.add_with_response(stack, id);
+    if response.hovered() || response.dragged() {
+        ui.set_cursor_icon(crate::UiCursor::ResizeVertical);
+    }
+    if (response.pressed() || response.dragged())
+        && let Some(pointer) = ui.input().pointer_pos
+        && response.rect.height() > 0.0
+    {
+        let usable = (response.rect.height() - radius * 2.0).max(1.0);
+        let t = ((response.rect.bottom() - radius - pointer.y) / usable).clamp(0.0, 1.0);
+        *value = min + t * span;
+    }
+    response
+}
+
 /// Draws a draggable numeric value.
 pub fn drag_value(
     ui: &mut UiBuilder,

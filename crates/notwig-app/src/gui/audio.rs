@@ -66,6 +66,10 @@ impl MeterSmoother {
     ) -> &std::collections::BTreeMap<notwig_core::TrackId, notwig_ext_core::MeterValues> {
         &self.values
     }
+
+    pub(super) fn reset(&mut self, track: notwig_core::TrackId) {
+        self.values.remove(&track);
+    }
 }
 
 fn smooth_meter(current: f32, target: f32, release: f32) -> f32 {

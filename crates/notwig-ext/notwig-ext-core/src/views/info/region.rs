@@ -359,14 +359,8 @@ fn track_content(
     let mut mixer = ui.row(8.0, Padding::ZERO);
     let mut fader = mixer.column(2.0, Padding::ZERO);
     let mut volume = track.mixer.volume_db.0;
-    let volume_response = notwig_ui::widgets::vertical_slider(
-        &mut fader,
-        "info.volume",
-        &mut volume,
-        -60.0,
-        6.0,
-        110.0,
-    );
+    let volume_response =
+        notwig_ui::widgets::fader(&mut fader, "info.volume", &mut volume, -60.0, 6.0, 110.0);
     if volume_response.dragged() || volume_response.pressed() {
         state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
             track_id,
@@ -378,6 +372,17 @@ fn track_content(
     }
     fader.label_with_style(format!("{volume:.1} dB"), muted(theme));
     mixer.add(fader);
+    let mut scale = mixer.column(0.0, Padding::ZERO);
+    for label in ["0", "6", "12", "18", "24", "30", "36", "48", "∞"] {
+        scale.label_with_style(
+            label,
+            UiTextStyle {
+                font: UiFont::proportional(8.0),
+                color: theme.text_muted,
+            },
+        );
+    }
+    mixer.add(scale);
 
     let meter_size = vec2(16.0, 110.0);
     let mut meters = mixer.stack(Padding::ZERO);
@@ -496,7 +501,8 @@ fn track_content(
     } else {
         "Peak -∞ dB".into()
     };
-    controls.label_with_style(
+    let mut peak_chip = controls.stack(Padding::ZERO);
+    peak_chip.label_with_style(
         peak_text,
         UiTextStyle {
             font: UiFont::proportional(10.0),
@@ -506,6 +512,18 @@ fn track_content(
                 theme.text_muted
             },
         },
+    );
+    peak_chip.set_min_size(vec2(110.0, 16.0));
+    let peak_response = controls.add_with_response(peak_chip, "info.peak.reset");
+    if peak_response.pressed() {
+        state
+            .ui
+            .emit(crate::intent::UiIntent::ResetTrackMeters { track_id });
+    }
+    notwig_ui::widgets::tooltip(
+        &mut controls,
+        &peak_response,
+        "Peak since reset (click to reset)",
     );
     if peak >= 1.0 {
         controls.label_with_style(

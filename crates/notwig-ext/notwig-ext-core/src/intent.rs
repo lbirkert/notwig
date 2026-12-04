@@ -152,6 +152,9 @@ pub enum UiIntent {
         track_id: TrackId,
         comment: String,
     },
+    ResetTrackMeters {
+        track_id: TrackId,
+    },
     RenameTrack {
         track_id: TrackId,
         name: String,

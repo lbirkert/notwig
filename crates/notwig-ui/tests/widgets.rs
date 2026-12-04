@@ -733,3 +733,15 @@ fn pan_slider_drag_uses_the_full_travel() {
     notwig_ui::widgets::pan_slider(&mut ui, "pan", &mut value, 300.0);
     assert!(value > 0.99);
 }
+
+#[test]
+fn fader_drag_uses_vertical_travel() {
+    let mut value = -60.0;
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(12.0, 2.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    notwig_ui::widgets::fader(&mut ui, "fader", &mut value, -60.0, 6.0, 120.0);
+    assert!(value > 5.9);
+}

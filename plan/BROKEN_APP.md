@@ -350,44 +350,40 @@ missing.
   colour), not plain checkboxes/buttons.
 - [x] Custom pan slider with horizontal resize cursor, centre line, orange
   handle, and drag value.
-- [ ] Peak readout above the meter: dB value, red clip colour, click-to-reset,
+- [x] Peak readout above the meter: dB value, red clip colour, click-to-reset,
   `Peak since reset (click to reset)` tooltip.
-- [ ] Vertical volume fader and stereo meters with dB scale labels
+- [x] Vertical volume fader and stereo meters with dB scale labels
   (`0, 6, 12, 18, 24, 30, 36, 48, ∞`), fill, handle line, and value text.
-- [ ] Multi-track selection list and primary selection switching.
+- [x] Multi-track selection list and primary selection switching.
 
 ### 2.3 Device info
 
-- [ ] Power/bypass icon and device name/type header.
-- [ ] `Enabled` / `Disabled (bypassed)` / `Deactivated` status text with
-  accent colour when enabled.
-- [ ] EQ-specific info:
-  - [ ] four band cards with enable toggle, band-type label, selected highlight;
-  - [ ] `freq · gain · Q` readout per band;
-  - [ ] collapsible `Spectrum Analyzer` with Pre/Post, Resolution, Speed, Tilt,
+- [x] Power/bypass icon and device name/type header.
+- [x] `Enabled` / `Bypassed` / `Deactivated` status text with accent colour
+  when enabled.
+- [x] EQ-specific info:
+  - [x] four band cards with enable toggle, band-type label, selected highlight;
+  - [x] `freq · gain · Q` readout per band;
+  - [x] collapsible `Spectrum Analyzer` with Pre/Post, Resolution, Speed, Tilt,
     and Range controls.
-- [ ] Generic device info: up to 12 parameters with physical unit formatting
-  and right-aligned values. Current sidebar device view only shows bypass and
-  active checkboxes.
-- [ ] Device-name fallback to the registry spec name.
+- [x] Generic device info: up to 12 parameters with physical unit formatting
+  and right-aligned values.
+- [x] Device-name fallback to the registry spec name.
 
 ### 2.4 Clip info
 
-- [ ] Header title by payload (`AUDIO CLIP` / `MIDI CLIP`) that dims when
+- [x] Header title by payload (`AUDIO CLIP` / `MIDI CLIP`) that dims when
   muted.
-- [ ] Power/mute icon button with tooltip.
-- [ ] Clip name text edit with `Clip name` hint.
-- [ ] Start / End / Length draggable numeric fields, formatted as bars/beats,
+- [x] Power/mute icon button with tooltip.
+- [x] Clip name text edit with `Clip name` hint.
+- [x] Start / End / Length draggable numeric fields, formatted as bars/beats,
   with minimum-length clamping and `SetClipRange` emission.
-- [ ] Clip color swatch row and `SetClipColor`.
-- [ ] Audio source info: duration plus fade-in/fade-out seconds
-  (`files.rs::audio_source_info`).
-- [ ] Audio gain slider (current has this, but verify range −48…+12 dB and
-  drag handling).
-- [ ] MIDI note count.
-- [ ] Audio slice count.
-- [ ] Duplicate/Delete actions (current has these; verify they still render
-  after the new sections and emit the same intents).
+- [x] Clip color swatch row and `SetClipColor`.
+- [x] Audio source info: duration plus fade-in/fade-out seconds.
+- [x] Audio gain slider with the −48…+12 dB range and drag handling.
+- [x] MIDI note count.
+- [x] Audio slice count.
+- [x] Duplicate/Delete actions.
 
 ### 2.5 Time selection info
 
@@ -398,10 +394,10 @@ missing.
 
 ### 2.6 Ported but must be checked
 
-- [ ] Track rename, active, volume, pan, mute, solo, comment, device list.
-- [ ] Clip rename, mute, audio gain, duplicate/delete.
-- [ ] Device bypass/active.
-- [ ] Multi-selection lists for tracks, devices, and clips.
+- [x] Track rename, active, volume, pan, mute, solo, comment, device list.
+- [x] Clip rename, mute, audio gain, duplicate/delete.
+- [x] Device bypass/active.
+- [x] Multi-selection lists for tracks, devices, and clips.
 - [ ] All text edits currently emit an intent on every frame where the local
   string differs from the document. Check for focus loss / repeated undo
   entries / cursor jumps.
