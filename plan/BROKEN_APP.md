@@ -49,7 +49,9 @@ Checked against the current tree:
 - **Project picker**: every saved project is reachable through a scroll area.
 - **Notifications/help**: determinate and indeterminate notification bars,
   render percentage, and a scrollable help window are restored.
-- **Arranger**: clip and track context menus exist; group clip drags emit
+- **Arranger**: the track-header width is dragged from a 6 px handle and
+  persisted, and a bottom horizontal scrollbar pans the shared timeline
+  viewport with a proportional thumb. Clip and track context menus exist; group clip drags emit
   `MoveClips`; track rows are published for drop targeting; the playhead only
   draws while playing; target-track lookup accounts for the ruler. Track
   headers show a colour strip, Lucide kind icon, clipped name, selection

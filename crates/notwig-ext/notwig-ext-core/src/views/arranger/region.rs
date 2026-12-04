@@ -12,7 +12,7 @@ use crate::regions::ArrangerRegion;
 use crate::ui_state::CoreUiState;
 use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 
-const HEADER_WIDTH: f32 = 230.0;
+const SCROLLBAR_HEIGHT: f32 = 14.0;
 const ROW_HEIGHT: f32 = 64.0;
 const RULER_HEIGHT: f32 = 28.0;
 const AUTOMATION_ROW_HEIGHT: f32 = 40.0;
@@ -27,6 +27,7 @@ pub struct BuilderArrangerRegion {
     menu: Arc<Mutex<Option<(notwig_core::ClipId, Pos2)>>>,
     track_menu: Arc<Mutex<Option<(notwig_core::TrackId, Pos2)>>>,
     loop_drag: Arc<Mutex<Option<notwig_core::TimeMus>>>,
+    header_resize: Arc<Mutex<Option<f32>>>,
 }
 
 #[derive(Clone, Copy)]
@@ -46,20 +47,21 @@ impl ArrangerRegion for BuilderArrangerRegion {
         let size = ui.available_size();
         let origin = ui.min_rect().min;
         let area = Rect::from_min_size(origin, size);
+        let header_width = state.ui.arranger_header_width.clamp(160.0, 520.0);
         let mut canvas = ui.child_at(area);
         let theme = Theme::default();
         canvas.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.panel, 0.0);
         canvas.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, vec2(HEADER_WIDTH, size.y)),
+            Rect::from_min_size(Pos2::ZERO, vec2(header_width, size.y)),
             theme.panel_light,
             0.0,
         );
         canvas.set_min_size(size);
 
-        let lane_left = area.left() + HEADER_WIDTH;
-        let lane_width = (size.x - HEADER_WIDTH).max(1.0);
+        let lane_left = area.left() + header_width;
+        let lane_width = (size.x - header_width).max(1.0);
         let body_top = area.top() + RULER_HEIGHT;
-        let body_height = (size.y - RULER_HEIGHT).max(0.0);
+        let body_height = (size.y - RULER_HEIGHT - SCROLLBAR_HEIGHT).max(0.0);
         draw_grid(
             &mut canvas,
             state,
@@ -124,10 +126,10 @@ impl ArrangerRegion for BuilderArrangerRegion {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut header_bar = canvas.child_at(Rect::from_min_size(
             Pos2::new(area.left(), area.top()),
-            vec2(HEADER_WIDTH, RULER_HEIGHT),
+            vec2(header_width, RULER_HEIGHT),
         ));
         header_bar.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, vec2(HEADER_WIDTH, RULER_HEIGHT)),
+            Rect::from_min_size(Pos2::ZERO, vec2(header_width, RULER_HEIGHT)),
             theme.panel_light,
             0.0,
         );
@@ -153,7 +155,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
             header_bar,
             Rect::from_min_size(
                 Pos2::new(area.left(), area.top()),
-                vec2(HEADER_WIDTH, RULER_HEIGHT),
+                vec2(header_width, RULER_HEIGHT),
             ),
         );
 
@@ -217,7 +219,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 continue;
             };
             let header_rect =
-                Rect::from_min_size(Pos2::new(area.left(), y), vec2(HEADER_WIDTH, ROW_HEIGHT));
+                Rect::from_min_size(Pos2::new(area.left(), y), vec2(header_width, ROW_HEIGHT));
             let selected = state.ui.state.selection.tracks.contains(track_id);
             let inactive = !track.active;
             let mut header = canvas.child_at(header_rect);
@@ -672,7 +674,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                         0.0,
                     );
                     row.paint_rect_filled(
-                        Rect::from_min_size(Pos2::ZERO, vec2(HEADER_WIDTH, AUTOMATION_ROW_HEIGHT)),
+                        Rect::from_min_size(Pos2::ZERO, vec2(header_width, AUTOMATION_ROW_HEIGHT)),
                         theme.panel_light,
                         0.0,
                     );
@@ -696,7 +698,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                             font: UiFont::proportional(11.0),
                             color: theme.text_muted,
                         },
-                        vec2(HEADER_WIDTH - 12.0, AUTOMATION_ROW_HEIGHT),
+                        vec2(header_width - 12.0, AUTOMATION_ROW_HEIGHT),
                     );
                     let value_span = (lane.value_max - lane.value_min).max(f64::EPSILON);
                     let curve_height = AUTOMATION_ROW_HEIGHT - 8.0;
@@ -743,6 +745,86 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 }
             }
             row_y = lane_y;
+        }
+
+        let handle_rect = Rect::from_min_size(
+            Pos2::new(area.left() + header_width - 3.0, area.top() + RULER_HEIGHT),
+            vec2(6.0, body_height),
+        );
+        canvas.paint_rect_at(
+            Pos2::ZERO,
+            Rect::from_min_size(
+                Pos2::new(handle_rect.center().x, handle_rect.top()),
+                vec2(1.0, handle_rect.height()),
+            ),
+            Some(theme.grid),
+            None,
+            0.0,
+        );
+        let mut resizing = self
+            .header_resize
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if pointer_pressed
+            && let Some(pos) = pointer
+            && handle_rect.contains(pos)
+        {
+            *resizing = Some(pos.x);
+        }
+        if let Some(last) = *resizing
+            && let Some(pos) = pointer
+        {
+            let delta = pos.x - last;
+            if delta != 0.0 {
+                state.ui.arranger_header_width =
+                    (state.ui.arranger_header_width + delta).clamp(160.0, 520.0);
+            }
+            *resizing = Some(pos.x);
+        }
+        if pointer.is_some_and(|pos| handle_rect.contains(pos)) {
+            canvas.set_cursor_icon(notwig_ext_api::UiCursor::ResizeHorizontal);
+        }
+        if pointer_released {
+            *resizing = None;
+        }
+        drop(resizing);
+
+        let scroll_rect = Rect::from_min_size(
+            Pos2::new(area.left(), area.bottom() - SCROLLBAR_HEIGHT),
+            vec2(size.x, SCROLLBAR_HEIGHT),
+        );
+        canvas.paint_rect_at(Pos2::ZERO, scroll_rect, Some(theme.panel), None, 0.0);
+        let ppb = state.ui.state.viewport.pixels_per_beat.max(0.001);
+        let visible_beats = f64::from(lane_width) / f64::from(ppb);
+        let view_start = state.ui.state.viewport.start.as_f64();
+        let content_end = state
+            .doc
+            .arranger
+            .clips
+            .values()
+            .map(|clip| clip.range.end.as_f64())
+            .fold(view_start + visible_beats, f64::max)
+            .max(visible_beats);
+        let total = content_end
+            .max(view_start + visible_beats)
+            .max(visible_beats);
+        let thumb_width = (visible_beats / total * f64::from(scroll_rect.width()))
+            .clamp(24.0, f64::from(scroll_rect.width()));
+        let thumb_x = ((view_start / total) * f64::from(scroll_rect.width()))
+            .clamp(0.0, f64::from(scroll_rect.width()) - thumb_width);
+        let thumb = Rect::from_min_size(
+            Pos2::new(scroll_rect.left() + thumb_x as f32, scroll_rect.top() + 3.0),
+            vec2(thumb_width as f32, SCROLLBAR_HEIGHT - 6.0),
+        );
+        canvas.paint_rect_at(Pos2::ZERO, thumb, Some(theme.accent_dim), None, 3.0);
+        if (pointer_pressed || pointer_down)
+            && let Some(pos) = pointer
+            && scroll_rect.contains(pos)
+        {
+            let ratio = f64::from((pos.x - scroll_rect.left()) / scroll_rect.width().max(1.0));
+            let start =
+                (ratio * total - visible_beats * 0.5).clamp(0.0, (total - visible_beats).max(0.0));
+            state.ui.state.viewport.start = crate::beats_to_time(start);
         }
 
         let track_menu = *self

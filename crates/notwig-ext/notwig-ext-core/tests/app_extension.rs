@@ -3327,3 +3327,78 @@ fn builder_sidebar_collapses_scrolls_and_shows_the_collapse_tooltip() {
     assert!(find_placed_label(&scene.root, empty_text).is_none());
     assert!(!has_scroll(&scene.root));
 }
+
+#[test]
+fn builder_arranger_resizes_header_and_scrolls_timeline() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    for (pos, pressed) in [
+        (egui::pos2(230.0, 100.0), true),
+        (egui::pos2(300.0, 100.0), false),
+    ] {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events: vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::default(),
+                    },
+                ],
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert!(
+        ui_state.arranger_header_width > 250.0,
+        "header width was {}",
+        ui_state.arranger_header_width
+    );
+
+    let pos = egui::pos2(350.0, 293.0);
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert!(
+        ui_state.state.viewport.start > TimeMus::zero(),
+        "scroll start was {}",
+        ui_state.state.viewport.start.as_f64()
+    );
+}
