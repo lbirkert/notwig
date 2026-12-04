@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::status::ExtensionSettings;
+use crate::status::PackSettings;
 
 /// Current persisted extension-config schema version.
 pub const CONFIG_VERSION: u32 = 1;
@@ -19,7 +19,7 @@ pub struct ExtensionConfig {
     pub indexes: Vec<String>,
     /// Per-extension settings keyed by extension id.
     #[serde(default)]
-    pub settings: BTreeMap<String, ExtensionSettings>,
+    pub settings: BTreeMap<String, PackSettings>,
 }
 
 const fn default_version() -> u32 {
@@ -48,7 +48,7 @@ impl ExtensionConfig {
                 config.version
             ));
         }
-        if let Ok(settings) = serde_json::from_str::<BTreeMap<String, ExtensionSettings>>(text) {
+        if let Ok(settings) = serde_json::from_str::<BTreeMap<String, PackSettings>>(text) {
             return Ok(Self {
                 settings,
                 ..Self::default()
@@ -73,6 +73,6 @@ impl ExtensionConfig {
 
 /// Returns `false` only when `settings` explicitly disables `id`.
 #[must_use]
-pub fn is_enabled(settings: &BTreeMap<String, ExtensionSettings>, id: &str) -> bool {
+pub fn is_enabled(settings: &BTreeMap<String, PackSettings>, id: &str) -> bool {
     settings.get(id).is_none_or(|settings| settings.enabled)
 }

@@ -49,7 +49,7 @@ fn create(path: &Path, package_name: Option<String>, extension_id: Option<String
         })
         .ok_or_else(|| Error::message("could not derive an extension name from the path"))?;
 
-    let package_name = package_name.unwrap_or_else(|| sanitize_package_name(&directory_name));
+    let package_name = package_name.unwrap_or_else(|| sanitize_pack_name(&directory_name));
     let slug = package_name.replace('_', "-");
     let extension_id = extension_id.unwrap_or_else(|| format!("com.example.{slug}"));
     let display_name = display_name(&directory_name);
@@ -60,8 +60,8 @@ fn create(path: &Path, package_name: Option<String>, extension_id: Option<String
         (PathBuf::from("src/contract.rs"), contract_rs(&extension_id)),
         (PathBuf::from("src/hello.rs"), hello_rs()),
         (
-            PathBuf::from("extension.json"),
-            extension_json(&extension_id, &display_name),
+            PathBuf::from("pack.json"),
+            pack_json(&extension_id, &display_name),
         ),
     ];
     for (relative, _) in &files {
@@ -90,13 +90,13 @@ fn create(path: &Path, package_name: Option<String>, extension_id: Option<String
 
     println!("created extension {extension_id} in {}", path.display());
     println!(
-        "next: cd {} && cargo teilbar build --entrypoint wasm && cargo teilbar build --package wasm",
+        "next: cd {} && cargo teilbar build --entrypoint wasm && cargo teilbar build --pack wasm",
         path.display()
     );
     Ok(())
 }
 
-fn sanitize_package_name(name: &str) -> String {
+fn sanitize_pack_name(name: &str) -> String {
     let mut out = String::new();
     for character in name.chars() {
         if character.is_ascii_alphanumeric() || matches!(character, '-' | '_') {
@@ -164,7 +164,7 @@ fn hello_rs() -> String {
     HELLO_TEMPLATE.into()
 }
 
-fn extension_json(extension_id: &str, display_name: &str) -> String {
+fn pack_json(extension_id: &str, display_name: &str) -> String {
     let manifest = json!({
         "manifest_version": teilbar_ext::CURRENT_MANIFEST_VERSION,
         "id": extension_id,
@@ -172,6 +172,7 @@ fn extension_json(extension_id: &str, display_name: &str) -> String {
         "vendor": "Example",
         "version": "0.1.0",
         "api_version": teilbar_ext::ABI_VERSION,
+        "targets": ["wasm", "native"],
         "capabilities": [],
         "description": "A new Teilbar extension.",
         "image": "icon.png"
@@ -199,7 +200,7 @@ serde = { version = "1", features = ["derive"] }
 
 const CONTRACT_TEMPLATE: &str = r#"use teilbar_ext::{ExtensionError, ExtensionPoint, teilbar_ext_trait};
 
-pub const EP_HELLO: ExtensionPoint<dyn Greeter> =
+pub const EP_HELLO: ExtensionPoint<dyn GreeterDispatch> =
     ExtensionPoint::typed_many("__EXTENSION_ID__.greeter");
 
 #[teilbar_ext_trait]
@@ -208,12 +209,13 @@ pub trait Greeter {
 }
 "#;
 
-const HELLO_TEMPLATE: &str = r#"use teilbar_ext::{ExtensionError, teilbar_ext_impl};
+const HELLO_TEMPLATE: &str = r#"use teilbar_ext::ExtensionError;
+
+use crate::contract::Greeter;
 
 pub struct Hello;
 
-#[teilbar_ext_impl(crate::contract::Greeter)]
-impl Hello {
+impl Greeter for Hello {
     async fn greet(&self, name: String) -> Result<String, ExtensionError> {
         Ok(format!("Hello, {name}!"))
     }
@@ -228,20 +230,11 @@ mod hello;
 pub use contract::*;
 pub use hello::*;
 
-use teilbar_ext::{ExtensionBuilder, PreloadBuilder, UnloadContext, teilbar_ext};
+use teilbar_ext::{ExtensionPackBuilder, teilbar_ext_pack};
 
-#[teilbar_ext(preload)]
-pub fn preload(extension: &mut PreloadBuilder) {
-    extension.register_extension_point(EP_HELLO);
+#[teilbar_ext_pack]
+pub fn build(pack: &mut ExtensionPackBuilder) {
+    pack.define(EP_HELLO);
+    pack.add(EP_HELLO, || Hello);
 }
-
-#[teilbar_ext(load)]
-pub fn load(extension: &mut ExtensionBuilder) {
-    extension
-        .register_extension(EP_HELLO, Hello)
-        .expect("matching Greeter contract");
-}
-
-#[teilbar_ext(unload)]
-pub fn unload(_context: &mut UnloadContext) {}
 "#;

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 use std::path::{Component, Path, PathBuf};
 
-use teilbar_ext::ExtensionManifest;
+use teilbar_ext::PackManifest;
 use zip::ZipArchive;
 
 use crate::error::ExtensionError;
@@ -16,7 +16,7 @@ const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
 /// A validated extension manifest and its extracted, relative file tree.
 #[derive(Debug, Clone)]
 pub struct ExtensionArchive {
-    pub manifest: ExtensionManifest,
+    pub manifest: PackManifest,
     pub files: BTreeMap<PathBuf, Vec<u8>>,
 }
 
@@ -82,7 +82,7 @@ pub fn read_extension_files(
     if manifest_bytes.len() as u64 > MAX_MANIFEST_BYTES {
         return Err(ExtensionError::ArchiveTooLarge);
     }
-    let manifest: ExtensionManifest = serde_json::from_slice(manifest_bytes)
+    let manifest: PackManifest = serde_json::from_slice(manifest_bytes)
         .map_err(|error| ExtensionError::Manifest(error.to_string()))?;
     manifest
         .validate()
@@ -147,7 +147,7 @@ pub fn validate_extension_id(id: &str) -> Result<(), ExtensionError> {
 fn find_manifest(files: &BTreeMap<PathBuf, Vec<u8>>) -> Result<(PathBuf, PathBuf), ExtensionError> {
     let mut found: Option<(PathBuf, PathBuf)> = None;
     for path in files.keys() {
-        if path.file_name().is_none_or(|name| name != "extension.json") {
+        if path.file_name().is_none_or(|name| name != "pack.json") {
             continue;
         }
         let components: Vec<Component<'_>> = path.components().collect();
@@ -161,7 +161,7 @@ fn find_manifest(files: &BTreeMap<PathBuf, Vec<u8>>) -> Result<(PathBuf, PathBuf
         };
         if found.is_some() {
             return Err(ExtensionError::Archive(
-                "archive contains more than one extension.json".into(),
+                "archive contains more than one pack.json".into(),
             ));
         }
         found = Some((path.clone(), base));

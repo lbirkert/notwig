@@ -1,44 +1,44 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use teilbar_ext::ExtensionManifest;
+use teilbar_ext::PackManifest;
 
 use crate::archive::{MAX_ARCHIVE_BYTES, read_archive, validate_extension_id};
 use crate::error::ExtensionError;
 
-/// An extension installed from a ZIP package.
+/// An extension installed from a ZIP pack.
 #[derive(Debug, Clone)]
-pub struct InstalledExtension {
-    /// Manifest read from the package.
-    pub manifest: ExtensionManifest,
+pub struct InstalledPack {
+    /// Manifest read from the pack.
+    pub manifest: PackManifest,
     /// Install directory (`root/id`).
     pub path: PathBuf,
 }
 
 /// Installs a ZIP file from disk under `root`.
 ///
-/// When `expected_id` is set, the package id must match. Existing installs are
+/// When `expected_id` is set, the pack id must match. Existing installs are
 /// replaced through a staging directory and backup.
-pub fn install_zip_file(
+pub fn install_pack_zip_file(
     root: &Path,
     path: &Path,
     expected_id: Option<&str>,
-) -> Result<InstalledExtension, ExtensionError> {
+) -> Result<InstalledPack, ExtensionError> {
     let bytes = std::fs::read(path)
         .map_err(|error| ExtensionError::Io(format!("read {}: {error}", path.display())))?;
-    install_zip_bytes(root, &bytes, expected_id)
+    install_pack_zip_bytes(root, &bytes, expected_id)
 }
 
-/// Installs a ZIP package from memory under `root`.
+/// Installs a ZIP pack from memory under `root`.
 ///
 /// Validates the archive and manifest before writing, stages files in a hidden
 /// directory, and atomically renames them into place. When `expected_id` is set,
-/// the package id must match.
-pub fn install_zip_bytes(
+/// the pack id must match.
+pub fn install_pack_zip_bytes(
     root: &Path,
     bytes: &[u8],
     expected_id: Option<&str>,
-) -> Result<InstalledExtension, ExtensionError> {
+) -> Result<InstalledPack, ExtensionError> {
     if bytes.len() > MAX_ARCHIVE_BYTES {
         return Err(ExtensionError::ArchiveTooLarge);
     }
@@ -77,7 +77,7 @@ pub fn install_zip_bytes(
     if had_target {
         let _ = std::fs::remove_dir_all(&backup);
     }
-    Ok(InstalledExtension {
+    Ok(InstalledPack {
         manifest: archive.manifest,
         path: target,
     })

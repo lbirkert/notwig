@@ -1,16 +1,13 @@
-use teilbar_ext::{Cx, ExtensionError, UiBuilder, teilbar_ext_impl, ui_scope};
+use teilbar_ext::{Cx, ExtensionError, UiBuilder, ui_scope};
 use teilbar_ui::Padding;
 
-use crate::contract::{
-    Content, EP_CONTENT, EP_HEADER, EP_SIDEBAR, EP_STATUS, Header, Sidebar, Status,
-};
+use crate::contract::{App, EP_CONTENT, EP_HEADER, EP_SIDEBAR, EP_STATUS};
 use crate::style::DemoStyle;
 
 /// The root shell. It knows point ids and contracts, not concrete types.
 pub struct DemoApp;
 
-#[teilbar_ext_impl(crate::contract::App)]
-impl DemoApp {
+impl App for DemoApp {
     async fn draw(&self, cx: &Cx, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let style = DemoStyle::default();
         let root_size = ui.max_rect().size();

@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex};
 
-use teilbar_ext::{ExtensionError, UiBuilder, teilbar_ext_impl};
+use teilbar_ext::{ExtensionError, UiBuilder};
 
-use crate::contract::Page;
+use crate::contract::{Content, Page};
 use crate::style::DemoStyle;
 
 /// Main content extension.
@@ -16,8 +16,7 @@ impl ContentView {
     }
 }
 
-#[teilbar_ext_impl(crate::contract::Content)]
-impl ContentView {
+impl Content for ContentView {
     async fn draw(&self, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let style = DemoStyle::default();
         let content_style = style

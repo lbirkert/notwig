@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use teilbar_ext::{ExtensionStatus, RemoteTarget, RuntimeRequest, TaskPoll};
+use teilbar_ext::{PackStatus, RemoteTarget, RuntimeRequest, TaskPoll};
 
 use crate::call_state::HostCallState;
 use crate::compiled::LoadedExtensions;
@@ -71,7 +71,7 @@ impl SchedulerHost {
             .by_id
             .iter()
             .filter(|(_, extension)| {
-                extension.status == ExtensionStatus::Loaded && extension.runtime.is_some()
+                extension.status == PackStatus::Loaded && extension.runtime.is_some()
             })
             .map(|(id, _)| id.clone())
             .collect();

@@ -1,11 +1,10 @@
-//! ZIP packaging of built entrypoints, icons, and declared includes.
+//! ZIP packing of built entrypoints, icons, and declared includes.
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::Path;
-
-use teilbar_ext::manifest::{ExtensionEntryPoint, ExtensionInclude, ExtensionManifest};
+use teilbar_ext::manifest::{PackEntryPoint, PackInclude, PackManifest};
 use teilbar_ext::target;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
@@ -16,11 +15,11 @@ use crate::target::BuildTarget;
 use super::compile::{artifact_path, resolve_target};
 use super::paths::{ensure_zip_extension, safe_relative, sanitized_id};
 use super::source::{
-    DEFAULT_ICON, MANIFEST_NAME, package_metadata, read_manifest, resolve_source_dir,
+    DEFAULT_ICON, MANIFEST_NAME, pack_metadata, read_manifest, resolve_source_dir,
 };
 
 /// Packages whichever target binaries already exist in Cargo's target directory.
-pub fn package_targets(
+pub fn pack_targets(
     target_names: &[String],
     path: Option<&Path>,
     out_dir: &Path,
@@ -28,19 +27,19 @@ pub fn package_targets(
 ) -> Result<std::path::PathBuf> {
     let source_dir = resolve_source_dir(path)?;
     let manifest = read_manifest(&source_dir)?;
-    let package = package_metadata(&source_dir)?;
-    let selected = resolve_targets(target_names)?;
+    let pack = pack_metadata(&source_dir)?;
+    let selected = resolve_targets(target_names, &manifest.targets)?;
     let explicit = !target_names.is_empty();
 
     let mut entries = Vec::new();
     let mut missing = Vec::new();
     for target in selected {
-        let artifact = artifact_path(&package, target);
+        let artifact = artifact_path(&pack, target);
         if artifact.is_file() {
             let bytes = fs::read(&artifact).map_err(|error| Error::io(&artifact, error))?;
-            entries.push(PackageEntry {
+            entries.push(PackEntry {
                 target,
-                entrypoint: target.entrypoint_name(&package.target_stem),
+                entrypoint: target.entrypoint_name(&pack.target_stem),
                 bytes,
             });
         } else {
@@ -49,8 +48,8 @@ pub fn package_targets(
     }
     if entries.is_empty() {
         return Err(Error::message(format!(
-            "no entrypoint binaries found in {}.\nRun `cargo teilbar build --entrypoint <target>` on each target platform and copy the artifacts into the same target directory before packaging.",
-            package.target_directory.display()
+            "no entrypoint binaries found in {}.\nRun `cargo teilbar build --entrypoint <target>` on each target platform and copy the artifacts into the same target directory before packing.",
+            pack.target_directory.display()
         )));
     }
     if explicit && !missing.is_empty() {
@@ -80,14 +79,24 @@ pub fn package_targets(
     );
     let file_name = ensure_zip_extension(file_name)?;
     let out_path = out_dir.join(file_name);
-    package_entries(&manifest, &source_dir, &entries, &out_path)?;
-    println!("packaged {}", out_path.display());
+    pack_entries(&manifest, &source_dir, &entries, &out_path)?;
+    println!("packed {}", out_path.display());
     Ok(out_path)
 }
 
-fn resolve_targets(target_names: &[String]) -> Result<Vec<BuildTarget>> {
+fn resolve_targets(target_names: &[String], declared: &[String]) -> Result<Vec<BuildTarget>> {
     if target_names.is_empty() {
-        return Ok(crate::target::all().to_vec());
+        if declared.is_empty() {
+            return Ok(crate::target::all().to_vec());
+        }
+        let mut targets = Vec::new();
+        for raw in declared {
+            let target = resolve_target(raw)?;
+            if !targets.contains(&target) {
+                targets.push(target);
+            }
+        }
+        return Ok(targets);
     }
     let mut targets = Vec::new();
     for raw in target_names {
@@ -99,34 +108,34 @@ fn resolve_targets(target_names: &[String]) -> Result<Vec<BuildTarget>> {
     Ok(targets)
 }
 
-fn default_zip_name(manifest: &ExtensionManifest, target: BuildTarget) -> String {
+fn default_zip_name(manifest: &PackManifest, target: BuildTarget) -> String {
     format!("{}-{}.zip", sanitized_id(manifest), target.canonical)
 }
 
-/// One target entrypoint staged for packaging.
+/// One target entrypoint staged for packing.
 #[derive(Debug, Clone)]
-pub struct PackageEntry {
+pub struct PackEntry {
     /// Build target of the entrypoint.
     pub target: BuildTarget,
-    /// Relative entrypoint file name inside the package.
+    /// Relative entrypoint file name inside the pack.
     pub entrypoint: String,
     /// Entrypoint binary contents.
     pub bytes: Vec<u8>,
 }
 
-/// Writes a ZIP package from prepared entrypoint and include files.
+/// Writes a ZIP pack from prepared entrypoint and include files.
 ///
 /// Rewrites the manifest entrypoints from `entries`, bundles the default icon
 /// and declared includes, and rejects missing or conflicting files.
-pub fn package_entries(
-    manifest: &ExtensionManifest,
+pub fn pack_entries(
+    manifest: &PackManifest,
     source_dir: &Path,
-    entries: &[PackageEntry],
+    entries: &[PackEntry],
     out_path: &Path,
 ) -> Result<()> {
     if entries.is_empty() {
         return Err(Error::message(
-            "cannot package an extension with no entrypoints",
+            "cannot pack an extension with no entrypoints",
         ));
     }
     let includes = manifest.includes.clone();
@@ -134,7 +143,7 @@ pub fn package_entries(
     manifest.includes.clear();
     manifest.entrypoints = entries
         .iter()
-        .map(|entry| ExtensionEntryPoint {
+        .map(|entry| PackEntryPoint {
             entrypoint: entry.entrypoint.clone(),
             target: entry.target.canonical.to_owned(),
         })
@@ -167,7 +176,7 @@ pub fn package_entries(
         let path = safe_relative(&include.path)?;
         if path == MANIFEST_NAME || entries.iter().any(|entry| entry.entrypoint == path) {
             return Err(Error::message(format!(
-                "include path conflicts with generated package file: {path}"
+                "include path conflicts with generated pack file: {path}"
             )));
         }
         let source = source_dir.join(&path);
@@ -176,7 +185,7 @@ pub fn package_entries(
             Some(existing) if existing == &bytes => {}
             Some(_) => {
                 return Err(Error::message(format!(
-                    "include path conflicts with another package file: {path}"
+                    "include path conflicts with another pack file: {path}"
                 )));
             }
             None => {
@@ -207,19 +216,19 @@ pub fn package_entries(
     Ok(())
 }
 
-/// Writes a single-target package from an already built artifact.
-pub fn package_extension(
-    manifest: &ExtensionManifest,
+/// Writes a single-target pack from an already built artifact.
+pub fn pack_extension(
+    manifest: &PackManifest,
     source_dir: &Path,
     target: BuildTarget,
     entrypoint: &str,
     artifact: &[u8],
     out_path: &Path,
 ) -> Result<()> {
-    package_entries(
+    pack_entries(
         manifest,
         source_dir,
-        &[PackageEntry {
+        &[PackEntry {
             target,
             entrypoint: entrypoint.to_owned(),
             bytes: artifact.to_vec(),
@@ -228,7 +237,7 @@ pub fn package_extension(
     )
 }
 
-fn include_applies_any(include: &ExtensionInclude, entries: &[PackageEntry]) -> bool {
+fn include_applies_any(include: &PackInclude, entries: &[PackEntry]) -> bool {
     include.target.as_ref().is_none_or(|wanted| {
         entries
             .iter()

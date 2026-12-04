@@ -1,167 +1,211 @@
-//! Extension lifecycle phases and their author-facing builders.
+//! Extension lifecycle and the declarative pack builder.
+//!
+//! A pack is constructed once from a single `#[teilbar_ext_pack]` closure. The
+//! builder records point definitions, typed factories, `replace` claims, and unload
+//! callbacks; the three ABI phases replay that recording.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::abi::AbiStatus;
 use crate::extension::Extension;
 use crate::extension_point::ExtensionPoint;
+use crate::registration::ExtensionPointDescriptor;
+use crate::rpc::ErasedExtensionInstance;
 
-static PRELOADED: Mutex<Option<Extension>> = Mutex::new(None);
+type ErasedFactory =
+    Box<dyn FnOnce() -> Vec<(String, Box<dyn ErasedExtensionInstance>)> + Send + 'static>;
+type Cleanup = Box<dyn FnOnce() + Send + 'static>;
+
+static PRELOADED: Mutex<Option<ExtensionPackBuilder>> = Mutex::new(None);
 static LOADED: OnceLock<Arc<Extension>> = OnceLock::new();
+static CLEANUPS: Mutex<Option<Vec<Cleanup>>> = Mutex::new(None);
 
-fn take_preloaded() -> Extension {
+fn take_preloaded() -> ExtensionPackBuilder {
     PRELOADED
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .take()
-        .unwrap_or_default()
+        .unwrap_or_else(ExtensionPackBuilder::new)
 }
 
-/// Runs the preload phase once.
+/// Runs the pack-construction phase once.
 #[doc(hidden)]
-pub fn run_preload(f: impl FnOnce(&mut PreloadBuilder)) -> Result<(), AbiStatus> {
+pub fn run_preload(f: impl FnOnce(&mut ExtensionPackBuilder)) -> Result<(), AbiStatus> {
     let mut slot = PRELOADED
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     if slot.is_some() || LOADED.get().is_some() {
         return Err(AbiStatus::Error);
     }
-    let mut builder = PreloadBuilder::new();
+    let mut builder = ExtensionPackBuilder::new();
     f(&mut builder);
-    let extension = builder.into_extension();
-    if extension.registration_error().is_some() {
+    builder.finalize_declarations();
+    if builder.extension.registration_error().is_some() {
         return Err(AbiStatus::Error);
     }
-    *slot = Some(extension);
+    *slot = Some(builder);
     Ok(())
 }
 
-/// Runs the load phase once, consuming declarations from preload.
+/// Applies the recorded factories and publishes the loaded runtime.
 #[doc(hidden)]
-pub fn run_load(f: impl FnOnce(&mut ExtensionBuilder)) -> Result<(), AbiStatus> {
-    let mut builder = ExtensionBuilder::from_extension(take_preloaded());
+pub fn run_load(f: impl FnOnce(&mut ExtensionPackBuilder)) -> Result<(), AbiStatus> {
+    let mut builder = take_preloaded();
     f(&mut builder);
-    let extension = builder.into_extension();
-    if extension.registration_error().is_some() {
+    if builder.extension.registration_error().is_some() {
         return Err(AbiStatus::Error);
     }
+    let cleanups = builder.take_cleanups();
+    *CLEANUPS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(cleanups);
     LOADED
-        .set(extension.into_shared())
+        .set(builder.into_extension().into_shared())
         .map_err(|_| AbiStatus::Error)
 }
 
 /// Ensures the load phase has run and returns the initialized runtime.
 #[doc(hidden)]
-pub fn ensure_loaded(f: impl FnOnce(&mut ExtensionBuilder)) -> &'static Extension {
+pub fn ensure_loaded(f: impl FnOnce(&mut ExtensionPackBuilder)) -> &'static Extension {
     LOADED
         .get_or_init(|| {
-            let mut builder = ExtensionBuilder::from_extension(take_preloaded());
+            let mut builder = take_preloaded();
             f(&mut builder);
+            builder.finalize_declarations();
+            let cleanups = builder.take_cleanups();
+            *CLEANUPS
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(cleanups);
             builder.into_extension().into_shared()
         })
         .as_ref()
 }
 
-/// Runs the unload phase.
+/// Runs recorded unload callbacks.
 #[doc(hidden)]
-pub fn run_unload(f: impl FnOnce(&mut UnloadContext)) {
-    let mut context = UnloadContext::new();
-    f(&mut context);
+pub fn run_unload() {
+    let cleanups = CLEANUPS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take()
+        .unwrap_or_default();
+    for cleanup in cleanups {
+        cleanup();
+    }
 }
 
-/// Builder passed to `#[teilbar_ext(preload)]`.
-pub struct PreloadBuilder {
+/// Builds one declarative extension pack.
+pub struct ExtensionPackBuilder {
     extension: Extension,
+    points: BTreeMap<String, ExtensionPointDescriptor>,
+    factories: Vec<(String, ErasedFactory)>,
+    cleanups: Vec<Cleanup>,
 }
 
-impl PreloadBuilder {
-    /// Creates an empty preload builder.
+impl ExtensionPackBuilder {
+    /// Creates an empty pack builder.
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             extension: Extension::new(),
+            points: BTreeMap::new(),
+            factories: Vec::new(),
+            cleanups: Vec::new(),
         }
     }
 
-    /// Declares one extension point.
-    pub fn register_extension_point<T: ?Sized>(&mut self, point: ExtensionPoint<T>) {
+    /// Defines an extension point owned by this pack.
+    pub fn define<T: ?Sized>(&mut self, point: ExtensionPoint<T>) {
+        let descriptor = ExtensionPointDescriptor {
+            id: point.id().to_owned(),
+            hash: point.hash(),
+            abi_version: point.abi_version(),
+        };
         self.extension.register_extension_point(point);
+        self.points.insert(descriptor.id.clone(), descriptor);
     }
 
-    pub(crate) fn into_extension(self) -> Extension {
-        self.extension
-    }
-}
-
-impl Default for PreloadBuilder {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-/// Builder passed to `#[teilbar_ext(load)]`.
-pub struct ExtensionBuilder {
-    extension: Extension,
-}
-
-impl ExtensionBuilder {
-    /// Creates an empty load builder.
-    #[must_use]
-    pub const fn new() -> Self {
-        Self {
-            extension: Extension::new(),
-        }
-    }
-
-    pub(crate) fn from_extension(extension: Extension) -> Self {
-        Self { extension }
-    }
-
-    pub(crate) fn into_extension(self) -> Extension {
-        self.extension
-    }
-
-    /// Registers one typed implementation on `point`.
-    pub fn register_extension<T, I>(
-        &mut self,
-        point: ExtensionPoint<T>,
-        instance: I,
-    ) -> Result<(), crate::RegistrationError>
+    /// Adds one implementation of `point` using `factory`.
+    pub fn add<T, F, I>(&mut self, point: ExtensionPoint<T>, factory: F)
     where
         T: crate::ExtensionTrait + ?Sized + 'static,
-        I: crate::ExtensionInstance<T> + 'static,
+        F: FnOnce() -> I + Send + 'static,
+        I: Into<T::Instance<I>>,
+        T::Instance<I>: ErasedExtensionInstance + 'static,
     {
-        self.extension.register_extension(point, instance)
+        let id = point.id().to_owned();
+        self.extension.record_add(id.clone());
+        let boxed: ErasedFactory = Box::new(move || {
+            let instance: T::Instance<I> = factory().into();
+            vec![(id, Box::new(instance) as Box<dyn ErasedExtensionInstance>)]
+        });
+        self.factories.push((point.id().to_owned(), boxed));
     }
 
-    /// Registers one typed implementation under an explicit stable id.
-    pub fn register_extension_with_id<T, I>(
-        &mut self,
-        point: ExtensionPoint<T>,
-        implementation_id: impl Into<String>,
-        instance: I,
-    ) -> Result<(), crate::RegistrationError>
+    /// Replaces every existing implementation on `point` with this pack's
+    /// additions. Additions may come from zero or more [`Self::add`] calls;
+    /// with none, the point is left empty and `extensions` returns no targets.
+    pub fn replace<T: ?Sized>(&mut self, point: ExtensionPoint<T>) {
+        let id = point.id().to_owned();
+        self.extension.record_replace(id);
+    }
+
+    /// Registers a callback to run when the pack is unloaded.
+    pub fn on_unload<F>(&mut self, cleanup: F)
     where
-        T: crate::ExtensionTrait + ?Sized + 'static,
-        I: crate::ExtensionInstance<T> + 'static,
+        F: FnOnce() + Send + 'static,
     {
-        self.extension
-            .register_extension_with_id(point, implementation_id, instance)
+        self.cleanups.push(Box::new(cleanup));
     }
 
     /// Installs the host call interface used by guest tasks.
-    pub fn set_host_calls(&mut self, calls: std::sync::Arc<dyn crate::HostCalls>) {
+    pub fn set_host_calls(&mut self, calls: Arc<dyn crate::HostCalls>) {
         self.extension.set_host_calls(calls);
+    }
+
+    /// Resolves dependencies from all declarations, independent of call order.
+    fn finalize_declarations(&mut self) {
+        let defined: BTreeSet<&str> = self.points.keys().map(String::as_str).collect();
+        let mut used = BTreeSet::new();
+        used.extend(self.extension.declared_adds());
+        used.extend(self.extension.declared_replaces());
+        for id in used {
+            if !defined.contains(id.as_str()) {
+                self.extension.record_dependency(id);
+            }
+        }
+    }
+
+    /// Applies all recorded factories to the runtime. Called by the load phase.
+    fn take_cleanups(&mut self) -> Vec<Cleanup> {
+        std::mem::take(&mut self.cleanups)
+    }
+
+    /// Applies all recorded factories to the runtime. Called by the load phase.
+    #[doc(hidden)]
+    pub fn apply(&mut self) {
+        let factories = std::mem::take(&mut self.factories);
+        for (_, factory) in factories {
+            for (point_id, instance) in factory() {
+                self.extension.register_erased(point_id, instance);
+            }
+        }
+    }
+
+    pub(crate) fn into_extension(self) -> Extension {
+        self.extension
     }
 }
 
-impl Default for ExtensionBuilder {
+impl Default for ExtensionPackBuilder {
     fn default() -> Self {
         Self::new()
     }
 }
 
 /// Context passed to `#[teilbar_ext(unload)]`.
+#[doc(hidden)]
 pub struct UnloadContext {
     _private: (),
 }

@@ -5,14 +5,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::Value;
-use teilbar_ext::manifest::ExtensionManifest;
+use teilbar_ext::manifest::PackManifest;
 
 use crate::error::{Error, Result};
 
-pub(super) const MANIFEST_NAME: &str = "extension.json";
+pub(super) const MANIFEST_NAME: &str = "pack.json";
 pub(super) const DEFAULT_ICON: &str = "icon.png";
 
-pub(super) struct PackageMetadata {
+pub(super) struct PackMetadata {
     pub(super) target_stem: String,
     pub(super) target_directory: PathBuf,
 }
@@ -38,18 +38,18 @@ pub(super) fn resolve_source_dir(explicit: Option<&Path>) -> Result<PathBuf> {
     }
 }
 
-pub(super) fn read_manifest(source_dir: &Path) -> Result<ExtensionManifest> {
+pub(super) fn read_manifest(source_dir: &Path) -> Result<PackManifest> {
     let manifest_path = source_dir.join(MANIFEST_NAME);
     let text =
         fs::read_to_string(&manifest_path).map_err(|error| Error::io(&manifest_path, error))?;
-    let manifest: ExtensionManifest = serde_json::from_str(&text)?;
+    let manifest: PackManifest = serde_json::from_str(&text)?;
     manifest
         .validate_source()
         .map_err(|error| Error::message(format!("{}: {error}", manifest_path.display())))?;
     Ok(manifest)
 }
 
-pub(super) fn package_metadata(source_dir: &Path) -> Result<PackageMetadata> {
+pub(super) fn pack_metadata(source_dir: &Path) -> Result<PackMetadata> {
     let manifest_path = source_dir.join("Cargo.toml");
     if !manifest_path.is_file() {
         return Err(Error::message(format!(
@@ -74,16 +74,15 @@ pub(super) fn package_metadata(source_dir: &Path) -> Result<PackageMetadata> {
         )));
     }
     let value: Value = serde_json::from_slice(&output.stdout)?;
-    let packages = value
+    let pack_list = value
         .get("packages")
         .and_then(Value::as_array)
         .ok_or_else(|| Error::message("cargo metadata omitted packages"))?;
     let wanted = canonical(&manifest_path);
-    let package = packages
+    let pack = pack_list
         .iter()
-        .find(|package| {
-            package
-                .get("manifest_path")
+        .find(|pack| {
+            pack.get("manifest_path")
                 .and_then(Value::as_str)
                 .map(Path::new)
                 .is_some_and(|path| canonical(path) == wanted)
@@ -94,7 +93,7 @@ pub(super) fn package_metadata(source_dir: &Path) -> Result<PackageMetadata> {
                 manifest_path.display()
             ))
         })?;
-    let target_stem = package
+    let target_stem = pack
         .get("targets")
         .and_then(Value::as_array)
         .and_then(|targets| {
@@ -111,13 +110,13 @@ pub(super) fn package_metadata(source_dir: &Path) -> Result<PackageMetadata> {
                     .flatten()
             })
         })
-        .ok_or_else(|| Error::message("extension package has no library target"))?;
+        .ok_or_else(|| Error::message("extension pack has no library target"))?;
     let target_directory = value
         .get("target_directory")
         .and_then(Value::as_str)
         .map(PathBuf::from)
         .ok_or_else(|| Error::message("cargo metadata omitted target_directory"))?;
-    Ok(PackageMetadata {
+    Ok(PackMetadata {
         target_stem,
         target_directory,
     })

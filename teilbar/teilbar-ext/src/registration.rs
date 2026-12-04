@@ -33,7 +33,7 @@ pub struct TypedInterfaceDescriptor {
 
 /// Bounded registration manifest returned by a loaded extension.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ExtensionRegistrations {
+pub struct PackRegistrations {
     /// Manifest schema version.
     #[serde(default = "manifest_version")]
     pub version: u32,
@@ -43,18 +43,26 @@ pub struct ExtensionRegistrations {
     /// Typed interface implementations registered during load.
     #[serde(default)]
     pub typed_interfaces: Vec<TypedInterfaceDescriptor>,
+    /// Points this pack replaces globally.
+    #[serde(default)]
+    pub replaces: Vec<String>,
+    /// Points used by `add`/`replace` but not defined by this pack.
+    #[serde(default)]
+    pub dependencies: Vec<String>,
 }
 
 const fn manifest_version() -> u32 {
     REGISTRATION_MANIFEST_VERSION
 }
 
-impl Default for ExtensionRegistrations {
+impl Default for PackRegistrations {
     fn default() -> Self {
         Self {
             version: REGISTRATION_MANIFEST_VERSION,
             points: Vec::new(),
             typed_interfaces: Vec::new(),
+            replaces: Vec::new(),
+            dependencies: Vec::new(),
         }
     }
 }

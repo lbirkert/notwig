@@ -1,6 +1,6 @@
 # cargo-teilbar
 
-The `cargo teilbar` command for scaffolding, building, and packaging Teilbar
+The `cargo teilbar` command for scaffolding, building, and packing Teilbar
 extensions.
 
 ## Commands
@@ -9,20 +9,20 @@ extensions.
 cargo teilbar new my-extension
 cargo teilbar init
 cargo teilbar build --entrypoint wasm
-cargo teilbar build --package --out-dir dist
+cargo teilbar build --pack --out-dir dist
 cargo teilbar targets
 ```
 
 The generic template lives in this crate. It generates a working extension with
 a contract point, a typed trait, a load-phase registration, and an
-`extension.json` manifest.
+`pack.json` manifest.
 
 ## Package layout
 
 ```text
 my-extension/
   Cargo.toml
-  extension.json
+  pack.json
   icon.png
   src/lib.rs
   src/contract.rs

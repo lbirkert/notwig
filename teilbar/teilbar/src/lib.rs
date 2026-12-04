@@ -1,7 +1,7 @@
 //! Host-side discovery, loading, and typed routing for Teilbar extensions.
 //!
-//! [`ExtensionHost`] scans a package directory, validates manifests, loads WASM
-//! modules through `wasmtime`, and routes typed calls between packages. The
+//! [`ExtensionHost`] scans a pack directory, validates manifests, loads WASM
+//! modules through `wasmtime`, and routes typed calls between packs. The
 //! host owns no application points and no domain types.
 
 #![deny(unsafe_code)]
@@ -42,7 +42,7 @@ pub use discovery::{DiscoveredExtension, discover};
 #[cfg(feature = "native")]
 pub use host::{ExtensionHost, HostConfig};
 #[cfg(feature = "native")]
-pub use install::{InstalledExtension, install_zip_bytes, install_zip_file, uninstall};
+pub use install::{InstalledPack, install_pack_zip_bytes, install_pack_zip_file, uninstall};
 
 /// Alias used by host integrations for [`ExtensionError`].
 pub type HostError = ExtensionError;

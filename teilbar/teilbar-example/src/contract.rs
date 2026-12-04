@@ -3,18 +3,21 @@
 //! None of these are built into Teilbar. They are exactly what a third-party
 //! host would define in its own contract crate.
 
-use teilbar_ext::{ExtensionError, ExtensionPoint, UiBuilder, teilbar_ext_trait};
+use teilbar_ext::{Cx, ExtensionError, ExtensionPoint, UiBuilder, teilbar_ext_trait};
 
 /// Root application shell.
-pub const EP_APP: ExtensionPoint<dyn App> = ExtensionPoint::typed_single("demo.app");
+pub const EP_APP: ExtensionPoint<dyn AppDispatch> = ExtensionPoint::typed_single("demo.app");
 /// Top bar.
-pub const EP_HEADER: ExtensionPoint<dyn Header> = ExtensionPoint::typed_single("demo.header");
+pub const EP_HEADER: ExtensionPoint<dyn HeaderDispatch> =
+    ExtensionPoint::typed_single("demo.header");
 /// Left navigation.
-pub const EP_SIDEBAR: ExtensionPoint<dyn Sidebar> = ExtensionPoint::typed_single("demo.sidebar");
+pub const EP_SIDEBAR: ExtensionPoint<dyn SidebarDispatch> =
+    ExtensionPoint::typed_single("demo.sidebar");
 /// Main content.
-pub const EP_CONTENT: ExtensionPoint<dyn Content> = ExtensionPoint::typed_single("demo.content");
+pub const EP_CONTENT: ExtensionPoint<dyn ContentDispatch> =
+    ExtensionPoint::typed_single("demo.content");
 /// Footer status contributions.
-pub const EP_STATUS: ExtensionPoint<dyn Status> = ExtensionPoint::typed_many("demo.status");
+pub const EP_STATUS: ExtensionPoint<dyn StatusDispatch> = ExtensionPoint::typed_many("demo.status");
 
 /// Page selected in the sidebar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -30,7 +33,7 @@ pub enum Page {
 #[teilbar_ext_trait]
 pub trait App: Send + Sync {
     /// Draws the root builder tree.
-    async fn draw(&self, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
+    async fn draw(&self, cx: &Cx, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Draws the top bar.

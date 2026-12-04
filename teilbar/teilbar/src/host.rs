@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use teilbar_ext::{
-    ExtensionInfo, ExtensionManifest, ExtensionPointDescriptor, ExtensionSettings, ExtensionStatus,
-    RemoteTarget, RuntimeRequest, TypedInterfaceDescriptor, config,
+    ExtensionPointDescriptor, PackInfo, PackManifest, PackSettings, PackStatus, RemoteTarget,
+    RuntimeRequest, TypedInterfaceDescriptor, config,
 };
 use wasmtime::Module;
 
@@ -28,7 +28,7 @@ pub struct HostConfig {
     /// Points declared by the host itself.
     pub points: Vec<ExtensionPointDescriptor>,
     /// Persisted per-extension settings.
-    pub settings: BTreeMap<String, ExtensionSettings>,
+    pub settings: BTreeMap<String, PackSettings>,
 }
 
 impl Default for HostConfig {
@@ -86,7 +86,9 @@ impl ExtensionHost {
                     points: Vec::new(),
                     typed_implementations: Vec::new(),
                     typed_interfaces: Vec::new(),
-                    status: ExtensionStatus::Disabled,
+                    replaces: Vec::new(),
+                    dependencies: Vec::new(),
+                    status: PackStatus::Disabled,
                     error: None,
                 });
                 continue;
@@ -101,7 +103,9 @@ impl ExtensionHost {
                     points: Vec::new(),
                     typed_implementations: Vec::new(),
                     typed_interfaces: Vec::new(),
-                    status: ExtensionStatus::Failed,
+                    replaces: Vec::new(),
+                    dependencies: Vec::new(),
+                    status: PackStatus::Failed,
                     error: Some(error),
                 }),
             }
@@ -115,24 +119,28 @@ impl ExtensionHost {
             .map(|point| (point.id.clone(), point))
             .collect();
         for extension in &mut loaded_extensions {
-            if extension.status != ExtensionStatus::Loaded {
+            if extension.status != PackStatus::Loaded {
                 continue;
             }
             let Some(runtime) = &extension.runtime else {
                 continue;
             };
             match preload_registrations(&engines, &calls, runtime, extension) {
-                Ok(Some(registrations)) => extension.points = registrations.points,
+                Ok(Some(registrations)) => {
+                    extension.points = registrations.points;
+                    extension.replaces = registrations.replaces;
+                    extension.dependencies = registrations.dependencies;
+                }
                 Ok(None) => {}
                 Err(error) => {
-                    extension.status = ExtensionStatus::Failed;
+                    extension.status = PackStatus::Failed;
                     extension.error = Some(error.to_string());
                     extension.runtime = None;
                 }
             }
         }
         for extension in &loaded_extensions {
-            if extension.status != ExtensionStatus::Loaded {
+            if extension.status != PackStatus::Loaded {
                 continue;
             }
             for point in &extension.points {
@@ -171,7 +179,7 @@ impl ExtensionHost {
         let mut by_implementation = BTreeMap::new();
         let mut targets: BTreeMap<(String, u64, u32), Vec<RemoteTarget>> = BTreeMap::new();
         for extension in &mut loaded_extensions {
-            if extension.status != ExtensionStatus::Loaded {
+            if extension.status != PackStatus::Loaded {
                 continue;
             }
             match load_implementations(&engines, &calls, extension, &points) {
@@ -181,7 +189,7 @@ impl ExtensionHost {
                 }
                 Ok(None) => {}
                 Err(error) => {
-                    extension.status = ExtensionStatus::Failed;
+                    extension.status = PackStatus::Failed;
                     extension.error = Some(error.to_string());
                     extension.runtime = None;
                     continue;
@@ -195,6 +203,37 @@ impl ExtensionHost {
                     .entry((typed.point.clone(), typed.hash, typed.abi_version))
                     .or_default()
                     .push(RemoteTarget::new(typed.implementation_id.clone(), 1));
+            }
+        }
+        // Every pack's registration data is now available, so dependency and
+        // replace constraints can be resolved globally.
+        for extension in &loaded_extensions {
+            if extension.status != PackStatus::Loaded {
+                continue;
+            }
+            for point in &extension.dependencies {
+                if !points.contains_key(point) {
+                    return Err(ExtensionError::Abi(format!(
+                        "pack {} depends on undefined extension point {}",
+                        extension.manifest.id, point
+                    )));
+                }
+            }
+        }
+        for extension in &loaded_extensions {
+            if extension.status != PackStatus::Loaded {
+                continue;
+            }
+            for claimed in &extension.replaces {
+                targets.retain(|(point, _, _), _| point != claimed);
+                for typed in &extension.typed_interfaces {
+                    if &typed.point == claimed {
+                        targets
+                            .entry((typed.point.clone(), typed.hash, typed.abi_version))
+                            .or_default()
+                            .push(RemoteTarget::new(typed.implementation_id.clone(), 1));
+                    }
+                }
             }
         }
         for extension in loaded_extensions {
@@ -219,9 +258,9 @@ impl ExtensionHost {
         Ok(Self { loaded, runtime })
     }
 
-    /// Returns one info entry per discovered package.
+    /// Returns one info entry per discovered pack.
     #[must_use]
-    pub fn infos(&self) -> &[ExtensionInfo] {
+    pub fn infos(&self) -> &[PackInfo] {
         &self.loaded.infos
     }
 
@@ -278,7 +317,7 @@ fn prepare_extension(
     engines: &ExtensionEngines,
     calls: &Arc<HostCallState>,
     discovered: DiscoveredExtension,
-) -> Result<LoadedExtension, (ExtensionManifest, PathBuf, String)> {
+) -> Result<LoadedExtension, (PackManifest, PathBuf, String)> {
     let manifest = discovered.manifest.clone();
     let dir = discovered.dir.clone();
     if discovered
@@ -305,7 +344,9 @@ fn prepare_extension(
         points: Vec::new(),
         typed_implementations: Vec::new(),
         typed_interfaces: Vec::new(),
-        status: ExtensionStatus::Loaded,
+        replaces: Vec::new(),
+        dependencies: Vec::new(),
+        status: PackStatus::Loaded,
         error: None,
     })
 }
@@ -315,7 +356,7 @@ fn preload_registrations(
     calls: &Arc<HostCallState>,
     runtime: &ExtensionRuntime,
     extension: &LoadedExtension,
-) -> Result<Option<teilbar_ext::ExtensionRegistrations>, ExtensionError> {
+) -> Result<Option<teilbar_ext::PackRegistrations>, ExtensionError> {
     match runtime {
         ExtensionRuntime::Wasm(module) => {
             let mut instance = WasmInstance::instantiate_preload(
@@ -395,9 +436,9 @@ fn load_implementations(
     }))
 }
 
-fn failure_info(failure: DiscoveryFailure, config: &HostConfig) -> ExtensionInfo {
+fn failure_info(failure: DiscoveryFailure, config: &HostConfig) -> PackInfo {
     let id = failure.id.clone().unwrap_or_default();
-    ExtensionInfo {
+    PackInfo {
         id: id.clone(),
         name: failure.name,
         vendor: String::new(),
@@ -405,7 +446,7 @@ fn failure_info(failure: DiscoveryFailure, config: &HostConfig) -> ExtensionInfo
         description: None,
         image_path: None,
         capabilities: Vec::new(),
-        status: ExtensionStatus::Failed,
+        status: PackStatus::Failed,
         enabled: config::is_enabled(&config.settings, &id),
         implementation_count: 0,
         targets: Vec::new(),
@@ -414,8 +455,8 @@ fn failure_info(failure: DiscoveryFailure, config: &HostConfig) -> ExtensionInfo
     }
 }
 
-fn info_from(extension: &LoadedExtension, config: &HostConfig) -> ExtensionInfo {
-    ExtensionInfo {
+fn info_from(extension: &LoadedExtension, config: &HostConfig) -> PackInfo {
+    PackInfo {
         id: extension.manifest.id.clone(),
         name: extension.manifest.name.clone(),
         vendor: extension.manifest.vendor.clone(),

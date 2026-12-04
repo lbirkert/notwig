@@ -385,9 +385,9 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             #![allow(unsafe_code)]
 
             use teilbar_ext::abi::{alloc, free, with_bytes};
-            use teilbar_ext::{ABI_VERSION, AbiStatus, Extension, ExtensionBuilder};
+            use teilbar_ext::{ABI_VERSION, AbiStatus, Extension, ExtensionPackBuilder};
 
-            fn load_extension(extension: &mut ExtensionBuilder) {
+            fn load_extension(extension: &mut ExtensionPackBuilder) {
                 extension.set_host_calls(std::sync::Arc::new(WasmHostCalls));
                 super::#entrypoint(extension);
             }
@@ -451,9 +451,9 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             #![allow(unsafe_code)]
 
             use teilbar_ext::abi::with_bytes_ptr;
-            use teilbar_ext::{ABI_VERSION, AbiStatus, Extension, ExtensionBuilder};
+            use teilbar_ext::{ABI_VERSION, AbiStatus, Extension, ExtensionPackBuilder};
 
-            fn load_extension(extension: &mut ExtensionBuilder) {
+            fn load_extension(extension: &mut ExtensionPackBuilder) {
                 super::#entrypoint(extension);
             }
 

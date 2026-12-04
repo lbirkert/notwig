@@ -4,8 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use teilbar_ext::{
-    ExtensionInfo, ExtensionManifest, ExtensionPointDescriptor, ExtensionStatus,
-    TypedInterfaceDescriptor,
+    ExtensionPointDescriptor, PackInfo, PackManifest, PackStatus, TypedInterfaceDescriptor,
 };
 use wasmtime::Module;
 
@@ -39,13 +38,15 @@ impl ExtensionRuntime {
 
 pub(crate) struct LoadedExtension {
     pub(crate) dir: PathBuf,
-    pub(crate) manifest: ExtensionManifest,
+    pub(crate) manifest: PackManifest,
     pub(crate) enabled: bool,
     pub(crate) runtime: Option<ExtensionRuntime>,
     pub(crate) points: Vec<ExtensionPointDescriptor>,
     pub(crate) typed_implementations: Vec<String>,
     pub(crate) typed_interfaces: Vec<TypedInterfaceDescriptor>,
-    pub(crate) status: ExtensionStatus,
+    pub(crate) replaces: Vec<String>,
+    pub(crate) dependencies: Vec<String>,
+    pub(crate) status: PackStatus,
     pub(crate) error: Option<String>,
 }
 
@@ -55,7 +56,7 @@ pub(crate) struct LoadedExtensions {
     pub(crate) by_implementation: BTreeMap<String, String>,
     pub(crate) targets: BTreeMap<(String, u64, u32), Vec<teilbar_ext::RemoteTarget>>,
     pub(crate) points: BTreeMap<String, ExtensionPointDescriptor>,
-    pub(crate) infos: Vec<ExtensionInfo>,
+    pub(crate) infos: Vec<PackInfo>,
 }
 
 impl LoadedExtensions {

@@ -4,18 +4,18 @@ use serde::{Deserialize, Serialize};
 
 /// Lifecycle state of an installed extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ExtensionStatus {
+pub enum PackStatus {
     /// Found on disk but not yet loaded.
     Discovered,
     /// Loaded and ready.
     Loaded,
     /// Installed but explicitly disabled in settings.
     Disabled,
-    /// Discovery, validation, or loading failed; see `ExtensionInfo::error`.
+    /// Discovery, validation, or loading failed; see `PackInfo::error`.
     Failed,
 }
 
-impl ExtensionStatus {
+impl PackStatus {
     /// Returns the human-readable status label.
     #[must_use]
     pub const fn label(self) -> &'static str {
@@ -30,7 +30,7 @@ impl ExtensionStatus {
 
 /// Host-facing summary of an installed or discovered extension.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ExtensionInfo {
+pub struct PackInfo {
     /// Stable extension id from the manifest.
     pub id: String,
     /// Display name from the manifest.
@@ -46,7 +46,7 @@ pub struct ExtensionInfo {
     /// Host-defined capabilities declared by the manifest.
     pub capabilities: Vec<String>,
     /// Current lifecycle state.
-    pub status: ExtensionStatus,
+    pub status: PackStatus,
     /// Whether the extension is enabled in settings.
     pub enabled: bool,
     /// Number of typed implementations registered by this extension.
@@ -57,13 +57,13 @@ pub struct ExtensionInfo {
     /// SHA-256 of the ZIP that installed this extension, when known.
     #[serde(default)]
     pub installed_hash: Option<String>,
-    /// Failure detail when `status` is [`ExtensionStatus::Failed`].
+    /// Failure detail when `status` is [`PackStatus::Failed`].
     pub error: Option<String>,
 }
 
 /// Persisted per-extension settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ExtensionSettings {
+pub struct PackSettings {
     /// Whether the extension should be loaded.
     pub enabled: bool,
     /// SHA-256 of the ZIP last installed through the host.
@@ -71,7 +71,7 @@ pub struct ExtensionSettings {
     pub installed_hash: Option<String>,
 }
 
-impl Default for ExtensionSettings {
+impl Default for PackSettings {
     fn default() -> Self {
         Self {
             enabled: true,

@@ -2,11 +2,11 @@
 
 use std::path::{Component, Path};
 
-use teilbar_ext::manifest::ExtensionManifest;
+use teilbar_ext::manifest::PackManifest;
 
 use crate::error::{Error, Result};
 
-pub(super) fn sanitized_id(manifest: &ExtensionManifest) -> String {
+pub(super) fn sanitized_id(manifest: &PackManifest) -> String {
     manifest
         .id
         .chars()
@@ -44,7 +44,7 @@ pub(super) fn safe_relative(value: &str) -> Result<String> {
             .any(|component| !matches!(component, Component::Normal(_)))
     {
         return Err(Error::message(format!(
-            "package path must be relative and stay inside the extension: {value}"
+            "pack path must be relative and stay inside the extension: {value}"
         )));
     }
     Ok(path

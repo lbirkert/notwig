@@ -6,9 +6,7 @@ use std::process::Command;
 use crate::error::{Error, Result};
 use crate::target::{self as build_target, BuildTarget};
 
-use super::source::{
-    PackageMetadata, cargo_binary, package_metadata, read_manifest, resolve_source_dir,
-};
+use super::source::{PackMetadata, cargo_binary, pack_metadata, read_manifest, resolve_source_dir};
 
 /// Builds one target binary and leaves it in Cargo's target directory.
 pub fn build_entrypoint(
@@ -19,10 +17,10 @@ pub fn build_entrypoint(
     let target = resolve_target(target_name)?;
     let source_dir = resolve_source_dir(path)?;
     read_manifest(&source_dir)?;
-    let package = package_metadata(&source_dir)?;
+    let pack = pack_metadata(&source_dir)?;
     ensure_target_installed(target.rust_triple, install_targets)?;
-    build_package(&source_dir, &package, target)?;
-    let artifact = artifact_path(&package, target);
+    build_pack(&source_dir, &pack, target)?;
+    let artifact = artifact_path(&pack, target);
     if !artifact.is_file() {
         return Err(Error::message(format!(
             "cargo did not produce the expected entrypoint: {}",
@@ -45,15 +43,14 @@ pub(super) fn resolve_target(raw: &str) -> Result<BuildTarget> {
     })
 }
 
-pub(super) fn artifact_path(package: &PackageMetadata, target: BuildTarget) -> PathBuf {
-    package
-        .target_directory
+pub(super) fn artifact_path(pack: &PackMetadata, target: BuildTarget) -> PathBuf {
+    pack.target_directory
         .join(target.rust_triple)
         .join("release")
-        .join(target.artifact_name(&package.target_stem))
+        .join(target.artifact_name(&pack.target_stem))
 }
 
-fn build_package(source_dir: &Path, package: &PackageMetadata, target: BuildTarget) -> Result<()> {
+fn build_pack(source_dir: &Path, pack: &PackMetadata, target: BuildTarget) -> Result<()> {
     let cargo = cargo_binary();
     let status = Command::new(cargo)
         .arg("build")
@@ -67,7 +64,7 @@ fn build_package(source_dir: &Path, package: &PackageMetadata, target: BuildTarg
     if !status.success() {
         return Err(Error::message(format!(
             "cargo build failed for {} ({}). Install the Rust target with `rustup target add {}` or build on that target platform.",
-            target.canonical, package.target_stem, target.rust_triple
+            target.canonical, pack.target_stem, target.rust_triple
         )));
     }
     Ok(())

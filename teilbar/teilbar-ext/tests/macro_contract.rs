@@ -1,11 +1,12 @@
 #![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 use teilbar_ext::{
     Extension, ExtensionError, ExtensionPoint, ExtensionTrait, RemoteTarget, RuntimeRequest,
-    teilbar_ext_impl, teilbar_ext_trait,
+    teilbar_ext_trait,
 };
 
-pub const EP_ECHO: ExtensionPoint<dyn Echo> = ExtensionPoint::typed_single("test.echo");
-pub const EP_MANY_ECHO: ExtensionPoint<dyn Echo> = ExtensionPoint::typed_many("test.echo.many");
+pub const EP_ECHO: ExtensionPoint<dyn EchoDispatch> = ExtensionPoint::typed_single("test.echo");
+pub const EP_MANY_ECHO: ExtensionPoint<dyn EchoDispatch> =
+    ExtensionPoint::typed_many("test.echo.many");
 
 #[teilbar_ext_trait]
 pub trait Echo {
@@ -14,8 +15,7 @@ pub trait Echo {
 
 pub struct Echoer;
 
-#[teilbar_ext_impl(Echo)]
-impl Echoer {
+impl Echo for Echoer {
     async fn echo(&self, value: String) -> Result<String, ExtensionError> {
         Ok(value)
     }
@@ -80,8 +80,8 @@ fn macro_contract_round_trip() {
         .to_owned();
     let request = RuntimeRequest {
         target: RemoteTarget::new(implementation_id, 1),
-        trait_hash: <dyn Echo as ExtensionTrait>::HASH,
-        abi_version: <dyn Echo as ExtensionTrait>::ABI_VERSION,
+        trait_hash: <dyn EchoDispatch as ExtensionTrait>::HASH,
+        abi_version: <dyn EchoDispatch as ExtensionTrait>::ABI_VERSION,
         method: "echo".into(),
         payload: bitcode::serialize(&EchoRequest::echo {
             value: "hello".into(),

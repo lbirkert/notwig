@@ -27,17 +27,16 @@ pub(crate) fn expand_phase(item: TokenStream, phase: Phase) -> TokenStream {
     let export = format_ident!("teilbar_ext_{}", phase_name);
     let body = match phase {
         Phase::Preload => quote! {
-            match teilbar_ext::lifecycle::run_preload(|extension| {
-                super::#entrypoint(extension);
+            match teilbar_ext::lifecycle::run_preload(|pack| {
+                super::#entrypoint(pack);
             }) {
                 Ok(()) => AbiStatus::Ok.as_i32(),
                 Err(status) => status.as_i32(),
             }
         },
         Phase::Unload => quote! {
-            teilbar_ext::lifecycle::run_unload(|context| {
-                super::#entrypoint(context);
-            });
+
+            teilbar_ext::lifecycle::run_unload();
             AbiStatus::Ok.as_i32()
         },
     };

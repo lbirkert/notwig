@@ -1,10 +1,10 @@
 //! Command-line build and scaffolding support for Notwig extensions.
 //!
 //! The `cargo-teilbar` binary calls [`run`], which parses subcommands to
-//! scaffold a project or compile per-target entrypoint binaries and package
+//! scaffold a project or compile per-target entrypoint binaries and pack
 //! them into ZIPs. The [`build`], [`scaffold`], and [`target`] modules are also
 //! usable as a library by tooling that needs the same target table, build, and
-//! packaging behavior.
+//! packing behavior.
 
 #![forbid(unsafe_code)]
 
@@ -26,7 +26,7 @@ use clap::{CommandFactory, Parser, Subcommand};
     bin_name = "cargo teilbar",
     version,
     about = "Build and scaffold Notwig extensions",
-    long_about = "Build source extension projects into target-specific ZIP packages, or scaffold a new extension with a working device, manifest, and icon."
+    long_about = "Build source extension projects into target-specific ZIP packs, or scaffold a new extension with a working device, manifest, and icon."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -58,22 +58,22 @@ enum Command {
         #[arg(long = "id")]
         id: Option<String>,
     },
-    /// Build one entrypoint binary or package existing binaries into a ZIP.
+    /// Build one entrypoint binary or pack existing binaries into a ZIP.
     ///
     /// Use `--entrypoint <target>` on each target VM. Copy the produced
-    /// binaries into the same Cargo target directory, then run `--package` to
+    /// binaries into the same Cargo target directory, then run `--pack` to
     /// bundle every available target together.
     Build {
         /// Build only this target's entrypoint binary.
-        #[arg(long, value_name = "TARGET", conflicts_with = "package")]
+        #[arg(long, value_name = "TARGET", conflicts_with = "pack")]
         entrypoint: Option<String>,
         /// Package the target binaries already present in Cargo's target directory.
         #[arg(long)]
-        package: bool,
-        /// Targets to include when packaging (defaults to all available binaries).
+        pack: bool,
+        /// Targets to include when packing (defaults to all available binaries).
         #[arg(value_name = "TARGET")]
         targets: Vec<String>,
-        /// Extension directory containing extension.json (defaults to the current directory).
+        /// Extension directory containing pack.json (defaults to the current directory).
         #[arg(long, default_value = ".")]
         path: PathBuf,
         /// Directory for the generated ZIP.
@@ -113,7 +113,7 @@ pub fn run() -> Result<()> {
         Some(Command::Init { path, name, id }) => scaffold::init(path, name, id),
         Some(Command::Build {
             entrypoint,
-            package,
+            pack,
             targets,
             path,
             out_dir,
@@ -127,16 +127,16 @@ pub fn run() -> Result<()> {
                     ));
                 }
                 if name.is_some() {
-                    return Err(Error::message("--name is only valid with --package"));
+                    return Err(Error::message("--name is only valid with --pack"));
                 }
                 build::build_entrypoint(&target, Some(&path), !no_install_targets)?;
                 Ok(())
-            } else if package {
-                build::package_targets(&targets, Some(&path), &out_dir, name.as_deref())?;
+            } else if pack {
+                build::pack_targets(&targets, Some(&path), &out_dir, name.as_deref())?;
                 Ok(())
             } else {
                 Err(Error::message(
-                    "build requires --entrypoint <target> or --package",
+                    "build requires --entrypoint <target> or --pack",
                 ))
             }
         }

@@ -4,8 +4,7 @@
 use std::sync::Arc;
 
 use teilbar_ext::{
-    ABI_VERSION, ExtensionRegistrations, MAX_OUTPUT_BYTES, RuntimeRequest, RuntimeResponse,
-    TaskPoll,
+    ABI_VERSION, MAX_OUTPUT_BYTES, PackRegistrations, RuntimeRequest, RuntimeResponse, TaskPoll,
 };
 use wasmtime::{Engine, Instance, Linker, Memory, Module, Store, StoreLimitsBuilder, TypedFunc};
 
@@ -181,9 +180,7 @@ impl ExtensionInstance {
         check_status(status?)
     }
 
-    pub(crate) fn registrations(
-        &mut self,
-    ) -> Result<Option<ExtensionRegistrations>, ExtensionError> {
+    pub(crate) fn registrations(&mut self) -> Result<Option<PackRegistrations>, ExtensionError> {
         let Some(registrations) = self.registrations.clone() else {
             return Ok(None);
         };

@@ -17,25 +17,36 @@ It defines no built-in points; a host supplies its own contracts.
 | `panel` | yes | Re-export guest-egui panel frame types |
 | `full` | no | All of the above |
 
-Use `default-features = false` for data-only guests or for the packaging CLI.
+Use `default-features = false` for data-only guests or for the packing CLI.
 
 ## Example
 
 ```rust
-use teilbar_ext::{ExtensionBuilder, ExtensionError, ExtensionPoint, teilbar_ext};
-use teilbar_ext::prelude::*;
+use teilbar_ext::{
+    Cx, ExtensionError, ExtensionPackBuilder, ExtensionPoint,
+    teilbar_ext_pack, teilbar_ext_trait,
+};
 
-pub const EP_GREETER: ExtensionPoint<dyn Greeter> =
+pub const EP_GREETER: ExtensionPoint<dyn GreeterDispatch> =
     ExtensionPoint::typed_single("com.example.greeter");
 
-#[teilbar_ext::teilbar_ext_trait]
+#[teilbar_ext_trait]
 pub trait Greeter {
-    async fn greet(&self, name: String) -> Result<String, ExtensionError>;
+    async fn greet(&self, cx: &Cx, name: String) -> Result<String, ExtensionError>;
 }
 
-#[teilbar_ext(load)]
-pub fn load(extension: &mut ExtensionBuilder) {
-    // extension.register_extension(EP_GREETER, MyGreeter)?;
+pub struct MyGreeter;
+impl Greeter for MyGreeter {
+    async fn greet(&self, cx: &Cx, name: String) -> Result<String, ExtensionError> {
+        let _ = cx;
+        Ok(format!("Hello, {name}!"))
+    }
+}
+
+#[teilbar_ext_pack]
+pub fn pack(builder: &mut ExtensionPackBuilder) {
+    builder.define(EP_GREETER);
+    builder.add(EP_GREETER, || MyGreeter);
 }
 ```
 

@@ -20,7 +20,7 @@ impl BuildTarget {
         format!("{}{stem}.{}", self.lib_prefix, self.extension)
     }
 
-    /// Returns the packaged entrypoint file name for `stem`.
+    /// Returns the packed entrypoint file name for `stem`.
     #[must_use]
     pub fn entrypoint_name(self, stem: &str) -> String {
         format!("{stem}.{}", self.extension)

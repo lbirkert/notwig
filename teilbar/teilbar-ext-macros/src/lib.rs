@@ -1,133 +1,54 @@
-//! Procedural macros for defining Notwig extension entrypoints and interfaces.
+//! Procedural macros for defining Teilbar extension packs and interfaces.
 //!
-//! This crate provides [`teilbar_ext`] for lifecycle phases, the legacy
-//! [`teilbar_extension`] alias for the load phase, [`teilbar_ext_trait`] for typed
-//! interface traits, and [`teilbar_ext_impl`] for typed implementation dispatch.
-//! It is re-exported by `teilbar-ext-api`; extension authors normally use that
-//! re-export.
+//! This crate provides [`teilbar_ext_pack`] for declarative extension packs and
+//! [`teilbar_ext_trait`] for typed interface traits. It is re-exported by
+//! `teilbar-ext`; extension authors normally use that re-export.
 
 #![forbid(unsafe_code)]
 
 use proc_macro::TokenStream;
 
 mod expand;
-mod impl_macro;
 mod trait_macro;
 
-use expand::{Phase, expand_load, expand_phase};
+use expand::expand_pack;
 
-/// Generates the Notwig extension ABI around a load-phase entrypoint.
-///
-/// This is the legacy single-entrypoint attribute. New extensions should use
-/// [`macro@teilbar_ext`] with explicit phases.
+/// Declares one extension pack.
 ///
 /// ```ignore
-/// #[teilbar_extension]
-/// pub fn extension(extension: &mut teilbar_ext::ExtensionBuilder) {
-///     extension.register_device_extension(
-///         <MyDevice as teilbar_ext::DeviceExtension>::new(),
-///     );
+/// #[teilbar_ext_pack]
+/// fn build(pack: &mut ExtensionPackBuilder) {
+///     pack.define(EP_HELLO);
+///     pack.replace(EP_STATUS);
+///     pack.add(EP_OTHER, || Greeter::default());
+///     pack.add(EP_STATUS, || MyStatus::default());
 /// }
 /// ```
 ///
-/// The entrypoint runs once, lazily, when the host first calls an ABI export.
-/// Each extension must contain exactly one load-phase entrypoint.
-///
-/// The macro emits a WASM ABI when compiled for `wasm32-unknown-unknown` and a
-/// native shared-library ABI for every other target. Native exports pass
-/// ordinary process pointers, so audio is processed in the host's buffer
-/// without a copy.
-///
-/// # Entrypoint signature
-///
-/// The annotated function must be a non-`async` function taking exactly one
-/// `&mut teilbar_ext::ExtensionBuilder` argument. A duplicate annotation in
-/// one crate produces conflicting `teilbar_*` exports at link time.
-///
-/// # Generated exports
-///
-/// Both ABIs export `teilbar_abi_version`, `teilbar_ext_load`,
-/// `teilbar_ext_registrations`,
-/// `teilbar_device_describe`, `teilbar_device_create`, `teilbar_device_destroy`,
-/// `teilbar_device_prepare`, `teilbar_device_set_param`, `teilbar_device_process`,
-/// `teilbar_device_latency`, `teilbar_device_draw`, and `teilbar_ext_invoke`.
-/// The WASM build additionally exports `teilbar_alloc`
-/// and `teilbar_free` for the host scratch heap.
-///
-/// # ABI and panics
-///
-/// The host requires an exact `teilbar_ext::ABI_VERSION` match. The generated
-/// exports wrap recoverable bodies in `std::panic::catch_unwind`: status calls
-/// return `AbiStatus::Error`, pointer-returning calls return null/empty, and
-/// `destroy` swallows the panic. This only helps builds that unwind; a
-/// `panic = "abort"` WASM module or native library still aborts, and a WASM trap
-/// cannot be recovered by the host. Return `teilbar_ext::AbiStatus` errors
-/// instead of panicking for recoverable failures.
+/// The closure runs once and records point definitions, typed factories, `set`
+/// claims, and unload callbacks. The macro emits the three ABI phases from that
+/// single recording. Pack metadata and targets live in `pack.json`.
 #[proc_macro_attribute]
-pub fn teilbar_extension(attr: TokenStream, item: TokenStream) -> TokenStream {
-    if !attr.is_empty() {
-        return syn::Error::new(
-            proc_macro2::Span::call_site(),
-            "teilbar_extension takes no options; use teilbar_ext(load) for the phased form",
-        )
-        .to_compile_error()
-        .into();
-    }
-    expand_load(item)
+pub fn teilbar_ext_pack(attr: TokenStream, item: TokenStream) -> TokenStream {
+    expand_pack(attr, item)
 }
 
-/// Marks one extension lifecycle phase.
-///
-/// Supported forms are `#[teilbar_ext(preload)]`, `#[teilbar_ext(load)]`, and
-/// `#[teilbar_ext(unload)]`. One binary may define at most one function per
-/// phase. Preload declares extension points, load registers implementations and
-/// contributions, and unload releases extension-owned resources.
-///
-/// `load` generates the main extension ABI and is required for packages that
-/// expose devices, commands, or sub-editors. The other phases are optional.
-#[proc_macro_attribute]
-pub fn teilbar_ext(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let phase = attr.to_string();
-    match phase.trim() {
-        "load" => expand_load(item),
-        "preload" => expand_phase(item, Phase::Preload),
-        "unload" => expand_phase(item, Phase::Unload),
-        _ => syn::Error::new(
-            proc_macro2::Span::call_site(),
-            "teilbar_ext expects preload, load, or unload",
-        )
-        .to_compile_error()
-        .into(),
-    }
-}
-
-/// Generates an RPC handle, wire request/response types, and a dispatcher for a trait.
+/// Generates the wire protocol and dispatch machinery for an extension trait.
 ///
 /// ```ignore
 /// #[teilbar_ext_trait]
 /// pub trait Echo {
-///     async fn echo(&self, value: String) -> Result<String, teilbar_ext::ExtensionError>;
-/// }
-/// ```
-///
-/// The attribute argument is an `"interface.id@version"` string. Methods take
-/// `&self` followed by their wire arguments, have no generics or lifetime
-/// parameters, and return `Result<T, ExtensionError>`. Arguments and return
-/// values must be bitcode-serializable. The runtime context is injected into
-/// implementations, not into this interface.
-#[proc_macro_attribute]
-pub fn teilbar_ext_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
-    trait_macro::expand(attr, item)
-}
-
-/// Generates typed dispatch for an inherent implementation block.
-///
-/// ```ignore
-/// #[teilbar_ext_impl(Echo)]
-/// impl Echoer {
-///     fn echo(
+///     async fn echo(
 ///         &self,
-///         context: &teilbar_ext::ExtensionContext<'_>,
+///         cx: &teilbar_ext::Cx,
+///         value: String,
+///     ) -> Result<String, teilbar_ext::ExtensionError>;
+/// }
+///
+/// impl Echo for Echoer {
+///     async fn echo(
+///         &self,
+///         cx: &teilbar_ext::Cx,
 ///         value: String,
 ///     ) -> Result<String, teilbar_ext::ExtensionError> {
 ///         Ok(value)
@@ -135,12 +56,13 @@ pub fn teilbar_ext_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// }
 /// ```
 ///
-/// The implementation method may take `&ExtensionContext<'_>` immediately after
-/// `&self`; that parameter is injected by the runtime and is not part of the
-/// wire request. Remaining parameters must match the interface method's
-/// arguments by name and type. The implementation id is `module_path!()` plus
-/// the implementing type name.
+/// Methods take `&self`, optionally a task context as the first argument, then
+/// wire arguments, and return `Result<T, ExtensionError>`. The context and
+/// its type are excluded from the wire request and from the interface hash.
+/// Implementations only need `impl Trait for Type`; the macro generates a local
+/// wrapper and the dispatch glue, so registration takes the implementation
+/// directly. Points name the generated object-safe `TraitDispatch` trait.
 #[proc_macro_attribute]
-pub fn teilbar_ext_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
-    impl_macro::expand(attr, item)
+pub fn teilbar_ext_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
+    trait_macro::expand(attr, item)
 }

@@ -1,10 +1,9 @@
 //! Author-facing SDK for Teilbar extensions.
 //!
-//! An extension implements host-defined traits, registers them during a
-//! [`ExtensionBuilder`] load phase, optionally declares extension points in a
-//! [`PreloadBuilder`] phase, and releases resources in an [`UnloadContext`]
-//! phase. Each phase is annotated with `#[teilbar_ext(preload)]`,
-//! `#[teilbar_ext(load)]`, or `#[teilbar_ext(unload)]`.
+//! An extension implements host-defined traits and declares one
+//! [`ExtensionPackBuilder`] pack. `#[teilbar_ext_pack]` runs that declaration
+//! once, records point definitions, factories, `set` claims, and unload
+//! callbacks, then replays them across the three ABI phases.
 //!
 //! Teilbar defines no built-in extension points. A host defines its own
 //! points and contract traits; this crate only provides the runtime, the wire
@@ -38,30 +37,29 @@ pub use bitcode;
 pub use config::{CONFIG_VERSION, ExtensionConfig};
 pub use extension::Extension;
 pub use extension_point::{Cardinality, ExtensionPoint};
-pub use index::{ExtensionIndexEntry, ExtensionIndexUrl};
-pub use lifecycle::{ExtensionBuilder, PreloadBuilder, UnloadContext};
+pub use index::{PackIndexEntry, PackIndexUrl};
+pub use lifecycle::{ExtensionPackBuilder, UnloadContext};
 pub use manifest::{
-    CURRENT_MANIFEST_VERSION, ExtensionEntryPoint, ExtensionInclude, ExtensionManifest,
-    ManifestError,
+    CURRENT_MANIFEST_VERSION, ManifestError, PackEntryPoint, PackInclude, PackManifest,
 };
 pub use postcard;
 pub use registration::{
-    ExtensionPointDescriptor, ExtensionRegistrations, REGISTRATION_MANIFEST_VERSION,
+    ExtensionPointDescriptor, PackRegistrations, REGISTRATION_MANIFEST_VERSION,
     TypedInterfaceDescriptor,
 };
 pub use registry::{CoreExtensionRegistry, ExtensionContext, RegistryError};
 pub use rpc::{
-    ErasedExtensionInstance, ExtensionError, ExtensionInstance, ExtensionTrait, RegistrationError,
-    RemoteTarget, RpcTransport, SharedRpcTransport,
+    ErasedExtensionInstance, ExtensionError, ExtensionTrait, RegistrationError, RemoteTarget,
+    RpcTransport, SharedRpcTransport,
 };
 pub use runtime::{RuntimeRequest, RuntimeResponse};
 pub use serde;
-pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};
+pub use status::{PackInfo, PackSettings, PackStatus};
 pub use target::{self as targets, is_native, is_supported, is_wasm};
 pub use task::{Cx, HostApi, HostCallRequest, HostCalls, LocalHostCalls, Task, TaskPoll, block_on};
 
 #[cfg(feature = "macros")]
-pub use teilbar_ext_macros::{teilbar_ext, teilbar_ext_impl, teilbar_ext_trait};
+pub use teilbar_ext_macros::{teilbar_ext_pack, teilbar_ext_trait};
 
 #[cfg(feature = "ui")]
 pub use crate::ui::{
@@ -86,11 +84,11 @@ pub use crate::ui::{
 /// Prelude for extension authors.
 pub mod prelude {
     pub use crate::{
-        Cx, ExtensionBuilder, ExtensionError, ExtensionPoint, ExtensionTrait, PreloadBuilder, Task,
+        Cx, ExtensionError, ExtensionPackBuilder, ExtensionPoint, ExtensionTrait, Task,
         UnloadContext,
     };
     #[cfg(feature = "macros")]
-    pub use teilbar_ext_macros::{teilbar_ext, teilbar_ext_impl, teilbar_ext_trait};
+    pub use teilbar_ext_macros::{teilbar_ext_pack, teilbar_ext_trait};
     #[cfg(feature = "ui")]
     pub use teilbar_ui::{
         PointerButton, Response, Sense, SurfaceStyle, TextWrapMode, Theme, UiAction, UiAssets,

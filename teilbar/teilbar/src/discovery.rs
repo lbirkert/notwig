@@ -1,6 +1,6 @@
 use std::path::{Component, Path, PathBuf};
 
-use teilbar_ext::{ExtensionManifest, target};
+use teilbar_ext::{PackManifest, target};
 
 use crate::error::ExtensionError;
 
@@ -10,7 +10,7 @@ const MAX_ENTRY_BYTES: u64 = 64 * 1024 * 1024;
 #[derive(Debug, Clone)]
 pub struct DiscoveredExtension {
     /// Parsed and validated manifest.
-    pub manifest: ExtensionManifest,
+    pub manifest: PackManifest,
     /// Extension directory.
     pub dir: PathBuf,
     /// Absolute path to the selected entrypoint binary.
@@ -88,10 +88,10 @@ pub fn discover(root: &Path) -> Result<DiscoveryReport, ExtensionError> {
 }
 
 fn load_one(dir: &Path) -> Result<DiscoveredExtension, (Option<String>, String)> {
-    let manifest_path = dir.join("extension.json");
+    let manifest_path = dir.join("pack.json");
     let text = std::fs::read_to_string(&manifest_path)
         .map_err(|error| (None, format!("read {}: {error}", manifest_path.display())))?;
-    let manifest: ExtensionManifest = serde_json::from_str(&text)
+    let manifest: PackManifest = serde_json::from_str(&text)
         .map_err(|error| (None, format!("parse {}: {error}", manifest_path.display())))?;
     let id = Some(manifest.id.clone());
     manifest

@@ -1,10 +1,25 @@
 # Summary
 
-- [Overview](00_overview.md)
-- [Extension Model](01_extension_model.md)
-- [Host Integration](02_host_integration.md)
-- [Authoring Extensions](03_authoring.md)
-- [UiBuilder](04_ui_builder.md)
-- [ABI and Packaging](05_abi_and_packaging.md)
-- [Everything is an Extension](06_everything_is_an_extension.md)
-- [UiBuilder Parity](07_ui_parity.md)
+[Introduction](introduction.md)
+[Philosophy](philosophy.md)
+
+# Learning the Basics
+
+- [The Five Ideas](ideas.md)
+- [Your First Application](first-application.md)
+- [Points and Contracts](points-and-contracts.md)
+
+# Building an Application
+
+- [Implementing an Extension](implementing-extensions.md)
+- [Drawing the UI](drawing-the-ui.md)
+- [Composition](composition.md)
+
+# Extension Packs
+
+- [What is a Pack?](packs.md)
+- [Building and Installing](build-and-install.md)
+
+# Technical Reference
+
+- [Core Concepts](technical/core_concepts.md)

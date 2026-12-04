@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use app::DemoApp;
 use content::ContentView;
-use contract::{App, EP_APP, EP_CONTENT, EP_HEADER, EP_SIDEBAR, EP_STATUS, Page};
+use contract::{EP_APP, EP_CONTENT, EP_HEADER, EP_SIDEBAR, EP_STATUS, Page};
 use eframe::egui;
 use header::HeaderView;
 use sidebar::SidebarView;

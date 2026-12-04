@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use teilbar_ext::{ExtensionRegistrations, RuntimeRequest, RuntimeResponse, TaskPoll};
+use teilbar_ext::{PackRegistrations, RuntimeRequest, RuntimeResponse, TaskPoll};
 
 use crate::abi::{ExtensionEngines, ExtensionInstance as WasmInstance};
 use crate::call_state::{HostCallState, QueuedCall};
@@ -77,9 +77,7 @@ impl ExtensionInstance {
         }
     }
 
-    pub(crate) fn registrations(
-        &mut self,
-    ) -> Result<Option<ExtensionRegistrations>, ExtensionError> {
+    pub(crate) fn registrations(&mut self) -> Result<Option<PackRegistrations>, ExtensionError> {
         match self {
             Self::Wasm(instance) => instance.registrations(),
         }

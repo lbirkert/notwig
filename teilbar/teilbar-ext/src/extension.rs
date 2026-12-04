@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -7,13 +7,11 @@ use std::task::{Context, Poll, Waker};
 
 use crate::abi::{pack_ptr_len, packed_pointer};
 use crate::extension_point::ExtensionPoint;
-use crate::registration::{
-    ExtensionPointDescriptor, ExtensionRegistrations, TypedInterfaceDescriptor,
-};
+use crate::registration::{ExtensionPointDescriptor, PackRegistrations, TypedInterfaceDescriptor};
 use crate::registry::ExtensionContext;
 use crate::rpc::{
-    ErasedExtensionInstance, ExtensionError, ExtensionInstance, ExtensionTrait, RegistrationError,
-    RemoteTarget, RpcTransport, SharedRpcTransport,
+    ErasedExtensionInstance, ExtensionError, ExtensionTrait, RegistrationError, RemoteTarget,
+    RpcTransport, SharedRpcTransport,
 };
 use crate::runtime::{RuntimeRequest, RuntimeResponse};
 use crate::task::{Cx, HostCalls, TaskPoll};
@@ -29,6 +27,9 @@ pub struct Extension {
     host_calls: OnceLock<Arc<dyn HostCalls>>,
     tasks: Mutex<BTreeMap<u64, GuestTask>>,
     last_task_bytes: Mutex<Vec<u8>>,
+    add_points: BTreeSet<String>,
+    replace_points: BTreeSet<String>,
+    dependencies: BTreeSet<String>,
     next_task: AtomicU64,
     next_implementation: AtomicU64,
     self_weak: OnceLock<Weak<Extension>>,
@@ -51,6 +52,9 @@ impl Extension {
             host_calls: OnceLock::new(),
             tasks: Mutex::new(BTreeMap::new()),
             last_task_bytes: Mutex::new(Vec::new()),
+            add_points: BTreeSet::new(),
+            replace_points: BTreeSet::new(),
+            dependencies: BTreeSet::new(),
             next_task: AtomicU64::new(0),
             next_implementation: AtomicU64::new(0),
             self_weak: OnceLock::new(),
@@ -87,7 +91,8 @@ impl Extension {
     ) -> Result<(), RegistrationError>
     where
         T: ExtensionTrait + ?Sized + 'static,
-        I: ExtensionInstance<T> + 'static,
+        I: Into<T::Instance<I>>,
+        T::Instance<I>: ErasedExtensionInstance + 'static,
     {
         let index = self.next_implementation.fetch_add(1, Ordering::Relaxed) + 1;
         let implementation_id = format!("{}#{index}", std::any::type_name::<I>());
@@ -106,7 +111,8 @@ impl Extension {
     ) -> Result<(), RegistrationError>
     where
         T: ExtensionTrait + ?Sized + 'static,
-        I: ExtensionInstance<T> + 'static,
+        I: Into<T::Instance<I>>,
+        T::Instance<I>: ErasedExtensionInstance + 'static,
     {
         let implementation_id = implementation_id.into();
         let entries = self
@@ -119,7 +125,8 @@ impl Extension {
                 point.id()
             )));
         }
-        entries.insert(implementation_id, instance.into_erased());
+        let instance: T::Instance<I> = instance.into();
+        entries.insert(implementation_id, Box::new(instance));
         Ok(())
     }
 
@@ -372,6 +379,47 @@ impl Extension {
             .insert(descriptor.id.clone(), descriptor);
     }
 
+    /// Records a point this pack contributes to with `add`.
+    pub(crate) fn record_add(&mut self, id: String) {
+        self.add_points.insert(id);
+    }
+
+    /// Records a point this pack replaces.
+    pub(crate) fn record_replace(&mut self, id: String) {
+        self.replace_points.insert(id);
+    }
+
+    /// Records a point this pack needs but does not define.
+    pub(crate) fn record_dependency(&mut self, id: String) {
+        self.dependencies.insert(id);
+    }
+
+    pub(crate) fn declared_adds(&self) -> Vec<String> {
+        self.add_points.iter().cloned().collect()
+    }
+
+    pub(crate) fn declared_replaces(&self) -> Vec<String> {
+        self.replace_points.iter().cloned().collect()
+    }
+
+    pub(crate) fn declared_dependencies(&self) -> Vec<String> {
+        self.dependencies.iter().cloned().collect()
+    }
+
+    /// Stores an already-erased implementation under a generated id.
+    pub(crate) fn register_erased(
+        &mut self,
+        point_id: String,
+        instance: Box<dyn ErasedExtensionInstance>,
+    ) {
+        let index = self.next_implementation.fetch_add(1, Ordering::Relaxed) + 1;
+        let id = format!("erased#{index}");
+        self.typed_extensions
+            .entry(point_id)
+            .or_default()
+            .insert(id, instance);
+    }
+
     /// Returns the declared extension point ids in stable order.
     pub fn extension_points(&self) -> impl Iterator<Item = &str> {
         self.extension_points.keys().map(String::as_str)
@@ -379,11 +427,13 @@ impl Extension {
 
     /// Returns the bounded runtime registration manifest.
     #[must_use]
-    pub fn registrations(&self) -> ExtensionRegistrations {
-        ExtensionRegistrations {
+    pub fn registrations(&self) -> PackRegistrations {
+        PackRegistrations {
             version: crate::registration::REGISTRATION_MANIFEST_VERSION,
             points: self.extension_points.values().cloned().collect(),
             typed_interfaces: self.typed_registrations(),
+            replaces: self.declared_replaces(),
+            dependencies: self.declared_dependencies(),
         }
     }
 

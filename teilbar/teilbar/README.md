@@ -4,7 +4,7 @@ Host runtime and loader for the Teilbar extension platform.
 
 ## Purpose
 
-`teilbar` discovers extension packages, validates manifests, loads WASM modules,
+`teilbar` discovers extension packs, validates manifests, loads WASM modules,
 owns the typed-call scheduler, resolves extension points, delivers UI assets,
 and hosts panel frames. It defines no extension points and no domain types.
 
@@ -28,7 +28,7 @@ point allowlist, and uses `teilbar-ext` on the extension side.
 | Module | Contents |
 | --- | --- |
 | `host` | `ExtensionHost`, `HostConfig`, load/routing |
-| `discovery` | package directory scan and entrypoint selection |
+| `discovery` | pack directory scan and entrypoint selection |
 | `archive` / `install` | ZIP validation, install, uninstall |
 | `scheduler` | host-global sequential call stack |
 | `call_state` | guest host-call queue and target table |

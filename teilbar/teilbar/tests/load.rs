@@ -1,6 +1,6 @@
 use std::fs;
 
-use teilbar::{ExtensionHost, HostConfig, teilbar_ext::ExtensionStatus};
+use teilbar::{ExtensionHost, HostConfig, teilbar_ext::PackStatus};
 
 const WAT: &str = r#"
 (module
@@ -18,7 +18,7 @@ fn loads_a_minimal_wasm_extension() {
     let extension = root.path().join("com.example.hello");
     fs::create_dir(&extension).unwrap();
     fs::write(
-        extension.join("extension.json"),
+        extension.join("pack.json"),
         r#"{
   "manifest_version": 1,
   "id": "com.example.hello",
@@ -37,6 +37,6 @@ fn loads_a_minimal_wasm_extension() {
 
     let host = ExtensionHost::load(root.path(), &HostConfig::default()).unwrap();
     assert_eq!(host.infos().len(), 1);
-    assert_eq!(host.infos()[0].status, ExtensionStatus::Loaded);
+    assert_eq!(host.infos()[0].status, PackStatus::Loaded);
     assert_eq!(host.infos()[0].id, "com.example.hello");
 }

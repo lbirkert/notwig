@@ -1,10 +1,11 @@
-use teilbar_ext::{ExtensionError, teilbar_ext_impl};
+use teilbar_ext::ExtensionError;
+
+use crate::contract::Status;
 
 /// One footer contribution.
 pub struct VersionStatus;
 
-#[teilbar_ext_impl(crate::contract::Status)]
-impl VersionStatus {
+impl Status for VersionStatus {
     async fn text(&self) -> Result<String, ExtensionError> {
         Ok("Teilbar 1.0".into())
     }
@@ -22,8 +23,7 @@ impl CountStatus {
     }
 }
 
-#[teilbar_ext_impl(crate::contract::Status)]
-impl CountStatus {
+impl Status for CountStatus {
     async fn text(&self) -> Result<String, ExtensionError> {
         Ok(self.text.clone())
     }

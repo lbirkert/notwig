@@ -1,0 +1,11 @@
+[book]
+title = "The Teilbar Book"
+description = "A gentle guide to building composable applications with Teilbar"
+authors = ["Notwig contributors"]
+language = "en"
+src = "docs"
+
+[output.html]
+default-theme = "light"
+additional-css = []
+git-repository-url = "https://github.com/lbirkert/notwig"

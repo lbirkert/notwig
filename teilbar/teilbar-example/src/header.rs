@@ -1,13 +1,13 @@
-use teilbar_ext::{ExtensionError, UiBuilder, teilbar_ext_impl};
+use teilbar_ext::{ExtensionError, UiBuilder};
 
+use crate::contract::Header;
 use crate::style::DemoStyle;
 
 /// Top bar extension.
 #[derive(Default)]
 pub struct HeaderView;
 
-#[teilbar_ext_impl(crate::contract::Header)]
-impl HeaderView {
+impl Header for HeaderView {
     async fn draw(&self, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let style = DemoStyle::default();
         let header_style = style

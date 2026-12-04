@@ -23,7 +23,7 @@ pub enum ExtensionError {
     ArchiveTooLarge,
     #[error("extension archive path is unsafe: {0}")]
     UnsafeArchivePath(String),
-    #[error("extension archive is missing extension.json")]
+    #[error("extension archive is missing pack.json")]
     MissingManifest,
     #[error("extension id mismatch: expected {expected}, found {found}")]
     ExtensionIdMismatch { expected: String, found: String },

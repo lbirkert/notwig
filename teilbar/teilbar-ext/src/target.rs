@@ -1,7 +1,7 @@
 //! Extension target identifiers and platform matching.
 //!
-//! `extension.json` entrypoints name a target such as `wasm` or
-//! `macos-aarch64`. Manifests are enumerated in order, so a package can list
+//! `pack.json` entrypoints name a target such as `wasm` or
+//! `macos-aarch64`. Manifests are enumerated in order, so a pack can list
 //! its preferred native build first and a portable WASM build last.
 
 /// WebAssembly target, run by `wasmtime` on native and by the browser API on

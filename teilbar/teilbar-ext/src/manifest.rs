@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 use crate::ABI_VERSION;
 use crate::target;
 
-/// One target-specific entrypoint binary inside a package.
+/// One target-specific entrypoint binary inside a pack.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ExtensionEntryPoint {
+pub struct PackEntryPoint {
     /// Relative path to the WASM module or native shared library.
     #[serde(alias = "file")]
     pub entrypoint: String,
@@ -15,9 +15,9 @@ pub struct ExtensionEntryPoint {
     pub target: String,
 }
 
-/// Extra file included in a package build.
+/// Extra file included in a pack build.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ExtensionInclude {
+pub struct PackInclude {
     /// Relative path inside the extension source directory.
     pub path: String,
     /// Optional build target that gates this include.
@@ -25,13 +25,13 @@ pub struct ExtensionInclude {
     pub target: Option<String>,
 }
 
-/// Parsed `extension.json` manifest.
+/// Parsed `pack.json` manifest.
 ///
 /// Teilbar deliberately keeps this manifest small. A host may interpret
 /// `capabilities` however it wants; Teilbar does not assign semantics to them.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ExtensionManifest {
+pub struct PackManifest {
     /// Manifest layout version.
     #[serde(default = "default_manifest_version")]
     pub manifest_version: u32,
@@ -48,19 +48,22 @@ pub struct ExtensionManifest {
     pub api_version: u32,
     /// Target-specific entrypoints, in host preference order.
     #[serde(default)]
-    pub entrypoints: Vec<ExtensionEntryPoint>,
+    pub entrypoints: Vec<PackEntryPoint>,
     /// Source-only asset includes consumed by `cargo teilbar`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub includes: Vec<ExtensionInclude>,
+    pub includes: Vec<PackInclude>,
     /// Host-defined optional capabilities.
     #[serde(default)]
     pub capabilities: Vec<String>,
     /// Optional description.
     #[serde(default)]
     pub description: Option<String>,
-    /// Optional relative path to a package image.
+    /// Optional relative path to a pack image.
     #[serde(default)]
     pub image: Option<String>,
+    /// Targets declared for this pack by its author (CLI build/pack config).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub targets: Vec<String>,
 }
 
 /// Current manifest layout version.
@@ -70,10 +73,10 @@ const fn default_manifest_version() -> u32 {
     1
 }
 
-impl ExtensionManifest {
-    /// Validates an installed package manifest.
+impl PackManifest {
+    /// Validates an installed pack manifest.
     ///
-    /// Installed packages must declare at least one entrypoint.
+    /// Installed packs must declare at least one entrypoint.
     pub fn validate(&self) -> Result<(), ManifestError> {
         self.validate_with_entrypoints(true)
     }
@@ -81,7 +84,7 @@ impl ExtensionManifest {
     /// Validates a source manifest used by `cargo teilbar`.
     ///
     /// Source manifests may omit `entrypoints`; the CLI adds the selected
-    /// target entrypoint before packaging.
+    /// target entrypoint before packing.
     pub fn validate_source(&self) -> Result<(), ManifestError> {
         self.validate_with_entrypoints(false)
     }
@@ -156,7 +159,7 @@ impl ExtensionManifest {
 
     /// Returns the first entrypoint this host can load, in manifest order.
     #[must_use]
-    pub fn entry_for(&self, supports: impl Fn(&str) -> bool) -> Option<&ExtensionEntryPoint> {
+    pub fn entry_for(&self, supports: impl Fn(&str) -> bool) -> Option<&PackEntryPoint> {
         self.entrypoints
             .iter()
             .find(|entry| supports(&entry.target))
@@ -164,7 +167,7 @@ impl ExtensionManifest {
 
     /// Returns the first entrypoint matching a canonical target.
     #[must_use]
-    pub fn entry_for_target(&self, wanted: &str) -> Option<&ExtensionEntryPoint> {
+    pub fn entry_for_target(&self, wanted: &str) -> Option<&PackEntryPoint> {
         let wanted = target::canonical(wanted)?;
         self.entrypoints
             .iter()
@@ -177,15 +180,15 @@ fn validate_relative_image(image: &str) -> Result<(), ManifestError> {
 }
 
 fn validate_relative_path(value: &str, label: &str) -> Result<(), ManifestError> {
-    if !is_package_relative_path(value) {
+    if !is_pack_relative_path(value) {
         return Err(ManifestError::Invalid(format!(
-            "{label} must be a relative path inside the package"
+            "{label} must be a relative path inside the pack"
         )));
     }
     Ok(())
 }
 
-pub(crate) fn is_package_relative_path(value: &str) -> bool {
+pub(crate) fn is_pack_relative_path(value: &str) -> bool {
     let path = Path::new(value);
     !value.trim().is_empty()
         && !path.is_absolute()
