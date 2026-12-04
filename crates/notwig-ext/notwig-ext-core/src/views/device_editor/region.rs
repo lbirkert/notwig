@@ -223,6 +223,11 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
             }
 
             let spec = state.ui.registry.resolve_latest(&device.type_id).cloned();
+            let is_plugin = state
+                .runtime
+                .plugins
+                .iter()
+                .any(|plugin| plugin.type_id == device.type_id);
             let extension_panel = matches!(
                 super::renderer::device_renderer(spec.as_ref()),
                 super::renderer::DeviceRendererKind::Extension(_)
@@ -352,80 +357,118 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
                 );
             }
             if let Some(spec) = spec {
-                let mut params = column.column(4.0, Padding::ZERO);
-                for param in spec.params.iter().take(12) {
-                    let value = device
-                        .param_values
-                        .get(&param.id)
-                        .cloned()
-                        .unwrap_or_else(|| param.default.clone());
-                    match param.kind {
-                        ParamKind::Continuous => {
-                            let mut slider_value = value.as_f64().unwrap_or(0.0) as f32;
-                            let response = notwig_ui::widgets::slider(
-                                &mut params,
-                                format!("device.param.{}", param.id),
-                                &mut slider_value,
-                                param.range.min as f32,
-                                param.range.max as f32,
-                                180.0,
-                            );
-                            if response.dragged() || response.pressed() {
-                                state.ui.emit(UiIntent::SetParam {
-                                    device_id: device.id,
-                                    param_id: param.id,
-                                    value: ParamValue::F64(f64::from(slider_value)),
-                                });
-                            }
-                            params.label_with_style(
-                                format!(
-                                    "{} · {}",
-                                    param.name,
-                                    crate::format_param(param.unit, f64::from(slider_value))
-                                ),
-                                UiTextStyle {
-                                    font: UiFont::proportional(11.0),
-                                    color: theme.text_muted,
-                                },
-                            );
-                        }
-                        ParamKind::Bool => {
-                            let mut enabled = matches!(value, ParamValue::Bool(true));
-                            if notwig_ui::widgets::checkbox(
-                                &mut params,
-                                format!("device.param.{}", param.id),
-                                &param.name,
-                                &mut enabled,
-                            )
+                if is_plugin {
+                    let mut search = column.row(4.0, Padding::ZERO);
+                    notwig_ui::widgets::text_edit_hint(
+                        &mut search,
+                        "device.param.search",
+                        &mut state.ui.device_param_search,
+                        "Search parameters",
+                    );
+                    if !state.ui.device_param_search.is_empty()
+                        && search
+                            .button_with_id("device.param.search.clear", "×")
                             .pressed()
-                            {
-                                state.ui.emit(UiIntent::SetParam {
-                                    device_id: device.id,
-                                    param_id: param.id,
-                                    value: ParamValue::Bool(enabled),
-                                });
-                            }
-                        }
-                        ParamKind::Enum | ParamKind::Discrete => {
-                            let current = value.as_f64().unwrap_or(0.0) as u32;
-                            let count = param.range.enum_values.unwrap_or(1).max(1);
-                            if params
-                                .button_with_id(
-                                    format!("device.param.{}", param.id),
-                                    format!("{} · {}", param.name, current),
-                                )
-                                .pressed()
-                            {
-                                state.ui.emit(UiIntent::SetParam {
-                                    device_id: device.id,
-                                    param_id: param.id,
-                                    value: ParamValue::EnumIndex((current + 1) % count),
-                                });
-                            }
-                        }
+                    {
+                        state.ui.device_param_search.clear();
                     }
+                    column.add(search);
                 }
-                column.add(params);
+                let needle = state.ui.device_param_search.to_lowercase();
+                let mut offset = vec2(0.0, state.ui.device_param_scroll);
+                notwig_ui::widgets::scroll_area(
+                    &mut column,
+                    "device.param.scroll",
+                    &mut offset,
+                    140.0,
+                    |area| {
+                        let mut params = area.column(4.0, Padding::ZERO);
+                        for param in spec
+                            .params
+                            .iter()
+                            .filter(|param| {
+                                needle.is_empty() || param.name.to_lowercase().contains(&needle)
+                            })
+                            .take(24)
+                        {
+                            let value = device
+                                .param_values
+                                .get(&param.id)
+                                .cloned()
+                                .unwrap_or_else(|| param.default.clone());
+                            match param.kind {
+                                ParamKind::Continuous => {
+                                    let mut slider_value = value.as_f64().unwrap_or(0.0) as f32;
+                                    let response = notwig_ui::widgets::slider(
+                                        &mut params,
+                                        format!("device.param.{}", param.id),
+                                        &mut slider_value,
+                                        param.range.min as f32,
+                                        param.range.max as f32,
+                                        180.0,
+                                    );
+                                    if response.dragged() || response.pressed() {
+                                        state.ui.emit(UiIntent::SetParam {
+                                            device_id: device.id,
+                                            param_id: param.id,
+                                            value: ParamValue::F64(f64::from(slider_value)),
+                                        });
+                                    }
+                                    params.label_with_style(
+                                        format!(
+                                            "{} · {}",
+                                            param.name,
+                                            crate::format_param(
+                                                param.unit,
+                                                f64::from(slider_value)
+                                            )
+                                        ),
+                                        UiTextStyle {
+                                            font: UiFont::proportional(11.0),
+                                            color: theme.text_muted,
+                                        },
+                                    );
+                                }
+                                ParamKind::Bool => {
+                                    let mut enabled = matches!(value, ParamValue::Bool(true));
+                                    if notwig_ui::widgets::checkbox(
+                                        &mut params,
+                                        format!("device.param.{}", param.id),
+                                        &param.name,
+                                        &mut enabled,
+                                    )
+                                    .pressed()
+                                    {
+                                        state.ui.emit(UiIntent::SetParam {
+                                            device_id: device.id,
+                                            param_id: param.id,
+                                            value: ParamValue::Bool(enabled),
+                                        });
+                                    }
+                                }
+                                ParamKind::Enum | ParamKind::Discrete => {
+                                    let current = value.as_f64().unwrap_or(0.0) as u32;
+                                    let count = param.range.enum_values.unwrap_or(1).max(1);
+                                    if params
+                                        .button_with_id(
+                                            format!("device.param.{}", param.id),
+                                            format!("{} · {}", param.name, current),
+                                        )
+                                        .pressed()
+                                    {
+                                        state.ui.emit(UiIntent::SetParam {
+                                            device_id: device.id,
+                                            param_id: param.id,
+                                            value: ParamValue::EnumIndex((current + 1) % count),
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                        area.add(params);
+                    },
+                );
+                state.ui.device_param_scroll = offset.y;
             }
             if extension_panel {
                 column.label_with_style(

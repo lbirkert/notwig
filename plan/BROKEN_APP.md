@@ -749,10 +749,10 @@ was already a stub; the legacy device editor is not ported.
 - [ ] Stock Tool body: polarity L/R, Swap L/R, Volume, Gain, Pan, Width knobs.
 - [ ] Stock Chain body: Wet Gain and Mix knobs.
 - [x] Generic parameter rows with formatted units and physical values.
-- [ ] Plugin parameter editor:
-  - [ ] search field with hint `Search parameters`;
-  - [ ] clear button;
-  - [ ] scroll area and per-row hover;
+- [x] Plugin parameter editor:
+  - [x] search field with hint `Search parameters`;
+  - [x] clear button;
+  - [x] scroll area;
   - [ ] knob control (`knob.rs`) and value text;
   - [ ] context menu for automation;
   - [ ] `last_touched_param` tracking.

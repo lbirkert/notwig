@@ -5409,3 +5409,71 @@ fn builder_device_editor_drags_eq_band_handles() {
                 && value.as_f64().is_some_and(|value| value > 1000.0)
     )));
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_device_editor_filters_plugin_parameters() {
+    let region = BuilderDeviceEditorRegion;
+    let track = id::<Track>(2);
+    let chain = id::<DeviceChain>(102);
+    let tool = id::<notwig_core::ids::Device>(301);
+    let doc = apply(
+        &doc_with_clip(),
+        &Command::new(CommandPayload::InsertDevice {
+            id: tool,
+            type_id: notwig_core::dsp::stock::TOOL_TYPE_ID.to_owned(),
+            version: None,
+            kind: notwig_core::DeviceKind::AudioFx,
+            target_chain: chain,
+            index: None,
+            child_chain_ids: Vec::new(),
+            name: Some("Tool".into()),
+        }),
+    )
+    .unwrap()
+    .doc;
+    let runtime = RuntimeView {
+        plugins: vec![notwig_ext_core::PluginEntry {
+            type_id: notwig_core::dsp::stock::TOOL_TYPE_ID.to_owned(),
+            name: "Tool".into(),
+            vendor: "Notwig".into(),
+            is_instrument: false,
+            kind: notwig_core::DeviceKind::AudioFx,
+        }],
+        ..RuntimeView::default()
+    };
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+    ui_state.state.selection.select_device(tool, track, false);
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(700.0, 400.0));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
+    let scene = ui.scene(egui::vec2(700.0, 400.0));
+    assert!(find_placed_label(&scene.root, "Pan · 0.00").is_some());
+
+    ui_state.device_param_search = "Pan".into();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
+    let scene = ui.scene(egui::vec2(700.0, 400.0));
+    assert!(find_placed_label(&scene.root, "Pan · 0.00").is_some());
+    fn has_prefix(node: &notwig_ext_core::ui_layout::PlacedNode, prefix: &str) -> bool {
+        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind
+            && text.starts_with(prefix)
+        {
+            return true;
+        }
+        node.children.iter().any(|child| has_prefix(child, prefix))
+    }
+    assert!(!has_prefix(&scene.root, "Input Gain ·"));
+}
