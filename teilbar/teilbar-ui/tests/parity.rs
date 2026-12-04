@@ -338,3 +338,35 @@ fn image_menu_button_opens_a_menu() {
     );
     assert!(response.rect.width() > 0.0);
 }
+
+#[test]
+fn drag_and_drop_carries_a_serializable_payload() {
+    let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(100.0, 100.0));
+    let source_input = UiInput {
+        pointer_pos: Some(Pos2::new(5.0, 5.0)),
+        pointer_pressed: true,
+        pointer_down: true,
+        ..UiInput::default()
+    };
+    let mut source = UiBuilder::new(rect, source_input);
+    let response = source.dnd_drag_source("source", &42_u32, |ui| {
+        ui.spacer(egui::vec2(20.0, 20.0));
+    });
+    assert!(response.drag_started());
+    let bytes = source.take_dnd_payload().expect("drag payload");
+
+    let drop_input = UiInput {
+        pointer_pos: Some(Pos2::new(5.0, 5.0)),
+        pointer_released: true,
+        active_id: Some("target".to_owned()),
+        drag_payload: Some(bytes),
+        ..UiInput::default()
+    };
+    let mut target = UiBuilder::new(rect, drop_input);
+    let (_, payload) = target.dnd_drop_zone("target", |ui| {
+        ui.spacer(egui::vec2(20.0, 20.0));
+    });
+    let value = teilbar_ui::bitcode::deserialize::<u32>(&payload.expect("dropped payload"))
+        .expect("decoded payload");
+    assert_eq!(value, 42);
+}

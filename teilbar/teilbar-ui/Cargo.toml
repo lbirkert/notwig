@@ -16,6 +16,7 @@ paint = []
 full = ["widgets", "panel", "paint"]
 
 [dependencies]
+bitcode.workspace = true
 emath = { version = "0.32", features = ["serde"] }
 egui = { workspace = true, features = ["serde"] }
 serde.workspace = true

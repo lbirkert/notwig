@@ -121,6 +121,7 @@ impl UiHost {
             key_select_all: key_pressed_command(input, egui::Key::A),
             text_states: std::collections::BTreeMap::new(),
             scroll_metrics: std::collections::BTreeMap::new(),
+            drag_payload: None,
             clipboard_paste: input.events.iter().find_map(|event| match event {
                 egui::Event::Paste(text) => Some(text.clone()),
                 _ => None,

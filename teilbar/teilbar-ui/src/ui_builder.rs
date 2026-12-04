@@ -480,6 +480,9 @@ pub struct UiInput {
     pub text_states: BTreeMap<String, TextState>,
     /// Measured content height of scroll areas, keyed by widget id.
     pub scroll_metrics: BTreeMap<String, f32>,
+    /// Serialized payload currently being dragged, if any.
+    #[serde(default)]
+    pub drag_payload: Option<Vec<u8>>,
     /// Clipboard paste payload for this frame, if any.
     pub clipboard_paste: Option<String>,
     /// Whether a copy shortcut was pressed this frame.
@@ -556,6 +559,9 @@ pub enum UiCursor {
 pub struct UiAction {
     /// Stable widget id that produced the action.
     pub id: String,
+    /// Serialized drag-and-drop payload, if the action starts a drag.
+    #[serde(default)]
+    pub payload: Option<Vec<u8>>,
 }
 
 /// Immediate-mode interaction result for one widget.
@@ -1402,6 +1408,54 @@ impl UiBuilder {
         std::mem::take(&mut self.scroll_delta)
     }
 
+    /// Adds a drag source carrying a serializable payload.
+    pub fn dnd_drag_source<P: Serialize>(
+        &mut self,
+        id: impl Into<String>,
+        payload: &P,
+        build: impl FnOnce(&mut UiBuilder),
+    ) -> Response {
+        let id = id.into();
+        let mut child = self.child();
+        build(&mut child);
+        let response = self.add_with_response(child, id);
+        if response.drag_started()
+            && let Ok(bytes) = bitcode::serialize(payload)
+        {
+            self.actions.push(UiAction {
+                id: response.id.clone(),
+                payload: Some(bytes.clone()),
+            });
+            self.input.drag_payload = Some(bytes);
+        }
+        response
+    }
+
+    /// Adds a drop zone and returns the dropped payload, if any.
+    pub fn dnd_drop_zone(
+        &mut self,
+        id: impl Into<String>,
+        build: impl FnOnce(&mut UiBuilder),
+    ) -> (Response, Option<Vec<u8>>) {
+        let mut child = self.child();
+        build(&mut child);
+        let response = self.add_with_response(child, id);
+        if response.hovered() && self.input.drag_payload.is_some() {
+            self.set_cursor_icon(crate::UiCursor::Grab);
+        }
+        let payload = if response.clicked() {
+            self.input.drag_payload.clone()
+        } else {
+            None
+        };
+        (response, payload)
+    }
+
+    /// Takes the serialized payload currently being dragged.
+    pub fn take_dnd_payload(&mut self) -> Option<Vec<u8>> {
+        self.input.drag_payload.take()
+    }
+
     /// Returns a stable id derived from `salt`.
     #[must_use]
     pub fn auto_id_with(&self, salt: impl std::fmt::Display) -> String {
@@ -1526,6 +1580,7 @@ impl UiBuilder {
             response.clicked = true;
             self.actions.push(UiAction {
                 id: response.id.clone(),
+                payload: None,
             });
         }
         response
@@ -3200,7 +3255,10 @@ impl UiBuilder {
         let lost_focus = !focused && self.input.previous_focus_id.as_deref() == Some(id.as_str());
         self.focusables.push(id.clone());
         if pressed {
-            self.actions.push(UiAction { id: id.clone() });
+            self.actions.push(UiAction {
+                id: id.clone(),
+                payload: None,
+            });
             self.focus_request = Some(id.clone());
         }
         Response {

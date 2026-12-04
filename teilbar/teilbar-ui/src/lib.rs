@@ -21,6 +21,7 @@ pub mod ui_layout;
 #[cfg(feature = "widgets")]
 pub mod widgets;
 
+pub use bitcode;
 pub use style::SurfaceStyle;
 pub use ui_builder::{
     PointerButton, Response, Sense, TextState, TextWrapMode, Theme, UiAction, UiAssets, UiBuilder,
