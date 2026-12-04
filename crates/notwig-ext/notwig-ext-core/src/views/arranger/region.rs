@@ -27,6 +27,7 @@ pub struct BuilderArrangerRegion {
     menu: Arc<Mutex<Option<(notwig_core::ClipId, Pos2)>>>,
     track_menu: Arc<Mutex<Option<(notwig_core::TrackId, Pos2)>>>,
     add_menu: Arc<Mutex<Option<Pos2>>>,
+    pan_drag: Arc<Mutex<Option<(notwig_core::TimeMus, Pos2)>>>,
     loop_drag: Arc<Mutex<Option<notwig_core::TimeMus>>>,
     header_resize: Arc<Mutex<Option<f32>>>,
     track_drag: Arc<Mutex<Option<TrackDrag>>>,
@@ -181,7 +182,64 @@ impl ArrangerRegion for BuilderArrangerRegion {
             }
         }
         state.ui.arranger_scroll_y = state.ui.arranger_scroll_y.clamp(0.0, max_scroll);
+        let pinch = state.ctx.input(egui::InputState::zoom_delta);
+        if (pinch - 1.0).abs() > 1e-4
+            && scroll_delta.length_sq() <= f32::EPSILON
+            && let Some(pos) = pointer
+            && pos.x >= area.left()
+            && pos.x <= area.right()
+            && pos.y >= body_top
+            && pos.y <= area.bottom()
+        {
+            let old_ppb = state.ui.state.viewport.pixels_per_beat;
+            let next_ppb = (old_ppb * pinch).clamp(
+                crate::state::Viewport::MIN_PPB,
+                crate::state::Viewport::MAX_PPB,
+            );
+            let anchor = state.ui.state.viewport.x_to_beat(pos.x, lane_left).as_f64();
+            let anchor_offset = f64::from(pos.x - lane_left) / f64::from(next_ppb);
+            state.ui.state.viewport.start = crate::beats_to_time((anchor - anchor_offset).max(0.0));
+            state.ui.state.viewport.pixels_per_beat = next_ppb;
+        }
         let scroll_y = state.ui.arranger_scroll_y;
+
+        let middle_pressed = state
+            .ctx
+            .input(|input| input.pointer.button_pressed(egui::PointerButton::Middle));
+        let middle_down = state
+            .ctx
+            .input(|input| input.pointer.button_down(egui::PointerButton::Middle));
+        if middle_pressed
+            && let Some(pos) = pointer
+            && pos.x >= area.left()
+            && pos.y >= body_top
+            && pos.y <= area.bottom()
+        {
+            *self
+                .pan_drag
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                Some((state.ui.state.viewport.start, pos));
+        }
+        if let Some((start, origin)) = *self
+            .pan_drag
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        {
+            if middle_down {
+                if let Some(pos) = pointer {
+                    let ppb = state.ui.state.viewport.pixels_per_beat.max(0.001);
+                    state.ui.state.viewport.start = crate::beats_to_time(
+                        (start.as_f64() - f64::from(pos.x - origin.x) / f64::from(ppb)).max(0.0),
+                    );
+                }
+            } else {
+                *self
+                    .pan_drag
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            }
+        }
 
         let pointer_down = state.ctx.input(|input| input.pointer.any_down());
         let pointer_released = state.ctx.input(|input| input.pointer.any_released());

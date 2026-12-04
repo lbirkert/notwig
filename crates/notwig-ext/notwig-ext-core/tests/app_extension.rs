@@ -6256,3 +6256,78 @@ fn builder_arranger_wheel_zooms_and_pans() {
     );
     assert!(ui_state.state.viewport.start > notwig_core::TimeMus::zero());
 }
+
+#[test]
+fn builder_arranger_middle_drag_pans() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = egui::Context::default();
+    let mut ui_state = AppUiState::default();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let start = egui::pos2(300.0, 200.0);
+    let end = egui::pos2(250.0, 200.0);
+    for (events, time) in [
+        (
+            vec![
+                egui::Event::PointerMoved(start),
+                egui::Event::PointerButton {
+                    pos: start,
+                    button: egui::PointerButton::Middle,
+                    pressed: true,
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+            0.0,
+        ),
+        (vec![egui::Event::PointerMoved(end)], 0.1),
+    ] {
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                time: Some(time),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                let mut state = CoreUiState {
+                    ui: &mut ui_state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                };
+                let _ = block_on(region.draw(&mut state, root())).unwrap();
+            },
+        );
+    }
+    assert!(ui_state.state.viewport.start > notwig_core::TimeMus::zero());
+}
+
+#[test]
+fn builder_arranger_pinch_zooms() {
+    let region = BuilderArrangerRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = egui::Context::default();
+    let mut ui_state = AppUiState::default();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let pos = egui::pos2(300.0, 200.0);
+    let old_ppb = ui_state.state.viewport.pixels_per_beat;
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![egui::Event::PointerMoved(pos), egui::Event::Zoom(2.0)],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert!(ui_state.state.viewport.pixels_per_beat > old_ppb);
+}
