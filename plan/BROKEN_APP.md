@@ -51,7 +51,9 @@ Checked against the current tree:
   render percentage, and a scrollable help window are restored.
 - **Arranger**: clip and track context menus exist; group clip drags emit
   `MoveClips`; track rows are published for drop targeting; the playhead only
-  draws while playing; target-track lookup accounts for the ruler.
+  draws while playing; target-track lookup accounts for the ruler. Track
+  headers show a colour strip, Lucide kind icon, clipped name, selection
+  outline, and dimmed inactive styling.
 - **Track info**: record arm, input clear, monitor mode, and color swatches
   emit their intents; the arranger header exposes record arm.
 - **MIDI editor**: double-click creation uses the editor viewport.

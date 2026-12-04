@@ -4,8 +4,9 @@ use std::sync::{Arc, Mutex};
 
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
-use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
+use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 
+use crate::Icon;
 use crate::intent::UiIntent;
 use crate::regions::ArrangerRegion;
 use crate::ui_state::CoreUiState;
@@ -217,24 +218,76 @@ impl ArrangerRegion for BuilderArrangerRegion {
             };
             let header_rect =
                 Rect::from_min_size(Pos2::new(area.left(), y), vec2(HEADER_WIDTH, ROW_HEIGHT));
+            let selected = state.ui.state.selection.tracks.contains(track_id);
+            let inactive = !track.active;
             let mut header = canvas.child_at(header_rect);
             header.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, header_rect.size()),
-                if state.ui.state.selection.tracks.contains(track_id) {
+                if selected {
                     theme.accent_dim
+                } else if inactive {
+                    theme.panel
                 } else {
                     theme.panel_light
                 },
                 0.0,
             );
-            let mut header_row = header.row(4.0, Padding::ZERO);
+            if selected {
+                header.paint_rect_stroke(
+                    Rect::from_min_size(Pos2::ZERO, header_rect.size()),
+                    theme.accent,
+                    1.0,
+                    0.0,
+                );
+            }
+            let strip_color = track.color.map_or_else(
+                || match track.kind {
+                    notwig_core::TrackKind::Audio => theme.clip_audio,
+                    notwig_core::TrackKind::Instrument => theme.clip_midi,
+                    notwig_core::TrackKind::Group => theme.accent_dim,
+                    notwig_core::TrackKind::BusFx => theme.grid_strong,
+                    notwig_core::TrackKind::Master => theme.selection,
+                },
+                |color| UiColor::rgba(color.r, color.g, color.b, color.a),
+            );
+            header.paint_rect_filled(
+                Rect::from_min_size(Pos2::ZERO, vec2(4.0, header_rect.height())),
+                if inactive {
+                    UiColor::rgba(strip_color.r, strip_color.g, strip_color.b, 110)
+                } else {
+                    strip_color
+                },
+                0.0,
+            );
+            let mut content = header.column(2.0, Padding::symmetric(8.0, 4.0));
+            let mut header_row = content.row(4.0, Padding::ZERO);
+            let icon = track_kind_icon(track.kind);
             header_row.label_with_style(
-                track.name.clone(),
+                icon.glyph().to_string(),
                 UiTextStyle {
-                    font: UiFont::proportional(13.0),
-                    color: theme.text,
+                    font: UiFont {
+                        size: 14.0,
+                        family: UiFontFamily::Name("Lucide".into()),
+                    },
+                    color: if inactive {
+                        theme.text_muted
+                    } else if selected {
+                        theme.accent
+                    } else {
+                        theme.text
+                    },
                 },
             );
+            let name_style = UiTextStyle {
+                font: UiFont::proportional(13.0),
+                color: if inactive {
+                    theme.text_muted
+                } else {
+                    theme.text
+                },
+            };
+            let name = clipped_name(&header_row, &track.name, &name_style, 52.0);
+            header_row.label_with_style(name, name_style);
             let arm_label = if track.record_armed { "R*" } else { "R" };
             if header_row
                 .button_with_id(format!("arranger.track.{}.arm", track.id), arm_label)
@@ -271,14 +324,24 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     solo: Some(!track.mixer.solo),
                 });
             }
-            header.add(header_row);
-            header.label_with_style(
+            content.add(header_row);
+            content.label_with_style(
                 track.kind.name().to_owned(),
                 UiTextStyle {
                     font: UiFont::proportional(10.0),
-                    color: theme.text_muted,
+                    color: if inactive {
+                        UiColor::rgba(
+                            theme.text_muted.r,
+                            theme.text_muted.g,
+                            theme.text_muted.b,
+                            150,
+                        )
+                    } else {
+                        theme.text_muted
+                    },
                 },
             );
+            header.add(content);
             let header_response = canvas.overlay_with_response(
                 header,
                 header_rect,
@@ -945,6 +1008,36 @@ impl ArrangerRegion for BuilderArrangerRegion {
         drop(stored_press);
         ui.add(canvas);
         Task::ready(Ok(ui))
+    }
+}
+
+fn track_kind_icon(kind: notwig_core::TrackKind) -> Icon {
+    match kind {
+        notwig_core::TrackKind::Audio => Icon::Audio,
+        notwig_core::TrackKind::Instrument => Icon::Instrument,
+        notwig_core::TrackKind::Group => Icon::Folder,
+        notwig_core::TrackKind::BusFx | notwig_core::TrackKind::Master => Icon::Sliders,
+    }
+}
+
+fn clipped_name(ui: &UiBuilder, text: &str, style: &UiTextStyle, max_width: f32) -> String {
+    if ui.measure_text(text, style, f32::INFINITY).x <= max_width {
+        return text.to_owned();
+    }
+    let mut clipped = String::new();
+    for ch in text.chars() {
+        let mut candidate = clipped.clone();
+        candidate.push(ch);
+        candidate.push('…');
+        if ui.measure_text(&candidate, style, f32::INFINITY).x > max_width {
+            break;
+        }
+        clipped.push(ch);
+    }
+    if clipped.is_empty() {
+        "…".to_owned()
+    } else {
+        format!("{clipped}…")
     }
 }
 

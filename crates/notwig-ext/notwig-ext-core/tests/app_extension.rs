@@ -2853,3 +2853,96 @@ fn builder_automation_editor_nudges_selected_points_with_arrows() {
     assert!(curve.points()[1].time > TimeMus::new(2, 1));
     assert!(curve.points()[1].value > 0.5);
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_arranger_track_header_has_chrome_and_dims_inactive_tracks() {
+    let region = BuilderArrangerRegion::default();
+    let track = id::<Track>(2);
+    let doc = apply(
+        &doc(),
+        &Command::new(CommandPayload::CreateTrack {
+            id: track,
+            chain_id: id::<DeviceChain>(102),
+            kind: TrackKind::Audio,
+            name: "A very long audio track name".into(),
+            parent: None,
+            index: None,
+            color: Some(notwig_core::Color {
+                r: 200,
+                g: 30,
+                b: 40,
+                a: 255,
+            }),
+        }),
+    )
+    .unwrap()
+    .doc;
+    let doc = apply(
+        &doc,
+        &Command::new(CommandPayload::SetTrackActive {
+            id: track,
+            active: false,
+        }),
+    )
+    .unwrap()
+    .doc;
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let theme = notwig_ui::Theme::default();
+    let muted = notwig_ext_core::ui_layout::UiColor::rgb(
+        theme.text_muted.r,
+        theme.text_muted.g,
+        theme.text_muted.b,
+    );
+
+    fn labels(
+        node: &notwig_ext_core::ui_layout::PlacedNode,
+        out: &mut Vec<(String, notwig_ext_core::ui_layout::UiColor)>,
+    ) {
+        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, style, .. } = &node.kind {
+            out.push((text.clone(), style.color));
+        }
+        for child in &node.children {
+            labels(child, out);
+        }
+    }
+    let mut found = Vec::new();
+    labels(&scene.root, &mut found);
+    assert!(
+        found
+            .iter()
+            .any(|(text, color)| text.ends_with('…') && *color == muted),
+        "expected a clipped, dimmed track name: {found:?}"
+    );
+    assert!(found.iter().any(|(text, _)| text == "audio"));
+
+    fn has_strip(node: &notwig_ext_core::ui_layout::PlacedNode) -> bool {
+        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+            shape:
+                notwig_ext_core::ui_layout::UiShape::Rect {
+                    rect,
+                    fill: Some(fill),
+                    ..
+                },
+        } = &node.kind
+            && (rect.width() - 4.0).abs() < 0.01
+            && fill.r == 200
+            && fill.g == 30
+            && fill.b == 40
+        {
+            return true;
+        }
+        node.children.iter().any(has_strip)
+    }
+    assert!(has_strip(&scene.root), "expected the track colour strip");
+}
