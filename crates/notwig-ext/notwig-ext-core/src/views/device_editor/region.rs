@@ -361,7 +361,7 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
             }
         } else {
             column.label_with_style(
-                "No device selected. Choose a device in the arranger.",
+                "Select an Arrangement Lane to edit.",
                 UiTextStyle {
                     font: UiFont::proportional(12.0),
                     color: theme.text_muted,

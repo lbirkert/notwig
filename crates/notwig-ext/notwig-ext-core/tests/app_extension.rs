@@ -5288,3 +5288,22 @@ fn builder_device_editor_opens_plugin_windows() {
         notwig_ext_core::UiIntent::OpenPluginWindow { device_id } if *device_id == plugin_id
     )));
 }
+
+#[test]
+fn builder_device_editor_has_the_legacy_empty_state() {
+    let region = BuilderDeviceEditorRegion;
+    let doc = doc();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    assert!(find_placed_label(&scene.root, "Select an Arrangement Lane to edit.").is_some());
+}

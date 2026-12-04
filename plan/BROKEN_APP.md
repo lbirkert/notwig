@@ -742,7 +742,7 @@ was already a stub; the legacy device editor is not ported.
   parameter, Deactivate/Activate, Remove device.
 - [ ] Panel resize/collapse (`default_height 260`, resize handle,
   `Drag down to close`).
-- [ ] Empty state: `Select an Arrangement Lane to edit.`
+- [x] Empty state: `Select an Arrangement Lane to edit.`
 
 ### 7.2 Parameter editors
 
