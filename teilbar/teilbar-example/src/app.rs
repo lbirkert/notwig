@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use teilbar_ext::{ExtensionError, Task};
-use teilbar_ui::Padding;
 
 use crate::contract::{App, Content, Header, Sidebar, Status};
+use crate::style::DemoStyle;
 
 /// The root shell. It knows point ids and contracts, not concrete types.
 pub struct DemoApp {
@@ -39,13 +39,15 @@ impl App for DemoApp {
         let content = Arc::clone(&self.content);
         let statuses = self.statuses.clone();
         Task::new(async move {
-            let mut column = ui.column(0.0, Padding::ZERO);
+            let style = DemoStyle::default();
+            let mut column = ui.styled_column(style.root);
+            column.set_min_size(ui.max_rect().size());
 
             let child = column.child();
             let child = header.draw(child).await?;
             column.add(child);
 
-            let mut row = column.row(0.0, Padding::ZERO);
+            let mut row = column.row(0.0, teilbar_ui::Padding::ZERO);
 
             let child = row.child();
             let child = sidebar.draw(child).await?;
@@ -57,10 +59,10 @@ impl App for DemoApp {
 
             column.add(row);
 
-            let mut footer = column.row(6.0, Padding::same(8.0));
+            let mut footer = column.styled_row(style.status);
             for status in &statuses {
                 let text = status.text().await?;
-                footer.label(text);
+                footer.label_with_style(text, style.muted.clone());
             }
             column.add(footer);
 

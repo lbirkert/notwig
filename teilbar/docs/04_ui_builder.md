@@ -56,6 +56,33 @@ panels, grids, and resize handles.
 The parity target is egui itself. Widget coverage is incremental; the parity
 matrix and pixel tests live with the crate.
 
+## Styling
+
+Teilbar has no fixed application style. An app owns its visual language and
+passes it down through `SurfaceStyle` values:
+
+```rust
+let theme = Theme::default();
+let card_style = SurfaceStyle::panel(theme)
+    .with_padding(Padding::same(12.0))
+    .with_gap(6.0)
+    .with_min_size(egui::vec2(220.0, 0.0));
+
+let mut card = ui.styled_column(card_style);
+card.label_with_style("Header", SurfaceStyle::heading(theme));
+card.label("The surface paints the bounds behind this content.");
+ui.add(card);
+```
+
+`SurfaceStyle` groups fill, stroke, corner radius, padding, gap, and minimum
+size. `styled_column`, `styled_row`, and `styled_stack` apply it to a child
+builder; `set_surface` applies it to any existing builder. The surface paints
+behind the builder's content and covers its final size, including padding.
+
+The example keeps its app-owned style in `teilbar-example/src/style.rs`, which
+shows the intended pattern: Teilbar provides the primitives, the application
+owns the visual system.
+
 ## Guest egui panels
 
 Complex custom painting can remain a guest-egui leaf:

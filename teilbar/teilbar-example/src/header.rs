@@ -1,7 +1,7 @@
 use teilbar_ext::{ExtensionError, Task};
-use teilbar_ui::Padding;
 
 use crate::contract::Header;
+use crate::style::DemoStyle;
 
 /// Top bar extension.
 #[derive(Default)]
@@ -12,10 +12,10 @@ impl Header for HeaderView {
         &self,
         ui: teilbar_ext::UiBuilder,
     ) -> Task<Result<teilbar_ext::UiBuilder, ExtensionError>> {
-        let mut column = ui.column(4.0, Padding::same(10.0));
-        column.set_min_size(egui::vec2(0.0, 48.0));
-        column.label("Teilbar Example");
-        column.label("Everything is an Extension");
+        let style = DemoStyle::default();
+        let mut column = ui.styled_column(style.header);
+        column.label_with_style("Teilbar Example", style.title.clone());
+        column.label_with_style("Everything is an Extension", style.muted.clone());
         Task::ready(Ok(column))
     }
 }

@@ -8,8 +8,8 @@ Teilbar owns the extension runtime and the UI composition model:
 - package discovery, manifests, install, and WASM loading (native and browser
   backends are next);
 - extension points, typed async interfaces, tasks, and host routing;
-- `UiBuilder`, the no-paint layout core, generic egui widgets, and the host
-  painter;
+- `UiBuilder`, the no-paint layout core, generic egui widgets, app-owned surface
+  styling, and the host painter;
 - guest-egui panel frames for extension-owned leaves;
 - the `cargo teilbar` packaging and scaffolding tool.
 

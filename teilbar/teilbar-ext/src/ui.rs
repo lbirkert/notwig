@@ -2,8 +2,9 @@
 
 #[cfg(feature = "ui")]
 pub use teilbar_ui::{
-    Response, TextState, Theme, UiAction, UiAssets, UiBuilder, UiCursor, UiFontAsset,
-    UiFontFamilyAsset, UiInput, UiShape, WidgetInfo, WidgetType, update_assets,
+    Response, SurfaceStyle, TextState, Theme, UiAction, UiAssets, UiBuilder, UiColor, UiCursor,
+    UiFont, UiFontAsset, UiFontFamilyAsset, UiInput, UiShape, UiTextStyle, WidgetInfo, WidgetType,
+    update_assets,
 };
 
 #[cfg(feature = "panel")]

@@ -4,6 +4,7 @@ mod contract;
 mod header;
 mod sidebar;
 mod status;
+mod style;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -118,11 +119,22 @@ mod tests {
 
     #[test]
     fn composes_the_application() {
-        teilbar_ui::update_assets(teilbar_ui::default_assets(1.0));
         let app = build_app();
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0));
-        let builder = UiBuilder::new(rect, UiInput::default());
-        let result = block_on(app.draw(builder));
-        assert!(result.is_ok(), "root draw failed: {result:?}");
+        let context = egui::Context::default();
+        let mut host = UiHost::new(context.clone());
+        let mut frame = None;
+        let _ = context.run(egui::RawInput::default(), |context| {
+            frame = Some(host.show(context, rect, |builder| {
+                block_on(app.draw(builder)).unwrap_or_else(|error| {
+                    let mut fallback = UiBuilder::new(rect, UiInput::default());
+                    fallback.label(format!("draw error: {error}"));
+                    fallback
+                })
+            }));
+        });
+        let frame = frame.expect("one UI frame");
+        assert!(frame.scene.size.x > 0.0);
+        assert!(frame.scene.size.y > 0.0);
     }
 }

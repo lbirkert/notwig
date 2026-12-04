@@ -15,17 +15,19 @@ pub mod paint;
 pub mod palette;
 #[cfg(feature = "panel")]
 pub mod panel;
+pub mod style;
 pub mod ui_builder;
 pub mod ui_layout;
 #[cfg(feature = "widgets")]
 pub mod widgets;
 
+pub use style::SurfaceStyle;
 pub use ui_builder::{
     Response, TextState, Theme, UiAction, UiAssets, UiBuilder, UiCursor, UiFontAsset,
     UiFontFamilyAsset, UiInput, WidgetInfo, WidgetType, default_assets, layout_scene,
     update_assets,
 };
-pub use ui_layout::{Padding, Scene, UiShape, UiTextStyle};
+pub use ui_layout::{Padding, Scene, UiColor, UiFont, UiShape, UiTextStyle};
 
 #[cfg(feature = "paint")]
 pub use host::{UiHost, UiHostFrame, UiHostState, advance_focus};

@@ -14,6 +14,7 @@ runtime or any application crate.
 | --- | --- |
 | `ui_layout` | serializable layout tree, measure/place, scene, text metrics |
 | `ui_builder` | immediate-mode builder, input/actions, assets, generic widgets |
+| `style` | `SurfaceStyle` fills, strokes, padding, gaps, and minimum sizes |
 | `widgets` | generic egui widget implementations built on `UiBuilder` |
 | `host` | `UiHost`, host-owned active/focus/scroll/text state, painting |
 | `paint` | egui `Renderer`, text reshaping, theme |

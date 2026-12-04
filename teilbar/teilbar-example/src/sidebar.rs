@@ -1,9 +1,9 @@
 use std::sync::{Arc, Mutex};
 
 use teilbar_ext::{ExtensionError, Task};
-use teilbar_ui::Padding;
 
 use crate::contract::{Page, Sidebar};
+use crate::style::DemoStyle;
 
 /// Left navigation extension.
 pub struct SidebarView {
@@ -21,8 +21,10 @@ impl Sidebar for SidebarView {
         &self,
         ui: teilbar_ext::UiBuilder,
     ) -> Task<Result<teilbar_ext::UiBuilder, ExtensionError>> {
-        let mut column = ui.column(4.0, Padding::same(8.0));
-        column.set_min_size(egui::vec2(180.0, 0.0));
+        let style = DemoStyle::default();
+        let mut column = ui.styled_column(style.sidebar);
+        column.label_with_style("NAVIGATION", style.nav.clone());
+        column.spacer(egui::vec2(0.0, 2.0));
 
         let selected = *self
             .page

@@ -1,9 +1,9 @@
 use std::sync::{Arc, Mutex};
 
 use teilbar_ext::{ExtensionError, Task};
-use teilbar_ui::Padding;
 
 use crate::contract::{Content, Page};
+use crate::style::DemoStyle;
 
 /// Main content extension.
 pub struct ContentView {
@@ -25,22 +25,42 @@ impl Content for ContentView {
             .page
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut column = ui.column(8.0, Padding::same(16.0));
+        let style = DemoStyle::default();
+        let mut column = ui.styled_column(style.content);
         match page {
             Page::Home => {
-                column.label("The shell is an extension.");
-                column.label("The header is an extension.");
-                column.label("The sidebar is an extension.");
-                column.label("This content is an extension.");
-                column.label("The status line is an extension.");
+                column.label_with_style("Everything is an Extension", style.heading.clone());
+                column.label_with_style(
+                    "The shell, header, sidebar, content, and status line are all implementations of the example's own points.",
+                    style.muted.clone(),
+                );
+                column.separator();
+                for line in [
+                    "demo.app composes the regions",
+                    "demo.header draws the top bar",
+                    "demo.sidebar switches pages",
+                    "demo.content renders this view",
+                    "demo.status contributes footer entries",
+                ] {
+                    column.label_with_style(format!("• {line}"), style.body.clone());
+                }
             }
             Page::Extensions => {
-                column.label("Registered extension points:");
-                column.label("demo.app");
-                column.label("demo.header");
-                column.label("demo.sidebar");
-                column.label("demo.content");
-                column.label("demo.status");
+                column.label_with_style("Extension points", style.heading.clone());
+                column.label_with_style(
+                    "These points belong to the example, not to Teilbar.",
+                    style.muted.clone(),
+                );
+                column.separator();
+                for point in [
+                    "demo.app",
+                    "demo.header",
+                    "demo.sidebar",
+                    "demo.content",
+                    "demo.status",
+                ] {
+                    column.label_with_style(point, style.body.clone());
+                }
             }
         }
         Task::ready(Ok(column))

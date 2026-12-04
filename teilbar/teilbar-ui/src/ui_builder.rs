@@ -7,6 +7,7 @@ use egui::emath::{Align, Pos2, Rect, Vec2};
 use egui::{Color32, FontFamily, FontId};
 use serde::{Deserialize, Serialize};
 
+use crate::style::SurfaceStyle;
 use crate::ui_layout::{
     Axis, Layout, LayoutUi, Padding, PlacedNode, Scene, SizePolicy, Spacing, TextMeasurer, UiColor,
     UiFont, UiFontFamily, UiKind, UiNode, UiShape, UiTextStyle,
@@ -492,6 +493,7 @@ pub struct UiBuilder {
     widget_infos: Vec<WidgetInfo>,
     clipboard_write: Option<String>,
     min_size: Option<Vec2>,
+    surface: Option<SurfaceStyle>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -558,6 +560,7 @@ impl UiBuilder {
             widget_infos: Vec::new(),
             clipboard_write: None,
             min_size: None,
+            surface: None,
         }
     }
 
@@ -694,6 +697,7 @@ impl UiBuilder {
             widget_infos: Vec::new(),
             clipboard_write: None,
             min_size: None,
+            surface: None,
         }
     }
 
@@ -774,6 +778,7 @@ impl UiBuilder {
             widget_infos: Vec::new(),
             clipboard_write: None,
             min_size: None,
+            surface: None,
         }
     }
 
@@ -934,7 +939,55 @@ impl UiBuilder {
             widget_infos: Vec::new(),
             clipboard_write: None,
             min_size: None,
+            surface: None,
         }
+    }
+
+    /// Returns the maximum rectangle available to this builder.
+    #[must_use]
+    pub fn max_rect(&self) -> Rect {
+        self.layout.max_rect()
+    }
+
+    /// Applies a surface style to this builder.
+    ///
+    /// The surface paints behind the builder's content and covers its final
+    /// size, including padding.
+    pub fn set_surface(&mut self, style: SurfaceStyle) {
+        self.surface = Some(style);
+    }
+
+    /// Creates a styled column child with the surface's gap and padding.
+    #[must_use]
+    pub fn styled_column(&self, style: SurfaceStyle) -> Self {
+        let mut child = self.column(style.gap, style.padding);
+        child.surface = Some(style);
+        if let Some(size) = style.min_size {
+            child.set_min_size(size);
+        }
+        child
+    }
+
+    /// Creates a styled row child with the surface's gap and padding.
+    #[must_use]
+    pub fn styled_row(&self, style: SurfaceStyle) -> Self {
+        let mut child = self.row(style.gap, style.padding);
+        child.surface = Some(style);
+        if let Some(size) = style.min_size {
+            child.set_min_size(size);
+        }
+        child
+    }
+
+    /// Creates a styled stack child with the surface's padding.
+    #[must_use]
+    pub fn styled_stack(&self, style: SurfaceStyle) -> Self {
+        let mut child = self.stack(style.padding);
+        child.surface = Some(style);
+        if let Some(size) = style.min_size {
+            child.set_min_size(size);
+        }
+        child
     }
 
     /// Returns the current layout rectangle for this builder.
@@ -1386,7 +1439,23 @@ impl UiBuilder {
         let size = (content_size + self.container.padding().size())
             .max(self.min_size.unwrap_or(Vec2::ZERO));
         let gap = self.layout.spacing().item_spacing.y;
-        let paint_nodes = self.paint_nodes;
+        let mut paint_nodes = self.paint_nodes;
+        if let Some(surface) = self.surface
+            && (surface.fill.is_some() || surface.stroke.is_some())
+        {
+            paint_nodes.insert(
+                0,
+                UiNode::shape(
+                    UiShape::Rect {
+                        rect: Rect::from_min_size(Pos2::ZERO, size),
+                        fill: surface.fill,
+                        stroke: surface.stroke,
+                        corner: surface.corner_radius,
+                    },
+                    size,
+                ),
+            );
+        }
         let mut nodes = self.nodes;
         let flow = match self.container {
             ContainerKind::None => match nodes.len() {
