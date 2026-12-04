@@ -10,7 +10,7 @@ This allows development teams to concentrate their resources on the quality, sta
 
 An important consequence is that extensions can become reusable across applications. When different applications implement the same extension contracts, developers can distribute functionality without maintaining separate integrations for every host. Over time, this creates a shared ecosystem in which improvements, integrations, and entirely new features can benefit multiple applications.
 
-# The Rust Ecosystem
+# The Rust Ecosystem Lacks Cross Platform Extension Support
 
 Extension-based applications are commonly built using languages and runtimes with established support for dynamically loading and executing code. JavaScript and Python are prominent examples. Their runtime environments provide mechanisms for importing modules dynamically, and established application ecosystems such as Visual Studio Code demonstrate how extensive functionality can be distributed through independently developed extensions. [See: VS Code Extension API](https://code.visualstudio.com/api)
 
@@ -24,7 +24,7 @@ Browser execution also imposes restrictions on concurrency. Although WebAssembly
 
 These differences make it difficult to establish a single extension interface that works consistently across native and browser environments without sacrificing performance or introducing substantial platform-specific infrastructure.
 
-# The Mess of Composable GUIs
+# Existing UI Frameworks Are Not Composeable
 
 User interfaces introduce another significant challenge. Most Rust UI libraries are designed around a single application that owns the UI framework, its rendering context, and the associated state. They generally do not provide a standard mechanism for composing interfaces from independently loaded components running across execution boundaries.
 
