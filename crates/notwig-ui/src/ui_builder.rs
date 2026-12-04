@@ -8,8 +8,8 @@ use egui::{Color32, FontFamily, FontId};
 use serde::{Deserialize, Serialize};
 
 use crate::ui_layout::{
-    Axis, Direction, Layout, LayoutUi, Padding, PlacedNode, Scene, SizePolicy, Spacing,
-    TextMeasurer, UiColor, UiFont, UiFontFamily, UiKind, UiNode, UiShape, UiTextStyle,
+    Axis, Layout, LayoutUi, Padding, PlacedNode, Scene, SizePolicy, Spacing, TextMeasurer, UiColor,
+    UiFont, UiFontFamily, UiKind, UiNode, UiShape, UiTextStyle,
 };
 
 /// Host theme colors made available to the guest layout engine.
@@ -976,28 +976,18 @@ impl UiBuilder {
 
     /// Adds a left-aligned label vertically centered in a fixed-size box.
     pub fn label_left_centered(&mut self, text: impl Into<String>, style: UiTextStyle, size: Vec2) {
-        let mut child = Self::with_layout(
-            Rect::from_min_size(Pos2::ZERO, size),
-            Layout::left_to_right(Align::Center),
-            Spacing::default(),
-            self.input.clone(),
+        self.push(
+            UiNode::label_aligned(text, style, crate::ui_layout::LabelAlign::LeftCenter)
+                .with_size(SizePolicy::fixed(size)),
         );
-        child.label_with_style(text, style);
-        child.set_min_size(size);
-        self.add(child);
     }
 
     /// Adds a label centered inside a fixed-size box.
     pub fn label_centered(&mut self, text: impl Into<String>, style: UiTextStyle, size: Vec2) {
-        let mut child = Self::with_layout(
-            Rect::from_min_size(Pos2::ZERO, size),
-            Layout::centered_and_justified(Direction::LeftToRight),
-            Spacing::default(),
-            self.input.clone(),
+        self.push(
+            UiNode::label_aligned(text, style, crate::ui_layout::LabelAlign::Center)
+                .with_size(SizePolicy::fixed(size)),
         );
-        child.label_with_style(text, style);
-        child.set_min_size(size);
-        self.add(child);
     }
 
     /// Adds a button with the default text style.

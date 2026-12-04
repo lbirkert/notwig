@@ -11,6 +11,18 @@ pub enum Axis {
     Vertical,
 }
 
+/// Alignment of label text inside its allocated rectangle.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LabelAlign {
+    /// Top-left aligned.
+    #[default]
+    TopLeft,
+    /// Centered horizontally and vertically.
+    Center,
+    /// Left aligned, vertically centered.
+    LeftCenter,
+}
+
 /// Box padding in points.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Padding {
@@ -329,6 +341,7 @@ pub enum UiKind {
     Label {
         text: String,
         style: UiTextStyle,
+        align: LabelAlign,
     },
     TextEdit {
         text: String,
@@ -455,6 +468,18 @@ impl UiNode {
     }
 
     #[must_use]
+    pub fn label_aligned(text: impl Into<String>, style: UiTextStyle, align: LabelAlign) -> Self {
+        Self {
+            kind: UiKind::Label {
+                text: text.into(),
+                style,
+                align,
+            },
+            size: SizePolicy::auto(),
+        }
+    }
+
+    #[must_use]
     pub fn label(text: impl Into<String>) -> Self {
         Self::label_with_style(text, UiTextStyle::default())
     }
@@ -465,6 +490,7 @@ impl UiNode {
             kind: UiKind::Label {
                 text: text.into(),
                 style,
+                align: LabelAlign::TopLeft,
             },
             size: SizePolicy::auto(),
         }
@@ -738,7 +764,7 @@ impl UiNode {
             }
             UiKind::Spacer { size } => *size,
             UiKind::Separator => vec2(available.x, 1.0),
-            UiKind::Label { text, style } => {
+            UiKind::Label { text, style, .. } => {
                 let wrap = if available.x.is_finite() {
                     available.x
                 } else {
@@ -760,11 +786,7 @@ impl UiNode {
                     f32::INFINITY
                 };
                 let galley = measurer.measure(text, &style.font, wrap);
-                let width = if *multiline {
-                    desired_width + 8.0
-                } else {
-                    desired_width.max(galley.x) + 8.0
-                };
+                let width = desired_width + 8.0;
                 // epaint's default font height is 1.3x the point size.
                 let line_height = style.font.size * 1.3;
                 let height = galley.y.max(*rows as f32 * line_height) + 4.0;
@@ -936,7 +958,7 @@ impl UiNode {
                 kind: PlacedKind::Separator,
                 children: Vec::new(),
             },
-            UiKind::Label { text, style } => {
+            UiKind::Label { text, style, align } => {
                 let wrap = if rect.width().is_finite() {
                     rect.width()
                 } else {
@@ -948,6 +970,7 @@ impl UiNode {
                     kind: PlacedKind::Label {
                         text: text.clone(),
                         style: style.clone(),
+                        align: *align,
                         wrap_width: wrap,
                     },
                     children: Vec::new(),
@@ -1090,6 +1113,7 @@ pub enum PlacedKind {
     Label {
         text: String,
         style: UiTextStyle,
+        align: LabelAlign,
         wrap_width: f32,
     },
     TextEdit {

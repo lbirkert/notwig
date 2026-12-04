@@ -1225,3 +1225,21 @@ fn nested_scrolled_text_edit_focuses_and_types() {
     ui.add(row);
     assert_eq!(text, "axbc");
 }
+
+#[test]
+fn long_singleline_text_does_not_grow_the_field() {
+    let mut short = "a".to_string();
+    let mut ui = root(UiInput::default());
+    let short_width =
+        notwig_ui::widgets::text_edit_sized(&mut ui, "short", &mut short, 180.0, false)
+            .rect
+            .width();
+
+    let mut long = "a very long line of text that should scroll".to_string();
+    let mut ui = root(UiInput::default());
+    let long_width = notwig_ui::widgets::text_edit_sized(&mut ui, "long", &mut long, 180.0, false)
+        .rect
+        .width();
+    assert_eq!(short_width, long_width);
+    assert_eq!(long_width, 188.0);
+}

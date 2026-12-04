@@ -137,11 +137,19 @@ fn paint_node(
         PlacedKind::Label {
             text,
             style,
+            align,
             wrap_width,
         } => {
             let color = ui_color(style.color);
             let galley = layout_galley(&painter, text, &style.font, color, *wrap_width);
-            painter.galley(rect.min, galley, color);
+            let pos = match align {
+                notwig_ui::ui_layout::LabelAlign::TopLeft => rect.min,
+                notwig_ui::ui_layout::LabelAlign::Center => rect.center() - galley.size() / 2.0,
+                notwig_ui::ui_layout::LabelAlign::LeftCenter => {
+                    egui::pos2(rect.left(), rect.center().y - galley.size().y * 0.5)
+                }
+            };
+            painter.galley(pos, galley, color);
         }
         PlacedKind::TextEdit {
             text,
@@ -150,7 +158,7 @@ fn paint_node(
             anchor,
             focused,
             hovered,
-            multiline: _,
+            multiline,
             rows: _,
             hint,
             password,
@@ -190,18 +198,39 @@ fn paint_node(
                 text_color,
                 wrap_width.min(rect.width() - 8.0).max(1.0),
             );
-            let text_pos = rect.min + Vec2::new(4.0, 2.0);
+            let visible_width = (rect.width() - 8.0).max(1.0);
+            let cursor_x = galley
+                .pos_from_cursor(egui::text::CCursor::new(*cursor))
+                .left();
+            let scroll_x = if *multiline {
+                0.0
+            } else {
+                (cursor_x - visible_width + 4.0).max(0.0)
+            };
+            let text_pos = rect.min + Vec2::new(4.0 - scroll_x, 2.0);
+            let text_clip = egui::Rect::from_min_max(
+                egui::pos2(rect.left() + 4.0, rect.top() + 2.0),
+                egui::pos2(rect.right() - 4.0, rect.bottom() - 2.0),
+            );
+            let text_painter = painter.with_clip_rect(text_clip);
             let selection = (*anchor)
                 .filter(|anchor| anchor != cursor)
                 .map(|anchor| (anchor.min(*cursor), anchor.max(*cursor)));
             if let Some((start, end)) = selection {
-                paint_selection(&painter, text_pos, &galley, start, end, theme.selection);
+                paint_selection(
+                    &text_painter,
+                    text_pos,
+                    &galley,
+                    start,
+                    end,
+                    theme.selection,
+                );
             }
-            painter.galley(text_pos, galley.clone(), text_color);
+            text_painter.galley(text_pos, galley.clone(), text_color);
             if *focused {
                 let cursor_rect = galley.pos_from_cursor(egui::text::CCursor::new(*cursor));
                 let x = text_pos.x + cursor_rect.left();
-                painter.line_segment(
+                text_painter.line_segment(
                     [
                         egui::pos2(x, text_pos.y + cursor_rect.top()),
                         egui::pos2(x, text_pos.y + cursor_rect.bottom()),
