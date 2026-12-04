@@ -4782,3 +4782,50 @@ fn builder_midi_editor_trims_a_note_start() {
             .any(|intent| matches!(intent, notwig_ext_core::UiIntent::EditMidiNotes { .. }))
     );
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_midi_velocity_lane_draws_note_handles() {
+    let region = BuilderMidiEditorRegion::default();
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
+    let theme = notwig_ui::Theme::default();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    fn handles(
+        node: &notwig_ext_core::ui_layout::PlacedNode,
+        color: notwig_ext_core::ui_layout::UiColor,
+    ) -> usize {
+        let mut count = 0;
+        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+            shape:
+                notwig_ext_core::ui_layout::UiShape::Rect {
+                    rect,
+                    fill: Some(fill),
+                    ..
+                },
+        } = &node.kind
+            && (rect.width() - 5.0).abs() < 0.01
+            && (rect.height() - 3.0).abs() < 0.01
+            && *fill == color
+        {
+            count += 1;
+        }
+        count
+            + node
+                .children
+                .iter()
+                .map(|child| handles(child, color))
+                .sum::<usize>()
+    }
+    assert!(handles(&scene.root, theme.text) >= 1);
+}

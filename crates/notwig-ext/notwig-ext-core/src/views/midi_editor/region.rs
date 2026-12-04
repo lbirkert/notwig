@@ -682,6 +682,15 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
                 },
                 0.0,
             );
+            let handle = Rect::from_min_max(
+                Pos2::new(x - 1.0, bar.top() - 3.0),
+                Pos2::new(x + 4.0, bar.top()),
+            );
+            bar_ui.paint_rect_filled(
+                Rect::from_min_size(Pos2::ZERO, handle.size()),
+                theme.text,
+                0.0,
+            );
             velocity_ui.overlay(bar_ui, bar);
             if pointer_pressed
                 && let Some(pos) = pointer
@@ -705,23 +714,25 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
                 note_id: drag.note_id,
                 velocity,
             });
+            let drag_note = midi.notes.iter().find(|note| note.id == drag.note_id);
+            let drag_x = drag_note.map_or(velocity_rect.left(), |note| {
+                note_area.left()
+                    + (note.start.as_f64() - editor.viewport.start.as_f64()) as f32 * ppb
+            });
+            let drag_width =
+                drag_note.map_or(3.0, |note| (note.length.as_f64() as f32 * ppb).max(3.0));
             let preview = Rect::from_min_max(
-                Pos2::new(0.0, velocity_rect.height() - velocity * VELOCITY_HEIGHT),
-                Pos2::new(velocity_rect.width(), velocity_rect.height()),
+                Pos2::new(drag_x, velocity_rect.bottom() - velocity * VELOCITY_HEIGHT),
+                Pos2::new(drag_x + drag_width, velocity_rect.bottom()),
             );
-            let mut preview_ui = velocity_ui.child_at(Rect::from_min_size(
-                Pos2::new(0.0, preview.top()),
-                vec2(velocity_rect.width(), preview.height()),
-            ));
+            let mut preview_ui =
+                velocity_ui.child_at(Rect::from_min_size(preview.min, preview.size()));
             preview_ui.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, preview.size()),
                 UiColor::rgba(126, 170, 96, 90),
                 0.0,
             );
-            velocity_ui.overlay(
-                preview_ui,
-                Rect::from_min_size(Pos2::new(0.0, preview.top()), preview.size()),
-            );
+            velocity_ui.overlay(preview_ui, Rect::from_min_size(preview.min, preview.size()));
         }
         if pointer_released
             && let Some(drag) = velocity_drag.take()

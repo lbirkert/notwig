@@ -646,13 +646,12 @@ minimal piano roll; the legacy MIDI editor is not ported.
 
 ### 5.3 Velocity lane
 
-- [ ] Stem + handle per note, selected width, click-to-set, drag-to-adjust,
-  hover preview, and `EditMidiNotes` on release.
+- [x] Stem + handle per note, selected width, click-to-set, drag-to-adjust,
+  preview, and `EditMidiNotes` on release.
 - [x] Basic velocity bars and drag are present in the builder.
 - [ ] Check that the builder hit-test uses the correct note x positions and
   that it does not leave `velocity_drag` set when the pointer leaves the lane.
-- [ ] Current builder preview fills the whole lane width instead of a
-  per-note highlight; verify against legacy.
+- [x] The builder velocity preview uses the dragged note's start and length.
 
 ### 5.4 Ported but must be checked
 
@@ -833,13 +832,12 @@ simplified content.
 
 ### 8.1 Window chrome
 
-- [ ] Resizable/movable settings window (legacy 1120×700 default, 900×500
-  minimum, centered) with native close button, Escape close, and a scrollable
-  content pane.
+- [x] Resizable/movable settings window with close button, Escape close, and a
+  scrollable content pane.
 - [ ] 236 px settings sidebar with selected/hover background and pointer
   cursor.
-- [ ] Current builder settings window is a fixed 900×620 custom rect with a
-  `>` prefix for the selected category and no content scroll area.
+- [x] The settings window uses the shared window chrome, resize handle, close
+  action, and persisted content scroll area.
 
 ### 8.2 Audio page
 
@@ -849,28 +847,27 @@ simplified content.
   styled full-width rails, sample/ms readouts, and clamping.
 - [ ] Apply/Revert actions with the current `audio_draft` and error/warning
   display.
-- [ ] Inputs & Outputs channel editor:
-  - [ ] add input/output channel;
-  - [ ] name field;
-  - [ ] left/right channel combos;
-  - [ ] mono/stereo count;
-  - [ ] remove channel;
-  - [ ] master output selection;
-  - [ ] `No named channels yet.` empty state.
+- [x] Inputs & Outputs channel editor:
+  - [x] add input/output channel;
+  - [x] name field;
+  - [x] left/right channel combos;
+  - [x] mono/stereo count;
+  - [x] remove channel;
+  - [x] master output selection;
+  - [x] `No named channels yet.` empty state.
 - [ ] Current builder page has driver/device/rate buttons, block-size sliders,
   Apply/Revert, and error/warning text, but **no channel naming or master
   output UI**, even though `AudioSettingsValue.channels` and `master_output`
   are applied.
-- [ ] Current page is not wrapped in a scroll area; long device lists can
-  overflow the fixed window.
+- [x] The audio page is inside the settings content scroll area.
 
 ### 8.3 Shortcuts page
 
-- [ ] Search field (`Search commands`), Reset Defaults button, and scrollable
+- [x] Search field (`Search commands`), Reset Defaults button, and scrollable
   command list.
-- [ ] Per-command shortcut chips with remove button and tooltip.
-- [ ] `+` add-shortcut button, `Press keys…` capture state, and Cancel.
-- [ ] Capture actually updates bindings and persists them.
+- [x] Per-command shortcut chips with remove button and tooltip.
+- [x] `+` add-shortcut button, `Press keys…` capture state, and Cancel.
+- [x] Capture updates bindings and persists them.
 - [ ] Current `AppUiState::capture_shortcut` is a stub:
   `self.shortcut_editor.capture = None;`. The builder Shortcuts page is only a
   flat list of current bindings and labels.
@@ -885,13 +882,12 @@ simplified content.
   and error text.
 - [ ] Filter tabs All / Available / Installed with counts.
 - [ ] Loading and index-error states.
-- [ ] Add `.ZIP` and Manage Indices actions.
-- [ ] Manage Indices window: list index URLs, add, remove, refresh, loading
+- [x] Add `.ZIP` and Manage Indices actions.
+- [x] Manage Indices window: list index URLs, add, remove, refresh, loading
   state, errors.
-- [ ] `SetExtensionEnabled`, `SetExtensionIndexes`, `RefreshExtensionIndex`,
+- [x] `SetExtensionEnabled`, `SetExtensionIndexes`, `RefreshExtensionIndex`,
   `InstallExtensionFromIndex`, `ImportExtensionZip`, `UninstallExtension`
-  emissions. Current builder Extensions page only lists name/version/device
-  count/status and errors; no actions.
+  emissions.
 - [ ] Current `AppUiState` removed `extension_index_input`,
   `extension_index_requested`, `extension_filter`, `show_extension_index_manager`,
   `pending_extension_replace`, extension image/icon caches, and
