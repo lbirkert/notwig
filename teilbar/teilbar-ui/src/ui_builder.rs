@@ -1022,6 +1022,8 @@ pub struct UiBuilder {
     close_requested: bool,
     close_menu_requested: bool,
     sizing_pass: bool,
+    scroll_to: Option<(Rect, Option<Align>)>,
+    scroll_delta: Vec2,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -1101,6 +1103,8 @@ impl UiBuilder {
             close_requested: false,
             close_menu_requested: false,
             sizing_pass: false,
+            scroll_to: None,
+            scroll_delta: Vec2::ZERO,
         }
     }
 
@@ -1346,6 +1350,58 @@ impl UiBuilder {
         self.spacing_mut().item_spacing.y = height;
     }
 
+    /// Requests that a scroll container bring `rect` into view.
+    pub fn scroll_to_rect(&mut self, rect: Rect, align: Option<Align>) {
+        self.scroll_to = Some((rect, align));
+    }
+
+    /// Requests that a scroll container bring the current content rect into view.
+    pub fn scroll_to_cursor(&mut self, align: Option<Align>) {
+        let rect = self.min_rect();
+        self.scroll_to = Some((rect, align));
+    }
+
+    /// Requests a relative scroll by `delta`.
+    pub fn scroll_with_delta(&mut self, delta: Vec2) {
+        self.scroll_delta += delta;
+    }
+
+    /// Animated variant of [`Self::scroll_to_rect`].
+    pub fn scroll_to_rect_animation(
+        &mut self,
+        rect: Rect,
+        align: Option<Align>,
+        _animation: egui::style::ScrollAnimation,
+    ) {
+        self.scroll_to_rect(rect, align);
+    }
+
+    /// Animated variant of [`Self::scroll_to_cursor`].
+    pub fn scroll_to_cursor_animation(
+        &mut self,
+        align: Option<Align>,
+        _animation: egui::style::ScrollAnimation,
+    ) {
+        self.scroll_to_cursor(align);
+    }
+
+    /// Animated variant of [`Self::scroll_with_delta`].
+    pub fn scroll_with_delta_animation(
+        &mut self,
+        delta: Vec2,
+        _animation: egui::style::ScrollAnimation,
+    ) {
+        self.scroll_with_delta(delta);
+    }
+
+    pub(crate) fn take_scroll_request(&mut self) -> Option<(Rect, Option<Align>)> {
+        self.scroll_to.take()
+    }
+
+    pub(crate) fn take_scroll_delta(&mut self) -> Vec2 {
+        std::mem::take(&mut self.scroll_delta)
+    }
+
     /// Returns a stable id derived from `salt`.
     #[must_use]
     pub fn auto_id_with(&self, salt: impl std::fmt::Display) -> String {
@@ -1507,6 +1563,8 @@ impl UiBuilder {
             close_requested: false,
             close_menu_requested: false,
             sizing_pass: self.sizing_pass,
+            scroll_to: None,
+            scroll_delta: Vec2::ZERO,
         }
     }
 
@@ -1600,6 +1658,10 @@ impl UiBuilder {
         }
         self.close_requested |= child.close_requested;
         self.close_menu_requested |= child.close_menu_requested;
+        if child.scroll_to.is_some() {
+            self.scroll_to = child.scroll_to;
+        }
+        self.scroll_delta += child.scroll_delta;
     }
 
     /// Creates a child builder with an explicit maximum size.
@@ -1635,6 +1697,8 @@ impl UiBuilder {
             close_requested: false,
             close_menu_requested: false,
             sizing_pass: self.sizing_pass,
+            scroll_to: None,
+            scroll_delta: Vec2::ZERO,
         }
     }
 
@@ -2054,6 +2118,8 @@ impl UiBuilder {
             close_requested: false,
             close_menu_requested: false,
             sizing_pass: self.sizing_pass,
+            scroll_to: None,
+            scroll_delta: Vec2::ZERO,
         }
     }
 

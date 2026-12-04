@@ -308,3 +308,16 @@ fn widget_trait_helpers_apply_temporary_state() {
     let closure = ui.add(|ui: &mut UiBuilder| ui.button("closure"));
     assert_ne!(closure.id(), "");
 }
+
+#[test]
+fn scroll_with_delta_moves_the_scroll_area() {
+    let mut ui = root();
+    let mut offset = egui::Vec2::ZERO;
+    ui.scroll_with_delta(egui::vec2(0.0, 20.0));
+    ui.scroll_area("scroll", &mut offset, 50.0, |ui| {
+        for _ in 0..10 {
+            ui.spacer(egui::vec2(100.0, 20.0));
+        }
+    });
+    assert!(offset.y > 0.0);
+}

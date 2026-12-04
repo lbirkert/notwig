@@ -1416,6 +1416,19 @@ pub fn scroll_area(
         .get(&id)
         .map_or(0.0, |height| (height - max_height).max(0.0));
     let mut requested_offset = *offset;
+    if let Some((target, _align)) = ui.take_scroll_request() {
+        if target.bottom() > viewport_guess.bottom() {
+            requested_offset.y += target.bottom() - viewport_guess.bottom();
+        } else if target.top() < viewport_guess.top() {
+            requested_offset.y += target.top() - viewport_guess.top();
+        }
+        if target.right() > viewport_guess.right() {
+            requested_offset.x += target.right() - viewport_guess.right();
+        } else if target.left() < viewport_guess.left() {
+            requested_offset.x += target.left() - viewport_guess.left();
+        }
+    }
+    requested_offset += ui.take_scroll_delta();
     if ui
         .input()
         .pointer_pos
