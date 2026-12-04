@@ -1403,6 +1403,90 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                     }
                     content.add(top_actions);
                     content.separator();
+                    content.label_with_style(
+                        "Extension indexes",
+                        UiTextStyle {
+                            font: UiFont::proportional(12.0),
+                            color: theme.text_muted,
+                        },
+                    );
+                    let indexes = state.runtime.extension_indexes.clone();
+                    let mut remove_index = None;
+                    for (index, url) in indexes.iter().enumerate() {
+                        let mut row = content.row(6.0, Padding::ZERO);
+                        row.label_with_style(
+                            url.clone(),
+                            UiTextStyle {
+                                font: UiFont::proportional(11.0),
+                                color: theme.text,
+                            },
+                        );
+                        if row
+                            .button_with_id(
+                                format!("settings.extensions.index.remove.{index}"),
+                                "Remove",
+                            )
+                            .pressed()
+                        {
+                            remove_index = Some(index);
+                        }
+                        content.add(row);
+                    }
+                    let mut input = state.ui.extension_index_input.clone();
+                    notwig_ui::widgets::text_edit_hint(
+                        &mut content,
+                        "settings.extensions.index.input",
+                        &mut input,
+                        "Index URL",
+                    );
+                    state.ui.extension_index_input = input;
+                    let mut add_index = false;
+                    let mut refresh_index = false;
+                    let mut index_actions = content.row(6.0, Padding::ZERO);
+                    if index_actions
+                        .button_with_id("settings.extensions.index.add", "Add index")
+                        .pressed()
+                    {
+                        add_index = true;
+                    }
+                    if index_actions
+                        .button_with_id("settings.extensions.index.refresh", "Refresh")
+                        .pressed()
+                    {
+                        refresh_index = true;
+                    }
+                    content.add(index_actions);
+                    for error in &state.runtime.extension_index_errors {
+                        content.label_with_style(
+                            error.clone(),
+                            UiTextStyle {
+                                font: UiFont::proportional(11.0),
+                                color: UiColor::rgb(240, 120, 110),
+                            },
+                        );
+                    }
+                    let mut next_indexes = indexes;
+                    if let Some(index) = remove_index {
+                        next_indexes.remove(index);
+                        state.ui.emit(crate::intent::UiIntent::SetExtensionIndexes {
+                            indexes: next_indexes,
+                        });
+                    } else if add_index {
+                        let url = state.ui.extension_index_input.trim().to_owned();
+                        if !url.is_empty() && !next_indexes.contains(&url) {
+                            next_indexes.push(url);
+                            state.ui.emit(crate::intent::UiIntent::SetExtensionIndexes {
+                                indexes: next_indexes,
+                            });
+                            state.ui.extension_index_input.clear();
+                        }
+                    }
+                    if refresh_index {
+                        state
+                            .ui
+                            .emit(crate::intent::UiIntent::RefreshExtensionIndex);
+                    }
+                    content.separator();
                     for extension in &state.runtime.extensions {
                         content.label_with_style(
                             format!(

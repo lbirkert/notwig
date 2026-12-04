@@ -902,6 +902,194 @@ fn builder_shell_draws_the_settings_window() {
 }
 
 #[test]
+fn builder_settings_extension_indexes_add_and_remove() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let mut ui_state = AppUiState::default();
+    ui_state.settings_open = true;
+    ui_state.settings_category = notwig_ext_core::SettingsCategory::Extensions;
+    ui_state.extension_index_input = "https://b.example/index.json".into();
+    let mut runtime = RuntimeView {
+        extension_indexes: vec!["https://a.example/index.json".into()],
+        ..RuntimeView::default()
+    };
+    let doc = doc();
+    let context = ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
+
+    let mut add_rect = None;
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let ui = block_on(shell.draw(&mut state, root())).unwrap();
+            let scene = ui.scene(egui::vec2(400.0, 300.0));
+            add_rect = find_placed_button(&scene.root, "Add index");
+        },
+    );
+    let add_rect = add_rect.expect("add index button");
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![egui::Event::PointerMoved(add_rect.center())],
+            ..Default::default()
+        },
+        |ctx| {
+            let input = UiInput {
+                pointer_pos: Some(add_rect.center()),
+                pointer_pressed: true,
+                ..Default::default()
+            };
+            let ui = UiBuilder::new(
+                egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0)),
+                input,
+            );
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(shell.draw(&mut state, ui)).unwrap();
+        },
+    );
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::SetExtensionIndexes { indexes }
+            if indexes.len() == 2
+                && indexes.contains(&"https://a.example/index.json".into())
+                && indexes.contains(&"https://b.example/index.json".into())
+    )));
+
+    runtime
+        .extension_indexes
+        .push("https://b.example/index.json".into());
+    let mut remove_rect = None;
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let ui = block_on(shell.draw(&mut state, root())).unwrap();
+            let scene = ui.scene(egui::vec2(400.0, 300.0));
+            remove_rect = find_placed_button(&scene.root, "Remove");
+        },
+    );
+    let remove_rect = remove_rect.expect("remove index button");
+    ui_state.intents.clear();
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![egui::Event::PointerMoved(remove_rect.center())],
+            ..Default::default()
+        },
+        |ctx| {
+            let input = UiInput {
+                pointer_pos: Some(remove_rect.center()),
+                pointer_pressed: true,
+                ..Default::default()
+            };
+            let ui = UiBuilder::new(
+                egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0)),
+                input,
+            );
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(shell.draw(&mut state, ui)).unwrap();
+        },
+    );
+    assert!(
+        ui_state.intents.iter().any(|intent| matches!(
+            intent,
+            notwig_ext_core::UiIntent::SetExtensionIndexes { indexes }
+                if indexes.len() == 1
+                    && indexes[0] == "https://b.example/index.json"
+        )),
+        "intents: {:?}",
+        ui_state.intents
+    );
+
+    let mut refresh_rect = None;
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let ui = block_on(shell.draw(&mut state, root())).unwrap();
+            let scene = ui.scene(egui::vec2(400.0, 300.0));
+            refresh_rect = find_placed_button(&scene.root, "Refresh");
+        },
+    );
+    let refresh_rect = refresh_rect.expect("refresh index button");
+    ui_state.intents.clear();
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![egui::Event::PointerMoved(refresh_rect.center())],
+            ..Default::default()
+        },
+        |ctx| {
+            let input = UiInput {
+                pointer_pos: Some(refresh_rect.center()),
+                pointer_pressed: true,
+                ..Default::default()
+            };
+            let ui = UiBuilder::new(
+                egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0)),
+                input,
+            );
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(shell.draw(&mut state, ui)).unwrap();
+        },
+    );
+    assert!(
+        ui_state
+            .intents
+            .iter()
+            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::RefreshExtensionIndex)),
+        "intents: {:?}",
+        ui_state.intents
+    );
+}
+
+#[test]
 fn builder_sidebar_draws_clip_and_time_selections() {
     let region = BuilderSidebarRegion;
     let doc = doc_with_clip();
