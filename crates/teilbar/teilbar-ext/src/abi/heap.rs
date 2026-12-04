@@ -2,7 +2,7 @@ use std::sync::{Mutex, OnceLock};
 
 use crate::pack_ptr_len;
 
-const HEAP_WORDS: usize = 128 * 1024;
+const HEAP_WORDS: usize = 512 * 1024;
 const ALIGNMENT: usize = 8;
 
 struct Heap {
@@ -25,7 +25,7 @@ fn heap() -> &'static Mutex<Heap> {
 
 /// Allocates `len` bytes from the fixed extension heap.
 ///
-/// This is a bump allocator over a 1 MiB static word buffer with 8-byte
+/// This is a bump allocator over a 4 MiB static word buffer with 8-byte
 /// alignment. It never frees individual allocations and never moves, so returned
 /// guest pointers stay valid for the lifetime of the WASM instance. Returns `-1`
 /// for negative or overflowing lengths, or when the request does not fit.

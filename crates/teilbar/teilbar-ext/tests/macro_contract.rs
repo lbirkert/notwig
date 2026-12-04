@@ -21,6 +21,13 @@ impl Echoer {
 }
 
 #[test]
+fn applies_ui_assets() {
+    let assets = teilbar_ui::default_assets(1.0);
+    let bytes = bitcode::serialize(&assets).unwrap();
+    teilbar_ext::update_assets_bytes(&bytes).expect("valid assets");
+}
+
+#[test]
 fn macro_contract_round_trip() {
     let mut extension = Extension::new();
     extension

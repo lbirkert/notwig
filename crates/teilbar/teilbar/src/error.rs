@@ -33,5 +33,5 @@ pub enum ExtensionError {
 
 #[cfg(feature = "native")]
 pub(crate) fn wasm_err(error: impl std::fmt::Display) -> ExtensionError {
-    ExtensionError::Wasm(error.to_string())
+    ExtensionError::Wasm(format!("{error:#}"))
 }

@@ -10,7 +10,7 @@ use teilbar_ext::{
 use wasmtime::{Engine, Instance, Linker, Memory, Module, Store, StoreLimitsBuilder, TypedFunc};
 
 use super::host::{self, HostState};
-use super::{FUEL_PER_CALL, WASM_MEMORY_LIMIT};
+use super::{ASSET_FUEL, FUEL_PER_CALL, WASM_MEMORY_LIMIT};
 use crate::call_state::{HostCallState, QueuedCall};
 use crate::error::{ExtensionError, wasm_err};
 use crate::wire::check_status;
@@ -173,7 +173,7 @@ impl ExtensionInstance {
             ));
         };
         let (ptr, len) = self.write_input(bytes)?;
-        self.reset_fuel()?;
+        self.store.set_fuel(ASSET_FUEL).map_err(wasm_err)?;
         let status = update_assets
             .call(&mut self.store, (ptr, len))
             .map_err(wasm_err);

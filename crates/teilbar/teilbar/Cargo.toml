@@ -12,8 +12,8 @@ readme = "README.md"
 default = ["native", "ui", "panel", "paint"]
 native = ["dep:wasmtime"]
 web = ["dep:js-sys", "dep:wasm-bindgen", "dep:web-sys"]
-ui = ["dep:teilbar-ui", "teilbar-ui/widgets"]
-panel = ["dep:teilbar-ui", "teilbar-ui/panel"]
+ui = ["dep:teilbar-ui", "teilbar-ui/widgets", "teilbar-ext/ui"]
+panel = ["dep:teilbar-ui", "teilbar-ui/panel", "teilbar-ext/panel"]
 paint = ["dep:teilbar-ui", "teilbar-ui/paint"]
 full = ["native", "web", "ui", "panel", "paint"]
 

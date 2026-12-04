@@ -6,7 +6,7 @@ use teilbar_ext::{MAX_OUTPUT_BYTES, unpack_ptr_len};
 use super::instance::ExtensionInstance;
 use crate::error::{ExtensionError, wasm_err};
 
-const MAX_INPUT_BYTES: usize = 1024 * 1024;
+const MAX_INPUT_BYTES: usize = 4 * 1024 * 1024;
 
 impl ExtensionInstance {
     pub(crate) fn alloc_audio(&mut self, bytes: usize) -> Result<i32, ExtensionError> {

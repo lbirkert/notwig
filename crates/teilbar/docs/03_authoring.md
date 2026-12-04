@@ -112,7 +112,7 @@ the icon, and any included assets.
 
 ## Limits
 
-- WASM packages use a fixed 1 MiB bump heap for host inputs and guest outputs.
+- WASM packages use a fixed 4 MiB bump heap for host inputs and guest outputs.
 - Panel frames have bounded mesh, vertex, index, texture, action, event, text,
   and byte limits.
 - Do not retain host pointers or the guest `egui::Context` across calls.

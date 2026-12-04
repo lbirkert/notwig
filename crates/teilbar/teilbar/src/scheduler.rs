@@ -198,6 +198,11 @@ impl<H: HostExtension> ExtensionRuntime<H> {
         &self.host
     }
 
+    /// Returns the host bridge mutably.
+    pub fn host_mut(&mut self) -> &mut H {
+        &mut self.host
+    }
+
     /// Returns the execution stack for diagnostics.
     #[must_use]
     pub fn stack(&self) -> &[Frame] {

@@ -33,8 +33,11 @@ Next:
 - Native shared-library and browser loaders.
 - Point allowlist enforcement in the host is implemented; host-declared points
   still need a public registration API.
-- UI asset delivery (`update_assets`) is stubbed in the guest ABI; wire it to
-  `teilbar-ui`.
+- UI asset delivery is wired end-to-end: the host serializes `UiAssets`, calls
+  `ExtensionHost::update_ui_assets`, the guest decodes it, and
+  `teilbar-ui::update_assets` configures the guest layout engine. Asset updates
+  use a larger fuel budget than ordinary calls because rebuilding the guest
+  font atlas is expensive.
 - The Notwig cutover.
 
 ## 1. Settled decisions

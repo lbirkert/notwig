@@ -15,7 +15,8 @@ mod memory;
 pub(crate) use instance::ExtensionInstance;
 
 const FUEL_PER_CALL: u64 = 20_000_000;
-const WASM_MEMORY_LIMIT: usize = 64 * 1024 * 1024;
+const ASSET_FUEL: u64 = 500_000_000;
+const WASM_MEMORY_LIMIT: usize = 128 * 1024 * 1024;
 
 #[derive(Debug)]
 pub(crate) struct ExtensionEngines {

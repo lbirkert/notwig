@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use teilbar_ext::{RemoteTarget, RuntimeRequest, TaskPoll};
+use teilbar_ext::{ExtensionStatus, RemoteTarget, RuntimeRequest, TaskPoll};
 
 use crate::call_state::HostCallState;
 use crate::compiled::LoadedExtensions;
@@ -63,6 +63,28 @@ impl SchedulerHost {
         self.instances
             .get_mut(extension)
             .ok_or_else(|| ExtensionError::Abi(format!("unknown extension `{extension}`")))
+    }
+
+    pub(crate) fn update_assets(&mut self, bytes: &[u8]) -> Result<(), ExtensionError> {
+        let ids: Vec<String> = self
+            .loaded
+            .by_id
+            .iter()
+            .filter(|(_, extension)| {
+                extension.status == ExtensionStatus::Loaded && extension.runtime.is_some()
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in ids {
+            let instance = self.instance(&id)?;
+            match instance.update_assets(bytes) {
+                Ok(()) => {}
+                Err(ExtensionError::MissingExport(name)) if name == "teilbar_ext_update_assets" => {
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
     }
 
     fn drain_calls(&mut self, calls: &mut dyn CallSink) {

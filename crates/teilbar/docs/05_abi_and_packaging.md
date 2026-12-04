@@ -69,7 +69,7 @@ WASM guests import `teilbar.host.log`, `teilbar.host.notify`,
 
 ## Limits
 
-- WASM: 64 MiB memory, fixed 1 MiB bump heap, bounded call input/output.
+- WASM: 64 MiB memory, fixed 4 MiB bump heap, bounded call input/output.
 - Native: trusted in-process code; no sandbox.
 - Browser: browser sandbox; no fuel metering.
 - Panel frames: bounded meshes, vertices, indices, textures, actions, events,

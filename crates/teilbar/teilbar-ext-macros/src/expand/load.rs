@@ -409,8 +409,16 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             }
 
             #[unsafe(no_mangle)]
-            pub extern "C" fn teilbar_ext_update_assets(_ptr: i32, _len: i32) -> i32 {
-                AbiStatus::Ok.as_i32()
+            pub extern "C" fn teilbar_ext_update_assets(ptr: i32, len: i32) -> i32 {
+                catch_status(|| {
+                    with_bytes(ptr, len, |bytes| {
+                        match teilbar_ext::update_assets_bytes(bytes) {
+                            Ok(()) => AbiStatus::Ok.as_i32(),
+                            Err(_) => AbiStatus::Error.as_i32(),
+                        }
+                    })
+                    .unwrap_or_else(|| AbiStatus::Error.as_i32())
+                })
             }
 
             #[unsafe(no_mangle)]
@@ -482,8 +490,18 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             }
 
             #[unsafe(no_mangle)]
-            pub extern "C" fn teilbar_ext_update_assets(_ptr: *const u8, _len: usize) -> i32 {
-                AbiStatus::Ok.as_i32()
+            pub extern "C" fn teilbar_ext_update_assets(ptr: *const u8, len: usize) -> i32 {
+                catch_status(|| {
+                    unsafe {
+                        with_bytes_ptr(ptr, len, |bytes| {
+                            match teilbar_ext::update_assets_bytes(bytes) {
+                                Ok(()) => AbiStatus::Ok.as_i32(),
+                                Err(_) => AbiStatus::Error.as_i32(),
+                            }
+                        })
+                    }
+                    .unwrap_or_else(|| AbiStatus::Error.as_i32())
+                })
             }
 
             #[unsafe(no_mangle)]

@@ -27,6 +27,10 @@ fn greets_from_a_generated_package() {
         teilbar::teilbar_ext::ExtensionStatus::Loaded
     );
 
+    let assets = teilbar::teilbar_ui::default_assets(1.0);
+    host.update_ui_assets(&assets)
+        .expect("extension accepts UI assets");
+
     let request = RuntimeRequest {
         target: RemoteTarget::new("teilbar_hello::hello::Hello", 1),
         trait_hash: <dyn Greeter as ExtensionTrait>::HASH,

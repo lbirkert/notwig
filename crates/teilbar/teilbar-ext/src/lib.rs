@@ -70,6 +70,12 @@ pub use crate::ui::{
     update_assets_bytes,
 };
 
+/// No-op UI asset update for data-only guests.
+#[cfg(not(feature = "ui"))]
+pub fn update_assets_bytes(_bytes: &[u8]) -> Result<(), crate::rpc::ExtensionError> {
+    Ok(())
+}
+
 #[cfg(feature = "panel")]
 pub use crate::ui::{
     PanelAction, PanelEvent, PanelFrame, PanelImage, PanelInput, PanelMesh, PanelModifiers,

@@ -5,8 +5,8 @@ Host runtime and loader for the Teilbar extension platform.
 ## Purpose
 
 `teilbar` discovers extension packages, validates manifests, loads WASM modules,
-owns the typed-call scheduler, resolves extension points, and hosts panel
-frames. It defines no extension points and no domain types.
+owns the typed-call scheduler, resolves extension points, delivers UI assets,
+and hosts panel frames. It defines no extension points and no domain types.
 
 ## Usage
 

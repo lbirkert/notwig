@@ -325,10 +325,8 @@ struct GuestLayoutEngine {
 
 impl GuestLayoutEngine {
     fn new() -> Self {
-        let context = egui::Context::default();
-        let _ = context.run(egui::RawInput::default(), |_| {});
         Self {
-            context,
+            context: egui::Context::default(),
             assets_version: None,
         }
     }

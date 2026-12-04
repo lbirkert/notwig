@@ -237,6 +237,26 @@ impl ExtensionHost {
         self.loaded.targets(point_id, trait_hash, abi_version)
     }
 
+    /// Sends raw UI asset bytes to every loaded extension.
+    pub fn update_assets(&self, bytes: &[u8]) -> Result<(), ExtensionError> {
+        let mut runtime = self
+            .runtime
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        runtime
+            .host_mut()
+            .update_assets(bytes)
+            .map_err(|error| ExtensionError::Abi(error.to_string()))
+    }
+
+    /// Serializes and sends [`teilbar_ext::UiAssets`] to every loaded extension.
+    #[cfg(feature = "ui")]
+    pub fn update_ui_assets(&self, assets: &teilbar_ext::UiAssets) -> Result<(), ExtensionError> {
+        let bytes = teilbar_ext::bitcode::serialize(assets)
+            .map_err(|error| ExtensionError::Abi(format!("encode UI assets: {error}")))?;
+        self.update_assets(&bytes)
+    }
+
     /// Starts a root task on `extension_id` and runs it to completion.
     pub fn start_root(
         &self,

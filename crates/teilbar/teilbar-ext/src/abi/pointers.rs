@@ -1,6 +1,6 @@
 #![allow(unsafe_code)]
 
-const MAX_INPUT_BYTES: usize = 1024 * 1024;
+const MAX_INPUT_BYTES: usize = 4 * 1024 * 1024;
 
 /// Reads a UTF-8 string from extension linear memory and passes it to `f`.
 ///
@@ -8,7 +8,7 @@ const MAX_INPUT_BYTES: usize = 1024 * 1024;
 ///
 /// `ptr` is a nonzero byte offset into the guest module's linear memory and
 /// `len` is the byte length. Zero or negative pointers, inputs larger than
-/// 1 MiB, or invalid UTF-8 return `None`.
+/// 4 MiB, or invalid UTF-8 return `None`.
 pub fn with_str<R>(ptr: i32, len: i32, f: impl FnOnce(&str) -> R) -> Option<R> {
     if ptr <= 0 || len < 0 {
         return None;
@@ -27,7 +27,7 @@ pub fn with_str<R>(ptr: i32, len: i32, f: impl FnOnce(&str) -> R) -> Option<R> {
 /// # ABI
 ///
 /// `ptr` is a nonzero byte offset into the guest module's linear memory and
-/// `len` is the byte length. Negative pointers and inputs larger than 1 MiB
+/// `len` is the byte length. Negative pointers and inputs larger than 4 MiB
 /// return `None`. The slice is valid only for the duration of the call.
 pub fn with_bytes<R>(ptr: i32, len: i32, f: impl FnOnce(&[u8]) -> R) -> Option<R> {
     if ptr <= 0 || len < 0 {
