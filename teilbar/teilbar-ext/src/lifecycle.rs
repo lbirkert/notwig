@@ -134,6 +134,21 @@ impl ExtensionBuilder {
         self.extension.register_extension(point, instance)
     }
 
+    /// Registers one typed implementation under an explicit stable id.
+    pub fn register_extension_with_id<T, I>(
+        &mut self,
+        point: ExtensionPoint<T>,
+        implementation_id: impl Into<String>,
+        instance: I,
+    ) -> Result<(), crate::RegistrationError>
+    where
+        T: crate::ExtensionTrait + ?Sized + 'static,
+        I: crate::ExtensionInstance<T> + 'static,
+    {
+        self.extension
+            .register_extension_with_id(point, implementation_id, instance)
+    }
+
     /// Installs the host call interface used by guest tasks.
     pub fn set_host_calls(&mut self, calls: std::sync::Arc<dyn crate::HostCalls>) {
         self.extension.set_host_calls(calls);

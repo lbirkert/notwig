@@ -56,6 +56,11 @@ let cx = extension.root_cx(std::sync::Arc::new(LocalHostCalls), 1);
 Local calls dispatch directly through the stored typed instances; only calls
 that do not resolve locally fall back to `HostCalls` and the extension host.
 
+`register_extension` generates a unique implementation id from the type name
+and a runtime counter, so the same type can be registered more than once.
+`register_extension_with_id` accepts an explicit stable id and rejects
+duplicates.
+
 ## ABI
 
 The wire ABI is `0`. Generated exports use the `teilbar_*` prefix. There is no

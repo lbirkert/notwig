@@ -81,8 +81,10 @@ pub fn unload(_context: &mut UnloadContext) {}
 
 ## Registration and routing
 
-Each implementation is stored under an implementation id
-(`module_path!()` + type name). The guest returns a registration manifest with:
+Each implementation is stored under a generated implementation id
+(`type_name#counter`). Registering the same implementation type twice creates
+two distinct targets. Use `register_extension_with_id` when a stable,
+caller-chosen id is required. The guest returns a registration manifest with:
 
 - declared points;
 - typed interface descriptors (point, implementation id, hash, ABI version).

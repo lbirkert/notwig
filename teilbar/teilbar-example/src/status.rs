@@ -10,12 +10,21 @@ impl VersionStatus {
     }
 }
 
-/// A second footer contribution.
-pub struct CountStatus;
+/// A reusable footer contribution. Registering this type twice creates two
+/// distinct implementations through the runtime's id counter.
+pub struct CountStatus {
+    text: String,
+}
+
+impl CountStatus {
+    pub fn new(text: impl Into<String>) -> Self {
+        Self { text: text.into() }
+    }
+}
 
 #[teilbar_ext_impl(crate::contract::Status)]
 impl CountStatus {
     async fn text(&self) -> Result<String, ExtensionError> {
-        Ok("5 regions · 6 points".into())
+        Ok(self.text.clone())
     }
 }

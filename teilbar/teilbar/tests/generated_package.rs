@@ -1,6 +1,6 @@
 use std::fs;
 
-use teilbar::teilbar_ext::{ExtensionError, ExtensionTrait, RemoteTarget, RuntimeRequest, bitcode};
+use teilbar::teilbar_ext::{ExtensionError, ExtensionTrait, RuntimeRequest, bitcode};
 use teilbar::{ExtensionHost, HostConfig, install_zip_bytes};
 use teilbar_ext_macros::teilbar_ext_trait;
 
@@ -31,8 +31,13 @@ fn greets_from_a_generated_package() {
     host.update_ui_assets(&assets)
         .expect("extension accepts UI assets");
 
+    let target = host
+        .targets(EP_GREETER.id(), <dyn Greeter as ExtensionTrait>::HASH, 0)
+        .into_iter()
+        .next()
+        .expect("registered greeter target");
     let request = RuntimeRequest {
-        target: RemoteTarget::new("teilbar_hello::hello::Hello", 1),
+        target,
         trait_hash: <dyn Greeter as ExtensionTrait>::HASH,
         abi_version: 0,
         method: "greet".into(),

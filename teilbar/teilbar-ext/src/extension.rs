@@ -30,6 +30,7 @@ pub struct Extension {
     tasks: Mutex<BTreeMap<u64, GuestTask>>,
     last_task_bytes: Mutex<Vec<u8>>,
     next_task: AtomicU64,
+    next_implementation: AtomicU64,
     self_weak: OnceLock<Weak<Extension>>,
 }
 
@@ -51,6 +52,7 @@ impl Extension {
             tasks: Mutex::new(BTreeMap::new()),
             last_task_bytes: Mutex::new(Vec::new()),
             next_task: AtomicU64::new(0),
+            next_implementation: AtomicU64::new(0),
             self_weak: OnceLock::new(),
         }
     }
@@ -74,6 +76,10 @@ impl Extension {
     }
 
     /// Registers one typed implementation on `point`.
+    ///
+    /// The implementation id is generated from the implementation type and a
+    /// monotonically increasing counter. Registering the same type twice
+    /// therefore creates two distinct targets.
     pub fn register_extension<T, I>(
         &mut self,
         point: ExtensionPoint<T>,
@@ -83,11 +89,37 @@ impl Extension {
         T: ExtensionTrait + ?Sized + 'static,
         I: ExtensionInstance<T> + 'static,
     {
-        let implementation_id = std::any::type_name::<I>().to_owned();
-        self.typed_extensions
+        let index = self.next_implementation.fetch_add(1, Ordering::Relaxed) + 1;
+        let implementation_id = format!("{}#{index}", std::any::type_name::<I>());
+        self.register_extension_with_id(point, implementation_id, instance)
+    }
+
+    /// Registers one typed implementation under an explicit stable id.
+    ///
+    /// Returns an error instead of replacing an existing implementation when
+    /// the id is already registered on the point.
+    pub fn register_extension_with_id<T, I>(
+        &mut self,
+        point: ExtensionPoint<T>,
+        implementation_id: impl Into<String>,
+        instance: I,
+    ) -> Result<(), RegistrationError>
+    where
+        T: ExtensionTrait + ?Sized + 'static,
+        I: ExtensionInstance<T> + 'static,
+    {
+        let implementation_id = implementation_id.into();
+        let entries = self
+            .typed_extensions
             .entry(point.id().to_owned())
-            .or_default()
-            .insert(implementation_id, instance.into_erased());
+            .or_default();
+        if entries.contains_key(&implementation_id) {
+            return Err(RegistrationError::new(format!(
+                "duplicate implementation id `{implementation_id}` on point {}",
+                point.id()
+            )));
+        }
+        entries.insert(implementation_id, instance.into_erased());
         Ok(())
     }
 

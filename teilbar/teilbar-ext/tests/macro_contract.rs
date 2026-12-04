@@ -5,6 +5,7 @@ use teilbar_ext::{
 };
 
 pub const EP_ECHO: ExtensionPoint<dyn Echo> = ExtensionPoint::typed_single("test.echo");
+pub const EP_MANY_ECHO: ExtensionPoint<dyn Echo> = ExtensionPoint::typed_many("test.echo.many");
 
 #[teilbar_ext_trait]
 pub trait Echo {
@@ -35,6 +36,29 @@ fn local_context_dispatches_directly() {
 }
 
 #[test]
+fn counter_ids_allow_the_same_type_twice() {
+    let mut extension = Extension::new();
+    extension
+        .register_extension(EP_MANY_ECHO, Echoer)
+        .expect("first contract");
+    extension
+        .register_extension(EP_MANY_ECHO, Echoer)
+        .expect("second contract");
+    assert_eq!(extension.extension_calls(EP_MANY_ECHO.id()).count(), 2);
+
+    let extension = extension.into_shared();
+    let cx = extension.root_cx(std::sync::Arc::new(teilbar_ext::LocalHostCalls), 1);
+    let handles = cx.extensions(EP_MANY_ECHO).expect("two targets");
+    assert_eq!(handles.len(), 2);
+    for handle in handles {
+        assert_eq!(
+            teilbar_ext::block_on(handle.echo("twice".into())).expect("local call"),
+            "twice"
+        );
+    }
+}
+
+#[test]
 fn applies_ui_assets() {
     let assets = teilbar_ui::default_assets(1.0);
     let bytes = bitcode::serialize(&assets).unwrap();
@@ -48,8 +72,14 @@ fn macro_contract_round_trip() {
         .register_extension(EP_ECHO, Echoer)
         .expect("matching contract");
 
+    let implementation_id = extension
+        .extension_calls(EP_ECHO.id())
+        .next()
+        .expect("registered implementation")
+        .0
+        .to_owned();
     let request = RuntimeRequest {
-        target: RemoteTarget::new(std::any::type_name::<Echoer>(), 1),
+        target: RemoteTarget::new(implementation_id, 1),
         trait_hash: <dyn Echo as ExtensionTrait>::HASH,
         abi_version: <dyn Echo as ExtensionTrait>::ABI_VERSION,
         method: "echo".into(),

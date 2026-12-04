@@ -61,7 +61,10 @@ fn build_runtime() -> (Arc<Extension>, Cx) {
         .register_extension(EP_STATUS, VersionStatus)
         .expect("version status contract");
     extension
-        .register_extension(EP_STATUS, CountStatus)
+        .register_extension(EP_STATUS, CountStatus::new("5 regions · 6 points"))
+        .expect("count status contract");
+    extension
+        .register_extension(EP_STATUS, CountStatus::new("direct in-process dispatch"))
         .expect("count status contract");
     extension
         .register_extension(EP_APP, DemoApp)
