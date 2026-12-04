@@ -3483,3 +3483,111 @@ fn builder_arranger_drags_tracks_to_reorder() {
         notwig_ext_core::UiIntent::MoveTrack { id, parent: None, .. } if *id == first_track
     )));
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_arranger_nested_tree_indents_collapses_and_draws_parent_strips() {
+    let region = BuilderArrangerRegion::default();
+    let group = id::<Track>(2);
+    let child_a = id::<Track>(3);
+    let child_b = id::<Track>(4);
+    let mut doc = apply(
+        &doc(),
+        &Command::new(CommandPayload::CreateTrack {
+            id: group,
+            chain_id: id::<DeviceChain>(102),
+            kind: TrackKind::Group,
+            name: "Group".into(),
+            parent: None,
+            index: None,
+            color: Some(notwig_core::Color {
+                r: 90,
+                g: 160,
+                b: 210,
+                a: 255,
+            }),
+        }),
+    )
+    .unwrap()
+    .doc;
+    for (id_value, name) in [(child_a, "Child A"), (child_b, "Child B")] {
+        doc = apply(
+            &doc,
+            &Command::new(CommandPayload::CreateTrack {
+                id: id_value,
+                chain_id: id::<DeviceChain>(id_value.as_uuid().as_u128()),
+                kind: TrackKind::Audio,
+                name: name.into(),
+                parent: Some(group),
+                index: None,
+                color: None,
+            }),
+        )
+        .unwrap()
+        .doc;
+    }
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let group_rect = find_placed_label(&scene.root, "Group").expect("group");
+    let child_rect = find_placed_label(&scene.root, "Child A").expect("child");
+    assert!(child_rect.left() > group_rect.left());
+    fn has_parent_strip(node: &notwig_ext_core::ui_layout::PlacedNode) -> bool {
+        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+            shape:
+                notwig_ext_core::ui_layout::UiShape::Rect {
+                    rect,
+                    fill: Some(fill),
+                    ..
+                },
+        } = &node.kind
+            && (rect.width() - 2.0).abs() < 0.01
+            && fill.r == 90
+            && fill.g == 160
+            && fill.b == 210
+        {
+            return true;
+        }
+        node.children.iter().any(has_parent_strip)
+    }
+    assert!(has_parent_strip(&scene.root));
+
+    let twisty = find_placed_label(&scene.root, "▾").expect("expanded twisty");
+    let input = UiInput {
+        pointer_pos: Some(twisty.center()),
+        pointer_pressed: true,
+        ..Default::default()
+    };
+    let ui = UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)),
+        input,
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(&mut state, ui)).unwrap();
+    assert!(ui_state.collapsed_tracks.contains(&group));
+
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    assert!(find_placed_label(&scene.root, "Child A").is_none());
+    assert!(find_placed_label(&scene.root, "Child B").is_none());
+    assert!(find_placed_label(&scene.root, "▸").is_some());
+}

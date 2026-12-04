@@ -113,7 +113,12 @@ impl ArrangerRegion for BuilderArrangerRegion {
             }
         }
 
-        let tracks: Vec<_> = state.doc.track_order.depth_first();
+        let forest = &state.doc.track_order;
+        let collapsed = &state.ui.collapsed_tracks;
+        let mut tracks = Vec::new();
+        for root in &forest.roots {
+            collect_visible_tracks(forest, *root, 0, collapsed, &mut tracks);
+        }
         let pointer_down = state.ctx.input(|input| input.pointer.any_down());
         let pointer_released = state.ctx.input(|input| input.pointer.any_released());
         let pointer_pressed = state.ctx.input(|input| input.pointer.any_pressed());
@@ -218,7 +223,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
         );
 
         let mut row_y = body_top;
-        for (index, track_id) in tracks.iter().enumerate() {
+        for (index, (track_id, depth)) in tracks.iter().enumerate() {
             let y = row_y;
             if y > area.bottom() {
                 break;
@@ -269,8 +274,68 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 },
                 0.0,
             );
-            let mut content = header.column(2.0, Padding::symmetric(8.0, 4.0));
+            let mut parent = forest.parent_of(*track_id);
+            let mut level = 0;
+            while let Some(parent_id) = parent {
+                if let Some(parent_track) = state.doc.tracks.get(&parent_id) {
+                    let strip = parent_track.color.map_or_else(
+                        || match parent_track.kind {
+                            notwig_core::TrackKind::Audio => theme.clip_audio,
+                            notwig_core::TrackKind::Instrument => theme.clip_midi,
+                            notwig_core::TrackKind::Group => theme.accent_dim,
+                            notwig_core::TrackKind::BusFx => theme.grid_strong,
+                            notwig_core::TrackKind::Master => theme.selection,
+                        },
+                        |color| UiColor::rgba(color.r, color.g, color.b, 170),
+                    );
+                    header.paint_rect_filled(
+                        Rect::from_min_size(
+                            Pos2::new(6.0 + level as f32 * 8.0, 0.0),
+                            vec2(2.0, header_rect.height()),
+                        ),
+                        strip,
+                        0.0,
+                    );
+                }
+                parent = forest.parent_of(parent_id);
+                level += 1;
+            }
+            let mut content = header.column(
+                2.0,
+                Padding {
+                    left: 8.0 + *depth as f32 * 10.0,
+                    right: 8.0,
+                    top: 4.0,
+                    bottom: 4.0,
+                },
+            );
             let mut header_row = content.row(4.0, Padding::ZERO);
+            if forest.children_of(*track_id).is_empty() {
+                header_row.spacer(vec2(12.0, 16.0));
+            } else {
+                let mut twisty = header_row.stack(Padding::ZERO);
+                let twisty_size = vec2(12.0, 16.0);
+                twisty.label_centered(
+                    if state.ui.collapsed_tracks.contains(track_id) {
+                        "▸"
+                    } else {
+                        "▾"
+                    },
+                    UiTextStyle {
+                        font: UiFont::proportional(10.0),
+                        color: theme.text_muted,
+                    },
+                    twisty_size,
+                );
+                twisty.set_min_size(twisty_size);
+                if header_row
+                    .add_with_response(twisty, format!("arranger.track.{}.collapse", track.id))
+                    .pressed()
+                    && !state.ui.collapsed_tracks.remove(track_id)
+                {
+                    state.ui.collapsed_tracks.insert(*track_id);
+                }
+            }
             let icon = track_kind_icon(track.kind);
             header_row.label_with_style(
                 icon.glyph().to_string(),
@@ -504,10 +569,16 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 if pointer_released && pressed_here && resize.is_none() {
                     let delta_beats = f64::from(drag_delta.x)
                         / f64::from(state.ui.state.viewport.pixels_per_beat.max(0.001));
-                    let target_track = pointer.map_or(*track_id, |pos| {
-                        let index = ((pos.y - body_top) / ROW_HEIGHT).floor().max(0.0) as usize;
-                        tracks.get(index).copied().unwrap_or(*track_id)
-                    });
+                    let target_track = pointer
+                        .and_then(|pos| {
+                            state
+                                .ui
+                                .track_rows
+                                .iter()
+                                .find(|(_, rect)| rect.contains(pos))
+                                .map(|(id, _)| *id)
+                        })
+                        .unwrap_or(*track_id);
                     if delta_beats.abs() > 1e-9 || target_track != *track_id {
                         let selected: Vec<_> =
                             state.ui.state.selection.clips.iter().copied().collect();
@@ -1180,6 +1251,22 @@ impl ArrangerRegion for BuilderArrangerRegion {
         drop(stored_press);
         ui.add(canvas);
         Task::ready(Ok(ui))
+    }
+}
+
+fn collect_visible_tracks(
+    forest: &notwig_core::TrackForest,
+    id: notwig_core::TrackId,
+    depth: usize,
+    collapsed: &std::collections::BTreeSet<notwig_core::TrackId>,
+    out: &mut Vec<(notwig_core::TrackId, usize)>,
+) {
+    out.push((id, depth));
+    if collapsed.contains(&id) {
+        return;
+    }
+    for child in forest.children_of(id) {
+        collect_visible_tracks(forest, *child, depth + 1, collapsed, out);
     }
 }
 

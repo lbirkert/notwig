@@ -49,7 +49,9 @@ Checked against the current tree:
 - **Project picker**: every saved project is reachable through a scroll area.
 - **Notifications/help**: determinate and indeterminate notification bars,
   render percentage, and a scrollable help window are restored.
-- **Arranger**: track headers can be dragged vertically to reorder with a
+- **Arranger**: the track tree indents children, draws ancestor colour
+  strips, persists collapsed groups, and exposes collapse/expand twisties.
+  Track headers can be dragged vertically to reorder with a
   drop-target line and `MoveTrack` emission. The track-header width is dragged from a 6 px handle and
   persisted, and a bottom horizontal scrollbar pans the shared timeline
   viewport with a proportional thumb. Clip and track context menus exist; group clip drags emit
