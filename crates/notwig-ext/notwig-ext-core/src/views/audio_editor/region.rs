@@ -12,7 +12,6 @@ use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 use super::geometry::{edge_preview_range, finish_slice_drag};
 use super::state::{AudioSubEditor, ClipEdge, ClipEdgeDrag, SliceDrag, SliceDragMode};
 
-const PANEL_HEIGHT: f32 = 200.0;
 const WAVE_HEIGHT: f32 = 100.0;
 
 /// Guest-leaf key prefix for an extension audio sub-editor.
@@ -42,7 +41,8 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
         let mut audio = audio.clone();
         let theme = Theme::default();
         let width = ui.available_size().x.max(1.0);
-        let size = vec2(width, PANEL_HEIGHT);
+        let height = ui.available_size().y.max(1.0);
+        let size = vec2(width, height);
         let origin = ui.min_rect().min;
         let mut panel = ui.stack(Padding::ZERO);
         panel.paint_rect_filled(
@@ -763,7 +763,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
             vec2(wave_rect.width(), 16.0),
         );
         let mut controls = ui.child_at(controls_rect);
-        let mut row = controls.row_centered(6.0, Padding::ZERO);
+        let mut row = controls.row(6.0, Padding::ZERO);
         let mut snap_enabled = state.ui.state.snap.enabled;
         let _ =
             notwig_ui::widgets::checkbox(&mut row, "audio.snap.enabled", "Snap", &mut snap_enabled);
@@ -801,7 +801,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
             },
         );
         controls.add(row);
-        ui.add(controls);
+        ui.overlay(controls, controls_rect);
 
         ui.overlay(wave, wave_rect);
         state.ui.clip_editor = Some(editor);

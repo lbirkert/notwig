@@ -10,7 +10,6 @@ use crate::regions::AutomationEditorRegion;
 use crate::ui_state::CoreUiState;
 use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 
-const PANEL_HEIGHT: f32 = 200.0;
 const POINT_HIT_RADIUS: f32 = 9.0;
 
 /// Automation editor drawn with `UiBuilder`.
@@ -28,7 +27,8 @@ impl AutomationEditorRegion for BuilderAutomationEditorRegion {
         };
         let theme = Theme::default();
         let width = ui.available_size().x.max(1.0);
-        let size = vec2(width, PANEL_HEIGHT);
+        let height = ui.available_size().y.max(1.0);
+        let size = vec2(width, height);
         let mut panel = ui.stack(Padding::ZERO);
         panel.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, size),

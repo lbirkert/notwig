@@ -5111,11 +5111,7 @@ fn builder_device_browser_row_click_inserts_a_device() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = block_on(shell.draw(
-        &mut state,
-        UiBuilder::new(rect, UiInput::default()),
-    ))
-    .unwrap();
+    let ui = block_on(shell.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
     let scene = ui.scene(egui::vec2(1280.0, 800.0));
     let tool = find_placed_label(&scene.root, "> Tool").expect("selected Tool row");
     let mut state = CoreUiState {
@@ -5141,4 +5137,47 @@ fn builder_device_browser_row_click_inserts_a_device() {
         notwig_ext_core::UiIntent::InsertStockDevice { type_id, .. }
             if type_id == notwig_core::dsp::stock::TOOL_TYPE_ID
     )));
+}
+
+#[test]
+fn builder_editor_regions_fill_the_available_height() {
+    let context = ctx();
+    let runtime = RuntimeView::default();
+    let audio_doc = doc_with_audio_clip();
+    let mut ui_state = AppUiState::default();
+    ui_state.clip_editor = Some(ClipEditorState::new(id::<Clip>(60)));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &audio_doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(BuilderAudioEditorRegion.draw(
+        &mut state,
+        UiBuilder::new(
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 420.0)),
+            UiInput::default(),
+        ),
+    ))
+    .unwrap();
+    assert!(ui.size().y >= 420.0);
+
+    let midi_doc = doc_with_clip();
+    let mut ui_state = AppUiState::default();
+    ui_state.midi_editor = Some(MidiEditorState::new(id::<Clip>(60)));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &midi_doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(BuilderMidiEditorRegion::default().draw(
+        &mut state,
+        UiBuilder::new(
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 440.0)),
+            UiInput::default(),
+        ),
+    ))
+    .unwrap();
+    assert!(ui.size().y >= 440.0);
 }

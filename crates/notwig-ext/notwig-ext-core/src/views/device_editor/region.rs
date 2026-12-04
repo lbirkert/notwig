@@ -12,8 +12,6 @@ use crate::state::OpenedEditor;
 use crate::ui_state::CoreUiState;
 use notwig_ext_api::{ExtensionError, Task, UiBuilder};
 
-const PANEL_HEIGHT: f32 = 240.0;
-
 /// Guest-leaf key prefix for a device-owned panel.
 pub const DEVICE_PANEL_LEAF_PREFIX: &str = "notwig.core.device_panel:";
 
@@ -32,7 +30,8 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
         }
         let theme = Theme::default();
         let width = ui.available_size().x.max(1.0);
-        let size = vec2(width, PANEL_HEIGHT);
+        let height = ui.available_size().y.max(1.0);
+        let size = vec2(width, height);
         let mut panel = ui.stack(Padding::ZERO);
         panel.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, size),

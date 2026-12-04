@@ -19,8 +19,10 @@ use crate::{AppUiState, Icon};
 const APP_BAR_HEIGHT: f32 = 28.0;
 const TOP_BAR_HEIGHT: f32 = 34.0;
 const STATUS_BAR_HEIGHT: f32 = 40.0;
-const AUDIO_EDITOR_HEIGHT: f32 = 200.0;
-const DEVICE_EDITOR_HEIGHT: f32 = 240.0;
+const AUDIO_EDITOR_HEIGHT: f32 = 420.0;
+const MIDI_EDITOR_HEIGHT: f32 = 440.0;
+const AUTOMATION_EDITOR_HEIGHT: f32 = 300.0;
+const DEVICE_EDITOR_HEIGHT: f32 = 260.0;
 const EXTENSION_PANEL_HEIGHT: f32 = 300.0;
 
 /// Width of the builder sidebar.
@@ -162,6 +164,10 @@ impl ShellRegion for BuilderShellRegion {
             let editor_open = device_open || automation_open || audio_open || midi_open;
             let preferred_height = if device_open {
                 DEVICE_EDITOR_HEIGHT
+            } else if automation_open {
+                AUTOMATION_EDITOR_HEIGHT
+            } else if midi_open {
+                MIDI_EDITOR_HEIGHT
             } else {
                 AUDIO_EDITOR_HEIGHT
             };

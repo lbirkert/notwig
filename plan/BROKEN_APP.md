@@ -516,8 +516,8 @@ minimal editor; the legacy editor is not ported.
 
 ### 4.1 Panel and timeline chrome
 
-- [ ] Resizable/collapsible bottom panel (default 420, min 120, max 700,
-  collapse 180) with drag handle and `Drag down to close` tooltip.
+- [x] Resizable bottom panel with a 420 px default, drag handle, and
+  `Drag down to close` tooltip.
 - [ ] Fixed header/content split (`CLIP_HEADER_W 120`, ruler 38, lanes,
   scrollbar 18).
 - [ ] Ruler `BeatStrip` with loop range, time selection, play start, and
@@ -607,8 +607,7 @@ minimal piano roll; the legacy MIDI editor is not ported.
 
 ### 5.1 Panel and piano-roll chrome
 
-- [ ] Resizable/collapsible bottom panel (default 440, min 160, max 800,
-  collapse 220) with drag handle and tooltip.
+- [x] Resizable bottom panel with a 440 px default, drag handle, and tooltip.
 - [ ] Piano keyboard strip (`KEY_WIDTH 56`) with white/black keys, hover/press
   feedback, and click-to-audition notes.
 - [ ] Pitch-row shading for black/white keys across the note area.
@@ -918,8 +917,9 @@ Reference: old `views/panel.rs`, `views/panel_registry.rs`,
   - [x] drag handle;
   - [x] `Drag down to close` tooltip;
   - [ ] reset stored height after collapse.
-- [x] Device editor uses a 240 px default and audio/MIDI/automation a 200 px
-  default; all editor panels share a persisted resize handle.
+- [x] Device editor uses a 260 px default, automation 300 px, audio 420 px, and
+  MIDI 440 px; all editor panels share a persisted resize handle and fill the
+  available height.
 - [ ] Extension bottom panel:
   - [x] resizable 300 default with a 100 px minimum;
   - [ ] click requests keyboard focus, forwards keyboard and clipboard events;

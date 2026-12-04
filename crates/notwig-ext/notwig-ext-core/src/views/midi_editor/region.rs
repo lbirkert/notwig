@@ -16,7 +16,6 @@ use super::geometry::{ROW_HEIGHT, absolute_offset, y_for_pitch};
 use super::panel::finish_note_drag;
 use super::state::{NoteDrag, NoteDragMode, NoteOrigin};
 
-const PANEL_HEIGHT: f32 = 200.0;
 const NOTE_AREA_HEIGHT: f32 = 96.0;
 const KEY_WIDTH: f32 = 16.0;
 const VELOCITY_HEIGHT: f32 = 28.0;
@@ -55,7 +54,8 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
         let mut midi = midi.clone();
         let theme = Theme::default();
         let width = ui.available_size().x.max(1.0);
-        let size = vec2(width, PANEL_HEIGHT);
+        let height = ui.available_size().y.max(1.0);
+        let size = vec2(width, height);
         let origin = ui.min_rect().min;
         let mut panel = ui.stack(Padding::ZERO);
         panel.paint_rect_filled(
