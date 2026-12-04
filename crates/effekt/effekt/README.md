@@ -1,5 +1,45 @@
 # effekt (umbrella)
 
+**Goal:** Support a tested, large variety of different audio plugins across
+all major plugin formats.
+
+## Support matrix
+
+Legend: ✅ Tested · ⚠️ Untested · 🚧 Planned · ❌ Not Planned
+
+Tested means validated end-to-end with real plugins on that target. **Only
+Apple Silicon is currently tested this way.** Other entries describe
+implementation support, not verified test coverage. LV2 and ARA are opt-in
+and are not yet part of that end-to-end coverage.
+
+### 64-bit desktop
+
+| Format | macOS x86_64 | macOS arm64 | Linux x86_64 | Linux arm64 | Windows x86_64 | Windows arm64 |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| CLAP | ⚠️ | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
+| VST3 | ⚠️ | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
+| VST 2.4 | ⚠️ | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
+| LV2 | ⚠️ | ⚠️ | ⚠️ | ⚠️ | 🚧 | 🚧 |
+| AU v2 | ⚠️ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| AU v3 | ⚠️ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| ARA | ⚠️ | ⚠️ | ⚠️ | ❌ | ⚠️ | ❌ |
+
+### 32-bit x86 desktop
+
+| Format | macOS x86 | Linux x86 | Windows x86 |
+| --- | :---: | :---: | :---: |
+| CLAP | ❌ | ⚠️ | ⚠️ |
+| VST3 | ❌ | ⚠️ | ⚠️ |
+| VST 2.4 | ❌ | ⚠️ | ⚠️ |
+| LV2 | ❌ | ⚠️ | 🚧 |
+| AU v2 | ❌ | ❌ | ❌ |
+| AU v3 | ❌ | ❌ | ❌ |
+| ARA | ❌ | ❌ | ❌ |
+
+Native editor windows: macOS AppKit, Linux X11/Wayland, Windows Win32.
+
+## About
+
 Feature-gated umbrella crate for [**Effekt**](../README.md), a library for
 hosting audio plugins.
 

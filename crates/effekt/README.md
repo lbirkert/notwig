@@ -2,6 +2,44 @@
 
 **A library for hosting audio plugins.**
 
+**Goal:** Support a tested, large variety of different audio plugins across
+all major plugin formats.
+
+## Support matrix
+
+Legend: ✅ Tested · ⚠️ Untested · 🚧 Planned · ❌ Not Planned
+
+Tested means validated end-to-end with real plugins on that target. **Only
+Apple Silicon is currently tested this way.** Other entries describe
+implementation support, not verified test coverage. LV2 and ARA are opt-in
+and are not yet part of that end-to-end coverage.
+
+### 64-bit desktop
+
+| Format | macOS x86_64 | macOS arm64 | Linux x86_64 | Linux arm64 | Windows x86_64 | Windows arm64 |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| CLAP | ⚠️ | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
+| VST3 | ⚠️ | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
+| VST 2.4 | ⚠️ | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ |
+| LV2 | ⚠️ | ⚠️ | ⚠️ | ⚠️ | 🚧 | 🚧 |
+| AU v2 | ⚠️ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| AU v3 | ⚠️ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| ARA | ⚠️ | ⚠️ | ⚠️ | ❌ | ⚠️ | ❌ |
+
+### 32-bit x86 desktop
+
+| Format | macOS x86 | Linux x86 | Windows x86 |
+| --- | :---: | :---: | :---: |
+| CLAP | ❌ | ⚠️ | ⚠️ |
+| VST3 | ❌ | ⚠️ | ⚠️ |
+| VST 2.4 | ❌ | ⚠️ | ⚠️ |
+| LV2 | ❌ | ⚠️ | 🚧 |
+| AU v2 | ❌ | ❌ | ❌ |
+| AU v3 | ❌ | ❌ | ❌ |
+| ARA | ❌ | ❌ | ❌ |
+
+Native editor windows: macOS AppKit, Linux X11/Wayland, Windows Win32.
+
 Effekt is a Rust audio-plugin host with one trait surface for CLAP, VST3,
 VST 2.4, LV2, Audio Unit v2/v3, and ARA. It covers scanning, loading, audio and
 MIDI processing, parameters, state, latency, transport, native editor windows,
@@ -65,17 +103,11 @@ cargo check -p effekt -p effekt-core -p effekt-editor --all-targets
 | [`effekt-au3`](effekt-au3) | Audio Unit v3 host (Apple platforms) |
 | [`effekt-ara`](effekt-ara) | ARA host runtime, document graph, and providers |
 
-## Platform support
+## Platform notes
 
-| Area | macOS | Linux | Windows |
-| --- | --- | --- | --- |
-| CLAP | yes | yes | yes |
-| VST3 | yes | yes | yes |
-| VST 2.4 | yes | yes | yes |
-| LV2 | yes (needs `lilv`) | yes (needs `lilv`) | not validated |
-| AU v2 / AU v3 | yes | — | — |
-| Native editor windows | AppKit | X11 or Wayland via `winit` | Win32 via `winit` |
-| Editor PNG capture | AppKit bitmap | X11 `GetImage` only | GDI `PrintWindow` |
+Native editor windows use AppKit on macOS, X11 or Wayland via `winit` on Linux,
+and Win32 via `winit` on Windows. Editor PNG capture uses AppKit bitmaps, X11
+`GetImage`, and Win32 `PrintWindow`; Wayland capture is not implemented.
 
 Linux editor hosting selects X11 or Wayland at runtime. Set
 `EFFEKT_PLUGIN_EDITOR_BACKEND=auto|x11|wayland` or use `WindowHostOptions`.
