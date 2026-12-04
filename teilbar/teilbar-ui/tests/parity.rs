@@ -321,3 +321,20 @@ fn scroll_with_delta_moves_the_scroll_area() {
     });
     assert!(offset.y > 0.0);
 }
+
+#[test]
+fn image_menu_button_opens_a_menu() {
+    let mut ui = root();
+    let mut open = true;
+    let response = ui.menu_image_text_button(
+        "image-menu",
+        "icon",
+        "Open",
+        egui::vec2(18.0, 18.0),
+        &mut open,
+        |ui| {
+            ui.label("item");
+        },
+    );
+    assert!(response.rect.width() > 0.0);
+}

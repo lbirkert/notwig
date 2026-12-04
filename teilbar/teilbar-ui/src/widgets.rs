@@ -1544,40 +1544,107 @@ pub fn menu_button(
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
     let id = id.into();
-    let response = ui.button_with_id(id.clone(), label);
+    let response = ui.button_with_id(id, label);
     if response.pressed() {
         *open = !*open;
     }
-    if *open {
-        let width = response
-            .rect
-            .width()
-            .max(ui.measure_text(label, &label_style(ui), f32::INFINITY).x + 24.0)
-            .max(120.0);
-        let mut list_rect = Rect::from_min_size(
-            Pos2::new(response.rect.left(), response.rect.bottom() + 4.0),
-            vec2(width, 24.0),
-        );
-        let mut list = ui.child_at(list_rect);
-        let mut content = list.column(2.0, Padding::same(4.0));
-        build(&mut content);
-        let height = content.size().y.max(12.0);
-        list_rect.set_height(height);
-        list.set_min_size(list_rect.size());
-        let (fill, stroke, corner) = menu_frame(ui);
-        list.paint_rect(
-            Rect::from_min_size(Pos2::ZERO, list_rect.size()),
-            Some(fill),
-            stroke,
-            corner,
-        );
-        list.add(content);
-        ui.overlay(list, list_rect);
-        if ui.input().key_escape {
-            *open = false;
-        }
-        dismiss_on_outside_click(ui, open, response.rect, list_rect);
+    show_menu_popup(ui, &response, label, open, build);
+    response
+}
+
+fn show_menu_popup(
+    ui: &mut UiBuilder,
+    response: &Response,
+    label: &str,
+    open: &mut bool,
+    build: impl FnOnce(&mut UiBuilder),
+) {
+    if !*open {
+        return;
     }
+    let label_width = if label.is_empty() {
+        0.0
+    } else {
+        ui.measure_text(label, &label_style(ui), f32::INFINITY).x + 24.0
+    };
+    let width = response.rect.width().max(label_width).max(120.0);
+    let mut list_rect = Rect::from_min_size(
+        Pos2::new(response.rect.left(), response.rect.bottom() + 4.0),
+        vec2(width, 24.0),
+    );
+    let mut list = ui.child_at(list_rect);
+    let mut content = list.column(2.0, Padding::same(4.0));
+    build(&mut content);
+    let height = content.size().y.max(12.0);
+    list_rect.set_height(height);
+    list.set_min_size(list_rect.size());
+    let (fill, stroke, corner) = menu_frame(ui);
+    list.paint_rect(
+        Rect::from_min_size(Pos2::ZERO, list_rect.size()),
+        Some(fill),
+        stroke,
+        corner,
+    );
+    list.add(content);
+    ui.overlay(list, list_rect);
+    if ui.input().key_escape {
+        *open = false;
+    }
+    dismiss_on_outside_click(ui, open, response.rect, list_rect);
+}
+
+/// Draws an image button that opens a content menu below itself.
+pub fn menu_image_button(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    texture: &str,
+    size: Vec2,
+    open: &mut bool,
+    build: impl FnOnce(&mut UiBuilder),
+) -> Response {
+    let id = id.into();
+    let response = image_button(ui, id, texture, size);
+    if response.pressed() {
+        *open = !*open;
+    }
+    show_menu_popup(ui, &response, "", open, build);
+    response
+}
+
+/// Draws an image-and-text button that opens a content menu below itself.
+pub fn menu_image_text_button(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    texture: &str,
+    text: &str,
+    size: Vec2,
+    open: &mut bool,
+    build: impl FnOnce(&mut UiBuilder),
+) -> Response {
+    let id = id.into();
+    let response = ui.add_with_response(
+        {
+            let mut ui = ui.row(4.0, Padding::ZERO);
+            ui.add({
+                let mut ui = ui.stack(Padding::ZERO);
+                let size = size.max(vec2(18.0, 18.0));
+                ui.paint_image(
+                    Rect::from_min_size(Pos2::ZERO, size),
+                    texture,
+                    UiColor::WHITE,
+                );
+                ui.set_min_size(size);
+                ui
+            });
+            ui.label_with_style(text, label_style(&ui));
+            ui
+        },
+        id,
+    );
+    if response.pressed() {
+        *open = !*open;
+    }
+    show_menu_popup(ui, &response, text, open, build);
     response
 }
 
@@ -2488,6 +2555,31 @@ impl UiBuilder {
         build: impl FnOnce(&mut UiBuilder),
     ) -> Response {
         crate::widgets::menu_button(self, id, label, open, build)
+    }
+
+    /// Adds an image button with a content menu.
+    pub fn menu_image_button(
+        &mut self,
+        id: impl Into<String>,
+        texture: &str,
+        size: Vec2,
+        open: &mut bool,
+        build: impl FnOnce(&mut UiBuilder),
+    ) -> Response {
+        crate::widgets::menu_image_button(self, id, texture, size, open, build)
+    }
+
+    /// Adds an image-and-text button with a content menu.
+    pub fn menu_image_text_button(
+        &mut self,
+        id: impl Into<String>,
+        texture: &str,
+        text: &str,
+        size: Vec2,
+        open: &mut bool,
+        build: impl FnOnce(&mut UiBuilder),
+    ) -> Response {
+        crate::widgets::menu_image_text_button(self, id, texture, text, size, open, build)
     }
 
     /// Adds a vertically scrolling area whose offset the caller persists.
