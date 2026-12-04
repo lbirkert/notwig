@@ -5947,3 +5947,53 @@ fn builder_arranger_track_header_toggles_automation_lanes() {
     .unwrap();
     assert!(ui_state.automation_visible_tracks.contains(&track));
 }
+
+#[test]
+fn builder_settings_extension_cards_show_vendor_and_targets() {
+    let shell = BuilderShellRegion::with_regions(
+        Arc::new(BuilderSidebarRegion),
+        Arc::new(BuilderArrangerRegion::default()),
+        Arc::new(BuilderAudioEditorRegion),
+        Arc::new(BuilderMidiEditorRegion::default()),
+        Arc::new(BuilderDeviceEditorRegion),
+        Arc::new(BuilderAutomationEditorRegion),
+    );
+    let mut ui_state = AppUiState::default();
+    ui_state.settings_open = true;
+    ui_state.settings_category = notwig_ext_core::SettingsCategory::Extensions;
+    let runtime = RuntimeView {
+        extensions: vec![notwig_ext_core::ExtensionInfoView {
+            id: "example.ext".into(),
+            name: "Example".into(),
+            vendor: "Vendor".into(),
+            version: "1.2.3".into(),
+            description: Some("Example extension".into()),
+            image_path: None,
+            status: notwig_ext_core::ExtensionStatusView::Loaded,
+            enabled: true,
+            device_count: 2,
+            targets: vec!["linux".into(), "windows".into()],
+            installed_hash: Some("abc".into()),
+            error: None,
+        }],
+        ..RuntimeView::default()
+    };
+    let doc = doc();
+    let context = ctx();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(shell.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    assert!(
+        find_placed_label(
+            &scene.root,
+            "Example · Vendor · v1.2.3 · 2 device(s) · Loaded"
+        )
+        .is_some()
+    );
+    assert!(find_placed_label(&scene.root, "Targets: linux, windows").is_some());
+}

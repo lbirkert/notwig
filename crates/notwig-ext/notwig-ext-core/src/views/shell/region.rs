@@ -1768,8 +1768,9 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                             for extension in &state.runtime.extensions {
                                 content.label_with_style(
                                     format!(
-                                        "{} · {} · {} device(s) · {:?}",
+                                        "{} · {} · v{} · {} device(s) · {:?}",
                                         extension.name,
+                                        extension.vendor,
                                         extension.version,
                                         extension.device_count,
                                         extension.status
@@ -1779,6 +1780,15 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                                         color: theme.text,
                                     },
                                 );
+                                if !extension.targets.is_empty() {
+                                    content.label_with_style(
+                                        format!("Targets: {}", extension.targets.join(", ")),
+                                        UiTextStyle {
+                                            font: UiFont::proportional(10.0),
+                                            color: theme.text_muted,
+                                        },
+                                    );
+                                }
                                 if let Some(description) = &extension.description {
                                     content.label_with_style(
                                         description.clone(),

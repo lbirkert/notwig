@@ -864,9 +864,9 @@ simplified content.
 
 ### 8.4 Extensions page
 
-- [ ] Extension cards with thumbnail, name, vendor, description, version,
-  device count, size, target tags, install/update/uninstall, enable/disable,
-  and error text.
+- [x] Extension summaries show name, vendor, description, version, device
+  count, target tags, enable/disable, uninstall, and error text.
+- [ ] Extension thumbnails and package size.
 - [ ] Filter tabs All / Available / Installed with counts.
 - [ ] Loading and index-error states.
 - [x] Add `.ZIP` and Manage Indices actions.
