@@ -69,6 +69,9 @@ Checked against the current tree:
   `PreviewClipGainCurve` and committing through `SetClipGainCurve`. The panel
   has a ruler with bar labels, loop/time-selection bands, a playhead marker,
   snap enable/level controls, and horizontal scroll controls.
+- **MIDI editor**: the panel now has a ruler with bar labels, loop and
+  time-selection bands, a playhead marker, a piano keyboard strip, and compact
+  snap/scroll controls.
 - **Automation editor**: points can be selected, added by double-click,
   dragged in time/value, and deleted; edits commit through
   `SetAutomationCurve`. The arranger shows automation lane rows under tracks

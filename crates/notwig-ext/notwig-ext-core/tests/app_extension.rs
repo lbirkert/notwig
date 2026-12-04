@@ -3041,3 +3041,120 @@ fn builder_audio_editor_draws_ruler_markers_and_snap_controls() {
             .is_some_and(|editor| editor.viewport.start > old_start)
     );
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_midi_editor_draws_ruler_keyboard_and_controls() {
+    let region = BuilderMidiEditorRegion::default();
+    let mut doc = doc_with_clip();
+    doc.transport.loop_range = Some(RangeMus::new(TimeMus::zero(), TimeMus::new(2, 1)).unwrap());
+    doc.transport.loop_enabled = true;
+    let runtime = RuntimeView {
+        playing: true,
+        playhead: TimeMus::new(2, 1),
+        ..RuntimeView::default()
+    };
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    let mut editor = MidiEditorState::new(id::<Clip>(60));
+    editor.select_time(RangeMus::new(TimeMus::new(1, 1), TimeMus::new(3, 1)).unwrap());
+    ui_state.midi_editor = Some(editor);
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, root())).unwrap();
+    let scene = ui.scene(vec2(400.0, 300.0));
+    let mut labels = Vec::new();
+    fn collect(node: &notwig_ext_core::ui_layout::PlacedNode, labels: &mut Vec<String>) {
+        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
+            labels.push(text.clone());
+        }
+        for child in &node.children {
+            collect(child, labels);
+        }
+    }
+    collect(&scene.root, &mut labels);
+    assert!(labels.iter().any(|label| label == "SNAP"));
+    assert!(labels.iter().any(|label| label == "◀"));
+    assert!(labels.iter().any(|label| label == "▶"));
+    assert!(labels.iter().any(|label| label == "1"));
+    assert!(labels.iter().any(|label| label == "2"));
+
+    let theme = notwig_ui::Theme::default();
+    fn has_keyboard_key(
+        node: &notwig_ext_core::ui_layout::PlacedNode,
+        theme: notwig_ui::Theme,
+    ) -> bool {
+        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+            shape:
+                notwig_ext_core::ui_layout::UiShape::Rect {
+                    rect,
+                    fill: Some(fill),
+                    ..
+                },
+        } = &node.kind
+            && (rect.width() - 16.0).abs() < 0.01
+            && (rect.height() - 12.0).abs() < 0.01
+            && fill.r == theme.panel_light.r
+            && fill.g == theme.panel_light.g
+            && fill.b == theme.panel_light.b
+        {
+            return true;
+        }
+        node.children
+            .iter()
+            .any(|child| has_keyboard_key(child, theme))
+    }
+    assert!(has_keyboard_key(&scene.root, theme), "expected piano keys");
+    fn has_playhead(
+        node: &notwig_ext_core::ui_layout::PlacedNode,
+        color: notwig_ext_core::ui_layout::UiColor,
+    ) -> bool {
+        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+            shape:
+                notwig_ext_core::ui_layout::UiShape::Line {
+                    color: line, width, ..
+                },
+        } = &node.kind
+            && line.r == color.r
+            && line.g == color.g
+            && line.b == color.b
+            && (*width - 2.0).abs() < 0.01
+        {
+            return true;
+        }
+        node.children.iter().any(|child| has_playhead(child, color))
+    }
+    assert!(has_playhead(&scene.root, theme.playhead));
+
+    let scroll = find_placed_label(&scene.root, "▶").expect("scroll button");
+    let old_start = ui_state
+        .midi_editor
+        .as_ref()
+        .map_or(TimeMus::zero(), |editor| editor.viewport.start);
+    let input = UiInput {
+        pointer_pos: Some(scroll.center()),
+        pointer_pressed: true,
+        ..Default::default()
+    };
+    let ui = UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)),
+        input,
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(&mut state, ui)).unwrap();
+    assert!(
+        ui_state
+            .midi_editor
+            .as_ref()
+            .is_some_and(|editor| editor.viewport.start > old_start)
+    );
+}

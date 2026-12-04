@@ -18,6 +18,7 @@ use super::state::{NoteDrag, NoteDragMode, NoteOrigin};
 
 const PANEL_HEIGHT: f32 = 200.0;
 const NOTE_AREA_HEIGHT: f32 = 96.0;
+const KEY_WIDTH: f32 = 16.0;
 const VELOCITY_HEIGHT: f32 = 28.0;
 
 /// MIDI-editor bottom panel drawn with `UiBuilder`.
@@ -98,6 +99,28 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
             theme.panel,
             0.0,
         );
+        for pitch in 0..128u8 {
+            let y = y_for_pitch(pitch, note_area.top(), editor.pitch_scroll) - note_area.top();
+            if y < -ROW_HEIGHT || y > note_area.height() {
+                continue;
+            }
+            let black = matches!(pitch % 12, 1 | 3 | 6 | 8 | 10);
+            let key = Rect::from_min_size(
+                Pos2::new(0.0, y),
+                vec2(if black { KEY_WIDTH * 0.62 } else { KEY_WIDTH }, ROW_HEIGHT),
+            );
+            notes_ui.paint_rect(
+                key,
+                Some(if black {
+                    theme.panel
+                } else {
+                    theme.panel_light
+                }),
+                Some((theme.grid, 1.0)),
+                0.0,
+            );
+        }
+
         let ppb = editor.viewport.pixels_per_beat.max(0.001);
         let snap = state.ui.state.snap;
         let grid = snap.step(ppb, state.doc.meta.bar_length());
@@ -457,6 +480,158 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
 
         ui.overlay(notes_ui, note_area);
 
+        let ruler_rect = Rect::from_min_size(
+            Pos2::new(note_area.left(), origin.y + 46.0),
+            vec2(note_area.width(), 16.0),
+        );
+        let mut ruler = ui.child_at(ruler_rect);
+        ruler.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, ruler_rect.size()),
+            theme.panel_light,
+            0.0,
+        );
+        let view_start = editor.viewport.start.as_f64();
+        let visible_beats = f64::from(note_area.width()) / f64::from(ppb);
+        let bar = state.doc.meta.bar_length().as_f64().max(f64::EPSILON);
+        let first_bar = (view_start / bar).floor() as i64;
+        let last_bar = ((view_start + visible_beats) / bar).ceil() as i64;
+        for index in first_bar..=last_bar {
+            let beat = index as f64 * bar;
+            let x = ((beat - view_start) as f32) * ppb;
+            if x < 0.0 || x > ruler_rect.width() {
+                continue;
+            }
+            ruler.paint_line(
+                vec![Pos2::new(x, 0.0), Pos2::new(x, 16.0)],
+                theme.grid_strong,
+                1.0,
+                ruler_rect.size(),
+            );
+            let mut label = ruler.child_at(Rect::from_min_size(
+                Pos2::new(x + 2.0, 1.0),
+                vec2(28.0, 12.0),
+            ));
+            label.label_with_style(
+                format!("{}", index + 1),
+                UiTextStyle {
+                    font: UiFont::proportional(9.0),
+                    color: theme.text_muted,
+                },
+            );
+            ruler.overlay(
+                label,
+                Rect::from_min_size(Pos2::new(x + 2.0, 1.0), vec2(28.0, 12.0)),
+            );
+        }
+        let mark = |ruler: &mut UiBuilder, range: notwig_core::RangeMus, color: UiColor| {
+            let x0 =
+                ((range.start.as_f64() - view_start) as f32 * ppb).clamp(0.0, ruler_rect.width());
+            let x1 =
+                ((range.end.as_f64() - view_start) as f32 * ppb).clamp(0.0, ruler_rect.width());
+            if x1 > x0 {
+                let rect = Rect::from_min_size(Pos2::new(x0, 0.0), vec2(x1 - x0, 16.0));
+                let mut band = ruler.child_at(rect);
+                band.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, rect.size()), color, 0.0);
+                ruler.overlay(band, rect);
+            }
+        };
+        if let Some(selection) = editor.time_selection {
+            mark(&mut ruler, selection, UiColor::rgba(120, 160, 255, 70));
+        }
+        if let Some(range) = state.doc.transport.loop_range
+            && state.doc.transport.loop_enabled
+        {
+            mark(&mut ruler, range, UiColor::rgba(255, 208, 122, 50));
+        }
+        if state.runtime.playing {
+            let x = ((state.runtime.playhead.as_f64() - view_start) as f32 * ppb)
+                .clamp(0.0, ruler_rect.width());
+            ruler.paint_line(
+                vec![Pos2::new(x, 0.0), Pos2::new(x, 16.0)],
+                theme.playhead,
+                2.0,
+                ruler_rect.size(),
+            );
+        }
+        let controls_width = 126.0;
+        let controls_x = (ruler_rect.width() - controls_width).max(0.0);
+        if pointer_pressed
+            && let Some(pos) = pointer
+            && ruler_rect.contains(pos)
+            && pos.x - ruler_rect.left() < controls_x - 4.0
+        {
+            let beat =
+                crate::beats_to_time(view_start + f64::from((pos.x - ruler_rect.left()) / ppb));
+            state.ui.emit(UiIntent::SetPlayStart(
+                beat.max(notwig_core::TimeMus::zero()),
+            ));
+        }
+        let mut chip_x = controls_x;
+        let mut snap_enabled = state.ui.state.snap.enabled;
+        if ruler_chip(
+            &mut ruler,
+            &mut chip_x,
+            34.0,
+            "SNAP",
+            snap_enabled,
+            "midi.snap.enabled",
+            theme,
+        ) {
+            snap_enabled = !snap_enabled;
+            state.ui.state.snap.enabled = snap_enabled;
+        }
+        let snap_label = notwig_ext_api::snap_step_label(grid, state.doc.meta.bar_length());
+        if ruler_chip(
+            &mut ruler,
+            &mut chip_x,
+            44.0,
+            &snap_label,
+            false,
+            "midi.snap.level",
+            theme,
+        ) {
+            let snap = &mut state.ui.state.snap;
+            if snap.adaptive {
+                snap.adaptive = false;
+                snap.level = notwig_ext_api::SNAP_LEVELS[0];
+            } else if let Some(index) = notwig_ext_api::SNAP_LEVELS
+                .iter()
+                .position(|level| *level == snap.level)
+            {
+                if index + 1 < notwig_ext_api::SNAP_LEVELS.len() {
+                    snap.level = notwig_ext_api::SNAP_LEVELS[index + 1];
+                } else {
+                    snap.adaptive = true;
+                }
+            } else {
+                snap.adaptive = true;
+            }
+        }
+        if ruler_chip(
+            &mut ruler,
+            &mut chip_x,
+            16.0,
+            "◀",
+            false,
+            "midi.scroll.left",
+            theme,
+        ) {
+            editor.viewport.start = (editor.viewport.start - state.doc.meta.bar_length())
+                .max(notwig_core::TimeMus::zero());
+        }
+        if ruler_chip(
+            &mut ruler,
+            &mut chip_x,
+            16.0,
+            "▶",
+            false,
+            "midi.scroll.right",
+            theme,
+        ) {
+            editor.viewport.start = editor.viewport.start + state.doc.meta.bar_length();
+        }
+        ui.overlay(ruler, ruler_rect);
+
         let velocity_rect = Rect::from_min_size(
             Pos2::new(origin.x + 10.0, origin.y + 64.0 + NOTE_AREA_HEIGHT + 4.0),
             vec2((width - 20.0).max(1.0), VELOCITY_HEIGHT),
@@ -553,4 +728,35 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
         state.ui.midi_editor = Some(editor);
         Task::ready(Ok(ui))
     }
+}
+fn ruler_chip(
+    ruler: &mut UiBuilder,
+    x: &mut f32,
+    width: f32,
+    text: &str,
+    active: bool,
+    id: &str,
+    theme: Theme,
+) -> bool {
+    let rect = Rect::from_min_size(Pos2::new(*x, 0.0), vec2(width, 16.0));
+    *x += width + 4.0;
+    let mut chip = ruler.child_at(rect);
+    chip.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, rect.size()),
+        if active {
+            theme.accent_dim
+        } else {
+            theme.panel
+        },
+        2.0,
+    );
+    chip.label_centered(
+        text,
+        UiTextStyle {
+            font: UiFont::proportional(9.0),
+            color: if active { theme.text } else { theme.text_muted },
+        },
+        rect.size(),
+    );
+    ruler.overlay_with_response(chip, rect, id).pressed()
 }
