@@ -124,6 +124,32 @@ impl ArrangerRegion for BuilderArrangerRegion {
         for root in &forest.roots {
             collect_visible_tracks(forest, *root, 0, collapsed, &mut tracks);
         }
+        let content_height = tracks
+            .iter()
+            .map(|(track_id, _)| {
+                let automation_height = if state.ui.automation_visible_tracks.contains(track_id) {
+                    state.doc.automation.for_track(*track_id).len() as f32 * AUTOMATION_ROW_HEIGHT
+                } else {
+                    0.0
+                };
+                ROW_HEIGHT + automation_height
+            })
+            .sum::<f32>();
+        let max_scroll = (content_height - body_height).max(0.0);
+        let scroll_delta = state.ctx.input(|input| input.smooth_scroll_delta.y);
+        if let Some(pos) = pointer
+            && pos.x >= area.left()
+            && pos.x <= area.right()
+            && pos.y >= body_top
+            && pos.y <= area.bottom()
+            && scroll_delta.abs() > f32::EPSILON
+        {
+            state.ui.arranger_scroll_y =
+                (state.ui.arranger_scroll_y - scroll_delta).clamp(0.0, max_scroll);
+        }
+        state.ui.arranger_scroll_y = state.ui.arranger_scroll_y.clamp(0.0, max_scroll);
+        let scroll_y = state.ui.arranger_scroll_y;
+
         let pointer_down = state.ctx.input(|input| input.pointer.any_down());
         let pointer_released = state.ctx.input(|input| input.pointer.any_released());
         let pointer_pressed = state.ctx.input(|input| input.pointer.any_pressed());
@@ -269,13 +295,24 @@ impl ArrangerRegion for BuilderArrangerRegion {
             ),
         );
 
-        let mut row_y = body_top;
+        let mut row_y = body_top - scroll_y;
         for (index, (track_id, depth)) in tracks.iter().enumerate() {
             let y = row_y;
             if y > area.bottom() {
                 break;
             }
+            let automation_height = if state.ui.automation_visible_tracks.contains(track_id) {
+                state.doc.automation.for_track(*track_id).len() as f32 * AUTOMATION_ROW_HEIGHT
+            } else {
+                0.0
+            };
+            let next_y = y + ROW_HEIGHT + automation_height;
+            if y < body_top {
+                row_y = next_y;
+                continue;
+            }
             let Some(track) = state.doc.tracks.get(track_id) else {
+                row_y = next_y;
                 continue;
             };
             let header_rect =

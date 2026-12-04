@@ -6129,3 +6129,54 @@ fn builder_settings_extensions_show_empty_state() {
     assert!(find_placed_label(&scene.root, "No extensions installed.").is_some());
     assert!(find_placed_label(&scene.root, "Loading extension index…").is_some());
 }
+
+#[test]
+fn builder_arranger_scrolls_tracks_vertically() {
+    let region = BuilderArrangerRegion::default();
+    let mut doc = doc();
+    for offset in 0..12u128 {
+        doc = apply(
+            &doc,
+            &Command::new(CommandPayload::CreateTrack {
+                id: id::<Track>(2 + offset),
+                chain_id: id::<DeviceChain>(102 + offset),
+                kind: TrackKind::Audio,
+                name: format!("Track {}", offset + 1),
+                parent: None,
+                index: None,
+                color: None,
+            }),
+        )
+        .unwrap()
+        .doc;
+    }
+    let runtime = RuntimeView::default();
+    let context = egui::Context::default();
+    let mut ui_state = AppUiState::default();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let pos = egui::pos2(300.0, 200.0);
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: egui::vec2(0.0, -120.0),
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    assert!(ui_state.arranger_scroll_y > 0.0);
+}
