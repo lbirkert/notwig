@@ -1,0 +1,28 @@
+[package]
+name = "teilbar-ext"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/lbirkert/notwig"
+description = "Author SDK and shared wire protocol for Teilbar extensions"
+readme = "README.md"
+
+[features]
+default = ["macros", "ui", "panel"]
+macros = ["dep:teilbar-ext-macros"]
+ui = ["dep:teilbar-ui", "teilbar-ui/widgets"]
+panel = ["ui", "teilbar-ui/panel"]
+full = ["macros", "ui", "panel"]
+
+[dependencies]
+teilbar-ext-macros = { path = "../teilbar-ext-macros", optional = true }
+teilbar-ui = { path = "../teilbar-ui", default-features = false, optional = true }
+bitcode.workspace = true
+postcard.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

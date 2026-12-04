@@ -1,0 +1,261 @@
+//! Host-owned UI state and painting for [`UiBuilder`](crate::UiBuilder).
+
+use egui::{Context, Id, LayerId, Order, Rect};
+
+use crate::ui_layout::Scene;
+use crate::{
+    Renderer, TextState, UiAction, UiBuilder, UiCursor, UiInput, default_assets, update_assets,
+};
+
+/// Persistent state owned by the host across UI frames.
+#[derive(Debug, Default)]
+pub struct UiHostState {
+    /// Widget id currently captured by a drag.
+    pub active_id: Option<String>,
+    /// Widget id currently holding keyboard focus.
+    pub focus_id: Option<String>,
+    /// Per-widget text editing state.
+    pub text_states: std::collections::BTreeMap<String, TextState>,
+    /// Measured content height of scroll areas.
+    pub scroll_metrics: std::collections::BTreeMap<String, f32>,
+    /// Interactive widget ids in build order from the previous frame.
+    pub focus_order: Vec<String>,
+}
+
+/// One painted UI frame.
+#[derive(Debug, Clone)]
+pub struct UiHostFrame {
+    /// Actions emitted by the builder.
+    pub actions: Vec<UiAction>,
+    /// Guest-egui leaves that need compositing.
+    pub leaves: Vec<(String, Rect)>,
+    /// The placed scene that was painted.
+    pub scene: Scene,
+}
+
+/// Paints a root [`UiBuilder`] tree and owns the host-side UI state.
+pub struct UiHost {
+    renderer: Renderer,
+    state: UiHostState,
+}
+
+impl UiHost {
+    /// Creates a host adapter for an egui context.
+    #[must_use]
+    pub fn new(context: Context) -> Self {
+        let assets = default_assets(context.pixels_per_point());
+        update_assets(assets);
+        Self {
+            renderer: Renderer::new(context),
+            state: UiHostState::default(),
+        }
+    }
+
+    /// Returns the persistent host state.
+    #[must_use]
+    pub const fn state(&self) -> &UiHostState {
+        &self.state
+    }
+
+    /// Returns mutable host state.
+    pub fn state_mut(&mut self) -> &mut UiHostState {
+        &mut self.state
+    }
+
+    /// Captures the current egui input as one builder input snapshot.
+    #[must_use]
+    pub fn input(context: &Context) -> UiInput {
+        context.input(|input| UiInput {
+            pointer_pos: input.pointer.hover_pos(),
+            pointer_down: input.pointer.any_down(),
+            pointer_pressed: input.pointer.any_pressed(),
+            pointer_released: input.pointer.any_released(),
+            pointer_double_clicked: input
+                .pointer
+                .button_double_clicked(egui::PointerButton::Primary),
+            pointer_delta: input.pointer.delta(),
+            scroll_delta: input.raw_scroll_delta,
+            active_id: None,
+            focus_id: None,
+            time: input.time,
+            text: input
+                .events
+                .iter()
+                .filter_map(|event| match event {
+                    egui::Event::Text(text) => Some(text.as_str()),
+                    _ => None,
+                })
+                .collect(),
+            key_backspace: key_pressed(input, egui::Key::Backspace),
+            key_enter: key_pressed(input, egui::Key::Enter),
+            key_escape: key_pressed(input, egui::Key::Escape),
+            key_tab: key_pressed(input, egui::Key::Tab),
+            key_up: key_pressed(input, egui::Key::ArrowUp),
+            key_down: key_pressed(input, egui::Key::ArrowDown),
+            key_left: key_pressed(input, egui::Key::ArrowLeft),
+            key_right: key_pressed(input, egui::Key::ArrowRight),
+            key_home: key_pressed(input, egui::Key::Home),
+            key_end: key_pressed(input, egui::Key::End),
+            key_delete: key_pressed(input, egui::Key::Delete),
+            key_space: key_pressed(input, egui::Key::Space),
+            key_select_all: key_pressed_command(input, egui::Key::A),
+            text_states: std::collections::BTreeMap::new(),
+            scroll_metrics: std::collections::BTreeMap::new(),
+            clipboard_paste: input.events.iter().find_map(|event| match event {
+                egui::Event::Paste(text) => Some(text.clone()),
+                _ => None,
+            }),
+            clipboard_copy: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Copy
+                        | egui::Event::Key {
+                            key: egui::Key::C,
+                            pressed: true,
+                            modifiers: egui::Modifiers { command: true, .. },
+                            ..
+                        }
+                )
+            }),
+            clipboard_cut: input.events.iter().any(|event| {
+                matches!(
+                    event,
+                    egui::Event::Cut
+                        | egui::Event::Key {
+                            key: egui::Key::X,
+                            pressed: true,
+                            modifiers: egui::Modifiers { command: true, .. },
+                            ..
+                        }
+                )
+            }),
+            shift: input.modifiers.shift,
+            ctrl: input.modifiers.ctrl,
+            alt: input.modifiers.alt,
+            command: input.modifiers.command,
+        })
+    }
+
+    /// Draws a root builder, paints the scene, and updates host state.
+    pub fn show(
+        &mut self,
+        context: &Context,
+        rect: Rect,
+        draw: impl FnOnce(UiBuilder) -> UiBuilder,
+    ) -> UiHostFrame {
+        update_assets(default_assets(context.pixels_per_point()));
+        let input = Self::input(context);
+        if input.key_tab {
+            self.state.focus_id = advance_focus(
+                &self.state.focus_order,
+                self.state.focus_id.as_deref(),
+                input.shift,
+            );
+        }
+        let input = UiInput {
+            active_id: self.state.active_id.clone(),
+            focus_id: self.state.focus_id.clone(),
+            text_states: self.state.text_states.clone(),
+            scroll_metrics: self.state.scroll_metrics.clone(),
+            ..input
+        };
+        let builder = UiBuilder::new(rect, input);
+        let mut builder = draw(builder);
+        let actions = builder.take_actions();
+        let focus_request = builder.take_focus_request();
+        let clipboard = builder.take_clipboard();
+        let cursor = builder.take_cursor();
+        self.state
+            .text_states
+            .clone_from(&builder.input().text_states);
+        self.state
+            .scroll_metrics
+            .clone_from(&builder.input().scroll_metrics);
+        self.state.focus_order = builder.focusables().to_vec();
+        let (pressed, released) =
+            context.input(|input| (input.pointer.any_pressed(), input.pointer.any_released()));
+        if pressed {
+            self.state.active_id = actions.last().map(|action| action.id.clone());
+        }
+        if released {
+            self.state.active_id = None;
+        }
+        if let Some(focus) = focus_request {
+            self.state.focus_id = Some(focus);
+        }
+        if let Some(cursor) = cursor {
+            context.set_cursor_icon(ui_cursor(cursor));
+        }
+        if let Some(clipboard) = clipboard {
+            context.copy_text(clipboard);
+        }
+        let scene = self.renderer.layout(&builder.finish(), rect.size());
+        let painter =
+            context.layer_painter(LayerId::new(Order::Background, Id::new("teilbar.ui_host")));
+        self.renderer.paint(&scene, &painter);
+        let leaves = scene
+            .guest_leaves()
+            .map(|(key, rect)| (key.to_owned(), rect))
+            .collect();
+        UiHostFrame {
+            actions,
+            leaves,
+            scene,
+        }
+    }
+}
+
+fn key_pressed(input: &egui::InputState, key: egui::Key) -> bool {
+    input.events.iter().any(|event| {
+        matches!(
+            event,
+            egui::Event::Key {
+                key: event_key,
+                pressed: true,
+                ..
+            } if *event_key == key
+        )
+    })
+}
+
+fn key_pressed_command(input: &egui::InputState, key: egui::Key) -> bool {
+    input.events.iter().any(|event| {
+        matches!(
+            event,
+            egui::Event::Key {
+                key: event_key,
+                pressed: true,
+                modifiers: egui::Modifiers { command: true, .. },
+                ..
+            } if *event_key == key
+        )
+    })
+}
+
+/// Advances keyboard focus through `order`.
+#[must_use]
+pub fn advance_focus(order: &[String], current: Option<&str>, backwards: bool) -> Option<String> {
+    if order.is_empty() {
+        return None;
+    }
+    let index = current.and_then(|current| order.iter().position(|id| id == current));
+    let next = match (index, backwards) {
+        (Some(index), false) => (index + 1) % order.len(),
+        (Some(0) | None, true) => order.len() - 1,
+        (Some(index), true) => index - 1,
+        (None, false) => 0,
+    };
+    Some(order[next].clone())
+}
+
+fn ui_cursor(cursor: UiCursor) -> egui::CursorIcon {
+    match cursor {
+        UiCursor::Default => egui::CursorIcon::Default,
+        UiCursor::PointingHand => egui::CursorIcon::PointingHand,
+        UiCursor::ResizeHorizontal => egui::CursorIcon::ResizeHorizontal,
+        UiCursor::ResizeVertical => egui::CursorIcon::ResizeVertical,
+        UiCursor::Text => egui::CursorIcon::Text,
+        UiCursor::Grab => egui::CursorIcon::Grab,
+        UiCursor::Grabbing => egui::CursorIcon::Grabbing,
+    }
+}

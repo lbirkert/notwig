@@ -1,0 +1,225 @@
+use std::path::{Component, Path};
+
+use serde::{Deserialize, Serialize};
+
+use crate::ABI_VERSION;
+use crate::target;
+
+/// One target-specific entrypoint binary inside a package.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExtensionEntryPoint {
+    /// Relative path to the WASM module or native shared library.
+    #[serde(alias = "file")]
+    pub entrypoint: String,
+    /// Target identifier such as `wasm` or `macos-aarch64`.
+    pub target: String,
+}
+
+/// Extra file included in a package build.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExtensionInclude {
+    /// Relative path inside the extension source directory.
+    pub path: String,
+    /// Optional build target that gates this include.
+    #[serde(default)]
+    pub target: Option<String>,
+}
+
+/// Parsed `extension.json` manifest.
+///
+/// Teilbar deliberately keeps this manifest small. A host may interpret
+/// `capabilities` however it wants; Teilbar does not assign semantics to them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtensionManifest {
+    /// Manifest layout version.
+    #[serde(default = "default_manifest_version")]
+    pub manifest_version: u32,
+    /// Stable extension id; also used as the install directory name.
+    pub id: String,
+    /// Display name.
+    pub name: String,
+    /// Vendor string, empty by default.
+    #[serde(default)]
+    pub vendor: String,
+    /// Human-readable extension version.
+    pub version: String,
+    /// ABI version; must exactly equal [`crate::ABI_VERSION`].
+    pub api_version: u32,
+    /// Target-specific entrypoints, in host preference order.
+    #[serde(default)]
+    pub entrypoints: Vec<ExtensionEntryPoint>,
+    /// Source-only asset includes consumed by `cargo teilbar`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub includes: Vec<ExtensionInclude>,
+    /// Host-defined optional capabilities.
+    #[serde(default)]
+    pub capabilities: Vec<String>,
+    /// Optional description.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// Optional relative path to a package image.
+    #[serde(default)]
+    pub image: Option<String>,
+}
+
+/// Current manifest layout version.
+pub const CURRENT_MANIFEST_VERSION: u32 = 1;
+
+const fn default_manifest_version() -> u32 {
+    1
+}
+
+impl ExtensionManifest {
+    /// Validates an installed package manifest.
+    ///
+    /// Installed packages must declare at least one entrypoint.
+    pub fn validate(&self) -> Result<(), ManifestError> {
+        self.validate_with_entrypoints(true)
+    }
+
+    /// Validates a source manifest used by `cargo teilbar`.
+    ///
+    /// Source manifests may omit `entrypoints`; the CLI adds the selected
+    /// target entrypoint before packaging.
+    pub fn validate_source(&self) -> Result<(), ManifestError> {
+        self.validate_with_entrypoints(false)
+    }
+
+    fn validate_with_entrypoints(&self, require_entrypoints: bool) -> Result<(), ManifestError> {
+        if self.id.trim().is_empty() {
+            return Err(ManifestError::Invalid(
+                "extension id must not be empty".into(),
+            ));
+        }
+        if self.name.trim().is_empty() {
+            return Err(ManifestError::Invalid(
+                "extension name must not be empty".into(),
+            ));
+        }
+        if self.version.trim().is_empty() {
+            return Err(ManifestError::Invalid(
+                "extension version must not be empty".into(),
+            ));
+        }
+        if require_entrypoints && self.entrypoints.is_empty() {
+            return Err(ManifestError::Invalid(
+                "extension must declare at least one entrypoint".into(),
+            ));
+        }
+        for entry in &self.entrypoints {
+            if entry.entrypoint.trim().is_empty() {
+                return Err(ManifestError::Invalid(
+                    "extension entrypoint must not be empty".into(),
+                ));
+            }
+            if entry.target.trim().is_empty() {
+                return Err(ManifestError::Invalid(
+                    "extension entrypoint target must not be empty".into(),
+                ));
+            }
+            validate_relative_path(&entry.entrypoint, "extension entrypoint")?;
+        }
+        if self.api_version != ABI_VERSION {
+            return Err(ManifestError::UnsupportedApi {
+                found: self.api_version,
+                expected: ABI_VERSION,
+            });
+        }
+        if let Some(image) = &self.image {
+            validate_relative_image(image)?;
+        }
+        for include in &self.includes {
+            validate_relative_path(&include.path, "extension include")?;
+            if let Some(target) = &include.target {
+                if target::canonical(target).is_none() {
+                    return Err(ManifestError::Invalid(format!(
+                        "unknown include target: {target}"
+                    )));
+                }
+            }
+        }
+        if self.manifest_version == 0 || self.manifest_version > CURRENT_MANIFEST_VERSION {
+            return Err(ManifestError::UnsupportedManifest {
+                found: self.manifest_version,
+                expected: CURRENT_MANIFEST_VERSION,
+            });
+        }
+        Ok(())
+    }
+
+    /// Returns `true` when the manifest declares `capability`.
+    #[must_use]
+    pub fn has_capability(&self, capability: &str) -> bool {
+        self.capabilities.iter().any(|item| item == capability)
+    }
+
+    /// Returns the first entrypoint this host can load, in manifest order.
+    #[must_use]
+    pub fn entry_for(&self, supports: impl Fn(&str) -> bool) -> Option<&ExtensionEntryPoint> {
+        self.entrypoints
+            .iter()
+            .find(|entry| supports(&entry.target))
+    }
+
+    /// Returns the first entrypoint matching a canonical target.
+    #[must_use]
+    pub fn entry_for_target(&self, wanted: &str) -> Option<&ExtensionEntryPoint> {
+        let wanted = target::canonical(wanted)?;
+        self.entrypoints
+            .iter()
+            .find(|entry| target::canonical(&entry.target) == Some(wanted))
+    }
+}
+
+fn validate_relative_image(image: &str) -> Result<(), ManifestError> {
+    validate_relative_path(image, "extension image")
+}
+
+fn validate_relative_path(value: &str, label: &str) -> Result<(), ManifestError> {
+    if !is_package_relative_path(value) {
+        return Err(ManifestError::Invalid(format!(
+            "{label} must be a relative path inside the package"
+        )));
+    }
+    Ok(())
+}
+
+pub(crate) fn is_package_relative_path(value: &str) -> bool {
+    let path = Path::new(value);
+    !value.trim().is_empty()
+        && !path.is_absolute()
+        && !path.components().any(|component| {
+            matches!(
+                component,
+                Component::ParentDir | Component::RootDir | Component::Prefix(_)
+            )
+        })
+}
+
+/// Validation failure for an extension manifest or index entry.
+#[derive(Debug, thiserror::Error, Clone, PartialEq, Eq)]
+pub enum ManifestError {
+    /// A required field is empty or a path/identifier is malformed.
+    #[error("invalid extension manifest: {0}")]
+    Invalid(String),
+    /// The manifest targets a different ABI version than this host.
+    #[error("unsupported extension API version {found} (host supports {expected})")]
+    UnsupportedApi {
+        /// Version found in the manifest.
+        found: u32,
+        /// Version supported by this host.
+        expected: u32,
+    },
+    /// The manifest layout version is unsupported.
+    #[error("unsupported manifest version {found} (host supports {expected})")]
+    UnsupportedManifest {
+        /// Version found in the manifest.
+        found: u32,
+        /// Version supported by this host.
+        expected: u32,
+    },
+    /// The manifest text or JSON could not be parsed.
+    #[error("could not parse extension manifest: {0}")]
+    Parse(String),
+}

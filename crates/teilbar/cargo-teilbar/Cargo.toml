@@ -1,0 +1,26 @@
+[package]
+name = "cargo-teilbar"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/lbirkert/notwig"
+description = "Scaffold, build, and package Teilbar extensions"
+readme = "README.md"
+
+[[bin]]
+name = "cargo-teilbar"
+path = "src/main.rs"
+
+[dependencies]
+teilbar-ext = { path = "../teilbar-ext", default-features = false }
+clap.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
