@@ -1307,6 +1307,23 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     state.ui.automation_visible_tracks.insert(track_id);
                 }
             }
+            let selected_tracks = state
+                .ui
+                .state
+                .selection
+                .tracks
+                .iter()
+                .copied()
+                .collect::<Vec<_>>();
+            if selected_tracks.len() > 1
+                && column
+                    .button_with_id("track.menu.group-selected", "Group selected tracks")
+                    .pressed()
+            {
+                action = Some(UiIntent::GroupTracks {
+                    tracks: selected_tracks,
+                });
+            }
             if column
                 .button_with_id("track.menu.delete", "Delete track")
                 .pressed()

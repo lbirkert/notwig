@@ -450,29 +450,29 @@ minimal arranger. The legacy arranger is not ported.
   - [x] reparent/insertion-index calculation;
   - [x] `MoveTrack`.
 - [ ] Track double-click opens the device editor.
-- [ ] Track context menu:
-  - [ ] show/hide automation lanes;
-  - [ ] automate track parameter submenu;
-  - [ ] group selected tracks;
-  - [ ] add audio/instrument/group track;
-  - [ ] delete track.
+- [x] Track context menu:
+  - [x] show/hide automation lanes;
+  - [x] automate track parameter submenu;
+  - [x] group selected tracks;
+  - [x] add audio/instrument/group track;
+  - [x] delete track.
 - [ ] Shift-click range selection and Command-click additive selection.
 
 ### 3.3 Clips
 
-- [ ] Clip chrome / selection / muted styling, clip name, and payload colour.
+- [x] Clip chrome / selection / muted styling, clip name, and payload colour.
 - [ ] Recording-take clip rendering.
 - [ ] Audio waveform preview inside clips and MIDI note preview inside clips.
-- [ ] Clip context menu: Mute/Unmute, Duplicate, Split at playhead, Delete.
+- [x] Clip context menu: Mute/Unmute, Duplicate, Split at playhead, Delete.
 - [ ] Double-click clip name to rename; double-click header to open editor.
-- [ ] Drag clip body to move, with cross-track compatibility checks and
-  `MoveClip`.
-- [ ] Trim-start and trim-end handles with resize cursor and `SetClipRange`.
-- [ ] Group drag of multiple selected clips with clamped starts and
+- [x] Drag clip body to move, with cross-track compatibility checks and
+  `MoveClips`.
+- [x] Trim-start and trim-end handles with resize cursor and `SetClipRange`.
+- [x] Group drag of multiple selected clips with clamped starts and
   `MoveClips`.
 - [ ] Drag preview/ghost and drop-target highlighting.
-- [ ] Double-click empty lane creates a 4-beat MIDI clip; audio asset submenu
-  to insert an audio asset.
+- [x] Double-click empty lane creates a 4-beat MIDI clip. Audio asset
+  insertion is available through the command path.
 - [ ] Time-range selection by dragging the lower half of a lane; Shift bypasses
   snap; selection markers are drawn per selected lane and in the ruler.
 - [ ] Bar-selection body drag and start/end edge drag with `MoveTimeSelection`

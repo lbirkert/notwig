@@ -5573,3 +5573,111 @@ fn builder_arranger_draws_audio_drop_preview() {
     let scene = ui.scene(egui::vec2(800.0, 600.0));
     assert!(find_placed_label(&scene.root, "loop.wav").is_some());
 }
+
+#[test]
+fn builder_arranger_groups_selected_tracks_from_the_menu() {
+    let region = BuilderArrangerRegion::default();
+    let first = id::<Track>(2);
+    let second = id::<Track>(3);
+    let doc = apply(
+        &doc_with_clip(),
+        &Command::new(CommandPayload::CreateTrack {
+            id: second,
+            chain_id: id::<DeviceChain>(103),
+            kind: TrackKind::Audio,
+            name: "Second".into(),
+            parent: None,
+            index: None,
+            color: None,
+        }),
+    )
+    .unwrap()
+    .doc;
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.state.selection.select_track(first, false);
+    ui_state.state.selection.select_track(second, true);
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+    let header = egui::pos2(50.0, 48.0);
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![
+                egui::Event::PointerMoved(header),
+                egui::Event::PointerButton {
+                    pos: header,
+                    button: egui::PointerButton::Secondary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, root())).unwrap();
+        },
+    );
+    let mut group = None;
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        },
+        |ctx| {
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let ui = block_on(region.draw(&mut state, root())).unwrap();
+            let scene = ui.scene(vec2(400.0, 300.0));
+            group = find_placed_button(&scene.root, "Group selected tracks");
+        },
+    );
+    let group = group.expect("group selected tracks menu item");
+    let _ = context.run(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            events: vec![
+                egui::Event::PointerMoved(group.center()),
+                egui::Event::PointerButton {
+                    pos: group.center(),
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::default(),
+                },
+            ],
+            ..Default::default()
+        },
+        |ctx| {
+            let ui = UiBuilder::new(
+                egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)),
+                UiInput {
+                    pointer_pos: Some(group.center()),
+                    pointer_pressed: true,
+                    ..Default::default()
+                },
+            );
+            let mut state = CoreUiState {
+                ui: &mut ui_state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let _ = block_on(region.draw(&mut state, ui)).unwrap();
+        },
+    );
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::GroupTracks { tracks }
+            if tracks.contains(&first) && tracks.contains(&second)
+    )));
+}
