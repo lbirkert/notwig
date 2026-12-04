@@ -4356,3 +4356,109 @@ fn builder_sidebar_track_input_and_device_selection() {
     assert_eq!(ui_state.state.selection.primary_device(), Some(tool));
     assert!(!ui_state.state.selection.devices.contains(&eq));
 }
+
+#[test]
+#[allow(clippy::items_after_statements)]
+fn builder_sidebar_track_heading_power_and_comment() {
+    let region = BuilderSidebarRegion;
+    let track = id::<Track>(2);
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.state.selection.select_track(track, false);
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(
+        &mut state,
+        UiBuilder::new(
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 500.0)),
+            UiInput::default(),
+        ),
+    ))
+    .unwrap();
+    let scene = ui.scene(vec2(400.0, 500.0));
+    assert!(find_placed_label(&scene.root, "INSTRUMENT TRACK").is_some());
+    fn find_hint(node: &notwig_ext_core::ui_layout::PlacedNode, hint: &str) -> bool {
+        if let notwig_ext_core::ui_layout::PlacedKind::TextEdit {
+            hint: Some(node_hint),
+            multiline,
+            rows,
+            ..
+        } = &node.kind
+            && node_hint == hint
+            && *multiline
+            && *rows == 4
+        {
+            return true;
+        }
+        node.children.iter().any(|child| find_hint(child, hint))
+    }
+    assert!(find_hint(&scene.root, "Add a note for this track"));
+    let power = find_placed_button(&scene.root, "⏻").expect("power icon");
+
+    let ui_input = UiInput {
+        pointer_pos: Some(power.center()),
+        pointer_pressed: true,
+        ..Default::default()
+    };
+    let ui = UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 500.0)),
+        ui_input,
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(&mut state, ui)).unwrap();
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::SetTrackActive { active: false, .. }
+    )));
+}
+
+#[test]
+fn builder_sidebar_track_arm_chip_emits_arm_intent() {
+    let region = BuilderSidebarRegion;
+    let track = id::<Track>(2);
+    let doc = doc_with_clip();
+    let runtime = RuntimeView::default();
+    let context = ctx();
+    let mut ui_state = AppUiState::default();
+    ui_state.state.selection.select_track(track, false);
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 500.0));
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let ui = block_on(region.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
+    let scene = ui.scene(egui::vec2(400.0, 500.0));
+    let arm = find_placed_label(&scene.root, "R").expect("arm chip");
+    let ui = UiBuilder::new(
+        rect,
+        UiInput {
+            pointer_pos: Some(arm.center()),
+            pointer_pressed: true,
+            ..Default::default()
+        },
+    );
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime,
+        ctx: &context,
+    };
+    let _ = block_on(region.draw(&mut state, ui)).unwrap();
+    assert!(ui_state.intents.iter().any(|intent| matches!(
+        intent,
+        notwig_ext_core::UiIntent::SetTrackRecordArm { armed: true, .. }
+    )));
+}

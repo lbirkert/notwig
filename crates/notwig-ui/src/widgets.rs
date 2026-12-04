@@ -256,6 +256,57 @@ pub fn slider(
     response
 }
 
+/// Draws a bipolar pan slider with a centre line and orange handle.
+pub fn pan_slider(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    value: &mut f32,
+    width: f32,
+) -> Response {
+    let theme = Theme::default();
+    let id = id.into();
+    let size = vec2(width, 22.0);
+    let radius = 5.0;
+    let mut stack = ui.stack(Padding::ZERO);
+    let centre = width * 0.5;
+    stack.paint_line(
+        vec![Pos2::new(centre, 2.0), Pos2::new(centre, size.y - 2.0)],
+        theme.grid_strong,
+        1.0,
+        size,
+    );
+    let t = value.midpoint(1.0).clamp(0.0, 1.0);
+    let center_x = (width * t).clamp(radius, (width - radius).max(radius));
+    stack.paint_circle(
+        Pos2::new(center_x, size.y * 0.5),
+        radius,
+        Some(theme.playhead),
+        Some((theme.text, 1.0)),
+        size,
+    );
+    stack.set_min_size(size);
+    let response = ui.add_with_response(stack, id.clone());
+    ui.record_widget_info(WidgetInfo {
+        id,
+        widget_type: WidgetType::Slider,
+        label: None,
+        enabled: true,
+        selected: None,
+    });
+    if response.hovered() || response.dragged() {
+        ui.set_cursor_icon(crate::UiCursor::ResizeHorizontal);
+    }
+    if (response.pressed() || response.dragged())
+        && let Some(pointer) = ui.input().pointer_pos
+        && response.rect.width() > 0.0
+    {
+        let usable = (response.rect.width() - radius * 2.0).max(1.0);
+        let t = ((pointer.x - response.rect.left() - radius) / usable).clamp(0.0, 1.0);
+        *value = t * 2.0 - 1.0;
+    }
+    response
+}
+
 /// Draws a vertical slider over `min..=max`.
 pub fn vertical_slider(
     ui: &mut UiBuilder,
@@ -445,6 +496,17 @@ pub fn text_edit_hint(
     text_edit_with_options(ui, id, text, 180.0, false, Some(hint), false)
 }
 
+/// Draws a multiline text field with hint text shown while empty and unfocused.
+pub fn text_edit_rows_hint(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    text: &mut String,
+    hint: &str,
+    rows: usize,
+) -> Response {
+    text_edit_full(ui, id, text, 180.0, true, Some(hint), false, None, rows)
+}
+
 /// Draws a password field that masks its contents.
 pub fn text_edit_password(
     ui: &mut UiBuilder,
@@ -463,7 +525,18 @@ fn text_edit_with_options(
     hint: Option<&str>,
     password: bool,
 ) -> Response {
-    text_edit_full(ui, id, text, desired_width, multiline, hint, password, None)
+    let rows = if multiline { 4 } else { 1 };
+    text_edit_full(
+        ui,
+        id,
+        text,
+        desired_width,
+        multiline,
+        hint,
+        password,
+        None,
+        rows,
+    )
 }
 
 /// Draws a text field that stops accepting characters at `limit`.
@@ -473,7 +546,7 @@ pub fn text_edit_char_limit(
     text: &mut String,
     limit: usize,
 ) -> Response {
-    text_edit_full(ui, id, text, 180.0, false, None, false, Some(limit))
+    text_edit_full(ui, id, text, 180.0, false, None, false, Some(limit), 1)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -486,6 +559,7 @@ fn text_edit_full(
     hint: Option<&str>,
     password: bool,
     char_limit: Option<usize>,
+    rows: usize,
 ) -> Response {
     let theme = Theme::default();
     let style = label_style(theme);
@@ -520,7 +594,7 @@ fn text_edit_full(
         state.anchor,
         focused,
         multiline,
-        1,
+        rows,
         desired_width,
         hint.map(str::to_owned),
         password,

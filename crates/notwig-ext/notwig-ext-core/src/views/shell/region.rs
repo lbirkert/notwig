@@ -1327,7 +1327,7 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
             let mut start = state.ui.render_start.as_f64();
             let mut end = state.ui.render_end.as_f64();
             let mut fields = ui.column(2.0, Padding::ZERO);
-            let mut start_row = fields.row_centered(6.0, Padding::ZERO);
+            let mut start_row = fields.row(6.0, Padding::ZERO);
             start_row.label_with_style(
                 "Start",
                 UiTextStyle {
@@ -1338,7 +1338,7 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
             let start_response =
                 notwig_ui::widgets::drag_value(&mut start_row, "render.start", &mut start, 0.01);
             fields.add(start_row);
-            let mut end_row = fields.row_centered(6.0, Padding::ZERO);
+            let mut end_row = fields.row(6.0, Padding::ZERO);
             end_row.label_with_style(
                 "End",
                 UiTextStyle {

@@ -127,8 +127,44 @@ fn track_content(
         ui.add(list);
         ui.separator();
     }
-    ui.label_with_style(track.name.clone(), heading(theme));
-    ui.label_with_style(track.kind.name().to_owned(), muted(theme));
+    let mut heading_row = ui.row(6.0, Padding::ZERO);
+    heading_row.label_with_style(track.name.clone(), heading(theme));
+    heading_row.spacer(vec2(120.0, 0.0));
+    let power_response = heading_row.button_with_id("info.track.power", "⏻");
+    if power_response.pressed() {
+        state.ui.emit(crate::intent::UiIntent::SetTrackActive {
+            track_id,
+            active: !track.active,
+        });
+    }
+    notwig_ui::widgets::tooltip(
+        &mut heading_row,
+        &power_response,
+        if track.active {
+            "Deactivate track"
+        } else {
+            "Activate track"
+        },
+    );
+    ui.add(heading_row);
+    let kind_label = match track.kind {
+        notwig_core::TrackKind::Audio => "AUDIO TRACK",
+        notwig_core::TrackKind::Instrument => "INSTRUMENT TRACK",
+        notwig_core::TrackKind::Group => "GROUP TRACK",
+        notwig_core::TrackKind::BusFx => "FX TRACK",
+        notwig_core::TrackKind::Master => "MASTER TRACK",
+    };
+    ui.label_with_style(
+        kind_label,
+        UiTextStyle {
+            font: UiFont::proportional(10.0),
+            color: if track.active {
+                theme.text_muted
+            } else {
+                theme.grid
+            },
+        },
+    );
     let mut name = track.name.clone();
     notwig_ui::widgets::text_edit(ui, "info.track.name", &mut name);
     if name != track.name {
@@ -136,28 +172,74 @@ fn track_content(
             .ui
             .emit(crate::intent::UiIntent::RenameTrack { track_id, name });
     }
-    let mut active = track.active;
-    if notwig_ui::widgets::checkbox(ui, "info.track.active", "Active", &mut active).pressed() {
+    let mut comment = track.comment.clone();
+    notwig_ui::widgets::text_edit_rows_hint(
+        ui,
+        "info.track.comment",
+        &mut comment,
+        "Add a note for this track",
+        4,
+    );
+    if comment != track.comment {
         state
             .ui
-            .emit(crate::intent::UiIntent::SetTrackActive { track_id, active });
+            .emit(crate::intent::UiIntent::SetTrackComment { track_id, comment });
     }
-    let mut armed = track.record_armed;
-    if notwig_ui::widgets::checkbox(ui, "info.track.armed", "Record arm", &mut armed).pressed() {
-        state
-            .ui
-            .emit(crate::intent::UiIntent::SetTrackRecordArm { track_id, armed });
-    }
-    if track.io.audio_input.is_some()
-        && ui
-            .button_with_id("info.track.clear-input", "Clear input")
-            .pressed()
-    {
-        state.ui.emit(crate::intent::UiIntent::SetTrackInput {
+    let mut arm_row = ui.row(4.0, Padding::ZERO);
+    let mut arm_chip = arm_row.stack(Padding::ZERO);
+    let arm_size = vec2(22.0, 18.0);
+    arm_chip.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, arm_size),
+        if track.record_armed {
+            theme.playhead
+        } else {
+            theme.panel
+        },
+        3.0,
+    );
+    arm_chip.paint_rect_stroke(
+        Rect::from_min_size(Pos2::ZERO, arm_size),
+        theme.grid,
+        1.0,
+        3.0,
+    );
+    arm_chip.label_centered(
+        "R",
+        UiTextStyle {
+            font: UiFont::proportional(10.0),
+            color: if track.record_armed {
+                theme.panel
+            } else {
+                theme.text
+            },
+        },
+        arm_size,
+    );
+    arm_chip.set_min_size(arm_size);
+    let arm_response = arm_row.add_with_response(arm_chip, "info.track.armed");
+    if arm_response.pressed() {
+        state.ui.emit(crate::intent::UiIntent::SetTrackRecordArm {
             track_id,
-            input: None,
+            armed: !track.record_armed,
         });
     }
+    notwig_ui::widgets::tooltip(
+        &mut arm_row,
+        &arm_response,
+        if track.record_armed {
+            "Disarm track"
+        } else {
+            "Record arm track"
+        },
+    );
+    arm_row.label_with_style(
+        "Record arm",
+        UiTextStyle {
+            font: UiFont::proportional(10.0),
+            color: theme.text_muted,
+        },
+    );
+    ui.add(arm_row);
     let mut monitor = ui.row(4.0, Padding::ZERO);
     for mode in [
         notwig_core::MonitorMode::Disabled,
@@ -331,8 +413,7 @@ fn track_content(
 
     let mut controls = mixer.column(4.0, Padding::ZERO);
     let mut pan = track.mixer.pan.0;
-    let pan_response =
-        notwig_ui::widgets::slider(&mut controls, "info.pan", &mut pan, -1.0, 1.0, 110.0);
+    let pan_response = notwig_ui::widgets::pan_slider(&mut controls, "info.pan", &mut pan, 110.0);
     if pan_response.dragged() || pan_response.pressed() {
         state.ui.emit(crate::intent::UiIntent::SetTrackMixer {
             track_id,

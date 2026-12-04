@@ -321,14 +321,14 @@ missing.
 
 ### 2.2 Track info
 
-- [ ] Track-kind heading (`AUDIO TRACK`, `INSTRUMENT TRACK`, `GROUP TRACK`,
+- [x] Track-kind heading (`AUDIO TRACK`, `INSTRUMENT TRACK`, `GROUP TRACK`,
   `FX TRACK`, `MASTER TRACK`) that dims when the track is inactive.
-- [ ] Power/active icon button in the heading row with
+- [x] Power/active icon button in the heading row with
   `Activate track` / `Deactivate track` tooltips.
-- [ ] Track color swatch row: 30 preset colors plus an explicit `×` inherit
+- [x] Track color swatch row: preset colors plus an explicit `×` inherit
   swatch, selected outline, and `SetTrackColor` emission.
-- [ ] Multiline comment editor with `Add a note for this track` hint and
-  `desired_rows(4)`. Current uses a single-line text edit.
+- [x] Multiline comment editor with `Add a note for this track` hint and four
+  visible rows.
 - [x] Audio input selector:
   - [x] named inputs from Audio Settings;
   - [x] `Stereo` / `Mono` labels;
@@ -344,11 +344,11 @@ missing.
   - [x] `No devices on this track.` empty state;
   - [x] chain latency readout (`Chain latency …`).
 - [x] Multi-track selection list and primary selection switching.
-- [ ] Record-arm button with tooltip and armed styling. Emits
+- [x] Record-arm button with tooltip and armed styling. Emits
   `SetTrackRecordArm`.
-- [ ] Mixer row with coloured `S` and `M` toggles (solo accent, mute playhead
+- [x] Mixer row with coloured `S` and `M` toggles (solo accent, mute playhead
   colour), not plain checkboxes/buttons.
-- [ ] Custom pan slider with horizontal resize cursor, centre line, orange
+- [x] Custom pan slider with horizontal resize cursor, centre line, orange
   handle, and drag value.
 - [ ] Peak readout above the meter: dB value, red clip colour, click-to-reset,
   `Peak since reset (click to reset)` tooltip.

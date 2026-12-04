@@ -721,3 +721,15 @@ fn window_resizes_from_the_corner_handle() {
     assert_eq!(rect.width(), 340.0);
     assert_eq!(rect.height(), 230.0);
 }
+
+#[test]
+fn pan_slider_drag_uses_the_full_travel() {
+    let mut value = 0.0;
+    let mut ui = root(UiInput {
+        pointer_pos: Some(Pos2::new(295.0, 10.0)),
+        pointer_pressed: true,
+        ..Default::default()
+    });
+    notwig_ui::widgets::pan_slider(&mut ui, "pan", &mut value, 300.0);
+    assert!(value > 0.99);
+}
