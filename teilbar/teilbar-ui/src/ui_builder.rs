@@ -947,6 +947,53 @@ pub fn update_assets(assets: UiAssets) {
     engine.update_assets(&assets);
 }
 
+/// A widget that can be placed into a [`UiBuilder`].
+pub trait Widget {
+    /// Adds this widget to `ui` and returns its response.
+    fn ui(self, ui: &mut UiBuilder) -> Response;
+}
+
+impl Widget for UiBuilder {
+    fn ui(self, ui: &mut UiBuilder) -> Response {
+        let id = ui.next_auto_id();
+        ui.add_with_response(self, id)
+    }
+}
+
+impl Widget for UiNode {
+    fn ui(self, ui: &mut UiBuilder) -> Response {
+        let id = ui.next_auto_id();
+        ui.add_widget_with_response(self, id)
+    }
+}
+
+impl Widget for &str {
+    fn ui(self, ui: &mut UiBuilder) -> Response {
+        let mut child = ui.stack(Padding::ZERO);
+        child.label(self);
+        let id = ui.next_auto_id();
+        ui.add_with_response(child, id)
+    }
+}
+
+impl Widget for String {
+    fn ui(self, ui: &mut UiBuilder) -> Response {
+        self.as_str().ui(ui)
+    }
+}
+
+impl Widget for &String {
+    fn ui(self, ui: &mut UiBuilder) -> Response {
+        self.as_str().ui(ui)
+    }
+}
+
+impl<F: FnOnce(&mut UiBuilder) -> Response> Widget for F {
+    fn ui(self, ui: &mut UiBuilder) -> Response {
+        self(ui)
+    }
+}
+
 /// An owned guest UI builder.
 ///
 /// A builder is created by the parent for a child draw, moved to the child, and
@@ -1463,11 +1510,51 @@ impl UiBuilder {
         }
     }
 
-    /// Merges a child builder into this builder and advances the parent cursor.
-    pub fn add(&mut self, mut child: Self) {
-        self.merge_child_metadata(&mut child);
-        let (node, size) = child.finish_with_size();
-        self.add_node(node, size);
+    /// Adds a widget or child builder and advances the parent cursor.
+    pub fn add<W: Widget>(&mut self, widget: W) -> Response {
+        widget.ui(self)
+    }
+
+    /// Adds a widget with a temporary enabled state.
+    pub fn add_enabled<W: Widget>(&mut self, enabled: bool, widget: W) -> Response {
+        let previous = self.is_enabled();
+        self.set_enabled(enabled);
+        let response = widget.ui(self);
+        self.set_enabled(previous);
+        response
+    }
+
+    /// Adds a widget with a temporary visibility state.
+    pub fn add_visible<W: Widget>(&mut self, visible: bool, widget: W) -> Response {
+        let previous = self.is_visible();
+        self.set_visible(visible);
+        let response = widget.ui(self);
+        self.set_visible(previous);
+        response
+    }
+
+    /// Adds a widget constrained to `max_size`.
+    pub fn add_sized<W: Widget>(&mut self, max_size: impl Into<Vec2>, widget: W) -> Response {
+        let mut child = self.child_sized(max_size.into());
+        let response = widget.ui(&mut child);
+        self.add(child);
+        response
+    }
+
+    /// Places a widget at `max_rect` and advances the parent cursor.
+    pub fn place<W: Widget>(&mut self, max_rect: Rect, widget: W) -> Response {
+        let mut child = self.child_at(max_rect);
+        let response = widget.ui(&mut child);
+        self.add(child);
+        response
+    }
+
+    /// Puts a widget at `rect` without advancing the parent cursor.
+    pub fn put<W: Widget>(&mut self, rect: Rect, widget: W) -> Response {
+        let mut child = self.child_at(rect);
+        let response = widget.ui(&mut child);
+        self.overlay(child, rect);
+        response
     }
 
     /// Merges a child builder and returns the interaction response for its rect.
@@ -3008,7 +3095,7 @@ impl UiBuilder {
             pointer_button_down_on: None,
             interact_pointer_pos: None,
             hover_pos: self.input.pointer_pos.filter(|_| hovered),
-            enabled: self.style.enabled,
+            enabled: self.style.enabled && self.style.visible,
             sense: Sense::HOVER,
         }
     }
@@ -3076,7 +3163,7 @@ impl UiBuilder {
                 None
             }),
             hover_pos: self.input.pointer_pos.filter(|_| hovered),
-            enabled: self.style.enabled,
+            enabled: self.style.enabled && self.style.visible,
             sense: Sense::CLICK_AND_DRAG,
         }
     }

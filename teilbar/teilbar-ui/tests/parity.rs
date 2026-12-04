@@ -283,3 +283,28 @@ fn truncate_wrap_mode_adds_an_ellipsis() {
     assert!(shown.ends_with('…'));
     assert!(shown.len() < text.len());
 }
+
+#[test]
+fn widget_trait_helpers_apply_temporary_state() {
+    let mut ui = root();
+
+    let disabled = ui.add_enabled(false, "disabled");
+    assert!(!disabled.enabled());
+    assert!(ui.is_enabled());
+
+    let hidden = ui.add_visible(false, "hidden");
+    assert!(!hidden.enabled());
+    assert!(ui.is_visible());
+
+    let sized = ui.add_sized(egui::vec2(60.0, 20.0), "sized");
+    assert!(sized.rect.width() <= 60.0);
+
+    let placed = ui.place(
+        Rect::from_min_size(Pos2::new(10.0, 10.0), egui::vec2(50.0, 20.0)),
+        "placed",
+    );
+    assert_eq!(placed.rect.left(), 10.0);
+
+    let closure = ui.add(|ui: &mut UiBuilder| ui.button("closure"));
+    assert_ne!(closure.id(), "");
+}

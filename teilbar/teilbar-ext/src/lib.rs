@@ -65,8 +65,8 @@ pub use teilbar_ext_macros::{teilbar_ext_pack, teilbar_ext_trait};
 pub use crate::ui::{
     PointerButton, Response, Sense, SurfaceStyle, TextState, TextWrapMode, Theme, UiAction,
     UiAssets, UiBuilder, UiColor, UiCursor, UiFont, UiFontAsset, UiFontFamilyAsset, UiInput,
-    UiPainter, UiShape, UiStyle, UiTextStyle, WidgetInfo, WidgetType, ui_scope, update_assets,
-    update_assets_bytes,
+    UiPainter, UiShape, UiStyle, UiTextStyle, Widget, WidgetInfo, WidgetType, ui_scope,
+    update_assets, update_assets_bytes,
 };
 
 /// No-op UI asset update for data-only guests.
