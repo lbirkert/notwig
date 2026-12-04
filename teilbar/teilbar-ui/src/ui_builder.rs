@@ -282,7 +282,7 @@ impl UiStyle {
     }
 }
 
-fn ui_font_from_egui(font_id: &egui::FontId) -> UiFont {
+pub(crate) fn ui_font_from_egui(font_id: &egui::FontId) -> UiFont {
     let family = match &font_id.family {
         egui::FontFamily::Proportional => UiFontFamily::Proportional,
         egui::FontFamily::Monospace => UiFontFamily::Monospace,

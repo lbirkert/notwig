@@ -3,9 +3,40 @@
 use egui::emath::{Pos2, Rect, Vec2, vec2};
 
 use crate::ui_layout::{Padding, UiColor, UiFont, UiNode, UiTextStyle};
-use crate::{Response, TextState, Theme, UiBuilder, WidgetInfo, WidgetType};
+use crate::{Response, TextState, UiBuilder, WidgetInfo, WidgetType};
 
-fn paint_hover_background(ui: &mut UiBuilder, response: &Response, theme: Theme, corner: f32) {
+fn egui_color(color: egui::Color32) -> UiColor {
+    crate::ui_builder::ui_color_from_egui(color)
+}
+
+fn widget_state(ui: &UiBuilder, id: &str, rect: Rect) -> crate::ui_builder::InteractionState {
+    let hovered = ui
+        .input()
+        .pointer_pos
+        .is_some_and(|pointer| rect.contains(pointer));
+    let active =
+        (hovered && ui.input().pointer_pressed) || ui.input().active_id.as_deref() == Some(id);
+    let focused = ui.input().focus_id.as_deref() == Some(id);
+    let clicked = active && hovered && ui.input().pointer_released;
+    crate::ui_builder::InteractionState {
+        enabled: ui.is_enabled(),
+        hovered,
+        active,
+        focused,
+        clicked,
+    }
+}
+
+fn widget_visuals(ui: &UiBuilder, id: &str, rect: Rect) -> egui::style::WidgetVisuals {
+    crate::ui_builder::interaction_visuals(ui.style().egui_style(), widget_state(ui, id, rect))
+}
+
+fn paint_hover_background(
+    ui: &mut UiBuilder,
+    response: &Response,
+    visuals: &egui::style::WidgetVisuals,
+    corner: f32,
+) {
     if !response.hovered() {
         return;
     }
@@ -13,22 +44,29 @@ fn paint_hover_background(ui: &mut UiBuilder, response: &Response, theme: Theme,
     ui.paint_rect_at(
         response.rect.min,
         Rect::from_min_size(Pos2::ZERO, response.rect.size()),
-        Some(UiColor::rgba(
-            theme.accent.r,
-            theme.accent.g,
-            theme.accent.b,
-            26,
-        )),
+        Some(egui_color(visuals.weak_bg_fill)),
         None,
         corner,
     );
 }
 
-fn label_style(theme: Theme) -> UiTextStyle {
-    UiTextStyle {
-        font: UiFont::proportional(12.5),
-        color: theme.text,
-    }
+fn label_style(ui: &UiBuilder) -> UiTextStyle {
+    let mut style = ui.style().body.clone();
+    style.color = egui_color(ui.style().egui_style.visuals.widgets.inactive.text_color());
+    style
+}
+
+fn menu_frame(ui: &UiBuilder) -> (UiColor, Option<(UiColor, f32)>, f32) {
+    let style = ui.style().egui_style();
+    let visuals = &style.visuals;
+    (
+        egui_color(visuals.panel_fill),
+        Some((
+            egui_color(visuals.widgets.noninteractive.bg_stroke.color),
+            visuals.widgets.noninteractive.bg_stroke.width,
+        )),
+        f32::from(visuals.menu_corner_radius.nw),
+    )
 }
 
 /// Draws a checkbox and toggles `checked` when pressed.
@@ -318,7 +356,16 @@ pub fn spinner(ui: &mut UiBuilder, id: impl Into<String>, size: f32) -> Response
 
 /// Draws a switch and toggles `on` when pressed.
 pub fn switch(ui: &mut UiBuilder, id: impl Into<String>, label: &str, on: &mut bool) -> Response {
-    let theme = ui.style().theme;
+    let id = id.into();
+    let interact = ui.style().egui_style.spacing.interact_size;
+    let visuals = widget_visuals(
+        ui,
+        &id,
+        Rect::from_min_size(ui.next_widget_position(), interact),
+    );
+    let on_color = egui_color(ui.style().egui_style.visuals.selection.bg_fill);
+    let off_color = egui_color(visuals.bg_fill);
+    let knob_color = egui_color(visuals.fg_stroke.color);
     let response = ui.add_with_response(
         {
             let mut ui = ui.row_centered_visual(2.0, Padding::ZERO);
@@ -326,17 +373,17 @@ pub fn switch(ui: &mut UiBuilder, id: impl Into<String>, label: &str, on: &mut b
                 let mut ui = ui.stack(Padding::ZERO);
                 let size = vec2(30.0, 16.0);
                 let track = Rect::from_min_size(Pos2::ZERO, size);
-                ui.paint_rect_filled(track, if *on { theme.accent } else { theme.grid }, 8.0);
+                ui.paint_rect_filled(track, if *on { on_color } else { off_color }, 8.0);
                 ui.paint_circle(
                     Pos2::new(if *on { 22.0 } else { 8.0 }, 8.0),
                     6.0,
-                    Some(theme.text),
+                    Some(knob_color),
                     None,
                     size,
                 );
                 ui
             });
-            ui.label_with_style(label, label_style(theme));
+            ui.label_with_style(label, label_style(&ui));
             ui
         },
         id,
@@ -464,25 +511,30 @@ pub fn pan_slider(
     value: &mut f32,
     width: f32,
 ) -> Response {
-    let theme = ui.style().theme;
     let id = id.into();
-    let size = vec2(width, 22.0);
-    let radius = 5.0;
+    let height = ui.style().egui_style.spacing.interact_size.y;
+    let size = vec2(width, height);
+    let visuals = widget_visuals(
+        ui,
+        &id,
+        Rect::from_min_size(ui.next_widget_position(), size),
+    );
+    let radius = height / 2.5;
     let mut stack = ui.stack(Padding::ZERO);
     let centre = width * 0.5;
     stack.paint_line(
         vec![Pos2::new(centre, 2.0), Pos2::new(centre, size.y - 2.0)],
-        theme.grid_strong,
-        1.0,
+        egui_color(visuals.bg_stroke.color),
+        visuals.bg_stroke.width,
         size,
     );
     let t = value.midpoint(1.0).clamp(0.0, 1.0);
     let center_x = (width * t).clamp(radius, (width - radius).max(radius));
     stack.paint_circle(
         Pos2::new(center_x, size.y * 0.5),
-        radius,
-        Some(theme.playhead),
-        Some((theme.text, 1.0)),
+        radius + visuals.expansion,
+        Some(egui_color(visuals.bg_fill)),
+        Some((egui_color(visuals.fg_stroke.color), visuals.fg_stroke.width)),
         size,
     );
     stack.set_min_size(size);
@@ -491,7 +543,7 @@ pub fn pan_slider(
         id,
         widget_type: WidgetType::Slider,
         label: None,
-        enabled: true,
+        enabled: ui.is_enabled(),
         selected: None,
     });
     if response.hovered() || response.dragged() {
@@ -517,36 +569,42 @@ pub fn vertical_slider(
     max: f32,
     height: f32,
 ) -> Response {
-    let theme = ui.style().theme;
-    let size = vec2(24.0, height);
-    let hover_origin = ui.next_widget_position();
-    let hovered = ui
-        .input()
-        .pointer_pos
-        .is_some_and(|pointer| Rect::from_min_size(hover_origin, size).contains(pointer));
-    let rail_width = 8.0;
+    let id = id.into();
+    let width = ui.style().egui_style.spacing.interact_size.y;
+    let size = vec2(width, height);
+    let visuals = widget_visuals(
+        ui,
+        &id,
+        Rect::from_min_size(ui.next_widget_position(), size),
+    );
+    let rail_width = ui.style().egui_style.spacing.slider_rail_height;
+    let corner = f32::from(
+        ui.style()
+            .egui_style
+            .visuals
+            .widgets
+            .inactive
+            .corner_radius
+            .nw,
+    );
     let mut stack = ui.stack(Padding::ZERO);
     stack.paint_rect_filled(
         Rect::from_min_size(
             Pos2::new((size.x - rail_width) * 0.5, 0.0),
             vec2(rail_width, height),
         ),
-        theme.panel_light,
-        rail_width * 0.5,
+        egui_color(ui.style().egui_style.visuals.widgets.inactive.bg_fill),
+        corner,
     );
     let span = (max - min).max(f32::EPSILON);
     let t = ((*value - min) / span).clamp(0.0, 1.0);
-    let radius = size.x / 2.5 + if hovered { 1.0 } else { 0.0 };
+    let radius = width / 2.5 + visuals.expansion;
     let center_y = ((height - radius) - t * (height - radius * 2.0)).max(radius);
     stack.paint_circle(
         Pos2::new(size.x * 0.5, center_y),
         radius,
-        Some(if hovered {
-            UiColor::rgb(54, 54, 60)
-        } else {
-            theme.panel_light
-        }),
-        Some((theme.text, 1.0)),
+        Some(egui_color(visuals.bg_fill)),
+        Some((egui_color(visuals.fg_stroke.color), visuals.fg_stroke.width)),
         size,
     );
     stack.set_min_size(size);
@@ -574,37 +632,52 @@ pub fn fader(
     max: f32,
     height: f32,
 ) -> Response {
-    let theme = ui.style().theme;
-    let size = vec2(24.0, height);
-    let rail_width = 8.0;
+    let id = id.into();
+    let width = ui.style().egui_style.spacing.interact_size.y;
+    let size = vec2(width, height);
+    let visuals = widget_visuals(
+        ui,
+        &id,
+        Rect::from_min_size(ui.next_widget_position(), size),
+    );
+    let rail_width = ui.style().egui_style.spacing.slider_rail_height;
+    let corner = f32::from(
+        ui.style()
+            .egui_style
+            .visuals
+            .widgets
+            .inactive
+            .corner_radius
+            .nw,
+    );
     let left = (size.x - rail_width) * 0.5;
     let right = size.x.midpoint(rail_width);
     let mut stack = ui.stack(Padding::ZERO);
     stack.paint_rect_filled(
         Rect::from_min_size(Pos2::new(left, 0.0), vec2(rail_width, height)),
-        theme.panel_light,
-        rail_width * 0.5,
+        egui_color(ui.style().egui_style.visuals.widgets.inactive.bg_fill),
+        corner,
     );
     let span = (max - min).max(f32::EPSILON);
     let t = ((*value - min) / span).clamp(0.0, 1.0);
-    let radius = size.x / 2.5;
+    let radius = width / 2.5;
     let center_y = ((height - radius) - t * (height - radius * 2.0)).max(radius);
     stack.paint_rect_filled(
         Rect::from_min_max(Pos2::new(left, center_y), Pos2::new(right, height)),
-        theme.accent_dim,
-        rail_width * 0.5,
+        egui_color(ui.style().egui_style.visuals.selection.bg_fill),
+        corner,
     );
     stack.paint_line(
         vec![Pos2::new(left, center_y), Pos2::new(right, center_y)],
-        theme.text,
-        1.5,
+        egui_color(visuals.fg_stroke.color),
+        visuals.fg_stroke.width,
         size,
     );
     stack.paint_circle(
         Pos2::new(size.x * 0.5, center_y),
-        radius,
-        Some(theme.panel_light),
-        Some((theme.text, 1.0)),
+        radius + visuals.expansion,
+        Some(egui_color(visuals.bg_fill)),
+        Some((egui_color(visuals.fg_stroke.color), visuals.fg_stroke.width)),
         size,
     );
     stack.set_min_size(size);
@@ -630,10 +703,36 @@ pub fn drag_value(
     value: &mut f64,
     speed: f64,
 ) -> Response {
-    let theme = ui.style().theme;
-    let mut child = ui.child();
-    child.label_with_style(format!("{value:.2}"), label_style(theme));
-    let response = ui.add_with_response(child, id);
+    let id = id.into();
+    let style = ui.style().egui_style.clone();
+    let mut text_style = ui.style().body.clone();
+    if let Some(font) = style.text_styles.get(&style.drag_value_text_style) {
+        text_style.font = crate::ui_builder::ui_font_from_egui(font);
+    }
+    text_style.color = egui_color(style.visuals.widgets.inactive.text_color());
+    let text = format!("{value:.2}");
+    let padding = style.spacing.button_padding;
+    let text_width = ui.measure_text(&text, &text_style, f32::INFINITY).x;
+    let size = vec2(text_width + padding.x * 2.0, style.spacing.interact_size.y);
+    let visuals = widget_visuals(
+        ui,
+        &id,
+        Rect::from_min_size(ui.next_widget_position(), size),
+    );
+    let mut stack = ui.stack(Padding::ZERO);
+    stack.paint_rect(
+        Rect::from_min_size(Pos2::ZERO, size),
+        Some(egui_color(visuals.weak_bg_fill)),
+        Some((egui_color(visuals.bg_stroke.color), visuals.bg_stroke.width)),
+        f32::from(visuals.corner_radius.nw),
+    );
+    stack.add({
+        let mut ui = ui.column(0.0, Padding::symmetric(padding.x, padding.y));
+        ui.label_with_style(text, text_style);
+        ui
+    });
+    stack.set_min_size(size);
+    let response = ui.add_with_response(stack, id);
     if response.dragged() {
         *value += f64::from(ui.input().pointer_delta.x) * speed;
     }
@@ -648,15 +747,23 @@ pub fn knob(
     min: f32,
     max: f32,
 ) -> Response {
-    let theme = ui.style().theme;
+    let id = id.into();
     let size = vec2(36.0, 36.0);
-    let center = Pos2::new(18.0, 18.0);
+    let center = Pos2::new(size.x * 0.5, size.y * 0.5);
+    let visuals = widget_visuals(
+        ui,
+        &id,
+        Rect::from_min_size(ui.next_widget_position(), size),
+    );
     let mut stack = ui.stack(Padding::ZERO);
     stack.paint_circle(
         center,
         14.0,
-        Some(theme.panel_light),
-        Some((theme.grid, 2.0)),
+        Some(egui_color(visuals.bg_fill)),
+        Some((
+            egui_color(visuals.bg_stroke.color),
+            visuals.bg_stroke.width.max(1.0),
+        )),
         size,
     );
     let span = (max - min).max(f32::EPSILON);
@@ -671,7 +778,12 @@ pub fn knob(
             Pos2::new(center.x + 14.0 * a.cos(), center.y + 14.0 * a.sin())
         })
         .collect();
-    stack.paint_line(points, theme.accent, 2.5, size);
+    stack.paint_line(
+        points,
+        egui_color(visuals.fg_stroke.color),
+        visuals.fg_stroke.width.max(2.0),
+        size,
+    );
     stack.set_min_size(size);
     let response = ui.add_with_response(stack, id);
     if response.dragged() {
@@ -938,8 +1050,7 @@ fn text_edit_full(
     char_limit: Option<usize>,
     rows: usize,
 ) -> Response {
-    let theme = ui.style().theme;
-    let style = label_style(theme);
+    let style = label_style(ui);
     let id = id.into();
     let focused = ui.focused(&id);
     let known_state = ui.input().text_states.contains_key(&id);
@@ -1183,59 +1294,52 @@ pub fn select(
     open: &mut bool,
     options: &[&str],
 ) -> Response {
-    let theme = ui.style().theme;
     let id = id.into();
-    let style = UiTextStyle {
-        font: UiFont::proportional(12.0),
-        color: theme.text,
-    };
+    let style = ui.style().egui_style.clone();
+    let text_style = label_style(ui);
     let selected = options.get(*value).copied().unwrap_or_default();
-    let text_width = ui.measure_text(selected, &style, f32::INFINITY).x;
-    let size = vec2((text_width + 34.0).max(180.0), 24.0);
-    let origin = ui.next_widget_position();
-    let hovered = ui
-        .input()
-        .pointer_pos
-        .is_some_and(|pointer| Rect::from_min_size(origin, size).contains(pointer));
+    let text_width = ui.measure_text(selected, &text_style, f32::INFINITY).x;
+    let padding = style.spacing.button_padding;
+    let size = vec2(
+        (text_width + padding.x * 2.0 + 18.0).max(96.0),
+        style.spacing.interact_size.y,
+    );
+    let visuals = widget_visuals(
+        ui,
+        &id,
+        Rect::from_min_size(ui.next_widget_position(), size),
+    );
     let response = ui.add_with_response(
         {
             let mut ui = ui.stack(Padding::ZERO);
-            let frame =
-                Rect::from_min_size(Pos2::ZERO, size).expand(if hovered { 1.0 } else { 0.0 });
+            let frame = Rect::from_min_size(Pos2::ZERO, size).expand(visuals.expansion);
             ui.paint_rect(
                 frame,
-                Some(if hovered {
-                    UiColor::rgb(54, 54, 60)
-                } else {
-                    theme.panel_light
-                }),
-                Some((
-                    if hovered {
-                        theme.grid_strong
-                    } else {
-                        theme.grid
-                    },
-                    1.0,
-                )),
-                5.0,
+                Some(egui_color(visuals.weak_bg_fill)),
+                Some((egui_color(visuals.bg_stroke.color), visuals.bg_stroke.width)),
+                f32::from(visuals.corner_radius.nw),
             );
             ui.add({
-                let mut ui = ui.column(0.0, Padding::symmetric(8.0, 0.0));
-                ui.label_left_centered(selected, style, vec2((size.x - 32.0).max(1.0), size.y));
+                let mut ui = ui.column(0.0, Padding::symmetric(padding.x, padding.y));
+                ui.label_left_centered(
+                    selected,
+                    text_style,
+                    vec2((size.x - padding.x * 2.0 - 16.0).max(1.0), size.y),
+                );
                 ui
             });
             let arrow = vec![
-                Pos2::new(size.x - 19.0, size.y * 0.5 - 3.0),
-                Pos2::new(size.x - 8.0, size.y * 0.5 - 3.0),
-                Pos2::new(size.x - 13.5, size.y * 0.5 + 3.0),
+                Pos2::new(size.x - 15.0, size.y * 0.5 - 3.0),
+                Pos2::new(size.x - 5.0, size.y * 0.5 - 3.0),
+                Pos2::new(size.x - 10.0, size.y * 0.5 + 3.0),
             ];
-            ui.paint_polygon(arrow, theme.text, size);
+            ui.paint_polygon(arrow, egui_color(visuals.fg_stroke.color), size);
             ui.set_min_size(size);
             ui
         },
         id.clone(),
     );
-    if hovered {
+    if response.hovered() {
         ui.set_cursor_icon(crate::UiCursor::PointingHand);
     }
     if response.pressed() {
@@ -1246,17 +1350,19 @@ pub fn select(
             *open = false;
         }
         let list_rect = Rect::from_min_size(
-            egui::pos2(response.rect.left(), response.rect.bottom()),
+            Pos2::new(response.rect.left(), response.rect.bottom() + 4.0),
             vec2(
                 response.rect.width().max(100.0),
                 (options.len() as f32) * 24.0 + 8.0,
             ),
         );
+        let (fill, stroke, corner) = menu_frame(ui);
         let mut list = ui.child_at(list_rect);
-        list.paint_rect_filled(
+        list.paint_rect(
             Rect::from_min_size(Pos2::ZERO, list_rect.size()),
-            theme.panel,
-            3.0,
+            Some(fill),
+            stroke,
+            corner,
         );
         for (index, option) in options.iter().enumerate() {
             if list
@@ -1300,7 +1406,6 @@ pub fn scroll_area(
     max_height: f32,
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
-    let theme = ui.style().theme;
     let id = id.into();
     let width = ui.available_size().x;
     let scroll_origin = ui.next_widget_position();
@@ -1340,6 +1445,8 @@ pub fn scroll_area(
     );
     offset.y = drawn_offset;
     if max_offset > 0.0 {
+        let visuals = widget_visuals(ui, &id, response.rect);
+        let corner = f32::from(visuals.corner_radius.nw);
         let viewport = response.rect;
         let track = Rect::from_min_size(
             Pos2::new(viewport.right() - 8.0, viewport.top()),
@@ -1348,8 +1455,8 @@ pub fn scroll_area(
         let mut rail = ui.child_at(track);
         rail.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, track.size()),
-            theme.panel_light,
-            4.0,
+            egui_color(visuals.bg_fill),
+            corner,
         );
         ui.overlay(rail, track);
         let thumb_height =
@@ -1363,8 +1470,8 @@ pub fn scroll_area(
         let mut thumb_ui = ui.child_at(thumb);
         thumb_ui.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, thumb.size()),
-            theme.grid_strong,
-            3.0,
+            egui_color(visuals.fg_stroke.color),
+            corner,
         );
         let thumb_response = ui.overlay_with_response(thumb_ui, thumb, format!("{id}.thumb"));
         if (thumb_response.pressed() || thumb_response.dragged())
@@ -1384,7 +1491,9 @@ pub fn group(
     id: impl Into<String>,
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
-    let theme = ui.style().theme;
+    let style = ui.style().egui_style();
+    let stroke = style.visuals.widgets.noninteractive.bg_stroke;
+    let corner = f32::from(style.visuals.widgets.noninteractive.corner_radius.nw);
     let mut content = ui.column(4.0, Padding::same(7.0));
     build(&mut content);
     let response = ui.add_with_response(content, id);
@@ -1393,8 +1502,8 @@ pub fn group(
         rect.min,
         Rect::from_min_size(Pos2::ZERO, rect.size()),
         None,
-        Some((theme.grid, 1.0)),
-        5.0,
+        Some((egui_color(stroke.color), stroke.width)),
+        corner,
     );
     response
 }
@@ -1421,7 +1530,6 @@ pub fn menu_button(
     open: &mut bool,
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
-    let theme = ui.style().theme;
     let id = id.into();
     let response = ui.button_with_id(id.clone(), label);
     if response.pressed() {
@@ -1431,7 +1539,7 @@ pub fn menu_button(
         let width = response
             .rect
             .width()
-            .max(ui.measure_text(label, &label_style(theme), f32::INFINITY).x + 24.0)
+            .max(ui.measure_text(label, &label_style(ui), f32::INFINITY).x + 24.0)
             .max(120.0);
         let mut list_rect = Rect::from_min_size(
             Pos2::new(response.rect.left(), response.rect.bottom() + 4.0),
@@ -1443,11 +1551,12 @@ pub fn menu_button(
         let height = content.size().y.max(12.0);
         list_rect.set_height(height);
         list.set_min_size(list_rect.size());
+        let (fill, stroke, corner) = menu_frame(ui);
         list.paint_rect(
             Rect::from_min_size(Pos2::ZERO, list_rect.size()),
-            Some(theme.panel_light),
-            Some((theme.grid_strong, 1.0)),
-            4.0,
+            Some(fill),
+            stroke,
+            corner,
         );
         list.add(content);
         ui.overlay(list, list_rect);
@@ -1466,14 +1575,19 @@ pub fn image_button(
     texture: &str,
     size: Vec2,
 ) -> Response {
-    let theme = ui.style().theme;
+    let id = id.into();
     let size = size.max(vec2(24.0, 24.0));
+    let visuals = widget_visuals(
+        ui,
+        &id,
+        Rect::from_min_size(ui.next_widget_position(), size),
+    );
     let mut stack = ui.stack(Padding::ZERO);
     stack.paint_rect(
         Rect::from_min_size(Pos2::ZERO, size),
-        Some(theme.panel_light),
-        Some((theme.grid, 1.0)),
-        5.0,
+        Some(egui_color(visuals.weak_bg_fill)),
+        Some((egui_color(visuals.bg_stroke.color), visuals.bg_stroke.width)),
+        f32::from(visuals.corner_radius.nw),
     );
     stack.paint_image(
         Rect::from_min_size(Pos2::new(2.0, 2.0), size - vec2(4.0, 4.0)),
@@ -1495,19 +1609,30 @@ pub fn color_edit_button(
     color: &mut UiColor,
     open: &mut bool,
 ) -> Response {
-    let theme = ui.style().theme;
     let id = id.into();
     let size = vec2(24.0, 24.0);
+    let visuals = widget_visuals(
+        ui,
+        &id,
+        Rect::from_min_size(ui.next_widget_position(), size),
+    );
+    let corner = f32::from(visuals.corner_radius.nw);
     let mut swatch = ui.stack(Padding::ZERO);
     let rect = Rect::from_min_size(Pos2::ZERO, size);
-    swatch.paint_rect(rect, Some(*color), Some((theme.grid, 1.0)), 5.0);
+    swatch.paint_rect(
+        rect,
+        Some(*color),
+        Some((egui_color(visuals.bg_stroke.color), visuals.bg_stroke.width)),
+        corner,
+    );
     swatch.set_min_size(size);
     let response = ui.add_with_response(swatch, id.clone());
-    paint_hover_background(ui, &response, theme, 5.0);
+    paint_hover_background(ui, &response, &visuals, corner);
     if response.pressed() {
         *open = !*open;
     }
     if *open {
+        let (fill, stroke, menu_corner) = menu_frame(ui);
         let panel_rect = Rect::from_min_size(
             Pos2::new(response.rect.left(), response.rect.bottom() + 4.0),
             vec2(150.0, 112.0),
@@ -1515,9 +1640,9 @@ pub fn color_edit_button(
         let mut panel = ui.child_at(panel_rect);
         panel.paint_rect(
             Rect::from_min_size(Pos2::ZERO, panel_rect.size()),
-            Some(theme.panel_light),
-            Some((theme.grid_strong, 1.0)),
-            4.0,
+            Some(fill),
+            stroke,
+            menu_corner,
         );
         let mut content = panel.column(4.0, Padding::same(6.0));
         let mut channels = [color.r, color.g, color.b, color.a];
@@ -1575,10 +1700,9 @@ pub fn resize_handle_axis(
 
 /// Draws a hyperlink-styled label.
 pub fn hyperlink(ui: &mut UiBuilder, id: impl Into<String>, text: &str) -> Response {
-    let theme = ui.style().theme;
     let style = UiTextStyle {
-        font: UiFont::proportional(12.5),
-        color: theme.accent,
+        color: egui_color(ui.style().egui_style.visuals.hyperlink_color),
+        ..label_style(ui)
     };
     let mut stack = ui.stack(Padding::ZERO);
     stack.label_with_style(text, style);
@@ -1604,23 +1728,25 @@ pub fn collapsing_header(
     open: &mut bool,
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
-    let theme = ui.style().theme;
+    let icon_width = ui.style().egui_style.spacing.icon_width;
+    let indent = ui.style().egui_style.spacing.indent;
     let response = ui.add_with_response(
         {
-            let mut ui = ui.row_centered_visual(6.0, Padding::same(4.0));
-            ui.label_with_style(if *open { "v" } else { ">" }, label_style(theme));
-            ui.label_with_style(label, label_style(theme));
+            let mut ui = ui.row_centered_visual(icon_width, Padding::same(4.0));
+            ui.label_with_style(if *open { "v" } else { ">" }, label_style(&ui));
+            ui.label_with_style(label, label_style(&ui));
             ui
         },
         id,
     );
-    paint_hover_background(ui, &response, theme, 3.0);
+    let visuals = widget_visuals(ui, response.id(), response.rect);
+    paint_hover_background(ui, &response, &visuals, f32::from(visuals.corner_radius.nw));
     if response.clicked() {
         *open = !*open;
     }
     if *open {
         ui.add({
-            let mut ui = ui.column(4.0, Padding::symmetric(18.0, 4.0));
+            let mut ui = ui.column(4.0, Padding::symmetric(indent, 4.0));
             build(&mut ui);
             ui
         });
@@ -1633,8 +1759,7 @@ pub fn tooltip(ui: &mut UiBuilder, response: &Response, text: &str) {
     if !response.hovered() {
         return;
     }
-    let theme = ui.style().theme;
-    let style = label_style(theme);
+    let style = label_style(ui);
     let measured = ui.measure_text(text, &style, f32::INFINITY);
     let padding = 6.0;
     let pos = ui
@@ -1643,11 +1768,12 @@ pub fn tooltip(ui: &mut UiBuilder, response: &Response, text: &str) {
         .map_or(response.rect.center(), |pointer| pointer + vec2(12.0, 12.0));
     let rect = Rect::from_min_size(pos, measured + vec2(padding * 2.0, 8.0));
     let mut tip = ui.child_at(rect);
+    let (fill, stroke, corner) = menu_frame(ui);
     tip.paint_rect(
         Rect::from_min_size(Pos2::ZERO, rect.size()),
-        Some(theme.panel_light),
-        Some((theme.grid_strong, 1.0)),
-        4.0,
+        Some(fill),
+        stroke,
+        corner,
     );
     let mut content = tip.column(0.0, Padding::symmetric(padding, 4.0));
     content.label_with_style(text, style);
@@ -1702,14 +1828,20 @@ pub fn side_panel(
     width: f32,
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
-    let theme = ui.style().theme;
+    let visuals = ui.style().egui_style.visuals.clone();
+    let margin = ui.style().egui_style.spacing.window_margin;
     let rect = Rect::from_min_size(screen.min, vec2(width, screen.height()));
     panel(
         ui,
         id,
         rect,
-        Padding::symmetric(8.0, 2.0),
-        theme.panel,
+        Padding::new(
+            f32::from(margin.left),
+            f32::from(margin.right),
+            f32::from(margin.top),
+            f32::from(margin.bottom),
+        ),
+        egui_color(visuals.panel_fill),
         build,
     )
 }
@@ -1722,14 +1854,20 @@ pub fn top_panel(
     height: f32,
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
-    let theme = ui.style().theme;
+    let visuals = ui.style().egui_style.visuals.clone();
+    let margin = ui.style().egui_style.spacing.window_margin;
     let rect = Rect::from_min_size(screen.min, vec2(screen.width(), height));
     panel(
         ui,
         id,
         rect,
-        Padding::symmetric(8.0, 2.0),
-        theme.panel,
+        Padding::new(
+            f32::from(margin.left),
+            f32::from(margin.right),
+            f32::from(margin.top),
+            f32::from(margin.bottom),
+        ),
+        egui_color(visuals.panel_fill),
         build,
     )
 }
@@ -1741,8 +1879,21 @@ pub fn central_panel(
     screen: Rect,
     build: impl FnOnce(&mut UiBuilder),
 ) -> Response {
-    let theme = ui.style().theme;
-    panel(ui, id, screen, Padding::same(8.0), theme.panel, build)
+    let visuals = ui.style().egui_style.visuals.clone();
+    let margin = ui.style().egui_style.spacing.window_margin;
+    panel(
+        ui,
+        id,
+        screen,
+        Padding::new(
+            f32::from(margin.left),
+            f32::from(margin.right),
+            f32::from(margin.top),
+            f32::from(margin.bottom),
+        ),
+        egui_color(visuals.panel_fill),
+        build,
+    )
 }
 
 /// Draws a popup panel anchored below `anchor` when `open` is set.
@@ -1757,7 +1908,6 @@ pub fn popup(
     if !*open {
         return ui.interact(id, Vec2::ZERO);
     }
-    let theme = ui.style().theme;
     let mut panel = ui.child_at(Rect::from_min_size(
         Pos2::new(anchor.left(), anchor.bottom() + 4.0),
         vec2(width, 24.0),
@@ -1769,11 +1919,12 @@ pub fn popup(
         Pos2::new(anchor.left(), anchor.bottom() + 4.0),
         vec2(width, height),
     );
+    let (fill, stroke, corner) = menu_frame(ui);
     panel.paint_rect(
         Rect::from_min_size(Pos2::ZERO, rect.size()),
-        Some(theme.panel_light),
-        Some((theme.grid_strong, 1.0)),
-        4.0,
+        Some(fill),
+        stroke,
+        corner,
     );
     panel.add(content);
     panel.set_min_size(rect.size());
@@ -1814,11 +1965,17 @@ pub fn scrollbar(
     content: f32,
     height: f32,
 ) -> Response {
-    let theme = ui.style().theme;
+    let id = id.into();
     let size = vec2(10.0, height);
+    let visuals = widget_visuals(
+        ui,
+        &id,
+        Rect::from_min_size(ui.next_widget_position(), size),
+    );
+    let corner = f32::from(visuals.corner_radius.nw);
     let mut stack = ui.stack(Padding::ZERO);
     let track = Rect::from_min_size(Pos2::ZERO, size);
-    stack.paint_rect_filled(track, theme.panel_light, 5.0);
+    stack.paint_rect_filled(track, egui_color(visuals.bg_fill), corner);
     let visible = (viewport / content.max(1.0)).clamp(0.0, 1.0);
     let thumb_height = (height * visible).max(24.0).min(height);
     let max_offset = (content - viewport).max(0.0);
@@ -1830,8 +1987,8 @@ pub fn scrollbar(
     let thumb_top = (height - thumb_height) * t;
     stack.paint_rect_filled(
         Rect::from_min_size(Pos2::new(0.0, thumb_top), vec2(10.0, thumb_height)),
-        theme.text_muted,
-        5.0,
+        egui_color(visuals.fg_stroke.color),
+        corner,
     );
     stack.set_min_size(size);
     let response = ui.add_with_response(stack, id);
@@ -1878,8 +2035,17 @@ fn window_impl(
     closable: bool,
     build: impl FnOnce(&mut UiBuilder),
 ) -> bool {
-    let theme = ui.style().theme;
     let id = id.into();
+    let style = ui.style().egui_style.clone();
+    let visuals = &style.visuals;
+    let panel_fill = egui_color(visuals.panel_fill);
+    let panel_stroke = (
+        egui_color(visuals.window_stroke.color),
+        visuals.window_stroke.width,
+    );
+    let corner = f32::from(visuals.window_corner_radius.nw);
+    let line_color = egui_color(visuals.widgets.noninteractive.bg_stroke.color);
+    let text_color = egui_color(visuals.widgets.inactive.text_color());
     ui.record_widget_info(WidgetInfo {
         id: id.clone(),
         widget_type: WidgetType::Window,
@@ -1891,21 +2057,13 @@ fn window_impl(
     let size = rect.size();
     let mut panel = ui.child_at(*rect);
     let background = Rect::from_min_size(Pos2::ZERO, size);
-    panel.paint_rect(
-        background,
-        Some(theme.panel_light),
-        Some((theme.grid_strong, 1.0)),
-        6.0,
-    );
+    panel.paint_rect(background, Some(panel_fill), Some(panel_stroke), corner);
     let mut layout = panel.column(4.0, Padding::ZERO);
     let mut title_row = layout.row_centered_visual(6.0, Padding::symmetric(8.0, 4.0));
-    title_row.label_with_style(
-        title,
-        UiTextStyle {
-            font: UiFont::proportional(18.0),
-            color: theme.text,
-        },
-    );
+    let mut title_style = label_style(&title_row);
+    title_style.font.size = (title_style.font.size + 4.0).max(14.0);
+    title_style.color = text_color;
+    title_row.label_with_style(title, title_style);
     let response = layout.add_with_response(title_row, format!("{id}.title"));
     if response.dragged() {
         *rect = rect.translate(response.drag_delta());
@@ -1920,15 +2078,18 @@ fn window_impl(
         let mut close = panel.child_at(close_rect);
         close.paint_rect(
             Rect::from_min_size(Pos2::ZERO, close_rect.size()),
-            Some(theme.panel),
-            Some((theme.grid, 1.0)),
-            3.0,
+            Some(panel_fill),
+            Some((
+                egui_color(visuals.widgets.noninteractive.bg_stroke.color),
+                visuals.widgets.noninteractive.bg_stroke.width,
+            )),
+            f32::from(visuals.widgets.noninteractive.corner_radius.nw),
         );
         close.label_centered(
             "×",
             UiTextStyle {
                 font: UiFont::proportional(12.0),
-                color: theme.text,
+                color: text_color,
             },
             close_rect.size(),
         );
@@ -1944,11 +2105,11 @@ fn window_impl(
         Pos2::new(1.0, 1.0),
         vec2((size.x - 2.0).max(0.0), title_height),
     );
-    panel.paint_rect_at(origin, header, Some(theme.app_bar), None, 5.0);
+    panel.paint_rect_at(origin, header, Some(panel_fill), None, corner);
     // Square off the bottom corners so the header reads as a title bar.
     let header_base =
         Rect::from_min_size(Pos2::new(0.0, 1.0 + title_height - 5.0), vec2(size.x, 5.0));
-    panel.paint_rect_at(origin, header_base, Some(theme.app_bar), None, 0.0);
+    panel.paint_rect_at(origin, header_base, Some(panel_fill), None, 0.0);
     panel.paint_shape_at(
         origin,
         crate::ui_layout::UiShape::Line {
@@ -1956,7 +2117,7 @@ fn window_impl(
                 Pos2::new(1.0, 1.0 + title_height),
                 Pos2::new(size.x - 1.0, 1.0 + title_height),
             ],
-            color: theme.grid_strong,
+            color: line_color,
             width: 1.0,
         },
         vec2(size.x, 1.0),
@@ -1976,13 +2137,13 @@ fn window_impl(
     let mut handle = panel.child_at(handle_rect);
     handle.paint_line(
         vec![Pos2::new(4.0, 13.0), Pos2::new(13.0, 4.0)],
-        theme.grid_strong,
+        line_color,
         1.5,
         handle_size,
     );
     handle.paint_line(
         vec![Pos2::new(8.0, 13.0), Pos2::new(13.0, 8.0)],
-        theme.grid_strong,
+        line_color,
         1.5,
         handle_size,
     );
