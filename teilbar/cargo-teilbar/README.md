@@ -1,7 +1,7 @@
 # cargo-teilbar
 
-The `cargo teilbar` command for scaffolding, building, and packing Teilbar
-extensions.
+This crate contains the `cargo teilbar` utility for
+scaffolding, building, and packing Teilbar extension packs.
 
 ## Commands
 
@@ -13,9 +13,11 @@ cargo teilbar build --pack --out-dir dist
 cargo teilbar targets
 ```
 
-The generic template lives in this crate. It generates a working extension with
-a contract point, a typed trait, a load-phase registration, and an
+The generic template lives in this crate. It generates a bare bones extension
+pack with one extension point, a single implementation and an
 `pack.json` manifest.
+
+TODO: rework conventions on extension pack structure.
 
 ## Package layout
 
@@ -30,6 +32,8 @@ my-extension/
 ```
 
 ## Targets
+
+These targets are supported by `cargo teilbar build`:
 
 `wasm`, `macos-aarch64`, `macos-x86_64`, `linux-x86_64`, `linux-aarch64`,
 `windows-x86_64`, and `windows-aarch64`.
