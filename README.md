@@ -1,5 +1,13 @@
 # Notwig monorepo
 
+Notwig is in early development. I disclose that I am using artificial intelligence to write most of the code in this project. I acknowledge that while I try to review most of the code, I simply did not have the time yet to do so.
+
+Notwig will stablelize over time, which at the current stage requires us to perform any breaking changes. Do not try to use Notwig as a replacement for any serious project yet. It is not. It may become one, but currently it is just a hobby project.
+
+I don't intend to accept any Pull Requests. My idea is that I have full control and full responsibility over the core application while making it easy for users to extend the application if they choose so. I might merge good extensions into the app core over time if I choose so. Don't expect anything from me though.
+
+----
+
 This repository is a **multi-project monorepo**. It contains several
 independent Cargo workspaces that are developed together but can be built,
 tested, and released separately. There is no root Cargo workspace; open the
