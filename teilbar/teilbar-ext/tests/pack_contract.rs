@@ -1,11 +1,14 @@
 use teilbar_ext::{
-    Cx, ExtensionError, ExtensionPackBuilder, ExtensionPoint, ExtensionTrait,
+    Cx, ExtensionError, ExtensionPackBuilder, ExtensionPoint,
     lifecycle::{ensure_loaded, run_load, run_preload},
-    teilbar_ext_pack, teilbar_ext_trait,
+    teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
 };
 
-pub const EP_LOCAL: ExtensionPoint<dyn PingDispatch> = ExtensionPoint::typed_many("test.local");
-pub const EP_SHARED: ExtensionPoint<dyn PingDispatch> = ExtensionPoint::typed_many("test.shared");
+#[teilbar_ext_point(Ping, "test.local")]
+pub struct LocalPoint;
+
+#[teilbar_ext_point(Ping, "test.shared")]
+pub struct SharedPoint;
 
 #[teilbar_ext_trait]
 pub trait Ping {
@@ -31,11 +34,11 @@ impl Ping for B {
 #[teilbar_ext_pack]
 pub fn build(pack: &mut ExtensionPackBuilder) {
     // Definitions and replaces first, then additions.
-    pack.define(EP_LOCAL);
-    pack.replace(EP_SHARED);
-    pack.add(EP_LOCAL, || A);
-    pack.add(EP_SHARED, || A);
-    pack.add(EP_SHARED, || B);
+    pack.define(LocalPoint);
+    pack.replace(SharedPoint);
+    pack.add(LocalPoint, || A);
+    pack.add(SharedPoint, || A);
+    pack.add(SharedPoint, || B);
     pack.on_unload(|| {});
 }
 
@@ -55,5 +58,5 @@ fn pack_registers_additions_and_dependencies() {
 
 #[test]
 fn interface_hash_ignores_the_context_argument() {
-    let _ = <dyn PingDispatch as ExtensionTrait>::HASH;
+    let _ = <LocalPoint as ExtensionPoint>::HASH;
 }

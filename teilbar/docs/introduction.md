@@ -11,22 +11,22 @@ Teilbar addresses this through **Extension Points (EPs)**. An extension point de
 Let's consider a simple command system. We want users to be able to add their own commands to an application, so we first need to define the contract that every command must implement:
 
 ```rust
-#[notwig_ext_trait]
+#[teilbar_ext_trait]
 pub trait Command {
     async fn execute(cx: &ExtensionContext) -> Result<(), ExtensionError>;
 }
 ```
 
-The `#[notwig_ext_trait]` attribute generates the communication and dispatch machinery required by Teilbar. Extension authors can therefore define their interfaces using ordinary Rust traits and async methods.
+The `#[teilbar_ext_trait]` attribute generates the communication and dispatch machinery required by Teilbar. Extension authors can therefore define their interfaces using ordinary Rust traits and async methods.
 
 With the contract defined, we can declare an extension point that accepts multiple command implementations:
 
 ```rust
-pub const EP_COMMANDS: ExtensionPoint<dyn CommandDispatch> =
-    ExtensionPoint::typed_many("demo.commands");
+#[teilbar_ext_point(Command, "demo.commands")]
+pub struct CommandPoint;
 ```
 
-The `typed_many` constructor indicates that multiple implementations can be registered at this point. A single-instance extension point can be declared using `typed` instead.
+Without a `count`, the point accepts any number of implementations. `count = 1` requires exactly one, while `count = 1..` allows one or more.
 
 Extension point identifiers are namespaced, such as `demo.commands`, to avoid collisions between independently developed packs.
 
@@ -61,7 +61,7 @@ Of course, copy and paste are not particularly useful without somewhere to put t
 Instead, we can define another contract for clipboard functionality:
 
 ```rust
-#[notwig_ext_trait]
+#[teilbar_ext_trait]
 pub trait Clipboard {
     async fn read(cx: &ExtensionContext) -> Result<(), ExtensionError>;
     async fn write(cx: &ExtensionContext, ...) -> Result<(), ExtensionError>;
@@ -71,8 +71,8 @@ pub trait Clipboard {
 We can then declare an extension point for this contract:
 
 ```rust
-pub const EP_CLIPBOARD: ExtensionPoint<dyn ClipboardDispatch> =
-    ExtensionPoint::typed("demo.clipboard");
+#[teilbar_ext_point(Clipboard, "demo.clipboard", count = 1)]
+pub struct ClipboardPoint;
 ```
 
 Unlike our command extension point, this one accepts only a single implementation. We can now provide a system clipboard extension:
@@ -100,7 +100,7 @@ pub struct CopyCommand;
 
 impl Command for CopyCommand {
     async fn execute(cx: &ExtensionContext) -> Result<(), ExtensionError> {
-        let clipboard = cx.extension(EP_CLIPBOARD)?;
+        let clipboard = cx.extension(ClipboardPoint);
         clipboard.write(cx, /* ... */).await?;
         Ok(())
     }
@@ -110,7 +110,7 @@ pub struct PasteCommand;
 
 impl Command for PasteCommand {
     async fn execute(cx: &ExtensionContext) -> Result<(), ExtensionError> {
-        let clipboard = cx.extension(EP_CLIPBOARD)?;
+        let clipboard = cx.extension(ClipboardPoint);
         clipboard.read(cx).await?;
         Ok(())
     }
@@ -130,12 +130,12 @@ These contributions are described through a single build function. We can put ou
 ```rust
 #[teilbar_ext_pack]
 pub fn build(pack: &mut ExtensionPackBuilder) {
-    pack.define(EP_COMMANDS);
-    pack.define(EP_CLIPBOARD);
+    pack.define(CommandPoint);
+    pack.define(ClipboardPoint);
 
-    pack.add(EP_CLIPBOARD, || SystemClipboard);
-    pack.add(EP_COMMANDS, || CopyCommand);
-    pack.add(EP_COMMANDS, || PasteCommand);
+    pack.add(ClipboardPoint, || SystemClipboard);
+    pack.add(CommandPoint, || CopyCommand);
+    pack.add(CommandPoint, || PasteCommand);
 }
 ```
 
@@ -152,7 +152,7 @@ For example, the application can retrieve all registered commands and invoke the
 ```rust
 let cx = extension.root_cx(Arc::new(LocalHostCalls), 1);
 
-for command in cx.extensions(EP_COMMANDS)? {
+for command in cx.extensions(CommandPoint)? {
     command.execute(&cx).await?;
 }
 ```
@@ -171,16 +171,16 @@ Normally, this would mean fixing the implementation, releasing a new application
 
 With Teilbar, we have another option: publish a replacement clipboard extension.
 
-A separate pack can provide a corrected implementation and declare that it replaces the existing implementation at `EP_CLIPBOARD`:
+A separate pack can provide a corrected implementation and declare that it replaces the existing implementation at `ClipboardPoint`:
 
 ```rust
 #[teilbar_ext_pack]
 pub fn build(pack: &mut ExtensionPackBuilder) {
-    pack.replace(EP_CLIPBOARD, || FixedWindowsClipboard);
+    pack.replace(ClipboardPoint, || FixedWindowsClipboard);
 }
 ```
 
-The replacement implements the same clipboard contract as the original. Consequently, the copy and paste commands do not need to change at all. They continue calling `EP_CLIPBOARD`, but the runtime now dispatches those calls to the replacement implementation.
+The replacement implements the same clipboard contract as the original. Consequently, the copy and paste commands do not need to change at all. They continue calling `ClipboardPoint`, but the runtime now dispatches those calls to the replacement implementation.
 
 The original application does not need to be rebuilt or redistributed just to fix the clipboard implementation. Users can install the replacement pack independently, and other applications using the same extension contract can benefit from it as well.
 

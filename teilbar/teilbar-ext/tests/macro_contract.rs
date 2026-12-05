@@ -1,12 +1,14 @@
 #![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 use teilbar_ext::{
-    Extension, ExtensionError, ExtensionPoint, ExtensionTrait, RemoteTarget, RuntimeRequest,
+    Extension, ExtensionError, ExtensionPoint, RemoteTarget, RuntimeRequest, teilbar_ext_point,
     teilbar_ext_trait,
 };
 
-pub const EP_ECHO: ExtensionPoint<dyn EchoDispatch> = ExtensionPoint::typed_single("test.echo");
-pub const EP_MANY_ECHO: ExtensionPoint<dyn EchoDispatch> =
-    ExtensionPoint::typed_many("test.echo.many");
+#[teilbar_ext_point(Echo, "test.echo", count = 1)]
+pub struct EchoPoint;
+
+#[teilbar_ext_point(Echo, "test.echo.many")]
+pub struct ManyEchoPoint;
 
 #[teilbar_ext_trait]
 pub trait Echo {
@@ -25,12 +27,12 @@ impl Echo for Echoer {
 fn local_context_dispatches_directly() {
     let mut extension = Extension::new();
     extension
-        .register_extension(EP_ECHO, Echoer)
+        .register_extension(EchoPoint, Echoer)
         .expect("matching contract");
     let extension = extension.into_shared();
     let cx = extension.root_cx(std::sync::Arc::new(teilbar_ext::LocalHostCalls), 1);
 
-    let handle = cx.extension(EP_ECHO);
+    let handle = cx.extension(EchoPoint);
     let reply = teilbar_ext::block_on(handle.echo("direct".into())).expect("local call");
     assert_eq!(reply, "direct");
 }
@@ -39,16 +41,21 @@ fn local_context_dispatches_directly() {
 fn counter_ids_allow_the_same_type_twice() {
     let mut extension = Extension::new();
     extension
-        .register_extension(EP_MANY_ECHO, Echoer)
+        .register_extension(ManyEchoPoint, Echoer)
         .expect("first contract");
     extension
-        .register_extension(EP_MANY_ECHO, Echoer)
+        .register_extension(ManyEchoPoint, Echoer)
         .expect("second contract");
-    assert_eq!(extension.extension_calls(EP_MANY_ECHO.id()).count(), 2);
+    assert_eq!(
+        extension
+            .extension_calls(<ManyEchoPoint as ExtensionPoint>::ID)
+            .count(),
+        2
+    );
 
     let extension = extension.into_shared();
     let cx = extension.root_cx(std::sync::Arc::new(teilbar_ext::LocalHostCalls), 1);
-    let handles = cx.extensions(EP_MANY_ECHO).expect("two targets");
+    let handles = cx.extensions(ManyEchoPoint).expect("two targets");
     assert_eq!(handles.len(), 2);
     for handle in handles {
         assert_eq!(
@@ -69,19 +76,19 @@ fn applies_ui_assets() {
 fn macro_contract_round_trip() {
     let mut extension = Extension::new();
     extension
-        .register_extension(EP_ECHO, Echoer)
+        .register_extension(EchoPoint, Echoer)
         .expect("matching contract");
 
     let implementation_id = extension
-        .extension_calls(EP_ECHO.id())
+        .extension_calls(<EchoPoint as ExtensionPoint>::ID)
         .next()
         .expect("registered implementation")
         .0
         .to_owned();
     let request = RuntimeRequest {
         target: RemoteTarget::new(implementation_id, 1),
-        trait_hash: <dyn EchoDispatch as ExtensionTrait>::HASH,
-        abi_version: <dyn EchoDispatch as ExtensionTrait>::ABI_VERSION,
+        trait_hash: <EchoPoint as ExtensionPoint>::HASH,
+        abi_version: <EchoPoint as ExtensionPoint>::ABI_VERSION,
         method: "echo".into(),
         payload: bitcode::serialize(&EchoRequest::echo {
             value: "hello".into(),

@@ -116,39 +116,43 @@ impl ExtensionPackBuilder {
     }
 
     /// Defines an extension point owned by this pack.
-    pub fn define<T: ?Sized>(&mut self, point: ExtensionPoint<T>) {
+    pub fn define<P: ExtensionPoint>(&mut self, point: P) {
         let descriptor = ExtensionPointDescriptor {
-            id: point.id().to_owned(),
-            hash: point.hash(),
-            abi_version: point.abi_version(),
+            id: P::ID.to_owned(),
+            hash: Some(P::HASH),
+            abi_version: Some(P::ABI_VERSION),
+            min_count: P::MIN_COUNT,
+            max_count: P::MAX_COUNT,
         };
-        self.extension.register_extension_point(point);
+        let _ = point;
+        self.extension.register_point_descriptor(descriptor.clone());
         self.points.insert(descriptor.id.clone(), descriptor);
     }
 
     /// Adds one implementation of `point` using `factory`.
-    pub fn add<T, F, I>(&mut self, point: ExtensionPoint<T>, factory: F)
+    pub fn add<P, F, I>(&mut self, point: P, factory: F)
     where
-        T: crate::ExtensionTrait + ?Sized + 'static,
+        P: ExtensionPoint,
         F: FnOnce() -> I + Send + 'static,
-        I: Into<T::Instance<I>>,
-        T::Instance<I>: ErasedExtensionInstance + 'static,
+        I: Into<P::Instance<I>>,
+        P::Instance<I>: ErasedExtensionInstance + 'static,
     {
-        let id = point.id().to_owned();
+        let id = P::ID.to_owned();
         self.extension.record_add(id.clone());
         let boxed: ErasedFactory = Box::new(move || {
-            let instance: T::Instance<I> = factory().into();
+            let instance: P::Instance<I> = factory().into();
             vec![(id, Box::new(instance) as Box<dyn ErasedExtensionInstance>)]
         });
-        self.factories.push((point.id().to_owned(), boxed));
+        let _ = point;
+        self.factories.push((P::ID.to_owned(), boxed));
     }
 
     /// Replaces every existing implementation on `point` with this pack's
     /// additions. Additions may come from zero or more [`Self::add`] calls;
     /// with none, the point is left empty and `extensions` returns no targets.
-    pub fn replace<T: ?Sized>(&mut self, point: ExtensionPoint<T>) {
-        let id = point.id().to_owned();
-        self.extension.record_replace(id);
+    pub fn replace<P: ExtensionPoint>(&mut self, point: P) {
+        let _ = point;
+        self.extension.record_replace(P::ID.to_owned());
     }
 
     /// Registers a callback to run when the pack is unloaded.

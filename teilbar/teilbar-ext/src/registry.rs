@@ -4,7 +4,7 @@ use std::any::Any;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use crate::extension_point::{Cardinality, ExtensionPoint};
+use crate::extension_point::ExtensionPoint;
 
 /// Failure returned by typed registry operations.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -65,78 +65,77 @@ impl CoreExtensionRegistry {
 
     /// Registers an implementation without changing the active single point,
     /// unless the point has no active implementation yet.
-    pub fn register<T: ?Sized + 'static>(
+    pub fn register<P: ExtensionPoint, T: ?Sized + 'static>(
         &mut self,
-        point: ExtensionPoint<T>,
+        _point: P,
         implementation_id: impl Into<String>,
         value: Arc<T>,
     ) -> Result<(), RegistryError> {
         let id = implementation_id.into();
-        let entries = self.entries_mut::<T>(point.id())?;
+        let entries = self.entries_mut::<T>(P::ID)?;
         entries.implementations.insert(id.clone(), value);
-        if point.cardinality() == Cardinality::Single && !self.active.contains_key(point.id()) {
-            self.active.insert(point.id(), id);
+        if P::MAX_COUNT == Some(1) && !self.active.contains_key(P::ID) {
+            self.active.insert(P::ID, id);
         }
         Ok(())
     }
 
     /// Replaces an implementation and makes it active for single points.
-    pub fn replace<T: ?Sized + 'static>(
+    pub fn replace<P: ExtensionPoint, T: ?Sized + 'static>(
         &mut self,
-        point: ExtensionPoint<T>,
+        _point: P,
         implementation_id: impl Into<String>,
         value: Arc<T>,
     ) -> Result<(), RegistryError> {
         let id = implementation_id.into();
-        self.entries_mut::<T>(point.id())?
+        self.entries_mut::<T>(P::ID)?
             .implementations
             .insert(id.clone(), value);
-        if point.cardinality() == Cardinality::Single {
-            self.active.insert(point.id(), id);
+        if P::MAX_COUNT == Some(1) {
+            self.active.insert(P::ID, id);
         }
         Ok(())
     }
 
     /// Selects the active implementation for a single point.
-    pub fn set_active<T: ?Sized + 'static>(
+    pub fn set_active<P: ExtensionPoint, T: ?Sized + 'static>(
         &mut self,
-        point: ExtensionPoint<T>,
+        _point: P,
         implementation_id: impl Into<String>,
     ) -> Result<(), RegistryError> {
         let id = implementation_id.into();
-        let entries = self.entries::<T>(point.id())?;
+        let entries = self.entries::<T>(P::ID)?;
         if !entries.implementations.contains_key(&id) {
-            return Err(RegistryError::Missing { point: point.id() });
+            return Err(RegistryError::Missing { point: P::ID });
         }
-        self.active.insert(point.id(), id);
+        self.active.insert(P::ID, id);
         Ok(())
     }
 
     /// Returns all active implementations for a point.
     #[must_use]
-    pub fn get_extensions<T: ?Sized + 'static>(&self, point: ExtensionPoint<T>) -> Vec<Arc<T>> {
+    pub fn get_extensions<P: ExtensionPoint, T: ?Sized + 'static>(&self, point: P) -> Vec<Arc<T>> {
         self.try_get_extensions(point).unwrap_or_default()
     }
 
     /// Returns all active implementations for a point.
-    pub fn try_get_extensions<T: ?Sized + 'static>(
+    pub fn try_get_extensions<P: ExtensionPoint, T: ?Sized + 'static>(
         &self,
-        point: ExtensionPoint<T>,
+        _point: P,
     ) -> Result<Vec<Arc<T>>, RegistryError> {
-        let entries = self.entries::<T>(point.id())?;
-        match point.cardinality() {
-            Cardinality::Many => Ok(entries.implementations.values().cloned().collect()),
-            Cardinality::Single => {
-                let Some(active) = self.active.get(point.id()) else {
-                    return Ok(Vec::new());
-                };
-                Ok(entries
-                    .implementations
-                    .get(active)
-                    .cloned()
-                    .into_iter()
-                    .collect())
-            }
+        let entries = self.entries::<T>(P::ID)?;
+        if P::MAX_COUNT == Some(1) {
+            let Some(active) = self.active.get(P::ID) else {
+                return Ok(Vec::new());
+            };
+            Ok(entries
+                .implementations
+                .get(active)
+                .cloned()
+                .into_iter()
+                .collect())
+        } else {
+            Ok(entries.implementations.values().cloned().collect())
         }
     }
 
@@ -146,7 +145,7 @@ impl CoreExtensionRegistry {
     ///
     /// Panics when the point has zero or more than one active implementation.
     #[must_use]
-    pub fn get_extension<T: ?Sized + 'static>(&self, point: ExtensionPoint<T>) -> Arc<T> {
+    pub fn get_extension<P: ExtensionPoint, T: ?Sized + 'static>(&self, point: P) -> Arc<T> {
         match self.try_get_extension(point) {
             Ok(extension) => extension,
             Err(error) => panic!("{error}"),
@@ -154,18 +153,18 @@ impl CoreExtensionRegistry {
     }
 
     /// Returns the single active implementation for a point.
-    pub fn try_get_extension<T: ?Sized + 'static>(
+    pub fn try_get_extension<P: ExtensionPoint, T: ?Sized + 'static>(
         &self,
-        point: ExtensionPoint<T>,
+        point: P,
     ) -> Result<Arc<T>, RegistryError> {
         let values = self.try_get_extensions(point)?;
         if values.len() == 1 {
             Ok(values.into_iter().next().expect("length checked"))
         } else if values.is_empty() {
-            Err(RegistryError::Missing { point: point.id() })
+            Err(RegistryError::Missing { point: P::ID })
         } else {
             Err(RegistryError::Cardinality {
-                point: point.id(),
+                point: P::ID,
                 count: values.len(),
             })
         }
@@ -280,23 +279,18 @@ impl<'a> ExtensionContext<'a> {
     ///
     /// Panics when the context was created without a scheduler.
     #[must_use]
-    pub fn get_extension_handle<T: crate::ExtensionTrait + ?Sized>(
-        &self,
-        point: ExtensionPoint<T>,
-    ) -> T::Handle {
+    pub fn get_extension_handle<P: ExtensionPoint>(&self, point: P) -> P::Handle {
         let transport = self
             .transport
             .clone()
             .expect("ExtensionContext has no scheduler");
-        T::create_handle(
-            transport,
-            crate::RemoteTarget::new(point.id(), self.generation),
-        )
+        let _ = point;
+        P::create_handle(transport, crate::RemoteTarget::new(P::ID, self.generation))
     }
 
     /// Returns all active implementations for a point.
     #[must_use]
-    pub fn get_extensions<T: ?Sized + 'static>(&self, point: ExtensionPoint<T>) -> Vec<Arc<T>> {
+    pub fn get_extensions<P: ExtensionPoint, T: ?Sized + 'static>(&self, point: P) -> Vec<Arc<T>> {
         self.registry
             .map_or_else(Vec::new, |registry| registry.get_extensions(point))
     }
@@ -308,19 +302,19 @@ impl<'a> ExtensionContext<'a> {
     /// Panics when the context has no registry or when zero or more than one
     /// implementation is active.
     #[must_use]
-    pub fn get_extension<T: ?Sized + 'static>(&self, point: ExtensionPoint<T>) -> Arc<T> {
+    pub fn get_extension<P: ExtensionPoint, T: ?Sized + 'static>(&self, point: P) -> Arc<T> {
         self.registry
             .expect("ExtensionContext has no registry")
             .get_extension(point)
     }
 
     /// Returns the single active implementation for a point.
-    pub fn try_get_extension<T: ?Sized + 'static>(
+    pub fn try_get_extension<P: ExtensionPoint, T: ?Sized + 'static>(
         &self,
-        point: ExtensionPoint<T>,
+        point: P,
     ) -> Result<Arc<T>, RegistryError> {
         let Some(registry) = self.registry else {
-            return Err(RegistryError::Missing { point: point.id() });
+            return Err(RegistryError::Missing { point: P::ID });
         };
         registry.try_get_extension(point)
     }
@@ -331,17 +325,17 @@ impl CoreExtensionRegistry {
     ///
     /// The implementation id is the point id. Use [`Self::register`] for
     /// many-cardinality points or explicit implementation ids.
-    pub fn register_extension<T: ?Sized + 'static>(
+    pub fn register_extension<P: ExtensionPoint, T: ?Sized + 'static>(
         &mut self,
-        point: ExtensionPoint<T>,
+        point: P,
         instance: Arc<T>,
     ) -> Result<(), RegistryError> {
-        if point.cardinality() != Cardinality::Single {
+        if P::MAX_COUNT != Some(1) {
             return Err(RegistryError::Cardinality {
-                point: point.id(),
+                point: P::ID,
                 count: 1,
             });
         }
-        self.replace(point, point.id(), instance)
+        self.replace(point, P::ID, instance)
     }
 }

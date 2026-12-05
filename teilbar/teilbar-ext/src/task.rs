@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::extension::Extension;
 use crate::extension_point::ExtensionPoint;
-use crate::rpc::{ExtensionError, ExtensionTrait, RemoteTarget, RpcTransport, SharedRpcTransport};
+use crate::rpc::{ExtensionError, RemoteTarget, RpcTransport, SharedRpcTransport};
 
 /// Boxed, single-allocation future returned by an async extension method.
 pub struct Task<T>(Pin<Box<dyn Future<Output = T> + Send + 'static>>);
@@ -203,26 +203,28 @@ impl Cx {
 
     /// Resolves the single active implementation of a typed point.
     #[must_use]
-    pub fn extension<T: ExtensionTrait + ?Sized>(&self, point: ExtensionPoint<T>) -> T::Handle {
+    pub fn extension<P: ExtensionPoint>(&self, point: P) -> P::Handle {
         let transport = self.transport();
         let target = transport
-            .targets(point.id(), T::HASH, T::ABI_VERSION)
+            .targets(P::ID, P::HASH, P::ABI_VERSION)
             .ok()
             .and_then(|mut targets| targets.drain(..).next())
-            .unwrap_or_else(|| RemoteTarget::new(point.id(), self.generation));
-        T::create_handle(transport, target)
+            .unwrap_or_else(|| RemoteTarget::new(P::ID, self.generation));
+        let _ = point;
+        P::create_handle(transport, target)
     }
 
     /// Resolves every active implementation of a typed point.
-    pub fn extensions<T: ExtensionTrait + ?Sized>(
+    pub fn extensions<P: ExtensionPoint>(
         &self,
-        point: ExtensionPoint<T>,
-    ) -> Result<Vec<T::Handle>, ExtensionError> {
+        point: P,
+    ) -> Result<Vec<P::Handle>, ExtensionError> {
         let transport = self.transport();
-        let targets = transport.targets(point.id(), T::HASH, T::ABI_VERSION)?;
+        let targets = transport.targets(P::ID, P::HASH, P::ABI_VERSION)?;
+        let _ = point;
         Ok(targets
             .into_iter()
-            .map(|target| T::create_handle(transport.clone(), target))
+            .map(|target| P::create_handle(transport.clone(), target))
             .collect())
     }
 

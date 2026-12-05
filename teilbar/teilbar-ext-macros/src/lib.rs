@@ -9,19 +9,21 @@
 use proc_macro::TokenStream;
 
 mod expand;
+mod point_macro;
 mod trait_macro;
 
 use expand::expand_pack;
+use point_macro::expand as expand_point;
 
 /// Declares one extension pack.
 ///
 /// ```ignore
 /// #[teilbar_ext_pack]
 /// fn build(pack: &mut ExtensionPackBuilder) {
-///     pack.define(EP_HELLO);
-///     pack.replace(EP_STATUS);
-///     pack.add(EP_OTHER, || Greeter::default());
-///     pack.add(EP_STATUS, || MyStatus::default());
+///     pack.define(HelloPoint);
+///     pack.replace(StatusPoint);
+///     pack.add(OtherPoint, || Greeter::default());
+///     pack.add(StatusPoint, || MyStatus::default());
 /// }
 /// ```
 ///
@@ -31,6 +33,20 @@ use expand::expand_pack;
 #[proc_macro_attribute]
 pub fn teilbar_ext_pack(attr: TokenStream, item: TokenStream) -> TokenStream {
     expand_pack(attr, item)
+}
+
+/// Declares one extension point backed by a generated marker struct.
+///
+/// ```ignore
+/// #[teilbar_ext_point(Status, "demo.status", count = 1..)]
+/// pub struct StatusPoint;
+/// ```
+///
+/// The trait path names a trait annotated with `#[teilbar_ext_trait]`. `count`
+/// accepts an integer (exactly N) or a Rust range such as `1..` (one or more).
+#[proc_macro_attribute]
+pub fn teilbar_ext_point(attr: TokenStream, item: TokenStream) -> TokenStream {
+    expand_point(attr, item)
 }
 
 /// Generates the wire protocol and dispatch machinery for an extension trait.

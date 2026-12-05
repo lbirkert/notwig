@@ -177,7 +177,7 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                 };
                 let sync_call = if context.is_some() {
                     quote! {
-                        let cx = context.task_cx().ok_or_else(|| {
+                        let cx = _context.task_cx().ok_or_else(|| {
                             ::teilbar_ext::ExtensionError::new(
                                 "async method requires a task runtime"
                             )
@@ -194,32 +194,20 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     }
                 };
                 process_arms.push(quote! {
-                    #method_name => {
-                        let request: #request_ident =
-                            ::teilbar_ext::bitcode::deserialize::<#request_ident>(payload)
-                                .map_err(|error| ::teilbar_ext::ExtensionError::new(
-                                    format!("decode {} request: {error}", #method_name)
-                                ))?;
-                        match request {
-                            #pattern => ::teilbar_ext::block_on(async {
-                                let result = { #sync_call };
-                                ::teilbar_ext::bitcode::serialize(
-                                    &#response_ident::#ident(result)
-                                )
-                                .map_err(|error| ::teilbar_ext::ExtensionError::new(
-                                    format!("encode {} response: {error}", #method_name)
-                                ))
-                            }),
-                            _ => Err(::teilbar_ext::ExtensionError::new(
-                                "method payload mismatch"
-                            )),
-                        }
-                    }
+                    #pattern => ::teilbar_ext::block_on(async {
+                        let result = { #sync_call };
+                        ::teilbar_ext::bitcode::serialize(
+                            &#response_ident::#ident(result)
+                        )
+                        .map_err(|error| ::teilbar_ext::ExtensionError::new(
+                            format!("encode {} response: {error}", #method_name)
+                        ))
+                    })
                 });
 
                 let task_call = if context.is_some() {
                     quote! {
-                        let cx = cx.ok_or_else(|| {
+                        let cx = _cx.ok_or_else(|| {
                             ::teilbar_ext::ExtensionError::new(
                                 "async method requires a task runtime"
                             )
@@ -230,31 +218,14 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     quote!(inner.#dispatch_ident(#(#arg_names)*).await)
                 };
                 task_arms.push(quote! {
-                    #method_name => {
-                        let payload = payload.to_vec();
-                        let cx = context.task_cx();
-                        let inner = ::std::sync::Arc::clone(&self.0);
-                        ::teilbar_ext::Task::new(async move {
-                            let request: #request_ident =
-                                ::teilbar_ext::bitcode::deserialize::<#request_ident>(&payload)
-                                    .map_err(|error| ::teilbar_ext::ExtensionError::new(
-                                        format!("decode {} request: {error}", #method_name)
-                                    ))?;
-                            match request {
-                                #pattern => {
-                                    let result = { #task_call };
-                                    ::teilbar_ext::bitcode::serialize(
-                                        &#response_ident::#ident(result)
-                                    )
-                                    .map_err(|error| ::teilbar_ext::ExtensionError::new(
-                                        format!("encode {} response: {error}", #method_name)
-                                    ))
-                                }
-                                _ => Err(::teilbar_ext::ExtensionError::new(
-                                    "method payload mismatch"
-                                )),
-                            }
-                        })
+                    #pattern => {
+                        let result = { #task_call };
+                        ::teilbar_ext::bitcode::serialize(
+                            &#response_ident::#ident(result)
+                        )
+                        .map_err(|error| ::teilbar_ext::ExtensionError::new(
+                            format!("encode {} response: {error}", #method_name)
+                        ))
                     }
                 });
             }
@@ -344,60 +315,48 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
             ::teilbar_ext::ErasedExtensionInstance for #instance_ident<I>
         {
             fn hash(&self) -> u64 {
-                <dyn #dispatch_ident as ::teilbar_ext::ExtensionTrait>::HASH
+                <#handle_ident>::HASH
             }
 
             fn abi_version(&self) -> u32 {
-                <dyn #dispatch_ident as ::teilbar_ext::ExtensionTrait>::ABI_VERSION
+                <#handle_ident>::ABI_VERSION
             }
 
             fn process(
                 &self,
-                context: &::teilbar_ext::ExtensionContext<'_>,
-                method: &str,
+                _context: &::teilbar_ext::ExtensionContext<'_>,
                 payload: &[u8],
             ) -> ::core::result::Result<Vec<u8>, ::teilbar_ext::ExtensionError> {
-                match method {
-                    #(#process_arms),*,
-                    _ => Err(::teilbar_ext::ExtensionError::new(format!(
-                        "unknown {} method: {method}",
-                        <dyn #dispatch_ident as ::teilbar_ext::ExtensionTrait>::HASH
-                    ))),
+                let request: #request_ident =
+                    ::teilbar_ext::bitcode::deserialize::<#request_ident>(payload)
+                        .map_err(|error| ::teilbar_ext::ExtensionError::new(
+                            format!("decode {} request: {error}", stringify!(#trait_ident))
+                        ))?;
+                match request {
+                    #(#process_arms),*
                 }
             }
 
             fn process_task(
                 &self,
-                context: &::teilbar_ext::ExtensionContext<'_>,
-                method: &str,
+                _context: &::teilbar_ext::ExtensionContext<'_>,
                 payload: &[u8],
             ) -> ::teilbar_ext::Task<
                 ::core::result::Result<Vec<u8>, ::teilbar_ext::ExtensionError>,
             > {
-                match method {
-                    #(#task_arms),*,
-                    _ => ::teilbar_ext::Task::ready(Err(
-                        ::teilbar_ext::ExtensionError::new(format!(
-                            "unknown {} method: {method}",
-                            <dyn #dispatch_ident as ::teilbar_ext::ExtensionTrait>::HASH
-                        ))
-                    )),
-                }
-            }
-        }
-
-        impl ::teilbar_ext::ExtensionTrait for dyn #dispatch_ident {
-            type Handle = #handle_ident;
-            type Instance<I> = #instance_ident<I>;
-
-            const HASH: u64 = #hash;
-            const ABI_VERSION: u32 = ::teilbar_ext::ABI_VERSION;
-
-            fn create_handle(
-                transport: ::teilbar_ext::SharedRpcTransport,
-                target: ::teilbar_ext::RemoteTarget,
-            ) -> Self::Handle {
-                #handle_ident::new(transport, target)
+                let payload = payload.to_vec();
+                let _cx = _context.task_cx();
+                let inner = ::std::sync::Arc::clone(&self.0);
+                ::teilbar_ext::Task::new(async move {
+                    let request: #request_ident =
+                        ::teilbar_ext::bitcode::deserialize::<#request_ident>(&payload)
+                            .map_err(|error| ::teilbar_ext::ExtensionError::new(
+                                format!("decode {} request: {error}", stringify!(#trait_ident))
+                            ))?;
+                    match request {
+                        #(#task_arms),*
+                    }
+                })
             }
         }
     };

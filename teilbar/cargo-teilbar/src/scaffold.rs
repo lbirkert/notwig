@@ -198,10 +198,10 @@ teilbar-ext = { path = "__EXT_PATH__" }
 serde = { version = "1", features = ["derive"] }
 "#;
 
-const CONTRACT_TEMPLATE: &str = r#"use teilbar_ext::{ExtensionError, ExtensionPoint, teilbar_ext_trait};
+const CONTRACT_TEMPLATE: &str = r#"use teilbar_ext::{ExtensionError, teilbar_ext_point, teilbar_ext_trait};
 
-pub const EP_HELLO: ExtensionPoint<dyn GreeterDispatch> =
-    ExtensionPoint::typed_many("__EXTENSION_ID__.greeter");
+#[teilbar_ext_point(Greeter, "__EXTENSION_ID__.greeter")]
+pub struct GreeterPoint;
 
 #[teilbar_ext_trait]
 pub trait Greeter {
@@ -234,7 +234,7 @@ use teilbar_ext::{ExtensionPackBuilder, teilbar_ext_pack};
 
 #[teilbar_ext_pack]
 pub fn build(pack: &mut ExtensionPackBuilder) {
-    pack.define(EP_HELLO);
-    pack.add(EP_HELLO, || Hello);
+    pack.define(GreeterPoint);
+    pack.add(GreeterPoint, || Hello);
 }
 "#;

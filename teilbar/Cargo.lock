@@ -2802,6 +2802,7 @@ dependencies = [
 name = "teilbar-ui"
 version = "1.0.0"
 dependencies = [
+ "bitcode",
  "egui",
  "emath",
  "serde",

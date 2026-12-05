@@ -7,21 +7,19 @@ Procedural macros for Teilbar extension packs.
 | Attribute | Purpose |
 | --- | --- |
 | `#[teilbar_ext_pack]` | Declare one pack and generate all three ABI phases |
-| `#[teilbar_ext_trait]` | Generate wire types, RPC handle, and an object-safe dispatch trait |
+| `#[teilbar_ext_trait]` | Generate wire types, RPC handle, and dispatch glue |
+| `#[teilbar_ext_point]` | Declare a point as a unit struct that implements `ExtensionPoint` |
 
-A pack function receives an `ExtensionPackBuilder` and calls `define(EP)`,
-`define(EP)` and `replace(EP)` first, then `add(EP, factory)` and
-`on_unload(callback)`. `replace` clears
-every other registration on the point and installs this pack's additions,
-which may be several `add` calls with different implementation types. With no
-`add` on the point, `replace` leaves it empty and `extensions` returns no
-targets. Points used without `define` are recorded as dependencies and are
-validated by the host after all packs have been fetched.
+A pack function receives an `ExtensionPackBuilder`. Put `define` and
+`replace` first, then `add` and `on_unload`. `replace` clears every other
+registration on the point and installs this pack's additions. Points used
+without `define` are recorded as dependencies and validated by the host after
+all packs have been fetched.
 
 Implementations write `impl Trait for Type` directly; the trait attribute
 generates the local wrapper and dispatch glue, so registration takes the
-implementation value unchanged. Extension points are typed by the generated
-`TraitDispatch` trait object.
+implementation value unchanged. A point is a unit struct declared with
+`#[teilbar_ext_point(Trait, "id", count = 1..)]` and is passed by value.
 
 Authors normally use the re-exports from `teilbar-ext` rather than depending on
 this crate directly.

@@ -16,6 +16,12 @@ pub struct ExtensionPointDescriptor {
     /// ABI version compiled into the declaring extension, when typed.
     #[serde(default)]
     pub abi_version: Option<u32>,
+    /// Minimum number of implementations required on this point.
+    #[serde(default)]
+    pub min_count: u32,
+    /// Maximum number of implementations, when bounded.
+    #[serde(default)]
+    pub max_count: Option<u32>,
 }
 
 /// One typed interface implementation registered on an extension point.

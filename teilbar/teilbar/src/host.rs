@@ -236,6 +236,22 @@ impl ExtensionHost {
                 }
             }
         }
+        for (id, descriptor) in &points {
+            let count: u32 = targets
+                .iter()
+                .filter(|((point, _, _), _)| point == id)
+                .map(|(_, entries)| entries.len() as u32)
+                .sum();
+            if count < descriptor.min_count || descriptor.max_count.is_some_and(|max| count > max) {
+                return Err(ExtensionError::Abi(format!(
+                    "extension point {id} accepts {} to {} implementations, found {count}",
+                    descriptor.min_count,
+                    descriptor
+                        .max_count
+                        .map_or_else(|| "any".to_owned(), |max| max.to_string()),
+                )));
+            }
+        }
         for extension in loaded_extensions {
             let extension = Arc::new(extension);
             infos.push(info_from(&extension, config));

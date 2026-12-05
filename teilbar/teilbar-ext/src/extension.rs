@@ -10,8 +10,8 @@ use crate::extension_point::ExtensionPoint;
 use crate::registration::{ExtensionPointDescriptor, PackRegistrations, TypedInterfaceDescriptor};
 use crate::registry::ExtensionContext;
 use crate::rpc::{
-    ErasedExtensionInstance, ExtensionError, ExtensionTrait, RegistrationError, RemoteTarget,
-    RpcTransport, SharedRpcTransport,
+    ErasedExtensionInstance, ExtensionError, RegistrationError, RemoteTarget, RpcTransport,
+    SharedRpcTransport,
 };
 use crate::runtime::{RuntimeRequest, RuntimeResponse};
 use crate::task::{Cx, HostCalls, TaskPoll};
@@ -84,48 +84,45 @@ impl Extension {
     /// The implementation id is generated from the implementation type and a
     /// monotonically increasing counter. Registering the same type twice
     /// therefore creates two distinct targets.
-    pub fn register_extension<T, I>(
+    pub fn register_extension<P, I>(
         &mut self,
-        point: ExtensionPoint<T>,
+        _point: P,
         instance: I,
     ) -> Result<(), RegistrationError>
     where
-        T: ExtensionTrait + ?Sized + 'static,
-        I: Into<T::Instance<I>>,
-        T::Instance<I>: ErasedExtensionInstance + 'static,
+        P: ExtensionPoint,
+        I: Into<P::Instance<I>>,
+        P::Instance<I>: ErasedExtensionInstance + 'static,
     {
         let index = self.next_implementation.fetch_add(1, Ordering::Relaxed) + 1;
         let implementation_id = format!("{}#{index}", std::any::type_name::<I>());
-        self.register_extension_with_id(point, implementation_id, instance)
+        self.register_extension_with_id(_point, implementation_id, instance)
     }
 
     /// Registers one typed implementation under an explicit stable id.
     ///
     /// Returns an error instead of replacing an existing implementation when
     /// the id is already registered on the point.
-    pub fn register_extension_with_id<T, I>(
+    pub fn register_extension_with_id<P, I>(
         &mut self,
-        point: ExtensionPoint<T>,
+        _point: P,
         implementation_id: impl Into<String>,
         instance: I,
     ) -> Result<(), RegistrationError>
     where
-        T: ExtensionTrait + ?Sized + 'static,
-        I: Into<T::Instance<I>>,
-        T::Instance<I>: ErasedExtensionInstance + 'static,
+        P: ExtensionPoint,
+        I: Into<P::Instance<I>>,
+        P::Instance<I>: ErasedExtensionInstance + 'static,
     {
         let implementation_id = implementation_id.into();
-        let entries = self
-            .typed_extensions
-            .entry(point.id().to_owned())
-            .or_default();
+        let entries = self.typed_extensions.entry(P::ID.to_owned()).or_default();
         if entries.contains_key(&implementation_id) {
             return Err(RegistrationError::new(format!(
                 "duplicate implementation id `{implementation_id}` on point {}",
-                point.id()
+                P::ID
             )));
         }
-        let instance: T::Instance<I> = instance.into();
+        let instance: P::Instance<I> = instance.into();
         entries.insert(implementation_id, Box::new(instance));
         Ok(())
     }
@@ -257,7 +254,7 @@ impl Extension {
                 None => ExtensionContext::empty(request.target.generation),
             },
         };
-        RuntimeResponse::from(call.process(&context, &request.method, &request.payload))
+        RuntimeResponse::from(call.process(&context, &request.payload))
     }
 
     /// Installs the host call interface used by guest tasks.
@@ -292,7 +289,7 @@ impl Extension {
             }
             None => ExtensionContext::empty(request.target.generation),
         };
-        let future = call.process_task(&context, &request.method, &request.payload);
+        let future = call.process_task(&context, &request.payload);
         let task = self.next_task.fetch_add(1, Ordering::Relaxed) + 1;
         self.tasks
             .lock()
@@ -359,18 +356,13 @@ impl Extension {
     }
 
     /// Declares one extension point.
-    pub fn register_extension_point<T: ?Sized>(&mut self, point: ExtensionPoint<T>) {
-        let descriptor = ExtensionPointDescriptor {
-            id: point.id().to_owned(),
-            hash: point.hash(),
-            abi_version: point.abi_version(),
-        };
-        let existing = self.extension_points.get(point.id()).cloned();
+    pub fn register_point_descriptor(&mut self, descriptor: ExtensionPointDescriptor) {
+        let existing = self.extension_points.get(&descriptor.id).cloned();
         if let Some(existing) = existing {
             if existing != descriptor {
                 self.record_registration_error(format!(
                     "extension point {} was declared with a conflicting interface version",
-                    point.id()
+                    descriptor.id
                 ));
                 return;
             }
@@ -528,7 +520,7 @@ impl RpcTransport for LocalTransport {
             && let Some(instance) = extension.find_local(target, trait_hash, abi_version)
         {
             let context = ExtensionContext::with_transport(self.nested(), self.generation);
-            return instance.process(&context, method, payload);
+            return instance.process(&context, payload);
         }
         self.remote()
             .invoke(target, trait_hash, abi_version, method, payload)
@@ -553,7 +545,7 @@ impl RpcTransport for LocalTransport {
             );
             let context =
                 ExtensionContext::with_transport(self.nested(), self.generation).with_task(cx);
-            return instance.process_task(&context, method, payload);
+            return instance.process_task(&context, payload);
         }
         self.remote()
             .invoke_task(target, trait_hash, abi_version, method, payload)

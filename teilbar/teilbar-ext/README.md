@@ -23,12 +23,12 @@ Use `default-features = false` for data-only guests or for the packing CLI.
 
 ```rust
 use teilbar_ext::{
-    Cx, ExtensionError, ExtensionPackBuilder, ExtensionPoint,
-    teilbar_ext_pack, teilbar_ext_trait,
+    Cx, ExtensionError, ExtensionPackBuilder,
+    teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
 };
 
-pub const EP_GREETER: ExtensionPoint<dyn GreeterDispatch> =
-    ExtensionPoint::typed_single("com.example.greeter");
+#[teilbar_ext_point(Greeter, "com.example.greeter", count = 1)]
+pub struct GreeterPoint;
 
 #[teilbar_ext_trait]
 pub trait Greeter {
@@ -44,9 +44,9 @@ impl Greeter for MyGreeter {
 }
 
 #[teilbar_ext_pack]
-pub fn pack(builder: &mut ExtensionPackBuilder) {
-    builder.define(EP_GREETER);
-    builder.add(EP_GREETER, || MyGreeter);
+pub fn build(pack: &mut ExtensionPackBuilder) {
+    pack.define(GreeterPoint);
+    pack.add(GreeterPoint, || MyGreeter);
 }
 ```
 

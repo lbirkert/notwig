@@ -3,21 +3,23 @@
 //! None of these are built into Teilbar. They are exactly what a third-party
 //! host would define in its own contract crate.
 
-use teilbar_ext::{Cx, ExtensionError, ExtensionPoint, UiBuilder, teilbar_ext_trait};
+use teilbar_ext::{Cx, ExtensionError, UiBuilder, teilbar_ext_point, teilbar_ext_trait};
 
 /// Root application shell.
-pub const EP_APP: ExtensionPoint<dyn AppDispatch> = ExtensionPoint::typed_single("demo.app");
+#[teilbar_ext_point(App, "demo.app", count = 1)]
+pub struct AppPoint;
 /// Top bar.
-pub const EP_HEADER: ExtensionPoint<dyn HeaderDispatch> =
-    ExtensionPoint::typed_single("demo.header");
+#[teilbar_ext_point(Header, "demo.header", count = 1)]
+pub struct HeaderPoint;
 /// Left navigation.
-pub const EP_SIDEBAR: ExtensionPoint<dyn SidebarDispatch> =
-    ExtensionPoint::typed_single("demo.sidebar");
+#[teilbar_ext_point(Sidebar, "demo.sidebar", count = 1)]
+pub struct SidebarPoint;
 /// Main content.
-pub const EP_CONTENT: ExtensionPoint<dyn ContentDispatch> =
-    ExtensionPoint::typed_single("demo.content");
+#[teilbar_ext_point(Content, "demo.content", count = 1)]
+pub struct ContentPoint;
 /// Footer status contributions.
-pub const EP_STATUS: ExtensionPoint<dyn StatusDispatch> = ExtensionPoint::typed_many("demo.status");
+#[teilbar_ext_point(Status, "demo.status", count = 1..)]
+pub struct StatusPoint;
 
 /// Page selected in the sidebar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

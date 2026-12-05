@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use app::DemoApp;
 use content::ContentView;
-use contract::{EP_APP, EP_CONTENT, EP_HEADER, EP_SIDEBAR, EP_STATUS, Page};
+use contract::{AppPoint, ContentPoint, HeaderPoint, Page, SidebarPoint, StatusPoint};
 use eframe::egui;
 use header::HeaderView;
 use sidebar::SidebarView;
@@ -33,7 +33,7 @@ impl eframe::App for ExampleWindow {
             .show(ctx, |ui| {
                 let rect = ui.max_rect();
                 let _frame = self.ui_host.show(ctx, rect, |builder| {
-                    let root = self.cx.extension(EP_APP);
+                    let root = self.cx.extension(AppPoint);
                     block_on(root.draw(builder)).unwrap_or_else(|error| {
                         let mut fallback = UiBuilder::new(rect, UiInput::default());
                         fallback.label(format!("draw error: {error}"));
@@ -49,25 +49,25 @@ fn build_runtime() -> (Arc<Extension>, Cx) {
     let mut extension = Extension::new();
 
     extension
-        .register_extension(EP_HEADER, HeaderView)
+        .register_extension(HeaderPoint, HeaderView)
         .expect("header contract");
     extension
-        .register_extension(EP_SIDEBAR, SidebarView::new(Arc::clone(&page)))
+        .register_extension(SidebarPoint, SidebarView::new(Arc::clone(&page)))
         .expect("sidebar contract");
     extension
-        .register_extension(EP_CONTENT, ContentView::new(page))
+        .register_extension(ContentPoint, ContentView::new(page))
         .expect("content contract");
     extension
-        .register_extension(EP_STATUS, VersionStatus)
+        .register_extension(StatusPoint, VersionStatus)
         .expect("version status contract");
     extension
-        .register_extension(EP_STATUS, CountStatus::new("5 regions · 6 points"))
+        .register_extension(StatusPoint, CountStatus::new("5 regions · 6 points"))
         .expect("count status contract");
     extension
-        .register_extension(EP_STATUS, CountStatus::new("direct in-process dispatch"))
+        .register_extension(StatusPoint, CountStatus::new("direct in-process dispatch"))
         .expect("count status contract");
     extension
-        .register_extension(EP_APP, DemoApp)
+        .register_extension(AppPoint, DemoApp)
         .expect("app contract");
 
     let extension = extension.into_shared();
@@ -110,7 +110,7 @@ mod tests {
         let mut frame = None;
         let _ = context.run(egui::RawInput::default(), |context| {
             frame = Some(host.show(context, rect, |builder| {
-                let root = cx.extension(EP_APP);
+                let root = cx.extension(AppPoint);
                 block_on(root.draw(builder)).unwrap_or_else(|error| {
                     let mut fallback = UiBuilder::new(rect, UiInput::default());
                     fallback.label(format!("draw error: {error}"));

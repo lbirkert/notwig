@@ -1,11 +1,13 @@
 use std::fs;
 
-use teilbar::teilbar_ext::{ExtensionError, ExtensionTrait, RuntimeRequest, bitcode};
+use teilbar::teilbar_ext::{
+    ExtensionError, ExtensionPoint, RuntimeRequest, bitcode, teilbar_ext_point,
+};
 use teilbar::{ExtensionHost, HostConfig, install_pack_zip_bytes};
 use teilbar_ext_macros::teilbar_ext_trait;
 
-pub const EP_GREETER: teilbar::teilbar_ext::ExtensionPoint<dyn GreeterDispatch> =
-    teilbar::teilbar_ext::ExtensionPoint::typed_single("com.example.teilbar-hello.greeter");
+#[teilbar_ext_point(Greeter, "com.example.teilbar-hello.greeter", count = 1)]
+pub struct GreeterPoint;
 
 #[teilbar_ext_trait]
 pub trait Greeter {
@@ -33,8 +35,8 @@ fn greets_from_a_generated_package() {
 
     let target = host
         .targets(
-            EP_GREETER.id(),
-            <dyn GreeterDispatch as ExtensionTrait>::HASH,
+            <GreeterPoint as ExtensionPoint>::ID,
+            <GreeterPoint as ExtensionPoint>::HASH,
             0,
         )
         .into_iter()
@@ -42,7 +44,7 @@ fn greets_from_a_generated_package() {
         .expect("registered greeter target");
     let request = RuntimeRequest {
         target,
-        trait_hash: <dyn GreeterDispatch as ExtensionTrait>::HASH,
+        trait_hash: <GreeterPoint as ExtensionPoint>::HASH,
         abi_version: 0,
         method: "greet".into(),
         payload: bitcode::serialize(&GreeterRequest::greet {

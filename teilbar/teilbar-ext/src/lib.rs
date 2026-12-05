@@ -36,7 +36,7 @@ pub use abi::{ABI_VERSION, AbiStatus, MAX_OUTPUT_BYTES, pack_ptr_len, unpack_ptr
 pub use bitcode;
 pub use config::{CONFIG_VERSION, ExtensionConfig};
 pub use extension::Extension;
-pub use extension_point::{Cardinality, ExtensionPoint};
+pub use extension_point::ExtensionPoint;
 pub use index::{PackIndexEntry, PackIndexUrl};
 pub use lifecycle::{ExtensionPackBuilder, UnloadContext};
 pub use manifest::{
@@ -49,8 +49,8 @@ pub use registration::{
 };
 pub use registry::{CoreExtensionRegistry, ExtensionContext, RegistryError};
 pub use rpc::{
-    ErasedExtensionInstance, ExtensionError, ExtensionTrait, RegistrationError, RemoteTarget,
-    RpcTransport, SharedRpcTransport,
+    ErasedExtensionInstance, ExtensionError, RegistrationError, RemoteTarget, RpcTransport,
+    SharedRpcTransport,
 };
 pub use runtime::{RuntimeRequest, RuntimeResponse};
 pub use serde;
@@ -59,7 +59,7 @@ pub use target::{self as targets, is_native, is_supported, is_wasm};
 pub use task::{Cx, HostApi, HostCallRequest, HostCalls, LocalHostCalls, Task, TaskPoll, block_on};
 
 #[cfg(feature = "macros")]
-pub use teilbar_ext_macros::{teilbar_ext_pack, teilbar_ext_trait};
+pub use teilbar_ext_macros::{teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait};
 
 #[cfg(feature = "ui")]
 pub use crate::ui::{
@@ -84,11 +84,10 @@ pub use crate::ui::{
 /// Prelude for extension authors.
 pub mod prelude {
     pub use crate::{
-        Cx, ExtensionError, ExtensionPackBuilder, ExtensionPoint, ExtensionTrait, Task,
-        UnloadContext,
+        Cx, ExtensionError, ExtensionPackBuilder, ExtensionPoint, Task, UnloadContext,
     };
     #[cfg(feature = "macros")]
-    pub use teilbar_ext_macros::{teilbar_ext_pack, teilbar_ext_trait};
+    pub use teilbar_ext_macros::{teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait};
     #[cfg(feature = "ui")]
     pub use teilbar_ui::{
         PointerButton, Response, Sense, SurfaceStyle, TextWrapMode, Theme, UiAction, UiAssets,

@@ -1,10 +1,11 @@
 use teilbar_ext::{
-    Cx, ExtensionError, ExtensionPackBuilder, ExtensionPoint, ExtensionTrait,
+    Cx, ExtensionError, ExtensionPackBuilder, ExtensionPoint,
     lifecycle::{ensure_loaded, run_load, run_preload},
-    teilbar_ext_pack, teilbar_ext_trait,
+    teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
 };
 
-pub const EP_EMPTY: ExtensionPoint<dyn PingDispatch> = ExtensionPoint::typed_many("test.empty");
+#[teilbar_ext_point(Ping, "test.empty")]
+pub struct EmptyPoint;
 
 #[teilbar_ext_trait]
 pub trait Ping {
@@ -13,7 +14,7 @@ pub trait Ping {
 
 #[teilbar_ext_pack]
 pub fn build(pack: &mut ExtensionPackBuilder) {
-    pack.replace(EP_EMPTY);
+    pack.replace(EmptyPoint);
 }
 
 #[test]
@@ -29,5 +30,5 @@ fn replace_without_add_is_allowed_and_leaves_the_point_empty() {
             .iter()
             .all(|entry| entry.point != "test.empty")
     );
-    let _ = <dyn PingDispatch as ExtensionTrait>::HASH;
+    let _ = <EmptyPoint as ExtensionPoint>::HASH;
 }
