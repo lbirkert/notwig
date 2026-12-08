@@ -3,6 +3,7 @@ use notwig_ui::widgets::{checkbox, drag_value, knob, slider, switch};
 use notwig_ui::{UiBuilder, UiInput};
 
 fn root(input: UiInput) -> UiBuilder {
+    notwig_ui::configure_defaults();
     UiBuilder::new(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0)), input)
 }
 
@@ -111,6 +112,7 @@ fn tooltip_does_not_panic() {
         drag_stopped: false,
         focused: false,
         drag_delta: vec2(0.0, 0.0),
+        ..Default::default()
     };
     notwig_ui::widgets::tooltip(&mut ui, &response, "tip");
 }

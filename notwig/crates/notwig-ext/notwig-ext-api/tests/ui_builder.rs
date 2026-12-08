@@ -110,7 +110,10 @@ fn button_reports_press_and_records_an_action() {
     assert_eq!(response.id(), "Play");
     assert_eq!(
         builder.actions(),
-        &[notwig_ext_api::UiAction { id: "Play".into() }]
+        &[notwig_ext_api::UiAction {
+            id: "Play".into(),
+            payload: None,
+        }]
     );
 }
 
@@ -127,7 +130,10 @@ fn child_actions_propagate_when_added() {
     parent.add(child);
     assert_eq!(
         parent.actions(),
-        &[notwig_ext_api::UiAction { id: "Child".into() }]
+        &[notwig_ext_api::UiAction {
+            id: "Child".into(),
+            payload: None,
+        }]
     );
 }
 

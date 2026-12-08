@@ -139,6 +139,7 @@ fn paint_node(
             style,
             align,
             wrap_width,
+            ..
         } => {
             let color = ui_color(style.color);
             let galley = layout_galley(&painter, text, &style.font, color, *wrap_width);
@@ -163,6 +164,7 @@ fn paint_node(
             hint,
             password,
             wrap_width,
+            ..
         } => {
             let frame_rect = if *hovered { rect.expand(1.0) } else { rect };
             paint_frame(

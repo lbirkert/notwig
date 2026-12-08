@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+teilbar-ui = { path = "../../../teilbar/teilbar-ui", features = ["widgets", "panel", "paint"] }
 emath = { version = "0.32", features = ["serde"] }
 egui.workspace = true
 serde.workspace = true

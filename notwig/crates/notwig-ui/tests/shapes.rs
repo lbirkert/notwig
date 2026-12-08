@@ -4,6 +4,7 @@ use notwig_ui::{UiBuilder, UiInput};
 
 #[test]
 fn shapes_allocate_and_place() {
+    notwig_ui::configure_defaults();
     let mut ui = UiBuilder::new(
         Rect::from_min_size(Pos2::ZERO, vec2(200.0, 100.0)),
         UiInput::default(),

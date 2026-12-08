@@ -26,7 +26,7 @@ pub use style::SurfaceStyle;
 pub use ui_builder::{
     PointerButton, Response, Sense, TextState, TextWrapMode, Theme, UiAction, UiAssets, UiBuilder,
     UiCursor, UiFontAsset, UiFontFamilyAsset, UiInput, UiPainter, UiStyle, Widget, WidgetInfo,
-    WidgetType, default_assets, layout_scene, update_assets,
+    WidgetType, default_assets, default_style, layout_scene, set_default_style, update_assets,
 };
 
 /// Builds a child container, runs a block against it, then adds it to the

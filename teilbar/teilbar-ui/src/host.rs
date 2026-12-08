@@ -248,7 +248,15 @@ impl UiHost {
             }
         }
         if let Some(focus) = focus_request {
-            self.state.focus_id = Some(focus);
+            if focus.contains(".auto.") {
+                // Auto ids are generated for widgets that did not name
+                // themselves; an explicit action id wins when one exists.
+                if pressed && self.state.active_id.is_some() {
+                    self.state.focus_id = self.state.active_id.clone();
+                }
+            } else {
+                self.state.focus_id = Some(focus);
+            }
         }
         if let Some(cursor) = cursor {
             context.set_cursor_icon(ui_cursor(cursor));

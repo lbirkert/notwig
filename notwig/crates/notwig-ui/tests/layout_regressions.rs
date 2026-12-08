@@ -4,6 +4,7 @@ use notwig_ui::widgets;
 use notwig_ui::{Theme, UiBuilder, UiInput};
 
 fn root() -> UiBuilder {
+    notwig_ui::configure_defaults();
     UiBuilder::new(
         Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0)),
         UiInput::default(),

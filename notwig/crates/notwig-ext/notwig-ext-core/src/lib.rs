@@ -134,6 +134,7 @@ pub(crate) use widgets::{drop_target, theme, timeline};
 /// Installs the shared theme and fonts before the first frame is painted.
 pub fn configure(ctx: &egui::Context) {
     widgets::theme::apply(ctx);
+    notwig_ui::configure_style((*ctx.style()).clone());
 }
 
 /// Synchronises the guest `UiBuilder` layout engine with the host font metrics.

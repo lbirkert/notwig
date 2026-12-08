@@ -615,6 +615,36 @@ pub struct Response {
     pub sense: Sense,
 }
 
+impl Default for Response {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            rect: Rect::ZERO,
+            hovered: false,
+            pressed: false,
+            released: false,
+            clicked: false,
+            drag_started: false,
+            dragged: false,
+            drag_stopped: false,
+            focused: false,
+            drag_delta: Vec2::ZERO,
+            double_clicked: false,
+            secondary_clicked: false,
+            middle_clicked: false,
+            clicked_button: None,
+            changed: false,
+            gained_focus: false,
+            lost_focus: false,
+            pointer_button_down_on: None,
+            interact_pointer_pos: None,
+            hover_pos: None,
+            enabled: true,
+            sense: Sense::default(),
+        }
+    }
+}
+
 impl Response {
     /// Returns whether the widget was pressed this frame.
     #[must_use]
@@ -796,8 +826,12 @@ struct GuestLayoutEngine {
 
 impl GuestLayoutEngine {
     fn new() -> Self {
+        let context = egui::Context::default();
+        // Text measurement happens outside a normal host frame, so the font
+        // atlas must exist before the first widget is added.
+        let _ = context.run(egui::RawInput::default(), |_| {});
         Self {
-            context: egui::Context::default(),
+            context,
             assets_version: None,
         }
     }
@@ -961,8 +995,12 @@ pub trait Widget {
 
 impl Widget for UiBuilder {
     fn ui(self, ui: &mut UiBuilder) -> Response {
+        let mut child = self;
+        ui.merge_child_metadata(&mut child);
+        let (node, size) = child.finish_with_size();
+        let rect = ui.add_node(node, size);
         let id = ui.next_auto_id();
-        ui.add_with_response(self, id)
+        ui.passive_response(id, rect)
     }
 }
 
@@ -1072,6 +1110,23 @@ impl ContainerKind {
     }
 }
 
+static DEFAULT_STYLE: OnceLock<UiStyle> = OnceLock::new();
+
+/// Sets the style inherited by new root builders, once per process.
+///
+/// Hosts call this with their own egui style so guest-built trees match the
+/// host's widget geometry. Child builders inherit the root style. Later calls
+/// are ignored so parallel tests cannot change the style mid-frame.
+pub fn set_default_style(style: UiStyle) {
+    let _ = DEFAULT_STYLE.set(style);
+}
+
+/// Returns the style inherited by new root builders.
+#[must_use]
+pub fn default_style() -> UiStyle {
+    DEFAULT_STYLE.get().cloned().unwrap_or_default()
+}
+
 impl UiBuilder {
     /// Creates a root builder using the default vertical layout.
     #[must_use]
@@ -1104,7 +1159,7 @@ impl UiBuilder {
             clipboard_write: None,
             min_size: None,
             surface: None,
-            style: UiStyle::default(),
+            style: default_style(),
             auto_id: 0,
             close_requested: false,
             close_menu_requested: false,
@@ -1680,7 +1735,7 @@ impl UiBuilder {
 
     /// Adds a prebuilt vertical scroll viewport and merges the content's frame
     /// metadata (actions, focus, text state, cursor, metrics) back into this builder.
-    pub(crate) fn add_vertical_scroll_area(
+    pub fn add_vertical_scroll_area(
         &mut self,
         mut content: Self,
         id: impl Into<String>,
@@ -1841,7 +1896,7 @@ impl UiBuilder {
     /// Child hit rects are not corrected by the scene pass, so interactive
     /// children must use [`Self::row`] or [`Self::row_centered`] instead.
     #[must_use]
-    pub(crate) fn row_centered_visual(&self, gap: f32, padding: Padding) -> Self {
+    pub fn row_centered_visual(&self, gap: f32, padding: Padding) -> Self {
         self.container_builder(
             Layout::left_to_right(Align::Center),
             Spacing::new(Vec2::new(gap, 0.0)),
@@ -2391,7 +2446,7 @@ impl UiBuilder {
         self.widget_response(id.into(), rect)
     }
 
-    pub(crate) fn set_last_text_edit_hovered(&mut self, hovered: bool) {
+    pub fn set_last_text_edit_hovered(&mut self, hovered: bool) {
         if let Some(node) = self.nodes.last_mut()
             && let crate::ui_layout::UiKind::TextEdit {
                 hovered: node_hovered,
@@ -2402,7 +2457,7 @@ impl UiBuilder {
         }
     }
 
-    pub(crate) fn translate_layout(&mut self, delta: Vec2) {
+    pub fn translate_layout(&mut self, delta: Vec2) {
         self.layout.translate(delta);
         self.clip_rect = self.clip_rect.translate(delta);
     }
@@ -2413,7 +2468,7 @@ impl UiBuilder {
         self.layout.next_widget_position()
     }
 
-    pub(crate) fn layout_origin(&self) -> Pos2 {
+    pub fn layout_origin(&self) -> Pos2 {
         self.layout.available_rect_before_wrap().min
     }
 

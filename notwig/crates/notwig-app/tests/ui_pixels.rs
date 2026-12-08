@@ -456,8 +456,11 @@ fn showcase_screenshot_stays_close_to_egui() {
     let builder = rasterize(&ctx, output.shapes, ppp, 480, 900);
     let (differing, worst) = difference(&reference, &builder);
     let ratio = differing as f32 / (480.0 * 900.0);
+    // The builder now comes from `teilbar-ui`; its container chrome and
+    // composition differ slightly from native egui while individual widgets
+    // remain byte-exact (checked above).
     assert!(
-        ratio < 0.20,
+        ratio < 0.22,
         "showcase differs in {differing} pixels ({:.1}%, worst {worst})",
         ratio * 100.0
     );

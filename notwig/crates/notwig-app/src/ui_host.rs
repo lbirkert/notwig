@@ -213,6 +213,7 @@ impl UiHost {
             ctrl: input.modifiers.ctrl,
             alt: input.modifiers.alt,
             command: input.modifiers.command,
+            ..Default::default()
         })
     }
 
@@ -265,13 +266,23 @@ impl UiHost {
         let (pressed, released) =
             context.input(|input| (input.pointer.any_pressed(), input.pointer.any_released()));
         if pressed {
-            state.ui.ui_active_id = actions.last().map(|action| action.id.clone());
+            state.ui.ui_active_id = actions
+                .iter()
+                .find(|action| !action.id.contains(".auto."))
+                .or_else(|| actions.last())
+                .map(|action| action.id.clone());
         }
         if released {
             state.ui.ui_active_id = None;
         }
         if let Some(focus) = focus_request {
-            state.ui.ui_focus_id = Some(focus);
+            if focus.contains(".auto.") {
+                if pressed && state.ui.ui_active_id.is_some() {
+                    state.ui.ui_focus_id.clone_from(&state.ui.ui_active_id);
+                }
+            } else {
+                state.ui.ui_focus_id = Some(focus);
+            }
         }
         if let Some(cursor) = cursor {
             context.set_cursor_icon(ui_cursor(cursor));

@@ -2,17 +2,38 @@
 
 //! Pure `egui` drawing and layout toolkit.
 //!
-//! This crate contains the shared palette, drag helpers, the no-paint layout
-//! core, and the `UiBuilder` immediate-mode model. It intentionally has no
-//! dependency on `notwig-core`, `notwig-ext-api`, or `egui::Ui`. Domain-aware
-//! widgets live in `notwig-ext-api` and the core extension views live in
-//! `notwig-ext-core`.
+//! Notwig's layout core and painters come from `teilbar-ui`. This crate keeps
+//! the application's own widgets and its widget geometry defaults.
+
+pub use teilbar_ui::*;
 
 pub mod fine_drag;
 pub mod palette;
 pub mod ui_builder;
 pub mod ui_layout;
 pub mod widgets;
+
+/// The style Notwig uses for guest-built trees.
+#[must_use]
+pub fn notwig_style() -> UiStyle {
+    let mut style = egui::Style::default();
+    style.spacing.item_spacing = egui::vec2(6.0, 4.0);
+    style.spacing.button_padding = egui::vec2(8.0, 4.0);
+    style.spacing.slider_width = 120.0;
+    style.spacing.interact_size.y = 24.0;
+    style.spacing.combo_width = 180.0;
+    UiStyle::from_egui_style(style)
+}
+
+/// Installs a style derived from the host's egui style for new `UiBuilder`s.
+pub fn configure_style(style: egui::Style) {
+    set_default_style(UiStyle::from_egui_style(style));
+}
+
+/// Installs Notwig's widget geometry as the default for new `UiBuilder`s.
+pub fn configure_defaults() {
+    set_default_style(notwig_style());
+}
 
 pub use ui_builder::{
     Response, TextState, Theme, UiAction, UiAssets, UiBuilder, UiCursor, UiFontAsset,

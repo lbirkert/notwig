@@ -3,9 +3,14 @@
 use egui::emath::{Pos2, Rect, Vec2, vec2};
 
 use crate::ui_layout::{Padding, UiColor, UiFont, UiNode, UiTextStyle};
-use crate::{Response, TextState, Theme, UiBuilder, WidgetInfo, WidgetType};
+use crate::{Response, TextState, Theme, WidgetInfo, WidgetType};
 
-fn paint_hover_background(ui: &mut UiBuilder, response: &Response, theme: Theme, corner: f32) {
+fn paint_hover_background(
+    ui: &mut ::teilbar_ui::UiBuilder,
+    response: &Response,
+    theme: Theme,
+    corner: f32,
+) {
     if !response.hovered() {
         return;
     }
@@ -33,7 +38,7 @@ fn label_style(theme: Theme) -> UiTextStyle {
 
 /// Draws a checkbox and toggles `checked` when pressed.
 pub fn checkbox(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     label: &str,
     checked: &mut bool,
@@ -106,7 +111,7 @@ pub fn checkbox(
 
 /// Draws a radio button. The caller owns the selected state.
 pub fn radio_button(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     label: &str,
     checked: bool,
@@ -164,7 +169,7 @@ pub fn radio_button(
 
 /// Draws a selectable label with the egui selected-state colors.
 pub fn selectable_label(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     text: &str,
     selected: bool,
@@ -174,7 +179,7 @@ pub fn selectable_label(
 
 /// Draws a horizontal progress bar.
 pub fn progress_bar(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     progress: f32,
     width: f32,
@@ -201,7 +206,7 @@ pub fn progress_bar(
 }
 
 /// Draws an animated loading spinner.
-pub fn spinner(ui: &mut UiBuilder, id: impl Into<String>, size: f32) -> Response {
+pub fn spinner(ui: &mut ::teilbar_ui::UiBuilder, id: impl Into<String>, size: f32) -> Response {
     let theme = Theme::default();
     let time = ui.input().time;
     let size = vec2(size, size);
@@ -228,7 +233,12 @@ pub fn spinner(ui: &mut UiBuilder, id: impl Into<String>, size: f32) -> Response
 }
 
 /// Draws a switch and toggles `on` when pressed.
-pub fn switch(ui: &mut UiBuilder, id: impl Into<String>, label: &str, on: &mut bool) -> Response {
+pub fn switch(
+    ui: &mut ::teilbar_ui::UiBuilder,
+    id: impl Into<String>,
+    label: &str,
+    on: &mut bool,
+) -> Response {
     let theme = Theme::default();
     let mut row = ui.row_centered_visual(2.0, Padding::ZERO);
     let mut marker = row.stack(Padding::ZERO);
@@ -253,7 +263,7 @@ pub fn switch(ui: &mut UiBuilder, id: impl Into<String>, label: &str, on: &mut b
 
 /// Draws a horizontal slider over `min..=max`.
 pub fn slider(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     value: &mut f32,
     min: f32,
@@ -327,7 +337,7 @@ pub fn slider(
 
 /// Draws a bipolar pan slider with a centre line and orange handle.
 pub fn pan_slider(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     value: &mut f32,
     width: f32,
@@ -378,7 +388,7 @@ pub fn pan_slider(
 
 /// Draws a vertical slider over `min..=max`.
 pub fn vertical_slider(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     value: &mut f32,
     min: f32,
@@ -435,7 +445,7 @@ pub fn vertical_slider(
 
 /// Draws a vertical fader with a fill and handle line.
 pub fn fader(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     value: &mut f32,
     min: f32,
@@ -493,7 +503,7 @@ pub fn fader(
 
 /// Draws a draggable numeric value.
 pub fn drag_value(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     value: &mut f64,
     speed: f64,
@@ -510,7 +520,7 @@ pub fn drag_value(
 
 /// Draws a rotary knob over `min..=max`.
 pub fn knob(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     value: &mut f32,
     min: f32,
@@ -551,13 +561,17 @@ pub fn knob(
 }
 
 /// Draws a single-line text field.
-pub fn text_edit(ui: &mut UiBuilder, id: impl Into<String>, text: &mut String) -> Response {
+pub fn text_edit(
+    ui: &mut ::teilbar_ui::UiBuilder,
+    id: impl Into<String>,
+    text: &mut String,
+) -> Response {
     text_edit_sized(ui, id, text, 180.0, false)
 }
 
 /// Draws a text field with an explicit width.
 pub fn text_edit_sized(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     text: &mut String,
     desired_width: f32,
@@ -569,7 +583,7 @@ pub fn text_edit_sized(
 
 /// Draws a text field with explicit width, multiline mode, and visible rows.
 pub fn text_edit_rows(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     text: &mut String,
     desired_width: f32,
@@ -641,7 +655,7 @@ pub fn text_edit_rows(
 
 /// Draws a text field with hint text shown while empty and unfocused.
 pub fn text_edit_hint(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     text: &mut String,
     hint: &str,
@@ -651,7 +665,7 @@ pub fn text_edit_hint(
 
 /// Draws a multiline text field with hint text shown while empty and unfocused.
 pub fn text_edit_rows_hint(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     text: &mut String,
     hint: &str,
@@ -662,7 +676,7 @@ pub fn text_edit_rows_hint(
 
 /// Draws a password field that masks its contents.
 pub fn text_edit_password(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     text: &mut String,
 ) -> Response {
@@ -670,7 +684,7 @@ pub fn text_edit_password(
 }
 
 fn text_edit_with_options(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     text: &mut String,
     desired_width: f32,
@@ -694,7 +708,7 @@ fn text_edit_with_options(
 
 /// Draws a text field that stops accepting characters at `limit`.
 pub fn text_edit_char_limit(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     text: &mut String,
     limit: usize,
@@ -704,7 +718,7 @@ pub fn text_edit_char_limit(
 
 #[allow(clippy::too_many_arguments)]
 fn text_edit_full(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     text: &mut String,
     desired_width: f32,
@@ -808,7 +822,12 @@ fn char_to_byte(text: &str, index: usize) -> usize {
         .map_or(text.len(), |(byte, _)| byte)
 }
 
-fn word_range_at(ui: &UiBuilder, text: &str, style: &UiTextStyle, x: f32) -> (usize, usize) {
+fn word_range_at(
+    ui: &::teilbar_ui::UiBuilder,
+    text: &str,
+    style: &UiTextStyle,
+    x: f32,
+) -> (usize, usize) {
     let chars = text.chars().collect::<Vec<_>>();
     let cursor = cursor_at_x(ui, text, style, x).min(chars.len());
     let is_word = |ch: char| ch.is_alphanumeric() || ch == '_';
@@ -827,7 +846,7 @@ fn word_range_at(ui: &UiBuilder, text: &str, style: &UiTextStyle, x: f32) -> (us
     }
 }
 
-fn cursor_at_x(ui: &UiBuilder, text: &str, style: &UiTextStyle, x: f32) -> usize {
+fn cursor_at_x(ui: &::teilbar_ui::UiBuilder, text: &str, style: &UiTextStyle, x: f32) -> usize {
     let mut best = 0;
     let mut best_distance = f32::INFINITY;
     for (index, byte) in text
@@ -865,7 +884,12 @@ fn insert_text(text: &mut String, state: &mut TextState, insert: &str) {
     state.anchor = None;
 }
 
-fn edit_text(ui: &mut UiBuilder, text: &mut String, state: &mut TextState, multiline: bool) {
+fn edit_text(
+    ui: &mut ::teilbar_ui::UiBuilder,
+    text: &mut String,
+    state: &mut TextState,
+    multiline: bool,
+) {
     let input = ui.input().clone();
     let char_count = text.chars().count();
     if input.key_select_all {
@@ -953,7 +977,7 @@ fn edit_text(ui: &mut UiBuilder, text: &mut String, state: &mut TextState, multi
 ///
 /// The caller owns the open state so it survives frames.
 pub fn select(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     value: &mut usize,
     open: &mut bool,
@@ -1043,7 +1067,7 @@ pub fn select(
 
 /// Draws a labelled combo box with a closed button and option list.
 pub fn combo_box_labeled(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     label: &str,
     value: &mut usize,
@@ -1059,11 +1083,11 @@ pub fn combo_box_labeled(
 
 /// Draws a vertically scrolling viewport whose offset the caller persists.
 pub fn scroll_area(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     offset: &mut Vec2,
     max_height: f32,
-    build: impl FnOnce(&mut UiBuilder),
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) -> Response {
     let theme = Theme::default();
     let id = id.into();
@@ -1145,9 +1169,9 @@ pub fn scroll_area(
 
 /// Draws a grouped frame around builder content.
 pub fn group(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
-    build: impl FnOnce(&mut UiBuilder),
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) -> Response {
     let theme = Theme::default();
     let mut content = ui.column(4.0, Padding::same(7.0));
@@ -1164,7 +1188,12 @@ pub fn group(
     response
 }
 
-fn dismiss_on_outside_click(ui: &UiBuilder, open: &mut bool, anchor: Rect, panel: Rect) {
+fn dismiss_on_outside_click(
+    ui: &::teilbar_ui::UiBuilder,
+    open: &mut bool,
+    anchor: Rect,
+    panel: Rect,
+) {
     if *open
         && ui.input().pointer_pressed
         && ui
@@ -1180,11 +1209,11 @@ fn dismiss_on_outside_click(ui: &UiBuilder, open: &mut bool, anchor: Rect, panel
 ///
 /// The caller owns `open` so the menu survives frames.
 pub fn menu_button(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     label: &str,
     open: &mut bool,
-    build: impl FnOnce(&mut UiBuilder),
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) -> Response {
     let theme = Theme::default();
     let id = id.into();
@@ -1226,7 +1255,7 @@ pub fn menu_button(
 
 /// Draws a textured image inside a button frame.
 pub fn image_button(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     texture: &str,
     size: Vec2,
@@ -1255,7 +1284,7 @@ pub fn image_button(
 
 /// Draws a color swatch that opens RGBA sliders below itself.
 pub fn color_edit_button(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     color: &mut UiColor,
     open: &mut bool,
@@ -1314,13 +1343,17 @@ pub fn color_edit_button(
 }
 
 /// Draws an interactive resize handle that only reports drags.
-pub fn resize_handle(ui: &mut UiBuilder, id: impl Into<String>, size: Vec2) -> Response {
+pub fn resize_handle(
+    ui: &mut ::teilbar_ui::UiBuilder,
+    id: impl Into<String>,
+    size: Vec2,
+) -> Response {
     resize_handle_axis(ui, id, size, size.y > size.x)
 }
 
 /// Draws a resize handle with an explicit drag axis.
 pub fn resize_handle_axis(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     size: Vec2,
     vertical: bool,
@@ -1337,7 +1370,7 @@ pub fn resize_handle_axis(
 }
 
 /// Draws a hyperlink-styled label.
-pub fn hyperlink(ui: &mut UiBuilder, id: impl Into<String>, text: &str) -> Response {
+pub fn hyperlink(ui: &mut ::teilbar_ui::UiBuilder, id: impl Into<String>, text: &str) -> Response {
     let theme = Theme::default();
     let style = UiTextStyle {
         font: UiFont::proportional(12.5),
@@ -1350,7 +1383,7 @@ pub fn hyperlink(ui: &mut UiBuilder, id: impl Into<String>, text: &str) -> Respo
 
 /// Draws an egui-style combo box using an externally owned open state.
 pub fn combo_box(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     value: &mut usize,
     open: &mut bool,
@@ -1361,11 +1394,11 @@ pub fn combo_box(
 
 /// Draws an expandable section header.
 pub fn collapsing_header(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     label: &str,
     open: &mut bool,
-    build: impl FnOnce(&mut UiBuilder),
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) -> Response {
     let theme = Theme::default();
     let mut row = ui.row_centered_visual(6.0, Padding::same(4.0));
@@ -1385,7 +1418,7 @@ pub fn collapsing_header(
 }
 
 /// Adds a tooltip overlay when `response` is hovered.
-pub fn tooltip(ui: &mut UiBuilder, response: &Response, text: &str) {
+pub fn tooltip(ui: &mut ::teilbar_ui::UiBuilder, response: &Response, text: &str) {
     if !response.hovered() {
         return;
     }
@@ -1414,10 +1447,10 @@ pub fn tooltip(ui: &mut UiBuilder, response: &Response, text: &str) {
 
 /// Places content at an explicit rectangle, like an egui area.
 pub fn area(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     rect: Rect,
-    build: impl FnOnce(&mut UiBuilder),
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) -> Response {
     let mut area = ui.child_at(rect);
     let mut content = area.column(4.0, Padding::ZERO);
@@ -1429,12 +1462,12 @@ pub fn area(
 
 /// Draws a filled panel over `rect` with inner padding.
 pub fn panel(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     rect: Rect,
     padding: Padding,
     fill: UiColor,
-    build: impl FnOnce(&mut UiBuilder),
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) -> Response {
     let mut panel = ui.child_at(rect);
     panel.paint_rect(
@@ -1452,11 +1485,11 @@ pub fn panel(
 
 /// Draws a panel that fills the left side of `screen`.
 pub fn side_panel(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     screen: Rect,
     width: f32,
-    build: impl FnOnce(&mut UiBuilder),
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) -> Response {
     let theme = Theme::default();
     let rect = Rect::from_min_size(screen.min, vec2(width, screen.height()));
@@ -1472,11 +1505,11 @@ pub fn side_panel(
 
 /// Draws a panel that fills the top side of `screen`.
 pub fn top_panel(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     screen: Rect,
     height: f32,
-    build: impl FnOnce(&mut UiBuilder),
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) -> Response {
     let theme = Theme::default();
     let rect = Rect::from_min_size(screen.min, vec2(screen.width(), height));
@@ -1492,10 +1525,10 @@ pub fn top_panel(
 
 /// Draws a panel that fills the remaining screen area.
 pub fn central_panel(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     screen: Rect,
-    build: impl FnOnce(&mut UiBuilder),
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) -> Response {
     let theme = Theme::default();
     panel(ui, id, screen, Padding::same(8.0), theme.panel, build)
@@ -1503,12 +1536,12 @@ pub fn central_panel(
 
 /// Draws a popup panel anchored below `anchor` when `open` is set.
 pub fn popup(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     anchor: Rect,
     open: &mut bool,
     width: f32,
-    build: impl FnOnce(&mut UiBuilder),
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) -> Response {
     if !*open {
         return ui.interact(id, Vec2::ZERO);
@@ -1543,12 +1576,12 @@ pub fn popup(
 
 /// Draws a dimmed modal layer with a centered window.
 pub fn modal(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     screen: Rect,
     size: Vec2,
     title: &str,
-    build: impl FnOnce(&mut UiBuilder),
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) {
     ui.paint_rect_at(
         screen.min,
@@ -1563,7 +1596,7 @@ pub fn modal(
 
 /// Draws a vertical scrollbar over `0..=max_offset`.
 pub fn scrollbar(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     offset: &mut f32,
     viewport: f32,
@@ -1604,11 +1637,11 @@ pub fn scrollbar(
 
 /// Draws a movable window overlay. The caller owns the screen rect.
 pub fn window(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     rect: &mut Rect,
     title: &str,
-    build: impl FnOnce(&mut UiBuilder),
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) {
     let _ = window_impl(ui, id, rect, title, false, build);
 }
@@ -1617,22 +1650,22 @@ pub fn window(
 ///
 /// Returns `true` when the close button was pressed this frame.
 pub fn window_with_close(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     rect: &mut Rect,
     title: &str,
-    build: impl FnOnce(&mut UiBuilder),
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) -> bool {
     window_impl(ui, id, rect, title, true, build)
 }
 
 fn window_impl(
-    ui: &mut UiBuilder,
+    ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     rect: &mut Rect,
     title: &str,
     closable: bool,
-    build: impl FnOnce(&mut UiBuilder),
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) -> bool {
     let theme = Theme::default();
     let id = id.into();
