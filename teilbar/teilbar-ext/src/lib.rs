@@ -17,6 +17,7 @@ extern crate self as teilbar_ext;
 pub mod abi;
 
 pub mod config;
+pub mod device;
 pub mod extension;
 pub mod extension_point;
 pub mod lifecycle;
@@ -34,6 +35,7 @@ pub mod ui;
 pub use abi::{ABI_VERSION, AbiStatus, MAX_OUTPUT_BYTES, pack_ptr_len, unpack_ptr_len};
 pub use bitcode;
 pub use config::{CONFIG_VERSION, ExtensionConfig};
+pub use device::{DeviceDescriptor, DeviceExtension, DeviceTable, SharedDevice};
 pub use extension::Extension;
 pub use extension_point::ExtensionPoint;
 pub use lifecycle::{ExtensionPack, UnloadContext};

@@ -500,6 +500,21 @@ impl Runtime {
         }
     }
 
+    /// Returns all registered real-time device descriptors.
+    #[must_use]
+    pub fn devices(&self) -> Vec<::teilbar_ext::DeviceDescriptor> {
+        self.context_calls.device_descriptors()
+    }
+
+    /// Returns one device instance by stable type id.
+    #[must_use]
+    pub fn device_instance(
+        &self,
+        type_id: &str,
+    ) -> Option<std::sync::Arc<std::sync::Mutex<Box<dyn ::teilbar_ext::DeviceExtension>>>> {
+        self.context_calls.device_instance(type_id)
+    }
+
     /// Sends raw UI asset bytes to every loaded extension.
     pub fn update_assets(&self, bytes: &[u8]) -> Result<(), ExtensionError> {
         let mut runtime = self

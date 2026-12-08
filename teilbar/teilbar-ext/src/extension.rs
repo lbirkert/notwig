@@ -30,6 +30,7 @@ pub struct Extension {
     add_points: BTreeSet<String>,
     replace_points: BTreeSet<String>,
     required_points: BTreeSet<String>,
+    devices: Mutex<crate::DeviceTable>,
     dependencies: BTreeSet<String>,
     next_task: AtomicU64,
     next_implementation: AtomicU64,
@@ -56,6 +57,7 @@ impl Extension {
             add_points: BTreeSet::new(),
             replace_points: BTreeSet::new(),
             required_points: BTreeSet::new(),
+            devices: Mutex::new(BTreeMap::new()),
             dependencies: BTreeSet::new(),
             next_task: AtomicU64::new(0),
             next_implementation: AtomicU64::new(0),
@@ -444,6 +446,48 @@ impl Extension {
             .entry(point_id)
             .or_default()
             .insert(id, instance);
+    }
+
+    /// Registers one real-time device instance under a stable type id.
+    pub fn register_device(
+        &mut self,
+        type_id: impl Into<String>,
+        device: Box<dyn crate::DeviceExtension>,
+    ) {
+        self.devices
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(type_id.into(), Arc::new(Mutex::new(device)));
+    }
+
+    /// Returns the descriptors of all registered devices.
+    #[must_use]
+    pub fn device_descriptors(&self) -> Vec<crate::DeviceDescriptor> {
+        self.devices
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .map(|(type_id, device)| crate::DeviceDescriptor {
+                type_id: type_id.clone(),
+                descriptor: device
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .descriptor(),
+            })
+            .collect()
+    }
+
+    /// Returns one device instance by type id.
+    #[must_use]
+    pub fn device_instance(
+        &self,
+        type_id: &str,
+    ) -> Option<Arc<Mutex<Box<dyn crate::DeviceExtension>>>> {
+        self.devices
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(type_id)
+            .cloned()
     }
 
     /// Returns the declared extension point ids in stable order.

@@ -2,8 +2,8 @@
 use teilbar::{
     Runtime, RuntimeConfig,
     teilbar_ext::{
-        Cx, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint, teilbar_ext_pack,
-        teilbar_ext_point, teilbar_ext_trait,
+        Cx, DeviceExtension, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint,
+        teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
     },
 };
 
@@ -105,4 +105,50 @@ fn double_define_is_rejected() {
         error.to_string().contains("defined more than once"),
         "{error}"
     );
+}
+
+struct TestDevice;
+
+impl DeviceExtension for TestDevice {
+    fn descriptor(&self) -> Vec<u8> {
+        b"test-device".to_vec()
+    }
+
+    fn prepare(&mut self, _sample_rate: u32, _block_size: u32) -> Result<(), ExtensionError> {
+        Ok(())
+    }
+
+    fn latency(&self) -> u32 {
+        0
+    }
+
+    fn set_param(&mut self, _id: u64, _value: f32) -> Result<(), ExtensionError> {
+        Ok(())
+    }
+
+    fn process(
+        &mut self,
+        _frames: u32,
+        _inputs: &[&[f32]],
+        _outputs: &mut [&mut [f32]],
+        _sample_position: u64,
+    ) -> Result<(), ExtensionError> {
+        Ok(())
+    }
+}
+
+#[test]
+fn internal_device_is_registered() {
+    let runtime = Runtime::builder(RuntimeConfig::default())
+        .add_internal(PACK, |pack| {
+            pack.adds_device("test.device", || Box::new(TestDevice));
+        })
+        .build()
+        .expect("runtime");
+
+    let descriptors = runtime.devices();
+    assert_eq!(descriptors.len(), 1);
+    assert_eq!(descriptors[0].type_id, "test.device");
+    assert_eq!(descriptors[0].descriptor, b"test-device");
+    assert!(runtime.device_instance("test.device").is_some());
 }

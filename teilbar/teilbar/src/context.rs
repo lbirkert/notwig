@@ -5,7 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use teilbar_ext::{
-    Cx, Extension, ExtensionError, RemoteTarget, RuntimeCalls, RuntimeRequest, TaskPoll,
+    Cx, DeviceDescriptor, DeviceExtension, Extension, ExtensionError, RemoteTarget, RuntimeCalls,
+    RuntimeRequest, TaskPoll,
 };
 
 use crate::call_state::RuntimeCallState;
@@ -48,6 +49,24 @@ impl RuntimeContextCalls {
     /// Installs the self-reference used to build task contexts for internal calls.
     pub(crate) fn install_self(self: &Arc<Self>) {
         let _ = self.self_calls.set(self.clone());
+    }
+
+    /// Returns all registered device descriptors.
+    pub(crate) fn device_descriptors(&self) -> Vec<DeviceDescriptor> {
+        self.internal
+            .values()
+            .flat_map(|extension| extension.device_descriptors())
+            .collect()
+    }
+
+    /// Returns a registered device instance by type id.
+    pub(crate) fn device_instance(
+        &self,
+        type_id: &str,
+    ) -> Option<std::sync::Arc<std::sync::Mutex<Box<dyn DeviceExtension>>>> {
+        self.internal
+            .values()
+            .find_map(|extension| extension.device_instance(type_id))
     }
 
     /// Takes pending calls that must run through the scheduler.

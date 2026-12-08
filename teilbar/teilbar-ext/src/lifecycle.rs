@@ -13,6 +13,7 @@ use crate::extension_point::ExtensionPoint;
 use crate::registration::ExtensionPointDescriptor;
 use crate::rpc::ErasedExtensionInstance;
 
+type DeviceFactory = Box<dyn FnOnce() -> Box<dyn crate::DeviceExtension> + Send>;
 type ErasedFactory =
     Box<dyn FnOnce() -> Vec<(String, Box<dyn ErasedExtensionInstance>)> + Send + 'static>;
 type Cleanup = Box<dyn FnOnce() + Send + 'static>;
@@ -100,6 +101,7 @@ pub struct ExtensionPack {
     extension: Extension,
     points: BTreeMap<String, ExtensionPointDescriptor>,
     factories: Vec<(String, ErasedFactory)>,
+    devices: Vec<(String, DeviceFactory)>,
     cleanups: Vec<Cleanup>,
 }
 
@@ -111,6 +113,7 @@ impl ExtensionPack {
             extension: Extension::new(),
             points: BTreeMap::new(),
             factories: Vec::new(),
+            devices: Vec::new(),
             cleanups: Vec::new(),
         }
     }
@@ -172,6 +175,15 @@ impl ExtensionPack {
         self.adds(point, factory);
     }
 
+    /// Adds one real-time device implementation under a stable type id.
+    pub fn adds_device(
+        &mut self,
+        type_id: impl Into<String>,
+        factory: impl FnOnce() -> Box<dyn crate::DeviceExtension> + Send + 'static,
+    ) {
+        self.devices.push((type_id.into(), Box::new(factory)));
+    }
+
     /// Registers a callback to run when the pack is unloaded.
     pub fn on_unload<F>(&mut self, cleanup: F)
     where
@@ -211,6 +223,9 @@ impl ExtensionPack {
             for (point_id, instance) in factory() {
                 self.extension.register_erased(point_id, instance);
             }
+        }
+        for (type_id, factory) in std::mem::take(&mut self.devices) {
+            self.extension.register_device(type_id, factory());
         }
     }
 
