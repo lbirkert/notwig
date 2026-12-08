@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc;
 
+use super::device::TeilbarDeviceFactory;
 use notwig_contracts::{CommandsEp, PACK};
 use notwig_core::dsp::{DeviceFactory, DeviceSpec};
 use notwig_ext::{ExtensionHost, InstalledExtension, install_zip_bytes, uninstall};
@@ -27,7 +28,7 @@ type InstallResult = Result<(InstalledExtension, String), String>;
 pub(crate) struct ExtensionManager {
     config: ExtensionConfig,
     host: Option<ExtensionHost>,
-    runtime: Option<Runtime>,
+    runtime: Option<Arc<Runtime>>,
     infos: Vec<ExtensionInfo>,
     index_entries: Vec<ExtensionIndexEntry>,
     index_icons: BTreeMap<String, Arc<Vec<u8>>>,
@@ -147,18 +148,26 @@ impl ExtensionManager {
     }
 
     pub(crate) fn specs(&self) -> Vec<DeviceSpec> {
-        self.host
+        self.runtime
             .as_ref()
-            .map(ExtensionHost::specs)
+            .map(|runtime| {
+                runtime
+                    .devices()
+                    .into_iter()
+                    .filter_map(|descriptor| {
+                        notwig_contracts::device::decode_device_spec(&descriptor.descriptor)
+                    })
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
-    fn build_runtime(root: &std::path::Path) -> Option<Runtime> {
+    fn build_runtime(root: &std::path::Path) -> Option<Arc<Runtime>> {
         let builder = Runtime::builder(RuntimeConfig::default()).add_internal(PACK, |pack| {
             pack.defines(CommandsEp);
         });
         let builder = teilbar_container::add_directory(builder, root).ok()?;
-        builder.build().ok()
+        builder.build().ok().map(Arc::new)
     }
 
     pub(crate) fn commands(&self) -> Vec<CommandDescriptor> {
@@ -209,7 +218,9 @@ impl ExtensionManager {
     }
 
     pub(crate) fn factory(&self) -> Option<Arc<dyn DeviceFactory>> {
-        self.host.as_ref().map(ExtensionHost::factory)
+        self.runtime.as_ref().map(|runtime| {
+            Arc::new(TeilbarDeviceFactory::new(Arc::clone(runtime))) as Arc<dyn DeviceFactory>
+        })
     }
 
     pub(crate) fn audio_sub_editor_host(&self) -> Option<Box<dyn AudioSubEditorHost>> {

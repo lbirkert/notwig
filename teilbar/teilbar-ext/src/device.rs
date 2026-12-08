@@ -38,6 +38,7 @@ pub trait DeviceExtension: Send + Sync {
         frames: u32,
         channels: u32,
         samples: &mut [f32],
+        events: &[u8],
         sample_position: u64,
     ) -> Result<(), ExtensionError>;
 }

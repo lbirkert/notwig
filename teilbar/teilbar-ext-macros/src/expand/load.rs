@@ -477,6 +477,8 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             samples_ptr: i32,
             frames: u32,
             channels: u32,
+            events_ptr: i32,
+            events_len: i32,
             sample_position: u64,
         ) -> i32 {
             catch_value(AbiStatus::Error.as_i32(), || {
@@ -485,12 +487,26 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                 };
                 unsafe {
                     with_samples_mut(samples_ptr, frames, channels, |samples| {
-                        device_status(
-                            teilbar_ext::with_device(handle, |device| {
-                                device.process(frames, channels, samples, sample_position)
-                            })
-                            .unwrap_or_else(unknown_device),
-                        )
+                        let process = |events: &[u8]| {
+                            device_status(
+                                teilbar_ext::with_device(handle, |device| {
+                                    device.process(
+                                        frames,
+                                        channels,
+                                        samples,
+                                        events,
+                                        sample_position,
+                                    )
+                                })
+                                .unwrap_or_else(unknown_device),
+                            )
+                        };
+                        if events_len == 0 {
+                            process(&[])
+                        } else {
+                            with_bytes(events_ptr, events_len, process)
+                                .unwrap_or(AbiStatus::InvalidArgument.as_i32())
+                        }
                     })
                 }
                 .unwrap_or(AbiStatus::InvalidArgument.as_i32())
@@ -626,6 +642,8 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             samples_ptr: *mut f32,
             frames: u32,
             channels: u32,
+            events_ptr: *const u8,
+            events_len: usize,
             sample_position: u64,
         ) -> i32 {
             catch_value(AbiStatus::Error.as_i32(), || {
@@ -639,9 +657,25 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                     return AbiStatus::InvalidArgument.as_i32();
                 }
                 let samples = unsafe { std::slice::from_raw_parts_mut(samples_ptr, total) };
+                let events = if events_len == 0 {
+                    Vec::new()
+                } else {
+                    let Some(bytes) =
+                        (unsafe { with_bytes_ptr(events_ptr, events_len, |bytes| bytes.to_vec()) })
+                    else {
+                        return AbiStatus::InvalidArgument.as_i32();
+                    };
+                    bytes
+                };
                 device_status(
                     teilbar_ext::with_device(handle, |device| {
-                        device.process(frames as u32, channels as u32, samples, sample_position)
+                        device.process(
+                            frames as u32,
+                            channels as u32,
+                            samples,
+                            &events,
+                            sample_position,
+                        )
                     })
                     .unwrap_or_else(unknown_device),
                 )

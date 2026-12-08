@@ -169,6 +169,7 @@ impl DeviceExtension for GuestDevice {
         frames: u32,
         channels: u32,
         samples: &mut [f32],
+        events: &[u8],
         sample_position: u64,
     ) -> Result<(), ExtensionError> {
         let mut binding = self
@@ -181,6 +182,7 @@ impl DeviceExtension for GuestDevice {
                 frames,
                 channels,
                 samples,
+                events,
                 sample_position,
             )),
             DeviceBinding::Native(instance) => convert(instance.device_process(
@@ -188,6 +190,7 @@ impl DeviceExtension for GuestDevice {
                 frames,
                 channels,
                 samples,
+                events,
                 sample_position,
             )),
         }

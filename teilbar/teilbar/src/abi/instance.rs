@@ -14,7 +14,7 @@ use crate::call_state::{QueuedCall, RuntimeCallState};
 use crate::error::{ExtensionError, wasm_err};
 use crate::wire::check_status;
 
-type DeviceProcessFunc = TypedFunc<(u32, i32, u32, u32, u64), i32>;
+type DeviceProcessFunc = TypedFunc<(u32, i32, u32, u32, i32, i32, u64), i32>;
 
 pub(crate) struct ExtensionInstance {
     pub(super) store: Store<RuntimeState>,
@@ -151,7 +151,10 @@ impl ExtensionInstance {
             .get_typed_func::<(u32, u64, f32), i32>(&mut store, "teilbar_device_set_param")
             .ok();
         let device_process = instance
-            .get_typed_func::<(u32, i32, u32, u32, u64), i32>(&mut store, "teilbar_device_process")
+            .get_typed_func::<(u32, i32, u32, u32, i32, i32, u64), i32>(
+                &mut store,
+                "teilbar_device_process",
+            )
             .ok();
         let device_latency = instance
             .get_typed_func::<u32, u32>(&mut store, "teilbar_device_latency")

@@ -1,6 +1,7 @@
 #[cfg(any(target_arch = "wasm32", test))]
 use std::collections::BTreeSet;
 
+mod device;
 mod index;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;

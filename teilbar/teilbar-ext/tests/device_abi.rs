@@ -45,6 +45,7 @@ impl DeviceExtension for Gain {
         frames: u32,
         channels: u32,
         samples: &mut [f32],
+        events: &[u8],
         _sample_position: u64,
     ) -> Result<(), ExtensionError> {
         self.calls += 1;
@@ -52,6 +53,7 @@ impl DeviceExtension for Gain {
             *sample *= 2.0;
         }
         assert_eq!(samples.len() as u32, frames * channels);
+        assert!(events.is_empty() || events.len() % 12 == 0);
         Ok(())
     }
 }
@@ -130,6 +132,8 @@ fn native_device_abi_roundtrip() {
         samples.as_mut_ptr(),
         2,
         2,
+        std::ptr::null(),
+        0,
         99,
     );
     assert_eq!(status, 0);

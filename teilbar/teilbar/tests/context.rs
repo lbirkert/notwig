@@ -131,6 +131,7 @@ impl DeviceExtension for TestDevice {
         _frames: u32,
         _channels: u32,
         _samples: &mut [f32],
+        _events: &[u8],
         _sample_position: u64,
     ) -> Result<(), ExtensionError> {
         Ok(())

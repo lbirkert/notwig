@@ -9,6 +9,8 @@ use teilbar_ext::{Cx, ExtensionError, ExtensionPackConfig};
 use teilbar_ext::{teilbar_ext_point, teilbar_ext_trait};
 
 pub use notwig_core::{extension_audio, extension_bottom, extension_command};
+
+pub mod device;
 pub use teilbar_ext;
 
 /// Core owner identity. Core registrations use the same point ids as packages.

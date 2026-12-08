@@ -230,9 +230,10 @@ impl NativeInstance {
         frames: u32,
         channels: u32,
         samples: &mut [f32],
+        events: &[u8],
         sample_position: u64,
     ) -> Result<(), ExtensionError> {
-        let function: Symbol<extern "C" fn(u32, *mut f32, u32, u32, u64) -> i32> = unsafe {
+        let function: Symbol<extern "C" fn(u32, *mut f32, u32, u32, *const u8, usize, u64) -> i32> = unsafe {
             self.library
                 .get(b"teilbar_device_process")
                 .map_err(|error| ExtensionError::MissingExport(error.to_string()))?
@@ -242,6 +243,8 @@ impl NativeInstance {
             samples.as_mut_ptr(),
             frames,
             channels,
+            events.as_ptr(),
+            events.len(),
             sample_position,
         ))
     }

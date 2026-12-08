@@ -124,6 +124,7 @@ impl ExtensionInstance {
         frames: u32,
         channels: u32,
         samples: &mut [f32],
+        events: &[u8],
         sample_position: u64,
     ) -> Result<(), ExtensionError> {
         let Some(function) = self.device_process.clone() else {
@@ -144,6 +145,11 @@ impl ExtensionInstance {
             .and_then(|bytes| bytes.checked_mul(usize::try_from(channels).ok()?))
             .ok_or_else(|| ExtensionError::Abi("device buffer is too large".into()))?;
         let ptr = self.alloc_audio(bytes)?;
+        let (events_ptr, events_len) = if events.is_empty() {
+            (0, 0)
+        } else {
+            self.write_input(events)?
+        };
         for (index, sample) in samples.iter().enumerate() {
             let offset = i32::try_from(index * 4)
                 .map_err(|_| ExtensionError::Abi("device buffer is too large".into()))?;
@@ -153,9 +159,20 @@ impl ExtensionInstance {
         let status = function
             .call(
                 &mut self.store,
-                (handle, ptr, frames, channels, sample_position),
+                (
+                    handle,
+                    ptr,
+                    frames,
+                    channels,
+                    events_ptr,
+                    events_len,
+                    sample_position,
+                ),
             )
             .map_err(wasm_err)?;
+        if events_len > 0 {
+            self.free_input(events_ptr, events_len);
+        }
         if let Err(error) = check_status(status) {
             self.free_input(ptr, i32::try_from(bytes).unwrap_or(i32::MAX));
             return Err(error);

@@ -38,7 +38,7 @@ const DEVICE_WAT: &str = r#"
   (func (export "teilbar_device_set_param") (param i32 i64 f32) (result i32)
     i32.const 0)
 
-  (func (export "teilbar_device_process") (param i32 i32 i32 i32 i64) (result i32) (local $p i32)
+  (func (export "teilbar_device_process") (param i32 i32 i32 i32 i32 i32 i64) (result i32) (local $p i32)
     local.get 1
     i32.const 0
     i32.add
@@ -114,7 +114,7 @@ fn loads_devices_from_a_wasm_pack() {
 
     let mut samples = [1.0_f32, 2.0, 3.0, 4.0];
     device
-        .process(2, 2, &mut samples, 99)
+        .process(2, 2, &mut samples, &[], 99)
         .expect("process block");
     assert_eq!(samples, [2.0, 4.0, 6.0, 8.0]);
 }
