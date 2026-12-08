@@ -91,3 +91,18 @@ fn internal_extension_can_call_another_internal_extension() {
     let reply = runtime.block_on(call).expect("nested internal call");
     assert_eq!(reply, "[Hello, Ada!]");
 }
+
+#[test]
+fn double_define_is_rejected() {
+    let result = Runtime::builder(RuntimeConfig::default())
+        .add_internal(PACK, build)
+        .add_internal(PACK, build)
+        .build();
+    let Err(error) = result else {
+        panic!("double define accepted");
+    };
+    assert!(
+        error.to_string().contains("defined more than once"),
+        "{error}"
+    );
+}

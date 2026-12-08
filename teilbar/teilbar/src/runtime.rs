@@ -196,27 +196,22 @@ impl RuntimeBuilder {
             extension.replaces = registrations.replaces;
             extension.dependencies = registrations.dependencies;
         }
+        let mut pass1_errors: Vec<String> = Vec::new();
         for extension in &loaded {
             for point in &extension.points {
                 if !self.config.allows(&point.id) {
-                    return Err(ExtensionError::Abi(format!(
-                        "point {} is not allowed by the runtime",
-                        point.id
-                    )));
+                    pass1_errors.push(format!("point {} is not allowed by the runtime", point.id));
+                    continue;
                 }
-                match points.get(&point.id) {
-                    Some(existing) if existing != point => {
-                        return Err(ExtensionError::Abi(format!(
-                            "point {} was declared with a conflicting contract",
-                            point.id
-                        )));
-                    }
-                    Some(_) => {}
-                    None => {
-                        points.insert(point.id.clone(), point.clone());
-                    }
+                if points.contains_key(&point.id) {
+                    pass1_errors.push(format!("point {} was defined more than once", point.id));
+                    continue;
                 }
+                points.insert(point.id.clone(), point.clone());
             }
+        }
+        if !pass1_errors.is_empty() {
+            return Err(ExtensionError::Abi(pass1_errors.join("; ")));
         }
 
         // Pass 2: implementations.
@@ -247,15 +242,29 @@ impl RuntimeBuilder {
             }
         }
 
+        let mut pass2_errors: Vec<String> = Vec::new();
         for extension in &loaded {
             for point in &extension.dependencies {
                 if !points.contains_key(point) {
-                    return Err(ExtensionError::Abi(format!(
+                    pass2_errors.push(format!(
                         "extension {} depends on undefined extension point {}",
                         extension.key.get(),
                         point
-                    )));
+                    ));
                 }
+            }
+        }
+        let mut clears: BTreeMap<String, usize> = BTreeMap::new();
+        for extension in &loaded {
+            for claimed in &extension.replaces {
+                *clears.entry(claimed.clone()).or_default() += 1;
+            }
+        }
+        for (point, count) in &clears {
+            if *count > 1 {
+                pass2_errors.push(format!(
+                    "point {point} was cleared by {count} extension packs"
+                ));
             }
         }
         for extension in &loaded {
@@ -278,14 +287,17 @@ impl RuntimeBuilder {
                 .map(|(_, entries)| entries.len() as u32)
                 .sum();
             if count < descriptor.min_count || descriptor.max_count.is_some_and(|max| count > max) {
-                return Err(ExtensionError::Abi(format!(
+                pass2_errors.push(format!(
                     "extension point {id} accepts {} to {} implementations, found {count}",
                     descriptor.min_count,
                     descriptor
                         .max_count
                         .map_or_else(|| "any".to_owned(), |max| max.to_string()),
-                )));
+                ));
             }
+        }
+        if !pass2_errors.is_empty() {
+            return Err(ExtensionError::Abi(pass2_errors.join("; ")));
         }
 
         for ((point, hash, abi), entries) in &targets {
