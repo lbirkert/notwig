@@ -168,16 +168,6 @@ impl UiHost {
     ) -> UiHostFrame {
         update_assets(default_assets(context.pixels_per_point()));
         let mut input = Self::input(context);
-        if input.pointer_pressed || input.pointer_released || self.state.pending_click.is_some() {
-            eprintln!(
-                "UIHOST: pressed={} released={} pos={:?} active={:?} pending={:?}",
-                input.pointer_pressed,
-                input.pointer_released,
-                input.pointer_pos,
-                input.active_id,
-                self.state.pending_click
-            );
-        }
         let replay = self.state.pending_click.take();
         if let Some(id) = &replay {
             tracing::info!("ui: replaying collapsed click for {id}");
@@ -219,13 +209,6 @@ impl UiHost {
             context.input(|input| (input.pointer.any_pressed(), input.pointer.any_released()));
         if replay.is_none() {
             if pressed {
-                eprintln!(
-                    "UIHOST: press actions={:?}",
-                    actions
-                        .iter()
-                        .map(|action| action.id.as_str())
-                        .collect::<Vec<_>>()
-                );
                 self.state.active_id = actions
                     .iter()
                     .find(|action| !action.id.contains(".auto."))

@@ -18,15 +18,8 @@ impl Sidebar for SidebarView {
         let navigation = cx.extension(NavigationEp);
         let selected = navigation.page().await?;
         let home = ui.button_selectable_with_id("nav.home", "Home", selected == Page::Home);
-        eprintln!(
-            "SIDEBAR home: hovered={} pressed={} clicked={}",
-            home.hovered(),
-            home.pressed(),
-            home.clicked()
-        );
         if home.clicked() {
             info!("navigation button clicked: Home");
-            eprintln!("SIDEBAR: clicked Home");
             navigation.select(Page::Home).await?;
         }
         let extensions = ui.button_selectable_with_id(
@@ -34,15 +27,8 @@ impl Sidebar for SidebarView {
             "Extensions",
             selected == Page::Extensions,
         );
-        eprintln!(
-            "SIDEBAR extensions: hovered={} pressed={} clicked={}",
-            extensions.hovered(),
-            extensions.pressed(),
-            extensions.clicked()
-        );
         if extensions.clicked() {
             info!("navigation button clicked: Extensions");
-            eprintln!("SIDEBAR: clicked Extensions");
             navigation.select(Page::Extensions).await?;
         }
         Ok(ui)

@@ -19,7 +19,6 @@ struct ExampleWindow {
     cx: Cx,
     runtime: Runtime,
     last_frame: Instant,
-    last_log: Instant,
     fps: f64,
 }
 
@@ -38,11 +37,6 @@ impl eframe::App for ExampleWindow {
         }
         ctx.request_repaint();
         let fps = self.fps;
-        if self.last_log.elapsed().as_secs() >= 2 {
-            self.last_log = Instant::now();
-            eprintln!("TEILBAR_EXAMPLE: frame, fps={fps:.1}");
-        }
-
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| {
@@ -100,7 +94,6 @@ fn main() -> eframe::Result<()> {
     tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
         .init();
-    eprintln!("TEILBAR_EXAMPLE: started");
     let (runtime, cx) = build_runtime();
 
     let options = eframe::NativeOptions {
@@ -117,7 +110,6 @@ fn main() -> eframe::Result<()> {
                 cx,
                 runtime,
                 last_frame: Instant::now(),
-                last_log: Instant::now(),
                 fps: 0.0,
             }))
         }),

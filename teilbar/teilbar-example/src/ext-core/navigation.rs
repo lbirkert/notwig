@@ -37,7 +37,6 @@ impl Navigation for NavigationService {
 
     async fn select(&self, page: Page) -> Result<(), ExtensionError> {
         info!("navigation select: {page:?}");
-        eprintln!("NAVIGATION: select {page:?}");
         *self
             .page
             .lock()
