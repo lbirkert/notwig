@@ -18,6 +18,10 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     let instance = sibling_path(&args.trait_path, "Instance");
     let config = &args.config;
     let local = local_name(point_ident);
+    let id = args.id.map_or_else(
+        || quote!(::std::format!("{}.{}", #config.id, #local)),
+        |id| quote!(::std::string::String::from(#id)),
+    );
     let (min, max) = args.count;
     let max = if let Some(value) = max {
         quote!(::core::option::Option::Some(#value))
@@ -34,7 +38,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
             type Instance<I> = #instance<I>;
 
             fn id() -> String {
-                ::std::format!("{}.{}", #config.id, #local)
+                #id
             }
             const MIN_COUNT: u32 = #min;
             const MAX_COUNT: ::core::option::Option<u32> = #max;
@@ -55,6 +59,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
 struct Args {
     config: Path,
     trait_path: Path,
+    id: Option<String>,
     count: (u32, Option<u32>),
 }
 
@@ -63,14 +68,19 @@ impl Parse for Args {
         let config: Path = input.parse()?;
         input.parse::<Token![,]>()?;
         let trait_path: Path = input.parse()?;
+        let mut id = None;
         let mut count = (0, None);
-        if input.parse::<Token![,]>().is_ok() {
+        while input.parse::<Token![,]>().is_ok() {
             let key: syn::Ident = input.parse()?;
-            if key != "count" {
-                return Err(syn::Error::new_spanned(key, "expected `count`"));
-            }
             input.parse::<Token![=]>()?;
-            count = parse_count(&input.parse::<Expr>()?)?;
+            if key == "id" {
+                let value: syn::LitStr = input.parse()?;
+                id = Some(value.value());
+            } else if key == "count" {
+                count = parse_count(&input.parse::<Expr>()?)?;
+            } else {
+                return Err(syn::Error::new_spanned(key, "expected `id` or `count`"));
+            }
         }
         if !input.is_empty() {
             return Err(syn::Error::new(input.span(), "unexpected argument"));
@@ -78,6 +88,7 @@ impl Parse for Args {
         Ok(Self {
             config,
             trait_path,
+            id,
             count,
         })
     }

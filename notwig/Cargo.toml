@@ -3,6 +3,7 @@ resolver = "2"
 exclude = ["teilbar", "effekt"]
 members = [
   "crates/notwig-core",
+  "crates/notwig-contracts",
   "crates/notwig-project",
   "crates/notwig-ext/notwig-ext-api",
   "crates/notwig-ext/notwig-ext-core",
@@ -25,6 +26,7 @@ repository = "https://github.com/lbirkert/notwig"
 
 [workspace.dependencies]
 notwig-core = { path = "crates/notwig-core" }
+notwig-contracts = { path = "crates/notwig-contracts" }
 notwig-project = { path = "crates/notwig-project" }
 notwig-ext-api = { path = "crates/notwig-ext/notwig-ext-api" }
 notwig-ext-core = { path = "crates/notwig-ext/notwig-ext-core" }
