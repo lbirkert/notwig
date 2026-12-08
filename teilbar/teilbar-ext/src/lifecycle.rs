@@ -13,7 +13,7 @@ use crate::extension_point::ExtensionPoint;
 use crate::registration::ExtensionPointDescriptor;
 use crate::rpc::ErasedExtensionInstance;
 
-type DeviceFactory = Box<dyn FnOnce() -> Box<dyn crate::DeviceExtension> + Send>;
+type DeviceFactory = std::sync::Arc<dyn Fn() -> Box<dyn crate::DeviceExtension> + Send + Sync>;
 type ErasedFactory =
     Box<dyn FnOnce() -> Vec<(String, Box<dyn ErasedExtensionInstance>)> + Send + 'static>;
 type Cleanup = Box<dyn FnOnce() + Send + 'static>;
@@ -176,12 +176,24 @@ impl ExtensionPack {
     }
 
     /// Adds one real-time device implementation under a stable type id.
+    ///
+    /// The descriptor bytes are host-defined. The factory must create one
+    /// independent instance per call so WASM and native hosts can give each
+    /// device its own handle.
     pub fn adds_device(
         &mut self,
         type_id: impl Into<String>,
-        factory: impl FnOnce() -> Box<dyn crate::DeviceExtension> + Send + 'static,
+        descriptor: Vec<u8>,
+        factory: impl Fn() -> Box<dyn crate::DeviceExtension> + Send + Sync + 'static,
     ) {
-        self.devices.push((type_id.into(), Box::new(factory)));
+        let type_id = type_id.into();
+        let factory: DeviceFactory = std::sync::Arc::new(factory);
+        crate::device::register_device(
+            type_id.clone(),
+            descriptor,
+            std::sync::Arc::clone(&factory),
+        );
+        self.devices.push((type_id, factory));
     }
 
     /// Registers a callback to run when the pack is unloaded.

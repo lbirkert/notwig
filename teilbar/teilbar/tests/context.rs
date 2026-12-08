@@ -129,8 +129,8 @@ impl DeviceExtension for TestDevice {
     fn process(
         &mut self,
         _frames: u32,
-        _inputs: &[&[f32]],
-        _outputs: &mut [&mut [f32]],
+        _channels: u32,
+        _samples: &mut [f32],
         _sample_position: u64,
     ) -> Result<(), ExtensionError> {
         Ok(())
@@ -141,7 +141,9 @@ impl DeviceExtension for TestDevice {
 fn internal_device_is_registered() {
     let runtime = Runtime::builder(RuntimeConfig::default())
         .add_internal(PACK, |pack| {
-            pack.adds_device("test.device", || Box::new(TestDevice));
+            pack.adds_device("test.device", b"test-device".to_vec(), || {
+                Box::new(TestDevice)
+            });
         })
         .build()
         .expect("runtime");

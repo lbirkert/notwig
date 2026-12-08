@@ -2,7 +2,10 @@ pub mod heap;
 pub mod pointers;
 
 pub use heap::{alloc, free, packed_pointer};
-pub use pointers::{with_bytes, with_bytes_ptr, with_str, with_str_ptr};
+pub use pointers::MAX_SAMPLES;
+pub use pointers::{
+    with_bytes, with_bytes_mut, with_bytes_mut_ptr, with_bytes_ptr, with_str, with_str_ptr,
+};
 
 /// Current Teilbar extension ABI version.
 ///

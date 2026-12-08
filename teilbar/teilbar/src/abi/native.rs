@@ -17,6 +17,7 @@ use teilbar_ext::{
 
 use crate::call_state::RuntimeCallState;
 use crate::error::ExtensionError;
+use crate::wire::check_status;
 
 #[repr(C)]
 struct NativeBytes {
@@ -138,6 +139,120 @@ impl NativeInstance {
         } {
             function(task);
         }
+    }
+
+    pub(crate) fn device_types(&self) -> Result<Vec<String>, ExtensionError> {
+        let Ok(function) = (unsafe {
+            self.library
+                .get::<extern "C" fn(*mut u8, usize) -> isize>(b"teilbar_device_types")
+        }) else {
+            return Ok(Vec::new());
+        };
+        let mut out = vec![0_u8; 64 * 1024];
+        let len = function(out.as_mut_ptr(), out.len());
+        if len <= 0 {
+            return Err(ExtensionError::Abi("device type query failed".into()));
+        }
+        serde_json::from_slice(&out[..len as usize])
+            .map_err(|error| ExtensionError::Abi(format!("parse device types: {error}")))
+    }
+
+    pub(crate) fn device_descriptor(&self, type_id: &str) -> Result<Vec<u8>, ExtensionError> {
+        let function: Symbol<extern "C" fn(*const u8, usize, *mut u8, usize) -> isize> = unsafe {
+            self.library
+                .get(b"teilbar_device_descriptor")
+                .map_err(|error| ExtensionError::MissingExport(error.to_string()))?
+        };
+        let mut out = vec![0_u8; 64 * 1024];
+        let len = function(type_id.as_ptr(), type_id.len(), out.as_mut_ptr(), out.len());
+        if len <= 0 {
+            return Err(ExtensionError::Abi("device descriptor query failed".into()));
+        }
+        out.truncate(len as usize);
+        Ok(out)
+    }
+
+    pub(crate) fn device_create(&self, type_id: &str) -> Result<u32, ExtensionError> {
+        let function: Symbol<extern "C" fn(*const u8, usize) -> u32> = unsafe {
+            self.library
+                .get(b"teilbar_device_create")
+                .map_err(|error| ExtensionError::MissingExport(error.to_string()))?
+        };
+        let handle = function(type_id.as_ptr(), type_id.len());
+        if handle == 0 {
+            return Err(ExtensionError::Abi(format!(
+                "extension could not create device {type_id}"
+            )));
+        }
+        Ok(handle)
+    }
+
+    pub(crate) fn device_destroy(&self, handle: u32) {
+        if let Ok(function) = unsafe {
+            self.library
+                .get::<extern "C" fn(u32)>(b"teilbar_device_destroy")
+        } {
+            function(handle);
+        }
+    }
+
+    pub(crate) fn device_prepare(
+        &self,
+        handle: u32,
+        sample_rate: u32,
+        block_size: u32,
+    ) -> Result<(), ExtensionError> {
+        let function: Symbol<extern "C" fn(u32, u32, u32) -> i32> = unsafe {
+            self.library
+                .get(b"teilbar_device_prepare")
+                .map_err(|error| ExtensionError::MissingExport(error.to_string()))?
+        };
+        check_status(function(handle, sample_rate, block_size))
+    }
+
+    pub(crate) fn device_set_param(
+        &self,
+        handle: u32,
+        id: u64,
+        value: f32,
+    ) -> Result<(), ExtensionError> {
+        let function: Symbol<extern "C" fn(u32, u64, f32) -> i32> = unsafe {
+            self.library
+                .get(b"teilbar_device_set_param")
+                .map_err(|error| ExtensionError::MissingExport(error.to_string()))?
+        };
+        check_status(function(handle, id, value))
+    }
+
+    pub(crate) fn device_process(
+        &self,
+        handle: u32,
+        frames: u32,
+        channels: u32,
+        samples: &mut [f32],
+        sample_position: u64,
+    ) -> Result<(), ExtensionError> {
+        let function: Symbol<extern "C" fn(u32, *mut f32, u32, u32, u64) -> i32> = unsafe {
+            self.library
+                .get(b"teilbar_device_process")
+                .map_err(|error| ExtensionError::MissingExport(error.to_string()))?
+        };
+        check_status(function(
+            handle,
+            samples.as_mut_ptr(),
+            frames,
+            channels,
+            sample_position,
+        ))
+    }
+
+    pub(crate) fn device_latency(&self, handle: u32) -> Result<u32, ExtensionError> {
+        let function: Symbol<extern "C" fn(u32) -> u32> = unsafe {
+            self.library
+                .get(b"teilbar_device_latency")
+                .map_err(|error| ExtensionError::MissingExport(error.to_string()))?
+        };
+        Ok(function(handle))
     }
 
     fn bytes(&self, name: &[u8]) -> Result<Vec<u8>, ExtensionError> {

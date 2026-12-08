@@ -8,6 +8,7 @@ use wasmtime::{Config, Engine, OptLevel};
 
 use crate::error::{ExtensionError, wasm_err};
 
+mod device;
 mod instance;
 mod memory;
 mod native;

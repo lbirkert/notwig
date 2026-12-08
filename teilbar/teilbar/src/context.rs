@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use teilbar_ext::{
     Cx, DeviceDescriptor, DeviceExtension, Extension, ExtensionError, RemoteTarget, RuntimeCalls,
-    RuntimeRequest, TaskPoll,
+    RuntimeRequest, SharedDevice, TaskPoll,
 };
 
 use crate::call_state::RuntimeCallState;
@@ -26,6 +26,7 @@ pub(crate) struct RuntimeContextCalls {
     internal_ids: Mutex<BTreeSet<u64>>,
     next_call: AtomicU64,
     self_calls: OnceLock<Arc<dyn RuntimeCalls>>,
+    external_devices: Mutex<BTreeMap<String, SharedDevice>>,
 }
 
 impl RuntimeContextCalls {
@@ -43,6 +44,7 @@ impl RuntimeContextCalls {
             internal_ids: Mutex::new(BTreeSet::new()),
             next_call: AtomicU64::new(0),
             self_calls: OnceLock::new(),
+            external_devices: Mutex::new(BTreeMap::new()),
         }
     }
 
@@ -51,12 +53,35 @@ impl RuntimeContextCalls {
         let _ = self.self_calls.set(self.clone());
     }
 
+    /// Installs devices contributed by loaded WASM and native packs.
+    pub(crate) fn set_external_devices(&self, devices: BTreeMap<String, SharedDevice>) {
+        *self
+            .external_devices
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = devices;
+    }
+
     /// Returns all registered device descriptors.
     pub(crate) fn device_descriptors(&self) -> Vec<DeviceDescriptor> {
-        self.internal
+        let mut descriptors: Vec<DeviceDescriptor> = self
+            .internal
             .values()
             .flat_map(|extension| extension.device_descriptors())
-            .collect()
+            .collect();
+        descriptors.extend(
+            self.external_devices
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .iter()
+                .map(|(type_id, device)| DeviceDescriptor {
+                    type_id: type_id.clone(),
+                    descriptor: device
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .descriptor(),
+                }),
+        );
+        descriptors
     }
 
     /// Returns a registered device instance by type id.
@@ -67,6 +92,13 @@ impl RuntimeContextCalls {
         self.internal
             .values()
             .find_map(|extension| extension.device_instance(type_id))
+            .or_else(|| {
+                self.external_devices
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .get(type_id)
+                    .cloned()
+            })
     }
 
     /// Takes pending calls that must run through the scheduler.

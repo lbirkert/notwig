@@ -19,6 +19,8 @@ mod abi;
 #[cfg(feature = "native")]
 mod compiled;
 #[cfg(feature = "native")]
+mod device;
+#[cfg(feature = "native")]
 mod instance;
 #[cfg(feature = "native")]
 mod runtime;

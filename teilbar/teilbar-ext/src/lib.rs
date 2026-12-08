@@ -32,10 +32,16 @@ pub mod task;
 #[cfg(feature = "ui")]
 pub mod ui;
 
-pub use abi::{ABI_VERSION, AbiStatus, MAX_OUTPUT_BYTES, pack_ptr_len, unpack_ptr_len};
+pub use abi::{
+    ABI_VERSION, AbiStatus, MAX_OUTPUT_BYTES, MAX_SAMPLES, pack_ptr_len, unpack_ptr_len,
+};
 pub use bitcode;
 pub use config::{CONFIG_VERSION, ExtensionConfig};
-pub use device::{DeviceDescriptor, DeviceExtension, DeviceTable, SharedDevice};
+pub use device::{
+    DeviceDescriptor, DeviceExtension, DeviceFactory, DeviceHandle, DeviceTable, SharedDevice,
+    create_device, destroy_device, device, device_descriptor, device_types, register_device,
+    with_device,
+};
 pub use extension::Extension;
 pub use extension_point::ExtensionPoint;
 pub use lifecycle::{ExtensionPack, UnloadContext};
@@ -52,6 +58,7 @@ pub use rpc::{
 };
 pub use runtime::{RuntimeRequest, RuntimeResponse};
 pub use serde;
+pub use serde_json;
 pub use status::{PackInfo, PackSettings, PackStatus};
 pub use target::{self as targets, is_native, is_supported, is_wasm};
 pub use task::{

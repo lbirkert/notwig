@@ -355,6 +355,310 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
         }
     };
 
+    let wasm_device_exports = quote! {
+        fn write_device_bytes(bytes: &[u8], out_ptr: i32, out_cap: i32) -> i32 {
+            unsafe {
+                with_bytes_mut(out_ptr, out_cap, |out| {
+                    let Ok(len) = i32::try_from(bytes.len()) else {
+                        return -1;
+                    };
+                    if bytes.len() > out.len() {
+                        return -1;
+                    }
+                    out[..bytes.len()].copy_from_slice(bytes);
+                    len
+                })
+            }
+            .unwrap_or(-1)
+        }
+
+        fn device_status(result: Result<(), teilbar_ext::ExtensionError>) -> i32 {
+            match result {
+                Ok(()) => AbiStatus::Ok.as_i32(),
+                Err(_) => AbiStatus::Error.as_i32(),
+            }
+        }
+
+        fn unknown_device() -> Result<(), teilbar_ext::ExtensionError> {
+            Err(teilbar_ext::ExtensionError::new("unknown device handle"))
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_types(out_ptr: i32, out_cap: i32) -> i32 {
+            catch_value(-1, || {
+                let Ok(bytes) = serde_json::to_vec(&teilbar_ext::device_types()) else {
+                    return -1;
+                };
+                write_device_bytes(&bytes, out_ptr, out_cap)
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_descriptor(
+            type_ptr: i32,
+            type_len: i32,
+            out_ptr: i32,
+            out_cap: i32,
+        ) -> i32 {
+            catch_value(-1, || {
+                with_bytes(type_ptr, type_len, |bytes| {
+                    let Ok(type_id) = std::str::from_utf8(bytes) else {
+                        return -1;
+                    };
+                    let Some(descriptor) = teilbar_ext::device_descriptor(type_id) else {
+                        return -1;
+                    };
+                    write_device_bytes(&descriptor, out_ptr, out_cap)
+                })
+                .unwrap_or(-1)
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_create(type_ptr: i32, type_len: i32) -> i32 {
+            catch_value(-1, || {
+                with_bytes(type_ptr, type_len, |bytes| {
+                    let Ok(type_id) = std::str::from_utf8(bytes) else {
+                        return -1;
+                    };
+                    match teilbar_ext::create_device(type_id) {
+                        Some(handle) => i32::try_from(handle.get()).unwrap_or(-1),
+                        None => -1,
+                    }
+                })
+                .unwrap_or(-1)
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_destroy(handle: u32) {
+            catch_unit(|| {
+                if let Some(handle) = DeviceHandle::from_raw(handle) {
+                    teilbar_ext::destroy_device(handle);
+                }
+            });
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_prepare(
+            handle: u32,
+            sample_rate: u32,
+            block_size: u32,
+        ) -> i32 {
+            catch_value(AbiStatus::Error.as_i32(), || {
+                let Some(handle) = DeviceHandle::from_raw(handle) else {
+                    return AbiStatus::InvalidArgument.as_i32();
+                };
+                device_status(
+                    teilbar_ext::with_device(handle, |device| {
+                        device.prepare(sample_rate, block_size)
+                    })
+                    .unwrap_or_else(unknown_device),
+                )
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_set_param(handle: u32, id: u64, value: f32) -> i32 {
+            catch_value(AbiStatus::Error.as_i32(), || {
+                let Some(handle) = DeviceHandle::from_raw(handle) else {
+                    return AbiStatus::InvalidArgument.as_i32();
+                };
+                device_status(
+                    teilbar_ext::with_device(handle, |device| device.set_param(id, value))
+                        .unwrap_or_else(unknown_device),
+                )
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_process(
+            handle: u32,
+            samples_ptr: i32,
+            frames: u32,
+            channels: u32,
+            sample_position: u64,
+        ) -> i32 {
+            catch_value(AbiStatus::Error.as_i32(), || {
+                let Some(handle) = DeviceHandle::from_raw(handle) else {
+                    return AbiStatus::InvalidArgument.as_i32();
+                };
+                unsafe {
+                    with_samples_mut(samples_ptr, frames, channels, |samples| {
+                        device_status(
+                            teilbar_ext::with_device(handle, |device| {
+                                device.process(frames, channels, samples, sample_position)
+                            })
+                            .unwrap_or_else(unknown_device),
+                        )
+                    })
+                }
+                .unwrap_or(AbiStatus::InvalidArgument.as_i32())
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_latency(handle: u32) -> u32 {
+            catch_value(0, || {
+                let Some(handle) = DeviceHandle::from_raw(handle) else {
+                    return 0;
+                };
+                teilbar_ext::with_device(handle, |device| device.latency()).unwrap_or(0)
+            })
+        }
+    };
+
+    let native_device_exports = quote! {
+        fn write_device_bytes(bytes: &[u8], out_ptr: *mut u8, out_cap: usize) -> isize {
+            unsafe {
+                with_bytes_mut_ptr(out_ptr, out_cap, |out| {
+                    let Ok(len) = isize::try_from(bytes.len()) else {
+                        return -1;
+                    };
+                    if bytes.len() > out.len() {
+                        return -1;
+                    }
+                    out[..bytes.len()].copy_from_slice(bytes);
+                    len
+                })
+            }
+            .unwrap_or(-1)
+        }
+
+        fn device_status(result: Result<(), teilbar_ext::ExtensionError>) -> i32 {
+            match result {
+                Ok(()) => AbiStatus::Ok.as_i32(),
+                Err(_) => AbiStatus::Error.as_i32(),
+            }
+        }
+
+        fn unknown_device() -> Result<(), teilbar_ext::ExtensionError> {
+            Err(teilbar_ext::ExtensionError::new("unknown device handle"))
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_types(out_ptr: *mut u8, out_cap: usize) -> isize {
+            catch_value(-1, || {
+                let Ok(bytes) = serde_json::to_vec(&teilbar_ext::device_types()) else {
+                    return -1;
+                };
+                write_device_bytes(&bytes, out_ptr, out_cap)
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_descriptor(
+            type_ptr: *const u8,
+            type_len: usize,
+            out_ptr: *mut u8,
+            out_cap: usize,
+        ) -> isize {
+            catch_value(-1, || {
+                unsafe {
+                    with_str_ptr(type_ptr, type_len, |type_id| {
+                        let Some(descriptor) = teilbar_ext::device_descriptor(type_id) else {
+                            return -1;
+                        };
+                        write_device_bytes(&descriptor, out_ptr, out_cap)
+                    })
+                }
+                .unwrap_or(-1)
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_create(type_ptr: *const u8, type_len: usize) -> u32 {
+            catch_value(0, || {
+                unsafe {
+                    with_str_ptr(type_ptr, type_len, |type_id| {
+                        teilbar_ext::create_device(type_id)
+                            .map_or(0, |handle| handle.get())
+                    })
+                }
+                .unwrap_or(0)
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_destroy(handle: u32) {
+            catch_unit(|| {
+                if let Some(handle) = DeviceHandle::from_raw(handle) {
+                    teilbar_ext::destroy_device(handle);
+                }
+            });
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_prepare(
+            handle: u32,
+            sample_rate: u32,
+            block_size: u32,
+        ) -> i32 {
+            catch_value(AbiStatus::Error.as_i32(), || {
+                let Some(handle) = DeviceHandle::from_raw(handle) else {
+                    return AbiStatus::InvalidArgument.as_i32();
+                };
+                device_status(
+                    teilbar_ext::with_device(handle, |device| {
+                        device.prepare(sample_rate, block_size)
+                    })
+                    .unwrap_or_else(unknown_device),
+                )
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_set_param(handle: u32, id: u64, value: f32) -> i32 {
+            catch_value(AbiStatus::Error.as_i32(), || {
+                let Some(handle) = DeviceHandle::from_raw(handle) else {
+                    return AbiStatus::InvalidArgument.as_i32();
+                };
+                device_status(
+                    teilbar_ext::with_device(handle, |device| device.set_param(id, value))
+                        .unwrap_or_else(unknown_device),
+                )
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_process(
+            handle: u32,
+            samples_ptr: *mut f32,
+            frames: u32,
+            channels: u32,
+            sample_position: u64,
+        ) -> i32 {
+            catch_value(AbiStatus::Error.as_i32(), || {
+                let Some(handle) = DeviceHandle::from_raw(handle) else {
+                    return AbiStatus::InvalidArgument.as_i32();
+                };
+                let frames = usize::try_from(frames).unwrap_or(0);
+                let channels = usize::try_from(channels).unwrap_or(0);
+                let total = frames.checked_mul(channels).unwrap_or(0);
+                if samples_ptr.is_null() || total > teilbar_ext::MAX_SAMPLES {
+                    return AbiStatus::InvalidArgument.as_i32();
+                }
+                let samples = unsafe { std::slice::from_raw_parts_mut(samples_ptr, total) };
+                device_status(
+                    teilbar_ext::with_device(handle, |device| {
+                        device.process(frames as u32, channels as u32, samples, sample_position)
+                    })
+                    .unwrap_or_else(unknown_device),
+                )
+            })
+        }
+
+        #[unsafe(no_mangle)]
+        pub extern "C" fn teilbar_device_latency(handle: u32) -> u32 {
+            catch_value(0, || {
+                let Some(handle) = DeviceHandle::from_raw(handle) else {
+                    return 0;
+                };
+                teilbar_ext::with_device(handle, |device| device.latency()).unwrap_or(0)
+            })
+        }
+    };
+
     let panic_guards = quote! {
         fn catch_status(f: impl FnOnce() -> i32) -> i32 {
             match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
@@ -384,8 +688,8 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
         mod #wasm_module {
             #![allow(unsafe_code)]
 
-            use teilbar_ext::abi::{alloc, free, with_bytes};
-            use teilbar_ext::{ABI_VERSION, AbiStatus, Extension, ExtensionPack};
+            use teilbar_ext::abi::{alloc, free, with_bytes, with_bytes_mut, with_samples_mut};
+            use teilbar_ext::{ABI_VERSION, AbiStatus, DeviceHandle, Extension, ExtensionPack};
 
             fn load_extension(extension: &mut ExtensionPack) {
                 extension.set_runtime_calls(std::sync::Arc::new(WasmRuntimeCalls));
@@ -442,6 +746,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             }
 
             #wasm_task_exports
+            #wasm_device_exports
         }
 
         #[cfg(not(target_arch = "wasm32"))]
@@ -450,8 +755,8 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
         mod #native_module {
             #![allow(unsafe_code)]
 
-            use teilbar_ext::abi::with_bytes_ptr;
-            use teilbar_ext::{ABI_VERSION, AbiStatus, Extension, ExtensionPack};
+            use teilbar_ext::abi::{with_bytes_mut_ptr, with_bytes_ptr, with_str_ptr};
+            use teilbar_ext::{ABI_VERSION, AbiStatus, DeviceHandle, Extension, ExtensionPack};
 
             fn load_extension(extension: &mut ExtensionPack) {
                 super::#entrypoint(extension);
@@ -521,6 +826,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             }
 
             #native_task_exports
+            #native_device_exports
         }
     };
     expanded.into()

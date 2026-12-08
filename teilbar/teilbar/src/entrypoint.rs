@@ -10,6 +10,7 @@ use crate::abi::ExtensionEngines;
 use crate::abi::ExtensionInstance as WasmInstance;
 use crate::abi::NativeInstance;
 use crate::call_state::RuntimeCallState;
+use crate::device::{DeviceBinding, DeviceSet, collect_devices};
 use crate::error::ExtensionError;
 
 pub(crate) trait Entrypoint: Send + Sync {
@@ -19,6 +20,7 @@ pub(crate) trait Entrypoint: Send + Sync {
     fn poll_task(&mut self, task: u64) -> Result<TaskPoll, ExtensionError>;
     fn release_task(&mut self, task: u64);
     fn update_assets(&mut self, bytes: &[u8]) -> Result<(), ExtensionError>;
+    fn devices(&mut self) -> Result<DeviceSet, ExtensionError>;
 }
 
 pub(crate) struct WasmEntrypoint {
@@ -114,16 +116,31 @@ impl Entrypoint for WasmEntrypoint {
         });
         instance.update_assets(bytes)
     }
+
+    fn devices(&mut self) -> Result<DeviceSet, ExtensionError> {
+        let instance = WasmInstance::instantiate(
+            self.engines.engine(),
+            &self.module,
+            &self.id,
+            Arc::clone(&self.calls),
+        )?;
+        collect_devices(DeviceBinding::Wasm(instance))
+            .map_err(|error| ExtensionError::Abi(error.to_string()))
+    }
 }
 
 pub(crate) struct NativeEntrypoint {
     instance: NativeInstance,
+    path: std::path::PathBuf,
+    calls: Arc<RuntimeCallState>,
 }
 
 impl NativeEntrypoint {
     pub(crate) fn new(path: &Path, calls: Arc<RuntimeCallState>) -> Result<Self, ExtensionError> {
         Ok(Self {
-            instance: NativeInstance::load(path, calls)?,
+            instance: NativeInstance::load(path, Arc::clone(&calls))?,
+            path: path.to_owned(),
+            calls,
         })
     }
 }
@@ -147,6 +164,12 @@ impl Entrypoint for NativeEntrypoint {
     }
     fn update_assets(&mut self, bytes: &[u8]) -> Result<(), ExtensionError> {
         self.instance.update_assets(bytes)
+    }
+
+    fn devices(&mut self) -> Result<DeviceSet, ExtensionError> {
+        let instance = NativeInstance::load(&self.path, Arc::clone(&self.calls))?;
+        collect_devices(DeviceBinding::Native(instance))
+            .map_err(|error| ExtensionError::Abi(error.to_string()))
     }
 }
 
@@ -181,5 +204,9 @@ impl Entrypoint for InternalEntrypoint {
     }
     fn update_assets(&mut self, _bytes: &[u8]) -> Result<(), ExtensionError> {
         Ok(())
+    }
+
+    fn devices(&mut self) -> Result<DeviceSet, ExtensionError> {
+        Ok(DeviceSet::empty())
     }
 }

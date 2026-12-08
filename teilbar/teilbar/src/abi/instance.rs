@@ -14,6 +14,8 @@ use crate::call_state::{QueuedCall, RuntimeCallState};
 use crate::error::{ExtensionError, wasm_err};
 use crate::wire::check_status;
 
+type DeviceProcessFunc = TypedFunc<(u32, i32, u32, u32, u64), i32>;
+
 pub(crate) struct ExtensionInstance {
     pub(super) store: Store<RuntimeState>,
     pub(super) memory: Memory,
@@ -28,6 +30,14 @@ pub(crate) struct ExtensionInstance {
     unload: Option<TypedFunc<(), i32>>,
     registrations: Option<TypedFunc<(), i64>>,
     update_assets: Option<TypedFunc<(i32, i32), i32>>,
+    pub(super) device_types: Option<TypedFunc<(i32, i32), i32>>,
+    pub(super) device_descriptor: Option<TypedFunc<(i32, i32, i32, i32), i32>>,
+    pub(super) device_create: Option<TypedFunc<(i32, i32), i32>>,
+    pub(super) device_destroy: Option<TypedFunc<u32, ()>>,
+    pub(super) device_prepare: Option<TypedFunc<(u32, u32, u32), i32>>,
+    pub(super) device_set_param: Option<TypedFunc<(u32, u64, f32), i32>>,
+    pub(super) device_process: Option<DeviceProcessFunc>,
+    pub(super) device_latency: Option<TypedFunc<u32, u32>>,
 }
 
 impl ExtensionInstance {
@@ -122,6 +132,30 @@ impl ExtensionInstance {
         let update_assets = instance
             .get_typed_func::<(i32, i32), i32>(&mut store, "teilbar_ext_update_assets")
             .ok();
+        let device_types = instance
+            .get_typed_func::<(i32, i32), i32>(&mut store, "teilbar_device_types")
+            .ok();
+        let device_descriptor = instance
+            .get_typed_func::<(i32, i32, i32, i32), i32>(&mut store, "teilbar_device_descriptor")
+            .ok();
+        let device_create = instance
+            .get_typed_func::<(i32, i32), i32>(&mut store, "teilbar_device_create")
+            .ok();
+        let device_destroy = instance
+            .get_typed_func::<u32, ()>(&mut store, "teilbar_device_destroy")
+            .ok();
+        let device_prepare = instance
+            .get_typed_func::<(u32, u32, u32), i32>(&mut store, "teilbar_device_prepare")
+            .ok();
+        let device_set_param = instance
+            .get_typed_func::<(u32, u64, f32), i32>(&mut store, "teilbar_device_set_param")
+            .ok();
+        let device_process = instance
+            .get_typed_func::<(u32, i32, u32, u32, u64), i32>(&mut store, "teilbar_device_process")
+            .ok();
+        let device_latency = instance
+            .get_typed_func::<u32, u32>(&mut store, "teilbar_device_latency")
+            .ok();
 
         Ok(Self {
             store,
@@ -137,6 +171,14 @@ impl ExtensionInstance {
             unload,
             registrations,
             update_assets,
+            device_types,
+            device_descriptor,
+            device_create,
+            device_destroy,
+            device_prepare,
+            device_set_param,
+            device_process,
+            device_latency,
         })
     }
 
@@ -267,7 +309,7 @@ impl ExtensionInstance {
             .map_err(|error| ExtensionError::Abi(format!("decode invoke response: {error}")))
     }
 
-    fn reset_fuel(&mut self) -> Result<(), ExtensionError> {
+    pub(super) fn reset_fuel(&mut self) -> Result<(), ExtensionError> {
         self.store.set_fuel(FUEL_PER_CALL).map_err(wasm_err)
     }
 }

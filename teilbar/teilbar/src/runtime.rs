@@ -367,6 +367,12 @@ impl RuntimeBuilder {
                 error: extension.error.clone(),
             })
             .collect();
+        let mut external_devices = BTreeMap::new();
+        for entrypoint in entrypoints.values_mut() {
+            for (type_id, instance) in entrypoint.devices()?.instances {
+                external_devices.insert(type_id, instance);
+            }
+        }
         let by_key = loaded
             .into_iter()
             .map(|extension| (extension.key, Arc::new(extension)))
@@ -383,6 +389,7 @@ impl RuntimeBuilder {
             points,
             infos,
         });
+        context_calls.set_external_devices(external_devices);
         context_calls.install_self();
         let runtime = new_runtime_bridge(Arc::clone(&loaded), Arc::clone(&self.calls), entrypoints);
         Ok(Runtime {
