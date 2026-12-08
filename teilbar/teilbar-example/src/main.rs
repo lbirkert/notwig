@@ -3,6 +3,8 @@
 #[path = "ext-core/mod.rs"]
 mod ext_core;
 
+use std::time::Instant;
+
 use eframe::egui;
 use ext_core::{
     AppEp, ContentEp, ContentView, CountStatus, DemoApp, HeaderEp, HeaderView, NavigationEp,
@@ -16,10 +18,26 @@ struct ExampleWindow {
     ui_host: UiHost,
     cx: Cx,
     runtime: Runtime,
+    last_frame: Instant,
+    fps: f64,
 }
 
 impl eframe::App for ExampleWindow {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let now = Instant::now();
+        let delta = now.duration_since(self.last_frame).as_secs_f64();
+        self.last_frame = now;
+        if delta > 0.0 {
+            let instant = 1.0 / delta;
+            self.fps = if self.fps == 0.0 {
+                instant
+            } else {
+                self.fps * 0.9 + instant * 0.1
+            };
+        }
+        ctx.request_repaint();
+        let fps = self.fps;
+
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| {
@@ -33,6 +51,9 @@ impl eframe::App for ExampleWindow {
                             fallback.label(format!("draw error: {error}"));
                             fallback
                         })
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                    ui.label(format!("{fps:.0} FPS"));
                 });
             });
     }
@@ -82,6 +103,8 @@ fn main() -> eframe::Result<()> {
                 ui_host: UiHost::new(cc.egui_ctx.clone()),
                 cx,
                 runtime,
+                last_frame: Instant::now(),
+                fps: 0.0,
             }))
         }),
     )
@@ -110,4 +133,17 @@ mod tests {
         assert!(frame.scene.size.x <= rect.width() + 0.5);
         assert!(frame.scene.size.y <= rect.height() + 0.5);
     }
+}
+
+#[test]
+fn navigation_switches_page() {
+    use crate::ext_core::Page;
+    let (runtime, cx) = build_runtime();
+    runtime
+        .block_on(cx.extension(NavigationEp).select(Page::Extensions))
+        .expect("select");
+    let page = runtime
+        .block_on(cx.extension(NavigationEp).page())
+        .expect("page");
+    assert_eq!(page, Page::Extensions);
 }
