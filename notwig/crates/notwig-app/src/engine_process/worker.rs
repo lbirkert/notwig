@@ -1,12 +1,12 @@
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
+use crate::extensions::device::TeilbarDeviceFactory;
 use notwig_core::dsp::{
     CompositeDeviceFactory, DeviceFactory, MonitorRegistry, StockDeviceFactory,
 };
 use notwig_engine::plugins::PluginHost;
 use notwig_engine::{Engine, EngineControl, EngineControlUpdate, PluginDeviceFactory};
-use notwig_ext::ExtensionHost;
 
 use super::protocol::{EngineReply, WireBuild};
 use crate::audio::{AudioService, AudioSettings};
@@ -362,9 +362,9 @@ fn build_runtime(
 ) -> Result<Box<notwig_engine::PreparedRuntime>, String> {
     let mut factories: Vec<Arc<dyn DeviceFactory>> = vec![Arc::new(StockDeviceFactory)];
     if let Some(root) = build.extension_root {
-        let host = ExtensionHost::load(&root, &build.extension_settings)
-            .map_err(|error| format!("load extensions: {error}"))?;
-        factories.push(host.factory());
+        let runtime = crate::extensions::panel::build_runtime(&root)
+            .ok_or_else(|| "load extensions: runtime failed".to_owned())?;
+        factories.push(Arc::new(TeilbarDeviceFactory::new(runtime)));
     }
     let plugin_factory: Arc<dyn DeviceFactory> = Arc::new(PluginDeviceFactory::with_monitors(
         PluginHost::new(),

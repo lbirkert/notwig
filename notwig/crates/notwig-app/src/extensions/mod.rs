@@ -1,10 +1,11 @@
 #[cfg(any(target_arch = "wasm32", test))]
 use std::collections::BTreeSet;
 
-mod device;
+pub(crate) mod device;
 mod index;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
+pub(crate) mod panel;
 #[cfg(target_arch = "wasm32")]
 mod web;
 

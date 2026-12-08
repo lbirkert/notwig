@@ -5,14 +5,15 @@ use std::sync::Arc;
 use std::sync::mpsc;
 
 use super::device::TeilbarDeviceFactory;
-use notwig_contracts::{CommandsEp, PACK};
+use super::panel::{TeilbarPanelHost, build_runtime as build_panel_runtime};
+use notwig_contracts::CommandsEp;
 use notwig_core::dsp::{DeviceFactory, DeviceSpec};
-use notwig_ext::{ExtensionHost, InstalledExtension, install_zip_bytes, uninstall};
 use notwig_ext_api::{
     AudioSubEditorDescriptor, AudioSubEditorHost, CommandContext, CommandDescriptor, CommandEffect,
     DevicePanelHost, ExtensionConfig, ExtensionIndexEntry, ExtensionInfo,
 };
-use teilbar::{Runtime, RuntimeConfig};
+use teilbar::Runtime;
+use teilbar_container::{InstalledPack, install_pack_zip_bytes, uninstall};
 
 use super::ExtensionEvent;
 use super::index::{
@@ -23,11 +24,10 @@ use super::index::{
 const MAX_ARCHIVE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_ICON_BYTES: usize = 4 * 1024 * 1024;
 
-type InstallResult = Result<(InstalledExtension, String), String>;
+type InstallResult = Result<(InstalledPack, String), String>;
 
 pub(crate) struct ExtensionManager {
     config: ExtensionConfig,
-    host: Option<ExtensionHost>,
     runtime: Option<Arc<Runtime>>,
     infos: Vec<ExtensionInfo>,
     index_entries: Vec<ExtensionIndexEntry>,
@@ -45,7 +45,6 @@ impl ExtensionManager {
         let config = load_config();
         let mut manager = Self {
             config,
-            host: None,
             runtime: None,
             infos: Vec::new(),
             index_entries: Vec::new(),
@@ -66,19 +65,13 @@ impl ExtensionManager {
             self.error = Some("Could not locate the extensions directory.".into());
             return;
         };
-        match ExtensionHost::load(&root, &self.config.settings) {
-            Ok(host) => {
-                self.infos = host.infos().to_vec();
-                self.host = Some(host);
-                self.error = None;
-            }
-            Err(error) => {
-                self.infos.clear();
-                self.host = None;
-                self.error = Some(error.to_string());
-            }
+        self.runtime = build_panel_runtime(&root);
+        self.infos = self.config_infos(&root);
+        if self.runtime.is_none() {
+            self.error = Some("Could not load the extension runtime.".into());
+        } else {
+            self.error = None;
         }
-        self.runtime = Self::build_runtime(&root);
     }
 
     pub(crate) fn poll(&mut self) -> Vec<ExtensionEvent> {
@@ -147,6 +140,68 @@ impl ExtensionManager {
         }
     }
 
+    fn config_infos(&self, root: &std::path::Path) -> Vec<ExtensionInfo> {
+        use notwig_ext_api::{ExtensionCapability, ExtensionStatus};
+        let Ok(report) = teilbar_container::discover(root) else {
+            return Vec::new();
+        };
+        report
+            .extensions
+            .into_iter()
+            .map(|discovered| {
+                let manifest = discovered.manifest;
+                let enabled = self
+                    .config
+                    .settings
+                    .get(&manifest.id)
+                    .is_none_or(|setting| setting.enabled);
+                let capabilities = manifest
+                    .capabilities
+                    .iter()
+                    .filter_map(|capability| match capability.as_str() {
+                        "device" => Some(ExtensionCapability::Device),
+                        "ui.panel" => Some(ExtensionCapability::UiPanel),
+                        "command" => Some(ExtensionCapability::Command),
+                        "audio_editor" => Some(ExtensionCapability::AudioEditor),
+                        "bottom_panel" => Some(ExtensionCapability::BottomPanel),
+                        _ => None,
+                    })
+                    .collect();
+                let status = if !enabled {
+                    ExtensionStatus::Disabled
+                } else if self.runtime.is_some() {
+                    ExtensionStatus::Loaded
+                } else {
+                    ExtensionStatus::Failed
+                };
+                let installed_hash = self
+                    .config
+                    .settings
+                    .get(&manifest.id)
+                    .and_then(|setting| setting.installed_hash.clone());
+                ExtensionInfo {
+                    id: manifest.id,
+                    name: manifest.name,
+                    vendor: manifest.vendor,
+                    version: manifest.version,
+                    description: manifest.description,
+                    image_path: manifest.image.map(|image| discovered.dir.join(image)),
+                    capabilities,
+                    status,
+                    enabled,
+                    device_count: 0,
+                    targets: manifest
+                        .entrypoints
+                        .iter()
+                        .map(|entry| entry.target.clone())
+                        .collect(),
+                    installed_hash,
+                    error: None,
+                }
+            })
+            .collect()
+    }
+
     pub(crate) fn specs(&self) -> Vec<DeviceSpec> {
         self.runtime
             .as_ref()
@@ -160,14 +215,6 @@ impl ExtensionManager {
                     .collect()
             })
             .unwrap_or_default()
-    }
-
-    fn build_runtime(root: &std::path::Path) -> Option<Arc<Runtime>> {
-        let builder = Runtime::builder(RuntimeConfig::default()).add_internal(PACK, |pack| {
-            pack.defines(CommandsEp);
-        });
-        let builder = teilbar_container::add_directory(builder, root).ok()?;
-        builder.build().ok().map(Arc::new)
     }
 
     pub(crate) fn commands(&self) -> Vec<CommandDescriptor> {
@@ -185,10 +232,17 @@ impl ExtensionManager {
     }
 
     pub(crate) fn audio_sub_editors(&self) -> Vec<AudioSubEditorDescriptor> {
-        self.host
-            .as_ref()
-            .map(ExtensionHost::audio_sub_editors)
-            .unwrap_or_default()
+        let Some(runtime) = &self.runtime else {
+            return Vec::new();
+        };
+        let cx = runtime.context();
+        let Ok(handles) = cx.extensions(notwig_contracts::AudioSubEditorEp) else {
+            return Vec::new();
+        };
+        handles
+            .into_iter()
+            .filter_map(|handle| runtime.block_on(handle.descriptor()).ok())
+            .collect()
     }
 
     pub(crate) fn execute_command(
@@ -224,15 +278,22 @@ impl ExtensionManager {
     }
 
     pub(crate) fn audio_sub_editor_host(&self) -> Option<Box<dyn AudioSubEditorHost>> {
-        self.host.as_ref().map(ExtensionHost::audio_sub_editor_host)
+        self.runtime.as_ref().map(|runtime| {
+            Box::new(TeilbarPanelHost::new(Arc::clone(runtime))) as Box<dyn AudioSubEditorHost>
+        })
     }
 
     pub(crate) fn bottom_panel_host(&self) -> Option<Box<dyn notwig_ext_api::BottomPanelHost>> {
-        self.host.as_ref().map(ExtensionHost::bottom_panel_host)
+        self.runtime.as_ref().map(|runtime| {
+            Box::new(TeilbarPanelHost::new(Arc::clone(runtime)))
+                as Box<dyn notwig_ext_api::BottomPanelHost>
+        })
     }
 
     pub(crate) fn panel_host(&self) -> Option<Box<dyn DevicePanelHost>> {
-        self.host.as_ref().map(ExtensionHost::panel_host)
+        self.runtime.as_ref().map(|runtime| {
+            Box::new(TeilbarPanelHost::new(Arc::clone(runtime))) as Box<dyn DevicePanelHost>
+        })
     }
 
     pub(crate) fn engine_runtime(&self) -> Option<crate::engine_build::EngineExtensionRuntime> {
@@ -337,7 +398,7 @@ impl ExtensionManager {
         std::thread::spawn(move || {
             let result = read_source_bytes(&download.url).and_then(|bytes| {
                 verify_sha256(&bytes, &download.hash)?;
-                install_zip_bytes(&root, &bytes, Some(&entry.id))
+                install_pack_zip_bytes(&root, &bytes, Some(&entry.id))
                     .map(|installed| (installed, hash))
                     .map_err(|error| error.to_string())
             });
@@ -360,7 +421,7 @@ impl ExtensionManager {
                 .map_err(|error| format!("read {}: {error}", path.display()))
                 .and_then(|bytes| {
                     let hash = sha256_hex(&bytes);
-                    install_zip_bytes(&root, &bytes, None)
+                    install_pack_zip_bytes(&root, &bytes, None)
                         .map(|installed| (installed, hash))
                         .map_err(|error| error.to_string())
                 });

@@ -139,3 +139,19 @@ pub trait BottomPanel {
 /// Stable host point id for bottom panels.
 #[teilbar_ext_point(PACK, BottomPanel, id = "notwig.bottom_panel", count = 0..)]
 pub struct BottomPanelEp;
+
+/// Extension-drawn device panel keyed by device type id.
+#[teilbar_ext_trait]
+pub trait DevicePanel {
+    async fn descriptor(&self, cx: &Cx) -> Result<String, ExtensionError>;
+
+    async fn draw(
+        &self,
+        cx: &Cx,
+        context: notwig_core::DeviceDrawContext,
+    ) -> Result<notwig_core::PanelFrame, ExtensionError>;
+}
+
+/// Host point id for device panels.
+#[teilbar_ext_point(PACK, DevicePanel, id = "notwig.device_panel", count = 0..)]
+pub struct DevicePanelEp;
