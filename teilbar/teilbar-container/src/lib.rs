@@ -31,9 +31,11 @@ pub fn add_directory(
             .extension()
             .is_some_and(|ext| ext == "wasm")
         {
-            builder = builder.add_wasm(discovered.entry_path)?;
+            builder =
+                builder.add_wasm_named(discovered.manifest.id.clone(), discovered.entry_path)?;
         } else {
-            builder = builder.add_shared_object(discovered.entry_path)?;
+            builder = builder
+                .add_shared_object_named(discovered.manifest.id.clone(), discovered.entry_path);
         }
     }
     Ok(builder)

@@ -55,17 +55,30 @@ pub struct RuntimeBuilder {
 
 enum Source {
     Wasm {
+        name: String,
         module: Module,
         key: ExtensionKey,
     },
     Native {
+        name: String,
         path: PathBuf,
         key: ExtensionKey,
     },
     Internal {
+        name: String,
         extension: Arc<teilbar_ext::Extension>,
         key: ExtensionKey,
     },
+}
+
+impl Source {
+    fn name(&self) -> &str {
+        match self {
+            Self::Wasm { name, .. } | Self::Native { name, .. } | Self::Internal { name, .. } => {
+                name
+            }
+        }
+    }
 }
 
 impl RuntimeBuilder {
@@ -87,14 +100,32 @@ impl RuntimeBuilder {
         key
     }
 
-    /// Adds a WASM entrypoint from a file.
-    pub fn add_wasm(mut self, path: impl AsRef<Path>) -> Result<Self, ExtensionError> {
+    /// Adds a WASM entrypoint from a file with an explicit pack name.
+    pub fn add_wasm_named(
+        mut self,
+        name: impl Into<String>,
+        path: impl AsRef<Path>,
+    ) -> Result<Self, ExtensionError> {
         let path = path.as_ref();
         let module = Module::from_file(self.engines.engine(), path)
             .map_err(|error| ExtensionError::Wasm(error.to_string()))?;
         let key = self.key();
-        self.sources.push(Source::Wasm { module, key });
+        self.sources.push(Source::Wasm {
+            name: name.into(),
+            module,
+            key,
+        });
         Ok(self)
+    }
+
+    /// Adds a WASM entrypoint from a file, named after the file stem.
+    pub fn add_wasm(self, path: impl AsRef<Path>) -> Result<Self, ExtensionError> {
+        let path = path.as_ref();
+        let name = path.file_stem().map_or_else(
+            || "wasm".to_owned(),
+            |stem| stem.to_string_lossy().into_owned(),
+        );
+        self.add_wasm_named(name, path)
     }
 
     /// Adds a WASM entrypoint from bytes.
@@ -102,18 +133,39 @@ impl RuntimeBuilder {
         let module = Module::new(self.engines.engine(), bytes)
             .map_err(|error| ExtensionError::Wasm(error.to_string()))?;
         let key = self.key();
-        self.sources.push(Source::Wasm { module, key });
-        Ok(self)
-    }
-
-    /// Adds a native shared object.
-    pub fn add_shared_object(mut self, path: impl AsRef<Path>) -> Result<Self, ExtensionError> {
-        let key = self.key();
-        self.sources.push(Source::Native {
-            path: path.as_ref().to_owned(),
+        self.sources.push(Source::Wasm {
+            name: "bytes".to_owned(),
+            module,
             key,
         });
         Ok(self)
+    }
+
+    /// Adds a native shared object with an explicit pack name.
+    #[must_use]
+    pub fn add_shared_object_named(
+        mut self,
+        name: impl Into<String>,
+        path: impl AsRef<Path>,
+    ) -> Self {
+        let key = self.key();
+        self.sources.push(Source::Native {
+            name: name.into(),
+            path: path.as_ref().to_owned(),
+            key,
+        });
+        self
+    }
+
+    /// Adds a native shared object, named after the file stem.
+    #[must_use]
+    pub fn add_shared_object(self, path: impl AsRef<Path>) -> Self {
+        let path = path.as_ref();
+        let name = path.file_stem().map_or_else(
+            || "native".to_owned(),
+            |stem| stem.to_string_lossy().into_owned(),
+        );
+        self.add_shared_object_named(name, path)
     }
 
     /// Adds an in-process extension pack. Loader ids are opaque; names belong to containers.
@@ -123,11 +175,12 @@ impl RuntimeBuilder {
         config: ExtensionPackConfig,
         build: impl FnOnce(&mut ExtensionPack),
     ) -> Self {
-        let _ = config;
+        let name = config.name.to_owned();
         let mut pack = ExtensionPack::new();
         build(&mut pack);
         let key = self.key();
         self.sources.push(Source::Internal {
+            name,
             extension: Arc::new(pack.into_runtime()),
             key,
         });
@@ -139,9 +192,11 @@ impl RuntimeBuilder {
         let mut entrypoints: BTreeMap<ExtensionKey, Box<dyn Entrypoint>> = BTreeMap::new();
         let mut internal: BTreeMap<ExtensionKey, Arc<teilbar_ext::Extension>> = BTreeMap::new();
         let mut loaded = Vec::new();
+        self.sources
+            .sort_by(|left, right| left.name().cmp(right.name()));
         for source in self.sources.drain(..) {
             let (key, entrypoint) = match source {
-                Source::Wasm { module, key } => {
+                Source::Wasm { module, key, .. } => {
                     let id = key.get().to_string();
                     let entrypoint = WasmEntrypoint::new(
                         Arc::clone(&self.engines),
@@ -151,11 +206,11 @@ impl RuntimeBuilder {
                     );
                     (key, Box::new(entrypoint) as Box<dyn Entrypoint>)
                 }
-                Source::Native { path, key } => {
+                Source::Native { path, key, .. } => {
                     let entrypoint = NativeEntrypoint::new(&path, Arc::clone(&self.calls))?;
                     (key, Box::new(entrypoint) as Box<dyn Entrypoint>)
                 }
-                Source::Internal { extension, key } => {
+                Source::Internal { extension, key, .. } => {
                     internal.insert(key, Arc::clone(&extension));
                     let entrypoint = InternalEntrypoint::new(extension);
                     (key, Box::new(entrypoint) as Box<dyn Entrypoint>)
