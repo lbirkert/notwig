@@ -1,14 +1,16 @@
 #![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 use teilbar_ext::{
-    Extension, ExtensionError, ExtensionPoint, RemoteTarget, RuntimeRequest, teilbar_ext_point,
-    teilbar_ext_trait,
+    Extension, ExtensionError, ExtensionPackConfig, ExtensionPoint, RemoteTarget, RuntimeRequest,
+    teilbar_ext_point, teilbar_ext_trait,
 };
 
-#[teilbar_ext_point(Echo, count = 1)]
+#[teilbar_ext_point(PACK, Echo, count = 1)]
 pub struct EchoPoint;
 
-#[teilbar_ext_point(Echo)]
+#[teilbar_ext_point(PACK, Echo)]
 pub struct ManyEchoPoint;
+
+pub const PACK: ExtensionPackConfig = ExtensionPackConfig::new("test.pack", "Test Pack", "test");
 
 #[teilbar_ext_trait]
 pub trait Echo {
@@ -48,7 +50,7 @@ fn counter_ids_allow_the_same_type_twice() {
         .expect("second contract");
     assert_eq!(
         extension
-            .extension_calls(<ManyEchoPoint as ExtensionPoint>::ID)
+            .extension_calls(&<ManyEchoPoint as ExtensionPoint>::id())
             .count(),
         2
     );
@@ -80,7 +82,7 @@ fn macro_contract_round_trip() {
         .expect("matching contract");
 
     let implementation_id = extension
-        .extension_calls(<EchoPoint as ExtensionPoint>::ID)
+        .extension_calls(&<EchoPoint as ExtensionPoint>::id())
         .next()
         .expect("registered implementation")
         .0

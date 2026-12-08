@@ -52,6 +52,9 @@ pub struct PackRegistrations {
     /// Points this pack replaces globally.
     #[serde(default)]
     pub replaces: Vec<String>,
+    /// Points declared with `requires`.
+    #[serde(default)]
+    pub requires: Vec<String>,
     /// Points used by `add`/`replace` but not defined by this pack.
     #[serde(default)]
     pub dependencies: Vec<String>,
@@ -68,6 +71,7 @@ impl Default for PackRegistrations {
             points: Vec::new(),
             typed_interfaces: Vec::new(),
             replaces: Vec::new(),
+            requires: Vec::new(),
             dependencies: Vec::new(),
         }
     }

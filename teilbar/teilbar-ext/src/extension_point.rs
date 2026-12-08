@@ -12,8 +12,8 @@ pub trait ExtensionPoint: Copy + Send + Sync + 'static {
     /// Wrapper that stores one implementation of this point's interface.
     type Instance<I>;
 
-    /// Stable namespaced id.
-    const ID: &'static str;
+    /// Stable namespaced id, derived from the pack config and point name.
+    fn id() -> String;
 
     /// Minimum number of implementations required on this point.
     const MIN_COUNT: u32;

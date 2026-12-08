@@ -12,18 +12,19 @@ use std::sync::{Arc, Mutex};
 
 use app::DemoApp;
 use content::ContentView;
-use contract::{AppPoint, ContentPoint, HeaderPoint, Page, SidebarPoint, StatusPoint};
+use contract::{AppPoint, ContentPoint, HeaderPoint, PACK, Page, SidebarPoint, StatusPoint};
 use eframe::egui;
 use header::HeaderView;
 use sidebar::SidebarView;
 use status::{CountStatus, VersionStatus};
-use teilbar_ext::{Cx, Extension, LocalRuntimeCalls, UiBuilder, UiInput, block_on};
+use teilbar::{Runtime, RuntimeConfig};
+use teilbar_ext::{Cx, ExtensionPack, UiBuilder, UiInput};
 use teilbar_ui::UiHost;
 
 struct ExampleWindow {
     ui_host: UiHost,
     cx: Cx,
-    _extension: Arc<Extension>,
+    runtime: Runtime,
 }
 
 impl eframe::App for ExampleWindow {
@@ -34,50 +35,52 @@ impl eframe::App for ExampleWindow {
                 let rect = ui.max_rect();
                 let _frame = self.ui_host.show(ctx, rect, |builder| {
                     let root = self.cx.extension(AppPoint);
-                    block_on(root.draw(builder)).unwrap_or_else(|error| {
-                        let mut fallback = UiBuilder::new(rect, UiInput::default());
-                        fallback.label(format!("draw error: {error}"));
-                        fallback
-                    })
+                    self.runtime
+                        .block_on(root.draw(builder))
+                        .unwrap_or_else(|error| {
+                            let mut fallback = UiBuilder::new(rect, UiInput::default());
+                            fallback.label(format!("draw error: {error}"));
+                            fallback
+                        })
                 });
             });
     }
 }
 
-fn build_runtime() -> (Arc<Extension>, Cx) {
+fn build(pack: &mut ExtensionPack) {
     let page = Arc::new(Mutex::new(Page::Home));
-    let mut extension = Extension::new();
 
-    extension
-        .register_extension(HeaderPoint, HeaderView)
-        .expect("header contract");
-    extension
-        .register_extension(SidebarPoint, SidebarView::new(Arc::clone(&page)))
-        .expect("sidebar contract");
-    extension
-        .register_extension(ContentPoint, ContentView::new(page))
-        .expect("content contract");
-    extension
-        .register_extension(StatusPoint, VersionStatus)
-        .expect("version status contract");
-    extension
-        .register_extension(StatusPoint, CountStatus::new("5 regions · 6 points"))
-        .expect("count status contract");
-    extension
-        .register_extension(StatusPoint, CountStatus::new("direct in-process dispatch"))
-        .expect("count status contract");
-    extension
-        .register_extension(AppPoint, DemoApp)
-        .expect("app contract");
+    pack.defines(AppPoint);
+    pack.defines(HeaderPoint);
+    pack.defines(SidebarPoint);
+    pack.defines(ContentPoint);
+    pack.defines(StatusPoint);
 
-    let extension = extension.into_shared();
-    let cx = extension.root_cx(Arc::new(LocalRuntimeCalls), 1);
-    (extension, cx)
+    pack.adds(HeaderPoint, || HeaderView);
+    let sidebar_page = Arc::clone(&page);
+    let content_page = Arc::clone(&page);
+    pack.adds(SidebarPoint, move || SidebarView::new(sidebar_page));
+    pack.adds(ContentPoint, move || ContentView::new(content_page));
+    pack.adds(StatusPoint, || VersionStatus);
+    pack.adds(StatusPoint, || CountStatus::new("5 regions · 6 points"));
+    pack.adds(StatusPoint, || {
+        CountStatus::new("direct in-process dispatch")
+    });
+    pack.adds(AppPoint, || DemoApp);
+}
+
+fn build_runtime() -> (Runtime, Cx) {
+    let runtime = Runtime::builder(RuntimeConfig::default())
+        .add_internal(PACK, build)
+        .build()
+        .expect("example pack");
+    let cx = runtime.context();
+    (runtime, cx)
 }
 
 fn main() -> eframe::Result<()> {
     tracing_subscriber::fmt::init();
-    let (extension, cx) = build_runtime();
+    let (runtime, cx) = build_runtime();
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size([900.0, 600.0]),
@@ -91,7 +94,7 @@ fn main() -> eframe::Result<()> {
             Ok(Box::new(ExampleWindow {
                 ui_host: UiHost::new(cc.egui_ctx.clone()),
                 cx,
-                _extension: extension,
+                runtime,
             }))
         }),
     )
@@ -103,7 +106,7 @@ mod tests {
 
     #[test]
     fn composes_the_application() {
-        let (_extension, cx) = build_runtime();
+        let (runtime, cx) = build_runtime();
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 600.0));
         let context = egui::Context::default();
         let mut host = UiHost::new(context.clone());
@@ -111,11 +114,13 @@ mod tests {
         let _ = context.run(egui::RawInput::default(), |context| {
             frame = Some(host.show(context, rect, |builder| {
                 let root = cx.extension(AppPoint);
-                block_on(root.draw(builder)).unwrap_or_else(|error| {
-                    let mut fallback = UiBuilder::new(rect, UiInput::default());
-                    fallback.label(format!("draw error: {error}"));
-                    fallback
-                })
+                runtime
+                    .block_on(root.draw(builder))
+                    .unwrap_or_else(|error| {
+                        let mut fallback = UiBuilder::new(rect, UiInput::default());
+                        fallback.label(format!("draw error: {error}"));
+                        fallback
+                    })
             }));
         });
         let frame = frame.expect("one UI frame");

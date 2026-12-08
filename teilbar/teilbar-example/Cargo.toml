@@ -13,6 +13,7 @@ name = "teilbar-example"
 path = "src/main.rs"
 
 [dependencies]
+teilbar = { path = "../teilbar" }
 teilbar-ext = { path = "../teilbar-ext" }
 teilbar-ui = { path = "../teilbar-ui", features = ["paint"] }
 eframe.workspace = true

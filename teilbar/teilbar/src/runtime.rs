@@ -9,8 +9,8 @@ use std::pin::Pin;
 use std::task::{Context as TaskContext, Poll, Waker};
 use teilbar_ext::{Cx, ExtensionError as ExtError, TaskPoll};
 use teilbar_ext::{
-    ExtensionPackBuilder, ExtensionPointDescriptor, PackRegistrations, PackStatus, RemoteTarget,
-    RuntimeRequest,
+    ExtensionPack, ExtensionPackConfig, ExtensionPointDescriptor, PackRegistrations, PackStatus,
+    RemoteTarget, RuntimeRequest,
 };
 use wasmtime::Module;
 
@@ -118,8 +118,13 @@ impl RuntimeBuilder {
 
     /// Adds an in-process extension pack. Loader ids are opaque; names belong to containers.
     #[must_use]
-    pub fn add_internal(mut self, build: impl FnOnce(&mut ExtensionPackBuilder)) -> Self {
-        let mut pack = ExtensionPackBuilder::new();
+    pub fn add_internal(
+        mut self,
+        config: ExtensionPackConfig,
+        build: impl FnOnce(&mut ExtensionPack),
+    ) -> Self {
+        let _ = config;
+        let mut pack = ExtensionPack::new();
         build(&mut pack);
         let key = self.key();
         self.sources.push(Source::Internal {

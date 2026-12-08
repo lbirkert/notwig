@@ -21,6 +21,9 @@ pub enum Error {
     /// A JSON read or write failure.
     #[error(transparent)]
     Json(#[from] serde_json::Error),
+    /// A TOML read or write failure.
+    #[error(transparent)]
+    Toml(#[from] toml::de::Error),
 }
 
 impl Error {

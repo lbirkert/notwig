@@ -29,6 +29,7 @@ pub struct Extension {
     last_task_bytes: Mutex<Vec<u8>>,
     add_points: BTreeSet<String>,
     replace_points: BTreeSet<String>,
+    required_points: BTreeSet<String>,
     dependencies: BTreeSet<String>,
     next_task: AtomicU64,
     next_implementation: AtomicU64,
@@ -54,6 +55,7 @@ impl Extension {
             last_task_bytes: Mutex::new(Vec::new()),
             add_points: BTreeSet::new(),
             replace_points: BTreeSet::new(),
+            required_points: BTreeSet::new(),
             dependencies: BTreeSet::new(),
             next_task: AtomicU64::new(0),
             next_implementation: AtomicU64::new(0),
@@ -115,11 +117,11 @@ impl Extension {
         P::Instance<I>: ErasedExtensionInstance + 'static,
     {
         let implementation_id = implementation_id.into();
-        let entries = self.typed_extensions.entry(P::ID.to_owned()).or_default();
+        let entries = self.typed_extensions.entry(P::id()).or_default();
         if entries.contains_key(&implementation_id) {
             return Err(RegistrationError::new(format!(
                 "duplicate implementation id `{implementation_id}` on point {}",
-                P::ID
+                P::id()
             )));
         }
         let instance: P::Instance<I> = instance.into();
@@ -379,6 +381,10 @@ impl Extension {
         self.replace_points.insert(id);
     }
 
+    pub(crate) fn record_required(&mut self, id: String) {
+        self.required_points.insert(id);
+    }
+
     /// Records a point this pack needs but does not define.
     pub(crate) fn record_dependency(&mut self, id: String) {
         self.dependencies.insert(id);
@@ -386,6 +392,10 @@ impl Extension {
 
     pub(crate) fn declared_adds(&self) -> Vec<String> {
         self.add_points.iter().cloned().collect()
+    }
+
+    pub(crate) fn declared_required(&self) -> Vec<String> {
+        self.required_points.iter().cloned().collect()
     }
 
     pub(crate) fn declared_replaces(&self) -> Vec<String> {
@@ -423,6 +433,7 @@ impl Extension {
             points: self.extension_points.values().cloned().collect(),
             typed_interfaces: self.typed_registrations(),
             replaces: self.declared_replaces(),
+            requires: self.declared_required(),
             dependencies: self.declared_dependencies(),
         }
     }

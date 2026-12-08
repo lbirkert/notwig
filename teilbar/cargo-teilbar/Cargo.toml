@@ -17,6 +17,7 @@ teilbar-ext = { path = "../teilbar-ext", default-features = false }
 teilbar-container = { path = "../teilbar-container" }
 clap.workspace = true
 serde_json.workspace = true
+toml = "0.8"
 thiserror.workspace = true
 zip.workspace = true
 

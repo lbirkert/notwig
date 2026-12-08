@@ -1,14 +1,17 @@
 use std::fs;
 
 use teilbar::teilbar_ext::{
-    ExtensionError, ExtensionPoint, RuntimeRequest, bitcode, teilbar_ext_point,
+    ExtensionError, ExtensionPackConfig, ExtensionPoint, RuntimeRequest, bitcode, teilbar_ext_point,
 };
 use teilbar::{Runtime, RuntimeConfig};
 use teilbar_container::install_pack_zip_bytes;
 use teilbar_ext_macros::teilbar_ext_trait;
 
-#[teilbar_ext_point(Greeter, count = 1)]
+#[teilbar_ext_point(PACK, Greeter, count = 1)]
 pub struct GreeterPoint;
+
+pub const PACK: ExtensionPackConfig =
+    ExtensionPackConfig::new("com.example.hello", "Hello", "example");
 
 #[teilbar_ext_trait]
 pub trait Greeter {
@@ -40,7 +43,7 @@ fn greets_from_a_generated_package() {
 
     let target = host
         .targets(
-            <GreeterPoint as ExtensionPoint>::ID,
+            &<GreeterPoint as ExtensionPoint>::id(),
             <GreeterPoint as ExtensionPoint>::HASH,
             0,
         )

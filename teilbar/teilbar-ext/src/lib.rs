@@ -1,7 +1,7 @@
 //! Author-facing SDK for Teilbar extensions.
 //!
 //! An extension implements host-defined traits and declares one
-//! [`ExtensionPackBuilder`] pack. `#[teilbar_ext_pack]` runs that declaration
+//! [`ExtensionPack`] pack. `#[teilbar_ext_pack]` runs that declaration
 //! once, records point definitions, factories, `set` claims, and unload
 //! callbacks, then replays them across the three ABI phases.
 //!
@@ -20,6 +20,7 @@ pub mod config;
 pub mod extension;
 pub mod extension_point;
 pub mod lifecycle;
+pub mod pack;
 pub mod registration;
 pub mod registry;
 pub mod rpc;
@@ -35,7 +36,8 @@ pub use bitcode;
 pub use config::{CONFIG_VERSION, ExtensionConfig};
 pub use extension::Extension;
 pub use extension_point::ExtensionPoint;
-pub use lifecycle::{ExtensionPackBuilder, UnloadContext};
+pub use lifecycle::{ExtensionPack, UnloadContext};
+pub use pack::ExtensionPackConfig;
 pub use postcard;
 pub use registration::{
     ExtensionPointDescriptor, PackRegistrations, REGISTRATION_MANIFEST_VERSION,
@@ -80,7 +82,7 @@ pub use crate::ui::{
 /// Prelude for extension authors.
 pub mod prelude {
     pub use crate::{
-        Cx, ExtensionError, ExtensionPackBuilder, ExtensionPoint, Task, UnloadContext,
+        Cx, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint, Task, UnloadContext,
     };
     #[cfg(feature = "macros")]
     pub use teilbar_ext_macros::{teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait};

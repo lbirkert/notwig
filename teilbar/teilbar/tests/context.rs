@@ -2,17 +2,19 @@
 use teilbar::{
     Runtime, RuntimeConfig,
     teilbar_ext::{
-        ExtensionError, ExtensionPackBuilder, ExtensionPoint, teilbar_ext_pack, teilbar_ext_point,
-        teilbar_ext_trait,
+        ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint, teilbar_ext_pack,
+        teilbar_ext_point, teilbar_ext_trait,
     },
 };
+
+pub const PACK: ExtensionPackConfig = ExtensionPackConfig::new("test.pack", "Test Pack", "test");
 
 #[teilbar_ext_trait]
 pub trait Greeter {
     async fn greet(&self, name: String) -> Result<String, ExtensionError>;
 }
 
-#[teilbar_ext_point(Greeter, count = 1)]
+#[teilbar_ext_point(PACK, Greeter, count = 1)]
 pub struct GreeterPoint;
 
 pub struct Hello;
@@ -22,16 +24,16 @@ impl Greeter for Hello {
     }
 }
 
-#[teilbar_ext_pack]
-pub fn build(pack: &mut ExtensionPackBuilder) {
-    pack.define(GreeterPoint);
-    pack.add(GreeterPoint, || Hello);
+#[teilbar_ext_pack(PACK)]
+pub fn build(pack: &mut ExtensionPack) {
+    pack.defines(GreeterPoint);
+    pack.adds(GreeterPoint, || Hello);
 }
 
 #[test]
 fn root_context_calls_internal_extensions_directly() {
     let runtime = Runtime::builder(RuntimeConfig::default())
-        .add_internal(build)
+        .add_internal(PACK, build)
         .build()
         .expect("runtime");
 
@@ -44,13 +46,13 @@ fn root_context_calls_internal_extensions_directly() {
 #[test]
 fn root_context_sees_loaded_points() {
     let runtime = Runtime::builder(RuntimeConfig::default())
-        .add_internal(build)
+        .add_internal(PACK, build)
         .build()
         .expect("runtime");
     assert!(
         runtime
             .points()
             .iter()
-            .any(|point| point.id == <GreeterPoint as ExtensionPoint>::ID)
+            .any(|point| point.id == <GreeterPoint as ExtensionPoint>::id())
     );
 }

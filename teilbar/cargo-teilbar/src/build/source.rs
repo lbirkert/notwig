@@ -9,7 +9,8 @@ use teilbar_container::PackManifest;
 
 use crate::error::{Error, Result};
 
-pub(super) const MANIFEST_NAME: &str = "pack.json";
+pub(super) const SOURCE_MANIFEST_NAME: &str = "pack.toml";
+pub(super) const OUTPUT_MANIFEST_NAME: &str = "pack.json";
 pub(super) const DEFAULT_ICON: &str = "icon.png";
 
 pub(super) struct PackMetadata {
@@ -27,22 +28,22 @@ pub(super) fn resolve_source_dir(explicit: Option<&Path>) -> Result<PathBuf> {
         None => std::env::current_dir().map_err(|error| Error::io(".", error))?,
     };
     loop {
-        if path.join(MANIFEST_NAME).is_file() {
+        if path.join(SOURCE_MANIFEST_NAME).is_file() {
             return Ok(path);
         }
         if !path.pop() {
             return Err(Error::message(format!(
-                "could not find {MANIFEST_NAME} (run from an extension directory or pass --path)"
+                "could not find {SOURCE_MANIFEST_NAME} (run from an extension directory or pass --path)"
             )));
         }
     }
 }
 
 pub(super) fn read_manifest(source_dir: &Path) -> Result<PackManifest> {
-    let manifest_path = source_dir.join(MANIFEST_NAME);
+    let manifest_path = source_dir.join(SOURCE_MANIFEST_NAME);
     let text =
         fs::read_to_string(&manifest_path).map_err(|error| Error::io(&manifest_path, error))?;
-    let manifest: PackManifest = serde_json::from_str(&text)?;
+    let manifest: PackManifest = toml::from_str(&text)?;
     manifest
         .validate_source()
         .map_err(|error| Error::message(format!("{}: {error}", manifest_path.display())))?;

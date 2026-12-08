@@ -206,10 +206,10 @@ impl Cx {
     pub fn extension<P: ExtensionPoint>(&self, point: P) -> P::Handle {
         let transport = self.transport();
         let target = transport
-            .targets(P::ID, P::HASH, P::ABI_VERSION)
+            .targets(&P::id(), P::HASH, P::ABI_VERSION)
             .ok()
             .and_then(|mut targets| targets.drain(..).next())
-            .unwrap_or_else(|| RemoteTarget::new(P::ID, self.generation));
+            .unwrap_or_else(|| RemoteTarget::new(P::id(), self.generation));
         let _ = point;
         P::create_handle(transport, target)
     }
@@ -220,7 +220,7 @@ impl Cx {
         point: P,
     ) -> Result<Vec<P::Handle>, ExtensionError> {
         let transport = self.transport();
-        let targets = transport.targets(P::ID, P::HASH, P::ABI_VERSION)?;
+        let targets = transport.targets(&P::id(), P::HASH, P::ABI_VERSION)?;
         let _ = point;
         Ok(targets
             .into_iter()

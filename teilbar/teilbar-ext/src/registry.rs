@@ -13,13 +13,13 @@ pub enum RegistryError {
     #[error("extension point {point} has no active implementation")]
     Missing {
         /// Point id.
-        point: &'static str,
+        point: String,
     },
     /// The point requires exactly one implementation but has a different count.
     #[error("extension point {point} requires exactly one active implementation, found {count}")]
     Cardinality {
         /// Point id.
-        point: &'static str,
+        point: String,
         /// Number of active implementations.
         count: usize,
     },
@@ -27,13 +27,13 @@ pub enum RegistryError {
     #[error("extension point {point} was registered with a different interface")]
     Interface {
         /// Point id.
-        point: &'static str,
+        point: String,
     },
     /// A single-cardinality point already has an active implementation.
     #[error("extension point {point} already has an active implementation")]
     AlreadyActive {
         /// Point id.
-        point: &'static str,
+        point: String,
     },
 }
 
@@ -52,8 +52,8 @@ impl<T: ?Sized + 'static> Default for PointEntries<T> {
 /// Typed registry for core and in-process extension implementations.
 #[derive(Default)]
 pub struct CoreExtensionRegistry {
-    points: BTreeMap<&'static str, Box<dyn Any>>,
-    active: BTreeMap<&'static str, String>,
+    points: BTreeMap<String, Box<dyn Any>>,
+    active: BTreeMap<String, String>,
 }
 
 impl CoreExtensionRegistry {
@@ -72,10 +72,10 @@ impl CoreExtensionRegistry {
         value: Arc<T>,
     ) -> Result<(), RegistryError> {
         let id = implementation_id.into();
-        let entries = self.entries_mut::<T>(P::ID)?;
+        let entries = self.entries_mut::<T>(P::id().as_str())?;
         entries.implementations.insert(id.clone(), value);
-        if P::MAX_COUNT == Some(1) && !self.active.contains_key(P::ID) {
-            self.active.insert(P::ID, id);
+        if P::MAX_COUNT == Some(1) && !self.active.contains_key(P::id().as_str()) {
+            self.active.insert(P::id(), id);
         }
         Ok(())
     }
@@ -88,11 +88,11 @@ impl CoreExtensionRegistry {
         value: Arc<T>,
     ) -> Result<(), RegistryError> {
         let id = implementation_id.into();
-        self.entries_mut::<T>(P::ID)?
+        self.entries_mut::<T>(P::id().as_str())?
             .implementations
             .insert(id.clone(), value);
         if P::MAX_COUNT == Some(1) {
-            self.active.insert(P::ID, id);
+            self.active.insert(P::id(), id);
         }
         Ok(())
     }
@@ -104,11 +104,11 @@ impl CoreExtensionRegistry {
         implementation_id: impl Into<String>,
     ) -> Result<(), RegistryError> {
         let id = implementation_id.into();
-        let entries = self.entries::<T>(P::ID)?;
+        let entries = self.entries::<T>(P::id().as_str())?;
         if !entries.implementations.contains_key(&id) {
-            return Err(RegistryError::Missing { point: P::ID });
+            return Err(RegistryError::Missing { point: P::id() });
         }
-        self.active.insert(P::ID, id);
+        self.active.insert(P::id(), id);
         Ok(())
     }
 
@@ -123,9 +123,9 @@ impl CoreExtensionRegistry {
         &self,
         _point: P,
     ) -> Result<Vec<Arc<T>>, RegistryError> {
-        let entries = self.entries::<T>(P::ID)?;
+        let entries = self.entries::<T>(P::id().as_str())?;
         if P::MAX_COUNT == Some(1) {
-            let Some(active) = self.active.get(P::ID) else {
+            let Some(active) = self.active.get(P::id().as_str()) else {
                 return Ok(Vec::new());
             };
             Ok(entries
@@ -161,37 +161,38 @@ impl CoreExtensionRegistry {
         if values.len() == 1 {
             Ok(values.into_iter().next().expect("length checked"))
         } else if values.is_empty() {
-            Err(RegistryError::Missing { point: P::ID })
+            Err(RegistryError::Missing { point: P::id() })
         } else {
             Err(RegistryError::Cardinality {
-                point: P::ID,
+                point: P::id(),
                 count: values.len(),
             })
         }
     }
 
-    fn entries<T: ?Sized + 'static>(
-        &self,
-        point: &'static str,
-    ) -> Result<&PointEntries<T>, RegistryError> {
+    fn entries<T: ?Sized + 'static>(&self, point: &str) -> Result<&PointEntries<T>, RegistryError> {
         self.points
             .get(point)
             .and_then(|entries| entries.downcast_ref::<PointEntries<T>>())
-            .ok_or(RegistryError::Interface { point })
+            .ok_or_else(|| RegistryError::Interface {
+                point: point.to_owned(),
+            })
     }
 
     fn entries_mut<T: ?Sized + 'static>(
         &mut self,
-        point: &'static str,
+        point: &str,
     ) -> Result<&mut PointEntries<T>, RegistryError> {
         if !self.points.contains_key(point) {
             self.points
-                .insert(point, Box::new(PointEntries::<T>::default()));
+                .insert(point.to_owned(), Box::new(PointEntries::<T>::default()));
         }
         self.points
             .get_mut(point)
             .and_then(|entries| entries.downcast_mut::<PointEntries<T>>())
-            .ok_or(RegistryError::Interface { point })
+            .ok_or_else(|| RegistryError::Interface {
+                point: point.to_owned(),
+            })
     }
 }
 /// Context passed to typed extension interface methods.
@@ -285,7 +286,10 @@ impl<'a> ExtensionContext<'a> {
             .clone()
             .expect("ExtensionContext has no scheduler");
         let _ = point;
-        P::create_handle(transport, crate::RemoteTarget::new(P::ID, self.generation))
+        P::create_handle(
+            transport,
+            crate::RemoteTarget::new(P::id(), self.generation),
+        )
     }
 
     /// Returns all active implementations for a point.
@@ -314,7 +318,7 @@ impl<'a> ExtensionContext<'a> {
         point: P,
     ) -> Result<Arc<T>, RegistryError> {
         let Some(registry) = self.registry else {
-            return Err(RegistryError::Missing { point: P::ID });
+            return Err(RegistryError::Missing { point: P::id() });
         };
         registry.try_get_extension(point)
     }
@@ -332,10 +336,10 @@ impl CoreExtensionRegistry {
     ) -> Result<(), RegistryError> {
         if P::MAX_COUNT != Some(1) {
             return Err(RegistryError::Cardinality {
-                point: P::ID,
+                point: P::id(),
                 count: 1,
             });
         }
-        self.replace(point, P::ID, instance)
+        self.replace(point, P::id(), instance)
     }
 }

@@ -3,22 +3,27 @@
 //! None of these are built into Teilbar. They are exactly what a third-party
 //! host would define in its own contract crate.
 
-use teilbar_ext::{Cx, ExtensionError, UiBuilder, teilbar_ext_point, teilbar_ext_trait};
+use teilbar_ext::{
+    Cx, ExtensionError, ExtensionPackConfig, UiBuilder, teilbar_ext_point, teilbar_ext_trait,
+};
+
+pub const PACK: ExtensionPackConfig =
+    ExtensionPackConfig::new("demo.example", "Teilbar Example", "demo");
 
 /// Root application shell.
-#[teilbar_ext_point(App, count = 1)]
+#[teilbar_ext_point(PACK, App, count = 1)]
 pub struct AppPoint;
 /// Top bar.
-#[teilbar_ext_point(Header, count = 1)]
+#[teilbar_ext_point(PACK, Header, count = 1)]
 pub struct HeaderPoint;
 /// Left navigation.
-#[teilbar_ext_point(Sidebar, count = 1)]
+#[teilbar_ext_point(PACK, Sidebar, count = 1)]
 pub struct SidebarPoint;
 /// Main content.
-#[teilbar_ext_point(Content, count = 1)]
+#[teilbar_ext_point(PACK, Content, count = 1)]
 pub struct ContentPoint;
 /// Footer status contributions.
-#[teilbar_ext_point(Status, count = 1..)]
+#[teilbar_ext_point(PACK, Status, count = 1..)]
 pub struct StatusPoint;
 
 /// Page selected in the sidebar.

@@ -18,18 +18,18 @@ use point_macro::expand as expand_point;
 /// Declares one extension pack.
 ///
 /// ```ignore
-/// #[teilbar_ext_pack]
-/// fn build(pack: &mut ExtensionPackBuilder) {
-///     pack.define(HelloPoint);
-///     pack.replace(StatusPoint);
-///     pack.add(OtherPoint, || Greeter::default());
-///     pack.add(StatusPoint, || MyStatus::default());
+/// #[teilbar_ext_pack(PACK)]
+/// fn build(pack: &mut ExtensionPack) {
+///     pack.defines(HelloPoint);
+///     pack.clears(StatusPoint);
+///     pack.adds(OtherPoint, || Greeter::default());
+///     pack.adds(StatusPoint, || MyStatus::default());
 /// }
 /// ```
 ///
 /// The closure runs once and records point definitions, typed factories, `set`
 /// claims, and unload callbacks. The macro emits the three ABI phases from that
-/// single recording. Pack metadata and targets live in `pack.json`.
+/// single recording. Pack metadata and targets live in `pack.toml`.
 #[proc_macro_attribute]
 pub fn teilbar_ext_pack(attr: TokenStream, item: TokenStream) -> TokenStream {
     expand_pack(attr, item)
@@ -38,7 +38,7 @@ pub fn teilbar_ext_pack(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// Declares one extension point backed by a generated marker struct.
 ///
 /// ```ignore
-/// #[teilbar_ext_point(Status, count = 1..)]
+/// #[teilbar_ext_point(PACK, Status, count = 1..)]
 /// pub struct StatusPoint;
 /// ```
 ///

@@ -1,8 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde_json::json;
-
 use crate::error::{Error, Result};
 
 const DEFAULT_ICON: &[u8] = include_bytes!("../assets/icon.png");
@@ -57,13 +55,15 @@ fn create(path: &Path, package_name: Option<String>, extension_id: Option<String
     let files = [
         (PathBuf::from("Cargo.toml"), cargo_toml(&package_name)),
         (PathBuf::from("src/lib.rs"), library_rs()),
-        (PathBuf::from("src/contract.rs"), contract_rs(&extension_id)),
+        (
+            PathBuf::from("src/contract.rs"),
+            contract_rs(&extension_id, &display_name),
+        ),
         (PathBuf::from("src/hello.rs"), hello_rs()),
         (
-            PathBuf::from("pack.json"),
-            pack_json(&extension_id, &display_name),
+            PathBuf::from("pack.toml"),
+            pack_toml(&extension_id, &display_name),
         ),
-        (PathBuf::from("build.rs"), BUILD_TEMPLATE.into()),
     ];
     for (relative, _) in &files {
         let target = path.join(relative);
@@ -157,31 +157,37 @@ fn library_rs() -> String {
     LIB_TEMPLATE.into()
 }
 
-fn contract_rs(extension_id: &str) -> String {
-    CONTRACT_TEMPLATE.replace("__EXTENSION_ID__", extension_id)
+fn contract_rs(extension_id: &str, display_name: &str) -> String {
+    CONTRACT_TEMPLATE
+        .replace("__EXTENSION_ID__", extension_id)
+        .replace("__DISPLAY_NAME__", display_name)
 }
 
 fn hello_rs() -> String {
     HELLO_TEMPLATE.into()
 }
 
-fn pack_json(extension_id: &str, display_name: &str) -> String {
-    let manifest = json!({
-        "manifest_version": teilbar_container::CURRENT_MANIFEST_VERSION,
-        "id": extension_id,
-        "name": display_name,
-        "vendor": "Example",
-        "author": "example",
-        "version": "0.1.0",
-        "api_version": teilbar_ext::ABI_VERSION,
-        "targets": ["wasm", "native"],
-        "capabilities": [],
-        "description": "A new Teilbar extension.",
-        "image": "icon.png"
-    });
-    let mut text = serde_json::to_string_pretty(&manifest).unwrap_or_default();
-    text.push('\n');
-    text
+fn pack_toml(extension_id: &str, display_name: &str) -> String {
+    format!(
+        "manifest_version = {}\nid = \"{}\"\nname = \"{}\"\nvendor = \"Example\"\nauthor = \"example\"\nversion = \"0.1.0\"\napi_version = {}\ntargets = [\"wasm\", \"{}\"]\ncapabilities = []\ndescription = \"A new Teilbar extension.\"\nimage = \"icon.png\"\n",
+        teilbar_container::CURRENT_MANIFEST_VERSION,
+        extension_id,
+        display_name,
+        teilbar_ext::ABI_VERSION,
+        native_target(),
+    )
+}
+
+fn native_target() -> &'static str {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("macos", "aarch64") => "macos-aarch64",
+        ("macos", "x86_64") => "macos-x86_64",
+        ("linux", "x86_64") => "linux-x86_64",
+        ("linux", "aarch64") => "linux-aarch64",
+        ("windows", "x86_64") => "windows-x86_64",
+        ("windows", "aarch64") => "windows-aarch64",
+        _ => "wasm",
+    }
 }
 
 const CARGO_TEMPLATE: &str = r#"[package]
@@ -199,29 +205,20 @@ crate-type = ["cdylib", "rlib"]
 teilbar-ext = { path = "__EXT_PATH__" }
 serde = { version = "1", features = ["derive"] }
 
-[build-dependencies]
-serde_json = "1"
 "#;
 
 #[allow(clippy::needless_raw_string_hashes)]
-const BUILD_TEMPLATE: &str = r#"//! Pass the pack author to the point macro.
+const CONTRACT_TEMPLATE: &str = r#"use teilbar_ext::{
+    ExtensionError, ExtensionPackConfig, teilbar_ext_point, teilbar_ext_trait,
+};
 
-use std::fs;
+pub const PACK: ExtensionPackConfig = ExtensionPackConfig::new(
+    "__EXTENSION_ID__",
+    "__DISPLAY_NAME__",
+    "example",
+);
 
-fn main() {
-    println!("cargo:rerun-if-changed=pack.json");
-    let text = fs::read_to_string("pack.json").expect("read pack.json");
-    let value: serde_json::Value = serde_json::from_str(&text).expect("valid pack.json");
-    if let Some(author) = value.get("author").and_then(|value| value.as_str()) {
-        println!("cargo:rustc-env=TEILBAR_PACK_AUTHOR={author}");
-    }
-}
-"#;
-
-#[allow(clippy::needless_raw_string_hashes)]
-const CONTRACT_TEMPLATE: &str = r#"use teilbar_ext::{ExtensionError, teilbar_ext_point, teilbar_ext_trait};
-
-#[teilbar_ext_point(Greeter)]
+#[teilbar_ext_point(PACK, Greeter)]
 pub struct GreeterPoint;
 
 #[teilbar_ext_trait]
@@ -252,11 +249,11 @@ mod hello;
 pub use contract::*;
 pub use hello::*;
 
-use teilbar_ext::{ExtensionPackBuilder, teilbar_ext_pack};
+use teilbar_ext::{ExtensionPack, teilbar_ext_pack};
 
-#[teilbar_ext_pack]
-pub fn build(pack: &mut ExtensionPackBuilder) {
-    pack.define(GreeterPoint);
-    pack.add(GreeterPoint, || Hello);
+#[teilbar_ext_pack(PACK)]
+pub fn build(pack: &mut ExtensionPack) {
+    pack.defines(GreeterPoint);
+    pack.adds(GreeterPoint, || Hello);
 }
 "#;

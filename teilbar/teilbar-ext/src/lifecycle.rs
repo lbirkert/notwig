@@ -17,11 +17,11 @@ type ErasedFactory =
     Box<dyn FnOnce() -> Vec<(String, Box<dyn ErasedExtensionInstance>)> + Send + 'static>;
 type Cleanup = Box<dyn FnOnce() + Send + 'static>;
 
-static PRELOADED: Mutex<Option<ExtensionPackBuilder>> = Mutex::new(None);
+static PRELOADED: Mutex<Option<ExtensionPack>> = Mutex::new(None);
 static LOADED: OnceLock<Arc<Extension>> = OnceLock::new();
 static CLEANUPS: Mutex<Option<Vec<Cleanup>>> = Mutex::new(None);
 
-fn take_preloaded() -> ExtensionPackBuilder {
+fn take_preloaded() -> ExtensionPack {
     PRELOADED
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -31,14 +31,14 @@ fn take_preloaded() -> ExtensionPackBuilder {
 
 /// Runs the pack-construction phase once.
 #[doc(hidden)]
-pub fn run_preload(f: impl FnOnce(&mut ExtensionPackBuilder)) -> Result<(), AbiStatus> {
+pub fn run_preload(f: impl FnOnce(&mut ExtensionPack)) -> Result<(), AbiStatus> {
     let mut slot = PRELOADED
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     if slot.is_some() || LOADED.get().is_some() {
         return Err(AbiStatus::Error);
     }
-    let mut builder = ExtensionPackBuilder::new();
+    let mut builder = ExtensionPack::new();
     f(&mut builder);
     builder.finalize_declarations();
     if builder.extension.registration_error().is_some() {
@@ -50,7 +50,7 @@ pub fn run_preload(f: impl FnOnce(&mut ExtensionPackBuilder)) -> Result<(), AbiS
 
 /// Applies the recorded factories and publishes the loaded runtime.
 #[doc(hidden)]
-pub fn run_load(f: impl FnOnce(&mut ExtensionPackBuilder)) -> Result<(), AbiStatus> {
+pub fn run_load(f: impl FnOnce(&mut ExtensionPack)) -> Result<(), AbiStatus> {
     let mut builder = take_preloaded();
     f(&mut builder);
     if builder.extension.registration_error().is_some() {
@@ -67,7 +67,7 @@ pub fn run_load(f: impl FnOnce(&mut ExtensionPackBuilder)) -> Result<(), AbiStat
 
 /// Ensures the load phase has run and returns the initialized runtime.
 #[doc(hidden)]
-pub fn ensure_loaded(f: impl FnOnce(&mut ExtensionPackBuilder)) -> &'static Extension {
+pub fn ensure_loaded(f: impl FnOnce(&mut ExtensionPack)) -> &'static Extension {
     LOADED
         .get_or_init(|| {
             let mut builder = take_preloaded();
@@ -96,14 +96,14 @@ pub fn run_unload() {
 }
 
 /// Builds one declarative extension pack.
-pub struct ExtensionPackBuilder {
+pub struct ExtensionPack {
     extension: Extension,
     points: BTreeMap<String, ExtensionPointDescriptor>,
     factories: Vec<(String, ErasedFactory)>,
     cleanups: Vec<Cleanup>,
 }
 
-impl ExtensionPackBuilder {
+impl ExtensionPack {
     /// Creates an empty pack builder.
     #[must_use]
     pub fn new() -> Self {
@@ -116,9 +116,9 @@ impl ExtensionPackBuilder {
     }
 
     /// Defines an extension point owned by this pack.
-    pub fn define<P: ExtensionPoint>(&mut self, point: P) {
+    pub fn defines<P: ExtensionPoint>(&mut self, point: P) {
         let descriptor = ExtensionPointDescriptor {
-            id: P::ID.to_owned(),
+            id: P::id(),
             hash: Some(P::HASH),
             abi_version: Some(P::ABI_VERSION),
             min_count: P::MIN_COUNT,
@@ -130,29 +130,46 @@ impl ExtensionPackBuilder {
     }
 
     /// Adds one implementation of `point` using `factory`.
-    pub fn add<P, F, I>(&mut self, point: P, factory: F)
+    pub fn adds<P, F, I>(&mut self, point: P, factory: F)
     where
         P: ExtensionPoint,
         F: FnOnce() -> I + Send + 'static,
         I: Into<P::Instance<I>>,
         P::Instance<I>: ErasedExtensionInstance + 'static,
     {
-        let id = P::ID.to_owned();
+        let id = P::id();
         self.extension.record_add(id.clone());
         let boxed: ErasedFactory = Box::new(move || {
             let instance: P::Instance<I> = factory().into();
             vec![(id, Box::new(instance) as Box<dyn ErasedExtensionInstance>)]
         });
         let _ = point;
-        self.factories.push((P::ID.to_owned(), boxed));
+        self.factories.push((P::id(), boxed));
     }
 
-    /// Replaces every existing implementation on `point` with this pack's
-    /// additions. Additions may come from zero or more [`Self::add`] calls;
-    /// with none, the point is left empty and `extensions` returns no targets.
-    pub fn replace<P: ExtensionPoint>(&mut self, point: P) {
+    /// Clears every implementation contributed by other packs on `point`.
+    pub fn clears<P: ExtensionPoint>(&mut self, point: P) {
         let _ = point;
-        self.extension.record_replace(P::ID.to_owned());
+        self.extension.record_replace(P::id());
+    }
+
+    /// Declares that `point` must be available for this pack to load.
+    pub fn requires<P: ExtensionPoint>(&mut self, point: P) {
+        let _ = point;
+        self.extension.record_required(P::id());
+        self.extension.record_dependency(P::id());
+    }
+
+    /// Clears `point` and contributes the implementation from `factory`.
+    pub fn replaces<P, F, I>(&mut self, point: P, factory: F)
+    where
+        P: ExtensionPoint,
+        F: FnOnce() -> I + Send + 'static,
+        I: Into<P::Instance<I>>,
+        P::Instance<I>: ErasedExtensionInstance + 'static,
+    {
+        self.clears(point);
+        self.adds(point, factory);
     }
 
     /// Registers a callback to run when the pack is unloaded.
@@ -210,7 +227,7 @@ impl ExtensionPackBuilder {
     }
 }
 
-impl Default for ExtensionPackBuilder {
+impl Default for ExtensionPack {
     fn default() -> Self {
         Self::new()
     }

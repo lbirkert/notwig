@@ -73,7 +73,7 @@ enum Command {
         /// Targets to include when packing (defaults to all available binaries).
         #[arg(value_name = "TARGET")]
         targets: Vec<String>,
-        /// Extension directory containing pack.json (defaults to the current directory).
+        /// Extension directory containing pack.toml (defaults to the current directory).
         #[arg(long, default_value = ".")]
         path: PathBuf,
         /// Directory for the generated ZIP.

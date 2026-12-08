@@ -1,26 +1,28 @@
 use teilbar_ext::{
-    Cx, ExtensionError, ExtensionPackBuilder, ExtensionPoint,
+    Cx, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint,
     lifecycle::{ensure_loaded, run_load, run_preload},
     teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
 };
 
-#[teilbar_ext_point(Ping)]
+#[teilbar_ext_point(PACK, Ping)]
 pub struct EmptyPoint;
+
+pub const PACK: ExtensionPackConfig = ExtensionPackConfig::new("test.pack", "Test Pack", "test");
 
 #[teilbar_ext_trait]
 pub trait Ping {
     async fn ping(&self, cx: &Cx) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_pack]
-pub fn build(pack: &mut ExtensionPackBuilder) {
-    pack.replace(EmptyPoint);
+#[teilbar_ext_pack(PACK)]
+pub fn build(pack: &mut ExtensionPack) {
+    pack.clears(EmptyPoint);
 }
 
 #[test]
 fn replace_without_add_is_allowed_and_leaves_the_point_empty() {
     run_preload(build).expect("preload");
-    run_load(ExtensionPackBuilder::apply).expect("load");
+    run_load(ExtensionPack::apply).expect("load");
     let extension = ensure_loaded(|_| {});
 
     assert!(extension.registration_error().is_none());
@@ -28,7 +30,7 @@ fn replace_without_add_is_allowed_and_leaves_the_point_empty() {
         extension
             .typed_registrations()
             .iter()
-            .all(|entry| entry.point != <EmptyPoint as ExtensionPoint>::ID)
+            .all(|entry| entry.point != <EmptyPoint as ExtensionPoint>::id())
     );
     let _ = <EmptyPoint as ExtensionPoint>::HASH;
 }

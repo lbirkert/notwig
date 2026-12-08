@@ -16,7 +16,8 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     let point_ident = &item.ident;
     let handle = sibling_path(&args.trait_path, "Handle");
     let instance = sibling_path(&args.trait_path, "Instance");
-    let id = generated_id(point_ident);
+    let config = &args.config;
+    let local = local_name(point_ident);
     let (min, max) = args.count;
     let max = if let Some(value) = max {
         quote!(::core::option::Option::Some(#value))
@@ -32,7 +33,9 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
             type Handle = #handle;
             type Instance<I> = #instance<I>;
 
-            const ID: &'static str = #id;
+            fn id() -> String {
+                ::std::format!("{}.{}", #config.id, #local)
+            }
             const MIN_COUNT: u32 = #min;
             const MAX_COUNT: ::core::option::Option<u32> = #max;
             const HASH: u64 = <#handle>::HASH;
@@ -50,12 +53,15 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 struct Args {
+    config: Path,
     trait_path: Path,
     count: (u32, Option<u32>),
 }
 
 impl Parse for Args {
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
+        let config: Path = input.parse()?;
+        input.parse::<Token![,]>()?;
         let trait_path: Path = input.parse()?;
         let mut count = (0, None);
         if input.parse::<Token![,]>().is_ok() {
@@ -69,7 +75,11 @@ impl Parse for Args {
         if !input.is_empty() {
             return Err(syn::Error::new(input.span(), "unexpected argument"));
         }
-        Ok(Self { trait_path, count })
+        Ok(Self {
+            config,
+            trait_path,
+            count,
+        })
     }
 }
 
@@ -121,11 +131,9 @@ fn expr_int(expr: &Expr) -> syn::Result<u32> {
     }
 }
 
-fn generated_id(point_ident: &syn::Ident) -> syn::LitStr {
-    let author = std::env::var("TEILBAR_PACK_AUTHOR").unwrap_or_default();
-    let package = std::env::var("CARGO_PKG_NAME").unwrap_or_default();
-    let trait_name = point_ident.to_string();
-    let local: String = trait_name
+fn local_name(point_ident: &syn::Ident) -> String {
+    point_ident
+        .to_string()
         .chars()
         .enumerate()
         .flat_map(|(index, character)| {
@@ -140,13 +148,7 @@ fn generated_id(point_ident: &syn::Ident) -> syn::LitStr {
                 vec![character]
             }
         })
-        .collect();
-    let id = if author.is_empty() {
-        format!("{package}.{local}")
-    } else {
-        format!("{author}.{package}.{local}")
-    };
-    syn::LitStr::new(&id, point_ident.span())
+        .collect()
 }
 
 fn sibling_path(path: &Path, suffix: &str) -> Path {

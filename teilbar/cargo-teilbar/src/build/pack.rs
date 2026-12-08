@@ -15,7 +15,7 @@ use crate::target::BuildTarget;
 use super::compile::{artifact_path, resolve_target};
 use super::paths::{ensure_zip_extension, safe_relative, sanitized_id};
 use super::source::{
-    DEFAULT_ICON, MANIFEST_NAME, pack_metadata, read_manifest, resolve_source_dir,
+    DEFAULT_ICON, OUTPUT_MANIFEST_NAME, pack_metadata, read_manifest, resolve_source_dir,
 };
 
 /// Packages whichever target binaries already exist in Cargo's target directory.
@@ -174,7 +174,7 @@ pub fn pack_entries(
             continue;
         }
         let path = safe_relative(&include.path)?;
-        if path == MANIFEST_NAME || entries.iter().any(|entry| entry.entrypoint == path) {
+        if path == OUTPUT_MANIFEST_NAME || entries.iter().any(|entry| entry.entrypoint == path) {
             return Err(Error::message(format!(
                 "include path conflicts with generated pack file: {path}"
             )));
@@ -196,7 +196,7 @@ pub fn pack_entries(
 
     let mut json = serde_json::to_vec_pretty(&manifest)?;
     json.push(b'\n');
-    files.insert(MANIFEST_NAME.to_owned(), json);
+    files.insert(OUTPUT_MANIFEST_NAME.to_owned(), json);
 
     if let Some(parent) = out_path.parent() {
         fs::create_dir_all(parent).map_err(|error| Error::io(parent, error))?;
