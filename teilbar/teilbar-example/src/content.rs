@@ -1,32 +1,19 @@
-use std::sync::{Arc, Mutex};
+use teilbar_ext::{Cx, ExtensionError, UiBuilder};
 
-use teilbar_ext::{ExtensionError, UiBuilder};
-
-use crate::contract::{Content, Page};
+use crate::contract::{Content, NavigationEp, Page};
 use crate::style::DemoStyle;
 
 /// Main content extension.
-pub struct ContentView {
-    page: Arc<Mutex<Page>>,
-}
-
-impl ContentView {
-    pub fn new(page: Arc<Mutex<Page>>) -> Self {
-        Self { page }
-    }
-}
+pub struct ContentView;
 
 impl Content for ContentView {
-    async fn draw(&self, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
+    async fn draw(&self, cx: &Cx, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let style = DemoStyle::default();
         let content_style = style
             .content
             .with_min_size(egui::vec2(ui.max_rect().width(), 360.0));
         let mut ui = ui.styled_column(content_style);
-        let page = *self
-            .page
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let page = cx.extension(NavigationEp).page().await?;
         match page {
             Page::Home => {
                 ui.label_with_style("Everything is an Extension", style.heading.clone());

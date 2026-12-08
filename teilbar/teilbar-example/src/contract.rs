@@ -3,6 +3,7 @@
 //! None of these are built into Teilbar. They are exactly what a third-party
 //! host would define in its own contract crate.
 
+use serde::{Deserialize, Serialize};
 use teilbar_ext::{
     Cx, ExtensionError, ExtensionPackConfig, UiBuilder, teilbar_ext_point, teilbar_ext_trait,
 };
@@ -12,22 +13,25 @@ pub const PACK: ExtensionPackConfig =
 
 /// Root application shell.
 #[teilbar_ext_point(PACK, App, count = 1)]
-pub struct AppPoint;
+pub struct AppEp;
 /// Top bar.
 #[teilbar_ext_point(PACK, Header, count = 1)]
-pub struct HeaderPoint;
+pub struct HeaderEp;
 /// Left navigation.
 #[teilbar_ext_point(PACK, Sidebar, count = 1)]
-pub struct SidebarPoint;
+pub struct SidebarEp;
 /// Main content.
 #[teilbar_ext_point(PACK, Content, count = 1)]
-pub struct ContentPoint;
+pub struct ContentEp;
+/// Shared navigation state.
+#[teilbar_ext_point(PACK, Navigation, count = 1)]
+pub struct NavigationEp;
 /// Footer status contributions.
 #[teilbar_ext_point(PACK, Status, count = 1..)]
-pub struct StatusPoint;
+pub struct StatusEp;
 
 /// Page selected in the sidebar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Page {
     /// Welcome page.
     #[default]
@@ -50,18 +54,25 @@ pub trait Header: Send + Sync {
     async fn draw(&self, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
+/// Reads and changes the selected page.
+#[teilbar_ext_trait]
+pub trait Navigation: Send + Sync {
+    async fn page(&self) -> Result<Page, ExtensionError>;
+    async fn select(&self, page: Page) -> Result<(), ExtensionError>;
+}
+
 /// Draws the left navigation.
 #[teilbar_ext_trait]
 pub trait Sidebar: Send + Sync {
     /// Draws the sidebar region.
-    async fn draw(&self, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
+    async fn draw(&self, cx: &Cx, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Draws the main content.
 #[teilbar_ext_trait]
 pub trait Content: Send + Sync {
     /// Draws the content region.
-    async fn draw(&self, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
+    async fn draw(&self, cx: &Cx, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Contributes one footer status line.

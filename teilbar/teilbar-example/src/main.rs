@@ -4,17 +4,17 @@ mod app;
 mod content;
 mod contract;
 mod header;
+mod navigation;
 mod sidebar;
 mod status;
 mod style;
 
-use std::sync::{Arc, Mutex};
-
 use app::DemoApp;
 use content::ContentView;
-use contract::{AppPoint, ContentPoint, HeaderPoint, PACK, Page, SidebarPoint, StatusPoint};
+use contract::{AppEp, ContentEp, HeaderEp, NavigationEp, PACK, SidebarEp, StatusEp};
 use eframe::egui;
 use header::HeaderView;
+use navigation::NavigationService;
 use sidebar::SidebarView;
 use status::{CountStatus, VersionStatus};
 use teilbar::{Runtime, RuntimeConfig};
@@ -34,7 +34,7 @@ impl eframe::App for ExampleWindow {
             .show(ctx, |ui| {
                 let rect = ui.max_rect();
                 let _frame = self.ui_host.show(ctx, rect, |builder| {
-                    let root = self.cx.extension(AppPoint);
+                    let root = self.cx.extension(AppEp);
                     self.runtime
                         .block_on(root.draw(builder))
                         .unwrap_or_else(|error| {
@@ -48,25 +48,21 @@ impl eframe::App for ExampleWindow {
 }
 
 fn build(pack: &mut ExtensionPack) {
-    let page = Arc::new(Mutex::new(Page::Home));
+    pack.defines(AppEp);
+    pack.defines(HeaderEp);
+    pack.defines(SidebarEp);
+    pack.defines(ContentEp);
+    pack.defines(NavigationEp);
+    pack.defines(StatusEp);
 
-    pack.defines(AppPoint);
-    pack.defines(HeaderPoint);
-    pack.defines(SidebarPoint);
-    pack.defines(ContentPoint);
-    pack.defines(StatusPoint);
-
-    pack.adds(HeaderPoint, || HeaderView);
-    let sidebar_page = Arc::clone(&page);
-    let content_page = Arc::clone(&page);
-    pack.adds(SidebarPoint, move || SidebarView::new(sidebar_page));
-    pack.adds(ContentPoint, move || ContentView::new(content_page));
-    pack.adds(StatusPoint, || VersionStatus);
-    pack.adds(StatusPoint, || CountStatus::new("5 regions · 6 points"));
-    pack.adds(StatusPoint, || {
-        CountStatus::new("direct in-process dispatch")
-    });
-    pack.adds(AppPoint, || DemoApp);
+    pack.adds(HeaderEp, || HeaderView);
+    pack.adds(NavigationEp, NavigationService::new);
+    pack.adds(SidebarEp, || SidebarView);
+    pack.adds(ContentEp, || ContentView);
+    pack.adds(StatusEp, || VersionStatus);
+    pack.adds(StatusEp, || CountStatus::new("5 regions · 6 points"));
+    pack.adds(StatusEp, || CountStatus::new("direct in-process dispatch"));
+    pack.adds(AppEp, || DemoApp);
 }
 
 fn build_runtime() -> (Runtime, Cx) {
@@ -113,7 +109,7 @@ mod tests {
         let mut frame = None;
         let _ = context.run(egui::RawInput::default(), |context| {
             frame = Some(host.show(context, rect, |builder| {
-                let root = cx.extension(AppPoint);
+                let root = cx.extension(AppEp);
                 runtime
                     .block_on(root.draw(builder))
                     .unwrap_or_else(|error| {

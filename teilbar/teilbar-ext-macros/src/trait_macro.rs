@@ -70,6 +70,7 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                 signatures.push(canonical);
                 let method_name = ident.to_string();
                 method_names.push(method_name.clone());
+                let dispatch_method = format_ident!("__teilbar_dispatch_{}", ident);
 
                 let request_fields = wire_args.iter().map(|(name, ty)| quote!(#name: #ty));
                 let request_variant = if wire_args.is_empty() {
@@ -142,7 +143,7 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                 };
                 dispatch_methods.push(quote! {
                     #[allow(non_snake_case)]
-                    fn #dispatch_ident(
+                    fn #dispatch_method(
                         self: ::std::sync::Arc<Self>
                         #(, #dispatch_args)*
                     ) -> ::teilbar_ext::Task<
@@ -152,14 +153,14 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
                 let bridge_call = match &context {
                     Some(ctx) if ctx.is_ref => {
-                        quote!(inner.#ident(&__teilbar_cx #(, #arg_names)*).await)
+                        quote!(inner.#dispatch_method(__teilbar_cx #(, #arg_names)*).await)
                     }
-                    Some(_) => quote!(inner.#ident(__teilbar_cx #(, #arg_names)*).await),
-                    None => quote!(inner.#ident(#(#arg_names)*).await),
+                    Some(_) => quote!(inner.#dispatch_method(__teilbar_cx #(, #arg_names)*).await),
+                    None => quote!(inner.#dispatch_method(#(#arg_names)*).await),
                 };
                 bridge_methods.push(quote! {
                     #[allow(non_snake_case)]
-                    fn #dispatch_ident(
+                    fn #dispatch_method(
                         self: ::std::sync::Arc<Self>
                         #(, #dispatch_args)*
                     ) -> ::teilbar_ext::Task<
@@ -175,7 +176,12 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                 } else {
                     quote!(#request_ident::#ident { #(#arg_names),* })
                 };
-                let sync_call = if context.is_some() {
+                let sync_call = if let Some(context) = &context {
+                    let cx_arg = if context.is_ref {
+                        quote!(&cx)
+                    } else {
+                        quote!(cx)
+                    };
                     quote! {
                         let cx = _context.task_cx().ok_or_else(|| {
                             ::teilbar_ext::ExtensionError::new(
@@ -183,13 +189,13 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                             )
                         })?;
                         ::std::sync::Arc::clone(&self.0)
-                            .#dispatch_ident(cx #(, #arg_names)*)
+                            .#ident(#cx_arg #(, #arg_names)*)
                             .await
                     }
                 } else {
                     quote! {
                         ::std::sync::Arc::clone(&self.0)
-                            .#dispatch_ident(#(#arg_names)*)
+                            .#ident(#(#arg_names)*)
                             .await
                     }
                 };
@@ -205,17 +211,22 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     })
                 });
 
-                let task_call = if context.is_some() {
+                let task_call = if let Some(context) = &context {
+                    let cx_arg = if context.is_ref {
+                        quote!(&cx)
+                    } else {
+                        quote!(cx)
+                    };
                     quote! {
                         let cx = _cx.ok_or_else(|| {
                             ::teilbar_ext::ExtensionError::new(
                                 "async method requires a task runtime"
                             )
                         })?;
-                        inner.#dispatch_ident(cx #(, #arg_names)*).await
+                        inner.#ident(#cx_arg #(, #arg_names)*).await
                     }
                 } else {
-                    quote!(inner.#dispatch_ident(#(#arg_names)*).await)
+                    quote!(inner.#ident(#(#arg_names)*).await)
                 };
                 task_arms.push(quote! {
                     #pattern => {

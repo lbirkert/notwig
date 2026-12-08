@@ -1,50 +1,32 @@
-use std::sync::{Arc, Mutex};
+use teilbar_ext::{Cx, ExtensionError, UiBuilder};
 
-use teilbar_ext::{ExtensionError, UiBuilder};
-
-use crate::contract::{Page, Sidebar};
+use crate::contract::{NavigationEp, Page, Sidebar};
 use crate::style::DemoStyle;
 
 /// Left navigation extension.
-pub struct SidebarView {
-    page: Arc<Mutex<Page>>,
-}
-
-impl SidebarView {
-    pub fn new(page: Arc<Mutex<Page>>) -> Self {
-        Self { page }
-    }
-}
+pub struct SidebarView;
 
 impl Sidebar for SidebarView {
-    async fn draw(&self, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
+    async fn draw(&self, cx: &Cx, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let style = DemoStyle::default();
         let sidebar_style = style.sidebar.with_min_size(egui::vec2(220.0, 360.0));
         let mut ui = ui.styled_column(sidebar_style);
         ui.label_with_style("NAVIGATION", style.nav.clone());
         ui.spacer(egui::vec2(0.0, 2.0));
 
-        let selected = *self
-            .page
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let navigation = cx.extension(NavigationEp);
+        let selected = navigation.page().await?;
         if ui
             .button_selectable_with_id("nav.home", "Home", selected == Page::Home)
             .clicked()
         {
-            *self
-                .page
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Page::Home;
+            navigation.select(Page::Home).await?;
         }
         if ui
             .button_selectable_with_id("nav.extensions", "Extensions", selected == Page::Extensions)
             .clicked()
         {
-            *self
-                .page
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Page::Extensions;
+            navigation.select(Page::Extensions).await?;
         }
         Ok(ui)
     }
