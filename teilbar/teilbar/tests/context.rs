@@ -2,7 +2,7 @@
 use teilbar::{
     Runtime, RuntimeConfig,
     teilbar_ext::{
-        ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint, teilbar_ext_pack,
+        Cx, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint, teilbar_ext_pack,
         teilbar_ext_point, teilbar_ext_trait,
     },
 };
@@ -28,10 +28,28 @@ impl Greeter for Hello {
     }
 }
 
+#[teilbar_ext_trait]
+pub trait Wrapper {
+    async fn wrap(&self, cx: &Cx, name: String) -> Result<String, ExtensionError>;
+}
+
+#[teilbar_ext_point(PACK, Wrapper, count = 1)]
+pub struct WrapperEp;
+
+pub struct WrapperImpl;
+impl Wrapper for WrapperImpl {
+    async fn wrap(&self, cx: &Cx, name: String) -> Result<String, ExtensionError> {
+        let greeting = cx.extension(GreeterPoint).greet(name).await?;
+        Ok(format!("[{greeting}]"))
+    }
+}
+
 #[teilbar_ext_pack(PACK)]
 pub fn build(pack: &mut ExtensionPack) {
     pack.defines(GreeterPoint);
+    pack.defines(WrapperEp);
     pack.adds(GreeterPoint, || Hello);
+    pack.adds(WrapperEp, || WrapperImpl);
 }
 
 #[test]
@@ -59,4 +77,17 @@ fn root_context_sees_loaded_points() {
             .iter()
             .any(|point| point.id == <GreeterPoint as ExtensionPoint>::id())
     );
+}
+
+#[test]
+fn internal_extension_can_call_another_internal_extension() {
+    let runtime = Runtime::builder(RuntimeConfig::default())
+        .add_internal(PACK, build)
+        .build()
+        .expect("runtime");
+
+    let cx = runtime.context();
+    let call = cx.extension(WrapperEp).wrap("Ada".into());
+    let reply = runtime.block_on(call).expect("nested internal call");
+    assert_eq!(reply, "[Hello, Ada!]");
 }

@@ -316,6 +316,7 @@ impl RuntimeBuilder {
             points,
             infos,
         });
+        context_calls.install_self();
         let runtime = new_runtime_bridge(Arc::clone(&loaded), Arc::clone(&self.calls), entrypoints);
         Ok(Runtime {
             loaded,

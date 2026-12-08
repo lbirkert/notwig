@@ -101,13 +101,7 @@ mod tests {
         let _ = context.run(egui::RawInput::default(), |context| {
             frame = Some(host.show(context, rect, |builder| {
                 let root = cx.extension(AppEp);
-                runtime
-                    .block_on(root.draw(builder))
-                    .unwrap_or_else(|error| {
-                        let mut fallback = UiBuilder::new(rect, UiInput::default());
-                        fallback.label(format!("draw error: {error}"));
-                        fallback
-                    })
+                runtime.block_on(root.draw(builder)).expect("root draw")
             }));
         });
         let frame = frame.expect("one UI frame");

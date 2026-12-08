@@ -259,6 +259,32 @@ impl Extension {
         RuntimeResponse::from(call.process(&context, &request.payload))
     }
 
+    /// Dispatches one queued request with a task context attached.
+    ///
+    /// Implementations whose methods call other points need a `Cx` in the
+    /// context; this is the internal fast path used by a host root context.
+    #[must_use]
+    pub fn invoke_with_task(&self, request: &RuntimeRequest, cx: crate::Cx) -> RuntimeResponse {
+        let Some(call) = self.find_local(&request.target, request.trait_hash, request.abi_version)
+        else {
+            return RuntimeResponse::Err(ExtensionError::new(format!(
+                "no typed implementation `{}` for trait hash {:016x}",
+                request.target.implementation_id, request.trait_hash
+            )));
+        };
+        let context = match self.local_transport(cx.task_id(), request.target.generation) {
+            Some(transport) => crate::registry::ExtensionContext::with_transport(
+                transport,
+                request.target.generation,
+            )
+            .with_task(cx),
+            None => {
+                crate::registry::ExtensionContext::empty(request.target.generation).with_task(cx)
+            }
+        };
+        RuntimeResponse::from(call.process(&context, &request.payload))
+    }
+
     /// Installs the host call interface used by guest tasks.
     pub fn set_runtime_calls(&self, calls: Arc<dyn RuntimeCalls>) {
         let _ = self.host_calls.set(calls);

@@ -2,10 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use teilbar_ext::{
-    Extension, ExtensionError, RemoteTarget, RuntimeCalls, RuntimeRequest, TaskPoll,
+    Cx, Extension, ExtensionError, RemoteTarget, RuntimeCalls, RuntimeRequest, TaskPoll,
 };
 
 use crate::call_state::RuntimeCallState;
@@ -24,6 +24,7 @@ pub(crate) struct RuntimeContextCalls {
     external: Mutex<Vec<(u64, ExtensionKey, RuntimeRequest)>>,
     internal_ids: Mutex<BTreeSet<u64>>,
     next_call: AtomicU64,
+    self_calls: OnceLock<Arc<dyn RuntimeCalls>>,
 }
 
 impl RuntimeContextCalls {
@@ -40,7 +41,13 @@ impl RuntimeContextCalls {
             external: Mutex::new(Vec::new()),
             internal_ids: Mutex::new(BTreeSet::new()),
             next_call: AtomicU64::new(0),
+            self_calls: OnceLock::new(),
         }
+    }
+
+    /// Installs the self-reference used to build task contexts for internal calls.
+    pub(crate) fn install_self(self: &Arc<Self>) {
+        let _ = self.self_calls.set(self.clone());
     }
 
     /// Takes pending calls that must run through the scheduler.
@@ -93,9 +100,20 @@ impl RuntimeCalls for RuntimeContextCalls {
         };
 
         if let Some(extension) = self.internal.get(&key) {
-            let result = extension.invoke(&request).into_result().map_err(|error| {
-                ExtensionError::new(format!("internal call failed: {}", error.message))
-            });
+            let cx = Cx::new(
+                call,
+                self.self_calls
+                    .get()
+                    .cloned()
+                    .expect("root context is installed"),
+                request.target.generation,
+            );
+            let result = extension
+                .invoke_with_task(&request, cx)
+                .into_result()
+                .map_err(|error| {
+                    ExtensionError::new(format!("internal call failed: {}", error.message))
+                });
             self.replies
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
