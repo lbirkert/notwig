@@ -6,19 +6,19 @@
 use teilbar_ext::{Cx, ExtensionError, UiBuilder, teilbar_ext_point, teilbar_ext_trait};
 
 /// Root application shell.
-#[teilbar_ext_point(App, "demo.app", count = 1)]
+#[teilbar_ext_point(App, count = 1)]
 pub struct AppPoint;
 /// Top bar.
-#[teilbar_ext_point(Header, "demo.header", count = 1)]
+#[teilbar_ext_point(Header, count = 1)]
 pub struct HeaderPoint;
 /// Left navigation.
-#[teilbar_ext_point(Sidebar, "demo.sidebar", count = 1)]
+#[teilbar_ext_point(Sidebar, count = 1)]
 pub struct SidebarPoint;
 /// Main content.
-#[teilbar_ext_point(Content, "demo.content", count = 1)]
+#[teilbar_ext_point(Content, count = 1)]
 pub struct ContentPoint;
 /// Footer status contributions.
-#[teilbar_ext_point(Status, "demo.status", count = 1..)]
+#[teilbar_ext_point(Status, count = 1..)]
 pub struct StatusPoint;
 
 /// Page selected in the sidebar.

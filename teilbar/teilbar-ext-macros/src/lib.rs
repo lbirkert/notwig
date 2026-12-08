@@ -38,7 +38,7 @@ pub fn teilbar_ext_pack(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// Declares one extension point backed by a generated marker struct.
 ///
 /// ```ignore
-/// #[teilbar_ext_point(Status, "demo.status", count = 1..)]
+/// #[teilbar_ext_point(Status, count = 1..)]
 /// pub struct StatusPoint;
 /// ```
 ///

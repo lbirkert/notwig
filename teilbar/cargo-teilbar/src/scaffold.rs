@@ -63,6 +63,7 @@ fn create(path: &Path, package_name: Option<String>, extension_id: Option<String
             PathBuf::from("pack.json"),
             pack_json(&extension_id, &display_name),
         ),
+        (PathBuf::from("build.rs"), BUILD_TEMPLATE.into()),
     ];
     for (relative, _) in &files {
         let target = path.join(relative);
@@ -170,6 +171,7 @@ fn pack_json(extension_id: &str, display_name: &str) -> String {
         "id": extension_id,
         "name": display_name,
         "vendor": "Example",
+        "author": "example",
         "version": "0.1.0",
         "api_version": teilbar_ext::ABI_VERSION,
         "targets": ["wasm", "native"],
@@ -196,11 +198,30 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 teilbar-ext = { path = "__EXT_PATH__" }
 serde = { version = "1", features = ["derive"] }
+
+[build-dependencies]
+serde_json = "1"
 "#;
 
+#[allow(clippy::needless_raw_string_hashes)]
+const BUILD_TEMPLATE: &str = r#"//! Pass the pack author to the point macro.
+
+use std::fs;
+
+fn main() {
+    println!("cargo:rerun-if-changed=pack.json");
+    let text = fs::read_to_string("pack.json").expect("read pack.json");
+    let value: serde_json::Value = serde_json::from_str(&text).expect("valid pack.json");
+    if let Some(author) = value.get("author").and_then(|value| value.as_str()) {
+        println!("cargo:rustc-env=TEILBAR_PACK_AUTHOR={author}");
+    }
+}
+"#;
+
+#[allow(clippy::needless_raw_string_hashes)]
 const CONTRACT_TEMPLATE: &str = r#"use teilbar_ext::{ExtensionError, teilbar_ext_point, teilbar_ext_trait};
 
-#[teilbar_ext_point(Greeter, "__EXTENSION_ID__.greeter")]
+#[teilbar_ext_point(Greeter)]
 pub struct GreeterPoint;
 
 #[teilbar_ext_trait]

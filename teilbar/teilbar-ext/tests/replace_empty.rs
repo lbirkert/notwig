@@ -4,7 +4,7 @@ use teilbar_ext::{
     teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
 };
 
-#[teilbar_ext_point(Ping, "test.empty")]
+#[teilbar_ext_point(Ping)]
 pub struct EmptyPoint;
 
 #[teilbar_ext_trait]
@@ -28,7 +28,7 @@ fn replace_without_add_is_allowed_and_leaves_the_point_empty() {
         extension
             .typed_registrations()
             .iter()
-            .all(|entry| entry.point != "test.empty")
+            .all(|entry| entry.point != <EmptyPoint as ExtensionPoint>::ID)
     );
     let _ = <EmptyPoint as ExtensionPoint>::HASH;
 }

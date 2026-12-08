@@ -2,7 +2,7 @@
 use teilbar::{
     Runtime, RuntimeConfig,
     teilbar_ext::{
-        ExtensionError, ExtensionPackBuilder, teilbar_ext_pack, teilbar_ext_point,
+        ExtensionError, ExtensionPackBuilder, ExtensionPoint, teilbar_ext_pack, teilbar_ext_point,
         teilbar_ext_trait,
     },
 };
@@ -12,7 +12,7 @@ pub trait Greeter {
     async fn greet(&self, name: String) -> Result<String, ExtensionError>;
 }
 
-#[teilbar_ext_point(Greeter, "test.context.greeter", count = 1)]
+#[teilbar_ext_point(Greeter, count = 1)]
 pub struct GreeterPoint;
 
 pub struct Hello;
@@ -51,6 +51,6 @@ fn root_context_sees_loaded_points() {
         runtime
             .points()
             .iter()
-            .any(|point| point.id == "test.context.greeter")
+            .any(|point| point.id == <GreeterPoint as ExtensionPoint>::ID)
     );
 }

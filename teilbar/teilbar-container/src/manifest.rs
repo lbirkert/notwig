@@ -42,6 +42,9 @@ pub struct PackManifest {
     /// Vendor string, empty by default.
     #[serde(default)]
     pub vendor: String,
+    /// Author namespace used to derive extension point ids.
+    #[serde(default)]
+    pub author: String,
     /// Human-readable extension version.
     pub version: String,
     /// ABI version; must exactly equal [`crate::ABI_VERSION`].

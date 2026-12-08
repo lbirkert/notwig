@@ -5,10 +5,10 @@ use teilbar_ext::{
     teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
 };
 
-#[teilbar_ext_point(Ping, "test.local")]
+#[teilbar_ext_point(Ping)]
 pub struct LocalPoint;
 
-#[teilbar_ext_point(Ping, "test.shared")]
+#[teilbar_ext_point(Ping)]
 pub struct SharedPoint;
 
 #[teilbar_ext_trait]
@@ -51,9 +51,18 @@ fn pack_registers_additions_and_dependencies() {
 
     let registrations = extension.registrations();
     assert_eq!(registrations.points.len(), 1);
-    assert_eq!(registrations.points[0].id, "test.local");
-    assert_eq!(registrations.replaces, ["test.shared"]);
-    assert_eq!(registrations.dependencies, ["test.shared"]);
+    assert_eq!(
+        registrations.points[0].id,
+        <LocalPoint as ExtensionPoint>::ID
+    );
+    assert_eq!(
+        registrations.replaces,
+        [<SharedPoint as ExtensionPoint>::ID]
+    );
+    assert_eq!(
+        registrations.dependencies,
+        [<SharedPoint as ExtensionPoint>::ID]
+    );
     assert_eq!(registrations.typed_interfaces.len(), 3);
 }
 

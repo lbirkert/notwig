@@ -7,7 +7,7 @@ use teilbar::{Runtime, RuntimeConfig};
 use teilbar_container::install_pack_zip_bytes;
 use teilbar_ext_macros::teilbar_ext_trait;
 
-#[teilbar_ext_point(Greeter, "com.example.teilbar-hello.greeter", count = 1)]
+#[teilbar_ext_point(Greeter, count = 1)]
 pub struct GreeterPoint;
 
 #[teilbar_ext_trait]

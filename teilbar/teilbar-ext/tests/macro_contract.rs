@@ -4,10 +4,10 @@ use teilbar_ext::{
     teilbar_ext_trait,
 };
 
-#[teilbar_ext_point(Echo, "test.echo", count = 1)]
+#[teilbar_ext_point(Echo, count = 1)]
 pub struct EchoPoint;
 
-#[teilbar_ext_point(Echo, "test.echo.many")]
+#[teilbar_ext_point(Echo)]
 pub struct ManyEchoPoint;
 
 #[teilbar_ext_trait]

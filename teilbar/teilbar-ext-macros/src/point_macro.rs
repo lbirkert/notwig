@@ -1,8 +1,7 @@
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{
-    Expr, Fields, ItemStruct, Lit, LitStr, Path, Token, parse::Parse, parse::ParseStream,
-    parse_macro_input,
+    Expr, Fields, ItemStruct, Lit, Path, Token, parse::Parse, parse::ParseStream, parse_macro_input,
 };
 
 pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
@@ -17,7 +16,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     let point_ident = &item.ident;
     let handle = sibling_path(&args.trait_path, "Handle");
     let instance = sibling_path(&args.trait_path, "Instance");
-    let id = &args.id;
+    let id = generated_id(point_ident);
     let (min, max) = args.count;
     let max = if let Some(value) = max {
         quote!(::core::option::Option::Some(#value))
@@ -52,15 +51,12 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
 
 struct Args {
     trait_path: Path,
-    id: LitStr,
     count: (u32, Option<u32>),
 }
 
 impl Parse for Args {
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
         let trait_path: Path = input.parse()?;
-        input.parse::<Token![,]>()?;
-        let id: LitStr = input.parse()?;
         let mut count = (0, None);
         if input.parse::<Token![,]>().is_ok() {
             let key: syn::Ident = input.parse()?;
@@ -73,11 +69,7 @@ impl Parse for Args {
         if !input.is_empty() {
             return Err(syn::Error::new(input.span(), "unexpected argument"));
         }
-        Ok(Self {
-            trait_path,
-            id,
-            count,
-        })
+        Ok(Self { trait_path, count })
     }
 }
 
@@ -127,6 +119,34 @@ fn expr_int(expr: &Expr) -> syn::Result<u32> {
         }) => value.base10_parse::<u32>(),
         _ => Err(syn::Error::new_spanned(expr, "expected an integer")),
     }
+}
+
+fn generated_id(point_ident: &syn::Ident) -> syn::LitStr {
+    let author = std::env::var("TEILBAR_PACK_AUTHOR").unwrap_or_default();
+    let package = std::env::var("CARGO_PKG_NAME").unwrap_or_default();
+    let trait_name = point_ident.to_string();
+    let local: String = trait_name
+        .chars()
+        .enumerate()
+        .flat_map(|(index, character)| {
+            if character.is_ascii_uppercase() {
+                let lower = character.to_ascii_lowercase();
+                if index == 0 {
+                    vec![lower]
+                } else {
+                    vec!['_', lower]
+                }
+            } else {
+                vec![character]
+            }
+        })
+        .collect();
+    let id = if author.is_empty() {
+        format!("{package}.{local}")
+    } else {
+        format!("{author}.{package}.{local}")
+    };
+    syn::LitStr::new(&id, point_ident.span())
 }
 
 fn sibling_path(path: &Path, suffix: &str) -> Path {
