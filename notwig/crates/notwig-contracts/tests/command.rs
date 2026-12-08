@@ -1,7 +1,9 @@
 #![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 
 use notwig_contracts::extension_command::{CommandContext, CommandDescriptor, CommandEffect};
-use notwig_contracts::{Command, CommandsEp, PACK};
+use notwig_contracts::{
+    AppEp, AudioEditorBottomPanelEp, AudioSubEditorEp, BottomPanelEp, Command, CommandsEp, PACK,
+};
 use teilbar::teilbar_ext::{Cx, ExtensionError, ExtensionPoint};
 use teilbar::{Runtime, RuntimeConfig};
 
@@ -32,6 +34,13 @@ impl Command for Ping {
 #[test]
 fn command_point_keeps_its_host_id_and_is_callable() {
     assert_eq!(CommandsEp::id(), "notwig.commands");
+    assert_eq!(AppEp::id(), "notwig.app");
+    assert_eq!(BottomPanelEp::id(), "notwig.bottom_panel");
+    assert_eq!(AudioSubEditorEp::id(), "notwig.audio_editor.sub_editor");
+    assert_eq!(
+        AudioEditorBottomPanelEp::id(),
+        "notwig.audio_editor_bottom_panel"
+    );
 
     let runtime = Runtime::builder(RuntimeConfig::default())
         .add_internal(PACK, |pack| {
