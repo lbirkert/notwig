@@ -2663,6 +2663,7 @@ dependencies = [
  "js-sys",
  "log",
  "mouse_position",
+ "notwig-contracts",
  "notwig-core",
  "notwig-engine",
  "notwig-ext",
@@ -2676,6 +2677,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "teilbar",
+ "teilbar-container",
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
@@ -2696,6 +2699,7 @@ version = "0.1.0"
 dependencies = [
  "bitcode",
  "notwig-core",
+ "notwig-ui",
  "serde",
  "teilbar",
  "teilbar-ext",
@@ -4514,6 +4518,18 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "wasmtime",
+]
+
+[[package]]
+name = "teilbar-container"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "teilbar",
+ "teilbar-ext",
+ "thiserror 2.0.21",
+ "zip",
 ]
 
 [[package]]

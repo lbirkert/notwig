@@ -26,10 +26,13 @@ web = []
 
 [dependencies]
 notwig-core.workspace = true
+notwig-contracts.workspace = true
 notwig-project.workspace = true
 notwig-ext-api.workspace = true
 notwig-ui.workspace = true
 notwig-ext = { workspace = true, default-features = false }
+teilbar = { path = "../../../teilbar/teilbar" }
+teilbar-container = { path = "../../../teilbar/teilbar-container" }
 notwig-engine = { workspace = true, default-features = false }
 notwig-ext-core.workspace = true
 semver.workspace = true

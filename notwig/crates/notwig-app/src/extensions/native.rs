@@ -4,12 +4,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc;
 
+use notwig_contracts::{CommandsEp, PACK};
 use notwig_core::dsp::{DeviceFactory, DeviceSpec};
 use notwig_ext::{ExtensionHost, InstalledExtension, install_zip_bytes, uninstall};
 use notwig_ext_api::{
     AudioSubEditorDescriptor, AudioSubEditorHost, CommandContext, CommandDescriptor, CommandEffect,
     DevicePanelHost, ExtensionConfig, ExtensionIndexEntry, ExtensionInfo,
 };
+use teilbar::{Runtime, RuntimeConfig};
 
 use super::ExtensionEvent;
 use super::index::{
@@ -25,6 +27,7 @@ type InstallResult = Result<(InstalledExtension, String), String>;
 pub(crate) struct ExtensionManager {
     config: ExtensionConfig,
     host: Option<ExtensionHost>,
+    runtime: Option<Runtime>,
     infos: Vec<ExtensionInfo>,
     index_entries: Vec<ExtensionIndexEntry>,
     index_icons: BTreeMap<String, Arc<Vec<u8>>>,
@@ -42,6 +45,7 @@ impl ExtensionManager {
         let mut manager = Self {
             config,
             host: None,
+            runtime: None,
             infos: Vec::new(),
             index_entries: Vec::new(),
             index_icons: BTreeMap::new(),
@@ -73,6 +77,7 @@ impl ExtensionManager {
                 self.error = Some(error.to_string());
             }
         }
+        self.runtime = Self::build_runtime(&root);
     }
 
     pub(crate) fn poll(&mut self) -> Vec<ExtensionEvent> {
@@ -148,11 +153,26 @@ impl ExtensionManager {
             .unwrap_or_default()
     }
 
+    fn build_runtime(root: &std::path::Path) -> Option<Runtime> {
+        let builder = Runtime::builder(RuntimeConfig::default()).add_internal(PACK, |pack| {
+            pack.defines(CommandsEp);
+        });
+        let builder = teilbar_container::add_directory(builder, root).ok()?;
+        builder.build().ok()
+    }
+
     pub(crate) fn commands(&self) -> Vec<CommandDescriptor> {
-        self.host
-            .as_ref()
-            .map(ExtensionHost::commands)
-            .unwrap_or_default()
+        let Some(runtime) = &self.runtime else {
+            return Vec::new();
+        };
+        let cx = runtime.context();
+        let Ok(handles) = cx.extensions(CommandsEp) else {
+            return Vec::new();
+        };
+        handles
+            .into_iter()
+            .filter_map(|handle| runtime.block_on(handle.descriptor()).ok())
+            .collect()
     }
 
     pub(crate) fn audio_sub_editors(&self) -> Vec<AudioSubEditorDescriptor> {
@@ -167,12 +187,25 @@ impl ExtensionManager {
         id: &str,
         context: &CommandContext,
     ) -> Result<CommandEffect, String> {
-        let host = self
-            .host
+        let runtime = self
+            .runtime
             .as_ref()
             .ok_or_else(|| "Extension host is not loaded.".to_owned())?;
-        host.execute_command(id, context)
-            .map_err(|error| error.to_string())
+        let cx = runtime.context();
+        let handles = cx
+            .extensions(CommandsEp)
+            .map_err(|error| error.to_string())?;
+        for handle in handles {
+            let descriptor = runtime
+                .block_on(handle.descriptor())
+                .map_err(|error| error.to_string())?;
+            if descriptor.id == id {
+                return runtime
+                    .block_on(handle.execute(context.clone()))
+                    .map_err(|error| error.to_string());
+            }
+        }
+        Err(format!("Unknown extension command: {id}"))
     }
 
     pub(crate) fn factory(&self) -> Option<Arc<dyn DeviceFactory>> {
