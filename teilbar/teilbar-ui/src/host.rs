@@ -226,13 +226,21 @@ impl UiHost {
                         .map(|action| action.id.as_str())
                         .collect::<Vec<_>>()
                 );
-                self.state.active_id = actions.last().map(|action| action.id.clone());
+                self.state.active_id = actions
+                    .iter()
+                    .find(|action| !action.id.contains(".auto."))
+                    .or_else(|| actions.last())
+                    .map(|action| action.id.clone());
             }
             if released {
                 self.state.active_id = None;
             }
             if pressed && released {
-                self.state.pending_click = actions.last().map(|action| action.id.clone());
+                self.state.pending_click = actions
+                    .iter()
+                    .find(|action| !action.id.contains(".auto."))
+                    .or_else(|| actions.last())
+                    .map(|action| action.id.clone());
                 if let Some(id) = &self.state.pending_click {
                     tracing::info!("ui: queued click replay for {id}");
                     context.request_repaint();

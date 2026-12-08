@@ -32,6 +32,7 @@ fn host_replays_a_click_that_arrives_as_one_input_snapshot() {
     let _ = context.run(click_input(pos), |context| {
         host.show(context, rect, |mut ui: UiBuilder| {
             let _ = ui.button("target").clicked();
+            let _ = ui.response();
             ui
         });
     });
@@ -40,6 +41,7 @@ fn host_replays_a_click_that_arrives_as_one_input_snapshot() {
     let _ = context.run(RawInput::default(), |context| {
         host.show(context, rect, |mut ui: UiBuilder| {
             clicked_replay = ui.button("target").clicked();
+            let _ = ui.response();
             ui
         });
     });
