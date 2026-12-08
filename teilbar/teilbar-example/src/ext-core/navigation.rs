@@ -1,6 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use teilbar_ext::ExtensionError;
+use tracing::{debug, info};
 
 use crate::ext_core::contract::{Navigation, Page};
 
@@ -26,13 +27,16 @@ impl Default for NavigationService {
 
 impl Navigation for NavigationService {
     async fn page(&self) -> Result<Page, ExtensionError> {
-        Ok(*self
+        let page = *self
             .page
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner))
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        debug!("navigation page read: {page:?}");
+        Ok(page)
     }
 
     async fn select(&self, page: Page) -> Result<(), ExtensionError> {
+        info!("navigation select: {page:?}");
         *self
             .page
             .lock()

@@ -92,7 +92,9 @@ fn build_runtime() -> (Runtime, Cx) {
 }
 
 fn main() -> eframe::Result<()> {
-    tracing_subscriber::fmt::init();
+    tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::INFO)
+        .init();
     let (runtime, cx) = build_runtime();
 
     let options = eframe::NativeOptions {

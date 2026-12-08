@@ -1,4 +1,5 @@
 use teilbar_ext::{Cx, ExtensionError, UiBuilder};
+use tracing::info;
 
 use crate::ext_core::contract::{NavigationEp, Page, Sidebar};
 use crate::ext_core::style::DemoStyle;
@@ -20,12 +21,14 @@ impl Sidebar for SidebarView {
             .button_selectable_with_id("nav.home", "Home", selected == Page::Home)
             .clicked()
         {
+            info!("navigation button clicked: Home");
             navigation.select(Page::Home).await?;
         }
         if ui
             .button_selectable_with_id("nav.extensions", "Extensions", selected == Page::Extensions)
             .clicked()
         {
+            info!("navigation button clicked: Extensions");
             navigation.select(Page::Extensions).await?;
         }
         Ok(ui)

@@ -170,6 +170,7 @@ impl UiHost {
         let mut input = Self::input(context);
         let replay = self.state.pending_click.take();
         if let Some(id) = &replay {
+            tracing::info!("ui: replaying collapsed click for {id}");
             input.pointer_released = true;
             input.active_id = Some(id.clone());
         } else {
@@ -215,7 +216,8 @@ impl UiHost {
             }
             if pressed && released {
                 self.state.pending_click = actions.last().map(|action| action.id.clone());
-                if self.state.pending_click.is_some() {
+                if let Some(id) = &self.state.pending_click {
+                    tracing::info!("ui: queued click replay for {id}");
                     context.request_repaint();
                 }
             }
