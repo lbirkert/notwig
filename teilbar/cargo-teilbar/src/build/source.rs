@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::Value;
-use teilbar_container::PackManifest;
+use teilbar_ext::{PackManifest, parse_source_manifest};
 
 use crate::error::{Error, Result};
 
@@ -43,7 +43,8 @@ pub(super) fn read_manifest(source_dir: &Path) -> Result<PackManifest> {
     let manifest_path = source_dir.join(SOURCE_MANIFEST_NAME);
     let text =
         fs::read_to_string(&manifest_path).map_err(|error| Error::io(&manifest_path, error))?;
-    let manifest: PackManifest = toml::from_str(&text)?;
+    let manifest = parse_source_manifest(&text)
+        .map_err(|error| Error::message(format!("{}: {error}", manifest_path.display())))?;
     manifest
         .validate_source()
         .map_err(|error| Error::message(format!("{}: {error}", manifest_path.display())))?;

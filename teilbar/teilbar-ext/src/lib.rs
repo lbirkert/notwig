@@ -21,6 +21,7 @@ pub mod device;
 pub mod extension;
 pub mod extension_point;
 pub mod lifecycle;
+pub mod manifest;
 pub mod pack;
 pub mod registration;
 pub mod registry;
@@ -45,6 +46,10 @@ pub use device::{
 pub use extension::Extension;
 pub use extension_point::ExtensionPoint;
 pub use lifecycle::{ExtensionPack, UnloadContext};
+pub use manifest::{
+    CURRENT_MANIFEST_VERSION, ManifestError, PackEntryPoint, PackInclude, PackManifest,
+    parse_source_manifest,
+};
 pub use pack::ExtensionPackConfig;
 pub use postcard;
 pub use registration::{
