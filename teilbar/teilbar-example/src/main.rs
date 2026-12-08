@@ -1,22 +1,13 @@
 #![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 
-mod app;
-mod content;
-mod contract;
-mod header;
-mod navigation;
-mod sidebar;
-mod status;
-mod style;
+#[path = "ext-core/mod.rs"]
+mod ext_core;
 
-use app::DemoApp;
-use content::ContentView;
-use contract::{AppEp, ContentEp, HeaderEp, NavigationEp, PACK, SidebarEp, StatusEp};
 use eframe::egui;
-use header::HeaderView;
-use navigation::NavigationService;
-use sidebar::SidebarView;
-use status::{CountStatus, VersionStatus};
+use ext_core::{
+    AppEp, ContentEp, ContentView, CountStatus, DemoApp, HeaderEp, HeaderView, NavigationEp,
+    NavigationService, PACK, SidebarEp, SidebarView, StatusEp, VersionStatus,
+};
 use teilbar::{Runtime, RuntimeConfig};
 use teilbar_ext::{Cx, ExtensionPack, UiBuilder, UiInput};
 use teilbar_ui::UiHost;

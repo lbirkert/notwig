@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use teilbar_ext::ExtensionError;
 
-use crate::contract::{Navigation, Page};
+use crate::ext_core::contract::{Navigation, Page};
 
 /// Single provider of the application's navigation state.
 pub struct NavigationService {

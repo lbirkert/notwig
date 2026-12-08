@@ -1,7 +1,7 @@
 use teilbar_ext::{ExtensionError, UiBuilder};
 
-use crate::contract::Header;
-use crate::style::DemoStyle;
+use crate::ext_core::contract::Header;
+use crate::ext_core::style::DemoStyle;
 
 /// Top bar extension.
 #[derive(Default)]

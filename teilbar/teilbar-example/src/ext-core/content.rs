@@ -1,7 +1,7 @@
 use teilbar_ext::{Cx, ExtensionError, UiBuilder};
 
-use crate::contract::{Content, NavigationEp, Page};
-use crate::style::DemoStyle;
+use crate::ext_core::contract::{Content, NavigationEp, Page};
+use crate::ext_core::style::DemoStyle;
 
 /// Main content extension.
 pub struct ContentView;

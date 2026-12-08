@@ -1,7 +1,7 @@
 use teilbar_ext::{Cx, ExtensionError, UiBuilder};
 
-use crate::contract::{NavigationEp, Page, Sidebar};
-use crate::style::DemoStyle;
+use crate::ext_core::contract::{NavigationEp, Page, Sidebar};
+use crate::ext_core::style::DemoStyle;
 
 /// Left navigation extension.
 pub struct SidebarView;

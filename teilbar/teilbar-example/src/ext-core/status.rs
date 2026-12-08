@@ -1,6 +1,6 @@
 use teilbar_ext::ExtensionError;
 
-use crate::contract::Status;
+use crate::ext_core::contract::Status;
 
 /// One footer contribution.
 pub struct VersionStatus;

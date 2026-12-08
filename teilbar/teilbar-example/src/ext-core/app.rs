@@ -1,8 +1,8 @@
 use teilbar_ext::{Cx, ExtensionError, UiBuilder, ui_scope};
 use teilbar_ui::Padding;
 
-use crate::contract::{App, ContentEp, HeaderEp, SidebarEp, StatusEp};
-use crate::style::DemoStyle;
+use crate::ext_core::contract::{App, ContentEp, HeaderEp, SidebarEp, StatusEp};
+use crate::ext_core::style::DemoStyle;
 
 /// The root shell. It knows point ids and contracts, not concrete types.
 pub struct DemoApp;
