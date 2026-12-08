@@ -3,7 +3,8 @@ use std::fs;
 use teilbar::teilbar_ext::{
     ExtensionError, ExtensionPoint, RuntimeRequest, bitcode, teilbar_ext_point,
 };
-use teilbar::{ExtensionHost, HostConfig, install_pack_zip_bytes};
+use teilbar::{Runtime, RuntimeConfig};
+use teilbar_container::install_pack_zip_bytes;
 use teilbar_ext_macros::teilbar_ext_trait;
 
 #[teilbar_ext_point(Greeter, "com.example.teilbar-hello.greeter", count = 1)]
@@ -22,7 +23,10 @@ fn greets_from_a_generated_package() {
     let root = tempfile::tempdir().unwrap();
     let bytes = fs::read(pack).unwrap();
     install_pack_zip_bytes(root.path(), &bytes, None).unwrap();
-    let host = ExtensionHost::load(root.path(), &HostConfig::default()).unwrap();
+    let builder =
+        teilbar_container::add_directory(Runtime::builder(RuntimeConfig::default()), root.path())
+            .unwrap();
+    let host = builder.build().unwrap();
     assert_eq!(host.infos().len(), 1);
     assert_eq!(
         host.infos()[0].status,
@@ -30,7 +34,8 @@ fn greets_from_a_generated_package() {
     );
 
     let assets = teilbar::teilbar_ui::default_assets(1.0);
-    host.update_ui_assets(&assets)
+    let asset_bytes = bitcode::serialize(&assets).expect("encode UI assets");
+    host.update_assets(&asset_bytes)
         .expect("extension accepts UI assets");
 
     let target = host
@@ -53,7 +58,7 @@ fn greets_from_a_generated_package() {
         .unwrap(),
     };
     let reply = host
-        .start_root("com.example.teilbar-hello", request)
+        .start_root(host.infos()[0].key, request)
         .expect("extension call");
     let response: GreeterResponse = bitcode::deserialize(&reply).unwrap();
     let GreeterResponse::greet(result) = response;

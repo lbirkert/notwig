@@ -14,7 +14,7 @@ use crate::rpc::{
     SharedRpcTransport,
 };
 use crate::runtime::{RuntimeRequest, RuntimeResponse};
-use crate::task::{Cx, HostCalls, TaskPoll};
+use crate::task::{Cx, RuntimeCalls, TaskPoll};
 
 /// Extension runtime shared by the generated ABI exports.
 pub struct Extension {
@@ -24,7 +24,7 @@ pub struct Extension {
     transport: OnceLock<SharedRpcTransport>,
     last_registration_bytes: Mutex<Vec<u8>>,
     last_invoke_bytes: Mutex<Vec<u8>>,
-    host_calls: OnceLock<Arc<dyn HostCalls>>,
+    host_calls: OnceLock<Arc<dyn RuntimeCalls>>,
     tasks: Mutex<BTreeMap<u64, GuestTask>>,
     last_task_bytes: Mutex<Vec<u8>>,
     add_points: BTreeSet<String>,
@@ -75,7 +75,7 @@ impl Extension {
     /// Creates a root context that dispatches local implementations directly
     /// and falls back to `calls` for remote targets.
     #[must_use]
-    pub fn root_cx(self: &Arc<Self>, calls: Arc<dyn HostCalls>, generation: u64) -> Cx {
+    pub fn root_cx(self: &Arc<Self>, calls: Arc<dyn RuntimeCalls>, generation: u64) -> Cx {
         Cx::with_local(0, calls, Arc::downgrade(self), generation)
     }
 
@@ -86,7 +86,7 @@ impl Extension {
     /// therefore creates two distinct targets.
     pub fn register_extension<P, I>(
         &mut self,
-        _point: P,
+        point: P,
         instance: I,
     ) -> Result<(), RegistrationError>
     where
@@ -96,7 +96,7 @@ impl Extension {
     {
         let index = self.next_implementation.fetch_add(1, Ordering::Relaxed) + 1;
         let implementation_id = format!("{}#{index}", std::any::type_name::<I>());
-        self.register_extension_with_id(_point, implementation_id, instance)
+        self.register_extension_with_id(point, implementation_id, instance)
     }
 
     /// Registers one typed implementation under an explicit stable id.
@@ -222,13 +222,13 @@ impl Extension {
             .collect()
     }
 
-    fn local_transport(&self, host_task: u64, generation: u64) -> Option<SharedRpcTransport> {
+    fn local_transport(&self, task_id: u64, generation: u64) -> Option<SharedRpcTransport> {
         let local = self.self_weak.get()?.clone();
         let calls = self.host_calls.get()?.clone();
         Some(Arc::new(LocalTransport {
             local,
             calls,
-            host_task,
+            task_id,
             generation,
         }))
     }
@@ -258,14 +258,14 @@ impl Extension {
     }
 
     /// Installs the host call interface used by guest tasks.
-    pub fn set_host_calls(&self, calls: Arc<dyn HostCalls>) {
+    pub fn set_runtime_calls(&self, calls: Arc<dyn RuntimeCalls>) {
         let _ = self.host_calls.set(calls);
     }
 
     /// Starts one guest task.
     pub fn start_task(
         &self,
-        host_task: u64,
+        task_id: u64,
         request: &RuntimeRequest,
     ) -> Result<u64, ExtensionError> {
         let call = self
@@ -279,10 +279,8 @@ impl Extension {
         let context = match self.host_calls.get().cloned() {
             Some(calls) => {
                 let cx = match self.self_weak.get().cloned() {
-                    Some(local) => {
-                        Cx::with_local(host_task, calls, local, request.target.generation)
-                    }
-                    None => Cx::new(host_task, calls, request.target.generation),
+                    Some(local) => Cx::with_local(task_id, calls, local, request.target.generation),
+                    None => Cx::new(task_id, calls, request.target.generation),
                 };
                 ExtensionContext::with_transport(cx.transport(), request.target.generation)
                     .with_task(cx)
@@ -473,35 +471,35 @@ impl Extension {
 
 pub(crate) struct LocalTransport {
     local: Weak<Extension>,
-    calls: Arc<dyn HostCalls>,
-    host_task: u64,
+    calls: Arc<dyn RuntimeCalls>,
+    task_id: u64,
     generation: u64,
 }
 
 impl LocalTransport {
     pub(crate) fn new(
         local: Weak<Extension>,
-        calls: Arc<dyn HostCalls>,
-        host_task: u64,
+        calls: Arc<dyn RuntimeCalls>,
+        task_id: u64,
         generation: u64,
     ) -> Self {
         Self {
             local,
             calls,
-            host_task,
+            task_id,
             generation,
         }
     }
 
     fn remote(&self) -> SharedRpcTransport {
-        crate::task::host_transport(Arc::clone(&self.calls), self.host_task)
+        crate::task::runtime_transport(Arc::clone(&self.calls), self.task_id)
     }
 
     fn nested(&self) -> SharedRpcTransport {
         Arc::new(Self {
             local: self.local.clone(),
             calls: Arc::clone(&self.calls),
-            host_task: self.host_task,
+            task_id: self.task_id,
             generation: self.generation,
         })
     }
@@ -538,7 +536,7 @@ impl RpcTransport for LocalTransport {
             && let Some(instance) = extension.find_local(target, trait_hash, abi_version)
         {
             let cx = Cx::with_local(
-                self.host_task,
+                self.task_id,
                 Arc::clone(&self.calls),
                 self.local.clone(),
                 self.generation,

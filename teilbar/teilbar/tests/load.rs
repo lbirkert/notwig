@@ -1,6 +1,7 @@
 use std::fs;
 
-use teilbar::{ExtensionHost, HostConfig, teilbar_ext::PackStatus};
+use teilbar::{Runtime, RuntimeConfig, teilbar_ext::PackStatus};
+use teilbar_container::add_directory;
 
 const WAT: &str = r#"
 (module
@@ -35,8 +36,9 @@ fn loads_a_minimal_wasm_extension() {
     )
     .unwrap();
 
-    let host = ExtensionHost::load(root.path(), &HostConfig::default()).unwrap();
+    let builder = add_directory(Runtime::builder(RuntimeConfig::default()), root.path()).unwrap();
+    let host = builder.build().unwrap();
     assert_eq!(host.infos().len(), 1);
     assert_eq!(host.infos()[0].status, PackStatus::Loaded);
-    assert_eq!(host.infos()[0].id, "com.example.hello");
+    assert_eq!(host.infos()[0].key.get(), 0);
 }

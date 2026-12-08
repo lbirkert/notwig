@@ -1,8 +1,8 @@
-use serde::{Deserialize, Serialize};
+use teilbar_ext::serde::{Deserialize, Serialize};
 
-use crate::ABI_VERSION;
 use crate::manifest::{ManifestError, is_pack_relative_path};
-use crate::target;
+use teilbar_ext::ABI_VERSION;
+use teilbar_ext::target;
 
 /// One downloadable pack in an extension index entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

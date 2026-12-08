@@ -1,10 +1,10 @@
-//! Host state and the `teilbar.host` imports visible to WASM extensions.
+//! Host state and the `teilbar.runtime` imports visible to WASM extensions.
 
 use std::sync::Arc;
 
 use wasmtime::{Caller, Linker, StoreLimits};
 
-use crate::call_state::HostCallState;
+use crate::call_state::RuntimeCallState;
 use crate::error::{ExtensionError, wasm_err};
 
 /// Upper bound for one `log`/`notify` message, including invalid input.
@@ -15,18 +15,18 @@ use crate::error::{ExtensionError, wasm_err};
 /// tracing subscriber is interested in the message.
 const MAX_HOST_LOG_BYTES: usize = 8 * 1024;
 
-pub(super) struct HostState {
+pub(super) struct RuntimeState {
     pub(super) extension_id: String,
     pub(super) limits: StoreLimits,
-    pub(super) calls: Arc<HostCallState>,
+    pub(super) calls: Arc<RuntimeCallState>,
 }
 
-pub(super) fn install(linker: &mut Linker<HostState>) -> Result<(), ExtensionError> {
+pub(super) fn install(linker: &mut Linker<RuntimeState>) -> Result<(), ExtensionError> {
     linker
         .func_wrap(
-            "teilbar.host",
+            "teilbar.runtime",
             "log",
-            |mut caller: Caller<'_, HostState>, level: i32, ptr: i32, len: i32| {
+            |mut caller: Caller<'_, RuntimeState>, level: i32, ptr: i32, len: i32| {
                 let level = match level {
                     0 => tracing::Level::DEBUG,
                     1 => tracing::Level::INFO,
@@ -54,9 +54,9 @@ pub(super) fn install(linker: &mut Linker<HostState>) -> Result<(), ExtensionErr
         .map_err(wasm_err)?;
     linker
         .func_wrap(
-            "teilbar.host",
+            "teilbar.runtime",
             "notify",
-            |mut caller: Caller<'_, HostState>, ptr: i32, len: i32| {
+            |mut caller: Caller<'_, RuntimeState>, ptr: i32, len: i32| {
                 if !tracing::enabled!(tracing::Level::INFO) {
                     return;
                 }
@@ -69,14 +69,14 @@ pub(super) fn install(linker: &mut Linker<HostState>) -> Result<(), ExtensionErr
         .map_err(wasm_err)?;
     linker
         .func_wrap(
-            "teilbar.host",
+            "teilbar.runtime",
             "call_start",
-            |mut caller: Caller<'_, HostState>, caller_task: i32, ptr: i32, len: i32| -> i32 {
+            |mut caller: Caller<'_, RuntimeState>, caller_task: i32, ptr: i32, len: i32| -> i32 {
                 let Some(bytes) = read_guest_bytes(&mut caller, ptr, len) else {
                     return -1;
                 };
                 let Ok(request) =
-                    teilbar_ext::bitcode::deserialize::<teilbar_ext::HostCallRequest>(&bytes)
+                    teilbar_ext::bitcode::deserialize::<teilbar_ext::RuntimeCallRequest>(&bytes)
                 else {
                     return -1;
                 };
@@ -90,9 +90,9 @@ pub(super) fn install(linker: &mut Linker<HostState>) -> Result<(), ExtensionErr
         .map_err(wasm_err)?;
     linker
         .func_wrap(
-            "teilbar.host",
+            "teilbar.runtime",
             "call_poll",
-            |mut caller: Caller<'_, HostState>, call: i32, out_ptr: i32, out_cap: i32| -> i32 {
+            |mut caller: Caller<'_, RuntimeState>, call: i32, out_ptr: i32, out_cap: i32| -> i32 {
                 let Ok(call) = u64::try_from(call) else {
                     return -1;
                 };
@@ -107,9 +107,9 @@ pub(super) fn install(linker: &mut Linker<HostState>) -> Result<(), ExtensionErr
         .map_err(wasm_err)?;
     linker
         .func_wrap(
-            "teilbar.host",
+            "teilbar.runtime",
             "targets",
-            |mut caller: Caller<'_, HostState>,
+            |mut caller: Caller<'_, RuntimeState>,
              point_ptr: i32,
              point_len: i32,
              trait_hash: i64,
@@ -139,7 +139,7 @@ pub(super) fn install(linker: &mut Linker<HostState>) -> Result<(), ExtensionErr
     Ok(())
 }
 
-fn read_guest_bytes(caller: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> Option<Vec<u8>> {
+fn read_guest_bytes(caller: &mut Caller<'_, RuntimeState>, ptr: i32, len: i32) -> Option<Vec<u8>> {
     let memory = caller.get_export("memory")?.into_memory()?;
     let start = usize::try_from(ptr).ok()?;
     let len = usize::try_from(len).ok()?;
@@ -152,7 +152,7 @@ fn read_guest_bytes(caller: &mut Caller<'_, HostState>, ptr: i32, len: i32) -> O
 }
 
 fn write_guest_bytes(
-    caller: &mut Caller<'_, HostState>,
+    caller: &mut Caller<'_, RuntimeState>,
     ptr: i32,
     cap: i32,
     bytes: &[u8],
@@ -175,10 +175,10 @@ fn write_guest_bytes(
 /// Borrows a capped, lossily decoded view of guest text without allocating for
 /// valid UTF-8. `truncated` reports that the guest message exceeded the cap.
 fn with_bounded_text<R>(
-    caller: &mut Caller<'_, HostState>,
+    caller: &mut Caller<'_, RuntimeState>,
     ptr: i32,
     len: i32,
-    f: impl FnOnce(&str, bool, &HostState) -> R,
+    f: impl FnOnce(&str, bool, &RuntimeState) -> R,
 ) -> Option<R> {
     let memory = caller.get_export("memory")?.into_memory()?;
     let start = usize::try_from(ptr).ok()?;

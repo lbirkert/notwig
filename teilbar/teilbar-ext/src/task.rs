@@ -62,7 +62,7 @@ impl<T> std::fmt::Debug for Task<T> {
 
 /// One host call request sent from a guest task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct HostCallRequest {
+pub struct RuntimeCallRequest {
     /// Target implementation.
     pub target: RemoteTarget,
     /// Structural interface hash.
@@ -96,7 +96,7 @@ impl From<Result<Vec<u8>, ExtensionError>> for TaskPoll {
 }
 
 /// Host-side call interface used by the guest.
-pub trait HostCalls: Send + Sync {
+pub trait RuntimeCalls: Send + Sync {
     /// Enqueues one call for `caller` and returns its host call id.
     fn call_start(
         &self,
@@ -125,9 +125,9 @@ pub trait HostCalls: Send + Sync {
 /// Local targets are resolved by [`Cx`] and dispatched directly. Any call that
 /// reaches the host fallback is reported as an error.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct LocalHostCalls;
+pub struct LocalRuntimeCalls;
 
-impl HostCalls for LocalHostCalls {
+impl RuntimeCalls for LocalRuntimeCalls {
     fn call_start(
         &self,
         _caller: u64,
@@ -161,8 +161,8 @@ impl HostCalls for LocalHostCalls {
 /// Per-task handle exposed to async extension implementations.
 #[derive(Clone)]
 pub struct Cx {
-    host_task: u64,
-    calls: Arc<dyn HostCalls>,
+    task_id: u64,
+    calls: Arc<dyn RuntimeCalls>,
     local: Option<Weak<Extension>>,
     generation: u64,
 }
@@ -170,9 +170,9 @@ pub struct Cx {
 impl Cx {
     /// Creates a task context for one host call chain.
     #[must_use]
-    pub fn new(host_task: u64, calls: Arc<dyn HostCalls>, generation: u64) -> Self {
+    pub fn new(task_id: u64, calls: Arc<dyn RuntimeCalls>, generation: u64) -> Self {
         Self {
-            host_task,
+            task_id,
             calls,
             local: None,
             generation,
@@ -182,13 +182,13 @@ impl Cx {
     /// Creates a task context with a local runtime fast path.
     #[must_use]
     pub fn with_local(
-        host_task: u64,
-        calls: Arc<dyn HostCalls>,
+        task_id: u64,
+        calls: Arc<dyn RuntimeCalls>,
         local: Weak<Extension>,
         generation: u64,
     ) -> Self {
         Self {
-            host_task,
+            task_id,
             calls,
             local: Some(local),
             generation,
@@ -197,8 +197,8 @@ impl Cx {
 
     /// Returns the host task id for this call chain.
     #[must_use]
-    pub const fn host_task(&self) -> u64 {
-        self.host_task
+    pub const fn task_id(&self) -> u64 {
+        self.task_id
     }
 
     /// Resolves the single active implementation of a typed point.
@@ -233,22 +233,22 @@ impl Cx {
             Arc::new(crate::extension::LocalTransport::new(
                 local.clone(),
                 Arc::clone(&self.calls),
-                self.host_task,
+                self.task_id,
                 self.generation,
             ))
         } else {
-            host_transport(Arc::clone(&self.calls), self.host_task)
+            runtime_transport(Arc::clone(&self.calls), self.task_id)
         }
     }
 }
 
-pub(crate) fn host_transport(calls: Arc<dyn HostCalls>, host_task: u64) -> SharedRpcTransport {
-    Arc::new(HostCallTransport { calls, host_task })
+pub(crate) fn runtime_transport(calls: Arc<dyn RuntimeCalls>, task_id: u64) -> SharedRpcTransport {
+    Arc::new(HostCallTransport { calls, task_id })
 }
 
 struct HostCallTransport {
-    calls: Arc<dyn HostCalls>,
-    host_task: u64,
+    calls: Arc<dyn RuntimeCalls>,
+    task_id: u64,
 }
 
 impl RpcTransport for HostCallTransport {
@@ -275,7 +275,7 @@ impl RpcTransport for HostCallTransport {
     ) -> Task<Result<Vec<u8>, ExtensionError>> {
         Task::new(CallFuture {
             calls: Arc::clone(&self.calls),
-            host_task: self.host_task,
+            task_id: self.task_id,
             target: target.clone(),
             trait_hash,
             abi_version,
@@ -296,8 +296,8 @@ impl RpcTransport for HostCallTransport {
 }
 
 struct CallFuture {
-    calls: Arc<dyn HostCalls>,
-    host_task: u64,
+    calls: Arc<dyn RuntimeCalls>,
+    task_id: u64,
     target: RemoteTarget,
     trait_hash: u64,
     abi_version: u32,
@@ -319,7 +319,7 @@ impl Future for CallFuture {
             };
         }
         match this.calls.call_start(
-            this.host_task,
+            this.task_id,
             &this.target,
             this.trait_hash,
             this.abi_version,
@@ -338,7 +338,7 @@ impl Future for CallFuture {
 /// Function table installed into a native extension library.
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct HostApi {
+pub struct RuntimeApi {
     /// Host call state pointer.
     pub context: *const c_void,
     /// Queues one call and returns its id.

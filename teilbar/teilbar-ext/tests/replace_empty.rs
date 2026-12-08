@@ -20,7 +20,7 @@ pub fn build(pack: &mut ExtensionPackBuilder) {
 #[test]
 fn replace_without_add_is_allowed_and_leaves_the_point_empty() {
     run_preload(build).expect("preload");
-    run_load(|builder| builder.apply()).expect("load");
+    run_load(ExtensionPackBuilder::apply).expect("load");
     let extension = ensure_loaded(|_| {});
 
     assert!(extension.registration_error().is_none());

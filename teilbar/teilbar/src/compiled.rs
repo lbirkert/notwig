@@ -1,15 +1,12 @@
 #![allow(dead_code)]
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 
-use teilbar_ext::{
-    ExtensionPointDescriptor, PackInfo, PackManifest, PackStatus, TypedInterfaceDescriptor,
-};
+use teilbar_ext::{ExtensionPointDescriptor, PackStatus, TypedInterfaceDescriptor};
 use wasmtime::Module;
 
-use crate::abi::ExtensionEngines;
 use crate::error::ExtensionError;
+use crate::scheduler::ExtensionKey;
 
 pub(crate) enum ExtensionRuntime {
     Wasm(Module),
@@ -18,8 +15,8 @@ pub(crate) enum ExtensionRuntime {
 impl ExtensionRuntime {
     pub(crate) fn preload(
         &self,
-        engines: &ExtensionEngines,
-        extension_id: &str,
+        engines: &crate::abi::ExtensionEngines,
+        key: ExtensionKey,
     ) -> Result<(), ExtensionError> {
         match self {
             Self::Wasm(module) => {
@@ -27,8 +24,8 @@ impl ExtensionRuntime {
                 let _ = ExtensionInstance::instantiate_preload(
                     engines.engine(),
                     module,
-                    extension_id,
-                    Arc::new(crate::call_state::HostCallState::default()),
+                    &key.get().to_string(),
+                    Arc::new(crate::call_state::RuntimeCallState::default()),
                 )?;
                 Ok(())
             }
@@ -37,8 +34,7 @@ impl ExtensionRuntime {
 }
 
 pub(crate) struct LoadedExtension {
-    pub(crate) dir: PathBuf,
-    pub(crate) manifest: PackManifest,
+    pub key: ExtensionKey,
     pub(crate) enabled: bool,
     pub(crate) runtime: Option<ExtensionRuntime>,
     pub(crate) points: Vec<ExtensionPointDescriptor>,
@@ -46,17 +42,23 @@ pub(crate) struct LoadedExtension {
     pub(crate) typed_interfaces: Vec<TypedInterfaceDescriptor>,
     pub(crate) replaces: Vec<String>,
     pub(crate) dependencies: Vec<String>,
-    pub(crate) status: PackStatus,
-    pub(crate) error: Option<String>,
+    pub status: PackStatus,
+    pub error: Option<String>,
 }
 
 pub(crate) struct LoadedExtensions {
-    pub(crate) engines: Arc<ExtensionEngines>,
-    pub(crate) by_id: BTreeMap<String, Arc<LoadedExtension>>,
-    pub(crate) by_implementation: BTreeMap<String, String>,
+    pub(crate) by_key: BTreeMap<ExtensionKey, Arc<LoadedExtension>>,
+    pub(crate) by_implementation: BTreeMap<String, ExtensionKey>,
     pub(crate) targets: BTreeMap<(String, u64, u32), Vec<teilbar_ext::RemoteTarget>>,
     pub(crate) points: BTreeMap<String, ExtensionPointDescriptor>,
-    pub(crate) infos: Vec<PackInfo>,
+    pub(crate) infos: Vec<ExtensionInfo>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ExtensionInfo {
+    pub key: ExtensionKey,
+    pub status: PackStatus,
+    pub error: Option<String>,
 }
 
 impl LoadedExtensions {

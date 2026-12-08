@@ -12,6 +12,18 @@ use teilbar_ext::{ExtensionError, RemoteTarget, RuntimeRequest};
 
 /// Stable host task identifier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ExtensionKey(u64);
+
+impl ExtensionKey {
+    pub(crate) const fn from_raw(id: u64) -> Self {
+        Self(id)
+    }
+    pub const fn get(self) -> u64 {
+        self.0
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TaskId(u64);
 
 impl TaskId {
@@ -65,14 +77,19 @@ pub enum TaskPoll {
 /// Sink used by a guest task to enqueue calls and read replies during a poll.
 pub trait CallSink {
     /// Enqueues a call and returns its id.
-    fn enqueue(&mut self, caller: TaskId, extension: &str, request: RuntimeRequest) -> CallId;
+    fn enqueue(
+        &mut self,
+        caller: TaskId,
+        extension: ExtensionKey,
+        request: RuntimeRequest,
+    ) -> CallId;
 
     /// Enqueues a call with a preassigned id.
     fn enqueue_at(
         &mut self,
         call: CallId,
         caller: TaskId,
-        extension: &str,
+        extension: ExtensionKey,
         request: RuntimeRequest,
     );
 
@@ -81,21 +98,25 @@ pub trait CallSink {
 }
 
 /// Host bridge for starting, polling, and releasing guest tasks.
-pub trait HostExtension {
+pub trait RuntimeExtension {
     /// Starts a guest task for `request`.
     fn start_task(
         &mut self,
-        extension: &str,
-        host_task: TaskId,
+        extension: ExtensionKey,
+        task_id: TaskId,
         request: &RuntimeRequest,
     ) -> Result<u64, ExtensionError>;
 
     /// Polls one guest task. The task may enqueue at most one call.
-    fn poll_task(&mut self, extension: &str, guest_task: u64, calls: &mut dyn CallSink)
-    -> TaskPoll;
+    fn poll_task(
+        &mut self,
+        extension: ExtensionKey,
+        guest_task: u64,
+        calls: &mut dyn CallSink,
+    ) -> TaskPoll;
 
     /// Releases a guest task after completion.
-    fn release_task(&mut self, extension: &str, guest_task: u64);
+    fn release_task(&mut self, extension: ExtensionKey, guest_task: u64);
 
     /// Reports a completed call back to the host call table.
     fn call_completed(&mut self, _call: CallId, _reply: &Result<Vec<u8>, ExtensionError>) {}
@@ -112,14 +133,14 @@ pub trait HostExtension {
 }
 
 struct HostTask {
-    extension: String,
+    extension: ExtensionKey,
     guest_task: u64,
     caller_call: Option<CallId>,
 }
 
 struct CallState {
     caller: TaskId,
-    extension: String,
+    extension: ExtensionKey,
     request: RuntimeRequest,
     reply: Option<Result<Vec<u8>, ExtensionError>>,
 }
@@ -132,7 +153,12 @@ struct Sink<'a> {
 }
 
 impl CallSink for Sink<'_> {
-    fn enqueue(&mut self, caller: TaskId, extension: &str, request: RuntimeRequest) -> CallId {
+    fn enqueue(
+        &mut self,
+        caller: TaskId,
+        extension: ExtensionKey,
+        request: RuntimeRequest,
+    ) -> CallId {
         let id = CallId(*self.next_call);
         *self.next_call += 1;
         self.enqueue_at(id, caller, extension, request);
@@ -143,14 +169,14 @@ impl CallSink for Sink<'_> {
         &mut self,
         call: CallId,
         caller: TaskId,
-        extension: &str,
+        extension: ExtensionKey,
         request: RuntimeRequest,
     ) {
         self.calls.insert(
             call,
             CallState {
                 caller,
-                extension: extension.to_owned(),
+                extension,
                 request,
                 reply: None,
             },
@@ -167,7 +193,7 @@ impl CallSink for Sink<'_> {
 }
 
 /// Host-global sequential runtime.
-pub struct ExtensionRuntime<H: HostExtension> {
+pub struct ExtensionRuntime<H: RuntimeExtension> {
     host: H,
     stack: Vec<Frame>,
     calls: BTreeMap<CallId, CallState>,
@@ -177,7 +203,7 @@ pub struct ExtensionRuntime<H: HostExtension> {
     next_call: u64,
 }
 
-impl<H: HostExtension> ExtensionRuntime<H> {
+impl<H: RuntimeExtension> ExtensionRuntime<H> {
     /// Creates an empty runtime.
     #[must_use]
     pub fn new(host: H) -> Self {
@@ -212,7 +238,7 @@ impl<H: HostExtension> ExtensionRuntime<H> {
     /// Starts a root task and runs the call chain to completion.
     pub fn start_root(
         &mut self,
-        extension: &str,
+        extension: ExtensionKey,
         request: RuntimeRequest,
     ) -> Result<Vec<u8>, ExtensionError> {
         debug_assert!(
@@ -274,7 +300,7 @@ impl<H: HostExtension> ExtensionRuntime<H> {
 
     fn start_task(
         &mut self,
-        extension: &str,
+        extension: ExtensionKey,
         request: RuntimeRequest,
         caller_call: Option<CallId>,
     ) -> Result<TaskId, ExtensionError> {
@@ -283,7 +309,7 @@ impl<H: HostExtension> ExtensionRuntime<H> {
         self.tasks.insert(
             id,
             HostTask {
-                extension: extension.to_owned(),
+                extension,
                 guest_task,
                 caller_call,
             },
@@ -296,7 +322,7 @@ impl<H: HostExtension> ExtensionRuntime<H> {
             self.pop_call_frame(call);
             return;
         };
-        match self.start_task(&extension, request, Some(call)) {
+        match self.start_task(extension, request, Some(call)) {
             Ok(task) => {
                 if self.stack.is_empty() {
                     self.stack.push(Frame::Task(task));
@@ -314,12 +340,12 @@ impl<H: HostExtension> ExtensionRuntime<H> {
         }
     }
 
-    fn call_request(&mut self, call: CallId) -> Option<(String, RuntimeRequest)> {
+    fn call_request(&mut self, call: CallId) -> Option<(ExtensionKey, RuntimeRequest)> {
         let state = self.calls.get(&call)?;
         if state.reply.is_some() {
             return None;
         }
-        Some((state.extension.clone(), state.request.clone()))
+        Some((state.extension, state.request.clone()))
     }
 
     fn pop_call_frame(&mut self, call: CallId) {
@@ -345,7 +371,7 @@ impl<H: HostExtension> ExtensionRuntime<H> {
             next_call,
             enqueued: 0,
         };
-        let poll = host.poll_task(&extension, guest_task, &mut sink);
+        let poll = host.poll_task(extension, guest_task, &mut sink);
         if poll == TaskPoll::Pending && sink.enqueued == 0 {
             return TaskPoll::Error(ExtensionError::new(
                 "task returned Pending without enqueuing a call",
@@ -354,9 +380,9 @@ impl<H: HostExtension> ExtensionRuntime<H> {
         poll
     }
 
-    fn task_ids(&self, task: TaskId) -> Option<(String, u64)> {
+    fn task_ids(&self, task: TaskId) -> Option<(ExtensionKey, u64)> {
         let entry = self.tasks.get(&task)?;
-        Some((entry.extension.clone(), entry.guest_task))
+        Some((entry.extension, entry.guest_task))
     }
 
     fn finish_task(&mut self, task: TaskId, reply: Result<Vec<u8>, ExtensionError>) {
@@ -366,7 +392,7 @@ impl<H: HostExtension> ExtensionRuntime<H> {
         let Some(entry) = self.tasks.remove(&task) else {
             return;
         };
-        self.host.release_task(&entry.extension, entry.guest_task);
+        self.host.release_task(entry.extension, entry.guest_task);
         if let Some(call) = entry.caller_call {
             self.host.call_completed(call, &reply);
             if let Some(state) = self.calls.get_mut(&call) {

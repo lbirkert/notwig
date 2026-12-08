@@ -1,3 +1,4 @@
+#![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 use teilbar_ext::{
     Cx, ExtensionError, ExtensionPackBuilder, ExtensionPoint,
     lifecycle::{ensure_loaded, run_load, run_preload},
@@ -45,7 +46,7 @@ pub fn build(pack: &mut ExtensionPackBuilder) {
 #[test]
 fn pack_registers_additions_and_dependencies() {
     run_preload(build).expect("preload");
-    run_load(|pack| pack.apply()).expect("load");
+    run_load(ExtensionPackBuilder::apply).expect("load");
     let extension = ensure_loaded(|_| {});
 
     let registrations = extension.registrations();

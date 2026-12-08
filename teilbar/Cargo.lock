@@ -381,6 +381,7 @@ version = "1.0.0"
 dependencies = [
  "clap",
  "serde_json",
+ "teilbar-container",
  "teilbar-ext",
  "tempfile",
  "thiserror 2.0.21",
@@ -2746,9 +2747,11 @@ name = "teilbar"
 version = "1.0.0"
 dependencies = [
  "js-sys",
+ "libloading",
  "postcard",
  "serde",
  "serde_json",
+ "teilbar-container",
  "teilbar-ext",
  "teilbar-ext-macros",
  "teilbar-ui",
@@ -2760,6 +2763,17 @@ dependencies = [
  "wasmtime",
  "wat",
  "web-sys",
+]
+
+[[package]]
+name = "teilbar-container"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "teilbar",
+ "teilbar-ext",
+ "thiserror 2.0.21",
  "zip",
 ]
 

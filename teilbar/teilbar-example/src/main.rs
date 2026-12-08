@@ -17,7 +17,7 @@ use eframe::egui;
 use header::HeaderView;
 use sidebar::SidebarView;
 use status::{CountStatus, VersionStatus};
-use teilbar_ext::{Cx, Extension, LocalHostCalls, UiBuilder, UiInput, block_on};
+use teilbar_ext::{Cx, Extension, LocalRuntimeCalls, UiBuilder, UiInput, block_on};
 use teilbar_ui::UiHost;
 
 struct ExampleWindow {
@@ -71,7 +71,7 @@ fn build_runtime() -> (Arc<Extension>, Cx) {
         .expect("app contract");
 
     let extension = extension.into_shared();
-    let cx = extension.root_cx(Arc::new(LocalHostCalls), 1);
+    let cx = extension.root_cx(Arc::new(LocalRuntimeCalls), 1);
     (extension, cx)
 }
 

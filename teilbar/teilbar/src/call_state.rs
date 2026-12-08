@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use teilbar_ext::{HostCallRequest, RemoteTarget, TaskPoll};
+use teilbar_ext::{RemoteTarget, RuntimeCallRequest, TaskPoll};
 
 /// One call queued by a guest task.
 #[allow(dead_code)]
@@ -13,21 +13,21 @@ use teilbar_ext::{HostCallRequest, RemoteTarget, TaskPoll};
 pub(crate) struct QueuedCall {
     pub(crate) call: u64,
     pub(crate) caller: u64,
-    pub(crate) request: HostCallRequest,
+    pub(crate) request: RuntimeCallRequest,
 }
 
 /// Host-side call table shared between guest imports and the runtime.
 #[derive(Default)]
-pub(crate) struct HostCallState {
+pub(crate) struct RuntimeCallState {
     next: AtomicU64,
     requests: Mutex<Vec<QueuedCall>>,
     replies: Mutex<BTreeMap<u64, TaskPoll>>,
     targets: Mutex<BTreeMap<(String, u64, u32), Vec<RemoteTarget>>>,
 }
 
-impl HostCallState {
+impl RuntimeCallState {
     /// Queues one call and returns its id.
-    pub(crate) fn start(&self, caller: u64, request: HostCallRequest) -> u64 {
+    pub(crate) fn start(&self, caller: u64, request: RuntimeCallRequest) -> u64 {
         let call = self.next.fetch_add(1, Ordering::Relaxed) + 1;
         self.requests
             .lock()
@@ -102,8 +102,8 @@ impl HostCallState {
 mod tests {
     use super::*;
 
-    fn request() -> HostCallRequest {
-        HostCallRequest {
+    fn request() -> RuntimeCallRequest {
+        RuntimeCallRequest {
             target: RemoteTarget::new("impl", 1),
             trait_hash: 1,
             abi_version: 2,
@@ -114,7 +114,7 @@ mod tests {
 
     #[test]
     fn queues_and_completes_calls() {
-        let state = HostCallState::default();
+        let state = RuntimeCallState::default();
         let call = state.start(7, request());
         assert_eq!(state.poll(call), TaskPoll::Pending);
         let queued = state.take_requests();
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn stores_targets() {
-        let state = HostCallState::default();
+        let state = RuntimeCallState::default();
         state.set_targets("point", 1, 2, vec![RemoteTarget::new("implementation", 1)]);
         assert_eq!(state.targets("point", 1, 2).len(), 1);
         assert_eq!(state.targets("point", 1, 3), Vec::new());

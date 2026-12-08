@@ -19,9 +19,10 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     let instance = sibling_path(&args.trait_path, "Instance");
     let id = &args.id;
     let (min, max) = args.count;
-    let max = match max {
-        Some(value) => quote!(::core::option::Option::Some(#value)),
-        None => quote!(::core::option::Option::None),
+    let max = if let Some(value) = max {
+        quote!(::core::option::Option::Some(#value))
+    } else {
+        quote!(::core::option::Option::None)
     };
 
     quote! {

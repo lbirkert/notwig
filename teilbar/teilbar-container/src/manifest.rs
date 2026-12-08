@@ -1,9 +1,9 @@
 use std::path::{Component, Path};
 
-use serde::{Deserialize, Serialize};
+use teilbar_ext::serde::{Deserialize, Serialize};
 
-use crate::ABI_VERSION;
-use crate::target;
+use teilbar_ext::ABI_VERSION;
+use teilbar_ext::target;
 
 /// One target-specific entrypoint binary inside a pack.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

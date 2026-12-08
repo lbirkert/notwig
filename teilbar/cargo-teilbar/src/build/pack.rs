@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::Path;
-use teilbar_ext::manifest::{PackEntryPoint, PackInclude, PackManifest};
+use teilbar_container::{PackEntryPoint, PackInclude, PackManifest};
 use teilbar_ext::target;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};

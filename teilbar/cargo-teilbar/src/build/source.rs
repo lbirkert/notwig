@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::Value;
-use teilbar_ext::manifest::PackManifest;
+use teilbar_container::PackManifest;
 
 use crate::error::{Error, Result};
 

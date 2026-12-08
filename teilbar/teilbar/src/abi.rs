@@ -8,11 +8,13 @@ use wasmtime::{Config, Engine, OptLevel};
 
 use crate::error::{ExtensionError, wasm_err};
 
-mod host;
 mod instance;
 mod memory;
+mod native;
+mod runtime;
 
 pub(crate) use instance::ExtensionInstance;
+pub(crate) use native::NativeInstance;
 
 const FUEL_PER_CALL: u64 = 20_000_000;
 const ASSET_FUEL: u64 = 500_000_000;

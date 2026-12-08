@@ -6,7 +6,7 @@ use std::sync::Arc;
 use teilbar_ext::{PackRegistrations, RuntimeRequest, RuntimeResponse, TaskPoll};
 
 use crate::abi::{ExtensionEngines, ExtensionInstance as WasmInstance};
-use crate::call_state::{HostCallState, QueuedCall};
+use crate::call_state::{QueuedCall, RuntimeCallState};
 use crate::compiled::ExtensionRuntime;
 use crate::error::ExtensionError;
 
@@ -19,7 +19,7 @@ impl ExtensionInstance {
         runtime: &ExtensionRuntime,
         engines: &ExtensionEngines,
         extension_id: &str,
-        calls: Arc<HostCallState>,
+        calls: Arc<RuntimeCallState>,
     ) -> Result<Self, ExtensionError> {
         match runtime {
             ExtensionRuntime::Wasm(module) => Ok(Self::Wasm(WasmInstance::instantiate(
@@ -33,11 +33,11 @@ impl ExtensionInstance {
 
     pub(crate) fn start_task(
         &mut self,
-        host_task: u64,
+        task_id: u64,
         request: &RuntimeRequest,
     ) -> Result<u64, ExtensionError> {
         match self {
-            Self::Wasm(instance) => instance.start_task(host_task, request),
+            Self::Wasm(instance) => instance.start_task(task_id, request),
         }
     }
 
@@ -53,7 +53,7 @@ impl ExtensionInstance {
         }
     }
 
-    pub(crate) fn host_calls(&self) -> Arc<HostCallState> {
+    pub(crate) fn host_calls(&self) -> Arc<RuntimeCallState> {
         match self {
             Self::Wasm(instance) => instance.host_calls(),
         }

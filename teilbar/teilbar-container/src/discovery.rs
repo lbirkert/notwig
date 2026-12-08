@@ -1,8 +1,9 @@
 use std::path::{Component, Path, PathBuf};
 
-use teilbar_ext::{PackManifest, target};
+use crate::manifest::PackManifest;
+use teilbar_ext::target;
 
-use crate::error::ExtensionError;
+use teilbar::ExtensionError;
 
 const MAX_ENTRY_BYTES: u64 = 64 * 1024 * 1024;
 

@@ -4,3 +4,7 @@
 [Motivation](motivation.md)
 
 [Quick Start](quick-start.md)
+
+# Reference
+
+- [Dependency Solver](dependency-solver.md)

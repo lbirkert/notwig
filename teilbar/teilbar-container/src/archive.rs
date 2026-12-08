@@ -2,10 +2,10 @@ use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 use std::path::{Component, Path, PathBuf};
 
-use teilbar_ext::PackManifest;
+use crate::manifest::PackManifest;
 use zip::ZipArchive;
 
-use crate::error::ExtensionError;
+use teilbar::ExtensionError;
 
 /// Maximum accepted ZIP size in bytes.
 pub const MAX_ARCHIVE_BYTES: usize = 64 * 1024 * 1024;

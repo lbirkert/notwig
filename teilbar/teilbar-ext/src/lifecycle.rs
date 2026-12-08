@@ -26,7 +26,7 @@ fn take_preloaded() -> ExtensionPackBuilder {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .take()
-        .unwrap_or_else(ExtensionPackBuilder::new)
+        .unwrap_or_default()
 }
 
 /// Runs the pack-construction phase once.
@@ -164,8 +164,8 @@ impl ExtensionPackBuilder {
     }
 
     /// Installs the host call interface used by guest tasks.
-    pub fn set_host_calls(&mut self, calls: Arc<dyn crate::HostCalls>) {
-        self.extension.set_host_calls(calls);
+    pub fn set_runtime_calls(&mut self, calls: Arc<dyn crate::RuntimeCalls>) {
+        self.extension.set_runtime_calls(calls);
     }
 
     /// Resolves dependencies from all declarations, independent of call order.
@@ -195,6 +195,14 @@ impl ExtensionPackBuilder {
                 self.extension.register_erased(point_id, instance);
             }
         }
+    }
+
+    /// Builds the recorded pack into an in-process extension runtime.
+    #[must_use]
+    pub fn into_runtime(mut self) -> Extension {
+        self.finalize_declarations();
+        self.apply();
+        self.extension
     }
 
     pub(crate) fn into_extension(self) -> Extension {

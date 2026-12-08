@@ -19,9 +19,7 @@ pub mod abi;
 pub mod config;
 pub mod extension;
 pub mod extension_point;
-pub mod index;
 pub mod lifecycle;
-pub mod manifest;
 pub mod registration;
 pub mod registry;
 pub mod rpc;
@@ -37,11 +35,7 @@ pub use bitcode;
 pub use config::{CONFIG_VERSION, ExtensionConfig};
 pub use extension::Extension;
 pub use extension_point::ExtensionPoint;
-pub use index::{PackIndexEntry, PackIndexUrl};
 pub use lifecycle::{ExtensionPackBuilder, UnloadContext};
-pub use manifest::{
-    CURRENT_MANIFEST_VERSION, ManifestError, PackEntryPoint, PackInclude, PackManifest,
-};
 pub use postcard;
 pub use registration::{
     ExtensionPointDescriptor, PackRegistrations, REGISTRATION_MANIFEST_VERSION,
@@ -56,7 +50,9 @@ pub use runtime::{RuntimeRequest, RuntimeResponse};
 pub use serde;
 pub use status::{PackInfo, PackSettings, PackStatus};
 pub use target::{self as targets, is_native, is_supported, is_wasm};
-pub use task::{Cx, HostApi, HostCallRequest, HostCalls, LocalHostCalls, Task, TaskPoll, block_on};
+pub use task::{
+    Cx, LocalRuntimeCalls, RuntimeApi, RuntimeCallRequest, RuntimeCalls, Task, TaskPoll, block_on,
+};
 
 #[cfg(feature = "macros")]
 pub use teilbar_ext_macros::{teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait};

@@ -1,13 +1,16 @@
-//! Host-side discovery, loading, and typed routing for Teilbar extensions.
+//! Extension runtime for Teilbar.
 //!
-//! [`ExtensionHost`] scans a pack directory, validates manifests, loads WASM
-//! modules through `wasmtime`, and routes typed calls between packs. The
-//! host owns no application points and no domain types.
+//! [`Runtime`] loads WASM modules, native shared objects, and in-process packs
+//! into one typed routing table. The runtime has no container format; ZIP
+//! discovery and installation live in the opt-in `teilbar-container` crate.
 
 #![deny(unsafe_code)]
 
-mod archive;
 mod call_state;
+#[cfg(feature = "native")]
+mod context;
+#[cfg(feature = "native")]
+mod entrypoint;
 mod error;
 pub mod scheduler;
 
@@ -16,33 +19,22 @@ mod abi;
 #[cfg(feature = "native")]
 mod compiled;
 #[cfg(feature = "native")]
-mod discovery;
-#[cfg(feature = "native")]
-mod host;
-#[cfg(feature = "native")]
-mod host_runtime;
-#[cfg(feature = "native")]
-mod install;
-#[cfg(feature = "native")]
 mod instance;
+#[cfg(feature = "native")]
+mod runtime;
+#[cfg(feature = "native")]
+mod runtime_bridge;
 #[cfg(feature = "native")]
 mod wire;
 
-pub use archive::{
-    ExtensionArchive, MAX_ARCHIVE_BYTES, read_archive, read_extension_files, validate_extension_id,
-};
 pub use error::ExtensionError;
-pub use scheduler::{CallId, CallSink, Frame, HostExtension, TaskId, TaskPoll};
+pub use scheduler::{CallId, CallSink, Frame, RuntimeExtension, TaskId, TaskPoll};
 pub use teilbar_ext;
 #[cfg(feature = "ui")]
 pub use teilbar_ui;
 
 #[cfg(feature = "native")]
-pub use discovery::{DiscoveredExtension, discover};
+pub use compiled::ExtensionInfo;
 #[cfg(feature = "native")]
-pub use host::{ExtensionHost, HostConfig};
-#[cfg(feature = "native")]
-pub use install::{InstalledPack, install_pack_zip_bytes, install_pack_zip_file, uninstall};
-
-/// Alias used by host integrations for [`ExtensionError`].
-pub type HostError = ExtensionError;
+pub use runtime::{Runtime, RuntimeBuilder, RuntimeConfig};
+pub use scheduler::ExtensionKey;

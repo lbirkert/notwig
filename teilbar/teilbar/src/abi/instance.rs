@@ -8,14 +8,14 @@ use teilbar_ext::{
 };
 use wasmtime::{Engine, Instance, Linker, Memory, Module, Store, StoreLimitsBuilder, TypedFunc};
 
-use super::host::{self, HostState};
+use super::runtime::{self, RuntimeState};
 use super::{ASSET_FUEL, FUEL_PER_CALL, WASM_MEMORY_LIMIT};
-use crate::call_state::{HostCallState, QueuedCall};
+use crate::call_state::{QueuedCall, RuntimeCallState};
 use crate::error::{ExtensionError, wasm_err};
 use crate::wire::check_status;
 
 pub(crate) struct ExtensionInstance {
-    pub(super) store: Store<HostState>,
+    pub(super) store: Store<RuntimeState>,
     pub(super) memory: Memory,
     pub(super) alloc: TypedFunc<i32, i32>,
     pub(super) free: TypedFunc<(i32, i32), ()>,
@@ -35,7 +35,7 @@ impl ExtensionInstance {
         engine: &Engine,
         module: &Module,
         extension_id: &str,
-        calls: Arc<HostCallState>,
+        calls: Arc<RuntimeCallState>,
     ) -> Result<Self, ExtensionError> {
         let mut instance = Self::create(engine, module, extension_id, calls)?;
         instance.preload_phase()?;
@@ -47,7 +47,7 @@ impl ExtensionInstance {
         engine: &Engine,
         module: &Module,
         extension_id: &str,
-        calls: Arc<HostCallState>,
+        calls: Arc<RuntimeCallState>,
     ) -> Result<Self, ExtensionError> {
         let mut instance = Self::create(engine, module, extension_id, calls)?;
         instance.preload_phase()?;
@@ -58,14 +58,14 @@ impl ExtensionInstance {
         engine: &Engine,
         module: &Module,
         extension_id: &str,
-        calls: Arc<HostCallState>,
+        calls: Arc<RuntimeCallState>,
     ) -> Result<Self, ExtensionError> {
         let limits = StoreLimitsBuilder::new()
             .memory_size(WASM_MEMORY_LIMIT)
             .build();
         let mut store = Store::new(
             engine,
-            HostState {
+            RuntimeState {
                 extension_id: extension_id.to_owned(),
                 limits,
                 calls,
@@ -75,7 +75,7 @@ impl ExtensionInstance {
         store.set_fuel(FUEL_PER_CALL).map_err(wasm_err)?;
 
         let mut linker = Linker::new(engine);
-        host::install(&mut linker)?;
+        runtime::install(&mut linker)?;
         let instance = linker.instantiate(&mut store, module).map_err(wasm_err)?;
         let memory = instance
             .get_memory(&mut store, "memory")
@@ -194,19 +194,19 @@ impl ExtensionInstance {
 
     pub(crate) fn start_task(
         &mut self,
-        host_task: u64,
+        task_id: u64,
         request: &RuntimeRequest,
     ) -> Result<u64, ExtensionError> {
         let Some(task_start) = self.task_start.clone() else {
             return Err(ExtensionError::MissingExport("teilbar_task_start".into()));
         };
-        let host_task = i32::try_from(host_task)
+        let task_id = i32::try_from(task_id)
             .map_err(|_| ExtensionError::Abi("host task id does not fit in i32".into()))?;
         let bytes = teilbar_ext::bitcode::serialize(request)
             .map_err(|error| ExtensionError::Abi(format!("encode task request: {error}")))?;
         let (ptr, len) = self.write_input(&bytes)?;
         let task = task_start
-            .call(&mut self.store, (host_task, ptr, len))
+            .call(&mut self.store, (task_id, ptr, len))
             .map_err(wasm_err);
         self.free_input(ptr, len);
         let task = task?;
@@ -237,7 +237,7 @@ impl ExtensionInstance {
         }
     }
 
-    pub(crate) fn host_calls(&self) -> Arc<HostCallState> {
+    pub(crate) fn host_calls(&self) -> Arc<RuntimeCallState> {
         Arc::clone(&self.store.data().calls)
     }
 
@@ -280,7 +280,7 @@ impl Drop for ExtensionInstance {
 
 fn get_func<Params, Results>(
     instance: &Instance,
-    store: &mut Store<HostState>,
+    store: &mut Store<RuntimeState>,
     name: &str,
 ) -> Result<TypedFunc<Params, Results>, ExtensionError>
 where

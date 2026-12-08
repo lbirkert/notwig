@@ -5,6 +5,7 @@ members = [
   "teilbar-ext",
   "teilbar-ext-macros",
   "teilbar-ui",
+  "teilbar-container",
   "cargo-teilbar",
   "teilbar-example",
 ]

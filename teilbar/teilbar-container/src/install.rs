@@ -1,10 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use teilbar_ext::PackManifest;
+use crate::manifest::PackManifest;
 
 use crate::archive::{MAX_ARCHIVE_BYTES, read_archive, validate_extension_id};
-use crate::error::ExtensionError;
+use teilbar::ExtensionError;
 
 /// An extension installed from a ZIP pack.
 #[derive(Debug, Clone)]

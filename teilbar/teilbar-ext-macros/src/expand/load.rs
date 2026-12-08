@@ -17,9 +17,9 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
     let native_module = format_ident!("__teilbar_ext_load_native_{}", entrypoint);
 
     let wasm_host_calls = quote! {
-        struct WasmHostCalls;
+        struct WasmRuntimeCalls;
 
-        #[link(wasm_import_module = "teilbar.host")]
+        #[link(wasm_import_module = "teilbar.runtime")]
         unsafe extern "C" {
             #[link_name = "call_start"]
             fn host_call_start(caller: i32, ptr: i32, len: i32) -> i32;
@@ -36,7 +36,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             ) -> i32;
         }
 
-        impl teilbar_ext::HostCalls for WasmHostCalls {
+        impl teilbar_ext::RuntimeCalls for WasmRuntimeCalls {
             fn call_start(
                 &self,
                 caller: u64,
@@ -46,7 +46,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                 method: &'static str,
                 payload: &[u8],
             ) -> Result<u64, teilbar_ext::ExtensionError> {
-                let request = teilbar_ext::HostCallRequest {
+                let request = teilbar_ext::RuntimeCallRequest {
                     target: target.clone(),
                     trait_hash,
                     abi_version,
@@ -148,14 +148,14 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
     };
 
     let native_host_calls = quote! {
-        struct NativeHostCalls {
-            api: teilbar_ext::HostApi,
+        struct NativeRuntimeCalls {
+            api: teilbar_ext::RuntimeApi,
         }
 
-        unsafe impl Send for NativeHostCalls {}
-        unsafe impl Sync for NativeHostCalls {}
+        unsafe impl Send for NativeRuntimeCalls {}
+        unsafe impl Sync for NativeRuntimeCalls {}
 
-        impl teilbar_ext::HostCalls for NativeHostCalls {
+        impl teilbar_ext::RuntimeCalls for NativeRuntimeCalls {
             fn call_start(
                 &self,
                 caller: u64,
@@ -165,7 +165,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                 method: &'static str,
                 payload: &[u8],
             ) -> Result<u64, teilbar_ext::ExtensionError> {
-                let request = teilbar_ext::HostCallRequest {
+                let request = teilbar_ext::RuntimeCallRequest {
                     target: target.clone(),
                     trait_hash,
                     abi_version,
@@ -259,13 +259,13 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
         }
 
         #[unsafe(no_mangle)]
-        pub extern "C" fn teilbar_host_install(api: *const teilbar_ext::HostApi) -> i32 {
+        pub extern "C" fn teilbar_runtime_install(api: *const teilbar_ext::RuntimeApi) -> i32 {
             catch_value(-1, || {
                 if api.is_null() {
                     return -1;
                 }
                 let api = unsafe { *api };
-                extension().set_host_calls(std::sync::Arc::new(NativeHostCalls { api }));
+                extension().set_runtime_calls(std::sync::Arc::new(NativeRuntimeCalls { api }));
                 0
             })
         }
@@ -274,7 +274,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
     let wasm_task_exports = quote! {
         #[unsafe(no_mangle)]
         pub extern "C" fn teilbar_task_start(
-            host_task: i32,
+            task_id: i32,
             req_ptr: i32,
             req_len: i32,
         ) -> i32 {
@@ -286,11 +286,11 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                         Ok(request) => request,
                         Err(_) => return -1,
                     };
-                    let Ok(host_task) = u64::try_from(host_task) else {
+                    let Ok(task_id) = u64::try_from(task_id) else {
                         return -1;
                     };
                     extension()
-                        .start_task(host_task, &request)
+                        .start_task(task_id, &request)
                         .map_or(-1, |task| i32::try_from(task).unwrap_or(-1))
                 })
                 .unwrap_or(-1)
@@ -316,7 +316,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
     let native_task_exports = quote! {
         #[unsafe(no_mangle)]
         pub extern "C" fn teilbar_task_start(
-            host_task: u64,
+            task_id: u64,
             req_ptr: *const u8,
             req_len: usize,
         ) -> i32 {
@@ -330,7 +330,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                             Err(_) => return -1,
                         };
                         extension()
-                            .start_task(host_task, &request)
+                            .start_task(task_id, &request)
                             .map_or(-1, |task| i32::try_from(task).unwrap_or(-1))
                     })
                 }
@@ -388,7 +388,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             use teilbar_ext::{ABI_VERSION, AbiStatus, Extension, ExtensionPackBuilder};
 
             fn load_extension(extension: &mut ExtensionPackBuilder) {
-                extension.set_host_calls(std::sync::Arc::new(WasmHostCalls));
+                extension.set_runtime_calls(std::sync::Arc::new(WasmRuntimeCalls));
                 super::#entrypoint(extension);
             }
 

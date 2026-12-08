@@ -166,7 +166,7 @@ fn hello_rs() -> String {
 
 fn pack_json(extension_id: &str, display_name: &str) -> String {
     let manifest = json!({
-        "manifest_version": teilbar_ext::CURRENT_MANIFEST_VERSION,
+        "manifest_version": teilbar_container::CURRENT_MANIFEST_VERSION,
         "id": extension_id,
         "name": display_name,
         "vendor": "Example",
@@ -222,6 +222,7 @@ impl Greeter for Hello {
 }
 "#;
 
+#[allow(clippy::needless_raw_string_hashes)]
 const LIB_TEMPLATE: &str = r#"//! Extension wiring and lifecycle entrypoints.
 
 mod contract;
