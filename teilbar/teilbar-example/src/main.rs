@@ -52,9 +52,14 @@ impl eframe::App for ExampleWindow {
                             fallback
                         })
                 });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                    ui.label(format!("{fps:.0} FPS"));
-                });
+                egui::Window::new("FPS")
+                    .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-8.0, 8.0))
+                    .collapsible(false)
+                    .resizable(false)
+                    .title_bar(false)
+                    .show(ctx, |ui| {
+                        ui.label(format!("{fps:.0} FPS"));
+                    });
             });
     }
 }

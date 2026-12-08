@@ -21,6 +21,8 @@ pub struct UiHostState {
     pub scroll_metrics: std::collections::BTreeMap<String, f32>,
     /// Interactive widget ids in build order from the previous frame.
     pub focus_order: Vec<String>,
+    /// Click replayed when press and release arrive in the same input snapshot.
+    pub pending_click: Option<String>,
 }
 
 /// One painted UI frame.
@@ -165,7 +167,14 @@ impl UiHost {
         draw: impl FnOnce(UiBuilder) -> UiBuilder,
     ) -> UiHostFrame {
         update_assets(default_assets(context.pixels_per_point()));
-        let input = Self::input(context);
+        let mut input = Self::input(context);
+        let replay = self.state.pending_click.take();
+        if let Some(id) = &replay {
+            input.pointer_released = true;
+            input.active_id = Some(id.clone());
+        } else {
+            input.active_id.clone_from(&self.state.active_id);
+        }
         let previous_focus_id = self.state.focus_id.clone();
         if input.key_tab {
             self.state.focus_id = advance_focus(
@@ -175,7 +184,7 @@ impl UiHost {
             );
         }
         let input = UiInput {
-            active_id: self.state.active_id.clone(),
+            active_id: input.active_id,
             focus_id: self.state.focus_id.clone(),
             previous_focus_id,
             text_states: self.state.text_states.clone(),
@@ -197,11 +206,19 @@ impl UiHost {
         self.state.focus_order = builder.focusables().to_vec();
         let (pressed, released) =
             context.input(|input| (input.pointer.any_pressed(), input.pointer.any_released()));
-        if pressed {
-            self.state.active_id = actions.last().map(|action| action.id.clone());
-        }
-        if released {
-            self.state.active_id = None;
+        if replay.is_none() {
+            if pressed {
+                self.state.active_id = actions.last().map(|action| action.id.clone());
+            }
+            if released {
+                self.state.active_id = None;
+            }
+            if pressed && released {
+                self.state.pending_click = actions.last().map(|action| action.id.clone());
+                if self.state.pending_click.is_some() {
+                    context.request_repaint();
+                }
+            }
         }
         if let Some(focus) = focus_request {
             self.state.focus_id = Some(focus);

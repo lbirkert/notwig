@@ -22,5 +22,8 @@ egui = { workspace = true, features = ["serde"] }
 serde.workspace = true
 thiserror.workspace = true
 
+[dev-dependencies]
+teilbar-ui = { path = ".", features = ["paint"] }
+
 [lints]
 workspace = true
