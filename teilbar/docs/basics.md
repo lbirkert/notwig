@@ -18,8 +18,8 @@ Let's look at an example. We want users to be able to add their own commands to 
 
 ```rust
 pub trait Command {
-    fn name() -> String;
-    fn execute();
+    fn name(&self) -> String;
+    fn execute(&self);
 }
 ```
 
@@ -28,8 +28,8 @@ To make this trait work with teilbar we have to add a macro and make our methods
 ```rust
 #[teilbar_ext_trait]
 pub trait Command {
-    async fn name() -> String;
-    async fn execute();
+    async fn name(&self) -> String;
+    async fn execute(&self);
 }
 ```
 
@@ -58,15 +58,15 @@ Let's start with two fairly common commands: copy and paste. For now, let's skip
 pub struct CopyCommand;
 
 impl Command for CopyCommand {
-    async fn name() -> String { "copy".to_string() }
-    async fn execute() { todo!() }
+    async fn name(&self) -> String { "copy".to_string() }
+    async fn execute(&self) { todo!() }
 }
 
 pub struct PasteCommand;
 
 impl Command for PasteCommand {
-    async fn name() -> String { "paste".to_string() }
-    async fn execute() { todo!() }
+    async fn name(&self) -> String { "paste".to_string() }
+    async fn execute(&self) { todo!() }
 }
 ```
 
@@ -123,8 +123,8 @@ We can now provide a system clipboard extension. Let's also omit the implementat
 pub struct SystemClipboard;
 
 impl Clipboard for SystemClipboard {
-    async fn read() -> String { todo!() }
-    async fn write(text: String) { todo!() }
+    async fn read(&self) -> String { todo!() }
+    async fn write(&self, text: String) { todo!() }
 }
 ```
 
@@ -133,6 +133,9 @@ Let's also register it in the build method:
 ```rust
 #[teilbar_ext_pack]
 pub fn build(pack: &mut ExtensionPack) {
+    pack.require(ClipboardEp);
+    pack.clears(CommandEp);
+    
     pack.define(CommandEp);
     pack.add(CommandEp, || CopyCommand);
     pack.add(CommandEp, || PasteCommand);
@@ -147,8 +150,8 @@ With the clipboard extension in place, we now need a way of retrieving the clipb
 ```rust
 #[teilbar_ext_trait]
 pub trait Command {
-    async fn name() -> String;
-    async fn execute(cx: &ExtensionContext);
+    async fn name(&self) -> String;
+    async fn execute(&self, cx: &ExtensionContext);
 }
 ```
 
@@ -170,9 +173,9 @@ impl Command for PasteCommand {
 }
 ```
 
-You might wonder why we need to call .await on `clipboard.read()` even though it is declared synchronous. This is because `cx.extension()` actually returns an extension handle instead of an extension directly. Calling another extension requires us to pause current execution to allow the runtime to call the other extension. The `.await` does this for us.
+ `cx.extension()` actually returns an extension handle instead of an extension directly. This causes us to not have to pass the extension context when calling another extension. Internally executing a remote extension function requires us to pause current execution to allow the runtime to call the other extension. The `.await` does this for us.
 
-Note that also all methods that may call another extension need both an extension context and must be async.
+Note that also all methods that may call another extension need an extension context.
 It is therefore a good idea to always declare methods in your extension traits in this manner.
 
 Let's quickly also update the Copy Command:
@@ -181,7 +184,7 @@ Let's quickly also update the Copy Command:
 impl Command for CopyCommand {
     // ...
 
-    async fn execute(cx: &ExtensionContext) {
+    async fn execute(&self, cx: &ExtensionContext) {
         // retrieve the registered extension
         let clipboard = cx.extension(ClipboardEp);
 
@@ -206,8 +209,8 @@ For example, the application can retrieve all registered commands and invoke the
 ```rust
 let cx = extension.root_cx(Arc::new(LocalHostCalls), 1);
 
-for command in cx.extensions(EP_COMMANDS)? {
-    command.execute(&cx).await?;
+for command in cx.extensions(EP_COMMANDS) {
+    command.execute().await;
 }
 ```
 
