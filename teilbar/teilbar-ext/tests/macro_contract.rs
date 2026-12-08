@@ -10,7 +10,11 @@ pub struct EchoPoint;
 #[teilbar_ext_point(PACK, Echo)]
 pub struct ManyEchoPoint;
 
-pub const PACK: ExtensionPackConfig = ExtensionPackConfig::new("test.pack", "Test Pack", "test");
+pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
+    id: "test.pack",
+    name: "Test Pack",
+    author: "test",
+};
 
 #[teilbar_ext_trait]
 pub trait Echo {

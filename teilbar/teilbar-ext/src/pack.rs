@@ -10,11 +10,3 @@ pub struct ExtensionPackConfig {
     /// Author namespace.
     pub author: &'static str,
 }
-
-impl ExtensionPackConfig {
-    /// Creates a pack configuration.
-    #[must_use]
-    pub const fn new(id: &'static str, name: &'static str, author: &'static str) -> Self {
-        Self { id, name, author }
-    }
-}

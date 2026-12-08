@@ -212,19 +212,19 @@ const CONTRACT_TEMPLATE: &str = r#"use teilbar_ext::{
     ExtensionError, ExtensionPackConfig, teilbar_ext_point, teilbar_ext_trait,
 };
 
-pub const PACK: ExtensionPackConfig = ExtensionPackConfig::new(
-    "__EXTENSION_ID__",
-    "__DISPLAY_NAME__",
-    "example",
-);
-
-#[teilbar_ext_point(PACK, Greeter)]
-pub struct GreeterPoint;
+pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
+    id: "__EXTENSION_ID__",
+    name: "__DISPLAY_NAME__",
+    author: "example",
+};
 
 #[teilbar_ext_trait]
 pub trait Greeter {
     async fn greet(&self, name: String) -> Result<String, ExtensionError>;
 }
+
+#[teilbar_ext_point(PACK, Greeter)]
+pub struct GreeterEp;
 "#;
 
 const HELLO_TEMPLATE: &str = r#"use teilbar_ext::ExtensionError;
@@ -253,7 +253,7 @@ use teilbar_ext::{ExtensionPack, teilbar_ext_pack};
 
 #[teilbar_ext_pack(PACK)]
 pub fn build(pack: &mut ExtensionPack) {
-    pack.defines(GreeterPoint);
-    pack.adds(GreeterPoint, || Hello);
+    pack.defines(GreeterEp);
+    pack.adds(GreeterEp, || Hello);
 }
 "#;

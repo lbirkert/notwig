@@ -8,27 +8,11 @@ use teilbar_ext::{
     Cx, ExtensionError, ExtensionPackConfig, UiBuilder, teilbar_ext_point, teilbar_ext_trait,
 };
 
-pub const PACK: ExtensionPackConfig =
-    ExtensionPackConfig::new("demo.example", "Teilbar Example", "demo");
-
-/// Root application shell.
-#[teilbar_ext_point(PACK, App, count = 1)]
-pub struct AppEp;
-/// Top bar.
-#[teilbar_ext_point(PACK, Header, count = 1)]
-pub struct HeaderEp;
-/// Left navigation.
-#[teilbar_ext_point(PACK, Sidebar, count = 1)]
-pub struct SidebarEp;
-/// Main content.
-#[teilbar_ext_point(PACK, Content, count = 1)]
-pub struct ContentEp;
-/// Shared navigation state.
-#[teilbar_ext_point(PACK, Navigation, count = 1)]
-pub struct NavigationEp;
-/// Footer status contributions.
-#[teilbar_ext_point(PACK, Status, count = 1..)]
-pub struct StatusEp;
+pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
+    id: "demo.example",
+    name: "Teilbar Example",
+    author: "demo",
+};
 
 /// Page selected in the sidebar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -81,3 +65,22 @@ pub trait Status: Send + Sync {
     /// Returns the status text.
     async fn text(&self) -> Result<String, ExtensionError>;
 }
+
+/// Root application shell.
+#[teilbar_ext_point(PACK, App, count = 1)]
+pub struct AppEp;
+/// Top bar.
+#[teilbar_ext_point(PACK, Header, count = 1)]
+pub struct HeaderEp;
+/// Left navigation.
+#[teilbar_ext_point(PACK, Sidebar, count = 1)]
+pub struct SidebarEp;
+/// Main content.
+#[teilbar_ext_point(PACK, Content, count = 1)]
+pub struct ContentEp;
+/// Shared navigation state.
+#[teilbar_ext_point(PACK, Navigation, count = 1)]
+pub struct NavigationEp;
+/// Footer status contributions.
+#[teilbar_ext_point(PACK, Status, count = 1..)]
+pub struct StatusEp;

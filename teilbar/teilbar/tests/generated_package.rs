@@ -8,10 +8,13 @@ use teilbar_container::install_pack_zip_bytes;
 use teilbar_ext_macros::teilbar_ext_trait;
 
 #[teilbar_ext_point(PACK, Greeter, count = 1)]
-pub struct GreeterPoint;
+pub struct GreeterEp;
 
-pub const PACK: ExtensionPackConfig =
-    ExtensionPackConfig::new("com.example.hello", "Hello", "example");
+pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
+    id: "com.example.hello",
+    name: "Hello",
+    author: "example",
+};
 
 #[teilbar_ext_trait]
 pub trait Greeter {
@@ -43,8 +46,8 @@ fn greets_from_a_generated_package() {
 
     let target = host
         .targets(
-            &<GreeterPoint as ExtensionPoint>::id(),
-            <GreeterPoint as ExtensionPoint>::HASH,
+            &<GreeterEp as ExtensionPoint>::id(),
+            <GreeterEp as ExtensionPoint>::HASH,
             0,
         )
         .into_iter()
@@ -52,7 +55,7 @@ fn greets_from_a_generated_package() {
         .expect("registered greeter target");
     let request = RuntimeRequest {
         target,
-        trait_hash: <GreeterPoint as ExtensionPoint>::HASH,
+        trait_hash: <GreeterEp as ExtensionPoint>::HASH,
         abi_version: 0,
         method: "greet".into(),
         payload: bitcode::serialize(&GreeterRequest::greet {
