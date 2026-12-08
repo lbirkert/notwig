@@ -22,6 +22,7 @@ impl Sidebar for SidebarView {
             .clicked()
         {
             info!("navigation button clicked: Home");
+            eprintln!("SIDEBAR: clicked Home");
             navigation.select(Page::Home).await?;
         }
         if ui
@@ -29,6 +30,7 @@ impl Sidebar for SidebarView {
             .clicked()
         {
             info!("navigation button clicked: Extensions");
+            eprintln!("SIDEBAR: clicked Extensions");
             navigation.select(Page::Extensions).await?;
         }
         Ok(ui)
