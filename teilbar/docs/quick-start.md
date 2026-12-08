@@ -1,6 +1,6 @@
 # Basics
 
-If you read the previous chapter you should now have a glimpse of **why** we need a modular app extension framework like `teilbar`. Let's continue by taking a look at **how** it works.
+If you read the previous chapter you should now have a glimpse of **why** we need a modular app extension framework like `teilbar`. Let's continue by taking a look at **how** teilbar works.
 
 ## Extension Points
 
