@@ -2,7 +2,7 @@
 
 use notwig_core::Norm01;
 use notwig_core::time::TimeMus;
-use notwig_ext_api::{
+use notwig_contracts::{
     CommandContext, CommandDescriptor, CommandEdit, CommandEffect, ExtensionError, notwig_ext_impl,
 };
 
@@ -33,7 +33,7 @@ pub struct HumanizeCommandExtension;
     clippy::unused_async,
     clippy::unused_async_trait_impl
 )]
-#[notwig_ext_impl(notwig_ext_api::CommandExtension)]
+#[notwig_ext_impl(notwig_contracts::CommandExtension)]
 impl HumanizeCommandExtension {
     #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> {

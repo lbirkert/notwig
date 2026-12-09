@@ -1,7 +1,7 @@
 use notwig_core::Curve;
 use notwig_core::Norm01;
 use notwig_core::time::TimeMus;
-use notwig_ext_api::{
+use notwig_contracts::{
     AudioSubEditorContext, AudioSubEditorExtensionRequest, AudioSubEditorExtensionResponse,
     AudioSubEditorFrame, BottomPanelContext, BottomPanelExtensionRequest,
     BottomPanelExtensionResponse, CommandContext, CommandEdit, CommandEffect, EP_COMMANDS,
@@ -56,19 +56,19 @@ fn pan_context() -> AudioSubEditorContext {
         pixels_per_beat: 80.0,
         width: 400.0,
         height: 200.0,
-        waveform: notwig_ext_api::AudioWaveformPreview {
+        waveform: notwig_contracts::AudioWaveformPreview {
             columns: vec![
-                notwig_ext_api::AudioWaveformColumn {
+                notwig_contracts::AudioWaveformColumn {
                     min: -0.5,
                     max: 0.5,
                 };
                 400
             ],
         },
-        actions: notwig_ext_api::AudioSubEditorSelectionActions::default(),
+        actions: notwig_contracts::AudioSubEditorSelectionActions::default(),
         clipboard: Vec::new(),
-        theme: notwig_ext_api::ThemeSnapshot::default(),
-        input: notwig_ext_api::panel_frame::PanelInput {
+        theme: notwig_contracts::ThemeSnapshot::default(),
+        input: notwig_contracts::panel_frame::PanelInput {
             width: 400.0,
             height: 200.0,
             pixels_per_point: 1.0,
@@ -101,7 +101,7 @@ fn guest_extension() -> Extension {
 }
 
 fn draw_pan_editor(extension: &Extension, context: &AudioSubEditorContext) -> AudioSubEditorFrame {
-    let payload = notwig_ext_api::bitcode::serialize(&AudioSubEditorExtensionRequest::draw {
+    let payload = notwig_contracts::bitcode::serialize(&AudioSubEditorExtensionRequest::draw {
         context: context.clone(),
     })
     .expect("encode draw request");
@@ -118,7 +118,7 @@ fn draw_pan_editor(extension: &Extension, context: &AudioSubEditorContext) -> Au
     });
     let payload = response.into_result().expect("draw response");
     let response: AudioSubEditorExtensionResponse =
-        notwig_ext_api::bitcode::deserialize(&payload).expect("decode draw response");
+        notwig_contracts::bitcode::deserialize(&payload).expect("decode draw response");
     let AudioSubEditorExtensionResponse::draw(result) = response else {
         panic!("wrong response variant");
     };
@@ -127,7 +127,7 @@ fn draw_pan_editor(extension: &Extension, context: &AudioSubEditorContext) -> Au
 
 #[test]
 fn runtime_registration_describes_contributions() {
-    let manifest: notwig_ext_api::ExtensionManifest =
+    let manifest: notwig_contracts::ExtensionManifest =
         serde_json::from_str(include_str!("../extension.json")).expect("valid manifest");
     assert_eq!(manifest.id, "notwig.ext.example");
     assert_eq!(manifest.contributes.len(), 0);
@@ -200,14 +200,14 @@ fn bottom_panel_context() -> BottomPanelContext {
     BottomPanelContext {
         panel_id: EXAMPLE_PANEL_ID.into(),
         revision: 1,
-        input: notwig_ext_api::panel_frame::PanelInput {
+        input: notwig_contracts::panel_frame::PanelInput {
             width: 400.0,
             height: 200.0,
             pixels_per_point: 1.0,
             max_texture_side: 4096,
             ..Default::default()
         },
-        theme: notwig_ext_api::ThemeSnapshot::default(),
+        theme: notwig_contracts::ThemeSnapshot::default(),
     }
 }
 
@@ -217,7 +217,7 @@ fn example_bottom_panel_draws_a_frame() {
     extension
         .register_extension(EP_NOTWIG_BOTTOM_PANEL, ExampleBottomPanel::new())
         .unwrap();
-    let payload = notwig_ext_api::bitcode::serialize(&BottomPanelExtensionRequest::draw {
+    let payload = notwig_contracts::bitcode::serialize(&BottomPanelExtensionRequest::draw {
         context: bottom_panel_context(),
     })
     .expect("encode draw request");
@@ -230,7 +230,7 @@ fn example_bottom_panel_draws_a_frame() {
     });
     let payload = response.into_result().expect("draw response");
     let response: BottomPanelExtensionResponse =
-        notwig_ext_api::bitcode::deserialize(&payload).expect("decode draw response");
+        notwig_contracts::bitcode::deserialize(&payload).expect("decode draw response");
     let BottomPanelExtensionResponse::draw(result) = response else {
         panic!("wrong response variant");
     };
@@ -241,14 +241,14 @@ fn example_bottom_panel_draws_a_frame() {
 #[test]
 fn opening_bottom_panel_command_returns_ui_request() {
     let effect =
-        notwig_ext_api::block_on(OpenExamplePanelCommandExtension.execute(command_context()))
+        notwig_contracts::block_on(OpenExamplePanelCommandExtension.execute(command_context()))
             .unwrap();
     let CommandEffect::Apply { ui, .. } = effect else {
         panic!("expected an apply effect");
     };
     assert!(matches!(
         &ui[0],
-        notwig_ext_api::CommandUiRequest::OpenBottomPanel { id } if id == EXAMPLE_PANEL_ID
+        notwig_contracts::CommandUiRequest::OpenBottomPanel { id } if id == EXAMPLE_PANEL_ID
     ));
     assert_ne!(OPEN_EXAMPLE_PANEL_COMMAND_ID, HUMANIZE_COMMAND_ID);
 }
@@ -295,7 +295,7 @@ fn pan_editor_draws_the_curve_and_waveform_underlay() {
         .unwrap();
     let with_waveform = draw_pan_editor(&extension, &context);
     let mut empty_context = context;
-    empty_context.waveform = notwig_ext_api::AudioWaveformPreview::default();
+    empty_context.waveform = notwig_contracts::AudioWaveformPreview::default();
     let without_waveform = draw_pan_editor(&extension, &empty_context);
     assert!(
         !with_waveform.panel.primitives.is_empty(),
@@ -331,8 +331,8 @@ fn command_context() -> CommandContext {
     };
     CommandContext {
         revision: 3,
-        focus: notwig_ext_api::CommandFocus::MidiEditor,
-        selection: notwig_ext_api::CommandSelection {
+        focus: notwig_contracts::CommandFocus::MidiEditor,
+        selection: notwig_contracts::CommandSelection {
             notes: vec![note],
             ..Default::default()
         },
@@ -344,7 +344,7 @@ fn command_context() -> CommandContext {
 #[test]
 fn humanize_returns_note_edits() {
     let effect =
-        notwig_ext_api::block_on(HumanizeCommandExtension.execute(command_context())).unwrap();
+        notwig_contracts::block_on(HumanizeCommandExtension.execute(command_context())).unwrap();
     let CommandEffect::Apply { edits, .. } = effect else {
         panic!("expected an apply effect");
     };
@@ -359,6 +359,6 @@ fn humanize_returns_note_edits() {
 fn humanize_requires_midi_context() {
     let mut context = command_context();
     context.selection.notes.clear();
-    let effect = notwig_ext_api::block_on(HumanizeCommandExtension.execute(context)).unwrap();
+    let effect = notwig_contracts::block_on(HumanizeCommandExtension.execute(context)).unwrap();
     assert!(matches!(effect, CommandEffect::Error { .. }));
 }

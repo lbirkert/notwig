@@ -141,19 +141,19 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
             quote!(Self::#ident(self #(, #names)*))
         };
         let sync_body = quote! {
-            let request: #request_ident = ::notwig_ext_api::bitcode::deserialize::<#request_ident>(payload)
-                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+            let request: #request_ident = ::notwig_contracts::bitcode::deserialize::<#request_ident>(payload)
+                .map_err(|error| ::notwig_contracts::ExtensionError::new(
                     format!("decode {} request: {error}", #method_name)
                 ))?;
             match request {
                 #pattern => {
                     let result = #sync_call;
-                    ::notwig_ext_api::bitcode::serialize(&#response_ident::#ident(result))
-                        .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                    ::notwig_contracts::bitcode::serialize(&#response_ident::#ident(result))
+                        .map_err(|error| ::notwig_contracts::ExtensionError::new(
                             format!("encode {} response: {error}", #method_name)
                         ))
                 }
-                _ => Err(::notwig_ext_api::ExtensionError::new("method payload mismatch")),
+                _ => Err(::notwig_contracts::ExtensionError::new("method payload mismatch")),
             }
         };
         let dispatcher_sync_call = if injected == Some(Injected::Context) {
@@ -162,26 +162,26 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
             quote!(Self::#ident(&*self #(, #names)*))
         };
         let dispatcher_sync_body = quote! {
-            let request: #request_ident = ::notwig_ext_api::bitcode::deserialize::<#request_ident>(payload)
-                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+            let request: #request_ident = ::notwig_contracts::bitcode::deserialize::<#request_ident>(payload)
+                .map_err(|error| ::notwig_contracts::ExtensionError::new(
                     format!("decode {} request: {error}", #method_name)
                 ))?;
             match request {
                 #pattern => {
                     let result = #dispatcher_sync_call;
-                    ::notwig_ext_api::bitcode::serialize(&#response_ident::#ident(result))
-                        .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                    ::notwig_contracts::bitcode::serialize(&#response_ident::#ident(result))
+                        .map_err(|error| ::notwig_contracts::ExtensionError::new(
                             format!("encode {} response: {error}", #method_name)
                         ))
                 }
-                _ => Err(::notwig_ext_api::ExtensionError::new("method payload mismatch")),
+                _ => Err(::notwig_contracts::ExtensionError::new("method payload mismatch")),
             }
         };
         if is_async {
             let async_call = if injected == Some(Injected::Task) {
                 quote! {
                     let task_context = task_context.ok_or_else(|| {
-                        ::notwig_ext_api::ExtensionError::new(
+                        ::notwig_contracts::ExtensionError::new(
                             "async method requires a task runtime"
                         )
                     })?;
@@ -197,30 +197,30 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
             };
             if injected == Some(Injected::Task) {
                 process_arms.push(quote! {
-                    #method_name => Err(::notwig_ext_api::ExtensionError::new(format!(
+                    #method_name => Err(::notwig_contracts::ExtensionError::new(format!(
                         "async method {} requires task dispatch",
                         #method_name
                     )))
                 });
             } else {
                 process_arms.push(quote! {
-                    #method_name => ::notwig_ext_api::block_on(async {
+                    #method_name => ::notwig_contracts::block_on(async {
                         let request: #request_ident =
-                            ::notwig_ext_api::bitcode::deserialize::<#request_ident>(payload)
-                                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                            ::notwig_contracts::bitcode::deserialize::<#request_ident>(payload)
+                                .map_err(|error| ::notwig_contracts::ExtensionError::new(
                                     format!("decode {} request: {error}", #method_name)
                                 ))?;
                         match request {
                             #pattern => {
                                 let result = Self::#ident(&*self #(, #names)*).await;
-                                ::notwig_ext_api::bitcode::serialize(
+                                ::notwig_contracts::bitcode::serialize(
                                     &#response_ident::#ident(result)
                                 )
-                                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                                .map_err(|error| ::notwig_contracts::ExtensionError::new(
                                     format!("encode {} response: {error}", #method_name)
                                 ))
                             }
-                            _ => Err(::notwig_ext_api::ExtensionError::new(
+                            _ => Err(::notwig_contracts::ExtensionError::new(
                                 "method payload mismatch"
                             )),
                         }
@@ -231,23 +231,23 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
                 #method_name => {
                     let payload = payload.to_vec();
                     #task_context_binding
-                    ::notwig_ext_api::Task::new(async move {
+                    ::notwig_contracts::Task::new(async move {
                         let request: #request_ident =
-                            ::notwig_ext_api::bitcode::deserialize::<#request_ident>(&payload)
-                                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                            ::notwig_contracts::bitcode::deserialize::<#request_ident>(&payload)
+                                .map_err(|error| ::notwig_contracts::ExtensionError::new(
                                     format!("decode {} request: {error}", #method_name)
                                 ))?;
                         match request {
                             #pattern => {
                                 let result = { #async_call };
-                                ::notwig_ext_api::bitcode::serialize(
+                                ::notwig_contracts::bitcode::serialize(
                                     &#response_ident::#ident(result)
                                 )
-                                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                                .map_err(|error| ::notwig_contracts::ExtensionError::new(
                                     format!("encode {} response: {error}", #method_name)
                                 ))
                             }
-                            _ => Err(::notwig_ext_api::ExtensionError::new(
+                            _ => Err(::notwig_contracts::ExtensionError::new(
                                 "method payload mismatch"
                             )),
                         }
@@ -259,10 +259,10 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
                 #method_name => { #sync_body }
             });
             task_arms.push(quote! {
-                #method_name => ::notwig_ext_api::Task::ready(
+                #method_name => ::notwig_contracts::Task::ready(
                     (|| -> ::core::result::Result<
                         Vec<u8>,
-                        ::notwig_ext_api::ExtensionError,
+                        ::notwig_contracts::ExtensionError,
                     > { #dispatcher_sync_body })()
                 )
             });
@@ -275,46 +275,46 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
         impl #dispatcher_ident for #self_ty {
             fn dispatch_extension(
                 &self,
-                #context_ident: &::notwig_ext_api::ExtensionContext<'_>,
+                #context_ident: &::notwig_contracts::ExtensionContext<'_>,
                 method: &str,
                 payload: &[u8],
-            ) -> ::core::result::Result<Vec<u8>, ::notwig_ext_api::ExtensionError> {
+            ) -> ::core::result::Result<Vec<u8>, ::notwig_contracts::ExtensionError> {
                 match method {
                     #(#process_arms),*,
-                    _ => Err(::notwig_ext_api::ExtensionError::new(format!(
+                    _ => Err(::notwig_contracts::ExtensionError::new(format!(
                         "unknown {} method: {method}",
-                        <dyn #trait_path as ::notwig_ext_api::ExtensionTrait>::HASH
+                        <dyn #trait_path as ::notwig_contracts::ExtensionTrait>::HASH
                     ))),
                 }
             }
 
             fn dispatch_task(
                 self: ::std::sync::Arc<Self>,
-                #context_ident: &::notwig_ext_api::ExtensionContext<'_>,
+                #context_ident: &::notwig_contracts::ExtensionContext<'_>,
                 method: &str,
                 payload: &[u8],
-            ) -> ::notwig_ext_api::Task<
-                ::core::result::Result<Vec<u8>, ::notwig_ext_api::ExtensionError>,
+            ) -> ::notwig_contracts::Task<
+                ::core::result::Result<Vec<u8>, ::notwig_contracts::ExtensionError>,
             > {
                 match method {
                     #(#task_arms),*,
-                    _ => ::notwig_ext_api::Task::ready(Err(
-                        ::notwig_ext_api::ExtensionError::new(format!(
+                    _ => ::notwig_contracts::Task::ready(Err(
+                        ::notwig_contracts::ExtensionError::new(format!(
                             "unknown {} method: {method}",
-                            <dyn #trait_path as ::notwig_ext_api::ExtensionTrait>::HASH
+                            <dyn #trait_path as ::notwig_contracts::ExtensionTrait>::HASH
                         ))
                     )),
                 }
             }
         }
 
-        impl ::notwig_ext_api::ExtensionInstance<dyn #trait_path> for #self_ty {
+        impl ::notwig_contracts::ExtensionInstance<dyn #trait_path> for #self_ty {
             fn process(
                 &self,
-                #context_ident: &::notwig_ext_api::ExtensionContext<'_>,
+                #context_ident: &::notwig_contracts::ExtensionContext<'_>,
                 method: &str,
                 payload: &[u8],
-            ) -> ::core::result::Result<Vec<u8>, ::notwig_ext_api::ExtensionError> {
+            ) -> ::core::result::Result<Vec<u8>, ::notwig_contracts::ExtensionError> {
                 <Self as #dispatcher_ident>::dispatch_extension(
                     self,
                     #context_ident,
@@ -325,11 +325,11 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
 
             fn process_task(
                 self: ::std::sync::Arc<Self>,
-                #context_ident: &::notwig_ext_api::ExtensionContext<'_>,
+                #context_ident: &::notwig_contracts::ExtensionContext<'_>,
                 method: &str,
                 payload: &[u8],
-            ) -> ::notwig_ext_api::Task<
-                ::core::result::Result<Vec<u8>, ::notwig_ext_api::ExtensionError>,
+            ) -> ::notwig_contracts::Task<
+                ::core::result::Result<Vec<u8>, ::notwig_contracts::ExtensionError>,
             > {
                 <Self as #dispatcher_ident>::dispatch_task(
                     self,
@@ -449,15 +449,15 @@ fn expand_ui(
     let ui_object_ident = format_ident!("AppUiState{}", self_ident);
     let (response_default, frame_init) = match kind {
         UiKind::BottomPanel => (
-            quote!(::notwig_ext_api::BottomPanelResponse::none()),
-            quote!(::notwig_ext_api::BottomPanelFrame {
+            quote!(::notwig_contracts::BottomPanelResponse::none()),
+            quote!(::notwig_contracts::BottomPanelFrame {
                 panel,
                 effect: response.effect,
             }),
         ),
         UiKind::AudioSubEditor => (
-            quote!(::notwig_ext_api::AudioSubEditorResponse::none()),
-            quote!(::notwig_ext_api::AudioSubEditorFrame {
+            quote!(::notwig_contracts::AudioSubEditorResponse::none()),
+            quote!(::notwig_contracts::AudioSubEditorFrame {
                 panel,
                 effect: response.effect,
                 clipboard: response.clipboard,
@@ -469,65 +469,65 @@ fn expand_ui(
 
         struct #ui_object_ident {
             inner: ::std::sync::Mutex<#self_ty>,
-            context: ::std::sync::Mutex<::notwig_ext_api::egui::Context>,
+            context: ::std::sync::Mutex<::notwig_contracts::egui::Context>,
         }
 
-        impl ::notwig_ext_api::ErasedExtensionInstance for #ui_object_ident {
+        impl ::notwig_contracts::ErasedExtensionInstance for #ui_object_ident {
             fn hash(&self) -> u64 {
-                <dyn #trait_path as ::notwig_ext_api::ExtensionTrait>::HASH
+                <dyn #trait_path as ::notwig_contracts::ExtensionTrait>::HASH
             }
 
             fn abi_version(&self) -> u32 {
-                <dyn #trait_path as ::notwig_ext_api::ExtensionTrait>::ABI_VERSION
+                <dyn #trait_path as ::notwig_contracts::ExtensionTrait>::ABI_VERSION
             }
 
             fn process(
                 &self,
-                _context: &::notwig_ext_api::ExtensionContext<'_>,
+                _context: &::notwig_contracts::ExtensionContext<'_>,
                 method: &str,
                 payload: &[u8],
-            ) -> ::core::result::Result<Vec<u8>, ::notwig_ext_api::ExtensionError> {
+            ) -> ::core::result::Result<Vec<u8>, ::notwig_contracts::ExtensionError> {
                 match method {
                     "descriptor" => {
                         let request: #request_ident =
-                            ::notwig_ext_api::bitcode::deserialize::<#request_ident>(payload)
-                                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                            ::notwig_contracts::bitcode::deserialize::<#request_ident>(payload)
+                                .map_err(|error| ::notwig_contracts::ExtensionError::new(
                                     format!("decode descriptor request: {error}")
                                 ))?;
                         match request {
                             #request_ident::descriptor => {
                                 let inner = self.inner.lock().map_err(|_| {
-                                    ::notwig_ext_api::ExtensionError::new("UI state lock poisoned")
+                                    ::notwig_contracts::ExtensionError::new("UI state lock poisoned")
                                 })?;
                                 let descriptor = inner.#descriptor();
-                                ::notwig_ext_api::bitcode::serialize(
+                                ::notwig_contracts::bitcode::serialize(
                                     &#response_ident::descriptor(Ok(descriptor)),
                                 )
-                                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                                .map_err(|error| ::notwig_contracts::ExtensionError::new(
                                     format!("encode descriptor response: {error}")
                                 ))
                             }
-                            _ => Err(::notwig_ext_api::ExtensionError::new(
+                            _ => Err(::notwig_contracts::ExtensionError::new(
                                 "descriptor payload mismatch",
                             )),
                         }
                     }
                     "draw" => {
                         let request: #request_ident =
-                            ::notwig_ext_api::bitcode::deserialize::<#request_ident>(payload)
-                                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                            ::notwig_contracts::bitcode::deserialize::<#request_ident>(payload)
+                                .map_err(|error| ::notwig_contracts::ExtensionError::new(
                                     format!("decode draw request: {error}")
                                 ))?;
                         match request {
                             #request_ident::draw { context } => {
                                 let mut inner = self.inner.lock().map_err(|_| {
-                                    ::notwig_ext_api::ExtensionError::new("UI state lock poisoned")
+                                    ::notwig_contracts::ExtensionError::new("UI state lock poisoned")
                                 })?;
                                 let egui = self.context.lock().map_err(|_| {
-                                    ::notwig_ext_api::ExtensionError::new("UI egui lock poisoned")
+                                    ::notwig_contracts::ExtensionError::new("UI egui lock poisoned")
                                 })?;
                                 let mut response = #response_default;
-                                let panel = ::notwig_ext_api::panel_frame::run_frame(
+                                let panel = ::notwig_contracts::panel_frame::run_frame(
                                     &egui,
                                     context.input.clone(),
                                     &context.theme,
@@ -536,34 +536,34 @@ fn expand_ui(
                                     },
                                 );
                                 let frame = #frame_init;
-                                frame.validate().map_err(::notwig_ext_api::ExtensionError::new)?;
-                                ::notwig_ext_api::bitcode::serialize(
+                                frame.validate().map_err(::notwig_contracts::ExtensionError::new)?;
+                                ::notwig_contracts::bitcode::serialize(
                                     &#response_ident::draw(Ok(frame)),
                                 )
-                                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                                .map_err(|error| ::notwig_contracts::ExtensionError::new(
                                     format!("encode draw response: {error}")
                                 ))
                             }
-                            _ => Err(::notwig_ext_api::ExtensionError::new(
+                            _ => Err(::notwig_contracts::ExtensionError::new(
                                 "draw payload mismatch",
                             )),
                         }
                     }
-                    _ => Err(::notwig_ext_api::ExtensionError::new(format!(
+                    _ => Err(::notwig_contracts::ExtensionError::new(format!(
                         "unknown UI method: {method}"
                     ))),
                 }
             }
         }
 
-        impl ::notwig_ext_api::ExtensionInstance<dyn #trait_path> for #self_ty {
+        impl ::notwig_contracts::ExtensionInstance<dyn #trait_path> for #self_ty {
             fn into_erased(
                 self,
-            ) -> ::std::boxed::Box<dyn ::notwig_ext_api::ErasedExtensionInstance> {
+            ) -> ::std::boxed::Box<dyn ::notwig_contracts::ErasedExtensionInstance> {
                 ::std::boxed::Box::new(#ui_object_ident {
                     inner: ::std::sync::Mutex::new(self),
                     context: ::std::sync::Mutex::new(
-                        ::notwig_ext_api::egui::Context::default(),
+                        ::notwig_contracts::egui::Context::default(),
                     ),
                 })
             }

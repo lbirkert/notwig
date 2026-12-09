@@ -9,7 +9,7 @@ repository.workspace = true
 [dependencies]
 notwig-core = { workspace = true, default-features = false }
 notwig-ui.workspace = true
-notwig-ext-api.workspace = true
+notwig-contracts.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 egui.workspace = true

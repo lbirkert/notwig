@@ -8,7 +8,7 @@ use notwig_core::protocol::PlaybackSchedule;
 use notwig_core::{AssetId, AudioAssetBuffer, AudioInputRef, DeviceId, ParamId, TrackId};
 use notwig_engine::plugins::{PluginDescriptor, PluginState};
 use notwig_engine::{EngineConfig, EngineControlUpdate};
-use notwig_ext_api::ExtensionSettings;
+use notwig_contracts::ExtensionSettings;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 

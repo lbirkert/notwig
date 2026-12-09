@@ -5,7 +5,7 @@ use std::io::Read;
 use cargo_notwig_ext::build::{PackageEntry, package_entries, package_extension, package_targets};
 use cargo_notwig_ext::scaffold;
 use cargo_notwig_ext::target;
-use notwig_ext_api::ExtensionManifest;
+use notwig_contracts::ExtensionManifest;
 use serde_json::Value;
 use zip::ZipArchive;
 

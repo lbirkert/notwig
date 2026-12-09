@@ -1,6 +1,6 @@
 use notwig_core::DeviceKind;
 use notwig_core::dsp::ContainerRouting;
-use notwig_ext_api::{
+use notwig_contracts::{
     DeviceExtension, DeviceMeterSnapshot, PanelFrame, PanelInput, PanelModifiers, ThemeSnapshot,
     egui, panel_frame,
 };

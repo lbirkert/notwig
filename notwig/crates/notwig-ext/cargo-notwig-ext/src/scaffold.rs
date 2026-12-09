@@ -162,12 +162,12 @@ fn device_rs(extension_id: &str) -> String {
 
 fn extension_json(extension_id: &str, display_name: &str) -> String {
     let manifest = json!({
-        "manifest_version": notwig_ext_api::CURRENT_MANIFEST_VERSION,
+        "manifest_version": notwig_contracts::CURRENT_MANIFEST_VERSION,
         "id": extension_id,
         "name": display_name,
         "vendor": "Example",
         "version": "0.1.0",
-        "api_version": notwig_ext_api::ABI_VERSION,
+        "api_version": notwig_contracts::ABI_VERSION,
         "capabilities": ["device", "ui.panel"],
         "devices": [{
             "name": display_name,
@@ -201,8 +201,8 @@ uuid = { version = "1", default-features = false, features = ["serde", "std"] }
 const DEVICE_TEMPLATE: &str = r#"use egui::{Align2, FontId, Sense, Vec2};
 use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
 use notwig_core::{DeviceKind, ParamId, SchemaVersion};
-use notwig_ext_api::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
-use notwig_ext_api::{knob, palette, section};
+use notwig_contracts::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
+use notwig_contracts::{knob, palette, section};
 use uuid::Uuid;
 
 pub const TYPE_ID: &str = "__EXTENSION_ID__";
@@ -317,7 +317,7 @@ mod device;
 
 pub use device::*;
 
-use notwig_ext_api::{DeviceExtension, ExtensionBuilder, UnloadContext, notwig_ext};
+use notwig_contracts::{DeviceExtension, ExtensionBuilder, UnloadContext, notwig_ext};
 
 #[notwig_ext(load)]
 pub fn load(extension: &mut ExtensionBuilder) {

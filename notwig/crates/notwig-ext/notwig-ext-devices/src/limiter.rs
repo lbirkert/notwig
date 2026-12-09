@@ -3,8 +3,8 @@ use std::time::Duration;
 use egui::{Align2, FontId, Sense, Vec2};
 use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
 use notwig_core::{DeviceKind, ParamId, SchemaVersion};
-use notwig_ext_api::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
-use notwig_ext_api::{draw_stereo_meter_with_peak, knob, palette, section};
+use notwig_contracts::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
+use notwig_contracts::{draw_stereo_meter_with_peak, knob, palette, section};
 use uuid::Uuid;
 
 use crate::dynamics::{MeterHistory, ThresholdCurve, paint_history_graph};

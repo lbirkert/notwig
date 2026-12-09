@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use egui::emath::{Pos2, Rect, Vec2, vec2};
-use notwig_ext_api::{ExtensionError, Task, UiBuilder};
+use notwig_contracts::{ExtensionError, Task, UiBuilder};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 
@@ -83,7 +83,7 @@ impl ShellRegion for BuilderShellRegion {
             let mut row = ui.row(0.0, Padding::ZERO);
             let sidebar_width = state.ui.sidebar_width.clamp(160.0, 520.0);
             let sidebar_ui = row.child_sized(vec2(sidebar_width, body_height));
-            let sidebar_ui = match notwig_ext_api::block_on(sidebar.draw(state, sidebar_ui)) {
+            let sidebar_ui = match notwig_contracts::block_on(sidebar.draw(state, sidebar_ui)) {
                 Ok(sidebar_ui) => sidebar_ui,
                 Err(_error) => row.child_at(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
@@ -193,7 +193,7 @@ impl ShellRegion for BuilderShellRegion {
                 .max(0.0);
             if let Some(arranger) = self.arranger.clone() {
                 let arranger_ui = main.child_sized(vec2(main_width, arranger_height));
-                let arranger_ui = match notwig_ext_api::block_on(arranger.draw(state, arranger_ui))
+                let arranger_ui = match notwig_contracts::block_on(arranger.draw(state, arranger_ui))
                 {
                     Ok(arranger_ui) => arranger_ui,
                     Err(_error) => main.child_at(egui::Rect::from_min_size(
@@ -225,7 +225,7 @@ impl ShellRegion for BuilderShellRegion {
                         && automation_open
                     {
                         let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                        match notwig_ext_api::block_on(automation_editor.draw(state, editor_ui)) {
+                        match notwig_contracts::block_on(automation_editor.draw(state, editor_ui)) {
                             Ok(editor_ui) => editor_ui,
                             Err(_error) => main.child_at(egui::Rect::from_min_size(
                                 egui::Pos2::ZERO,
@@ -236,7 +236,7 @@ impl ShellRegion for BuilderShellRegion {
                         && device_open
                     {
                         let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                        match notwig_ext_api::block_on(device_editor.draw(state, editor_ui)) {
+                        match notwig_contracts::block_on(device_editor.draw(state, editor_ui)) {
                             Ok(editor_ui) => editor_ui,
                             Err(_error) => main.child_at(egui::Rect::from_min_size(
                                 egui::Pos2::ZERO,
@@ -247,7 +247,7 @@ impl ShellRegion for BuilderShellRegion {
                         && audio_open
                     {
                         let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                        match notwig_ext_api::block_on(audio_editor.draw(state, editor_ui)) {
+                        match notwig_contracts::block_on(audio_editor.draw(state, editor_ui)) {
                             Ok(editor_ui) => editor_ui,
                             Err(_error) => main.child_at(egui::Rect::from_min_size(
                                 egui::Pos2::ZERO,
@@ -258,7 +258,7 @@ impl ShellRegion for BuilderShellRegion {
                         && midi_open
                     {
                         let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                        match notwig_ext_api::block_on(midi_editor.draw(state, editor_ui)) {
+                        match notwig_contracts::block_on(midi_editor.draw(state, editor_ui)) {
                             Ok(editor_ui) => editor_ui,
                             Err(_error) => main.child_at(egui::Rect::from_min_size(
                                 egui::Pos2::ZERO,
@@ -327,7 +327,7 @@ impl ShellRegion for BuilderShellRegion {
             ui.add(row);
         } else if let Some(arranger) = self.arranger.clone() {
             let arranger_ui = ui.child_sized(vec2(available.x, body_height));
-            let arranger_ui = match notwig_ext_api::block_on(arranger.draw(state, arranger_ui)) {
+            let arranger_ui = match notwig_contracts::block_on(arranger.draw(state, arranger_ui)) {
                 Ok(arranger_ui) => arranger_ui,
                 Err(_error) => ui.child_at(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
@@ -1400,8 +1400,8 @@ fn windows(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
             if start_response.dragged() || end_response.dragged() {
                 let start = start.max(0.0);
                 let end = end.max(start + 1.0 / 16.0);
-                state.ui.render_start = notwig_ext_api::beats_to_time(start);
-                state.ui.render_end = notwig_ext_api::beats_to_time(end);
+                state.ui.render_start = notwig_contracts::beats_to_time(start);
+                state.ui.render_end = notwig_contracts::beats_to_time(end);
             }
             let bar_length = state.doc.meta.bar_length();
             let beat_length = state.doc.meta.beat_length();
@@ -2171,7 +2171,7 @@ fn browser_row(
     label: &str,
     selected: bool,
     theme: Theme,
-) -> notwig_ext_api::Response {
+) -> notwig_contracts::Response {
     let mut row = ui.stack(Padding::ZERO);
     let size = vec2(250.0, 22.0);
     row.paint_rect_filled(
@@ -2462,7 +2462,7 @@ fn settings_nav_item(
     label: &str,
     selected: bool,
     theme: Theme,
-) -> notwig_ext_api::Response {
+) -> notwig_contracts::Response {
     let mut item = ui.stack(Padding::ZERO);
     let size = vec2(220.0, 24.0);
     item.paint_rect_filled(

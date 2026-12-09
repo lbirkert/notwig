@@ -575,7 +575,7 @@ name = "cargo-notwig-ext"
 version = "0.1.0"
 dependencies = [
  "clap",
- "notwig-ext-api",
+ "notwig-contracts",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
@@ -2666,7 +2666,6 @@ dependencies = [
  "notwig-contracts",
  "notwig-core",
  "notwig-engine",
- "notwig-ext-api",
  "notwig-ext-core",
  "notwig-project",
  "notwig-ui",
@@ -2698,11 +2697,16 @@ name = "notwig-contracts"
 version = "0.1.0"
 dependencies = [
  "bitcode",
+ "egui",
  "notwig-core",
+ "notwig-ext-macros",
  "notwig-ui",
+ "postcard",
  "serde",
+ "serde_json",
  "teilbar",
  "teilbar-ext",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2736,29 +2740,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "notwig-ext-api"
-version = "0.1.0"
-dependencies = [
- "bitcode",
- "egui",
- "notwig-core",
- "notwig-ext-macros",
- "notwig-ui",
- "postcard",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "uuid",
-]
-
-[[package]]
 name = "notwig-ext-core"
 version = "0.1.0"
 dependencies = [
  "egui",
  "image",
+ "notwig-contracts",
  "notwig-core",
- "notwig-ext-api",
  "notwig-ui",
  "serde",
  "thiserror 2.0.21",
@@ -2769,8 +2757,8 @@ dependencies = [
 name = "notwig-ext-devices"
 version = "0.1.0"
 dependencies = [
+ "notwig-contracts",
  "notwig-core",
- "notwig-ext-api",
  "serde_json",
  "uuid",
 ]
@@ -2779,8 +2767,8 @@ dependencies = [
 name = "notwig-ext-example"
 version = "0.1.0"
 dependencies = [
+ "notwig-contracts",
  "notwig-core",
- "notwig-ext-api",
  "postcard",
  "serde_json",
  "uuid",

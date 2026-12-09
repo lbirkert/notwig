@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use notwig_ext_api::{CoreExtensionRegistry, ExtensionError, Task, UiBuilder};
+use notwig_contracts::{CoreExtensionRegistry, ExtensionError, Task, UiBuilder};
 
 use crate::regions::{EP_CORE_SHELL, ShellRegion};
 use crate::ui_state::CoreUiState;

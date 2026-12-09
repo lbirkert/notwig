@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use notwig_core::Curve;
-use notwig_ext_api::{
+use notwig_contracts::{
     AudioSubEditorContext, AudioSubEditorDescriptor, AudioSubEditorResponse, CommandEdit,
     CommandEffect, notwig_ext_impl,
 };
@@ -27,7 +27,7 @@ pub fn descriptor() -> AudioSubEditorDescriptor {
 struct PanState {
     selected: BTreeSet<usize>,
     time_selection: Option<notwig_core::RangeMus>,
-    state: notwig_ext_api::extension_ui::LineEditorState,
+    state: notwig_contracts::extension_ui::LineEditorState,
 }
 
 /// Extension-drawn clip pan sub-editor.
@@ -42,7 +42,7 @@ impl PanSubEditor {
     }
 }
 
-#[notwig_ext_impl(notwig_ext_api::AudioSubEditorExtension)]
+#[notwig_ext_impl(notwig_contracts::AudioSubEditorExtension)]
 impl PanSubEditor {
     pub fn descriptor(&self) -> AudioSubEditorDescriptor {
         descriptor()
@@ -50,7 +50,7 @@ impl PanSubEditor {
 
     pub fn draw(
         &mut self,
-        ui: &mut notwig_ext_api::egui::Ui,
+        ui: &mut notwig_contracts::egui::Ui,
         context: &AudioSubEditorContext,
     ) -> AudioSubEditorResponse {
         let state = self.states.entry(context.clip_id).or_default();
@@ -59,19 +59,19 @@ impl PanSubEditor {
 }
 
 fn render(
-    ui: &mut notwig_ext_api::egui::Ui,
+    ui: &mut notwig_contracts::egui::Ui,
     context: &AudioSubEditorContext,
     state: &mut PanState,
 ) -> AudioSubEditorResponse {
     let mut curve = context.clip.pan_curve.clone().unwrap_or_default();
-    let edit = notwig_ext_api::extension_ui::apply_curve_edit_actions(
+    let edit = notwig_contracts::extension_ui::apply_curve_edit_actions(
         &mut curve,
         &mut state.selected,
         &mut state.time_selection,
         &context.actions,
         &context.clipboard,
     );
-    let timeline = notwig_ext_api::extension_ui::TimelineGrid {
+    let timeline = notwig_contracts::extension_ui::TimelineGrid {
         start: context.viewport_start - context.clip_range.start,
         pixels_per_beat: context.pixels_per_beat,
         bar_length: context.bar_length,
@@ -79,7 +79,7 @@ fn render(
         step: context.grid,
         snap_enabled: context.snap_enabled,
     };
-    let config = notwig_ext_api::extension_ui::LineEditorConfig {
+    let config = notwig_contracts::extension_ui::LineEditorConfig {
         value_min: -1.0,
         value_max: 1.0,
         baseline: Some(0.0),
@@ -88,14 +88,14 @@ fn render(
         max_time: None,
         format_value: Some(format_pan),
     };
-    let rect = notwig_ext_api::egui::Rect::from_min_size(
-        notwig_ext_api::egui::Pos2::ZERO,
-        notwig_ext_api::egui::vec2(context.width, context.height),
+    let rect = notwig_contracts::egui::Rect::from_min_size(
+        notwig_contracts::egui::Pos2::ZERO,
+        notwig_contracts::egui::vec2(context.width, context.height),
     );
-    let response = notwig_ext_api::extension_ui::show_with_background(
+    let response = notwig_contracts::extension_ui::show_with_background(
         ui,
         rect,
-        notwig_ext_api::egui::Id::new((
+        notwig_contracts::egui::Id::new((
             "notwig.audio-sub-editor",
             context.editor_id.as_str(),
             context.clip_id,
@@ -107,7 +107,7 @@ fn render(
         &mut state.time_selection,
         &mut state.state,
         &mut |ui, _curve| {
-            notwig_ext_api::extension_ui::draw_waveform_preview(
+            notwig_contracts::extension_ui::draw_waveform_preview(
                 ui.painter(),
                 rect,
                 &context.waveform,

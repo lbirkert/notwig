@@ -23,9 +23,9 @@ use expand::{Phase, expand_load, expand_phase};
 ///
 /// ```ignore
 /// #[notwig_extension]
-/// pub fn extension(extension: &mut notwig_ext_api::ExtensionBuilder) {
+/// pub fn extension(extension: &mut notwig_contracts::ExtensionBuilder) {
 ///     extension.register_device_extension(
-///         <MyDevice as notwig_ext_api::DeviceExtension>::new(),
+///         <MyDevice as notwig_contracts::DeviceExtension>::new(),
 ///     );
 /// }
 /// ```
@@ -41,7 +41,7 @@ use expand::{Phase, expand_load, expand_phase};
 /// # Entrypoint signature
 ///
 /// The annotated function must be a non-`async` function taking exactly one
-/// `&mut notwig_ext_api::ExtensionBuilder` argument. A duplicate annotation in
+/// `&mut notwig_contracts::ExtensionBuilder` argument. A duplicate annotation in
 /// one crate produces conflicting `notwig_*` exports at link time.
 ///
 /// # Generated exports
@@ -56,12 +56,12 @@ use expand::{Phase, expand_load, expand_phase};
 ///
 /// # ABI and panics
 ///
-/// The host requires an exact `notwig_ext_api::ABI_VERSION` match. The generated
+/// The host requires an exact `notwig_contracts::ABI_VERSION` match. The generated
 /// exports wrap recoverable bodies in `std::panic::catch_unwind`: status calls
 /// return `AbiStatus::Error`, pointer-returning calls return null/empty, and
 /// `destroy` swallows the panic. This only helps builds that unwind; a
 /// `panic = "abort"` WASM module or native library still aborts, and a WASM trap
-/// cannot be recovered by the host. Return `notwig_ext_api::AbiStatus` errors
+/// cannot be recovered by the host. Return `notwig_contracts::AbiStatus` errors
 /// instead of panicking for recoverable failures.
 #[proc_macro_attribute]
 pub fn notwig_extension(attr: TokenStream, item: TokenStream) -> TokenStream {
@@ -106,7 +106,7 @@ pub fn notwig_ext(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// ```ignore
 /// #[notwig_ext_trait]
 /// pub trait Echo {
-///     async fn echo(&self, value: String) -> Result<String, notwig_ext_api::ExtensionError>;
+///     async fn echo(&self, value: String) -> Result<String, notwig_contracts::ExtensionError>;
 /// }
 /// ```
 ///
@@ -127,9 +127,9 @@ pub fn notwig_ext_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// impl Echoer {
 ///     fn echo(
 ///         &self,
-///         context: &notwig_ext_api::ExtensionContext<'_>,
+///         context: &notwig_contracts::ExtensionContext<'_>,
 ///         value: String,
-///     ) -> Result<String, notwig_ext_api::ExtensionError> {
+///     ) -> Result<String, notwig_contracts::ExtensionError> {
 ///         Ok(value)
 ///     }
 /// }

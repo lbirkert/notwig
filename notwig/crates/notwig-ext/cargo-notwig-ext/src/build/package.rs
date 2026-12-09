@@ -5,8 +5,8 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::path::Path;
 
-use notwig_ext_api::manifest::{ExtensionEntryPoint, ExtensionInclude, ExtensionManifest};
-use notwig_ext_api::target;
+use notwig_contracts::manifest::{ExtensionEntryPoint, ExtensionInclude, ExtensionManifest};
+use notwig_contracts::target;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 

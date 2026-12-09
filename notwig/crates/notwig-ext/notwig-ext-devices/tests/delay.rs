@@ -1,7 +1,7 @@
 mod common;
 
 use notwig_core::DeviceKind;
-use notwig_ext_api::DeviceExtension;
+use notwig_contracts::DeviceExtension;
 use notwig_ext_devices::{
     DELAY_TYPE_ID, DelayDevice, delay_crossfeed_id, delay_damping_id, delay_ducking_id,
     delay_feedback_id, delay_mix_id, delay_time_left_id, delay_time_right_id, delay_width_id,

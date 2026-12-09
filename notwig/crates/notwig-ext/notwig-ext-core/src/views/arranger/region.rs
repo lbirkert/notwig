@@ -10,7 +10,7 @@ use crate::Icon;
 use crate::intent::UiIntent;
 use crate::regions::ArrangerRegion;
 use crate::ui_state::CoreUiState;
-use notwig_ext_api::{ExtensionError, Task, UiBuilder};
+use notwig_contracts::{ExtensionError, Task, UiBuilder};
 
 const SCROLLBAR_HEIGHT: f32 = 14.0;
 const ROW_HEIGHT: f32 = 64.0;
@@ -1081,7 +1081,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 let shift = state
                     .ctx
                     .input(|input| input.modifiers.shift || input.modifiers.alt);
-                let beat = notwig_ext_api::snap_time(
+                let beat = notwig_contracts::snap_time(
                     state.ui.state.viewport.x_to_beat(pos.x, lane_left),
                     grid,
                     shift,
@@ -1252,7 +1252,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
             *resizing = Some(pos.x);
         }
         if pointer.is_some_and(|pos| handle_rect.contains(pos)) {
-            canvas.set_cursor_icon(notwig_ext_api::UiCursor::ResizeHorizontal);
+            canvas.set_cursor_icon(notwig_contracts::UiCursor::ResizeHorizontal);
         }
         if pointer_released {
             *resizing = None;
@@ -1807,7 +1807,7 @@ fn track_toggle(
     active: bool,
     color: UiColor,
     theme: &Theme,
-) -> notwig_ext_api::Response {
+) -> notwig_contracts::Response {
     let mut chip = ui.stack(Padding::ZERO);
     let size = vec2(18.0, 16.0);
     chip.paint_rect_filled(

@@ -5,7 +5,7 @@
 
 #![allow(unused_must_use)]
 use egui::{Align, Layout, RawInput, Rect, pos2, vec2};
-use notwig_ext_api::UiBuilder;
+use notwig_contracts::UiBuilder;
 use notwig_ext_core::UiInput;
 
 fn screen() -> Rect {

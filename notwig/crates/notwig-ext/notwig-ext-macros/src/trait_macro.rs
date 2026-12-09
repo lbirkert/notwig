@@ -32,7 +32,7 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
         };
         let ty = ty.clone();
         method.sig.asyncness = None;
-        method.sig.output = syn::parse_quote!(-> ::notwig_ext_api::Task<#ty>);
+        method.sig.output = syn::parse_quote!(-> ::notwig_contracts::Task<#ty>);
     }
 
     let mut request_variants = Vec::new();
@@ -69,7 +69,7 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                 };
                 request_variants.push(request_variant);
                 response_variants.push(
-                    quote!(#ident(::core::result::Result<#ret, ::notwig_ext_api::ExtensionError>)),
+                    quote!(#ident(::core::result::Result<#ret, ::notwig_contracts::ExtensionError>)),
                 );
 
                 let arg_decls = args.iter().map(|(name, ty)| quote!(#name: #ty));
@@ -81,14 +81,14 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                 };
                 if is_async {
                     handle_methods.push(quote! {
-                        fn #ident(#receiver #(, #arg_decls)*) -> ::notwig_ext_api::Task<
-                            ::core::result::Result<#ret, ::notwig_ext_api::ExtensionError>
+                        fn #ident(#receiver #(, #arg_decls)*) -> ::notwig_contracts::Task<
+                            ::core::result::Result<#ret, ::notwig_contracts::ExtensionError>
                         > {
                             let request = #request_init;
-                            let payload = match ::notwig_ext_api::bitcode::serialize(&request) {
+                            let payload = match ::notwig_contracts::bitcode::serialize(&request) {
                                 Ok(payload) => payload,
-                                Err(error) => return ::notwig_ext_api::Task::ready(Err(
-                                    ::notwig_ext_api::ExtensionError::new(
+                                Err(error) => return ::notwig_contracts::Task::ready(Err(
+                                    ::notwig_contracts::ExtensionError::new(
                                         format!("encode {} request: {error}", #method_name)
                                     )
                                 )),
@@ -100,16 +100,16 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                                 #method_name,
                                 &payload,
                             );
-                            ::notwig_ext_api::Task::new(async move {
+                            ::notwig_contracts::Task::new(async move {
                                 let response = response.await?;
                                 let response: #response_ident =
-                                    ::notwig_ext_api::bitcode::deserialize::<#response_ident>(&response)
-                                        .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                                    ::notwig_contracts::bitcode::deserialize::<#response_ident>(&response)
+                                        .map_err(|error| ::notwig_contracts::ExtensionError::new(
                                             format!("decode {} response: {error}", #method_name)
                                         ))?;
                                 match response {
                                     #response_ident::#ident(result) => result,
-                                    _ => Err(::notwig_ext_api::ExtensionError::new(
+                                    _ => Err(::notwig_contracts::ExtensionError::new(
                                         "response method mismatch"
                                     )),
                                 }
@@ -120,11 +120,11 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                     handle_methods.push(quote! {
                         fn #ident(#receiver #(, #arg_decls)*) -> ::core::result::Result<
                             #ret,
-                            ::notwig_ext_api::ExtensionError
+                            ::notwig_contracts::ExtensionError
                         > {
                             let request = #request_init;
-                            let payload = ::notwig_ext_api::bitcode::serialize(&request)
-                                .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                            let payload = ::notwig_contracts::bitcode::serialize(&request)
+                                .map_err(|error| ::notwig_contracts::ExtensionError::new(
                                     format!("encode {} request: {error}", #method_name)
                                 ))?;
                             let response = self.transport.invoke(
@@ -135,13 +135,13 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                                 &payload,
                             )?;
                             let response: #response_ident =
-                                ::notwig_ext_api::bitcode::deserialize::<#response_ident>(&response)
-                                    .map_err(|error| ::notwig_ext_api::ExtensionError::new(
+                                ::notwig_contracts::bitcode::deserialize::<#response_ident>(&response)
+                                    .map_err(|error| ::notwig_contracts::ExtensionError::new(
                                         format!("decode {} response: {error}", #method_name)
                                     ))?;
                             match response {
                                 #response_ident::#ident(result) => result,
-                                _ => Err(::notwig_ext_api::ExtensionError::new(
+                                _ => Err(::notwig_contracts::ExtensionError::new(
                                     "response method mismatch"
                                 )),
                             }
@@ -160,14 +160,14 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
         #emitted
 
         /// Wire request for a generated extension interface.
-        #[derive(::notwig_ext_api::serde::Serialize, ::notwig_ext_api::serde::Deserialize)]
+        #[derive(::notwig_contracts::serde::Serialize, ::notwig_contracts::serde::Deserialize)]
         #[allow(non_camel_case_types)]
         pub enum #request_ident {
             #(#request_variants),*
         }
 
         /// Wire response for a generated extension interface.
-        #[derive(::notwig_ext_api::serde::Serialize, ::notwig_ext_api::serde::Deserialize)]
+        #[derive(::notwig_contracts::serde::Serialize, ::notwig_contracts::serde::Deserialize)]
         #[allow(non_camel_case_types)]
         pub enum #response_ident {
             #(#response_variants),*
@@ -176,16 +176,16 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
         /// Generated proxy that implements the annotated trait via RPC.
         #[derive(Clone)]
         pub struct #handle_ident {
-            transport: ::notwig_ext_api::SharedRpcTransport,
-            target: ::notwig_ext_api::RemoteTarget,
+            transport: ::notwig_contracts::SharedRpcTransport,
+            target: ::notwig_contracts::RemoteTarget,
         }
 
         impl #handle_ident {
             /// Creates a handle for one remote implementation.
             #[must_use]
             pub fn new(
-                transport: ::notwig_ext_api::SharedRpcTransport,
-                target: ::notwig_ext_api::RemoteTarget,
+                transport: ::notwig_contracts::SharedRpcTransport,
+                target: ::notwig_contracts::RemoteTarget,
             ) -> Self {
                 Self { transport, target }
             }
@@ -193,7 +193,7 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
             /// Structural hash of the interface method signatures.
             pub const HASH: u64 = #hash;
             /// ABI version compiled into this interface.
-            pub const ABI_VERSION: u32 = ::notwig_ext_api::ABI_VERSION;
+            pub const ABI_VERSION: u32 = ::notwig_contracts::ABI_VERSION;
             /// Stable method ids in declaration order.
             pub const METHOD_IDS: &'static [&'static str] = &[#(#method_names),*];
         }
@@ -217,31 +217,31 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
             /// Dispatches one synchronous method call.
             fn dispatch_extension(
                 &self,
-                context: &::notwig_ext_api::ExtensionContext<'_>,
+                context: &::notwig_contracts::ExtensionContext<'_>,
                 method: &str,
                 payload: &[u8],
-            ) -> ::core::result::Result<Vec<u8>, ::notwig_ext_api::ExtensionError>;
+            ) -> ::core::result::Result<Vec<u8>, ::notwig_contracts::ExtensionError>;
 
             /// Dispatches one method call as a task.
             fn dispatch_task(
                 self: ::std::sync::Arc<Self>,
-                context: &::notwig_ext_api::ExtensionContext<'_>,
+                context: &::notwig_contracts::ExtensionContext<'_>,
                 method: &str,
                 payload: &[u8],
-            ) -> ::notwig_ext_api::Task<
-                ::core::result::Result<Vec<u8>, ::notwig_ext_api::ExtensionError>,
+            ) -> ::notwig_contracts::Task<
+                ::core::result::Result<Vec<u8>, ::notwig_contracts::ExtensionError>,
             >;
         }
 
-        impl ::notwig_ext_api::ExtensionTrait for dyn #trait_ident {
+        impl ::notwig_contracts::ExtensionTrait for dyn #trait_ident {
             type Handle = #handle_ident;
 
             const HASH: u64 = #hash;
-            const ABI_VERSION: u32 = ::notwig_ext_api::ABI_VERSION;
+            const ABI_VERSION: u32 = ::notwig_contracts::ABI_VERSION;
 
             fn create_handle(
-                transport: ::notwig_ext_api::SharedRpcTransport,
-                target: ::notwig_ext_api::RemoteTarget,
+                transport: ::notwig_contracts::SharedRpcTransport,
+                target: ::notwig_contracts::RemoteTarget,
             ) -> Self::Handle {
                 #handle_ident::new(transport, target)
             }
@@ -417,7 +417,7 @@ pub(crate) fn result_type(output: &ReturnType) -> syn::Result<Type> {
     if !error_ok {
         return Err(syn::Error::new_spanned(
             error,
-            "Result error must be notwig_ext_api::ExtensionError",
+            "Result error must be notwig_contracts::ExtensionError",
         ));
     }
     Ok(value)

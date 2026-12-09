@@ -6,7 +6,7 @@
 
 use notwig_core::ParamId;
 use notwig_core::dsp::DeviceSpec;
-use notwig_ext_api::{DeviceExtension, DeviceMeterSnapshot, NoteEvent, NoteKind, egui};
+use notwig_contracts::{DeviceExtension, DeviceMeterSnapshot, NoteEvent, NoteKind, egui};
 
 mod dsp;
 mod panel;

@@ -346,9 +346,9 @@ impl NotwigApp {
     }
 
     fn extension_info_view(
-        info: &notwig_ext_api::ExtensionInfo,
+        info: &notwig_contracts::ExtensionInfo,
     ) -> notwig_ext_core::ExtensionInfoView {
-        use notwig_ext_api::ExtensionStatus;
+        use notwig_contracts::ExtensionStatus;
         use notwig_ext_core::ExtensionStatusView;
 
         notwig_ext_core::ExtensionInfoView {
@@ -373,7 +373,7 @@ impl NotwigApp {
     }
 
     fn extension_index_view(
-        entry: &notwig_ext_api::ExtensionIndexEntry,
+        entry: &notwig_contracts::ExtensionIndexEntry,
     ) -> notwig_ext_core::ExtensionIndexEntryView {
         notwig_ext_core::ExtensionIndexEntryView {
             id: entry.id.clone(),

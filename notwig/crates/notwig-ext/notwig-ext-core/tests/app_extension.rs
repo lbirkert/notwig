@@ -8,7 +8,7 @@ use notwig_core::tracks::TrackKind;
 use notwig_core::{
     AssetEntry, AssetKind, Db, Id, Meta, ProjectDoc, RangeMus, SampleRate, SliceId, TimeMus, apply,
 };
-use notwig_ext_api::{ExtensionError, Task, UiBuilder, UiInput, block_on};
+use notwig_contracts::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_ext_core::{
     AppExtension, AppUiState, ArrangerRegion, AudioEditorBottomPanelRegion, AudioSubEditor,
     AutomationEditorRegion, AutomationEditorState, BuilderArrangerRegion, BuilderAudioEditorRegion,
@@ -191,7 +191,7 @@ fn root() -> UiBuilder {
 
 #[test]
 fn core_app_composes_regions() {
-    let mut registry = notwig_ext_api::CoreExtensionRegistry::new();
+    let mut registry = notwig_contracts::CoreExtensionRegistry::new();
     registry
         .register(
             EP_CORE_SHELL,
@@ -242,7 +242,7 @@ fn core_app_without_regions_draws_the_builder_shell() {
 
 #[test]
 fn builder_shell_does_not_emit_a_legacy_body_leaf() {
-    let mut registry = notwig_ext_api::CoreExtensionRegistry::new();
+    let mut registry = notwig_contracts::CoreExtensionRegistry::new();
     registry
         .register(
             EP_CORE_SHELL,

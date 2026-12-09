@@ -1,6 +1,6 @@
 use notwig_core::DeviceKind;
 use notwig_core::dsp::DeviceUiSpec;
-use notwig_ext_api::{
+use notwig_contracts::{
     DeviceExtension, DeviceMeterSnapshot, NoteEvent, NoteKind, PanelFrame, PanelInput,
     PanelModifiers, ThemeSnapshot, egui, panel_frame,
 };

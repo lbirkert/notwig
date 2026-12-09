@@ -18,7 +18,7 @@ pub use humanize::{HUMANIZE_COMMAND_ID, HumanizeCommandExtension};
 pub use pan::{PAN_SUB_EDITOR_ID, PanSubEditor};
 pub use point::{EXAMPLE_POINT, ExamplePoint};
 
-use notwig_ext_api::{
+use notwig_contracts::{
     EP_COMMANDS, EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, EP_NOTWIG_BOTTOM_PANEL, ExtensionBuilder,
     PreloadBuilder, UnloadContext, notwig_ext,
 };

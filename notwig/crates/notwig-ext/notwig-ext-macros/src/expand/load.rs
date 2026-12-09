@@ -101,38 +101,38 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             ) -> i32;
         }
 
-        impl notwig_ext_api::HostCalls for WasmHostCalls {
+        impl notwig_contracts::HostCalls for WasmHostCalls {
             fn call_start(
                 &self,
                 caller: u64,
-                target: &notwig_ext_api::RemoteTarget,
+                target: &notwig_contracts::RemoteTarget,
                 trait_hash: u64,
                 abi_version: u32,
                 method: &'static str,
                 payload: &[u8],
-            ) -> Result<u64, notwig_ext_api::ExtensionError> {
-                let request = notwig_ext_api::HostCallRequest {
+            ) -> Result<u64, notwig_contracts::ExtensionError> {
+                let request = notwig_contracts::HostCallRequest {
                     target: target.clone(),
                     trait_hash,
                     abi_version,
                     method: method.to_owned(),
                     payload: payload.to_vec(),
                 };
-                let bytes = notwig_ext_api::bitcode::serialize(&request).map_err(|error| {
-                    notwig_ext_api::ExtensionError::new(format!("encode host call: {error}"))
+                let bytes = notwig_contracts::bitcode::serialize(&request).map_err(|error| {
+                    notwig_contracts::ExtensionError::new(format!("encode host call: {error}"))
                 })?;
                 let caller = i32::try_from(caller).map_err(|_| {
-                    notwig_ext_api::ExtensionError::new("caller task id does not fit in i32")
+                    notwig_contracts::ExtensionError::new("caller task id does not fit in i32")
                 })?;
                 let ptr = i32::try_from(bytes.as_ptr() as usize).map_err(|_| {
-                    notwig_ext_api::ExtensionError::new("host call request pointer does not fit")
+                    notwig_contracts::ExtensionError::new("host call request pointer does not fit")
                 })?;
                 let len = i32::try_from(bytes.len()).map_err(|_| {
-                    notwig_ext_api::ExtensionError::new("host call request is too large")
+                    notwig_contracts::ExtensionError::new("host call request is too large")
                 })?;
                 let call = unsafe { host_call_start(caller, ptr, len) };
                 if call < 0 {
-                    Err(notwig_ext_api::ExtensionError::new(
+                    Err(notwig_contracts::ExtensionError::new(
                         "host rejected the extension call",
                     ))
                 } else {
@@ -140,27 +140,27 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                 }
             }
 
-            fn call_poll(&self, call: u64) -> notwig_ext_api::TaskPoll {
+            fn call_poll(&self, call: u64) -> notwig_contracts::TaskPoll {
                 let Ok(call) = i32::try_from(call) else {
-                    return notwig_ext_api::TaskPoll::Error(
-                        notwig_ext_api::ExtensionError::new("call id does not fit in i32"),
+                    return notwig_contracts::TaskPoll::Error(
+                        notwig_contracts::ExtensionError::new("call id does not fit in i32"),
                     );
                 };
-                let mut out = vec![0_u8; notwig_ext_api::MAX_OUTPUT_BYTES];
+                let mut out = vec![0_u8; notwig_contracts::MAX_OUTPUT_BYTES];
                 let len = unsafe { host_call_poll(call, out.as_mut_ptr() as i32, out.len() as i32) };
                 if len < 0 {
-                    return notwig_ext_api::TaskPoll::Error(
-                        notwig_ext_api::ExtensionError::new("host call poll failed"),
+                    return notwig_contracts::TaskPoll::Error(
+                        notwig_contracts::ExtensionError::new("host call poll failed"),
                     );
                 }
                 let Ok(len) = usize::try_from(len) else {
-                    return notwig_ext_api::TaskPoll::Error(
-                        notwig_ext_api::ExtensionError::new("host call result is invalid"),
+                    return notwig_contracts::TaskPoll::Error(
+                        notwig_contracts::ExtensionError::new("host call result is invalid"),
                     );
                 };
                 out.truncate(len);
-                notwig_ext_api::bitcode::deserialize(&out).unwrap_or_else(|error| {
-                    notwig_ext_api::TaskPoll::Error(notwig_ext_api::ExtensionError::new(format!(
+                notwig_contracts::bitcode::deserialize(&out).unwrap_or_else(|error| {
+                    notwig_contracts::TaskPoll::Error(notwig_contracts::ExtensionError::new(format!(
                         "decode host call result: {error}"
                     )))
                 })
@@ -171,17 +171,17 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                 point_id: &str,
                 trait_hash: u64,
                 abi_version: u32,
-            ) -> Result<Vec<notwig_ext_api::RemoteTarget>, notwig_ext_api::ExtensionError> {
+            ) -> Result<Vec<notwig_contracts::RemoteTarget>, notwig_contracts::ExtensionError> {
                 let point = point_id.as_bytes();
                 let ptr = i32::try_from(point.as_ptr() as usize).map_err(|_| {
-                    notwig_ext_api::ExtensionError::new("point id pointer does not fit")
+                    notwig_contracts::ExtensionError::new("point id pointer does not fit")
                 })?;
                 let len = i32::try_from(point.len()).map_err(|_| {
-                    notwig_ext_api::ExtensionError::new("point id is too large")
+                    notwig_contracts::ExtensionError::new("point id is too large")
                 })?;
                 let hash = i64::try_from(trait_hash).unwrap_or(0);
                 let abi = i32::try_from(abi_version).unwrap_or(-1);
-                let mut out = vec![0_u8; notwig_ext_api::MAX_OUTPUT_BYTES];
+                let mut out = vec![0_u8; notwig_contracts::MAX_OUTPUT_BYTES];
                 let written = unsafe {
                     host_targets(
                         ptr,
@@ -193,18 +193,18 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                     )
                 };
                 if written < 0 {
-                    return Err(notwig_ext_api::ExtensionError::new(
+                    return Err(notwig_contracts::ExtensionError::new(
                         "host target resolution failed",
                     ));
                 }
                 let Ok(written) = usize::try_from(written) else {
-                    return Err(notwig_ext_api::ExtensionError::new(
+                    return Err(notwig_contracts::ExtensionError::new(
                         "host target result is invalid",
                     ));
                 };
                 out.truncate(written);
-                notwig_ext_api::bitcode::deserialize(&out).map_err(|error| {
-                    notwig_ext_api::ExtensionError::new(format!(
+                notwig_contracts::bitcode::deserialize(&out).map_err(|error| {
+                    notwig_contracts::ExtensionError::new(format!(
                         "decode host targets: {error}"
                     ))
                 })
@@ -214,31 +214,31 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
 
     let native_host_calls = quote! {
         struct NativeHostCalls {
-            api: notwig_ext_api::HostApi,
+            api: notwig_contracts::HostApi,
         }
 
         unsafe impl Send for NativeHostCalls {}
         unsafe impl Sync for NativeHostCalls {}
 
-        impl notwig_ext_api::HostCalls for NativeHostCalls {
+        impl notwig_contracts::HostCalls for NativeHostCalls {
             fn call_start(
                 &self,
                 caller: u64,
-                target: &notwig_ext_api::RemoteTarget,
+                target: &notwig_contracts::RemoteTarget,
                 trait_hash: u64,
                 abi_version: u32,
                 method: &'static str,
                 payload: &[u8],
-            ) -> Result<u64, notwig_ext_api::ExtensionError> {
-                let request = notwig_ext_api::HostCallRequest {
+            ) -> Result<u64, notwig_contracts::ExtensionError> {
+                let request = notwig_contracts::HostCallRequest {
                     target: target.clone(),
                     trait_hash,
                     abi_version,
                     method: method.to_owned(),
                     payload: payload.to_vec(),
                 };
-                let bytes = notwig_ext_api::bitcode::serialize(&request).map_err(|error| {
-                    notwig_ext_api::ExtensionError::new(format!("encode host call: {error}"))
+                let bytes = notwig_contracts::bitcode::serialize(&request).map_err(|error| {
+                    notwig_contracts::ExtensionError::new(format!("encode host call: {error}"))
                 })?;
                 let call = unsafe {
                     (self.api.call_start)(
@@ -249,7 +249,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                     )
                 };
                 if call == 0 {
-                    Err(notwig_ext_api::ExtensionError::new(
+                    Err(notwig_contracts::ExtensionError::new(
                         "host rejected the extension call",
                     ))
                 } else {
@@ -257,8 +257,8 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                 }
             }
 
-            fn call_poll(&self, call: u64) -> notwig_ext_api::TaskPoll {
-                let mut out = vec![0_u8; notwig_ext_api::MAX_OUTPUT_BYTES];
+            fn call_poll(&self, call: u64) -> notwig_contracts::TaskPoll {
+                let mut out = vec![0_u8; notwig_contracts::MAX_OUTPUT_BYTES];
                 let len = unsafe {
                     (self.api.call_poll)(
                         self.api.context,
@@ -268,18 +268,18 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                     )
                 };
                 if len < 0 {
-                    return notwig_ext_api::TaskPoll::Error(
-                        notwig_ext_api::ExtensionError::new("host call poll failed"),
+                    return notwig_contracts::TaskPoll::Error(
+                        notwig_contracts::ExtensionError::new("host call poll failed"),
                     );
                 }
                 let Ok(len) = usize::try_from(len) else {
-                    return notwig_ext_api::TaskPoll::Error(
-                        notwig_ext_api::ExtensionError::new("host call result is invalid"),
+                    return notwig_contracts::TaskPoll::Error(
+                        notwig_contracts::ExtensionError::new("host call result is invalid"),
                     );
                 };
                 out.truncate(len);
-                notwig_ext_api::bitcode::deserialize(&out).unwrap_or_else(|error| {
-                    notwig_ext_api::TaskPoll::Error(notwig_ext_api::ExtensionError::new(format!(
+                notwig_contracts::bitcode::deserialize(&out).unwrap_or_else(|error| {
+                    notwig_contracts::TaskPoll::Error(notwig_contracts::ExtensionError::new(format!(
                         "decode host call result: {error}"
                     )))
                 })
@@ -290,9 +290,9 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                 point_id: &str,
                 trait_hash: u64,
                 abi_version: u32,
-            ) -> Result<Vec<notwig_ext_api::RemoteTarget>, notwig_ext_api::ExtensionError> {
+            ) -> Result<Vec<notwig_contracts::RemoteTarget>, notwig_contracts::ExtensionError> {
                 let point = point_id.as_bytes();
-                let mut out = vec![0_u8; notwig_ext_api::MAX_OUTPUT_BYTES];
+                let mut out = vec![0_u8; notwig_contracts::MAX_OUTPUT_BYTES];
                 let written = unsafe {
                     (self.api.targets)(
                         self.api.context,
@@ -305,18 +305,18 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                     )
                 };
                 if written < 0 {
-                    return Err(notwig_ext_api::ExtensionError::new(
+                    return Err(notwig_contracts::ExtensionError::new(
                         "host target resolution failed",
                     ));
                 }
                 let Ok(written) = usize::try_from(written) else {
-                    return Err(notwig_ext_api::ExtensionError::new(
+                    return Err(notwig_contracts::ExtensionError::new(
                         "host target result is invalid",
                     ));
                 };
                 out.truncate(written);
-                notwig_ext_api::bitcode::deserialize(&out).map_err(|error| {
-                    notwig_ext_api::ExtensionError::new(format!(
+                notwig_contracts::bitcode::deserialize(&out).map_err(|error| {
+                    notwig_contracts::ExtensionError::new(format!(
                         "decode host targets: {error}"
                     ))
                 })
@@ -325,7 +325,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
 
         #[unsafe(no_mangle)]
         pub extern "C" fn notwig_host_install(
-            api: *const notwig_ext_api::HostApi,
+            api: *const notwig_contracts::HostApi,
         ) -> i32 {
             catch_value(-1, || {
                 if api.is_null() {
@@ -347,8 +347,8 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
         ) -> i32 {
             catch_value(-1, || {
                 with_bytes(req_ptr, req_len, |bytes| {
-                    let request = match notwig_ext_api::bitcode::deserialize::<
-                        notwig_ext_api::RuntimeRequest,
+                    let request = match notwig_contracts::bitcode::deserialize::<
+                        notwig_contracts::RuntimeRequest,
                     >(bytes) {
                         Ok(request) => request,
                         Err(_) => return -1,
@@ -390,8 +390,8 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             catch_value(-1, || {
                 unsafe {
                     with_bytes_ptr(req_ptr, req_len, |bytes| {
-                        let request = match notwig_ext_api::bitcode::deserialize::<
-                            notwig_ext_api::RuntimeRequest,
+                        let request = match notwig_contracts::bitcode::deserialize::<
+                            notwig_contracts::RuntimeRequest,
                         >(bytes) {
                             Ok(request) => request,
                             Err(_) => return -1,
@@ -450,8 +450,8 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
         mod #wasm_module {
             #![allow(unsafe_code)]
 
-            use notwig_ext_api::abi::{alloc, free, read_param_id, with_bytes, with_str};
-            use notwig_ext_api::{ABI_VERSION, AbiStatus, Extension, ExtensionBuilder, NOTE_EVENT_BYTES};
+            use notwig_contracts::abi::{alloc, free, read_param_id, with_bytes, with_str};
+            use notwig_contracts::{ABI_VERSION, AbiStatus, Extension, ExtensionBuilder, NOTE_EVENT_BYTES};
 
             fn load_extension(extension: &mut ExtensionBuilder) {
                 extension.set_host_calls(std::sync::Arc::new(WasmHostCalls));
@@ -459,7 +459,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             }
 
             fn extension() -> &'static Extension {
-                notwig_ext_api::lifecycle::ensure_loaded(load_extension)
+                notwig_contracts::lifecycle::ensure_loaded(load_extension)
             }
 
             #wasm_host_calls
@@ -468,7 +468,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
 
             #[unsafe(no_mangle)]
             pub extern "C" fn notwig_ext_load() -> i32 {
-                catch_status(|| match notwig_ext_api::lifecycle::run_load(load_extension) {
+                catch_status(|| match notwig_contracts::lifecycle::run_load(load_extension) {
                     Ok(()) => AbiStatus::Ok.as_i32(),
                     Err(status) => status.as_i32(),
                 })
@@ -478,7 +478,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
             pub extern "C" fn notwig_ext_update_assets(ptr: i32, len: i32) -> i32 {
                 catch_status(|| {
                     with_bytes(ptr, len, |bytes| {
-                        match notwig_ext_api::update_assets_bytes(bytes) {
+                        match notwig_contracts::update_assets_bytes(bytes) {
                             Ok(()) => AbiStatus::Ok.as_i32(),
                             Err(_) => AbiStatus::Error.as_i32(),
                         }
@@ -627,17 +627,17 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
         mod #native_module {
             #![allow(unsafe_code)]
 
-            use notwig_ext_api::abi::{
+            use notwig_contracts::abi::{
                 read_param_id_ptr, with_bytes_ptr, with_str_ptr,
             };
-            use notwig_ext_api::{ABI_VERSION, AbiStatus, Extension, ExtensionBuilder, NOTE_EVENT_BYTES};
+            use notwig_contracts::{ABI_VERSION, AbiStatus, Extension, ExtensionBuilder, NOTE_EVENT_BYTES};
 
             fn load_extension(extension: &mut ExtensionBuilder) {
                 super::#entrypoint(extension);
             }
 
             fn extension() -> &'static Extension {
-                notwig_ext_api::lifecycle::ensure_loaded(load_extension)
+                notwig_contracts::lifecycle::ensure_loaded(load_extension)
             }
 
             #native_host_calls
@@ -646,7 +646,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
 
             #[unsafe(no_mangle)]
             pub extern "C" fn notwig_ext_load() -> i32 {
-                catch_status(|| match notwig_ext_api::lifecycle::run_load(load_extension) {
+                catch_status(|| match notwig_contracts::lifecycle::run_load(load_extension) {
                     Ok(()) => AbiStatus::Ok.as_i32(),
                     Err(status) => status.as_i32(),
                 })
@@ -680,7 +680,7 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                 catch_status(|| {
                     unsafe {
                         with_bytes_ptr(ptr, len, |bytes| {
-                            match notwig_ext_api::update_assets_bytes(bytes) {
+                            match notwig_contracts::update_assets_bytes(bytes) {
                                 Ok(()) => AbiStatus::Ok.as_i32(),
                                 Err(_) => AbiStatus::Error.as_i32(),
                             }

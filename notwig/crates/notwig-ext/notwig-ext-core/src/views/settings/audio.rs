@@ -24,7 +24,7 @@ impl AppUiState {
     /// Builder rendition of the audio settings page.
     pub(crate) fn audio_settings_page_builder(
         &mut self,
-        ui: &mut notwig_ext_api::UiBuilder,
+        ui: &mut notwig_contracts::UiBuilder,
         runtime: &RuntimeView,
     ) {
         use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};

@@ -1,6 +1,6 @@
 //! Example preload point.
 
-use notwig_ext_api::ExtensionPoint;
+use notwig_contracts::ExtensionPoint;
 
 /// Example point used to exercise the preload phase.
 pub trait ExamplePoint {}

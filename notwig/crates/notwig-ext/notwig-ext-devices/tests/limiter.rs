@@ -1,5 +1,5 @@
 use notwig_core::dsp::DeviceUiSpec;
-use notwig_ext_api::{
+use notwig_contracts::{
     DeviceExtension, DeviceMeterSnapshot, PanelFrame, PanelInput, PanelModifiers, ThemeSnapshot,
     egui, panel_frame,
 };

@@ -4,7 +4,7 @@ use egui::RawInput;
 use notwig_app::ui_host::UiHost;
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_ext_api::{CoreExtensionRegistry, ExtensionError, Task, UiBuilder};
+use notwig_contracts::{CoreExtensionRegistry, ExtensionError, Task, UiBuilder};
 use notwig_ext_core::{AppUiState, CoreUiState, EP_CORE_SHELL, RuntimeView, ShellRegion};
 use uuid::Uuid;
 

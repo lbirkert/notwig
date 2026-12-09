@@ -8,7 +8,7 @@ use super::device::TeilbarDeviceFactory;
 use super::panel::{TeilbarPanelHost, build_runtime as build_panel_runtime};
 use notwig_contracts::CommandsEp;
 use notwig_core::dsp::{DeviceFactory, DeviceSpec};
-use notwig_ext_api::{
+use notwig_contracts::{
     AudioSubEditorDescriptor, AudioSubEditorHost, CommandContext, CommandDescriptor, CommandEffect,
     DevicePanelHost, ExtensionConfig, ExtensionIndexEntry, ExtensionInfo,
 };
@@ -141,7 +141,7 @@ impl ExtensionManager {
     }
 
     fn config_infos(&self, root: &std::path::Path) -> Vec<ExtensionInfo> {
-        use notwig_ext_api::{ExtensionCapability, ExtensionStatus};
+        use notwig_contracts::{ExtensionCapability, ExtensionStatus};
         let Ok(report) = teilbar_container::discover(root) else {
             return Vec::new();
         };
@@ -283,10 +283,10 @@ impl ExtensionManager {
         })
     }
 
-    pub(crate) fn bottom_panel_host(&self) -> Option<Box<dyn notwig_ext_api::BottomPanelHost>> {
+    pub(crate) fn bottom_panel_host(&self) -> Option<Box<dyn notwig_contracts::BottomPanelHost>> {
         self.runtime.as_ref().map(|runtime| {
             Box::new(TeilbarPanelHost::new(Arc::clone(runtime)))
-                as Box<dyn notwig_ext_api::BottomPanelHost>
+                as Box<dyn notwig_contracts::BottomPanelHost>
         })
     }
 

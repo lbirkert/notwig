@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use notwig_core::Clipboard;
-use notwig_ext_api::ClipboardProvider;
+use notwig_contracts::ClipboardProvider;
 
 /// Default clipboard provider owned by `notwig.core`.
 #[derive(Debug, Default)]

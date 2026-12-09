@@ -1,4 +1,4 @@
-use notwig_ext_api::target;
+use notwig_contracts::target;
 
 /// One supported build target and its Cargo artifact naming.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

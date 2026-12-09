@@ -1,7 +1,7 @@
 mod common;
 
 use notwig_core::DeviceKind;
-use notwig_ext_api::DeviceExtension;
+use notwig_contracts::DeviceExtension;
 use notwig_ext_devices::{
     CLIPPER_TYPE_ID, ClipperDevice, clipper_drive_id, clipper_knee_id, clipper_mix_id,
     clipper_output_id, clipper_tilt_id,

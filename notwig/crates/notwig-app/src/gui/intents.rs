@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::workspace::Workspace;
 use notwig_core::protocol::CommandPayload;
-use notwig_ext_api::{CommandFocus, CommandUiRequest};
+use notwig_contracts::{CommandFocus, CommandUiRequest};
 use notwig_ext_core::UiIntent;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -897,7 +897,7 @@ impl NotwigApp {
         }
     }
 
-    fn apply_extension_effect(&mut self, revision: u64, effect: notwig_ext_api::CommandEffect) {
+    fn apply_extension_effect(&mut self, revision: u64, effect: notwig_contracts::CommandEffect) {
         if revision != self.workspace.doc.revision {
             self.notify_error("Extension edit is stale. Try again.".into());
             return;
@@ -915,7 +915,7 @@ impl NotwigApp {
     fn run_extension_command(
         &mut self,
         command_id: &str,
-        context: &notwig_ext_api::CommandContext,
+        context: &notwig_contracts::CommandContext,
     ) {
         if context.revision != self.workspace.doc.revision {
             self.notify_error("Command context is stale. Try again.".into());

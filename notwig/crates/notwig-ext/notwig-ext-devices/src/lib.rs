@@ -8,7 +8,7 @@ mod devices;
 pub use devices::*;
 pub(crate) use devices::{dynamics, synth, ui, util};
 
-use notwig_ext_api::{DeviceExtension, ExtensionBuilder, UnloadContext, notwig_ext};
+use notwig_contracts::{DeviceExtension, ExtensionBuilder, UnloadContext, notwig_ext};
 
 #[notwig_ext(load)]
 pub fn load(extension: &mut ExtensionBuilder) {

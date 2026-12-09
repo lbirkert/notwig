@@ -11,7 +11,12 @@ notwig-core.workspace = true
 notwig-ui.workspace = true
 teilbar-ext = { path = "../../../teilbar/teilbar-ext" }
 serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
 bitcode.workspace = true
+postcard.workspace = true
+egui.workspace = true
+notwig-ext-macros.workspace = true
 
 [lints]
 workspace = true

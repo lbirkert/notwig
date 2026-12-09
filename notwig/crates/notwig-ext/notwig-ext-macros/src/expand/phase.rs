@@ -27,7 +27,7 @@ pub(crate) fn expand_phase(item: TokenStream, phase: Phase) -> TokenStream {
     let export = format_ident!("notwig_ext_{}", phase_name);
     let body = match phase {
         Phase::Preload => quote! {
-            match notwig_ext_api::lifecycle::run_preload(|extension| {
+            match notwig_contracts::lifecycle::run_preload(|extension| {
                 super::#entrypoint(extension);
             }) {
                 Ok(()) => AbiStatus::Ok.as_i32(),
@@ -35,7 +35,7 @@ pub(crate) fn expand_phase(item: TokenStream, phase: Phase) -> TokenStream {
             }
         },
         Phase::Unload => quote! {
-            notwig_ext_api::lifecycle::run_unload(|context| {
+            notwig_contracts::lifecycle::run_unload(|context| {
                 super::#entrypoint(context);
             });
             AbiStatus::Ok.as_i32()
@@ -47,7 +47,7 @@ pub(crate) fn expand_phase(item: TokenStream, phase: Phase) -> TokenStream {
         #[doc(hidden)]
         #[allow(non_snake_case)]
         mod #module {
-            use notwig_ext_api::AbiStatus;
+            use notwig_contracts::AbiStatus;
 
             #[unsafe(no_mangle)]
             pub extern "C" fn #export() -> i32 {

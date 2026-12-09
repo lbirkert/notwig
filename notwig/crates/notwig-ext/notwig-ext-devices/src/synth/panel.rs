@@ -2,8 +2,8 @@
 
 use egui::{Sense, Vec2};
 use notwig_core::ParamValue;
-use notwig_ext_api::{DeviceMeterSnapshot, egui, panel_frame};
-use notwig_ext_api::{dropdown, knob, section};
+use notwig_contracts::{DeviceMeterSnapshot, egui, panel_frame};
+use notwig_contracts::{dropdown, knob, section};
 
 use super::SynthDevice;
 use super::params::{

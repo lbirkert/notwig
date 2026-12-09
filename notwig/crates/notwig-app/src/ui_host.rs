@@ -4,7 +4,7 @@
 //! the returned scene, renders guest leaves, and drains the frame actions.
 
 use egui::{Context, Id, LayerId, Order, Rect};
-use notwig_ext_api::{AppExtension, UiAction, UiBuilder, UiInput, block_on};
+use notwig_contracts::{AppExtension, UiAction, UiBuilder, UiInput, block_on};
 
 use crate::ui_renderer::Renderer;
 

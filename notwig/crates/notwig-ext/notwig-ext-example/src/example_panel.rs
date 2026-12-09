@@ -1,6 +1,6 @@
 //! Example extension-defined bottom panel and the command that opens it.
 
-use notwig_ext_api::{
+use notwig_contracts::{
     BottomPanelContext, BottomPanelDescriptor, BottomPanelResponse, CommandContext,
     CommandDescriptor, CommandEffect, CommandUiRequest, ExtensionError, notwig_ext_impl,
 };
@@ -22,7 +22,7 @@ impl ExampleBottomPanel {
     }
 }
 
-#[notwig_ext_impl(notwig_ext_api::BottomPanelExtension)]
+#[notwig_ext_impl(notwig_contracts::BottomPanelExtension)]
 impl ExampleBottomPanel {
     pub fn descriptor(&self) -> BottomPanelDescriptor {
         BottomPanelDescriptor {
@@ -35,7 +35,7 @@ impl ExampleBottomPanel {
 
     pub fn draw(
         &mut self,
-        ui: &mut notwig_ext_api::egui::Ui,
+        ui: &mut notwig_contracts::egui::Ui,
         context: &BottomPanelContext,
     ) -> BottomPanelResponse {
         self.frames = self.frames.saturating_add(1);
@@ -59,7 +59,7 @@ pub struct OpenExamplePanelCommandExtension;
     clippy::unused_async,
     clippy::unused_async_trait_impl
 )]
-#[notwig_ext_impl(notwig_ext_api::CommandExtension)]
+#[notwig_ext_impl(notwig_contracts::CommandExtension)]
 impl OpenExamplePanelCommandExtension {
     #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn descriptor(&self) -> Result<CommandDescriptor, ExtensionError> {

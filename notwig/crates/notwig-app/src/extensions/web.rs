@@ -8,7 +8,7 @@ use std::sync::mpsc;
 use notwig_core::dsp::{DeviceFactory, DeviceSpec};
 use teilbar_web::BrowserPack;
 use super::web_host::{WebTypedHost, build_runtime};
-use notwig_ext_api::{
+use notwig_contracts::{
     AudioSubEditorDescriptor, AudioSubEditorHost, CommandContext, CommandDescriptor, CommandEffect,
     DevicePanelHost, ExtensionConfig, ExtensionIndexEntry, ExtensionInfo, ExtensionStatus,
 };
@@ -250,9 +250,9 @@ impl ExtensionManager {
             .map(|host| Box::new(WebTypedHost::clone_ref(host)) as Box<dyn AudioSubEditorHost>)
     }
 
-    pub(crate) fn bottom_panel_host(&self) -> Option<Box<dyn notwig_ext_api::BottomPanelHost>> {
+    pub(crate) fn bottom_panel_host(&self) -> Option<Box<dyn notwig_contracts::BottomPanelHost>> {
         self.host.as_ref().map(|host| {
-            Box::new(WebTypedHost::clone_ref(host)) as Box<dyn notwig_ext_api::BottomPanelHost>
+            Box::new(WebTypedHost::clone_ref(host)) as Box<dyn notwig_contracts::BottomPanelHost>
         })
     }
 

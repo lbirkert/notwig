@@ -1,6 +1,6 @@
 //! Native core region extension contracts.
 
-use notwig_ext_api::{ExtensionError, ExtensionPoint, Task, UiBuilder};
+use notwig_contracts::{ExtensionError, ExtensionPoint, Task, UiBuilder};
 
 use crate::ui_state::CoreUiState;
 

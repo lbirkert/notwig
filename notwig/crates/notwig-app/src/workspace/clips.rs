@@ -381,22 +381,22 @@ impl Workspace {
     #[must_use]
     pub fn clipboard(&self) -> Clipboard {
         self.extensions
-            .get_extension(notwig_ext_api::EP_NOTWIG_CLIPBOARD)
+            .get_extension(notwig_contracts::EP_NOTWIG_CLIPBOARD)
             .get()
     }
 
     /// Replaces the clipboard payload through the active provider.
     pub fn set_clipboard(&mut self, clipboard: Clipboard) {
         self.extensions
-            .get_extension(notwig_ext_api::EP_NOTWIG_CLIPBOARD)
+            .get_extension(notwig_contracts::EP_NOTWIG_CLIPBOARD)
             .set(clipboard);
     }
 
     /// Replaces the active clipboard provider.
-    pub fn set_clipboard_provider(&mut self, provider: Box<dyn notwig_ext_api::ClipboardProvider>) {
+    pub fn set_clipboard_provider(&mut self, provider: Box<dyn notwig_contracts::ClipboardProvider>) {
         self.extensions
             .replace(
-                notwig_ext_api::EP_NOTWIG_CLIPBOARD,
+                notwig_contracts::EP_NOTWIG_CLIPBOARD,
                 "external.clipboard",
                 std::sync::Arc::from(provider),
             )

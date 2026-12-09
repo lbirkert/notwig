@@ -28,7 +28,6 @@ web = []
 notwig-core.workspace = true
 notwig-contracts.workspace = true
 notwig-project.workspace = true
-notwig-ext-api.workspace = true
 notwig-ui.workspace = true
 notwig-engine = { workspace = true, default-features = false }
 notwig-ext-core.workspace = true

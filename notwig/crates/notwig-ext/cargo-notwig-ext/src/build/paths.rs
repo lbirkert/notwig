@@ -2,7 +2,7 @@
 
 use std::path::{Component, Path};
 
-use notwig_ext_api::manifest::ExtensionManifest;
+use notwig_contracts::manifest::ExtensionManifest;
 
 use crate::error::{Error, Result};
 

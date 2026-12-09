@@ -6,7 +6,7 @@
 
 use notwig_core::ParamId;
 use notwig_core::dsp::DeviceSpec;
-use notwig_ext_api::{DeviceExtension, DeviceMeterSnapshot, egui};
+use notwig_contracts::{DeviceExtension, DeviceMeterSnapshot, egui};
 
 use crate::dynamics::MeterHistory;
 

@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use notwig_ext_api::manifest::ExtensionManifest;
+use notwig_contracts::manifest::ExtensionManifest;
 use serde_json::Value;
 
 use crate::error::{Error, Result};

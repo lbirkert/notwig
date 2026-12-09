@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use notwig_core::{DeviceId, RtEvent, TrackId};
 use notwig_engine::Engine;
-use notwig_ext_api::DeviceMeterSnapshot;
+use notwig_contracts::DeviceMeterSnapshot;
 use notwig_ext_core::MeterValues;
 
 use crate::clock::Instant;
