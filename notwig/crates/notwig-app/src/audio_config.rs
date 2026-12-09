@@ -24,7 +24,7 @@ struct PersistedAudioSettings {
     #[serde(default = "default_low_latency_monitoring")]
     low_latency_monitoring: bool,
     #[serde(default)]
-    channels: Vec<notwig_ext_core::AudioChannelConfig>,
+    channels: Vec<notwig_shell::AudioChannelConfig>,
     #[serde(default)]
     master_output: Option<String>,
 }
@@ -79,7 +79,7 @@ impl From<PersistedAudioSettings> for AudioSettings {
     fn from(settings: PersistedAudioSettings) -> Self {
         let low_latency_block_size = settings.low_latency_block_size.clamp(
             16,
-            notwig_ext_core::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY,
+            notwig_shell::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY,
         );
         let block_size = if settings.block_size == 0 {
             DEFAULT_BLOCK_SIZE
@@ -87,7 +87,7 @@ impl From<PersistedAudioSettings> for AudioSettings {
             settings.block_size
         };
         let block_size = block_size
-            .clamp(16, notwig_ext_core::MAX_AUDIO_BLOCK_SIZE)
+            .clamp(16, notwig_shell::MAX_AUDIO_BLOCK_SIZE)
             .max(low_latency_block_size);
         let driver = if settings.driver.is_empty() {
             crate::audio::default_driver_name()
@@ -155,7 +155,7 @@ pub fn save(settings: &AudioSettings) -> Result<(), String> {
 
 pub fn validated(
     mut settings: AudioSettings,
-    options: &[notwig_ext_core::AudioDriverView],
+    options: &[notwig_shell::AudioDriverView],
 ) -> AudioSettings {
     settings.sample_rate = None;
     let default_driver = crate::audio::default_driver_name();
@@ -221,20 +221,20 @@ pub fn validated(
             continue;
         };
         let available = match channel.direction {
-            notwig_ext_core::AudioChannelDirection::Input => device.input_channels,
-            notwig_ext_core::AudioChannelDirection::Output => device.output_channels,
+            notwig_shell::AudioChannelDirection::Input => device.input_channels,
+            notwig_shell::AudioChannelDirection::Output => device.output_channels,
         };
         if available == 0 {
             continue;
         }
         channel.left_channel = channel.left_channel.min(available - 1);
         match channel.format {
-            notwig_ext_core::AudioChannelFormat::Mono => channel.right_channel = None,
-            notwig_ext_core::AudioChannelFormat::Stereo if available < 2 => {
-                channel.format = notwig_ext_core::AudioChannelFormat::Mono;
+            notwig_shell::AudioChannelFormat::Mono => channel.right_channel = None,
+            notwig_shell::AudioChannelFormat::Stereo if available < 2 => {
+                channel.format = notwig_shell::AudioChannelFormat::Mono;
                 channel.right_channel = None;
             }
-            notwig_ext_core::AudioChannelFormat::Stereo => {
+            notwig_shell::AudioChannelFormat::Stereo => {
                 let mut right = channel
                     .right_channel
                     .unwrap_or_else(|| channel.left_channel.saturating_add(1))
@@ -251,18 +251,18 @@ pub fn validated(
     }
     settings.low_latency_block_size = settings.low_latency_block_size.clamp(
         16,
-        notwig_ext_core::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY,
+        notwig_shell::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY,
     );
     settings.block_size = settings
         .block_size
-        .clamp(16, notwig_ext_core::MAX_AUDIO_BLOCK_SIZE)
+        .clamp(16, notwig_shell::MAX_AUDIO_BLOCK_SIZE)
         .max(settings.low_latency_block_size);
     if cfg!(target_arch = "wasm32") {
         settings.low_latency_monitoring = false;
     }
     if settings.master_output.as_ref().is_some_and(|id| {
         !settings.channels.iter().any(|channel| {
-            channel.direction == notwig_ext_core::AudioChannelDirection::Output && channel.id == *id
+            channel.direction == notwig_shell::AudioChannelDirection::Output && channel.id == *id
         })
     }) {
         settings.master_output = None;

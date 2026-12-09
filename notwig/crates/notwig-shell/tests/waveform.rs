@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use egui::{Rect, pos2};
 use notwig_core::{AudioAssetBuffer, Curve, CurvePoint, SampleRate, TempoMap, TimeMus};
-use notwig_ext_core::AudioWaveform;
-use notwig_ext_core::test_api::waveform::{
+use notwig_shell::AudioWaveform;
+use notwig_shell::test_api::waveform::{
     draw_waveform, draw_waveform_with_gain, peak_level_blocks, range_peak, sample, uses_far_lines,
 };
 

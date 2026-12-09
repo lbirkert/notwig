@@ -2,7 +2,7 @@ use notwig_app::audio::AudioSnapshot;
 use notwig_app::workspace::Workspace;
 use notwig_core::protocol::{CommandPayload, EngineMsg};
 use notwig_core::{RtEvent, TimeMus, TrackId};
-use notwig_ext_core::MeterValues;
+use notwig_shell::MeterValues;
 use uuid::Uuid;
 
 fn drain_builds(workspace: &mut Workspace) {

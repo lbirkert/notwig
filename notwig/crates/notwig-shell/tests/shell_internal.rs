@@ -1,7 +1,7 @@
 use notwig_core::ProjectDoc;
 use notwig_core::tracks::TrackKind;
-use notwig_ext_core::test_api::shell::handle_shortcuts;
-use notwig_ext_core::{AppUiState, EditFocus, OpenedEditor, RuntimeView, UiIntent};
+use notwig_shell::test_api::shell::handle_shortcuts;
+use notwig_shell::{AppUiState, EditFocus, OpenedEditor, RuntimeView, UiIntent};
 
 fn clip_editor_doc() -> ProjectDoc {
     let meta = notwig_core::Meta {
@@ -615,8 +615,8 @@ fn device_copy_cut_and_paste_shortcuts_emit_device_intents() {
 
 #[test]
 fn shortcut_capture_assigns_the_pressed_chord() {
-    use notwig_ext_core::test_api::shell::{begin_shortcut_capture, capture_shortcut};
-    use notwig_ext_core::{AppUiState, KeyChord, ShortcutCommand};
+    use notwig_shell::test_api::shell::{begin_shortcut_capture, capture_shortcut};
+    use notwig_shell::{AppUiState, KeyChord, ShortcutCommand};
     let ctx = egui::Context::default();
     let mut ui = AppUiState::default();
     begin_shortcut_capture(&mut ui, ShortcutCommand::Play);

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use crate::workspace::Workspace;
 use notwig_core::protocol::CommandPayload;
 use notwig_contracts::{CommandFocus, CommandUiRequest};
-use notwig_ext_core::UiIntent;
+use notwig_shell::UiIntent;
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::dialogs::DialogAction;
@@ -950,7 +950,7 @@ impl NotwigApp {
             }
             CommandUiRequest::FocusEditor { focus, clip_id } => match focus {
                 CommandFocus::Timeline => {
-                    self.ui.edit_focus = notwig_ext_core::EditFocus::Timeline;
+                    self.ui.edit_focus = notwig_shell::EditFocus::Timeline;
                 }
                 CommandFocus::MidiEditor => {
                     if let Some(clip_id) = clip_id {
@@ -963,7 +963,7 @@ impl NotwigApp {
                     }
                 }
                 CommandFocus::DeviceEditor => {
-                    self.ui.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+                    self.ui.currently_opened = Some(notwig_shell::OpenedEditor::DeviceEditor);
                 }
                 CommandFocus::Panel => {}
             },

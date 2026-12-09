@@ -1,5 +1,5 @@
 use notwig_core::TimeMus;
-use notwig_ext_core::Viewport;
+use notwig_shell::Viewport;
 
 fn anchor_beat(viewport: Viewport, pointer_x: f32, content_left: f32) -> f64 {
     viewport.start.as_f64() + f64::from((pointer_x - content_left) / viewport.pixels_per_beat)

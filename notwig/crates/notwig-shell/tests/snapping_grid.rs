@@ -1,7 +1,7 @@
 use egui::Modifiers;
 use notwig_core::TimeMus;
 use notwig_core::time::TimeSignature;
-use notwig_ext_core::{
+use notwig_shell::{
     SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, snap_step_label, snap_time,
 };
 

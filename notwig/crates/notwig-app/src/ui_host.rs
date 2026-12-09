@@ -222,14 +222,14 @@ impl UiHost {
         &self,
         context: &Context,
         rect: Rect,
-        app: &notwig_ext_core::AppExtension,
-        state: &mut notwig_ext_core::CoreUiState<'_>,
+        app: &notwig_shell::AppExtension,
+        state: &mut notwig_shell::CoreUiState<'_>,
     ) -> (
         Vec<UiAction>,
         Vec<(String, Rect)>,
-        notwig_ext_core::ui_layout::Scene,
+        notwig_shell::ui_layout::Scene,
     ) {
-        notwig_ext_core::update_ui_assets(context.pixels_per_point());
+        notwig_shell::update_ui_assets(context.pixels_per_point());
         let input = Self::input(context);
         if input.key_tab {
             state.ui.ui_focus_id = advance_focus(
@@ -298,7 +298,7 @@ impl UiHost {
     }
 
     /// Paints a laid-out application scene.
-    pub fn paint_scene(&self, context: &Context, scene: &notwig_ext_core::ui_layout::Scene) {
+    pub fn paint_scene(&self, context: &Context, scene: &notwig_shell::ui_layout::Scene) {
         let painter =
             context.layer_painter(LayerId::new(Order::Background, Id::new("notwig.ui_host")));
         self.renderer.paint(scene, &painter);
@@ -346,14 +346,14 @@ pub fn advance_focus(order: &[String], current: Option<&str>, backwards: bool) -
     Some(order[next].clone())
 }
 
-pub(crate) fn ui_cursor(cursor: notwig_ext_core::UiCursor) -> egui::CursorIcon {
+pub(crate) fn ui_cursor(cursor: notwig_shell::UiCursor) -> egui::CursorIcon {
     match cursor {
-        notwig_ext_core::UiCursor::Default => egui::CursorIcon::Default,
-        notwig_ext_core::UiCursor::PointingHand => egui::CursorIcon::PointingHand,
-        notwig_ext_core::UiCursor::ResizeHorizontal => egui::CursorIcon::ResizeHorizontal,
-        notwig_ext_core::UiCursor::ResizeVertical => egui::CursorIcon::ResizeVertical,
-        notwig_ext_core::UiCursor::Text => egui::CursorIcon::Text,
-        notwig_ext_core::UiCursor::Grab => egui::CursorIcon::Grab,
-        notwig_ext_core::UiCursor::Grabbing => egui::CursorIcon::Grabbing,
+        notwig_shell::UiCursor::Default => egui::CursorIcon::Default,
+        notwig_shell::UiCursor::PointingHand => egui::CursorIcon::PointingHand,
+        notwig_shell::UiCursor::ResizeHorizontal => egui::CursorIcon::ResizeHorizontal,
+        notwig_shell::UiCursor::ResizeVertical => egui::CursorIcon::ResizeVertical,
+        notwig_shell::UiCursor::Text => egui::CursorIcon::Text,
+        notwig_shell::UiCursor::Grab => egui::CursorIcon::Grab,
+        notwig_shell::UiCursor::Grabbing => egui::CursorIcon::Grabbing,
     }
 }

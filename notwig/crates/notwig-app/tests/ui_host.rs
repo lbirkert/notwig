@@ -5,7 +5,7 @@ use notwig_app::ui_host::UiHost;
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
 use notwig_contracts::{CoreExtensionRegistry, ExtensionError, Task, UiBuilder};
-use notwig_ext_core::{AppUiState, CoreUiState, EP_CORE_SHELL, RuntimeView, ShellRegion};
+use notwig_shell::{AppUiState, CoreUiState, EP_CORE_SHELL, RuntimeView, ShellRegion};
 use uuid::Uuid;
 
 struct ButtonShell;
@@ -44,7 +44,7 @@ fn doc() -> ProjectDoc {
     .unwrap()
 }
 
-fn button_app() -> notwig_ext_core::AppExtension {
+fn button_app() -> notwig_shell::AppExtension {
     let mut registry = CoreExtensionRegistry::new();
     registry
         .register(
@@ -53,7 +53,7 @@ fn button_app() -> notwig_ext_core::AppExtension {
             Arc::new(ButtonShell) as Arc<dyn ShellRegion>,
         )
         .unwrap();
-    notwig_ext_core::AppExtension::from_registry(&registry)
+    notwig_shell::AppExtension::from_registry(&registry)
 }
 
 #[test]
@@ -120,7 +120,7 @@ fn press_captures_active_and_focus_then_release_clears_active() {
 }
 
 use notwig_app::ui_renderer::Renderer;
-use notwig_ext_core::ui_layout::{Padding, PlacedKind, PlacedNode};
+use notwig_shell::ui_layout::{Padding, PlacedKind, PlacedNode};
 
 fn find_label(node: &PlacedNode, text: &str) -> Option<egui::Rect> {
     if let PlacedKind::Label {
@@ -138,14 +138,14 @@ fn find_label(node: &PlacedNode, text: &str) -> Option<egui::Rect> {
 #[test]
 fn long_labels_wrap_to_the_available_width() {
     let context = egui::Context::default();
-    notwig_ext_core::configure(&context);
+    notwig_shell::configure(&context);
     let _ = context.run(RawInput::default(), |_| {});
-    notwig_ext_core::update_ui_assets(context.pixels_per_point());
+    notwig_shell::update_ui_assets(context.pixels_per_point());
     let renderer = Renderer::new(context);
     let text = "This is a long paragraph that must wrap across several lines without overlapping the controls below it.";
     let mut builder = UiBuilder::new(
         egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(240.0, 300.0)),
-        notwig_ext_core::UiInput::default(),
+        notwig_shell::UiInput::default(),
     );
     let mut column = builder.column(0.0, Padding::same(8.0));
     column.label(text);

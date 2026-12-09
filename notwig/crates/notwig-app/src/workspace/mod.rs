@@ -14,7 +14,7 @@ use notwig_core::{
 use notwig_engine::EngineControl;
 use notwig_engine::plugins::{PluginDescriptor, PluginState};
 use notwig_contracts::{CoreExtensionRegistry, EP_NOTWIG_CLIPBOARD};
-use notwig_ext_core::{
+use notwig_shell::{
     ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion, BuilderArrangerRegion,
     BuilderAudioEditorRegion, BuilderAutomationEditorRegion, BuilderDeviceEditorRegion,
     BuilderMidiEditorRegion, BuilderShellRegion, BuilderSidebarRegion, DeviceEditorRegion,

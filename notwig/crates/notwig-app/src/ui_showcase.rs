@@ -3,8 +3,8 @@
 use crate::ui_host::UiHost;
 use crate::ui_renderer::Renderer;
 use eframe::egui;
-use notwig_ext_core::UiBuilder;
-use notwig_ext_core::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
+use notwig_shell::UiBuilder;
+use notwig_shell::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use notwig_ui::widgets;
 
 const LONG_TEXT: &str = "This is a longer paragraph used to verify wrapping. It should remain inside its column, break across multiple lines when the pane is narrow, and not overlap the controls that follow it. Resize the window to watch both implementations reflow.";
@@ -308,7 +308,7 @@ pub fn show_builder(
     renderer: &Renderer,
     state: &mut BuilderState,
 ) {
-    notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
+    notwig_shell::update_ui_assets(ctx.pixels_per_point());
     // The builder lives in local coordinates; translate screen pointer input
     // before hit-testing so windows can span the full showcase window.
     let mut input = UiHost::input(ctx);
@@ -323,7 +323,7 @@ pub fn show_builder(
         egui::Rect::from_min_size(egui::Pos2::ZERO, rect.size()),
         input,
     );
-    let theme = notwig_ext_core::Theme::default();
+    let theme = notwig_shell::Theme::default();
     let body = UiTextStyle {
         font: UiFont::proportional(12.5),
         color: theme.text,

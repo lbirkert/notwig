@@ -1,6 +1,6 @@
 use notwig_core::ids::{Clip, Device, DeviceChain, Track};
 use notwig_core::{Id, RangeMus, TimeMus};
-use notwig_ext_core::{NotificationKind, Selection, UiState, Viewport};
+use notwig_shell::{NotificationKind, Selection, UiState, Viewport};
 use uuid::Uuid;
 
 fn id<T>(n: u128) -> Id<T> {

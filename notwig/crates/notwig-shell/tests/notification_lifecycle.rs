@@ -1,4 +1,4 @@
-use notwig_ext_core::{NotificationKind, UiState};
+use notwig_shell::{NotificationKind, UiState};
 
 #[test]
 fn persistent_progress_notification_survives_ttl_and_removes_by_tag() {

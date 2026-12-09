@@ -3,7 +3,7 @@ use notwig_core::selection::{
     ArrangerSelection, EditorSelection, MidiSelection, ProjectSelection, SelectionGroup,
 };
 use notwig_core::{NoteId, ProjectDoc};
-use notwig_ext_core::AppUiState;
+use notwig_shell::AppUiState;
 use uuid::Uuid;
 
 fn empty_doc() -> ProjectDoc {

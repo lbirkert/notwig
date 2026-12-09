@@ -1,5 +1,5 @@
 use notwig_engine::plugins::{PluginDescriptor, PluginHost};
-use notwig_ext_core::PluginEntry;
+use notwig_shell::PluginEntry;
 
 pub(crate) fn new_plugin_host() -> PluginHost {
     PluginHost::new()

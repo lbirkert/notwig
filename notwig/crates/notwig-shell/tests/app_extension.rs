@@ -9,7 +9,7 @@ use notwig_core::{
     AssetEntry, AssetKind, Db, Id, Meta, ProjectDoc, RangeMus, SampleRate, SliceId, TimeMus, apply,
 };
 use notwig_contracts::{ExtensionError, Task, UiBuilder, UiInput, block_on};
-use notwig_ext_core::{
+use notwig_shell::{
     AppExtension, AppUiState, ArrangerRegion, AudioEditorBottomPanelRegion, AudioSubEditor,
     AutomationEditorRegion, AutomationEditorState, BuilderArrangerRegion, BuilderAudioEditorRegion,
     BuilderAutomationEditorRegion, BuilderDeviceEditorRegion, BuilderMidiEditorRegion,
@@ -386,7 +386,7 @@ fn builder_arranger_drags_a_clip() {
         },
     );
     for intent in &ui_state.intents {
-        if matches!(intent, notwig_ext_core::UiIntent::MoveClip { .. }) {
+        if matches!(intent, notwig_shell::UiIntent::MoveClip { .. }) {
             drag_intent = true;
         }
     }
@@ -541,7 +541,7 @@ fn builder_audio_editor_drags_a_slice() {
         ui_state
             .intents
             .iter()
-            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::SetClipSlices { .. }))
+            .any(|intent| matches!(intent, notwig_shell::UiIntent::SetClipSlices { .. }))
     );
 }
 
@@ -675,7 +675,7 @@ fn builder_midi_editor_drags_a_note() {
         ui_state
             .intents
             .iter()
-            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::EditMidiNotes { .. }))
+            .any(|intent| matches!(intent, notwig_shell::UiIntent::EditMidiNotes { .. }))
     );
 }
 
@@ -700,7 +700,7 @@ fn builder_device_editor_draws_without_a_selection() {
 fn builder_device_editor_draws_the_browser() {
     let region = BuilderDeviceEditorRegion;
     let mut ui_state = AppUiState::default();
-    notwig_ext_core::open_device_browser(&mut ui_state, id::<Track>(2), id::<DeviceChain>(102), 0);
+    notwig_shell::open_device_browser(&mut ui_state, id::<Track>(2), id::<DeviceChain>(102), 0);
     let doc = doc();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -743,7 +743,7 @@ fn builder_shell_draws_the_help_window() {
 fn builder_automation_editor_draws_an_open_lane() {
     let region = BuilderAutomationEditorRegion;
     let mut ui_state = AppUiState::default();
-    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::AutomationEditor);
+    ui_state.currently_opened = Some(notwig_shell::OpenedEditor::AutomationEditor);
     ui_state.automation_editor = Some(AutomationEditorState::new(
         notwig_core::AutomationLaneId::from_uuid(Uuid::from_u128(42)),
         notwig_core::Curve::new(),
@@ -787,7 +787,7 @@ fn builder_shell_emits_an_extension_panel_leaf() {
     assert!(scene.guest_leaves().any(|(key, _)| key
         == format!(
             "{}{}",
-            notwig_ext_core::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX,
+            notwig_shell::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX,
             "test.panel"
         )));
 }
@@ -803,7 +803,7 @@ fn builder_shell_draws_the_device_browser_window() {
         Arc::new(BuilderAutomationEditorRegion),
     );
     let mut ui_state = AppUiState::default();
-    notwig_ext_core::open_device_browser(&mut ui_state, id::<Track>(2), id::<DeviceChain>(102), 0);
+    notwig_shell::open_device_browser(&mut ui_state, id::<Track>(2), id::<DeviceChain>(102), 0);
     let doc = doc();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -857,9 +857,9 @@ fn builder_shell_draws_the_project_picker() {
     let mut ui_state = AppUiState::default();
     let doc = doc();
     let mut runtime = RuntimeView::default();
-    runtime.project_picker = Some(notwig_ext_core::runtime::ProjectPickerView {
+    runtime.project_picker = Some(notwig_shell::runtime::ProjectPickerView {
         epoch: 3,
-        action: notwig_ext_core::ProjectPickerAction::SaveAs,
+        action: notwig_shell::ProjectPickerAction::SaveAs,
         projects: vec!["Demo".into()],
         loading: false,
         error: None,
@@ -913,7 +913,7 @@ fn builder_settings_extension_indexes_add_and_remove() {
     );
     let mut ui_state = AppUiState::default();
     ui_state.settings_open = true;
-    ui_state.settings_category = notwig_ext_core::SettingsCategory::Extensions;
+    ui_state.settings_category = notwig_shell::SettingsCategory::Extensions;
     ui_state.extension_index_input = "https://b.example/index.json".into();
     let mut runtime = RuntimeView {
         extension_indexes: vec!["https://a.example/index.json".into()],
@@ -969,7 +969,7 @@ fn builder_settings_extension_indexes_add_and_remove() {
     );
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetExtensionIndexes { indexes }
+        notwig_shell::UiIntent::SetExtensionIndexes { indexes }
             if indexes.len() == 2
                 && indexes.contains(&"https://a.example/index.json".into())
                 && indexes.contains(&"https://b.example/index.json".into())
@@ -1026,7 +1026,7 @@ fn builder_settings_extension_indexes_add_and_remove() {
     assert!(
         ui_state.intents.iter().any(|intent| matches!(
             intent,
-            notwig_ext_core::UiIntent::SetExtensionIndexes { indexes }
+            notwig_shell::UiIntent::SetExtensionIndexes { indexes }
                 if indexes.len() == 1
                     && indexes[0] == "https://b.example/index.json"
         )),
@@ -1083,7 +1083,7 @@ fn builder_settings_extension_indexes_add_and_remove() {
         ui_state
             .intents
             .iter()
-            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::RefreshExtensionIndex)),
+            .any(|intent| matches!(intent, notwig_shell::UiIntent::RefreshExtensionIndex)),
         "intents: {:?}",
         ui_state.intents
     );
@@ -1159,7 +1159,7 @@ fn builder_arranger_ruler_sets_the_play_start() {
         ui_state
             .intents
             .iter()
-            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::SetPlayStart(_)))
+            .any(|intent| matches!(intent, notwig_shell::UiIntent::SetPlayStart(_)))
     );
 }
 
@@ -1201,7 +1201,7 @@ fn builder_arranger_resizes_a_clip() {
         ui_state
             .intents
             .iter()
-            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::EditClipRange { .. }))
+            .any(|intent| matches!(intent, notwig_shell::UiIntent::EditClipRange { .. }))
     );
 }
 
@@ -1244,7 +1244,7 @@ fn builder_midi_editor_edits_velocity() {
         ui_state
             .intents
             .iter()
-            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::EditMidiNotes { .. }))
+            .any(|intent| matches!(intent, notwig_shell::UiIntent::EditMidiNotes { .. }))
     );
 }
 
@@ -1287,7 +1287,7 @@ fn builder_midi_editor_resizes_a_note() {
         ui_state
             .intents
             .iter()
-            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::EditMidiNotes { .. }))
+            .any(|intent| matches!(intent, notwig_shell::UiIntent::EditMidiNotes { .. }))
     );
 }
 
@@ -1363,7 +1363,7 @@ fn builder_midi_editor_creates_a_note_on_double_click() {
         ui_state
             .intents
             .iter()
-            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::CreateMidiNote { .. }))
+            .any(|intent| matches!(intent, notwig_shell::UiIntent::CreateMidiNote { .. }))
     );
 }
 
@@ -1407,7 +1407,7 @@ fn builder_arranger_creates_a_clip_on_double_click() {
         ui_state
             .intents
             .iter()
-            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::CreateMidiClip { .. }))
+            .any(|intent| matches!(intent, notwig_shell::UiIntent::CreateMidiClip { .. }))
     );
 }
 
@@ -1501,7 +1501,7 @@ fn builder_midi_editor_deletes_a_note_on_double_click() {
     }
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::EditMidiNotes { removed, .. } if !removed.is_empty()
+        notwig_shell::UiIntent::EditMidiNotes { removed, .. } if !removed.is_empty()
     )));
 }
 
@@ -1624,7 +1624,7 @@ fn builder_audio_editor_emits_an_extension_sub_editor_leaf() {
     assert!(scene.guest_leaves().any(|(key, _)| key
         == format!(
             "{}{}:{}",
-            notwig_ext_core::AUDIO_SUB_EDITOR_LEAF_PREFIX,
+            notwig_shell::AUDIO_SUB_EDITOR_LEAF_PREFIX,
             id::<Clip>(60),
             "test.editor"
         )));
@@ -1643,11 +1643,11 @@ fn builder_shell_draws_the_recovery_window() {
     let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView {
-        recovery: Some(notwig_ext_core::RecoveryView {
+        recovery: Some(notwig_shell::RecoveryView {
             project_name: "Demo".into(),
             bundle: Some("demo.notwig".into()),
             error: Some("Could not read the last autosave.".into()),
-            candidates: vec![notwig_ext_core::RecoveryCandidateView {
+            candidates: vec![notwig_shell::RecoveryCandidateView {
                 bundle: "demo.notwig".into(),
                 project_name: "Demo".into(),
                 autosave_count: 3,
@@ -1668,10 +1668,10 @@ fn builder_shell_draws_the_recovery_window() {
 }
 
 fn find_placed_label(
-    node: &notwig_ext_core::ui_layout::PlacedNode,
+    node: &notwig_shell::ui_layout::PlacedNode,
     text: &str,
 ) -> Option<egui::Rect> {
-    if let notwig_ext_core::ui_layout::PlacedKind::Label {
+    if let notwig_shell::ui_layout::PlacedKind::Label {
         text: node_text, ..
     } = &node.kind
         && node_text == text
@@ -1684,10 +1684,10 @@ fn find_placed_label(
 }
 
 fn find_placed_button(
-    node: &notwig_ext_core::ui_layout::PlacedNode,
+    node: &notwig_shell::ui_layout::PlacedNode,
     text: &str,
 ) -> Option<egui::Rect> {
-    if let notwig_ext_core::ui_layout::PlacedKind::Button {
+    if let notwig_shell::ui_layout::PlacedKind::Button {
         text: node_text, ..
     } = &node.kind
         && node_text == text
@@ -1794,7 +1794,7 @@ fn builder_automation_editor_adds_a_point_on_double_click() {
         ui_state
             .intents
             .iter()
-            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::SetAutomationCurve { .. }))
+            .any(|intent| matches!(intent, notwig_shell::UiIntent::SetAutomationCurve { .. }))
     );
 }
 
@@ -2087,7 +2087,7 @@ fn builder_arranger_creates_automation_lanes_from_the_track_menu() {
     );
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::CreateAutomationLane {
+        notwig_shell::UiIntent::CreateAutomationLane {
             lane: notwig_core::AutomationLane {
                 track_id: created_track,
                 target: notwig_core::AutomationTarget::Track {
@@ -2130,7 +2130,7 @@ fn builder_device_editor_drags_devices_to_reorder() {
         .doc;
     }
     let mut ui_state = AppUiState::default();
-    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+    ui_state.currently_opened = Some(notwig_shell::OpenedEditor::DeviceEditor);
     ui_state.state.selection.select_track(track, false);
     ui_state
         .state
@@ -2201,10 +2201,10 @@ fn builder_device_editor_drags_devices_to_reorder() {
                 };
                 let ui = block_on(region.draw(&mut state, root())).unwrap();
                 if frame == 1 {
-                    fn scan(node: &notwig_ext_core::ui_layout::PlacedNode) -> bool {
-                        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+                    fn scan(node: &notwig_shell::ui_layout::PlacedNode) -> bool {
+                        if let notwig_shell::ui_layout::PlacedKind::Shape {
                             shape:
-                                notwig_ext_core::ui_layout::UiShape::Rect {
+                                notwig_shell::ui_layout::UiShape::Rect {
                                     rect,
                                     fill: Some(fill),
                                     ..
@@ -2227,7 +2227,7 @@ fn builder_device_editor_drags_devices_to_reorder() {
     assert!(drop_line, "drag should paint a drop target line");
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::MoveDevice {
+        notwig_shell::UiIntent::MoveDevice {
             device_id,
             to_chain,
             index: 2,
@@ -2278,7 +2278,7 @@ fn builder_audio_editor_trims_clip_start_with_alt_bypassing_snap() {
     }
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetClipRange { clip_id, range }
+        notwig_shell::UiIntent::SetClipRange { clip_id, range }
             if *clip_id == id::<Clip>(60)
                 && range.start.as_f64() > 0.4
                 && range.end == TimeMus::new(4, 1)
@@ -2330,13 +2330,13 @@ fn builder_audio_editor_trims_slice_end_with_alt_bypassing_snap() {
         ui_state
             .intents
             .iter()
-            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::SetClipSlices { .. }))
+            .any(|intent| matches!(intent, notwig_shell::UiIntent::SetClipSlices { .. }))
     );
     assert!(
         !ui_state
             .intents
             .iter()
-            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::SetClipRange { .. }))
+            .any(|intent| matches!(intent, notwig_shell::UiIntent::SetClipRange { .. }))
     );
 }
 
@@ -2404,7 +2404,7 @@ fn builder_audio_editor_adds_gain_curve_points() {
     }
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetClipGainCurve {
+        notwig_shell::UiIntent::SetClipGainCurve {
             clip_id,
             curve: Some(curve)
         } if *clip_id == id::<Clip>(60) && curve.len() == 1
@@ -2453,7 +2453,7 @@ fn builder_audio_editor_drags_and_deletes_gain_curve_points() {
         .intents
         .iter()
         .find_map(|intent| match intent {
-            notwig_ext_core::UiIntent::SetClipGainCurve {
+            notwig_shell::UiIntent::SetClipGainCurve {
                 curve: Some(curve), ..
             } => Some(curve.points()[1]),
             _ => None,
@@ -2487,7 +2487,7 @@ fn builder_audio_editor_drags_and_deletes_gain_curve_points() {
     );
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetClipGainCurve {
+        notwig_shell::UiIntent::SetClipGainCurve {
             curve: Some(curve), ..
         } if curve.len() == 2
     )));
@@ -2540,7 +2540,7 @@ fn builder_audio_editor_handles_clipboard_shortcuts() {
     }
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetClipSlices { slices, .. } if slices.len() == 2
+        notwig_shell::UiIntent::SetClipSlices { slices, .. } if slices.len() == 2
     )));
 
     ui_state.intents.clear();
@@ -2571,7 +2571,7 @@ fn builder_audio_editor_handles_clipboard_shortcuts() {
     );
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetClipSlices { slices, .. } if slices.is_empty()
+        notwig_shell::UiIntent::SetClipSlices { slices, .. } if slices.is_empty()
     )));
 
     ui_state.intents.clear();
@@ -2619,7 +2619,7 @@ fn builder_midi_editor_handles_clipboard_shortcuts() {
     }
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::EditMidiNotes { notes, removed, .. }
+        notwig_shell::UiIntent::EditMidiNotes { notes, removed, .. }
             if notes.len() == 1 && removed.is_empty()
     )));
 
@@ -2638,7 +2638,7 @@ fn builder_midi_editor_handles_clipboard_shortcuts() {
     });
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::EditMidiNotes { notes, .. } if notes.len() == 1
+        notwig_shell::UiIntent::EditMidiNotes { notes, .. } if notes.len() == 1
     )));
 
     ui_state.intents.clear();
@@ -2669,7 +2669,7 @@ fn builder_midi_editor_handles_clipboard_shortcuts() {
     );
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::EditMidiNotes { removed, .. }
+        notwig_shell::UiIntent::EditMidiNotes { removed, .. }
             if removed == &[note]
     )));
 
@@ -2735,7 +2735,7 @@ fn builder_midi_editor_nudges_selected_notes_with_arrows() {
         .intents
         .iter()
         .find_map(|intent| match intent {
-            notwig_ext_core::UiIntent::EditMidiNotes { notes, .. } => notes.first().cloned(),
+            notwig_shell::UiIntent::EditMidiNotes { notes, .. } => notes.first().cloned(),
             _ => None,
         })
         .expect("nudged note");
@@ -2785,7 +2785,7 @@ fn builder_audio_editor_nudges_selected_gain_points_with_arrows() {
         .intents
         .iter()
         .find_map(|intent| match intent {
-            notwig_ext_core::UiIntent::SetClipGainCurve {
+            notwig_shell::UiIntent::SetClipGainCurve {
                 curve: Some(curve), ..
             } => Some(curve),
             _ => None,
@@ -2842,7 +2842,7 @@ fn builder_automation_editor_nudges_selected_points_with_arrows() {
         .intents
         .iter()
         .find_map(|intent| match intent {
-            notwig_ext_core::UiIntent::SetAutomationCurve { curve, .. } => Some(curve),
+            notwig_shell::UiIntent::SetAutomationCurve { curve, .. } => Some(curve),
             _ => None,
         })
         .expect("automation nudge");
@@ -2895,17 +2895,17 @@ fn builder_arranger_track_header_has_chrome_and_dims_inactive_tracks() {
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     let scene = ui.scene(vec2(400.0, 300.0));
     let theme = notwig_ui::Theme::default();
-    let muted = notwig_ext_core::ui_layout::UiColor::rgb(
+    let muted = notwig_shell::ui_layout::UiColor::rgb(
         theme.text_muted.r,
         theme.text_muted.g,
         theme.text_muted.b,
     );
 
     fn labels(
-        node: &notwig_ext_core::ui_layout::PlacedNode,
-        out: &mut Vec<(String, notwig_ext_core::ui_layout::UiColor)>,
+        node: &notwig_shell::ui_layout::PlacedNode,
+        out: &mut Vec<(String, notwig_shell::ui_layout::UiColor)>,
     ) {
-        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, style, .. } = &node.kind {
+        if let notwig_shell::ui_layout::PlacedKind::Label { text, style, .. } = &node.kind {
             out.push((text.clone(), style.color));
         }
         for child in &node.children {
@@ -2922,10 +2922,10 @@ fn builder_arranger_track_header_has_chrome_and_dims_inactive_tracks() {
     );
     assert!(found.iter().any(|(text, _)| text == "audio"));
 
-    fn has_strip(node: &notwig_ext_core::ui_layout::PlacedNode) -> bool {
-        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+    fn has_strip(node: &notwig_shell::ui_layout::PlacedNode) -> bool {
+        if let notwig_shell::ui_layout::PlacedKind::Shape {
             shape:
-                notwig_ext_core::ui_layout::UiShape::Rect {
+                notwig_shell::ui_layout::UiShape::Rect {
                     rect,
                     fill: Some(fill),
                     ..
@@ -2969,8 +2969,8 @@ fn builder_audio_editor_draws_ruler_markers_and_snap_controls() {
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     let scene = ui.scene(vec2(400.0, 300.0));
     let mut labels = Vec::new();
-    fn collect(node: &notwig_ext_core::ui_layout::PlacedNode, labels: &mut Vec<String>) {
-        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
+    fn collect(node: &notwig_shell::ui_layout::PlacedNode, labels: &mut Vec<String>) {
+        if let notwig_shell::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
             labels.push(text.clone());
         }
         for child in &node.children {
@@ -2986,12 +2986,12 @@ fn builder_audio_editor_draws_ruler_markers_and_snap_controls() {
 
     let theme = notwig_ui::Theme::default();
     fn has_playhead(
-        node: &notwig_ext_core::ui_layout::PlacedNode,
-        color: notwig_ext_core::ui_layout::UiColor,
+        node: &notwig_shell::ui_layout::PlacedNode,
+        color: notwig_shell::ui_layout::UiColor,
     ) -> bool {
-        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+        if let notwig_shell::ui_layout::PlacedKind::Shape {
             shape:
-                notwig_ext_core::ui_layout::UiShape::Line {
+                notwig_shell::ui_layout::UiShape::Line {
                     color: line, width, ..
                 },
         } = &node.kind
@@ -3064,8 +3064,8 @@ fn builder_midi_editor_draws_ruler_keyboard_and_controls() {
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     let scene = ui.scene(vec2(400.0, 300.0));
     let mut labels = Vec::new();
-    fn collect(node: &notwig_ext_core::ui_layout::PlacedNode, labels: &mut Vec<String>) {
-        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
+    fn collect(node: &notwig_shell::ui_layout::PlacedNode, labels: &mut Vec<String>) {
+        if let notwig_shell::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
             labels.push(text.clone());
         }
         for child in &node.children {
@@ -3081,12 +3081,12 @@ fn builder_midi_editor_draws_ruler_keyboard_and_controls() {
 
     let theme = notwig_ui::Theme::default();
     fn has_keyboard_key(
-        node: &notwig_ext_core::ui_layout::PlacedNode,
+        node: &notwig_shell::ui_layout::PlacedNode,
         theme: notwig_ui::Theme,
     ) -> bool {
-        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+        if let notwig_shell::ui_layout::PlacedKind::Shape {
             shape:
-                notwig_ext_core::ui_layout::UiShape::Rect {
+                notwig_shell::ui_layout::UiShape::Rect {
                     rect,
                     fill: Some(fill),
                     ..
@@ -3106,12 +3106,12 @@ fn builder_midi_editor_draws_ruler_keyboard_and_controls() {
     }
     assert!(has_keyboard_key(&scene.root, theme), "expected piano keys");
     fn has_playhead(
-        node: &notwig_ext_core::ui_layout::PlacedNode,
-        color: notwig_ext_core::ui_layout::UiColor,
+        node: &notwig_shell::ui_layout::PlacedNode,
+        color: notwig_shell::ui_layout::UiColor,
     ) -> bool {
-        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+        if let notwig_shell::ui_layout::PlacedKind::Shape {
             shape:
-                notwig_ext_core::ui_layout::UiShape::Line {
+                notwig_shell::ui_layout::UiShape::Line {
                     color: line, width, ..
                 },
         } = &node.kind
@@ -3179,8 +3179,8 @@ fn builder_shell_bars_have_brand_borders_and_tooltips() {
     let ui = block_on(shell.draw(&mut state, root())).unwrap();
     let scene = ui.scene(vec2(400.0, 300.0));
     let mut labels = Vec::new();
-    fn collect(node: &notwig_ext_core::ui_layout::PlacedNode, labels: &mut Vec<String>) {
-        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
+    fn collect(node: &notwig_shell::ui_layout::PlacedNode, labels: &mut Vec<String>) {
+        if let notwig_shell::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
             labels.push(text.clone());
         }
         for child in &node.children {
@@ -3193,14 +3193,14 @@ fn builder_shell_bars_have_brand_borders_and_tooltips() {
 
     let theme = notwig_ui::Theme::default();
     fn count_bars(
-        node: &notwig_ext_core::ui_layout::PlacedNode,
+        node: &notwig_shell::ui_layout::PlacedNode,
         theme: notwig_ui::Theme,
         wide: &mut usize,
         vertical: &mut usize,
     ) {
-        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+        if let notwig_shell::ui_layout::PlacedKind::Shape {
             shape:
-                notwig_ext_core::ui_layout::UiShape::Rect {
+                notwig_shell::ui_layout::UiShape::Rect {
                     rect,
                     fill: Some(fill),
                     ..
@@ -3214,9 +3214,9 @@ fn builder_shell_bars_have_brand_borders_and_tooltips() {
         {
             *wide += 1;
         }
-        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+        if let notwig_shell::ui_layout::PlacedKind::Shape {
             shape:
-                notwig_ext_core::ui_layout::UiShape::Rect {
+                notwig_shell::ui_layout::UiShape::Rect {
                     rect,
                     fill: Some(fill),
                     ..
@@ -3285,8 +3285,8 @@ fn builder_sidebar_collapses_scrolls_and_shows_the_collapse_tooltip() {
     let scene = ui.scene(vec2(400.0, 300.0));
     let empty_text = "No selection. Click a track, clip, or device.";
     assert!(find_placed_label(&scene.root, empty_text).is_some());
-    fn has_scroll(node: &notwig_ext_core::ui_layout::PlacedNode) -> bool {
-        if let notwig_ext_core::ui_layout::PlacedKind::Scroll { .. } = &node.kind {
+    fn has_scroll(node: &notwig_shell::ui_layout::PlacedNode) -> bool {
+        if let notwig_shell::ui_layout::PlacedKind::Scroll { .. } = &node.kind {
             return true;
         }
         node.children.iter().any(has_scroll)
@@ -3476,7 +3476,7 @@ fn builder_arranger_drags_tracks_to_reorder() {
     }
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::MoveTrack { id, parent: None, .. } if *id == first_track
+        notwig_shell::UiIntent::MoveTrack { id, parent: None, .. } if *id == first_track
     )));
 }
 
@@ -3536,10 +3536,10 @@ fn builder_arranger_nested_tree_indents_collapses_and_draws_parent_strips() {
     let group_rect = find_placed_label(&scene.root, "Group").expect("group");
     let child_rect = find_placed_label(&scene.root, "Child A").expect("child");
     assert!(child_rect.left() > group_rect.left());
-    fn has_parent_strip(node: &notwig_ext_core::ui_layout::PlacedNode) -> bool {
-        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+    fn has_parent_strip(node: &notwig_shell::ui_layout::PlacedNode) -> bool {
+        if let notwig_shell::ui_layout::PlacedKind::Shape {
             shape:
-                notwig_ext_core::ui_layout::UiShape::Rect {
+                notwig_shell::ui_layout::UiShape::Rect {
                     rect,
                     fill: Some(fill),
                     ..
@@ -3597,7 +3597,7 @@ fn builder_sidebar_track_mixer_has_fader_meters_and_toggles() {
     let mut runtime = RuntimeView::default();
     runtime.meters.insert(
         track,
-        notwig_ext_core::MeterValues {
+        notwig_shell::MeterValues {
             peak_l: 0.8,
             peak_r: 1.0,
             rms_l: 0.3,
@@ -3616,8 +3616,8 @@ fn builder_sidebar_track_mixer_has_fader_meters_and_toggles() {
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     let scene = ui.scene(vec2(400.0, 300.0));
     let mut labels = Vec::new();
-    fn collect(node: &notwig_ext_core::ui_layout::PlacedNode, labels: &mut Vec<String>) {
-        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
+    fn collect(node: &notwig_shell::ui_layout::PlacedNode, labels: &mut Vec<String>) {
+        if let notwig_shell::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
             labels.push(text.clone());
         }
         for child in &node.children {
@@ -3650,7 +3650,7 @@ fn builder_sidebar_track_mixer_has_fader_meters_and_toggles() {
     let _ = block_on(region.draw(&mut state, ui)).unwrap();
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetTrackMixer {
+        notwig_shell::UiIntent::SetTrackMixer {
             mute: Some(true),
             ..
         }
@@ -3677,8 +3677,8 @@ fn builder_sidebar_clip_info_has_mute_fields_colors_and_metadata() {
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     let scene = ui.scene(vec2(400.0, 300.0));
     let mut labels = Vec::new();
-    fn collect(node: &notwig_ext_core::ui_layout::PlacedNode, labels: &mut Vec<String>) {
-        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
+    fn collect(node: &notwig_shell::ui_layout::PlacedNode, labels: &mut Vec<String>) {
+        if let notwig_shell::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
             labels.push(text.clone());
         }
         for child in &node.children {
@@ -3687,8 +3687,8 @@ fn builder_sidebar_clip_info_has_mute_fields_colors_and_metadata() {
     }
     collect(&scene.root, &mut labels);
     assert!(labels.iter().any(|label| label == "AUDIO CLIP"));
-    fn has_hint(node: &notwig_ext_core::ui_layout::PlacedNode, text: &str) -> bool {
-        if let notwig_ext_core::ui_layout::PlacedKind::TextEdit {
+    fn has_hint(node: &notwig_shell::ui_layout::PlacedNode, text: &str) -> bool {
+        if let notwig_shell::ui_layout::PlacedKind::TextEdit {
             hint: Some(hint), ..
         } = &node.kind
             && hint == text
@@ -3720,14 +3720,14 @@ fn builder_sidebar_clip_info_has_mute_fields_colors_and_metadata() {
     let _ = block_on(region.draw(&mut state, ui)).unwrap();
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetClipMuted { muted: true, .. }
+        notwig_shell::UiIntent::SetClipMuted { muted: true, .. }
     )));
 
     ui_state.intents.clear();
-    fn swatch(node: &notwig_ext_core::ui_layout::PlacedNode) -> Option<egui::Rect> {
-        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+    fn swatch(node: &notwig_shell::ui_layout::PlacedNode) -> Option<egui::Rect> {
+        if let notwig_shell::ui_layout::PlacedKind::Shape {
             shape:
-                notwig_ext_core::ui_layout::UiShape::Rect {
+                notwig_shell::ui_layout::UiShape::Rect {
                     rect,
                     fill: Some(fill),
                     ..
@@ -3762,7 +3762,7 @@ fn builder_sidebar_clip_info_has_mute_fields_colors_and_metadata() {
     let _ = block_on(region.draw(&mut state, ui)).unwrap();
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetClipColor { color: Some(_), .. }
+        notwig_shell::UiIntent::SetClipColor { color: Some(_), .. }
     )));
 }
 
@@ -3808,8 +3808,8 @@ fn builder_sidebar_device_info_shows_parameters_eq_bands_and_spectrum() {
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     let scene = ui.scene(vec2(400.0, 300.0));
     let mut labels = Vec::new();
-    fn collect(node: &notwig_ext_core::ui_layout::PlacedNode, labels: &mut Vec<String>) {
-        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
+    fn collect(node: &notwig_shell::ui_layout::PlacedNode, labels: &mut Vec<String>) {
+        if let notwig_shell::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
             labels.push(text.clone());
         }
         for child in &node.children {
@@ -3849,7 +3849,7 @@ fn builder_sidebar_device_info_shows_parameters_eq_bands_and_spectrum() {
     let _ = block_on(region.draw(&mut state, ui)).unwrap();
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetParam {
+        notwig_shell::UiIntent::SetParam {
             value: notwig_core::ParamValue::Bool(true),
             ..
         }
@@ -3916,8 +3916,8 @@ fn builder_settings_window_scrolls_and_closes() {
             let ui = block_on(shell.draw(&mut state, root())).unwrap();
             let scene = ui.scene(egui::vec2(1280.0, 800.0));
             assert!(find_placed_label(&scene.root, "Settings").is_some());
-            fn has_scroll(node: &notwig_ext_core::ui_layout::PlacedNode) -> bool {
-                if let notwig_ext_core::ui_layout::PlacedKind::Scroll { .. } = &node.kind {
+            fn has_scroll(node: &notwig_shell::ui_layout::PlacedNode) -> bool {
+                if let notwig_shell::ui_layout::PlacedKind::Scroll { .. } = &node.kind {
                     return true;
                 }
                 node.children.iter().any(has_scroll)
@@ -4013,19 +4013,19 @@ fn builder_shell_overlays_show_progress_and_retry_actions() {
     let mut ui_state = AppUiState::default();
     ui_state.render_progress = Some(0.5);
     ui_state.state.notify_persistent_progress(
-        notwig_ext_core::NotificationKind::Info,
+        notwig_shell::NotificationKind::Info,
         "Importing",
         0.4,
         "import",
     );
     ui_state.state.notify_persistent_indeterminate(
-        notwig_ext_core::NotificationKind::Warning,
+        notwig_shell::NotificationKind::Warning,
         "Scanning",
         "scan",
     );
     ui_state
         .state
-        .notify_persistent(notwig_ext_core::NotificationKind::Error, "Boom");
+        .notify_persistent(notwig_shell::NotificationKind::Error, "Boom");
     let _ = context.run(
         egui::RawInput {
             screen_rect: Some(screen),
@@ -4041,8 +4041,8 @@ fn builder_shell_overlays_show_progress_and_retry_actions() {
             let ui = block_on(shell.draw(&mut state, root())).unwrap();
             let scene = ui.scene(egui::vec2(1280.0, 800.0));
             let mut labels = Vec::new();
-            fn collect(node: &notwig_ext_core::ui_layout::PlacedNode, labels: &mut Vec<String>) {
-                if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
+            fn collect(node: &notwig_shell::ui_layout::PlacedNode, labels: &mut Vec<String>) {
+                if let notwig_shell::ui_layout::PlacedKind::Label { text, .. } = &node.kind {
                     labels.push(text.clone());
                 }
                 for child in &node.children {
@@ -4106,7 +4106,7 @@ fn builder_shell_overlays_show_progress_and_retry_actions() {
         ui_state
             .intents
             .iter()
-            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::RestartAudioEngine))
+            .any(|intent| matches!(intent, notwig_shell::UiIntent::RestartAudioEngine))
     );
 }
 
@@ -4243,11 +4243,11 @@ fn builder_sidebar_track_input_and_device_selection() {
         .audio_settings
         .current
         .channels
-        .push(notwig_ext_core::runtime::AudioChannelConfig {
+        .push(notwig_shell::runtime::AudioChannelConfig {
             id: "input-1".into(),
             name: "Mic 1".into(),
-            direction: notwig_ext_core::runtime::AudioChannelDirection::Input,
-            format: notwig_ext_core::runtime::AudioChannelFormat::Stereo,
+            direction: notwig_shell::runtime::AudioChannelDirection::Input,
+            format: notwig_shell::runtime::AudioChannelFormat::Stereo,
             driver: "alsa".into(),
             device: "interface".into(),
             left_channel: 0,
@@ -4286,7 +4286,7 @@ fn builder_sidebar_track_input_and_device_selection() {
     let _ = block_on(region.draw(&mut state, ui)).unwrap();
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetTrackInput { input: Some(_), .. }
+        notwig_shell::UiIntent::SetTrackInput { input: Some(_), .. }
     )));
 
     ui_state.state.selection.select_device(tool, track, false);
@@ -4379,8 +4379,8 @@ fn builder_sidebar_track_heading_power_and_comment() {
     .unwrap();
     let scene = ui.scene(vec2(400.0, 500.0));
     assert!(find_placed_label(&scene.root, "INSTRUMENT TRACK").is_some());
-    fn find_hint(node: &notwig_ext_core::ui_layout::PlacedNode, hint: &str) -> bool {
-        if let notwig_ext_core::ui_layout::PlacedKind::TextEdit {
+    fn find_hint(node: &notwig_shell::ui_layout::PlacedNode, hint: &str) -> bool {
+        if let notwig_shell::ui_layout::PlacedKind::TextEdit {
             hint: Some(node_hint),
             multiline,
             rows,
@@ -4415,7 +4415,7 @@ fn builder_sidebar_track_heading_power_and_comment() {
     let _ = block_on(region.draw(&mut state, ui)).unwrap();
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetTrackActive { active: false, .. }
+        notwig_shell::UiIntent::SetTrackActive { active: false, .. }
     )));
 }
 
@@ -4455,7 +4455,7 @@ fn builder_sidebar_track_arm_chip_emits_arm_intent() {
     let _ = block_on(region.draw(&mut state, ui)).unwrap();
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetTrackRecordArm { armed: true, .. }
+        notwig_shell::UiIntent::SetTrackRecordArm { armed: true, .. }
     )));
 }
 
@@ -4501,7 +4501,7 @@ fn builder_sidebar_mixer_scale_and_peak_reset() {
     let _ = block_on(region.draw(&mut state, ui)).unwrap();
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::ResetTrackMeters { track_id: id } if *id == track
+        notwig_shell::UiIntent::ResetTrackMeters { track_id: id } if *id == track
     )));
 }
 
@@ -4572,7 +4572,7 @@ fn builder_arranger_add_track_menu_creates_group_tracks() {
     .unwrap();
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::CreateTrack(notwig_core::TrackKind::Group)
+        notwig_shell::UiIntent::CreateTrack(notwig_core::TrackKind::Group)
     )));
 }
 
@@ -4652,18 +4652,18 @@ fn builder_arranger_track_toggles_emit_mixer_and_arm_intents() {
             ui_state.intents.iter().any(|intent| match expected {
                 "arm" => matches!(
                     intent,
-                    notwig_ext_core::UiIntent::SetTrackRecordArm { armed: true, .. }
+                    notwig_shell::UiIntent::SetTrackRecordArm { armed: true, .. }
                 ),
                 "mute" => matches!(
                     intent,
-                    notwig_ext_core::UiIntent::SetTrackMixer {
+                    notwig_shell::UiIntent::SetTrackMixer {
                         mute: Some(true),
                         ..
                     }
                 ),
                 _ => matches!(
                     intent,
-                    notwig_ext_core::UiIntent::SetTrackMixer {
+                    notwig_shell::UiIntent::SetTrackMixer {
                         solo: Some(true),
                         ..
                     }
@@ -4684,7 +4684,7 @@ fn builder_arranger_track_header_draws_level_meters() {
     let mut runtime = RuntimeView::default();
     runtime.meters.insert(
         track,
-        notwig_ext_core::MeterValues {
+        notwig_shell::MeterValues {
             peak_l: 0.5,
             peak_r: 0.8,
             ..Default::default()
@@ -4708,13 +4708,13 @@ fn builder_arranger_track_header_draws_level_meters() {
     .unwrap();
     let scene = ui.scene(egui::vec2(800.0, 600.0));
     fn meter_bars(
-        node: &notwig_ext_core::ui_layout::PlacedNode,
-        accent: notwig_ext_core::ui_layout::UiColor,
+        node: &notwig_shell::ui_layout::PlacedNode,
+        accent: notwig_shell::ui_layout::UiColor,
     ) -> usize {
         let mut count = 0;
-        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+        if let notwig_shell::ui_layout::PlacedKind::Shape {
             shape:
-                notwig_ext_core::ui_layout::UiShape::Rect {
+                notwig_shell::ui_layout::UiShape::Rect {
                     rect,
                     fill: Some(fill),
                     ..
@@ -4775,7 +4775,7 @@ fn builder_midi_editor_trims_a_note_start() {
         ui_state
             .intents
             .iter()
-            .any(|intent| matches!(intent, notwig_ext_core::UiIntent::EditMidiNotes { .. }))
+            .any(|intent| matches!(intent, notwig_shell::UiIntent::EditMidiNotes { .. }))
     );
 }
 
@@ -4798,13 +4798,13 @@ fn builder_midi_velocity_lane_draws_note_handles() {
     let ui = block_on(region.draw(&mut state, root())).unwrap();
     let scene = ui.scene(vec2(400.0, 300.0));
     fn handles(
-        node: &notwig_ext_core::ui_layout::PlacedNode,
-        color: notwig_ext_core::ui_layout::UiColor,
+        node: &notwig_shell::ui_layout::PlacedNode,
+        color: notwig_shell::ui_layout::UiColor,
     ) -> usize {
         let mut count = 0;
-        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+        if let notwig_shell::ui_layout::PlacedKind::Shape {
             shape:
-                notwig_ext_core::ui_layout::UiShape::Rect {
+                notwig_shell::ui_layout::UiShape::Rect {
                     rect,
                     fill: Some(fill),
                     ..
@@ -4898,7 +4898,7 @@ fn builder_device_browser_supports_keyboard_and_search() {
     assert!(ui_state.device_browser.is_none());
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::InsertStockDevice { type_id, .. }
+        notwig_shell::UiIntent::InsertStockDevice { type_id, .. }
             if type_id == notwig_core::dsp::stock::EQ_TYPE_ID
     )));
 
@@ -4971,7 +4971,7 @@ fn builder_device_editor_renders_bool_enum_and_formatted_params() {
     let runtime = RuntimeView::default();
     let context = ctx();
     let mut ui_state = AppUiState::default();
-    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+    ui_state.currently_opened = Some(notwig_shell::OpenedEditor::DeviceEditor);
     ui_state.state.selection.select_device(eq, track, false);
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(700.0, 300.0));
     let mut state = CoreUiState {
@@ -4985,8 +4985,8 @@ fn builder_device_editor_renders_bool_enum_and_formatted_params() {
     let enabled = find_placed_label(&scene.root, "Band 1 Enabled").expect("bool param");
     assert!(find_placed_label(&scene.root, "Band 1 Type · 0").is_none());
     assert!(find_placed_button(&scene.root, "Band 1 Type · 0").is_some());
-    fn has_prefix(node: &notwig_ext_core::ui_layout::PlacedNode, prefix: &str) -> bool {
-        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind
+    fn has_prefix(node: &notwig_shell::ui_layout::PlacedNode, prefix: &str) -> bool {
+        if let notwig_shell::ui_layout::PlacedKind::Label { text, .. } = &node.kind
             && text.starts_with(prefix)
         {
             return true;
@@ -5015,7 +5015,7 @@ fn builder_device_editor_renders_bool_enum_and_formatted_params() {
     .unwrap();
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetParam {
+        notwig_shell::UiIntent::SetParam {
             value: notwig_core::ParamValue::Bool(_),
             ..
         }
@@ -5079,7 +5079,7 @@ fn builder_settings_nav_switches_categories() {
     .unwrap();
     assert_eq!(
         ui_state.settings_category,
-        notwig_ext_core::SettingsCategory::Audio
+        notwig_shell::SettingsCategory::Audio
     );
 }
 
@@ -5130,7 +5130,7 @@ fn builder_device_browser_row_click_inserts_a_device() {
     .unwrap();
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::InsertStockDevice { type_id, .. }
+        notwig_shell::UiIntent::InsertStockDevice { type_id, .. }
             if type_id == notwig_core::dsp::stock::TOOL_TYPE_ID
     )));
 }
@@ -5235,7 +5235,7 @@ fn builder_device_editor_opens_plugin_windows() {
     .unwrap()
     .doc;
     let runtime = RuntimeView {
-        plugins: vec![notwig_ext_core::PluginEntry {
+        plugins: vec![notwig_shell::PluginEntry {
             type_id: type_id.to_owned(),
             name: "Example".into(),
             vendor: "Vendor".into(),
@@ -5246,7 +5246,7 @@ fn builder_device_editor_opens_plugin_windows() {
     };
     let context = ctx();
     let mut ui_state = AppUiState::default();
-    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+    ui_state.currently_opened = Some(notwig_shell::OpenedEditor::DeviceEditor);
     ui_state
         .state
         .selection
@@ -5281,7 +5281,7 @@ fn builder_device_editor_opens_plugin_windows() {
     .unwrap();
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::OpenPluginWindow { device_id } if *device_id == plugin_id
+        notwig_shell::UiIntent::OpenPluginWindow { device_id } if *device_id == plugin_id
     )));
 }
 
@@ -5292,7 +5292,7 @@ fn builder_device_editor_has_the_legacy_empty_state() {
     let runtime = RuntimeView::default();
     let context = ctx();
     let mut ui_state = AppUiState::default();
-    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+    ui_state.currently_opened = Some(notwig_shell::OpenedEditor::DeviceEditor);
     let mut state = CoreUiState {
         ui: &mut ui_state,
         doc: &doc,
@@ -5343,7 +5343,7 @@ fn builder_device_editor_drags_eq_band_handles() {
     let runtime = RuntimeView::default();
     let context = ctx();
     let mut ui_state = AppUiState::default();
-    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+    ui_state.currently_opened = Some(notwig_shell::OpenedEditor::DeviceEditor);
     ui_state.state.selection.select_device(eq, track, false);
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(700.0, 300.0));
     let theme = notwig_ui::Theme::default();
@@ -5356,12 +5356,12 @@ fn builder_device_editor_drags_eq_band_handles() {
     let ui = block_on(region.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
     let scene = ui.scene(egui::vec2(700.0, 300.0));
     fn handle_center(
-        node: &notwig_ext_core::ui_layout::PlacedNode,
-        accent: notwig_ext_core::ui_layout::UiColor,
+        node: &notwig_shell::ui_layout::PlacedNode,
+        accent: notwig_shell::ui_layout::UiColor,
     ) -> Option<egui::Pos2> {
-        if let notwig_ext_core::ui_layout::PlacedKind::Shape {
+        if let notwig_shell::ui_layout::PlacedKind::Shape {
             shape:
-                notwig_ext_core::ui_layout::UiShape::Circle {
+                notwig_shell::ui_layout::UiShape::Circle {
                     center,
                     radius,
                     fill: Some(fill),
@@ -5400,7 +5400,7 @@ fn builder_device_editor_drags_eq_band_handles() {
     .unwrap();
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::SetParam { param_id, value, .. }
+        notwig_shell::UiIntent::SetParam { param_id, value, .. }
             if *param_id == notwig_core::dsp::stock::band_param(0, 2)
                 && value.as_f64().is_some_and(|value| value > 1000.0)
     )));
@@ -5429,7 +5429,7 @@ fn builder_device_editor_filters_plugin_parameters() {
     .unwrap()
     .doc;
     let runtime = RuntimeView {
-        plugins: vec![notwig_ext_core::PluginEntry {
+        plugins: vec![notwig_shell::PluginEntry {
             type_id: notwig_core::dsp::stock::TOOL_TYPE_ID.to_owned(),
             name: "Tool".into(),
             vendor: "Notwig".into(),
@@ -5440,7 +5440,7 @@ fn builder_device_editor_filters_plugin_parameters() {
     };
     let context = ctx();
     let mut ui_state = AppUiState::default();
-    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+    ui_state.currently_opened = Some(notwig_shell::OpenedEditor::DeviceEditor);
     ui_state.state.selection.select_device(tool, track, false);
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(700.0, 400.0));
     let mut state = CoreUiState {
@@ -5463,8 +5463,8 @@ fn builder_device_editor_filters_plugin_parameters() {
     let ui = block_on(region.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
     let scene = ui.scene(egui::vec2(700.0, 400.0));
     assert!(find_placed_label(&scene.root, "Pan · 0.00").is_some());
-    fn has_prefix(node: &notwig_ext_core::ui_layout::PlacedNode, prefix: &str) -> bool {
-        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind
+    fn has_prefix(node: &notwig_shell::ui_layout::PlacedNode, prefix: &str) -> bool {
+        if let notwig_shell::ui_layout::PlacedKind::Label { text, .. } = &node.kind
             && text.starts_with(prefix)
         {
             return true;
@@ -5498,7 +5498,7 @@ fn builder_device_editor_opens_insertion_browser() {
     let runtime = RuntimeView::default();
     let context = ctx();
     let mut ui_state = AppUiState::default();
-    ui_state.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+    ui_state.currently_opened = Some(notwig_shell::OpenedEditor::DeviceEditor);
     ui_state.state.selection.select_device(tool, track, false);
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(700.0, 400.0));
     let mut state = CoreUiState {
@@ -5545,9 +5545,9 @@ fn builder_arranger_draws_audio_drop_preview() {
     let runtime = RuntimeView::default();
     let context = ctx();
     let mut ui_state = AppUiState::default();
-    ui_state.drag_preview = Some(notwig_ext_core::DragPreview {
+    ui_state.drag_preview = Some(notwig_shell::DragPreview {
         path: "loop.wav".into(),
-        target: notwig_ext_core::DropAudioTarget::Track(track),
+        target: notwig_shell::DropAudioTarget::Track(track),
         at: notwig_core::TimeMus::new(1, 1),
         duration: notwig_core::TimeMus::new(2, 1),
         analyzing: false,
@@ -5680,7 +5680,7 @@ fn builder_arranger_groups_selected_tracks_from_the_menu() {
     );
     assert!(ui_state.intents.iter().any(|intent| matches!(
         intent,
-        notwig_ext_core::UiIntent::GroupTracks { tracks }
+        notwig_shell::UiIntent::GroupTracks { tracks }
             if tracks.contains(&first) && tracks.contains(&second)
     )));
 }
@@ -5723,7 +5723,7 @@ fn builder_arranger_opens_device_editor_on_track_double_click() {
     }
     assert_eq!(
         ui_state.currently_opened,
-        Some(notwig_ext_core::OpenedEditor::DeviceEditor)
+        Some(notwig_shell::OpenedEditor::DeviceEditor)
     );
 }
 
@@ -5765,7 +5765,7 @@ fn builder_arranger_opens_clip_editors_on_double_click() {
     }
     assert_eq!(
         ui_state.currently_opened,
-        Some(notwig_ext_core::OpenedEditor::MidiEditor)
+        Some(notwig_shell::OpenedEditor::MidiEditor)
     );
     assert!(ui_state.midi_editor.is_some());
 }
@@ -5930,10 +5930,10 @@ fn builder_arranger_track_header_toggles_automation_lanes() {
     let scene = ui.scene(egui::vec2(800.0, 600.0));
     let row = *ui_state.track_rows.get(&track).expect("track row");
     fn find_a(
-        node: &notwig_ext_core::ui_layout::PlacedNode,
+        node: &notwig_shell::ui_layout::PlacedNode,
         row: egui::Rect,
     ) -> Option<egui::Rect> {
-        if let notwig_ext_core::ui_layout::PlacedKind::Label { text, .. } = &node.kind
+        if let notwig_shell::ui_layout::PlacedKind::Label { text, .. } = &node.kind
             && text == "A"
             && row.contains(node.rect.center())
         {
@@ -5975,16 +5975,16 @@ fn builder_settings_extension_cards_show_vendor_and_targets() {
     );
     let mut ui_state = AppUiState::default();
     ui_state.settings_open = true;
-    ui_state.settings_category = notwig_ext_core::SettingsCategory::Extensions;
+    ui_state.settings_category = notwig_shell::SettingsCategory::Extensions;
     let runtime = RuntimeView {
-        extensions: vec![notwig_ext_core::ExtensionInfoView {
+        extensions: vec![notwig_shell::ExtensionInfoView {
             id: "example.ext".into(),
             name: "Example".into(),
             vendor: "Vendor".into(),
             version: "1.2.3".into(),
             description: Some("Example extension".into()),
             image_path: None,
-            status: notwig_ext_core::ExtensionStatusView::Loaded,
+            status: notwig_shell::ExtensionStatusView::Loaded,
             enabled: true,
             device_count: 2,
             targets: vec!["linux".into(), "windows".into()],
@@ -6023,28 +6023,28 @@ fn builder_settings_extension_filters_cards() {
         Arc::new(BuilderDeviceEditorRegion),
         Arc::new(BuilderAutomationEditorRegion),
     );
-    let installed = notwig_ext_core::ExtensionInfoView {
+    let installed = notwig_shell::ExtensionInfoView {
         id: "installed.ext".into(),
         name: "Installed".into(),
         vendor: "Vendor".into(),
         version: "1.0.0".into(),
         description: None,
         image_path: None,
-        status: notwig_ext_core::ExtensionStatusView::Loaded,
+        status: notwig_shell::ExtensionStatusView::Loaded,
         enabled: true,
         device_count: 1,
         targets: Vec::new(),
         installed_hash: Some("hash".into()),
         error: None,
     };
-    let available = notwig_ext_core::ExtensionInfoView {
+    let available = notwig_shell::ExtensionInfoView {
         id: "available.ext".into(),
         name: "Available".into(),
         vendor: "Vendor".into(),
         version: "1.0.0".into(),
         description: None,
         image_path: None,
-        status: notwig_ext_core::ExtensionStatusView::Discovered,
+        status: notwig_shell::ExtensionStatusView::Discovered,
         enabled: false,
         device_count: 1,
         targets: Vec::new(),
@@ -6059,7 +6059,7 @@ fn builder_settings_extension_filters_cards() {
     let context = ctx();
     let mut ui_state = AppUiState::default();
     ui_state.settings_open = true;
-    ui_state.settings_category = notwig_ext_core::SettingsCategory::Extensions;
+    ui_state.settings_category = notwig_shell::SettingsCategory::Extensions;
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
     let mut state = CoreUiState {
         ui: &mut ui_state,
@@ -6132,7 +6132,7 @@ fn builder_settings_extensions_show_empty_state() {
     let context = ctx();
     let mut ui_state = AppUiState::default();
     ui_state.settings_open = true;
-    ui_state.settings_category = notwig_ext_core::SettingsCategory::Extensions;
+    ui_state.settings_category = notwig_shell::SettingsCategory::Extensions;
     let mut state = CoreUiState {
         ui: &mut ui_state,
         doc: &doc,

@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use egui::emath::{Pos2, Vec2};
 use egui::{Color32, Context, FontFamily, FontId, Painter};
-use notwig_ext_core::ui_layout::{
+use notwig_shell::ui_layout::{
     PlacedKind, PlacedNode, Scene, TextMeasurer, UiColor, UiFont, UiFontFamily, UiNode, UiShape,
 };
 

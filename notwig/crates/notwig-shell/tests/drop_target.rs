@@ -5,8 +5,8 @@ use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::protocol::{Command, CommandPayload};
 use notwig_core::tracks::TrackKind;
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate, TrackId, apply};
-use notwig_ext_core::DropAudioTarget;
-use notwig_ext_core::test_api::drop_target::resolve_drop_target;
+use notwig_shell::DropAudioTarget;
+use notwig_shell::test_api::drop_target::resolve_drop_target;
 use uuid::Uuid;
 
 fn id<T>(n: u128) -> Id<T> {

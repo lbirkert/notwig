@@ -1,5 +1,5 @@
 [package]
-name = "notwig-ext-core"
+name = "notwig-shell"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -21,7 +21,7 @@ fn main() -> eframe::Result {
         "UiBuilder / egui showcase",
         options,
         Box::new(|cc| {
-            notwig_ext_core::configure(&cc.egui_ctx);
+            notwig_shell::configure(&cc.egui_ctx);
             Ok(Box::new(App {
                 showcase: Showcase::new(cc.egui_ctx.clone()),
             }))

@@ -6,7 +6,7 @@
 #![allow(unused_must_use)]
 use egui::{Align, Layout, RawInput, Rect, pos2, vec2};
 use notwig_contracts::UiBuilder;
-use notwig_ext_core::UiInput;
+use notwig_shell::UiInput;
 
 fn screen() -> Rect {
     Rect::from_min_size(pos2(0.0, 0.0), vec2(200.0, 100.0))
@@ -34,9 +34,9 @@ fn egui_button_rect(ctx: &egui::Context) -> Rect {
 }
 
 fn builder_button_rect(ctx: &egui::Context) -> Rect {
-    notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
+    notwig_shell::update_ui_assets(ctx.pixels_per_point());
     let mut builder = UiBuilder::new(screen(), UiInput::default());
-    let mut column = builder.column(0.0, notwig_ext_core::ui_layout::Padding::ZERO);
+    let mut column = builder.column(0.0, notwig_shell::ui_layout::Padding::ZERO);
     let rect = column.button_with_id("parity.button", "Click me").rect;
     column.set_min_size(screen().size());
     builder.add(column);
@@ -46,7 +46,7 @@ fn builder_button_rect(ctx: &egui::Context) -> Rect {
 #[test]
 fn button_rect_matches_egui() {
     let ctx = egui::Context::default();
-    notwig_ext_core::configure(&ctx);
+    notwig_shell::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     assert_eq!(builder_button_rect(&ctx), egui_button_rect(&ctx));
 }
@@ -72,8 +72,8 @@ fn egui_label_rect(ctx: &egui::Context, text: &str) -> Rect {
     rect
 }
 
-fn find_label(node: &notwig_ext_core::ui_layout::PlacedNode, text: &str) -> Option<Rect> {
-    if let notwig_ext_core::ui_layout::PlacedKind::Label {
+fn find_label(node: &notwig_shell::ui_layout::PlacedNode, text: &str) -> Option<Rect> {
+    if let notwig_shell::ui_layout::PlacedKind::Label {
         text: node_text, ..
     } = &node.kind
         && node_text == text
@@ -96,9 +96,9 @@ fn builder_label_rect(ctx: &egui::Context, text: &str) -> Rect {
 #[test]
 fn wrapped_label_rect_matches_egui() {
     let ctx = egui::Context::default();
-    notwig_ext_core::configure(&ctx);
+    notwig_shell::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
-    notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
+    notwig_shell::update_ui_assets(ctx.pixels_per_point());
     let text = "This is a long paragraph that must wrap across several lines without overlapping the controls below it.";
     assert_eq!(builder_label_rect(&ctx, text), egui_label_rect(&ctx, text));
 }
@@ -126,7 +126,7 @@ fn egui_rect(ctx: &egui::Context, id: &str, mut build: impl FnMut(&mut egui::Ui)
 }
 
 fn builder_rect(ctx: &egui::Context, build: impl FnOnce(&mut UiBuilder)) -> Rect {
-    notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
+    notwig_shell::update_ui_assets(ctx.pixels_per_point());
     let mut builder = UiBuilder::new(screen(), UiInput::default());
     build(&mut builder);
     let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
@@ -137,7 +137,7 @@ fn builder_rect(ctx: &egui::Context, build: impl FnOnce(&mut UiBuilder)) -> Rect
 #[test]
 fn checkbox_rect_matches_egui() {
     let ctx = egui::Context::default();
-    notwig_ext_core::configure(&ctx);
+    notwig_shell::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let mut checked = false;
     let reference = egui_rect(&ctx, "cb", |ui| {
@@ -152,7 +152,7 @@ fn checkbox_rect_matches_egui() {
 #[test]
 fn slider_rect_matches_egui() {
     let ctx = egui::Context::default();
-    notwig_ext_core::configure(&ctx);
+    notwig_shell::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let mut value = 0.5;
     let reference = egui_rect(&ctx, "slider", |ui| {
@@ -167,7 +167,7 @@ fn slider_rect_matches_egui() {
 #[test]
 fn progress_and_spinner_rects_match_egui() {
     let ctx = egui::Context::default();
-    notwig_ext_core::configure(&ctx);
+    notwig_shell::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference_progress = egui_rect(&ctx, "progress", |ui| {
         ui.add(egui::ProgressBar::new(0.5).desired_width(220.0));
@@ -189,7 +189,7 @@ fn progress_and_spinner_rects_match_egui() {
 #[test]
 fn radio_rect_matches_egui() {
     let ctx = egui::Context::default();
-    notwig_ext_core::configure(&ctx);
+    notwig_shell::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = egui_rect(&ctx, "radio", |ui| {
         let _ = ui.radio(false, "Choice");

@@ -4,7 +4,7 @@ use notwig_app::audio::{
     AudioSettings, SYSTEM_OUT_DEVICE_ID, resolve_output_device_name, settings_view,
 };
 use notwig_app::audio_config::{load_from_path, save_to_path, validated};
-use notwig_ext_core::{
+use notwig_shell::{
     AudioChannelConfig, AudioChannelDirection, AudioChannelFormat, AudioDeviceView, AudioDriverView,
 };
 use uuid::Uuid;
@@ -245,11 +245,11 @@ fn validation_raises_project_block_when_device_block_is_larger() {
     let without_ll = validated(without_low_latency, &options());
     assert_eq!(
         without_ll.low_latency_block_size,
-        notwig_ext_core::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY
+        notwig_shell::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY
     );
     assert_eq!(
         without_ll.block_size,
-        notwig_ext_core::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY
+        notwig_shell::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY
     );
 
     let mut with_low_latency = settings("CoreAudio", "Speakers", 512);

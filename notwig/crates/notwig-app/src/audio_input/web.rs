@@ -20,7 +20,7 @@ const WEB_INPUT_DEVICE: &str = "default";
 const DEFAULT_WEB_INPUT_LABEL: &str = "Default Microphone";
 
 thread_local! {
-    static INPUT_OPTIONS: RefCell<Vec<notwig_ext_core::AudioInputView>> = const { RefCell::new(Vec::new()) };
+    static INPUT_OPTIONS: RefCell<Vec<notwig_shell::AudioInputView>> = const { RefCell::new(Vec::new()) };
     static INPUT_REFRESHING: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -265,7 +265,7 @@ pub(crate) fn prepare_input_options() {
     refresh_input_options();
 }
 
-pub(crate) fn available_input_options() -> Vec<notwig_ext_core::AudioInputView> {
+pub(crate) fn available_input_options() -> Vec<notwig_shell::AudioInputView> {
     refresh_input_options();
     INPUT_OPTIONS.with(|options| {
         let mut options = options.borrow_mut();
@@ -276,8 +276,8 @@ pub(crate) fn available_input_options() -> Vec<notwig_ext_core::AudioInputView> 
     })
 }
 
-fn default_input() -> notwig_ext_core::AudioInputView {
-    notwig_ext_core::AudioInputView {
+fn default_input() -> notwig_shell::AudioInputView {
+    notwig_shell::AudioInputView {
         driver: WEB_INPUT_DRIVER.into(),
         device: WEB_INPUT_DEVICE.into(),
         label: DEFAULT_WEB_INPUT_LABEL.into(),
@@ -303,7 +303,7 @@ fn refresh_input_options() {
     });
 }
 
-async fn enumerate_inputs() -> Result<Vec<notwig_ext_core::AudioInputView>, String> {
+async fn enumerate_inputs() -> Result<Vec<notwig_shell::AudioInputView>, String> {
     let window = web_sys::window().ok_or_else(|| "no browser window".to_string())?;
     let media = window
         .navigator()
@@ -336,7 +336,7 @@ async fn enumerate_inputs() -> Result<Vec<notwig_ext_core::AudioInputView>, Stri
         } else {
             label
         };
-        inputs.push(notwig_ext_core::AudioInputView {
+        inputs.push(notwig_shell::AudioInputView {
             driver: WEB_INPUT_DRIVER.into(),
             device: device_id,
             label,

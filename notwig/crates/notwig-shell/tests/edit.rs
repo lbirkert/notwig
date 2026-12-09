@@ -1,5 +1,5 @@
 use notwig_core::{RangeMus, TimeMus};
-use notwig_ext_core::{clamp_node_shift, paste_target};
+use notwig_shell::{clamp_node_shift, paste_target};
 
 fn range(start: i64, end: i64) -> RangeMus {
     RangeMus::new(TimeMus::new(start, 1), TimeMus::new(end, 1)).unwrap()

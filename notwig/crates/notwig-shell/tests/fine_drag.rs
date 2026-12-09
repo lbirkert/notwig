@@ -1,4 +1,4 @@
-use notwig_ext_core::test_api::fine_drag::FineDrag;
+use notwig_shell::test_api::fine_drag::FineDrag;
 
 #[test]
 fn shift_preserves_the_coarse_offset_and_adds_fine_motion() {

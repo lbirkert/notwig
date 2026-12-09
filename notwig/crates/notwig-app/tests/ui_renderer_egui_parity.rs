@@ -1,6 +1,6 @@
 use egui::Context;
 use egui::emath::{Rect, vec2};
-use notwig_ext_core::ui_layout::{Layout, LayoutUi, Spacing};
+use notwig_shell::ui_layout::{Layout, LayoutUi, Spacing};
 
 fn ui(ctx: &Context, layout: egui::Layout) -> egui::Ui {
     let _ = ctx.run(egui::RawInput::default(), |_| {});

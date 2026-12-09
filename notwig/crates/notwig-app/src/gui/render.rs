@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::mpsc;
 
-use notwig_ext_core::NotificationKind;
+use notwig_shell::NotificationKind;
 
 use super::NotwigApp;
 
@@ -261,20 +261,20 @@ fn export_mime(format: notwig_project::ExportFormat) -> &'static str {
 }
 
 pub(super) fn export_options(
-    options: notwig_ext_core::ExportOptions,
+    options: notwig_shell::ExportOptions,
 ) -> notwig_project::ExportOptions {
     notwig_project::ExportOptions {
         format: match options.format {
-            notwig_ext_core::ExportFormat::Wav => notwig_project::ExportFormat::Wav,
-            notwig_ext_core::ExportFormat::Aiff => notwig_project::ExportFormat::Aiff,
-            notwig_ext_core::ExportFormat::Flac => notwig_project::ExportFormat::Flac,
-            notwig_ext_core::ExportFormat::Mp3 => notwig_project::ExportFormat::Mp3,
-            notwig_ext_core::ExportFormat::Ogg => notwig_project::ExportFormat::Ogg,
+            notwig_shell::ExportFormat::Wav => notwig_project::ExportFormat::Wav,
+            notwig_shell::ExportFormat::Aiff => notwig_project::ExportFormat::Aiff,
+            notwig_shell::ExportFormat::Flac => notwig_project::ExportFormat::Flac,
+            notwig_shell::ExportFormat::Mp3 => notwig_project::ExportFormat::Mp3,
+            notwig_shell::ExportFormat::Ogg => notwig_project::ExportFormat::Ogg,
         },
         bit_depth: match options.bit_depth {
-            notwig_ext_core::ExportBitDepth::Int16 => notwig_project::ExportBitDepth::Int16,
-            notwig_ext_core::ExportBitDepth::Int24 => notwig_project::ExportBitDepth::Int24,
-            notwig_ext_core::ExportBitDepth::Float32 => notwig_project::ExportBitDepth::Float32,
+            notwig_shell::ExportBitDepth::Int16 => notwig_project::ExportBitDepth::Int16,
+            notwig_shell::ExportBitDepth::Int24 => notwig_project::ExportBitDepth::Int24,
+            notwig_shell::ExportBitDepth::Float32 => notwig_project::ExportBitDepth::Float32,
         },
         dither: options.dither,
         normalize: options.normalize,

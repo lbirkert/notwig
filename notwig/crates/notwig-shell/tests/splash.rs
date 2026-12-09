@@ -1,4 +1,4 @@
-use notwig_ext_core::{AppUiState, palette};
+use notwig_shell::{AppUiState, palette};
 
 fn collect_text(shape: &egui::Shape, texts: &mut Vec<String>) {
     match shape {

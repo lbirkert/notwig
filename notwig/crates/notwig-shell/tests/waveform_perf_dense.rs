@@ -1,6 +1,6 @@
 use egui::{Rect, pos2};
-use notwig_ext_core::AudioWaveform;
-use notwig_ext_core::test_api::waveform::{draw_waveform, peak_level_blocks};
+use notwig_shell::AudioWaveform;
+use notwig_shell::test_api::waveform::{draw_waveform, peak_level_blocks};
 
 fn dense_samples(count: usize) -> Vec<f32> {
     (0..count)

@@ -30,7 +30,7 @@ notwig-contracts.workspace = true
 notwig-project.workspace = true
 notwig-ui.workspace = true
 notwig-engine = { workspace = true, default-features = false }
-notwig-ext-core.workspace = true
+notwig-shell.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true

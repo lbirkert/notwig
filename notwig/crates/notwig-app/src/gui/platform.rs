@@ -9,8 +9,8 @@ use eframe::egui;
 use mouse_position::mouse_position::Mouse;
 use notwig_core::{TimeMus, TrackKind};
 #[cfg(target_arch = "wasm32")]
-use notwig_ext_core::ProjectPickerAction;
-use notwig_ext_core::{DropAudioTarget, RecentProjectView};
+use notwig_shell::ProjectPickerAction;
+use notwig_shell::{DropAudioTarget, RecentProjectView};
 
 #[cfg(target_arch = "wasm32")]
 use crate::audio::AudioService;
@@ -29,7 +29,7 @@ pub(super) struct WebProjectPicker {
     pub(super) suggested_name: String,
 }
 
-pub(super) fn available_audio_options() -> Vec<notwig_ext_core::AudioDriverView> {
+pub(super) fn available_audio_options() -> Vec<notwig_shell::AudioDriverView> {
     #[cfg(not(target_arch = "wasm32"))]
     {
         EngineClient::available_options()

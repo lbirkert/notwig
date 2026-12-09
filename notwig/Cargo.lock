@@ -2666,8 +2666,8 @@ dependencies = [
  "notwig-contracts",
  "notwig-core",
  "notwig-engine",
- "notwig-ext-core",
  "notwig-project",
+ "notwig-shell",
  "notwig-ui",
  "postcard",
  "rfd",
@@ -2740,20 +2740,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "notwig-ext-core"
-version = "0.1.0"
-dependencies = [
- "egui",
- "image",
- "notwig-contracts",
- "notwig-core",
- "notwig-ui",
- "serde",
- "thiserror 2.0.21",
- "uuid",
-]
-
-[[package]]
 name = "notwig-ext-devices"
 version = "0.1.0"
 dependencies = [
@@ -2801,6 +2787,20 @@ dependencies = [
  "thiserror 2.0.21",
  "uuid",
  "zip",
+]
+
+[[package]]
+name = "notwig-shell"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "image",
+ "notwig-contracts",
+ "notwig-core",
+ "notwig-ui",
+ "serde",
+ "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]
