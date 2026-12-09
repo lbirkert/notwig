@@ -15,6 +15,7 @@ OUT="${NOTWIG_APP_OUT:-$ROOT/target/macos/Notwig.app}"
 APP_NAME="Notwig"
 BUNDLE_ID="com.notwig.notwig"
 FEATURES="${NOTWIG_APP_FEATURES:-}"
+cd "$ROOT"
 
 VERSION="${NOTWIG_VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -n1)}"
 BUILD="${NOTWIG_BUILD:-1}"

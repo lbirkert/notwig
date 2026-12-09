@@ -10,6 +10,7 @@
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+Push-Location $Root
 $Version = if ($env:NOTWIG_VERSION) {
     $env:NOTWIG_VERSION
 } else {

@@ -26,6 +26,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FIXTURE="$ROOT/crates/notwig-plugins/tests/fixtures/truce_test_plugin"
 TARGET_DIR="${NOTWIG_PLUGIN_FIXTURE_TARGET:-$ROOT/target/plugin-fixtures}"
+cd "$ROOT"
 
 # Native tools (cargo, cargo-truce, the test process) need Windows-style paths
 # under Git Bash; shell file operations keep using the POSIX form.

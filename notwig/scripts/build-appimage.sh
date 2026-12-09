@@ -14,6 +14,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${NOTWIG_APPIMAGE_OUT:-$ROOT/target/appimage/Notwig-x86_64.AppImage}"
 APPDIR="$ROOT/target/appimage/Notwig.AppDir"
 FEATURES="${NOTWIG_APPIMAGE_FEATURES:-}"
+cd "$ROOT"
 
 case "$(uname -m)" in
   x86_64|amd64) APPIMAGE_ARCH=x86_64 ;;
