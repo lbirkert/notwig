@@ -262,7 +262,7 @@ fn waveform_preview(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn fill_waveform_columns(
+pub fn fill_waveform_columns(
     result: &mut [AudioWaveformColumn],
     waveform: &crate::waveform::AudioWaveform,
     timeline: TimelineGrid,

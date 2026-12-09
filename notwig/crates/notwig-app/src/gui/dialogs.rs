@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 
 use notwig_core::TimeMus;
-use notwig_shell::NotificationKind;
+use notwig_legacy_ui::NotificationKind;
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::platform::save_file;

@@ -6,6 +6,7 @@ members = [
   "crates/notwig-contracts",
   "crates/notwig-project",
   "crates/notwig-shell",
+  "crates/notwig-legacy-ui",
   "crates/notwig-ext/cargo-notwig-ext",
   "crates/notwig-devices",
   "crates/notwig-ext/notwig-ext-example",
@@ -27,6 +28,7 @@ notwig-core = { path = "crates/notwig-core" }
 notwig-contracts = { path = "crates/notwig-contracts" }
 notwig-project = { path = "crates/notwig-project" }
 notwig-shell = { path = "crates/notwig-shell" }
+notwig-legacy-ui = { path = "crates/notwig-legacy-ui" }
 notwig-devices = { path = "crates/notwig-devices" }
 notwig-ext-macros = { path = "crates/notwig-ext/notwig-ext-macros" }
 notwig-engine = { path = "crates/notwig-engine" }

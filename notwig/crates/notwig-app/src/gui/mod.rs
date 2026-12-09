@@ -18,7 +18,8 @@ use crate::engine_process::{EngineClient, EngineEvent};
 use eframe::egui;
 use notwig_core::protocol::CommandPayload;
 use notwig_core::{AssetId, DeviceId, TimeMus};
-use notwig_shell::{AppUiState, DropAudioTarget, RecentProjectView, RuntimeView, UiIntent};
+use notwig_legacy_ui::{NotwigUi, RuntimeView};
+use notwig_shell::{DropAudioTarget, RecentProjectView, UiIntent};
 
 #[cfg(target_arch = "wasm32")]
 use crate::web::storage::{ProjectHandle, StorageEvent};
@@ -106,7 +107,7 @@ impl StartupSplash {
 pub struct NotwigApp {
     workspace: Workspace,
     startup_splash: StartupSplash,
-    ui: AppUiState,
+    ui: NotwigUi,
     extensions: crate::extensions::ExtensionManager,
     #[cfg(not(target_arch = "wasm32"))]
     audio: Option<EngineClient>,
@@ -236,7 +237,7 @@ impl NotwigApp {
         let mut app = Self {
             workspace,
             startup_splash: StartupSplash::new(),
-            ui: AppUiState::default(),
+            ui: NotwigUi::default(),
             extensions,
             audio: None,
             audio_settings,
@@ -292,7 +293,7 @@ impl NotwigApp {
         let mut app = Self {
             workspace,
             startup_splash: StartupSplash::new(),
-            ui: AppUiState::default(),
+            ui: NotwigUi::default(),
             extensions: crate::extensions::ExtensionManager::load(),
             audio: None,
             audio_settings: crate::audio::AudioSettings {
@@ -821,83 +822,11 @@ impl eframe::App for NotwigApp {
             self.ui.registry.register(spec.clone());
         }
         self.ui.apply_selection(&self.workspace.selection);
-        let app_extension =
-            notwig_shell::AppExtension::from_registry(self.workspace.core_extensions());
-        let ui_host = crate::ui_host::UiHost::new(ctx.clone());
-        let (actions, leaves, scene) = {
+        let intents = {
             let ui = &mut self.ui;
             let doc = &self.workspace.doc;
-            ui.prepare_frame(ctx, doc, &runtime);
-            let mut state = notwig_shell::CoreUiState {
-                ui,
-                doc,
-                runtime: &runtime,
-                ctx,
-            };
-            ui_host.draw_core(ctx, ctx.screen_rect(), &app_extension, &mut state)
+            notwig_legacy_ui::to_shell_intents(ui.show(ctx, doc, &runtime))
         };
-        let mut intents = std::mem::take(&mut self.ui.intents);
-        for (key, rect) in leaves {
-            if let Some(panel_id) =
-                key.strip_prefix(notwig_shell::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX)
-            {
-                notwig_shell::paint_extension_bottom_panel_leaf(
-                    &mut self.ui,
-                    ctx,
-                    &self.workspace.doc,
-                    panel_id,
-                    rect,
-                );
-            } else if let Some(rest) = key.strip_prefix(notwig_shell::AUDIO_SUB_EDITOR_LEAF_PREFIX)
-            {
-                if let Some((clip_id, editor_id)) = rest.split_once(':')
-                    && let Ok(uuid) = uuid::Uuid::parse_str(clip_id)
-                {
-                    notwig_shell::paint_audio_sub_editor_leaf(
-                        &mut self.ui,
-                        ctx,
-                        &self.workspace.doc,
-                        &runtime,
-                        notwig_core::ClipId::from_uuid(uuid),
-                        editor_id,
-                        rect,
-                    );
-                }
-            } else if let Some(device_id) = key.strip_prefix(notwig_shell::DEVICE_PANEL_LEAF_PREFIX)
-            {
-                if let Ok(uuid) = uuid::Uuid::parse_str(device_id) {
-                    notwig_shell::paint_device_panel_leaf(
-                        &mut self.ui,
-                        ctx,
-                        &self.workspace.doc,
-                        &runtime,
-                        notwig_core::DeviceId::from_uuid(uuid),
-                        rect,
-                    );
-                }
-            }
-        }
-        ui_host.paint_scene(ctx, &scene);
-        for action in actions {
-            if let Some(command_id) = action.id.strip_prefix("command:") {
-                let context =
-                    notwig_shell::command_context(&self.ui, &self.workspace.doc, &runtime);
-                intents.push(UiIntent::RunExtensionCommand {
-                    command_id: command_id.to_owned(),
-                    context,
-                });
-            } else {
-                match action.id.as_str() {
-                    "play" => intents.push(UiIntent::Play),
-                    "pause" => intents.push(UiIntent::Pause),
-                    "stop" => intents.push(UiIntent::Stop),
-                    "toggle-loop" => intents.push(UiIntent::ToggleLoop),
-                    "toggle-metronome" => intents.push(UiIntent::ToggleMetronome),
-                    "quit" => intents.push(UiIntent::Quit),
-                    _ => {}
-                }
-            }
-        }
         let mut selection_restored = false;
         for intent in intents {
             selection_restored |= matches!(&intent, UiIntent::Undo | UiIntent::Redo);

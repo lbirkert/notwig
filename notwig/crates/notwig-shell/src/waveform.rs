@@ -35,11 +35,11 @@ fn waveform_mode(samples_per_pixel: f64) -> WaveformMode {
 
 /// Gain curve applied to the waveform for display.
 #[derive(Clone, Copy)]
-pub(crate) struct WaveformGain<'a> {
-    pub(crate) curve: &'a Curve,
-    pub(crate) map: TempoMap,
+pub struct WaveformGain<'a> {
+    pub curve: &'a Curve,
+    pub map: TempoMap,
     /// Clip-local time at the first source frame passed to the renderer.
-    pub(crate) local_start: TimeMus,
+    pub local_start: TimeMus,
 }
 
 impl WaveformGain<'_> {
@@ -184,7 +184,7 @@ impl AudioWaveform {
     }
 
     /// Builds one min/max column per panel point for a source range.
-    pub(crate) fn column_peaks(
+    pub fn column_peaks(
         &self,
         source_start: u64,
         source_end: u64,
@@ -319,7 +319,7 @@ fn combine_peak_levels(min: &[f32], max: &[f32]) -> (Vec<f32>, Vec<f32>) {
     (next_min, next_max)
 }
 
-pub(crate) fn draw_waveform(
+pub fn draw_waveform(
     painter: &Painter,
     full_rect: Rect,
     clip_rect: Rect,
@@ -629,3 +629,5 @@ pub mod test_api {
         );
     }
 }
+
+pub use crate::views::audio_editor::panel::fill_waveform_columns;

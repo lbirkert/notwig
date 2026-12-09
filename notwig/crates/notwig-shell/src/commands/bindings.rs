@@ -142,7 +142,7 @@ impl Shortcuts {
     /// still bound to that platform chord. This keeps shell shortcuts and the
     /// clip/MIDI editors using the same rule.
     #[must_use]
-    pub(crate) fn copy_cut_paste_pressed(&self, ctx: &Context) -> (bool, bool, bool) {
+    pub fn copy_cut_paste_pressed(&self, ctx: &Context) -> (bool, bool, bool) {
         let (copy_event, cut_event, paste_event) = ctx.input(|input| {
             (
                 input
