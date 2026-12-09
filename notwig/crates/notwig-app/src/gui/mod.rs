@@ -495,10 +495,14 @@ impl NotwigApp {
             extension_index_loaded: self.extensions.index_loaded(),
             recent_projects: self.recent_projects.clone(),
             project_picker,
+            #[cfg(not(target_arch = "wasm32"))]
             recovery: self.recovery_view(),
+            #[cfg(target_arch = "wasm32")]
+            recovery: None,
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn recovery_view(&self) -> Option<notwig_ext_core::RecoveryView> {
         if !self.workspace.recovery_offered {
             return None;

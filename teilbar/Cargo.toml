@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
   "teilbar",
+  "teilbar-web",
   "teilbar-ext",
   "teilbar-ext-macros",
   "teilbar-ui",

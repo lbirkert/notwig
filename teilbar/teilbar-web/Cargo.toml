@@ -1,0 +1,19 @@
+[package]
+name = "teilbar-web"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/lbirkert/notwig"
+description = "Browser WASM runtime for Teilbar extensions"
+
+[dependencies]
+teilbar = { path = "../teilbar", default-features = false }
+teilbar-ext = { path = "../teilbar-ext", default-features = false }
+bitcode.workspace = true
+serde_json.workspace = true
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+
+[lints]
+workspace = true

@@ -15,7 +15,8 @@ use teilbar_ext::{ExtensionError, RemoteTarget, RuntimeRequest};
 pub struct ExtensionKey(u64);
 
 impl ExtensionKey {
-    pub(crate) const fn from_raw(id: u64) -> Self {
+    /// Creates an id from its numeric value.
+    pub const fn from_raw(id: u64) -> Self {
         Self(id)
     }
     pub const fn get(self) -> u64 {
@@ -33,7 +34,8 @@ impl TaskId {
         self.0
     }
 
-    pub(crate) const fn from_raw(id: u64) -> Self {
+    /// Creates an id from its numeric value.
+    pub const fn from_raw(id: u64) -> Self {
         Self(id)
     }
 }
@@ -49,7 +51,8 @@ impl CallId {
         self.0
     }
 
-    pub(crate) const fn from_raw(id: u64) -> Self {
+    /// Creates an id from its numeric value.
+    pub const fn from_raw(id: u64) -> Self {
         Self(id)
     }
 }

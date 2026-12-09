@@ -2679,6 +2679,7 @@ dependencies = [
  "sha2",
  "teilbar",
  "teilbar-container",
+ "teilbar-web",
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
@@ -4565,6 +4566,18 @@ dependencies = [
  "serde",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "teilbar-web"
+version = "1.0.0"
+dependencies = [
+ "bitcode",
+ "js-sys",
+ "serde_json",
+ "teilbar",
+ "teilbar-ext",
+ "wasm-bindgen",
 ]
 
 [[package]]

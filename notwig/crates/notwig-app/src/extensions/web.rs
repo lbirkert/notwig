@@ -7,9 +7,10 @@ use std::sync::mpsc;
 
 use notwig_core::dsp::{DeviceFactory, DeviceSpec};
 use notwig_ext::{
-    ExtensionArchive, WebExtensionHost, WebExtensionPackage, read_archive, read_extension_files,
+    ExtensionArchive, WebExtensionPackage, read_archive, read_extension_files,
     validate_extension_id,
 };
+use super::web_host::{WebTypedHost, build_runtime};
 use notwig_ext_api::{
     AudioSubEditorDescriptor, AudioSubEditorHost, CommandContext, CommandDescriptor, CommandEffect,
     DevicePanelHost, ExtensionConfig, ExtensionIndexEntry, ExtensionInfo, ExtensionStatus,
@@ -34,7 +35,7 @@ const MAX_ICON_BYTES: usize = 4 * 1024 * 1024;
 pub(crate) struct ExtensionManager {
     config: ExtensionConfig,
     uninstalled: UninstalledExtensions,
-    host: Option<WebExtensionHost>,
+    host: Option<WebTypedHost>,
     infos: Vec<ExtensionInfo>,
     errors: Vec<String>,
     failed_paths: BTreeMap<String, Option<String>>,
@@ -51,7 +52,7 @@ pub(crate) struct ExtensionManager {
 }
 
 struct LoadOutcome {
-    host: WebExtensionHost,
+    host: Option<WebTypedHost>,
     errors: Vec<String>,
     icons: BTreeMap<String, Arc<Vec<u8>>>,
     failed_infos: Vec<ExtensionInfo>,
@@ -103,9 +104,13 @@ impl ExtensionManager {
         let config = self.config.clone();
         let uninstalled = self.uninstalled.clone();
         spawn_local(async move {
-            let (packages, errors, icons, failed_infos, failed_paths) =
+            let (packages, mut errors, icons, failed_infos, failed_paths) =
                 load_packages(&uninstalled).await;
-            let host = WebExtensionHost::load(packages, &config);
+            let host = build_runtime(&packages)
+                .map(|runtime| WebTypedHost::new(Arc::new(runtime)));
+            if host.is_none() {
+                errors.push("Could not load the browser extension runtime.".into());
+            }
             let _ = sender.send(LoadOutcome {
                 host,
                 errors,
@@ -147,14 +152,9 @@ impl ExtensionManager {
         };
         self.load_rx = None;
         self.loading = false;
-        tracing::debug!(
-            count = outcome.host.infos().len(),
-            errors = outcome.errors.len(),
-            "loaded browser extensions"
-        );
-        self.infos = outcome.host.infos().to_vec();
-        self.infos.extend(outcome.failed_infos);
-        self.host = Some(outcome.host);
+        tracing::debug!(errors = outcome.errors.len(), "loaded browser extensions");
+        self.infos = outcome.failed_infos;
+        self.host = outcome.host;
         self.errors = outcome.errors;
         self.icons = outcome.icons;
         self.failed_paths = outcome.failed_paths;
@@ -221,17 +221,11 @@ impl ExtensionManager {
     }
 
     pub(crate) fn commands(&self) -> Vec<CommandDescriptor> {
-        self.host
-            .as_ref()
-            .map(WebExtensionHost::commands)
-            .unwrap_or_default()
+        self.host.as_ref().map(WebTypedHost::commands).unwrap_or_default()
     }
 
     pub(crate) fn audio_sub_editors(&self) -> Vec<AudioSubEditorDescriptor> {
-        self.host
-            .as_ref()
-            .map(WebExtensionHost::audio_sub_editors)
-            .unwrap_or_default()
+        self.host.as_ref().map(WebTypedHost::audio_sub_editors).unwrap_or_default()
     }
 
     pub(crate) fn execute_command(
@@ -244,32 +238,32 @@ impl ExtensionManager {
             .as_ref()
             .ok_or_else(|| "Extension host is not loaded.".to_owned())?;
         host.execute_command(id, context)
-            .map_err(|error| error.to_string())
     }
 
     pub(crate) fn specs(&self) -> Vec<DeviceSpec> {
-        self.host
-            .as_ref()
-            .map(WebExtensionHost::specs)
-            .unwrap_or_default()
+        self.host.as_ref().map(WebTypedHost::specs).unwrap_or_default()
     }
 
     pub(crate) fn factory(&self) -> Option<Arc<dyn DeviceFactory>> {
-        self.host.as_ref().map(WebExtensionHost::factory)
+        self.host.as_ref().map(WebTypedHost::factory)
     }
 
     pub(crate) fn audio_sub_editor_host(&self) -> Option<Box<dyn AudioSubEditorHost>> {
         self.host
             .as_ref()
-            .map(WebExtensionHost::audio_sub_editor_host)
+            .map(|host| Box::new(WebTypedHost::clone_ref(host)) as Box<dyn AudioSubEditorHost>)
     }
 
     pub(crate) fn bottom_panel_host(&self) -> Option<Box<dyn notwig_ext_api::BottomPanelHost>> {
-        self.host.as_ref().map(WebExtensionHost::bottom_panel_host)
+        self.host.as_ref().map(|host| {
+            Box::new(WebTypedHost::clone_ref(host)) as Box<dyn notwig_ext_api::BottomPanelHost>
+        })
     }
 
     pub(crate) fn panel_host(&self) -> Option<Box<dyn DevicePanelHost>> {
-        self.host.as_ref().map(WebExtensionHost::panel_host)
+        self.host
+            .as_ref()
+            .map(|host| Box::new(WebTypedHost::clone_ref(host)) as Box<dyn DevicePanelHost>)
     }
 
     pub(crate) fn engine_runtime(&self) -> Option<crate::engine_build::EngineExtensionRuntime> {

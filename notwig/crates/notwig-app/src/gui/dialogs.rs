@@ -54,6 +54,7 @@ impl NotwigApp {
         self.workspace.status = Some(message);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn effective_recovery_selection(&self) -> Option<PathBuf> {
         if self.workspace.recovery_candidates.is_empty() {
             return self.workspace.bundle.clone();
@@ -74,6 +75,7 @@ impl NotwigApp {
             })
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn recover_autosave(&mut self) {
         if self.workspace.recovery_candidates.is_empty() {
             match self.workspace.recover_latest_autosave() {
@@ -108,6 +110,7 @@ impl NotwigApp {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn discard_recovery(&mut self) {
         if self.workspace.recovery_candidates.is_empty() {
             match self.workspace.discard_recovery() {

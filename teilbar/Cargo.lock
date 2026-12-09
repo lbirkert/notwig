@@ -2838,6 +2838,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "teilbar-web"
+version = "1.0.0"
+dependencies = [
+ "bitcode",
+ "js-sys",
+ "serde_json",
+ "teilbar",
+ "teilbar-ext",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "tempfile"
 version = "3.27.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

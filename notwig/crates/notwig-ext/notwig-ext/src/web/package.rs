@@ -60,6 +60,12 @@ impl WebExtensionPackage {
         })
     }
 
+    /// Returns the WASM entrypoint bytes.
+    #[must_use]
+    pub fn browser_wasm(&self) -> &[u8] {
+        &self.wasm
+    }
+
     /// Returns the extension id.
     #[must_use]
     pub fn id(&self) -> &str {
