@@ -6,10 +6,7 @@ use std::sync::Arc;
 use std::sync::mpsc;
 
 use notwig_core::dsp::{DeviceFactory, DeviceSpec};
-use notwig_ext::{
-    ExtensionArchive, WebExtensionPackage, read_archive, read_extension_files,
-    validate_extension_id,
-};
+use teilbar_web::BrowserPack;
 use super::web_host::{WebTypedHost, build_runtime};
 use notwig_ext_api::{
     AudioSubEditorDescriptor, AudioSubEditorHost, CommandContext, CommandDescriptor, CommandEffect,
@@ -101,7 +98,6 @@ impl ExtensionManager {
         self.loading = true;
         let (sender, receiver) = mpsc::channel();
         self.load_rx = Some(receiver);
-        let config = self.config.clone();
         let uninstalled = self.uninstalled.clone();
         spawn_local(async move {
             let (packages, mut errors, icons, failed_infos, failed_paths) =
@@ -373,10 +369,15 @@ impl ExtensionManager {
                     .await?
                     .ok_or_else(|| format!("{}: not found", download.url))?;
                 verify_sha256(&bytes, &download.hash)?;
-                let archive = read_archive(&bytes, Some(entry.id.as_str()))
-                    .map_err(|error| error.to_string())?;
-                let package = WebExtensionPackage::from_archive(archive.clone())
-                    .map_err(|error| error.to_string())?;
+                let archive = BrowserPack::from_zip(&bytes).map_err(|error| error.to_string())?;
+                if archive.id() != entry.id {
+                    return Err(format!(
+                        "download id mismatch: expected {}, found {}",
+                        entry.id,
+                        archive.id()
+                    ));
+                }
+                let package = archive.clone();
                 let name = package.name().to_owned();
                 let version = package.version().to_owned();
                 install_archive(package.id(), &archive).await?;
@@ -401,9 +402,8 @@ impl ExtensionManager {
         if self.admin_rx.is_some() {
             return Err("An extension operation is already running.".into());
         }
-        let archive = read_archive(&bytes, None).map_err(|error| error.to_string())?;
-        let package = WebExtensionPackage::from_archive(archive.clone())
-            .map_err(|error| error.to_string())?;
+        let archive = BrowserPack::from_zip(&bytes).map_err(|error| error.to_string())?;
+        let package = archive.clone();
         let id = package.id().to_owned();
         let name = package.name().to_owned();
         let version = package.version().to_owned();
@@ -444,7 +444,7 @@ impl ExtensionManager {
             });
             return Ok(());
         }
-        validate_extension_id(id).map_err(|error| error.to_string())?;
+        validate_pack_id(id)?;
         self.config.settings.remove(id);
         self.persist_result()?;
         self.uninstalled.mark(id);
@@ -498,7 +498,7 @@ type ExtensionIcons = BTreeMap<String, Arc<Vec<u8>>>;
 async fn load_packages(
     uninstalled: &UninstalledExtensions,
 ) -> (
-    Vec<WebExtensionPackage>,
+    Vec<BrowserPack>,
     Vec<String>,
     ExtensionIcons,
     Vec<ExtensionInfo>,
@@ -583,9 +583,9 @@ async fn load_packages(
 }
 
 fn insert_package(
-    packages: &mut BTreeMap<String, WebExtensionPackage>,
+    packages: &mut BTreeMap<String, BrowserPack>,
     icons: &mut ExtensionIcons,
-    package: WebExtensionPackage,
+    package: BrowserPack,
     image: Option<Vec<u8>>,
 ) {
     let id = package.id().to_owned();
@@ -593,6 +593,17 @@ fn insert_package(
         icons.entry(id.clone()).or_insert_with(|| Arc::new(image));
     }
     packages.entry(id).or_insert(package);
+}
+
+fn validate_pack_id(id: &str) -> Result<(), String> {
+    if id.trim().is_empty()
+        || id
+            .chars()
+            .any(|c| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')))
+    {
+        return Err(format!("invalid extension id: {id}"));
+    }
+    Ok(())
 }
 
 fn failed_extension_info(id: String, name: String, error: String) -> ExtensionInfo {
@@ -622,7 +633,7 @@ fn stock_package_file_name() -> String {
 
 async fn load_stock_package(
     uninstalled: &UninstalledExtensions,
-) -> Result<Option<(WebExtensionPackage, Option<Vec<u8>>)>, String> {
+) -> Result<Option<(BrowserPack, Option<Vec<u8>>)>, String> {
     let stock_id = "stock:ext-devices-wasm.zip";
     if uninstalled.contains(stock_id) {
         return Ok(None);
@@ -635,29 +646,26 @@ async fn load_stock_package(
         tracing::debug!(url = %url, "stock extension package not found");
         return Ok(None);
     };
-    let archive = read_archive(&bytes, None).map_err(|error| format!("{url}: {error}"))?;
+    let archive = BrowserPack::from_zip(&bytes).map_err(|error| format!("{url}: {error}"))?;
     package_with_image(archive)
         .map(Some)
         .map_err(|error| format!("{url}: {error}"))
 }
 
-async fn load_directory(path: &str) -> Result<(WebExtensionPackage, Option<Vec<u8>>), String> {
+async fn load_directory(path: &str) -> Result<(BrowserPack, Option<Vec<u8>>), String> {
     let files = crate::web::storage::read_opfs_directory_files(path)
         .await?
         .ok_or_else(|| "extension directory is missing".to_string())?;
-    let files = files
-        .into_iter()
-        .map(|(path, bytes)| (PathBuf::from(path), bytes))
-        .collect();
-    let archive = read_extension_files(files, None).map_err(|error| error.to_string())?;
+    let files: BTreeMap<String, Vec<u8>> = files.into_iter().collect();
+    let archive = BrowserPack::from_files(files).map_err(|error| error.to_string())?;
     package_with_image(archive)
 }
 
-async fn migrate_zip(path: &str) -> Result<Option<(WebExtensionPackage, Option<Vec<u8>>)>, String> {
+async fn migrate_zip(path: &str) -> Result<Option<(BrowserPack, Option<Vec<u8>>)>, String> {
     let Some(bytes) = crate::web::storage::read_opfs_optional(path).await? else {
         return Ok(None);
     };
-    let archive = read_archive(&bytes, None).map_err(|error| error.to_string())?;
+    let archive = BrowserPack::from_zip(&bytes).map_err(|error| error.to_string())?;
     let (package, image) = package_with_image(archive.clone())?;
     install_archive(package.id(), &archive).await?;
     if let Err(error) = crate::web::storage::remove_opfs_path(path).await {
@@ -667,26 +675,20 @@ async fn migrate_zip(path: &str) -> Result<Option<(WebExtensionPackage, Option<V
 }
 
 fn package_with_image(
-    archive: ExtensionArchive,
-) -> Result<(WebExtensionPackage, Option<Vec<u8>>), String> {
-    let image = archive
-        .manifest
-        .image
-        .as_deref()
-        .and_then(|path| archive.files.get(Path::new(path)))
-        .cloned();
-    let package = WebExtensionPackage::from_archive(archive).map_err(|error| error.to_string())?;
-    Ok((package, image))
+    archive: BrowserPack,
+) -> Result<(BrowserPack, Option<Vec<u8>>), String> {
+    let image = archive.image().cloned();
+    Ok((archive, image))
 }
 
-async fn install_archive(id: &str, archive: &ExtensionArchive) -> Result<(), String> {
-    validate_extension_id(id).map_err(|error| error.to_string())?;
+async fn install_archive(id: &str, archive: &BrowserPack) -> Result<(), String> {
+    validate_pack_id(id)?;
     let dir = extension_dir(id);
     crate::web::storage::remove_opfs_path(&dir).await?;
     let files: BTreeMap<String, Vec<u8>> = archive
-        .files
+        .files()
         .iter()
-        .map(|(path, bytes)| (opfs_path(path), bytes.clone()))
+        .map(|(path, bytes)| (opfs_path(Path::new(path)), bytes.clone()))
         .collect();
     if let Err(error) = crate::web::storage::write_opfs_files(&dir, &files).await {
         let _ = crate::web::storage::remove_opfs_path(&dir).await;

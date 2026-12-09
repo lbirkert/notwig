@@ -67,7 +67,6 @@ web-sys.workspace = true
 web-time.workspace = true
 tracing-wasm.workspace = true
 tracing-subscriber.workspace = true
-notwig-ext = { workspace = true, default-features = false, features = ["web"] }
 teilbar-web = { path = "../../../teilbar/teilbar-web" }
 
 [lints]

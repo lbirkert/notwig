@@ -14,6 +14,7 @@ bitcode.workspace = true
 serde_json.workspace = true
 js-sys.workspace = true
 wasm-bindgen.workspace = true
+zip = { version = "7", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [lints]
 workspace = true

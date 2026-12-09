@@ -17,7 +17,7 @@ use notwig_core::{
 use teilbar_web::{WebDevice, WebRuntime, WebRuntimeBuilder};
 
 /// Loads browser packages into a Teilbar runtime.
-pub(crate) fn build_runtime(packages: &[notwig_ext::WebExtensionPackage]) -> Option<WebRuntime> {
+pub(crate) fn build_runtime(packages: &[teilbar_web::BrowserPack]) -> Option<WebRuntime> {
     let mut builder = WebRuntimeBuilder::new();
     for package in packages {
         builder = builder.add_wasm_bytes(package.id(), package.browser_wasm());

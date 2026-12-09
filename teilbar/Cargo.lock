@@ -2847,6 +2847,7 @@ dependencies = [
  "teilbar",
  "teilbar-ext",
  "wasm-bindgen",
+ "zip",
 ]
 
 [[package]]

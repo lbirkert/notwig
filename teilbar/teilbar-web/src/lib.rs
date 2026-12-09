@@ -25,6 +25,9 @@ impl std::error::Error for WebError {}
 mod call_state;
 mod glue;
 mod instance;
+mod pack;
 mod runtime;
 
 pub use runtime::{WebDevice, WebRuntime, WebRuntimeBuilder};
+
+pub use pack::BrowserPack;
