@@ -193,14 +193,14 @@ impl ShellRegion for BuilderShellRegion {
                 .max(0.0);
             if let Some(arranger) = self.arranger.clone() {
                 let arranger_ui = main.child_sized(vec2(main_width, arranger_height));
-                let arranger_ui = match notwig_contracts::block_on(arranger.draw(state, arranger_ui))
-                {
-                    Ok(arranger_ui) => arranger_ui,
-                    Err(_error) => main.child_at(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        vec2(main_width, arranger_height),
-                    )),
-                };
+                let arranger_ui =
+                    match notwig_contracts::block_on(arranger.draw(state, arranger_ui)) {
+                        Ok(arranger_ui) => arranger_ui,
+                        Err(_error) => main.child_at(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            vec2(main_width, arranger_height),
+                        )),
+                    };
                 main.add(arranger_ui);
                 if editor_height > 0.0 {
                     let mut handle = main.child_sized(vec2(main_width, handle_height));

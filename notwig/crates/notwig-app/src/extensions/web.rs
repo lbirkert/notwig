@@ -5,13 +5,13 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc;
 
-use notwig_core::dsp::{DeviceFactory, DeviceSpec};
-use teilbar_web::BrowserPack;
 use super::web_host::{WebTypedHost, build_runtime};
 use notwig_contracts::{
     AudioSubEditorDescriptor, AudioSubEditorHost, CommandContext, CommandDescriptor, CommandEffect,
     DevicePanelHost, ExtensionConfig, ExtensionIndexEntry, ExtensionInfo, ExtensionStatus,
 };
+use notwig_core::dsp::{DeviceFactory, DeviceSpec};
+use teilbar_web::BrowserPack;
 use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::spawn_local;
 
@@ -102,8 +102,7 @@ impl ExtensionManager {
         spawn_local(async move {
             let (packages, mut errors, icons, failed_infos, failed_paths) =
                 load_packages(&uninstalled).await;
-            let host = build_runtime(&packages)
-                .map(|runtime| WebTypedHost::new(Arc::new(runtime)));
+            let host = build_runtime(&packages).map(|runtime| WebTypedHost::new(Arc::new(runtime)));
             if host.is_none() {
                 errors.push("Could not load the browser extension runtime.".into());
             }
@@ -217,11 +216,17 @@ impl ExtensionManager {
     }
 
     pub(crate) fn commands(&self) -> Vec<CommandDescriptor> {
-        self.host.as_ref().map(WebTypedHost::commands).unwrap_or_default()
+        self.host
+            .as_ref()
+            .map(WebTypedHost::commands)
+            .unwrap_or_default()
     }
 
     pub(crate) fn audio_sub_editors(&self) -> Vec<AudioSubEditorDescriptor> {
-        self.host.as_ref().map(WebTypedHost::audio_sub_editors).unwrap_or_default()
+        self.host
+            .as_ref()
+            .map(WebTypedHost::audio_sub_editors)
+            .unwrap_or_default()
     }
 
     pub(crate) fn execute_command(
@@ -237,7 +242,10 @@ impl ExtensionManager {
     }
 
     pub(crate) fn specs(&self) -> Vec<DeviceSpec> {
-        self.host.as_ref().map(WebTypedHost::specs).unwrap_or_default()
+        self.host
+            .as_ref()
+            .map(WebTypedHost::specs)
+            .unwrap_or_default()
     }
 
     pub(crate) fn factory(&self) -> Option<Arc<dyn DeviceFactory>> {
@@ -674,9 +682,7 @@ async fn migrate_zip(path: &str) -> Result<Option<(BrowserPack, Option<Vec<u8>>)
     Ok(Some((package, image)))
 }
 
-fn package_with_image(
-    archive: BrowserPack,
-) -> Result<(BrowserPack, Option<Vec<u8>>), String> {
+fn package_with_image(archive: BrowserPack) -> Result<(BrowserPack, Option<Vec<u8>>), String> {
     let image = archive.image().cloned();
     Ok((archive, image))
 }

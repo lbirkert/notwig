@@ -1,4 +1,3 @@
-
 use teilbar_ext::ExtensionPackConfig;
 use teilbar_ext::{teilbar_ext_point, teilbar_ext_trait};
 
@@ -12,7 +11,10 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
 /// Commands contributed by extensions and by the built-in catalog.
 #[teilbar_ext_trait]
 pub trait Command {
-    async fn descriptor(&self, cx: &::teilbar_ext::Cx) -> Result<notwig_core::extension_command::CommandDescriptor, ::teilbar_ext::ExtensionError>;
+    async fn descriptor(
+        &self,
+        cx: &::teilbar_ext::Cx,
+    ) -> Result<notwig_core::extension_command::CommandDescriptor, ::teilbar_ext::ExtensionError>;
 
     async fn execute(
         &self,
@@ -132,7 +134,10 @@ pub struct BottomPanelEp;
 /// Extension-drawn device panel keyed by device type id.
 #[teilbar_ext_trait]
 pub trait DevicePanel {
-    async fn descriptor(&self, cx: &::teilbar_ext::Cx) -> Result<String, ::teilbar_ext::ExtensionError>;
+    async fn descriptor(
+        &self,
+        cx: &::teilbar_ext::Cx,
+    ) -> Result<String, ::teilbar_ext::ExtensionError>;
 
     async fn draw(
         &self,
@@ -144,4 +149,3 @@ pub trait DevicePanel {
 /// Host point id for device panels.
 #[teilbar_ext_point(PACK, DevicePanel, id = "notwig.device_panel", count = 0..)]
 pub struct DevicePanelEp;
-

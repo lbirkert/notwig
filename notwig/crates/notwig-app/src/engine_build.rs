@@ -6,6 +6,7 @@ use std::sync::mpsc;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
 
+use notwig_contracts::ExtensionSettings;
 use notwig_core::dsp::{
     CompiledPlan, CompositeDeviceFactory, DeviceFactory, EngineCaps, StockDeviceFactory,
 };
@@ -13,7 +14,6 @@ use notwig_core::protocol::PlaybackSchedule;
 use notwig_core::{AssetId, AudioAssetBuffer, DeviceId, ProjectDoc};
 use notwig_engine::plugins::{PluginDescriptor, PluginState};
 use notwig_engine::{Engine, EngineConfig, PluginDeviceFactory, PreparedRuntime, TransportRuntime};
-use notwig_contracts::ExtensionSettings;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::engine_process::WireBuild;

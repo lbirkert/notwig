@@ -1,10 +1,10 @@
 //! MIDI humanize command.
 
-use notwig_core::Norm01;
-use notwig_core::time::TimeMus;
 use notwig_contracts::{
     CommandContext, CommandDescriptor, CommandEdit, CommandEffect, ExtensionError, notwig_ext_impl,
 };
+use notwig_core::Norm01;
+use notwig_core::time::TimeMus;
 
 /// Humanize command id.
 pub const HUMANIZE_COMMAND_ID: &str = "notwig.ext.example.humanize";

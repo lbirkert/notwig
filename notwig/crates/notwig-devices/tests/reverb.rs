@@ -1,10 +1,10 @@
-use notwig_core::DeviceKind;
-use notwig_core::dsp::ContainerRouting;
 use notwig_contracts::{
     DeviceExtension, DeviceMeterSnapshot, PanelFrame, PanelInput, PanelModifiers, ThemeSnapshot,
     egui, panel_frame,
 };
-use notwig_ext_devices::{
+use notwig_core::DeviceKind;
+use notwig_core::dsp::ContainerRouting;
+use notwig_devices::{
     REVERB_TYPE_ID, ReverbDevice, reverb_damping_id, reverb_mix_id, reverb_predelay_id,
     reverb_size_id, reverb_type_id, reverb_width_id,
 };

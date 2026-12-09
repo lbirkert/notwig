@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
+use notwig_contracts::DeviceMeterSnapshot;
 use notwig_core::{DeviceId, RtEvent, TrackId};
 use notwig_engine::Engine;
-use notwig_contracts::DeviceMeterSnapshot;
 use notwig_shell::MeterValues;
 
 use crate::clock::Instant;

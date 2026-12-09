@@ -1,10 +1,10 @@
-use notwig_core::DeviceKind;
-use notwig_core::dsp::DeviceUiSpec;
 use notwig_contracts::{
     DeviceExtension, DeviceMeterSnapshot, NoteEvent, NoteKind, PanelFrame, PanelInput,
     PanelModifiers, ThemeSnapshot, egui, panel_frame,
 };
-use notwig_ext_devices::{
+use notwig_core::DeviceKind;
+use notwig_core::dsp::DeviceUiSpec;
+use notwig_devices::{
     SYNTH_TYPE_ID, SynthDevice, synth_attack_id, synth_decay_id, synth_oscillator_id,
     synth_release_id, synth_sustain_id,
 };

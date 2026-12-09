@@ -2,7 +2,7 @@ use notwig_contracts::{
     DeviceExtension, DeviceMeterSnapshot, PanelInput, PanelModifiers, ThemeSnapshot, egui,
     panel_frame,
 };
-use notwig_ext_devices::{GAIN_TYPE_ID, GainDevice, gain_id};
+use notwig_devices::{GAIN_TYPE_ID, GainDevice, gain_id};
 
 #[test]
 fn gain_device_draws_a_valid_frame() {

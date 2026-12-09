@@ -393,7 +393,10 @@ impl Workspace {
     }
 
     /// Replaces the active clipboard provider.
-    pub fn set_clipboard_provider(&mut self, provider: Box<dyn notwig_contracts::ClipboardProvider>) {
+    pub fn set_clipboard_provider(
+        &mut self,
+        provider: Box<dyn notwig_contracts::ClipboardProvider>,
+    ) {
         self.extensions
             .replace(
                 notwig_contracts::EP_NOTWIG_CLIPBOARD,

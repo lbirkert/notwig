@@ -1,6 +1,3 @@
-use notwig_core::Curve;
-use notwig_core::Norm01;
-use notwig_core::time::TimeMus;
 use notwig_contracts::{
     AudioSubEditorContext, AudioSubEditorExtensionRequest, AudioSubEditorExtensionResponse,
     AudioSubEditorFrame, BottomPanelContext, BottomPanelExtensionRequest,
@@ -8,6 +5,9 @@ use notwig_contracts::{
     EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR, EP_NOTWIG_BOTTOM_PANEL, Extension, ExtensionError,
     RemoteTarget, RpcTransport, RuntimeRequest, SharedRpcTransport,
 };
+use notwig_core::Curve;
+use notwig_core::Norm01;
+use notwig_core::time::TimeMus;
 use notwig_ext_example::{
     EXAMPLE_PANEL_ID, ExampleBottomPanel, HUMANIZE_COMMAND_ID, HumanizeCommandExtension,
     OPEN_EXAMPLE_PANEL_COMMAND_ID, OpenExamplePanelCommandExtension, PAN_SUB_EDITOR_ID,

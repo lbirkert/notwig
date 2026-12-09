@@ -31,9 +31,10 @@
 #![deny(unsafe_code)]
 
 // Lets proc-macro expansions inside this crate refer to `::notwig_ext_api`.
-extern crate self as notwig_ext_api;
 extern crate self as notwig_contracts;
+extern crate self as notwig_ext_api;
 
+pub use legacy_device::LegacyDeviceAdapter;
 pub use notwig_core::{extension_audio, extension_bottom, extension_command};
 
 pub mod abi;
@@ -55,6 +56,7 @@ pub mod extension_point;
 pub mod extension_ui;
 pub mod geometry;
 pub mod index;
+pub mod legacy_device;
 pub mod lifecycle;
 pub mod line_editor;
 pub mod manifest;
@@ -155,7 +157,6 @@ pub use rpc::{
 };
 pub use runtime::{RuntimeRequest, RuntimeResponse};
 pub use serde;
-pub use teilbar_ext;
 pub use sidebar::{
     EP_NOTWIG_SIDEBAR, SidebarExtension, SidebarExtensionDispatcher, SidebarExtensionHandle,
     SidebarExtensionRequest, SidebarExtensionResponse,
@@ -163,6 +164,7 @@ pub use sidebar::{
 pub use snap::{SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, snap_step_label, snap_time};
 pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};
 pub use task::{Cx, HostApi, HostCallRequest, HostCalls, Task, TaskPoll, block_on};
+pub use teilbar_ext;
 pub use timeline_grid::TimelineGrid;
 
 pub use ui_builder::{

@@ -1,5 +1,5 @@
-use notwig_core::protocol::CommandPayload;
 use notwig_contracts::{CommandEdit, CommandEffect, CommandUiRequest, MAX_COMMAND_EDITS};
+use notwig_core::protocol::CommandPayload;
 
 use super::{UndoPolicy, Workspace};
 

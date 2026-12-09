@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use egui::emath::{Pos2, Rect, vec2};
+use notwig_contracts::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_core::ids::{Asset, Clip, DeviceChain, Track};
 use notwig_core::protocol::{Command, CommandPayload};
 use notwig_core::sequencer::{AudioClipData, AudioSlice, ClipKind, ClipPayload, MidiClipData};
@@ -8,7 +9,6 @@ use notwig_core::tracks::TrackKind;
 use notwig_core::{
     AssetEntry, AssetKind, Db, Id, Meta, ProjectDoc, RangeMus, SampleRate, SliceId, TimeMus, apply,
 };
-use notwig_contracts::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_shell::{
     AppExtension, AppUiState, ArrangerRegion, AudioEditorBottomPanelRegion, AudioSubEditor,
     AutomationEditorRegion, AutomationEditorState, BuilderArrangerRegion, BuilderAudioEditorRegion,
@@ -1667,10 +1667,7 @@ fn builder_shell_draws_the_recovery_window() {
     assert!(ui.size().y > 0.0);
 }
 
-fn find_placed_label(
-    node: &notwig_shell::ui_layout::PlacedNode,
-    text: &str,
-) -> Option<egui::Rect> {
+fn find_placed_label(node: &notwig_shell::ui_layout::PlacedNode, text: &str) -> Option<egui::Rect> {
     if let notwig_shell::ui_layout::PlacedKind::Label {
         text: node_text, ..
     } = &node.kind
@@ -5929,10 +5926,7 @@ fn builder_arranger_track_header_toggles_automation_lanes() {
     let ui = block_on(region.draw(&mut state, UiBuilder::new(rect, UiInput::default()))).unwrap();
     let scene = ui.scene(egui::vec2(800.0, 600.0));
     let row = *ui_state.track_rows.get(&track).expect("track row");
-    fn find_a(
-        node: &notwig_shell::ui_layout::PlacedNode,
-        row: egui::Rect,
-    ) -> Option<egui::Rect> {
+    fn find_a(node: &notwig_shell::ui_layout::PlacedNode, row: egui::Rect) -> Option<egui::Rect> {
         if let notwig_shell::ui_layout::PlacedKind::Label { text, .. } = &node.kind
             && text == "A"
             && row.contains(node.rect.center())

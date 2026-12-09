@@ -4,11 +4,11 @@ use std::sync::Arc;
 
 use notwig_contracts::device::{decode_device_spec, encode_note_events, param_id_for};
 use notwig_contracts::{AudioSubEditorEp, BottomPanelEp, CommandsEp, DevicePanelEp};
-use notwig_core::extension_audio::AudioSubEditorHost;
-use notwig_core::extension_bottom::BottomPanelHost;
 use notwig_core::dsp::devices::{DeviceProcessor, Latency, ProcessContext, ProcessStatus};
 use notwig_core::dsp::graph::{CompiledPlan, GraphError, PlanDevice};
 use notwig_core::dsp::{DeviceFactory, DeviceSpec};
+use notwig_core::extension_audio::AudioSubEditorHost;
+use notwig_core::extension_bottom::BottomPanelHost;
 use notwig_core::{
     AudioSubEditorContext, AudioSubEditorDescriptor, AudioSubEditorFrame, BottomPanelContext,
     BottomPanelFrame, CommandContext, CommandDescriptor, CommandEffect, DeviceDrawContext,
@@ -168,7 +168,11 @@ impl std::fmt::Debug for WebDeviceFactory {
 }
 
 impl DeviceFactory for WebDeviceFactory {
-    fn create(&self, _plan: &CompiledPlan, device: &PlanDevice) -> Option<Box<dyn DeviceProcessor>> {
+    fn create(
+        &self,
+        _plan: &CompiledPlan,
+        device: &PlanDevice,
+    ) -> Option<Box<dyn DeviceProcessor>> {
         let instance = self.runtime.device(&device.type_id)?.clone();
         Some(Box::new(WebDeviceProcessor {
             device: instance,
@@ -183,7 +187,10 @@ struct WebDeviceProcessor {
 }
 
 impl DeviceProcessor for WebDeviceProcessor {
-    fn prepare(&mut self, config: notwig_core::dsp::devices::RenderConfig) -> Result<(), GraphError> {
+    fn prepare(
+        &mut self,
+        config: notwig_core::dsp::devices::RenderConfig,
+    ) -> Result<(), GraphError> {
         self.events.reserve(1024);
         self.device
             .prepare(config.sample_rate, config.max_block_size as u32)

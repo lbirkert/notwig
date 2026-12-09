@@ -848,8 +848,7 @@ impl eframe::App for NotwigApp {
                     panel_id,
                     rect,
                 );
-            } else if let Some(rest) =
-                key.strip_prefix(notwig_shell::AUDIO_SUB_EDITOR_LEAF_PREFIX)
+            } else if let Some(rest) = key.strip_prefix(notwig_shell::AUDIO_SUB_EDITOR_LEAF_PREFIX)
             {
                 if let Some((clip_id, editor_id)) = rest.split_once(':')
                     && let Ok(uuid) = uuid::Uuid::parse_str(clip_id)
@@ -864,8 +863,7 @@ impl eframe::App for NotwigApp {
                         rect,
                     );
                 }
-            } else if let Some(device_id) =
-                key.strip_prefix(notwig_shell::DEVICE_PANEL_LEAF_PREFIX)
+            } else if let Some(device_id) = key.strip_prefix(notwig_shell::DEVICE_PANEL_LEAF_PREFIX)
             {
                 if let Ok(uuid) = uuid::Uuid::parse_str(device_id) {
                     notwig_shell::paint_device_panel_leaf(

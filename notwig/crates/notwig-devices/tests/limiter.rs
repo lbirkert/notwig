@@ -1,9 +1,9 @@
-use notwig_core::dsp::DeviceUiSpec;
 use notwig_contracts::{
     DeviceExtension, DeviceMeterSnapshot, PanelFrame, PanelInput, PanelModifiers, ThemeSnapshot,
     egui, panel_frame,
 };
-use notwig_ext_devices::{LOOKAHEAD_SAMPLES, LimiterDevice, TYPE_ID, release_id, threshold_id};
+use notwig_core::dsp::DeviceUiSpec;
+use notwig_devices::{LOOKAHEAD_SAMPLES, LimiterDevice, TYPE_ID, release_id, threshold_id};
 
 fn draw(meter: DeviceMeterSnapshot) -> PanelFrame {
     let mut limiter = LimiterDevice::new();

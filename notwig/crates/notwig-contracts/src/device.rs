@@ -77,7 +77,6 @@ pub trait DeviceExtension: Send + 'static {
     }
 }
 
-
 /// Stable prefix for the host-defined device descriptor bytes.
 pub const DEVICE_DESCRIPTOR_VERSION: u32 = 1;
 
@@ -120,4 +119,3 @@ pub fn encode_note_events(events: &[notwig_core::dsp::devices::NoteEvent], out: 
         out.extend_from_slice(&event.velocity.to_le_bytes());
     }
 }
-

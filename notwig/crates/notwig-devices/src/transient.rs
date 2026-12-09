@@ -3,10 +3,10 @@
 use std::time::Duration;
 
 use egui::{Align2, FontId, Sense, Stroke, Vec2};
-use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
-use notwig_core::{DeviceKind, ParamId, ParamValue, SchemaVersion};
 use notwig_contracts::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
 use notwig_contracts::{dropdown, palette, section};
+use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
+use notwig_core::{DeviceKind, ParamId, ParamValue, SchemaVersion};
 use uuid::Uuid;
 
 use crate::dynamics::PeakMeter;

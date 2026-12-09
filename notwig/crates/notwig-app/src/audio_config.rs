@@ -77,10 +77,9 @@ impl From<&AudioSettings> for PersistedAudioSettings {
 
 impl From<PersistedAudioSettings> for AudioSettings {
     fn from(settings: PersistedAudioSettings) -> Self {
-        let low_latency_block_size = settings.low_latency_block_size.clamp(
-            16,
-            notwig_shell::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY,
-        );
+        let low_latency_block_size = settings
+            .low_latency_block_size
+            .clamp(16, notwig_shell::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY);
         let block_size = if settings.block_size == 0 {
             DEFAULT_BLOCK_SIZE
         } else {
@@ -249,10 +248,9 @@ pub fn validated(
     if settings.block_size == 0 {
         settings.block_size = DEFAULT_BLOCK_SIZE;
     }
-    settings.low_latency_block_size = settings.low_latency_block_size.clamp(
-        16,
-        notwig_shell::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY,
-    );
+    settings.low_latency_block_size = settings
+        .low_latency_block_size
+        .clamp(16, notwig_shell::MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY);
     settings.block_size = settings
         .block_size
         .clamp(16, notwig_shell::MAX_AUDIO_BLOCK_SIZE)

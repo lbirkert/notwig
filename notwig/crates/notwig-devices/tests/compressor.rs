@@ -1,8 +1,8 @@
 mod common;
 
-use notwig_core::DeviceKind;
 use notwig_contracts::DeviceExtension;
-use notwig_ext_devices::{
+use notwig_core::DeviceKind;
+use notwig_devices::{
     COMPRESSOR_TYPE_ID, CompressorDevice, compressor_attack_id, compressor_knee_id,
     compressor_makeup_id, compressor_mix_id, compressor_ratio_id, compressor_release_id,
     compressor_threshold_id,

@@ -6,6 +6,7 @@ use crate::clock::Instant;
 use crate::engine_build::EngineBuild;
 use crate::history::History;
 use crate::plugins::{PluginCatalog, plugin_entries};
+use notwig_contracts::{CoreExtensionRegistry, EP_NOTWIG_CLIPBOARD};
 use notwig_core::dsp::{DeviceFactory, DeviceSpec, MonitorRegistry};
 use notwig_core::{
     ArrangerSelection, AssetId, AudioAssetBuffer, DeviceId, Id, Meta, ProjectDoc, ProjectSelection,
@@ -13,7 +14,6 @@ use notwig_core::{
 };
 use notwig_engine::EngineControl;
 use notwig_engine::plugins::{PluginDescriptor, PluginState};
-use notwig_contracts::{CoreExtensionRegistry, EP_NOTWIG_CLIPBOARD};
 use notwig_shell::{
     ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion, BuilderArrangerRegion,
     BuilderAudioEditorRegion, BuilderAutomationEditorRegion, BuilderDeviceEditorRegion,

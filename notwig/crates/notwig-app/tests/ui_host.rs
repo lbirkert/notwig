@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use egui::RawInput;
 use notwig_app::ui_host::UiHost;
+use notwig_contracts::{CoreExtensionRegistry, ExtensionError, Task, UiBuilder};
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_contracts::{CoreExtensionRegistry, ExtensionError, Task, UiBuilder};
 use notwig_shell::{AppUiState, CoreUiState, EP_CORE_SHELL, RuntimeView, ShellRegion};
 use uuid::Uuid;
 

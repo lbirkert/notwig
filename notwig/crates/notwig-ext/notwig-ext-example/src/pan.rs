@@ -2,11 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use notwig_core::Curve;
 use notwig_contracts::{
     AudioSubEditorContext, AudioSubEditorDescriptor, AudioSubEditorResponse, CommandEdit,
     CommandEffect, notwig_ext_impl,
 };
+use notwig_core::Curve;
 
 /// Clip pan sub-editor id.
 pub const PAN_SUB_EDITOR_ID: &str = "notwig.ext.example.pan";
