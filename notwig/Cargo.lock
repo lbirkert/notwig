@@ -2666,7 +2666,6 @@ dependencies = [
  "notwig-contracts",
  "notwig-core",
  "notwig-engine",
- "notwig-legacy-ui",
  "notwig-project",
  "notwig-shell",
  "notwig-ui",
@@ -2817,6 +2816,7 @@ dependencies = [
  "notwig-core",
  "notwig-ui",
  "serde",
+ "teilbar-ui",
  "thiserror 2.0.21",
  "uuid",
 ]

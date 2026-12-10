@@ -1262,41 +1262,40 @@ impl ArrangerRegion for BuilderArrangerRegion {
         }
         drop(resizing);
 
-        let scroll_rect = Rect::from_min_size(
+        let controls_width = 62.0;
+        let scroll_rect = Rect::from_min_max(
             Pos2::new(area.left(), area.bottom() - SCROLLBAR_HEIGHT),
-            vec2(size.x, SCROLLBAR_HEIGHT),
+            Pos2::new(area.right() - controls_width, area.bottom()),
         );
-        canvas.paint_rect_at(Pos2::ZERO, scroll_rect, Some(theme.panel), None, 0.0);
+        let track_rect = Rect::from_min_max(
+            Pos2::new(
+                scroll_rect.left() + header_width + 4.0,
+                scroll_rect.top() + 4.0,
+            ),
+            Pos2::new(scroll_rect.right() - 4.0, scroll_rect.bottom() - 4.0),
+        );
         let ppb = state.ui.state.viewport.pixels_per_beat.max(0.001);
-        let visible_beats = f64::from(lane_width) / f64::from(ppb);
-        let view_start = state.ui.state.viewport.start.as_f64();
+        let visible_beats = f64::from(track_rect.width().max(1.0)) / f64::from(ppb);
         let content_end = state
             .doc
             .arranger
             .clips
             .values()
             .map(|clip| clip.range.end.as_f64())
-            .fold(view_start + visible_beats, f64::max)
-            .max(visible_beats);
-        let total = content_end
-            .max(view_start + visible_beats)
-            .max(visible_beats);
-        let thumb_width = (visible_beats / total * f64::from(scroll_rect.width()))
-            .clamp(24.0, f64::from(scroll_rect.width()));
-        let thumb_x = ((view_start / total) * f64::from(scroll_rect.width()))
-            .clamp(0.0, f64::from(scroll_rect.width()) - thumb_width);
-        let thumb = Rect::from_min_size(
-            Pos2::new(scroll_rect.left() + thumb_x as f32, scroll_rect.top() + 3.0),
-            vec2(thumb_width as f32, SCROLLBAR_HEIGHT - 6.0),
-        );
-        canvas.paint_rect_at(Pos2::ZERO, thumb, Some(theme.accent_dim), None, 3.0);
-        if (pointer_pressed || pointer_down)
-            && let Some(pos) = pointer
-            && scroll_rect.contains(pos)
-        {
-            let ratio = f64::from((pos.x - scroll_rect.left()) / scroll_rect.width().max(1.0));
-            let start =
-                (ratio * total - visible_beats * 0.5).clamp(0.0, (total - visible_beats).max(0.0));
+            .fold(8.0_f64, f64::max)
+            + 4.0;
+        if let Some(start) = teilbar_ui::widgets::horizontal_scrollbar(
+            &mut canvas,
+            scroll_rect,
+            track_rect,
+            content_end,
+            visible_beats,
+            state.ui.state.viewport.start.as_f64(),
+            "arranger_hscroll",
+            theme.panel_light,
+            theme.grid,
+            theme.text_muted,
+        ) {
             state.ui.state.viewport.start = crate::beats_to_time(start);
         }
 

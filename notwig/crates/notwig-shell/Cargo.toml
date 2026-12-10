@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 notwig-core = { workspace = true, default-features = false }
 notwig-ui.workspace = true
+teilbar-ui = { path = "../../../teilbar/teilbar-ui" }
 notwig-contracts.workspace = true
 serde.workspace = true
 thiserror.workspace = true
