@@ -209,126 +209,118 @@ impl ShellRegion for BuilderShellRegion {
                         )),
                     };
                 main.add(arranger_ui);
-                if editor_height > 0.0 {
-                    let mut handle = main.child_sized(vec2(main_width, handle_height));
-                    let handle_response = notwig_ui::widgets::resize_handle_axis(
-                        &mut handle,
-                        "editor.panel.resize",
-                        vec2(main_width, handle_height),
-                        true,
-                    );
-                    if handle_response.dragged() {
-                        state.ui.editor_panel_height = (state.ui.editor_panel_height
-                            - handle_response.drag_delta().y)
-                            .clamp(120.0, (body_height - extension_height - 120.0).max(120.0));
-                    }
-                    notwig_ui::widgets::tooltip(
-                        &mut handle,
-                        &handle_response,
-                        "Drag down to close",
-                    );
-                    main.add(handle);
-                    let editor_ui = if let Some(automation_editor) = self.automation_editor.clone()
-                        && automation_open
-                    {
-                        let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                        match notwig_contracts::block_on(automation_editor.draw(state, editor_ui)) {
-                            Ok(editor_ui) => editor_ui,
-                            Err(_error) => main.child_at(egui::Rect::from_min_size(
-                                egui::Pos2::ZERO,
-                                vec2(main_width, editor_height),
-                            )),
-                        }
-                    } else if let Some(device_editor) = self.device_editor.clone()
-                        && device_open
-                    {
-                        let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                        match notwig_contracts::block_on(device_editor.draw(state, editor_ui)) {
-                            Ok(editor_ui) => editor_ui,
-                            Err(_error) => main.child_at(egui::Rect::from_min_size(
-                                egui::Pos2::ZERO,
-                                vec2(main_width, editor_height),
-                            )),
-                        }
-                    } else if let Some(audio_editor) = self.audio_editor.clone()
-                        && audio_open
-                    {
-                        let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                        match notwig_contracts::block_on(audio_editor.draw(state, editor_ui)) {
-                            Ok(editor_ui) => editor_ui,
-                            Err(_error) => main.child_at(egui::Rect::from_min_size(
-                                egui::Pos2::ZERO,
-                                vec2(main_width, editor_height),
-                            )),
-                        }
-                    } else if let Some(midi_editor) = self.midi_editor.clone()
-                        && midi_open
-                    {
-                        let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                        match notwig_contracts::block_on(midi_editor.draw(state, editor_ui)) {
-                            Ok(editor_ui) => editor_ui,
-                            Err(_error) => main.child_at(egui::Rect::from_min_size(
-                                egui::Pos2::ZERO,
-                                vec2(main_width, editor_height),
-                            )),
-                        }
-                    } else {
-                        main.child_at(egui::Rect::from_min_size(
+            }
+            if editor_height > 0.0 {
+                let mut handle = main.child_sized(vec2(main_width, handle_height));
+                let handle_response = notwig_ui::widgets::resize_handle_axis(
+                    &mut handle,
+                    "editor.panel.resize",
+                    vec2(main_width, handle_height),
+                    true,
+                );
+                if handle_response.dragged() {
+                    state.ui.editor_panel_height = (state.ui.editor_panel_height
+                        - handle_response.drag_delta().y)
+                        .clamp(120.0, (body_height - extension_height - 120.0).max(120.0));
+                }
+                notwig_ui::widgets::tooltip(&mut handle, &handle_response, "Drag down to close");
+                main.add(handle);
+                let editor_ui = if let Some(automation_editor) = self.automation_editor.clone()
+                    && automation_open
+                {
+                    let editor_ui = main.child_sized(vec2(main_width, editor_height));
+                    match notwig_contracts::block_on(automation_editor.draw(state, editor_ui)) {
+                        Ok(editor_ui) => editor_ui,
+                        Err(_error) => main.child_at(egui::Rect::from_min_size(
                             egui::Pos2::ZERO,
                             vec2(main_width, editor_height),
-                        ))
-                    };
-                    main.add(editor_ui);
-                }
-                if extension_panel.is_some() {
-                    let mut handle = main.child_sized(vec2(main_width, extension_handle_height));
-                    let handle_response = notwig_ui::widgets::resize_handle_axis(
-                        &mut handle,
-                        "extension.panel.resize",
-                        vec2(main_width, extension_handle_height),
-                        true,
-                    );
-                    if handle_response.dragged() {
-                        state.ui.extension_panel_height = (extension_height
-                            - handle_response.drag_delta().y)
-                            .clamp(100.0, (body_height - 240.0).max(100.0));
+                        )),
                     }
-                    notwig_ui::widgets::tooltip(
-                        &mut handle,
-                        &handle_response,
-                        "Drag down to close",
-                    );
-                    main.add(handle);
-                }
-                if let Some(panel_id) = extension_panel {
-                    let theme = Theme::default();
-                    let mut panel = main.child_sized(vec2(main_width, extension_height));
-                    let mut column = panel.column(4.0, Padding::same(6.0));
-                    let mut header = column.row(8.0, Padding::ZERO);
-                    header.label_with_style(
-                        "Extension Panel",
-                        UiTextStyle {
-                            font: UiFont::proportional(13.0),
-                            color: theme.text,
-                        },
-                    );
-                    if header
-                        .button_with_id("extension_bottom_panel.close", "Close")
-                        .pressed()
-                    {
-                        state.ui.close_extension_bottom_panel();
+                } else if let Some(device_editor) = self.device_editor.clone()
+                    && device_open
+                {
+                    let editor_ui = main.child_sized(vec2(main_width, editor_height));
+                    match notwig_contracts::block_on(device_editor.draw(state, editor_ui)) {
+                        Ok(editor_ui) => editor_ui,
+                        Err(_error) => main.child_at(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            vec2(main_width, editor_height),
+                        )),
                     }
-                    column.add(header);
-                    column.guest_egui(
-                        format!(
-                            "{}{panel_id}",
-                            crate::views::bottom_panel::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX
-                        ),
-                        vec2(main_width - 12.0, (extension_height - 44.0).max(1.0)),
-                    );
-                    panel.add(column);
-                    main.add(panel);
+                } else if let Some(audio_editor) = self.audio_editor.clone()
+                    && audio_open
+                {
+                    let editor_ui = main.child_sized(vec2(main_width, editor_height));
+                    match notwig_contracts::block_on(audio_editor.draw(state, editor_ui)) {
+                        Ok(editor_ui) => editor_ui,
+                        Err(_error) => main.child_at(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            vec2(main_width, editor_height),
+                        )),
+                    }
+                } else if let Some(midi_editor) = self.midi_editor.clone()
+                    && midi_open
+                {
+                    let editor_ui = main.child_sized(vec2(main_width, editor_height));
+                    match notwig_contracts::block_on(midi_editor.draw(state, editor_ui)) {
+                        Ok(editor_ui) => editor_ui,
+                        Err(_error) => main.child_at(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            vec2(main_width, editor_height),
+                        )),
+                    }
+                } else {
+                    main.child_at(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        vec2(main_width, editor_height),
+                    ))
+                };
+                main.add(editor_ui);
+            }
+            if extension_panel.is_some() {
+                let mut handle = main.child_sized(vec2(main_width, extension_handle_height));
+                let handle_response = notwig_ui::widgets::resize_handle_axis(
+                    &mut handle,
+                    "extension.panel.resize",
+                    vec2(main_width, extension_handle_height),
+                    true,
+                );
+                if handle_response.dragged() {
+                    state.ui.extension_panel_height = (extension_height
+                        - handle_response.drag_delta().y)
+                        .clamp(100.0, (body_height - 240.0).max(100.0));
                 }
+                notwig_ui::widgets::tooltip(&mut handle, &handle_response, "Drag down to close");
+                main.add(handle);
+            }
+            if let Some(panel_id) = extension_panel {
+                let theme = Theme::default();
+                let mut panel = main.child_sized(vec2(main_width, extension_height));
+                let mut column = panel.column(4.0, Padding::same(6.0));
+                let mut header = column.row(8.0, Padding::ZERO);
+                header.label_with_style(
+                    "Extension Panel",
+                    UiTextStyle {
+                        font: UiFont::proportional(13.0),
+                        color: theme.text,
+                    },
+                );
+                if header
+                    .button_with_id("extension_bottom_panel.close", "Close")
+                    .pressed()
+                {
+                    state.ui.close_extension_bottom_panel();
+                }
+                column.add(header);
+                column.guest_egui(
+                    format!(
+                        "{}{panel_id}",
+                        crate::views::bottom_panel::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX
+                    ),
+                    vec2(main_width - 12.0, (extension_height - 44.0).max(1.0)),
+                );
+                panel.add(column);
+                main.add(panel);
             }
             row.add(main);
             ui.add(row);
