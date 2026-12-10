@@ -303,17 +303,15 @@ impl PaneDrawer for TopBarDrawer {
 
             let mut file = row.stack(Padding::ZERO);
             let file_size = vec2(64.0, 24.0);
-            file.paint_rect_filled(
-                Rect::from_min_size(Pos2::ZERO, file_size),
-                color32(crate::theme::PANEL),
-                2.0,
+            let file_frame = vec2(64.0, 30.0);
+            file.paint_rect_at(
+                Pos2::new(0.0, 3.0),
+                Rect::from_min_size(Pos2::ZERO, file_frame),
+                Some(color32(crate::theme::PANEL)),
+                Some((color32(crate::theme::GRID), 1.0)),
+                4.0,
             );
-            file.paint_rect_stroke(
-                Rect::from_min_size(Pos2::ZERO, file_size),
-                color32(crate::theme::GRID),
-                1.0,
-                2.0,
-            );
+            file.spacer(vec2(0.0, 3.0));
             file.label_centered(
                 "FILE",
                 UiTextStyle {
@@ -323,7 +321,7 @@ impl PaneDrawer for TopBarDrawer {
                     },
                     color: UiColor::WHITE,
                 },
-                file_size,
+                file_frame,
             );
             file.set_min_size(file_size);
             let file_response = row.add_with_response(file, "top.file");
