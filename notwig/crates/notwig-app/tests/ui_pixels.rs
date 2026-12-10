@@ -857,7 +857,7 @@ fn grid_primitive_matches_egui_baseline() {
         |ctx| {
             egui::CentralPanel::default()
                 .frame(egui::Frame::NONE)
-                .show(ctx, |ui| show_grid_egui(ui));
+                .show(ctx, show_grid_egui);
         },
     );
     let baseline = rasterize(&ctx, output.shapes, output.pixels_per_point, 400, 200);
