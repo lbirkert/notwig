@@ -8,3 +8,4 @@
 # Reference
 
 - [Dependency Solver](dependency-solver.md)
+- [Shared State](shared-state.md)

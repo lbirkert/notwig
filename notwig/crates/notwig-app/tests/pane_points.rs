@@ -1,7 +1,7 @@
 //! Core panes draw through their Teilbar points using published frame state.
 
 use egui::{Rect, pos2, vec2};
-use notwig_ext_core::{AppBarEp, PACK, UiFrameState, block_on, build};
+use notwig_ext_core::{AppBarEp, PACK, StatusBarEp, TopBarEp, UiFrameState, block_on, build};
 use notwig_shell::ui_layout::{PlacedKind, PlacedNode};
 use teilbar::{Runtime, RuntimeConfig};
 use teilbar_ui::{UiBuilder, UiInput};
@@ -56,5 +56,52 @@ fn app_bar_point_draws_the_published_project_name() {
     assert!(
         find_label(&scene.root, "Demo Project"),
         "app bar did not draw the published project name; labels: {found:?}"
+    );
+}
+
+#[test]
+fn top_bar_and_status_bar_points_draw_from_published_state() {
+    let runtime = Runtime::builder(RuntimeConfig::default())
+        .with_state(UiFrameState {
+            playhead_beats: 8.0,
+            playing: true,
+            status: Some("Rendering".to_owned()),
+            cpu_load: Some(12.5),
+            ..UiFrameState::default()
+        })
+        .add_internal(PACK, build)
+        .build()
+        .expect("runtime");
+
+    let cx = runtime.context();
+    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 40.0));
+    let renderer = notwig_ui::Renderer::new(egui::Context::default());
+
+    let top = block_on(
+        cx.extension(TopBarEp)
+            .draw(UiBuilder::new(rect, UiInput::default())),
+    )
+    .expect("top bar draw");
+    let top_scene = renderer.layout(&top.finish(), rect.size());
+    let mut found = Vec::new();
+    labels(&top_scene.root, &mut found);
+    assert!(
+        found.iter().any(|label| label.contains("2.00 bar")),
+        "top bar missed playhead: {found:?}"
+    );
+
+    let status = block_on(
+        cx.extension(StatusBarEp)
+            .draw(UiBuilder::new(rect, UiInput::default())),
+    )
+    .expect("status bar draw");
+    let status_scene = renderer.layout(&status.finish(), rect.size());
+    let mut found = Vec::new();
+    labels(&status_scene.root, &mut found);
+    assert!(
+        found
+            .iter()
+            .any(|label| label.contains("Rendering") && label.contains("12.5%")),
+        "status bar missed status/cpu: {found:?}"
     );
 }

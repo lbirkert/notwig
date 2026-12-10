@@ -43,3 +43,10 @@ Shared drawing helpers live in `notwig-ui` (`area`, `timeline_grid`,
 `notwig-core` (`snap`, `note`, `curve_selection`, `beats_to_time`).
 This crate contains only extension traits, their points, registration helpers,
 and extension-boundary glue (ABI, manifests, panel frames).
+
+## Frame state
+
+The host publishes an `UiFrameState` snapshot into the runtime's `SharedState`
+each frame and installs the current `Cx` with `with_current_cx`. Pane extensions
+read it via `Cx::state::<UiFrameState>()`, which is how a pane can draw real
+content without receiving a borrowed `CoreUiState` through the ABI.
