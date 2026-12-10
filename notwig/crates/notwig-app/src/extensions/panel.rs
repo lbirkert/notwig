@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use notwig_ext_core::{AudioSubEditorEp, BottomPanelEp, DevicePanelEp};
 use notwig_core::extension_audio::AudioSubEditorHost;
 use notwig_core::extension_bottom::BottomPanelHost;
 use notwig_core::{
     AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext, BottomPanelFrame,
 };
+use notwig_ext_core::{AudioSubEditorEp, BottomPanelEp, DevicePanelEp};
 
 use notwig_core::{DeviceDrawContext, DevicePanelHost, PanelFrame};
 use teilbar::{Runtime, RuntimeConfig};

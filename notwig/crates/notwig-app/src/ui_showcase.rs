@@ -1,12 +1,12 @@
 //! Side-by-side egui and `UiBuilder` showcase.
 
-use crate::ui_host::UiHost;
-use notwig_ui::Renderer;
 use eframe::egui;
-use notwig_shell::UiBuilder;
+use notwig_shell::ui_host::UiHost;
 use notwig_shell::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
+use notwig_ui::Renderer;
 use notwig_ui::widgets;
 use teilbar_ui;
+use teilbar_ui::UiBuilder;
 
 const LONG_TEXT: &str = "This is a longer paragraph used to verify wrapping. It should remain inside its column, break across multiple lines when the pane is narrow, and not overlap the controls that follow it. Resize the window to watch both implementations reflow.";
 
@@ -541,7 +541,7 @@ pub fn show_builder(
         ctx.copy_text(clipboard);
     }
     if let Some(cursor) = builder.take_cursor() {
-        ctx.set_cursor_icon(crate::ui_host::ui_cursor(cursor));
+        ctx.set_cursor_icon(notwig_shell::ui_host::ui_cursor(cursor));
     }
     state.text_states.clone_from(&builder.input().text_states);
     state
@@ -775,7 +775,7 @@ pub fn show_combo_egui(ui: &mut egui::Ui) {
         });
 }
 
-/// UiBuilder combo box (closed) using the same options.
+/// `UiBuilder` combo box (closed) using the same options.
 pub fn show_combo_builder(ui: &mut UiBuilder) {
     let mut selected = 3usize;
     let mut open = false;

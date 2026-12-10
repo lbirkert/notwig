@@ -13,12 +13,7 @@ use notwig_core::{
 };
 use notwig_engine::EngineControl;
 use notwig_engine::plugins::{PluginDescriptor, PluginState};
-use notwig_shell::{
-    ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion, BuilderArrangerRegion,
-    BuilderAudioEditorRegion, BuilderAutomationEditorRegion, BuilderDeviceEditorRegion,
-    BuilderMidiEditorRegion, BuilderShellRegion, BuilderSidebarRegion, DeviceEditorRegion,
-    MidiEditorBottomPanelRegion, PluginEntry, ShellRegion, SidebarRegion, WaveformCache,
-};
+use notwig_shell::{PluginEntry, WaveformCache};
 use uuid::Uuid;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -201,8 +196,7 @@ impl Workspace {
 }
 
 impl Workspace {
-    /// Returns the in-process core extension registry.
-    #[must_use]
+    /// Sets the current arranger selection.
     pub fn set_arranger_selection(&mut self, selection: ArrangerSelection) {
         self.selection.arranger = selection;
         self.selection.prune(&self.doc);

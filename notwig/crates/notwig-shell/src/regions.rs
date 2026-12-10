@@ -3,7 +3,8 @@
 //! The built-in shell composes these regions directly; they are ordinary
 //! trait objects, not extension points.
 
-use notwig_ext_core::{ExtensionError, Task, UiBuilder};
+use notwig_ext_core::{ExtensionError, Task};
+use teilbar_ui::UiBuilder;
 
 use crate::ui_state::CoreUiState;
 

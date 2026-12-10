@@ -5,8 +5,8 @@
 
 #![allow(unused_must_use)]
 use egui::{Align, Layout, RawInput, Rect, pos2, vec2};
-use notwig_ext_core::UiBuilder;
-use notwig_shell::UiInput;
+use teilbar_ui::UiBuilder;
+use teilbar_ui::UiInput;
 
 fn screen() -> Rect {
     Rect::from_min_size(pos2(0.0, 0.0), vec2(200.0, 100.0))

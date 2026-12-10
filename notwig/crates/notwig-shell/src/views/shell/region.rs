@@ -3,9 +3,10 @@
 use std::sync::Arc;
 
 use egui::emath::{Pos2, Rect, Vec2, vec2};
-use notwig_ext_core::{ExtensionError, Task, UiBuilder};
+use notwig_ext_core::{ExtensionError, Task};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
+use teilbar_ui::UiBuilder;
 
 use crate::intent::UiIntent;
 use crate::regions::{
@@ -200,14 +201,14 @@ impl ShellRegion for BuilderShellRegion {
                 && arranger_height > 40.0
             {
                 let arranger_ui = main.child_sized(vec2(main_width, arranger_height));
-                let arranger_ui =
-                    match notwig_ext_core::block_on(arranger.draw(state, arranger_ui)) {
-                        Ok(arranger_ui) => arranger_ui,
-                        Err(_error) => main.child_at(egui::Rect::from_min_size(
-                            egui::Pos2::ZERO,
-                            vec2(main_width, arranger_height),
-                        )),
-                    };
+                let arranger_ui = match notwig_ext_core::block_on(arranger.draw(state, arranger_ui))
+                {
+                    Ok(arranger_ui) => arranger_ui,
+                    Err(_error) => main.child_at(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        vec2(main_width, arranger_height),
+                    )),
+                };
                 main.add(arranger_ui);
             }
             if editor_height > 0.0 {

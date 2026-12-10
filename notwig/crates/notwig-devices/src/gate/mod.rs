@@ -4,9 +4,9 @@
 //! spec; [`dsp`] owns detector state, meters, and sample processing; [`panel`]
 //! draws the egui panel.
 
-use notwig_ext_core::{DeviceExtension, DeviceMeterSnapshot, egui};
 use notwig_core::ParamId;
 use notwig_core::dsp::DeviceSpec;
+use notwig_ext_core::{DeviceExtension, DeviceMeterSnapshot, egui};
 
 use crate::dynamics::MeterHistory;
 

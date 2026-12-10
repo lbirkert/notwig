@@ -5,7 +5,7 @@
 //! extension-specific data adapters.
 
 use egui::{Painter, Rect};
-use notwig_ext_core::UiBuilder;
+use teilbar_ui::UiBuilder;
 
 use notwig_ui::Renderer;
 
@@ -33,7 +33,7 @@ impl UiBuilderHost {
         rect: Rect,
         build: impl FnOnce(UiBuilder) -> UiBuilder,
     ) -> Rect {
-        let builder = build(UiBuilder::new(rect, notwig_ext_core::UiInput::default()));
+        let builder = build(UiBuilder::new(rect, teilbar_ui::UiInput::default()));
         let scene = self.renderer.layout(&builder.finish(), rect.size());
         self.renderer.paint(&scene, painter);
         Rect::from_min_size(rect.min, scene.size)

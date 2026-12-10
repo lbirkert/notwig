@@ -822,7 +822,7 @@ impl eframe::App for NotwigApp {
         }
         self.ui.apply_selection(&self.workspace.selection);
         let app_extension = notwig_shell::AppExtension::default();
-        let ui_host = crate::ui_host::UiHost::new(ctx.clone());
+        let ui_host = notwig_shell::ui_host::UiHost::new(ctx.clone());
         let (actions, leaves, scene) = {
             let ui = &mut self.ui;
             let doc = &self.workspace.doc;

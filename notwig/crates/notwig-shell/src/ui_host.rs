@@ -4,7 +4,8 @@
 //! the returned scene, renders guest leaves, and drains the frame actions.
 
 use egui::{Context, Id, LayerId, Order, Rect};
-use notwig_ext_core::{UiAction, UiBuilder, UiInput, block_on};
+use notwig_ext_core::block_on;
+use teilbar_ui::{UiAction, UiBuilder, UiInput};
 
 use notwig_ui::Renderer;
 
@@ -222,14 +223,10 @@ impl UiHost {
         &self,
         context: &Context,
         rect: Rect,
-        app: &notwig_shell::AppExtension,
-        state: &mut notwig_shell::CoreUiState<'_>,
-    ) -> (
-        Vec<UiAction>,
-        Vec<(String, Rect)>,
-        notwig_shell::ui_layout::Scene,
-    ) {
-        notwig_shell::update_ui_assets(context.pixels_per_point());
+        app: &crate::AppExtension,
+        state: &mut crate::CoreUiState<'_>,
+    ) -> (Vec<UiAction>, Vec<(String, Rect)>, crate::ui_layout::Scene) {
+        crate::update_ui_assets(context.pixels_per_point());
         let input = Self::input(context);
         if input.key_tab {
             state.ui.ui_focus_id = advance_focus(
@@ -298,7 +295,7 @@ impl UiHost {
     }
 
     /// Paints a laid-out application scene.
-    pub fn paint_scene(&self, context: &Context, scene: &notwig_shell::ui_layout::Scene) {
+    pub fn paint_scene(&self, context: &Context, scene: &crate::ui_layout::Scene) {
         let painter =
             context.layer_painter(LayerId::new(Order::Background, Id::new("notwig.ui_host")));
         self.renderer.paint(scene, &painter);
@@ -321,14 +318,14 @@ pub fn advance_focus(order: &[String], current: Option<&str>, backwards: bool) -
     Some(order[next].clone())
 }
 
-pub(crate) fn ui_cursor(cursor: notwig_shell::UiCursor) -> egui::CursorIcon {
+pub fn ui_cursor(cursor: crate::UiCursor) -> egui::CursorIcon {
     match cursor {
-        notwig_shell::UiCursor::Default => egui::CursorIcon::Default,
-        notwig_shell::UiCursor::PointingHand => egui::CursorIcon::PointingHand,
-        notwig_shell::UiCursor::ResizeHorizontal => egui::CursorIcon::ResizeHorizontal,
-        notwig_shell::UiCursor::ResizeVertical => egui::CursorIcon::ResizeVertical,
-        notwig_shell::UiCursor::Text => egui::CursorIcon::Text,
-        notwig_shell::UiCursor::Grab => egui::CursorIcon::Grab,
-        notwig_shell::UiCursor::Grabbing => egui::CursorIcon::Grabbing,
+        crate::UiCursor::Default => egui::CursorIcon::Default,
+        crate::UiCursor::PointingHand => egui::CursorIcon::PointingHand,
+        crate::UiCursor::ResizeHorizontal => egui::CursorIcon::ResizeHorizontal,
+        crate::UiCursor::ResizeVertical => egui::CursorIcon::ResizeVertical,
+        crate::UiCursor::Text => egui::CursorIcon::Text,
+        crate::UiCursor::Grab => egui::CursorIcon::Grab,
+        crate::UiCursor::Grabbing => egui::CursorIcon::Grabbing,
     }
 }

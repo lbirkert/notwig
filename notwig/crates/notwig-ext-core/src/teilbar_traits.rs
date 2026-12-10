@@ -33,8 +33,8 @@ pub trait App {
     async fn draw(
         &self,
         cx: &::teilbar_ext::Cx,
-        ui: notwig_ui::UiBuilder,
-    ) -> Result<notwig_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
 }
 
 /// Stable host point id for the application shell.
@@ -47,8 +47,8 @@ pub trait Sidebar {
     async fn draw(
         &self,
         cx: &::teilbar_ext::Cx,
-        ui: notwig_ui::UiBuilder,
-    ) -> Result<notwig_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
 }
 
 /// Stable host point id for the sidebar.
@@ -61,8 +61,8 @@ pub trait Arranger {
     async fn draw(
         &self,
         cx: &::teilbar_ext::Cx,
-        ui: notwig_ui::UiBuilder,
-    ) -> Result<notwig_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
 }
 
 /// Stable host point id for the arranger.
@@ -75,8 +75,8 @@ pub trait AudioEditorBottomPanel {
     async fn draw(
         &self,
         cx: &::teilbar_ext::Cx,
-        ui: notwig_ui::UiBuilder,
-    ) -> Result<notwig_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
 }
 
 /// Stable host point id for the audio editor bottom panel.

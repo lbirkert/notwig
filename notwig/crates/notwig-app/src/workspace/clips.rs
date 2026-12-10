@@ -1,5 +1,4 @@
 use crate::edit_lowering::lower_arranger;
-use notwig_ext_core::ClipboardProvider;
 use notwig_core::edit::{self, ArrangerModel, ClipContent, SelectionInfo};
 use notwig_core::ids::Clip as ClipMarker;
 use notwig_core::protocol::CommandPayload;

@@ -1,11 +1,11 @@
 mod common;
 
-use notwig_ext_core::DeviceExtension;
 use notwig_core::DeviceKind;
 use notwig_devices::{
     TRANSIENT_TYPE_ID, TransientDevice, transient_attack_gain_id, transient_attack_time_id,
     transient_mix_id, transient_mode_id, transient_sustain_gain_id, transient_sustain_time_id,
 };
+use notwig_ext_core::DeviceExtension;
 
 #[test]
 fn spec_is_valid() {

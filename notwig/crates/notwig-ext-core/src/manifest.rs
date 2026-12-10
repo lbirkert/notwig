@@ -251,8 +251,12 @@ impl ExtensionManifest {
                 )));
             }
             match contribution.point.as_str() {
-                COMMAND_POINT => validate_command_contribution(contribution)?,
-                AUDIO_SUB_EDITOR_POINT => validate_audio_sub_editor_contribution(contribution)?,
+                notwig_core::extension_command::COMMAND_POINT => {
+                    validate_command_contribution(contribution)?;
+                }
+                notwig_core::AUDIO_SUB_EDITOR_POINT => {
+                    validate_audio_sub_editor_contribution(contribution)?;
+                }
                 point => {
                     return Err(ManifestError::Invalid(format!(
                         "unsupported extension point: {point}"

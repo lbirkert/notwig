@@ -10,6 +10,7 @@ repository.workspace = true
 notwig-core.workspace = true
 notwig-ui.workspace = true
 teilbar-ext = { path = "../../../teilbar/teilbar-ext" }
+teilbar-ui = { path = "../../../teilbar/teilbar-ui" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

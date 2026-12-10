@@ -1,6 +1,6 @@
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::ui_layout::{UiColor, UiKind, UiShape};
-use notwig_ui::{UiBuilder, UiInput};
+use teilbar_ui::{UiBuilder, UiInput};
 
 #[test]
 fn shapes_allocate_and_place() {

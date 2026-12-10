@@ -1,7 +1,7 @@
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::ui_layout::{Padding, PlacedKind, PlacedNode};
 use notwig_ui::widgets;
-use notwig_ui::{Theme, UiBuilder, UiInput};
+use teilbar_ui::{Theme, UiBuilder, UiInput};
 
 fn root() -> UiBuilder {
     notwig_ui::configure_defaults();

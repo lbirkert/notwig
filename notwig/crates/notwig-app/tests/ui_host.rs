@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
 use egui::RawInput;
-use notwig_app::ui_host::UiHost;
-use notwig_ext_core::{ExtensionError, Task, UiBuilder};
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
+use notwig_ext_core::{ExtensionError, Task};
+use notwig_shell::ui_host::UiHost;
 use notwig_shell::{AppUiState, CoreUiState, RuntimeView, ShellRegion};
+use teilbar_ui::UiBuilder;
 use uuid::Uuid;
 
 struct ButtonShell;
@@ -111,8 +112,8 @@ fn press_captures_active_and_focus_then_release_clears_active() {
     assert_eq!(ui_state.ui_active_id, None);
 }
 
-use notwig_ui::Renderer;
 use notwig_shell::ui_layout::{Padding, PlacedKind, PlacedNode};
+use notwig_ui::Renderer;
 
 fn find_label(node: &PlacedNode, text: &str) -> Option<egui::Rect> {
     if let PlacedKind::Label {
@@ -137,7 +138,7 @@ fn long_labels_wrap_to_the_available_width() {
     let text = "This is a long paragraph that must wrap across several lines without overlapping the controls below it.";
     let mut builder = UiBuilder::new(
         egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(240.0, 300.0)),
-        notwig_shell::UiInput::default(),
+        teilbar_ui::UiInput::default(),
     );
     let mut column = builder.column(0.0, Padding::same(8.0));
     column.label(text);
@@ -158,19 +159,19 @@ fn long_labels_wrap_to_the_available_width() {
 fn focus_traversal_wraps_in_both_directions() {
     let order = vec!["a".to_owned(), "b".to_owned(), "c".to_owned()];
     assert_eq!(
-        notwig_app::ui_host::advance_focus(&order, None, false).as_deref(),
+        notwig_shell::ui_host::advance_focus(&order, None, false).as_deref(),
         Some("a")
     );
     assert_eq!(
-        notwig_app::ui_host::advance_focus(&order, Some("a"), false).as_deref(),
+        notwig_shell::ui_host::advance_focus(&order, Some("a"), false).as_deref(),
         Some("b")
     );
     assert_eq!(
-        notwig_app::ui_host::advance_focus(&order, Some("c"), false).as_deref(),
+        notwig_shell::ui_host::advance_focus(&order, Some("c"), false).as_deref(),
         Some("a")
     );
     assert_eq!(
-        notwig_app::ui_host::advance_focus(&order, Some("a"), true).as_deref(),
+        notwig_shell::ui_host::advance_focus(&order, Some("a"), true).as_deref(),
         Some("c")
     );
 }

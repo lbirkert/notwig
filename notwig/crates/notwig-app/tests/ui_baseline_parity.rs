@@ -8,19 +8,12 @@
     clippy::cast_sign_loss,
     clippy::similar_names
 )]
-use std::sync::Arc;
 
 use egui::{RawInput, Rect, pos2, vec2};
-use notwig_app::ui_host::UiHost;
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_shell::{
-    AppExtension, AppUiState, ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion,
-    BuilderArrangerRegion, BuilderAudioEditorRegion, BuilderAutomationEditorRegion,
-    BuilderDeviceEditorRegion, BuilderMidiEditorRegion, BuilderShellRegion, BuilderSidebarRegion,
-    CoreUiState, DeviceEditorRegion, MidiEditorBottomPanelRegion, RuntimeView, ShellRegion,
-    SidebarRegion,
-};
+use notwig_shell::ui_host::UiHost;
+use notwig_shell::{AppExtension, AppUiState, CoreUiState, RuntimeView};
 
 struct Image {
     pixels: Vec<[u8; 3]>,

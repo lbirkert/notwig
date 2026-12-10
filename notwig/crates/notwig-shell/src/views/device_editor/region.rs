@@ -10,7 +10,8 @@ use crate::intent::UiIntent;
 use crate::regions::DeviceEditorRegion;
 use crate::state::OpenedEditor;
 use crate::ui_state::CoreUiState;
-use notwig_ext_core::{ExtensionError, Task, UiBuilder};
+use notwig_ext_core::{ExtensionError, Task};
+use teilbar_ui::UiBuilder;
 
 /// Guest-leaf key prefix for a device-owned panel.
 pub const DEVICE_PANEL_LEAF_PREFIX: &str = "notwig.core.device_panel:";

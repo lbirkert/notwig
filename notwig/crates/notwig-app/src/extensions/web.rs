@@ -6,11 +6,11 @@ use std::sync::Arc;
 use std::sync::mpsc;
 
 use super::web_host::{WebTypedHost, build_runtime};
+use notwig_core::dsp::{DeviceFactory, DeviceSpec};
 use notwig_ext_core::{
     AudioSubEditorDescriptor, AudioSubEditorHost, CommandContext, CommandDescriptor, CommandEffect,
     DevicePanelHost, ExtensionConfig, ExtensionIndexEntry, ExtensionInfo, ExtensionStatus,
 };
-use notwig_core::dsp::{DeviceFactory, DeviceSpec};
 use teilbar_web::BrowserPack;
 use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::spawn_local;

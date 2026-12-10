@@ -10,7 +10,8 @@ use crate::Icon;
 use crate::intent::UiIntent;
 use crate::regions::ArrangerRegion;
 use crate::ui_state::CoreUiState;
-use notwig_ext_core::{ExtensionError, Task, UiBuilder};
+use notwig_ext_core::{ExtensionError, Task};
+use teilbar_ui::UiBuilder;
 
 const SCROLLBAR_HEIGHT: f32 = 14.0;
 const ROW_HEIGHT: f32 = 64.0;

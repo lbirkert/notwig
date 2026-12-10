@@ -1,11 +1,11 @@
 mod common;
 
-use notwig_ext_core::DeviceExtension;
 use notwig_core::DeviceKind;
 use notwig_devices::{
     CHORUS_TYPE_ID, ChorusDevice, chorus_delay_id, chorus_depth_id, chorus_feedback_id,
     chorus_mix_id, chorus_mode_id, chorus_rate_id, chorus_width_id,
 };
+use notwig_ext_core::DeviceExtension;
 
 #[test]
 fn spec_is_valid() {

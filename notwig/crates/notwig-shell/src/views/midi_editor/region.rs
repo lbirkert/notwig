@@ -10,7 +10,8 @@ use uuid::Uuid;
 use crate::intent::UiIntent;
 use crate::regions::MidiEditorBottomPanelRegion;
 use crate::ui_state::CoreUiState;
-use notwig_ext_core::{ExtensionError, Task, UiBuilder};
+use notwig_ext_core::{ExtensionError, Task};
+use teilbar_ui::UiBuilder;
 
 use super::geometry::{ROW_HEIGHT, TOP_PITCH, absolute_offset, clamp_pitch_scroll, y_for_pitch};
 use super::panel::finish_note_drag;

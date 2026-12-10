@@ -109,7 +109,7 @@ impl AppUiState {
     /// Draws the command palette as a `UiBuilder` overlay.
     pub(crate) fn command_palette_builder(
         &mut self,
-        ui: &mut notwig_ui::UiBuilder,
+        ui: &mut teilbar_ui::UiBuilder,
         ctx: &egui::Context,
         doc: &ProjectDoc,
         runtime: &RuntimeView,

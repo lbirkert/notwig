@@ -6,12 +6,12 @@ use std::sync::mpsc;
 
 use super::device::TeilbarDeviceFactory;
 use super::panel::{TeilbarPanelHost, build_runtime as build_panel_runtime};
+use notwig_core::dsp::{DeviceFactory, DeviceSpec};
 use notwig_ext_core::CommandsEp;
 use notwig_ext_core::{
     AudioSubEditorDescriptor, AudioSubEditorHost, CommandContext, CommandDescriptor, CommandEffect,
     DevicePanelHost, ExtensionConfig, ExtensionIndexEntry, ExtensionInfo,
 };
-use notwig_core::dsp::{DeviceFactory, DeviceSpec};
 use teilbar::Runtime;
 use teilbar_container::{InstalledPack, install_pack_zip_bytes, uninstall};
 

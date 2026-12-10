@@ -1,7 +1,7 @@
 use egui::Context;
 use egui::emath::vec2;
-use notwig_ui::Renderer;
 use notwig_shell::ui_layout::{Length, Padding, PlacedKind, SizePolicy, UiNode};
+use notwig_ui::Renderer;
 
 fn renderer() -> Renderer {
     let context = Context::default();

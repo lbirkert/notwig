@@ -1,12 +1,12 @@
-use notwig_ext_core::{
-    DeviceExtension, DeviceMeterSnapshot, PanelFrame, PanelInput, PanelModifiers, ThemeSnapshot,
-    egui, panel_frame,
-};
 use notwig_core::DeviceKind;
 use notwig_core::dsp::ContainerRouting;
 use notwig_devices::{
     REVERB_TYPE_ID, ReverbDevice, reverb_damping_id, reverb_mix_id, reverb_predelay_id,
     reverb_size_id, reverb_type_id, reverb_width_id,
+};
+use notwig_ext_core::{
+    DeviceExtension, DeviceMeterSnapshot, PanelFrame, PanelInput, PanelModifiers, ThemeSnapshot,
+    egui, panel_frame,
 };
 
 fn draw_with_size(meter: DeviceMeterSnapshot, width: f32, height: f32) -> PanelFrame {

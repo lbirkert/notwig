@@ -1,6 +1,6 @@
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::widgets::{checkbox, drag_value, knob, slider, switch};
-use notwig_ui::{UiBuilder, UiInput};
+use teilbar_ui::{UiBuilder, UiInput};
 
 fn root(input: UiInput) -> UiBuilder {
     notwig_ui::configure_defaults();

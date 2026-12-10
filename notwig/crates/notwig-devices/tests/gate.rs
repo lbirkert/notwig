@@ -1,11 +1,11 @@
-use notwig_ext_core::{
-    DeviceExtension, DeviceMeterSnapshot, PanelFrame, PanelInput, PanelModifiers, ThemeSnapshot,
-    egui, panel_frame,
-};
 use notwig_core::dsp::DeviceUiSpec;
 use notwig_devices::{
     GATE_TYPE_ID, GateDevice, gate_attack_id, gate_hold_id, gate_range_id, gate_release_id,
     gate_threshold_id,
+};
+use notwig_ext_core::{
+    DeviceExtension, DeviceMeterSnapshot, PanelFrame, PanelInput, PanelModifiers, ThemeSnapshot,
+    egui, panel_frame,
 };
 
 fn draw(meter: DeviceMeterSnapshot) -> PanelFrame {

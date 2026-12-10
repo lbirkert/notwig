@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use notwig_ext_core::{ExtensionError, Task, UiBuilder};
+use notwig_ext_core::{ExtensionError, Task};
+use teilbar_ui::UiBuilder;
 
 use crate::regions::ShellRegion;
 use crate::ui_state::CoreUiState;

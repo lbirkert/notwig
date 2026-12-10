@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use egui::emath::{Pos2, Rect, vec2};
-use notwig_ext_core::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_core::ids::{Asset, Clip, DeviceChain, Track};
 use notwig_core::protocol::{Command, CommandPayload};
 use notwig_core::sequencer::{AudioClipData, AudioSlice, ClipKind, ClipPayload, MidiClipData};
@@ -9,6 +8,7 @@ use notwig_core::tracks::TrackKind;
 use notwig_core::{
     AssetEntry, AssetKind, Db, Id, Meta, ProjectDoc, RangeMus, SampleRate, SliceId, TimeMus, apply,
 };
+use notwig_ext_core::{ExtensionError, Task, block_on};
 use notwig_shell::{
     AppExtension, AppUiState, ArrangerRegion, AudioEditorBottomPanelRegion, AudioSubEditor,
     AutomationEditorRegion, AutomationEditorState, BuilderArrangerRegion, BuilderAudioEditorRegion,
@@ -16,6 +16,7 @@ use notwig_shell::{
     BuilderShellRegion, BuilderSidebarRegion, ClipEditorState, CoreUiState, DeviceEditorRegion,
     MidiEditorBottomPanelRegion, MidiEditorState, RuntimeView, ShellRegion, SidebarRegion,
 };
+use teilbar_ui::{UiBuilder, UiInput};
 use uuid::Uuid;
 
 fn id<T>(n: u128) -> Id<T> {
@@ -48,6 +49,7 @@ impl ShellRegion for Shell {
     }
 }
 
+#[allow(dead_code)]
 struct Arranger;
 
 impl ArrangerRegion for Arranger {

@@ -3,13 +3,13 @@
 use std::time::Duration;
 
 use egui::{Align2, FontId, Sense, Stroke, Vec2};
-use notwig_ext_core::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
-use notwig_ext_core::{draw_stereo_meter_with_peak, dropdown, palette, section};
 use notwig_core::dsp::{
     ContainerRouting, ContainerSpec, DeviceSpec, DeviceUiSpec, ParamSpec, Port, PortDir,
     SignalType, Unit,
 };
 use notwig_core::{DeviceKind, ParamId, ParamValue, SchemaVersion};
+use notwig_ext_core::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
+use notwig_ext_core::{draw_stereo_meter_with_peak, dropdown, palette, section};
 use uuid::Uuid;
 
 use crate::ui::knob_cell;

@@ -10,8 +10,8 @@
     clippy::too_many_lines
 )]
 use egui::{RawInput, Rect, pos2, vec2};
-use notwig_ext_core::UiBuilder;
-use notwig_shell::UiInput;
+use teilbar_ui::UiBuilder;
+use teilbar_ui::UiInput;
 
 struct Image {
     pixels: Vec<[u8; 3]>,
@@ -844,7 +844,7 @@ fn hovered_vertical_slider_pixels_match_egui() {
 #[test]
 fn grid_primitive_matches_egui_baseline() {
     use notwig_app::ui_showcase::{show_grid_builder, show_grid_egui};
-    use notwig_shell::{UiBuilder, UiInput};
+    use teilbar_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
     notwig_shell::configure(&ctx);
@@ -890,7 +890,7 @@ fn grid_primitive_matches_egui_baseline() {
 #[test]
 fn scrollbar_primitive_matches_egui_baseline() {
     use notwig_app::ui_showcase::{show_scrollbar_builder, show_scrollbar_egui};
-    use notwig_shell::{UiBuilder, UiInput};
+    use teilbar_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
     notwig_shell::configure(&ctx);
@@ -937,7 +937,7 @@ fn scrollbar_primitive_matches_egui_baseline() {
 #[test]
 fn panel_fill_primitive_matches_egui_baseline() {
     use notwig_app::ui_showcase::{show_panel_builder, show_panel_egui};
-    use notwig_shell::{UiBuilder, UiInput};
+    use teilbar_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
     notwig_shell::configure(&ctx);
@@ -984,7 +984,7 @@ fn panel_fill_primitive_matches_egui_baseline() {
 #[test]
 fn ruler_primitive_matches_egui_baseline() {
     use notwig_app::ui_showcase::{show_ruler_builder, show_ruler_egui};
-    use notwig_shell::{UiBuilder, UiInput};
+    use teilbar_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
     notwig_shell::configure(&ctx);
@@ -1031,7 +1031,7 @@ fn ruler_primitive_matches_egui_baseline() {
 #[test]
 fn combo_box_matches_egui_baseline() {
     use notwig_app::ui_showcase::{show_combo_builder, show_combo_egui};
-    use notwig_shell::{UiBuilder, UiInput};
+    use teilbar_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
     notwig_shell::configure(&ctx);
@@ -1068,7 +1068,7 @@ fn combo_box_matches_egui_baseline() {
     let actual = rasterize(&ctx, output.shapes, output.pixels_per_point, 240, 80);
     let (differing, worst) = difference(&baseline, &actual);
     for (name, image) in [("combo-egui", &baseline), ("combo-builder", &actual)] {
-        let mut ppm = format!("P6\n240 80\n255\n").into_bytes();
+        let mut ppm = "P6\n240 80\n255\n".to_string().into_bytes();
         for pixel in &image.pixels {
             ppm.extend_from_slice(pixel);
         }

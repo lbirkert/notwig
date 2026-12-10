@@ -1,7 +1,7 @@
 use egui::Rect;
-use notwig_ui::Renderer;
-use notwig_ext_core::{UiBuilder, UiInput, UiShape};
 use notwig_shell::ui_layout::UiColor;
+use notwig_ui::Renderer;
+use teilbar_ui::{UiBuilder, UiInput, UiShape};
 
 #[test]
 fn renderer_paints_shapes() {

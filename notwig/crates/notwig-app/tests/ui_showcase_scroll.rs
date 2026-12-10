@@ -1,6 +1,6 @@
 use eframe::egui;
-use notwig_ui::Renderer;
 use notwig_app::ui_showcase::{BuilderState, show_builder};
+use notwig_ui::Renderer;
 
 #[test]
 fn builder_showcase_page_scrolls_with_the_wheel() {

@@ -7,7 +7,8 @@ use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 
 use crate::regions::AudioEditorBottomPanelRegion;
 use crate::ui_state::CoreUiState;
-use notwig_ext_core::{ExtensionError, Task, UiBuilder};
+use notwig_ext_core::{ExtensionError, Task};
+use teilbar_ui::UiBuilder;
 
 use super::geometry::{edge_preview_range, finish_slice_drag};
 use super::state::{AudioSubEditor, ClipEdge, ClipEdgeDrag, SliceDrag, SliceDragMode};

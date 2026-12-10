@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use crate::workspace::Workspace;
-use notwig_ext_core::{CommandFocus, CommandUiRequest};
 use notwig_core::protocol::CommandPayload;
+use notwig_ext_core::{CommandFocus, CommandUiRequest};
 use notwig_shell::UiIntent;
 
 #[cfg(not(target_arch = "wasm32"))]

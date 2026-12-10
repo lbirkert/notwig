@@ -6,22 +6,22 @@
 
 #![deny(unsafe_code)]
 
-extern crate self as notwig_ext_core;
 extern crate self as notwig_ext_api;
+extern crate self as notwig_ext_core;
 
 pub use notwig_core;
 pub use notwig_ui;
 pub use teilbar_ext;
 
+pub use manifest::ExtensionCapability;
 use notwig_core::TimeMus;
-pub use notwig_core::{extension_audio, extension_bottom, extension_command};
 pub use notwig_core::extension_audio::{AudioSubEditorDescriptor, AudioSubEditorHost};
 pub use notwig_core::extension_bottom::BottomPanelHost;
 pub use notwig_core::extension_command::{
     CommandContext, CommandDescriptor, CommandEdit, CommandEffect, CommandFocus, CommandUiRequest,
     MAX_COMMAND_EDITS,
 };
-pub use manifest::ExtensionCapability;
+pub use notwig_core::{extension_audio, extension_bottom, extension_command};
 pub use notwig_ui::palette;
 
 /// Converts a beat position to a micro-beat grid value.
@@ -57,7 +57,6 @@ pub mod manifest;
 pub mod note;
 pub mod panel;
 pub mod panel_frame;
-pub mod registration;
 pub mod snap;
 pub mod status;
 pub mod target;
