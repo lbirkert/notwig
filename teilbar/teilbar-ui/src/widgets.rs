@@ -2922,7 +2922,7 @@ impl UiBuilder {
     }
 }
 
-/// Horizontal scrollbar built from generic UiBuilder primitives.
+/// Horizontal scrollbar built from generic `UiBuilder` primitives.
 ///
 /// `start` and `content`/`visible` use the same caller-defined units. Returns a
 /// new `start` when the user clicks or drags the bar.
