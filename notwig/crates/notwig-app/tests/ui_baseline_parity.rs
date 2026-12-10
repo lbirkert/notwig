@@ -301,7 +301,7 @@ fn report_per_panel_pixel_differences() {
     }
 }
 
-/// Diagnostic: dump tessellated triangles of the current UiBuilder UI.
+/// Diagnostic: dump tessellated triangles of the current `UiBuilder` UI.
 #[test]
 fn capture_current_triangles() {
     const W: f32 = 480.0;
