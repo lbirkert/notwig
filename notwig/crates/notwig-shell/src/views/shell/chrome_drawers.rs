@@ -265,7 +265,7 @@ impl PaneDrawer for AppBarDrawer {
                 UiTextStyle {
                     font: UiFont {
                         family: UiFontFamily::Name("Geist Black".into()),
-                        size: 13.0,
+                        size: 15.0,
                     },
                     color: color32(crate::theme::TEXT_PRIMARY),
                 },
