@@ -1123,7 +1123,7 @@ fn debug_combo_arrow_triangles() {
                     .iter()
                     .any(|q| q.x > 95.0 && q.x < 115.0 && q.y > 5.0 && q.y < 18.0)
                 {
-                    println!("EGUI {:?}", pts);
+                    println!("EGUI {pts:?}");
                 }
             }
         }
@@ -1153,7 +1153,7 @@ fn debug_combo_arrow_triangles() {
                     .iter()
                     .any(|q| q.x > 95.0 && q.x < 115.0 && q.y > 5.0 && q.y < 18.0)
                 {
-                    println!("BLDR {:?}", pts);
+                    println!("BLDR {pts:?}");
                 }
             }
         }
