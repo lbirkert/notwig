@@ -76,6 +76,24 @@ impl BuilderShellRegion {
         }
     }
 
+    /// Uses explicit pane implementations supplied by the core extension.
+    #[must_use]
+    pub fn with_panes(
+        mut self,
+        app_bar: Arc<dyn AppBarRegion>,
+        top_bar: Arc<dyn TopBarRegion>,
+        status_bar: Arc<dyn StatusBarRegion>,
+        windows: Arc<dyn WindowsRegion>,
+        command_palette: Arc<dyn CommandPaletteRegion>,
+    ) -> Self {
+        self.app_bar = Some(app_bar);
+        self.top_bar = Some(top_bar);
+        self.status_bar = Some(status_bar);
+        self.windows = Some(windows);
+        self.command_palette = Some(command_palette);
+        self
+    }
+
     fn app_bar(&self) -> Arc<dyn AppBarRegion> {
         self.app_bar.clone().unwrap_or_else(|| Arc::new(CoreAppBar))
     }
