@@ -1,6 +1,6 @@
 use egui::{Rect, vec2};
 use notwig_app::ui_builder_host::UiBuilderHost;
-use notwig_contracts::UiBuilder;
+use notwig_ext_core::UiBuilder;
 
 #[test]
 fn paints_a_caller_built_ui_tree() {

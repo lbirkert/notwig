@@ -8,7 +8,7 @@ use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
 use super::state::AutomationDrag;
 use crate::regions::AutomationEditorRegion;
 use crate::ui_state::CoreUiState;
-use notwig_contracts::{ExtensionError, Task, UiBuilder};
+use notwig_ext_core::{ExtensionError, Task, UiBuilder};
 
 const POINT_HIT_RADIUS: f32 = 9.0;
 

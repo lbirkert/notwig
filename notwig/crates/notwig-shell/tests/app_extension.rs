@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use egui::emath::{Pos2, Rect, vec2};
-use notwig_contracts::{ExtensionError, Task, UiBuilder, UiInput, block_on};
+use notwig_ext_core::{ExtensionError, Task, UiBuilder, UiInput, block_on};
 use notwig_core::ids::{Asset, Clip, DeviceChain, Track};
 use notwig_core::protocol::{Command, CommandPayload};
 use notwig_core::sequencer::{AudioClipData, AudioSlice, ClipKind, ClipPayload, MidiClipData};
@@ -14,8 +14,7 @@ use notwig_shell::{
     AutomationEditorRegion, AutomationEditorState, BuilderArrangerRegion, BuilderAudioEditorRegion,
     BuilderAutomationEditorRegion, BuilderDeviceEditorRegion, BuilderMidiEditorRegion,
     BuilderShellRegion, BuilderSidebarRegion, ClipEditorState, CoreUiState, DeviceEditorRegion,
-    EP_CORE_ARRANGER, EP_CORE_SHELL, MidiEditorBottomPanelRegion, MidiEditorState, RuntimeView,
-    ShellRegion, SidebarRegion,
+    MidiEditorBottomPanelRegion, MidiEditorState, RuntimeView, ShellRegion, SidebarRegion,
 };
 use uuid::Uuid;
 
@@ -191,23 +190,7 @@ fn root() -> UiBuilder {
 
 #[test]
 fn core_app_composes_regions() {
-    let mut registry = notwig_contracts::CoreExtensionRegistry::new();
-    registry
-        .register(
-            EP_CORE_SHELL,
-            "test.shell",
-            Arc::new(Shell) as Arc<dyn ShellRegion>,
-        )
-        .unwrap();
-    registry
-        .register(
-            EP_CORE_ARRANGER,
-            "test.arranger",
-            Arc::new(Arranger) as Arc<dyn ArrangerRegion>,
-        )
-        .unwrap();
-
-    let app = AppExtension::from_registry(&registry);
+    let app = AppExtension::with_shell(Arc::new(Shell) as Arc<dyn ShellRegion>);
     let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -242,15 +225,8 @@ fn core_app_without_regions_draws_the_builder_shell() {
 
 #[test]
 fn builder_shell_does_not_emit_a_legacy_body_leaf() {
-    let mut registry = notwig_contracts::CoreExtensionRegistry::new();
-    registry
-        .register(
-            EP_CORE_SHELL,
-            "test.builder-shell",
-            Arc::new(BuilderShellRegion::default()) as Arc<dyn ShellRegion>,
-        )
-        .unwrap();
-    let app = AppExtension::from_registry(&registry);
+    let app =
+        AppExtension::with_shell(Arc::new(BuilderShellRegion::default()) as Arc<dyn ShellRegion>);
     let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();

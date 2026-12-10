@@ -5,9 +5,9 @@
 //! extension-specific data adapters.
 
 use egui::{Painter, Rect};
-use notwig_contracts::UiBuilder;
+use notwig_ext_core::UiBuilder;
 
-use crate::ui_renderer::Renderer;
+use notwig_ui::Renderer;
 
 /// Paints one caller-built UI tree into a host rectangle.
 pub struct UiBuilderHost {
@@ -33,7 +33,7 @@ impl UiBuilderHost {
         rect: Rect,
         build: impl FnOnce(UiBuilder) -> UiBuilder,
     ) -> Rect {
-        let builder = build(UiBuilder::new(rect, notwig_contracts::UiInput::default()));
+        let builder = build(UiBuilder::new(rect, notwig_ext_core::UiInput::default()));
         let scene = self.renderer.layout(&builder.finish(), rect.size());
         self.renderer.paint(&scene, painter);
         Rect::from_min_size(rect.min, scene.size)

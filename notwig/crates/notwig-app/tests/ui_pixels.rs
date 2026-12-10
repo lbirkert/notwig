@@ -10,7 +10,7 @@
     clippy::too_many_lines
 )]
 use egui::{RawInput, Rect, pos2, vec2};
-use notwig_contracts::UiBuilder;
+use notwig_ext_core::UiBuilder;
 use notwig_shell::UiInput;
 
 struct Image {
@@ -187,7 +187,7 @@ fn builder_at(ctx: &egui::Context, input: UiInput, build: impl FnOnce(&mut UiBui
     build(&mut column);
     column.set_min_size(screen().size());
     ui.add(column);
-    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
     let scene = renderer.layout(&ui.finish(), screen().size());
     let output = ctx.run(
         RawInput {
@@ -214,7 +214,7 @@ fn builder(ctx: &egui::Context, build: impl FnOnce(&mut UiBuilder)) -> Image {
     build(&mut column);
     column.set_min_size(screen().size());
     ui.add(column);
-    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
     let scene = renderer.layout(&ui.finish(), screen().size());
     let output = ctx.run(
         RawInput {
@@ -437,7 +437,7 @@ fn showcase_screenshot_stays_close_to_egui() {
     let ppp = output.pixels_per_point;
     let reference = rasterize(&ctx, output.shapes, ppp, 480, 900);
 
-    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
     let mut builder_state = BuilderState::default();
     let output = ctx.run(
         RawInput {
@@ -862,7 +862,7 @@ fn grid_primitive_matches_egui_baseline() {
     );
     let baseline = rasterize(&ctx, output.shapes, output.pixels_per_point, 400, 200);
 
-    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
     let output = ctx.run(
         RawInput {
             screen_rect: Some(rect),
@@ -909,7 +909,7 @@ fn scrollbar_primitive_matches_egui_baseline() {
         },
     );
     let baseline = rasterize(&ctx, output.shapes, output.pixels_per_point, 400, 14);
-    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
     let output = ctx.run(
         RawInput {
             screen_rect: Some(rect),
@@ -956,7 +956,7 @@ fn panel_fill_primitive_matches_egui_baseline() {
         },
     );
     let baseline = rasterize(&ctx, output.shapes, output.pixels_per_point, 400, 200);
-    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
     let output = ctx.run(
         RawInput {
             screen_rect: Some(rect),
@@ -1003,7 +1003,7 @@ fn ruler_primitive_matches_egui_baseline() {
         },
     );
     let baseline = rasterize(&ctx, output.shapes, output.pixels_per_point, 400, 38);
-    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
     let output = ctx.run(
         RawInput {
             screen_rect: Some(rect),
@@ -1025,5 +1025,57 @@ fn ruler_primitive_matches_egui_baseline() {
     assert_eq!(
         differing, 0,
         "ruler differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn combo_box_matches_egui_baseline() {
+    use notwig_app::ui_showcase::{show_combo_builder, show_combo_egui};
+    use notwig_shell::{UiBuilder, UiInput};
+
+    let ctx = egui::Context::default();
+    notwig_shell::configure(&ctx);
+    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 80.0));
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ctx, show_combo_egui);
+        },
+    );
+    let baseline = rasterize(&ctx, output.shapes, output.pixels_per_point, 240, 80);
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Background,
+                egui::Id::new("combo.builder"),
+            ));
+            let mut builder = UiBuilder::new(rect, UiInput::default());
+            show_combo_builder(&mut builder);
+            let scene = renderer.layout(&builder.finish(), rect.size());
+            renderer.paint(&scene, &painter);
+        },
+    );
+    let actual = rasterize(&ctx, output.shapes, output.pixels_per_point, 240, 80);
+    let (differing, worst) = difference(&baseline, &actual);
+    for (name, image) in [("combo-egui", &baseline), ("combo-builder", &actual)] {
+        let mut ppm = format!("P6\n240 80\n255\n").into_bytes();
+        for pixel in &image.pixels {
+            ppm.extend_from_slice(pixel);
+        }
+        let _ = std::fs::write(format!("/tmp/opencode/{name}.ppm"), ppm);
+    }
+    assert_eq!(
+        differing, 0,
+        "combo box differs in {differing} pixels (worst {worst})"
     );
 }

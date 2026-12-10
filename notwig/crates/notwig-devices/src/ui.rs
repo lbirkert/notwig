@@ -1,8 +1,8 @@
 //! Shared panel helpers for the stock extension devices.
 
 use egui::{Align2, FontId, Sense, Vec2};
-use notwig_contracts::egui;
-use notwig_contracts::{knob, palette};
+use notwig_ext_core::egui;
+use notwig_ext_core::{knob, palette};
 
 /// Paints the small caption under a knob cell.
 pub(crate) fn knob_label(ui: &egui::Ui, rect: egui::Rect, label: &str) {

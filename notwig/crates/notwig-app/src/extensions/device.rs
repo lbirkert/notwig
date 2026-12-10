@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use notwig_contracts::device::{decode_device_spec, encode_note_events, param_id_for};
+use notwig_ext_core::device::{decode_device_spec, encode_note_events, param_id_for};
 use notwig_core::dsp::devices::{
     DeviceProcessor, Latency, ProcessContext, ProcessStatus, RenderConfig,
 };

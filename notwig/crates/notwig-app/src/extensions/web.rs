@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::mpsc;
 
 use super::web_host::{WebTypedHost, build_runtime};
-use notwig_contracts::{
+use notwig_ext_core::{
     AudioSubEditorDescriptor, AudioSubEditorHost, CommandContext, CommandDescriptor, CommandEffect,
     DevicePanelHost, ExtensionConfig, ExtensionIndexEntry, ExtensionInfo, ExtensionStatus,
 };
@@ -258,9 +258,9 @@ impl ExtensionManager {
             .map(|host| Box::new(WebTypedHost::clone_ref(host)) as Box<dyn AudioSubEditorHost>)
     }
 
-    pub(crate) fn bottom_panel_host(&self) -> Option<Box<dyn notwig_contracts::BottomPanelHost>> {
+    pub(crate) fn bottom_panel_host(&self) -> Option<Box<dyn notwig_ext_core::BottomPanelHost>> {
         self.host.as_ref().map(|host| {
-            Box::new(WebTypedHost::clone_ref(host)) as Box<dyn notwig_contracts::BottomPanelHost>
+            Box::new(WebTypedHost::clone_ref(host)) as Box<dyn notwig_ext_core::BottomPanelHost>
         })
     }
 

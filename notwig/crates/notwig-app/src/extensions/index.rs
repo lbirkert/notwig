@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
-use notwig_contracts::{ExtensionIndexEntry, ExtensionIndexUrl};
+use notwig_ext_core::{ExtensionIndexEntry, ExtensionIndexUrl};
 use sha2::{Digest, Sha256};
 
 pub(crate) const MAX_INDEX_BYTES: usize = 4 * 1024 * 1024;

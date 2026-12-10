@@ -1,6 +1,6 @@
 use egui::Context;
 use egui::emath::vec2;
-use notwig_app::ui_renderer::Renderer;
+use notwig_ui::Renderer;
 use notwig_shell::ui_layout::{Length, Padding, PlacedKind, SizePolicy, UiNode};
 
 fn renderer() -> Renderer {

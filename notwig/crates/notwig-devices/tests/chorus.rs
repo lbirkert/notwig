@@ -1,6 +1,6 @@
 mod common;
 
-use notwig_contracts::DeviceExtension;
+use notwig_ext_core::DeviceExtension;
 use notwig_core::DeviceKind;
 use notwig_devices::{
     CHORUS_TYPE_ID, ChorusDevice, chorus_delay_id, chorus_depth_id, chorus_feedback_id,

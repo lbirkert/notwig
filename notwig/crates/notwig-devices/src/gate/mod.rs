@@ -4,7 +4,7 @@
 //! spec; [`dsp`] owns detector state, meters, and sample processing; [`panel`]
 //! draws the egui panel.
 
-use notwig_contracts::{DeviceExtension, DeviceMeterSnapshot, egui};
+use notwig_ext_core::{DeviceExtension, DeviceMeterSnapshot, egui};
 use notwig_core::ParamId;
 use notwig_core::dsp::DeviceSpec;
 

@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use egui::RawInput;
 use notwig_app::ui_host::UiHost;
-use notwig_contracts::{CoreExtensionRegistry, ExtensionError, Task, UiBuilder};
+use notwig_ext_core::{ExtensionError, Task, UiBuilder};
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_shell::{AppUiState, CoreUiState, EP_CORE_SHELL, RuntimeView, ShellRegion};
+use notwig_shell::{AppUiState, CoreUiState, RuntimeView, ShellRegion};
 use uuid::Uuid;
 
 struct ButtonShell;
@@ -45,15 +45,7 @@ fn doc() -> ProjectDoc {
 }
 
 fn button_app() -> notwig_shell::AppExtension {
-    let mut registry = CoreExtensionRegistry::new();
-    registry
-        .register(
-            EP_CORE_SHELL,
-            "test.button-shell",
-            Arc::new(ButtonShell) as Arc<dyn ShellRegion>,
-        )
-        .unwrap();
-    notwig_shell::AppExtension::from_registry(&registry)
+    notwig_shell::AppExtension::with_shell(Arc::new(ButtonShell) as Arc<dyn ShellRegion>)
 }
 
 #[test]
@@ -119,7 +111,7 @@ fn press_captures_active_and_focus_then_release_clears_active() {
     assert_eq!(ui_state.ui_active_id, None);
 }
 
-use notwig_app::ui_renderer::Renderer;
+use notwig_ui::Renderer;
 use notwig_shell::ui_layout::{Padding, PlacedKind, PlacedNode};
 
 fn find_label(node: &PlacedNode, text: &str) -> Option<egui::Rect> {

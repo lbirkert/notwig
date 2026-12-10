@@ -4,7 +4,7 @@
 //! the device spec; [`panel`] draws the egui panel; [`dsp`] owns voices,
 //! envelopes, note handling, and sample processing.
 
-use notwig_contracts::{DeviceExtension, DeviceMeterSnapshot, NoteEvent, NoteKind, egui};
+use notwig_ext_core::{DeviceExtension, DeviceMeterSnapshot, NoteEvent, NoteKind, egui};
 use notwig_core::ParamId;
 use notwig_core::dsp::DeviceSpec;
 

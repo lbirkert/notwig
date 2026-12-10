@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use egui::{Align2, FontId, Sense, Stroke, Vec2};
-use notwig_contracts::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
-use notwig_contracts::{dropdown, palette, section};
+use notwig_ext_core::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
+use notwig_ext_core::{dropdown, palette, section};
 use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
 use notwig_core::{DeviceKind, ParamId, SchemaVersion};
 use uuid::Uuid;

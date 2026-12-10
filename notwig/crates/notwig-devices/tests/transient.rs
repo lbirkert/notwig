@@ -1,6 +1,6 @@
 mod common;
 
-use notwig_contracts::DeviceExtension;
+use notwig_ext_core::DeviceExtension;
 use notwig_core::DeviceKind;
 use notwig_devices::{
     TRANSIENT_TYPE_ID, TransientDevice, transient_attack_gain_id, transient_attack_time_id,

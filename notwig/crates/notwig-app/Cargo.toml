@@ -26,7 +26,7 @@ web = []
 
 [dependencies]
 notwig-core.workspace = true
-notwig-contracts.workspace = true
+notwig-ext-core.workspace = true
 notwig-project.workspace = true
 notwig-ui.workspace = true
 notwig-engine = { workspace = true, default-features = false }

@@ -6,7 +6,6 @@ use crate::clock::Instant;
 use crate::engine_build::EngineBuild;
 use crate::history::History;
 use crate::plugins::{PluginCatalog, plugin_entries};
-use notwig_contracts::{CoreExtensionRegistry, EP_NOTWIG_CLIPBOARD};
 use notwig_core::dsp::{DeviceFactory, DeviceSpec, MonitorRegistry};
 use notwig_core::{
     ArrangerSelection, AssetId, AudioAssetBuffer, DeviceId, Id, Meta, ProjectDoc, ProjectSelection,
@@ -18,8 +17,6 @@ use notwig_shell::{
     ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion, BuilderArrangerRegion,
     BuilderAudioEditorRegion, BuilderAutomationEditorRegion, BuilderDeviceEditorRegion,
     BuilderMidiEditorRegion, BuilderShellRegion, BuilderSidebarRegion, DeviceEditorRegion,
-    EP_CORE_ARRANGER, EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL, EP_CORE_AUTOMATION_EDITOR,
-    EP_CORE_DEVICE_EDITOR, EP_CORE_MIDI_EDITOR_BOTTOM_PANEL, EP_CORE_SHELL, EP_CORE_SIDEBAR,
     MidiEditorBottomPanelRegion, PluginEntry, ShellRegion, SidebarRegion, WaveformCache,
 };
 use uuid::Uuid;
@@ -83,7 +80,7 @@ pub struct Workspace {
     pub recovery_offered: bool,
     #[cfg(not(target_arch = "wasm32"))]
     pub recovery_candidates: Vec<project_registry::RecoveryCandidate>,
-    extensions: CoreExtensionRegistry,
+    clipboard: Box<dyn notwig_ext_core::ClipboardProvider>,
     device_clipboard: Option<device_clipboard::DeviceClipboard>,
     history: History,
     edit_epoch: u64,
@@ -183,75 +180,8 @@ impl Workspace {
             recovery_offered: false,
             #[cfg(not(target_arch = "wasm32"))]
             recovery_candidates: Vec::new(),
-            extensions: {
-                let mut extensions = CoreExtensionRegistry::new();
-                extensions
-                    .register(
-                        EP_NOTWIG_CLIPBOARD,
-                        "notwig.core.clipboard",
-                        std::sync::Arc::new(clipboard_provider::CoreClipboardProvider::default()),
-                    )
-                    .expect("core clipboard registration");
-                let sidebar: Arc<dyn SidebarRegion> = Arc::new(BuilderSidebarRegion);
-                extensions
-                    .register(EP_CORE_SIDEBAR, "notwig.core.sidebar", sidebar.clone())
-                    .expect("core sidebar registration");
-                let arranger: Arc<dyn ArrangerRegion> = Arc::new(BuilderArrangerRegion::default());
-                extensions
-                    .register(EP_CORE_ARRANGER, "notwig.core.arranger", arranger.clone())
-                    .expect("core arranger registration");
-                let audio_editor: Arc<dyn AudioEditorBottomPanelRegion> =
-                    Arc::new(BuilderAudioEditorRegion);
-                extensions
-                    .register(
-                        EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL,
-                        "notwig.core.audio_editor",
-                        audio_editor.clone(),
-                    )
-                    .expect("core audio editor registration");
-                let midi_editor: Arc<dyn MidiEditorBottomPanelRegion> =
-                    Arc::new(BuilderMidiEditorRegion::default());
-                extensions
-                    .register(
-                        EP_CORE_MIDI_EDITOR_BOTTOM_PANEL,
-                        "notwig.core.midi_editor",
-                        midi_editor.clone(),
-                    )
-                    .expect("core MIDI editor registration");
-                let device_editor: Arc<dyn DeviceEditorRegion> =
-                    Arc::new(BuilderDeviceEditorRegion);
-                extensions
-                    .register(
-                        EP_CORE_DEVICE_EDITOR,
-                        "notwig.core.device_editor",
-                        device_editor.clone(),
-                    )
-                    .expect("core device editor registration");
-                let automation_editor: Arc<dyn AutomationEditorRegion> =
-                    Arc::new(BuilderAutomationEditorRegion);
-                extensions
-                    .register(
-                        EP_CORE_AUTOMATION_EDITOR,
-                        "notwig.core.automation_editor",
-                        automation_editor.clone(),
-                    )
-                    .expect("core automation editor registration");
-                extensions
-                    .register(
-                        EP_CORE_SHELL,
-                        "notwig.core.shell",
-                        Arc::new(BuilderShellRegion::with_regions(
-                            sidebar,
-                            arranger,
-                            audio_editor,
-                            midi_editor,
-                            device_editor,
-                            automation_editor,
-                        )) as Arc<dyn ShellRegion>,
-                    )
-                    .expect("core shell registration");
-                extensions
-            },
+            clipboard: Box::new(clipboard_provider::CoreClipboardProvider::default())
+                as Box<dyn notwig_ext_core::ClipboardProvider>,
             device_clipboard: None,
             history: History::default(),
             edit_epoch: 0,
@@ -273,10 +203,6 @@ impl Workspace {
 impl Workspace {
     /// Returns the in-process core extension registry.
     #[must_use]
-    pub fn core_extensions(&self) -> &CoreExtensionRegistry {
-        &self.extensions
-    }
-
     pub fn set_arranger_selection(&mut self, selection: ArrangerSelection) {
         self.selection.arranger = selection;
         self.selection.prune(&self.doc);

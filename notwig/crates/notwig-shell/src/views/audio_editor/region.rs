@@ -7,7 +7,7 @@ use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 
 use crate::regions::AudioEditorBottomPanelRegion;
 use crate::ui_state::CoreUiState;
-use notwig_contracts::{ExtensionError, Task, UiBuilder};
+use notwig_ext_core::{ExtensionError, Task, UiBuilder};
 
 use super::geometry::{edge_preview_range, finish_slice_drag};
 use super::state::{AudioSubEditor, ClipEdge, ClipEdgeDrag, SliceDrag, SliceDragMode};
@@ -235,7 +235,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
         edge_handles.set_min_size(end_handle.size());
         wave.overlay(edge_handles, end_handle);
         if pointer.is_some_and(|pos| start_handle.contains(pos) || end_handle.contains(pos)) {
-            ui.set_cursor_icon(notwig_contracts::UiCursor::ResizeHorizontal);
+            ui.set_cursor_icon(notwig_ext_core::UiCursor::ResizeHorizontal);
         }
         if pointer_pressed
             && editor.edge_drag.is_none()
@@ -441,7 +441,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
                         editor.curve_selection.clear();
                     }
                     if double_clicked {
-                        let time = notwig_contracts::snap_time(x_to_time(pos.x), grid, bypass)
+                        let time = notwig_ext_core::snap_time(x_to_time(pos.x), grid, bypass)
                             .clamp(clip.range.start, clip.range.end);
                         gain_points.push(notwig_core::CurvePoint::new(
                             time,
@@ -486,7 +486,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
                                 continue;
                             };
                             let proposed = point.time + crate::beats_to_time(delta_time);
-                            let snapped = notwig_contracts::snap_time(proposed, grid, bypass)
+                            let snapped = notwig_ext_core::snap_time(proposed, grid, bypass)
                                 .clamp(clip.range.start, clip.range.end);
                             point.time = snapped;
                             point.value = (point.value + delta_value).clamp(value_min, 12.0);
@@ -598,7 +598,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
 
         let beat_at = |x: f32| {
             let ratio = f64::from((x - wave_rect.left()) / wave_rect.width().max(1.0));
-            view_start + notwig_contracts::beats_to_time(ratio * duration)
+            view_start + notwig_ext_core::beats_to_time(ratio * duration)
         };
         if pointer_pressed
             && editor.drag.is_none()
@@ -767,18 +767,18 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
         let _ =
             notwig_ui::widgets::checkbox(&mut row, "audio.snap.enabled", "Snap", &mut snap_enabled);
         state.ui.state.snap.enabled = snap_enabled;
-        let snap_label = notwig_contracts::snap_step_label(grid, bar_length);
+        let snap_label = notwig_ext_core::snap_step_label(grid, bar_length);
         if row.button_with_id("audio.snap.level", snap_label).pressed() {
             let snap = &mut state.ui.state.snap;
             if snap.adaptive {
                 snap.adaptive = false;
-                snap.level = notwig_contracts::SNAP_LEVELS[0];
-            } else if let Some(index) = notwig_contracts::SNAP_LEVELS
+                snap.level = notwig_ext_core::SNAP_LEVELS[0];
+            } else if let Some(index) = notwig_ext_core::SNAP_LEVELS
                 .iter()
                 .position(|level| *level == snap.level)
             {
-                if index + 1 < notwig_contracts::SNAP_LEVELS.len() {
-                    snap.level = notwig_contracts::SNAP_LEVELS[index + 1];
+                if index + 1 < notwig_ext_core::SNAP_LEVELS.len() {
+                    snap.level = notwig_ext_core::SNAP_LEVELS[index + 1];
                 } else {
                     snap.adaptive = true;
                 }

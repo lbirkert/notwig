@@ -6,7 +6,7 @@ use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 
 use crate::regions::SidebarRegion;
 use crate::ui_state::CoreUiState;
-use notwig_contracts::{ExtensionError, Task, UiBuilder};
+use notwig_ext_core::{ExtensionError, Task, UiBuilder};
 
 /// Sidebar region drawn with `UiBuilder`.
 #[derive(Clone, Copy, Default)]

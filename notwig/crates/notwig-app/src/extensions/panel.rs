@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use notwig_contracts::{AudioSubEditorEp, BottomPanelEp, DevicePanelEp};
+use notwig_ext_core::{AudioSubEditorEp, BottomPanelEp, DevicePanelEp};
 use notwig_core::extension_audio::AudioSubEditorHost;
 use notwig_core::extension_bottom::BottomPanelHost;
 use notwig_core::{
@@ -25,9 +25,9 @@ impl TeilbarPanelHost {
 
 /// Builds a runtime with the panel points declared by the host.
 pub(crate) fn build_runtime(root: &std::path::Path) -> Option<Arc<Runtime>> {
-    use notwig_contracts::PACK;
+    use notwig_ext_core::PACK;
     let builder = Runtime::builder(RuntimeConfig::default()).add_internal(PACK, |pack| {
-        pack.defines(notwig_contracts::CommandsEp);
+        pack.defines(notwig_ext_core::CommandsEp);
         pack.defines(AudioSubEditorEp);
         pack.defines(BottomPanelEp);
         pack.defines(DevicePanelEp);

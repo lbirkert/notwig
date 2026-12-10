@@ -1,6 +1,6 @@
 //! Synth voices, envelopes, note handling, and sample processing.
 
-use notwig_contracts::{NoteEvent, NoteKind};
+use notwig_ext_core::{NoteEvent, NoteKind};
 use notwig_core::ParamId;
 
 use super::SynthDevice;

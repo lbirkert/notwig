@@ -6,8 +6,8 @@ use std::sync::mpsc;
 
 use super::device::TeilbarDeviceFactory;
 use super::panel::{TeilbarPanelHost, build_runtime as build_panel_runtime};
-use notwig_contracts::CommandsEp;
-use notwig_contracts::{
+use notwig_ext_core::CommandsEp;
+use notwig_ext_core::{
     AudioSubEditorDescriptor, AudioSubEditorHost, CommandContext, CommandDescriptor, CommandEffect,
     DevicePanelHost, ExtensionConfig, ExtensionIndexEntry, ExtensionInfo,
 };
@@ -141,7 +141,7 @@ impl ExtensionManager {
     }
 
     fn config_infos(&self, root: &std::path::Path) -> Vec<ExtensionInfo> {
-        use notwig_contracts::{ExtensionCapability, ExtensionStatus};
+        use notwig_ext_core::{ExtensionCapability, ExtensionStatus};
         let Ok(report) = teilbar_container::discover(root) else {
             return Vec::new();
         };
@@ -210,7 +210,7 @@ impl ExtensionManager {
                     .devices()
                     .into_iter()
                     .filter_map(|descriptor| {
-                        notwig_contracts::device::decode_device_spec(&descriptor.descriptor)
+                        notwig_ext_core::device::decode_device_spec(&descriptor.descriptor)
                     })
                     .collect()
             })
@@ -236,7 +236,7 @@ impl ExtensionManager {
             return Vec::new();
         };
         let cx = runtime.context();
-        let Ok(handles) = cx.extensions(notwig_contracts::AudioSubEditorEp) else {
+        let Ok(handles) = cx.extensions(notwig_ext_core::AudioSubEditorEp) else {
             return Vec::new();
         };
         handles
@@ -283,10 +283,10 @@ impl ExtensionManager {
         })
     }
 
-    pub(crate) fn bottom_panel_host(&self) -> Option<Box<dyn notwig_contracts::BottomPanelHost>> {
+    pub(crate) fn bottom_panel_host(&self) -> Option<Box<dyn notwig_ext_core::BottomPanelHost>> {
         self.runtime.as_ref().map(|runtime| {
             Box::new(TeilbarPanelHost::new(Arc::clone(runtime)))
-                as Box<dyn notwig_contracts::BottomPanelHost>
+                as Box<dyn notwig_ext_core::BottomPanelHost>
         })
     }
 

@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use notwig_contracts::{CoreExtensionRegistry, ExtensionError, Task, UiBuilder};
+use notwig_ext_core::{ExtensionError, Task, UiBuilder};
 
-use crate::regions::{EP_CORE_SHELL, ShellRegion};
+use crate::regions::ShellRegion;
 use crate::ui_state::CoreUiState;
 use crate::views::arranger::region::BuilderArrangerRegion;
 use crate::views::audio_editor::region::BuilderAudioEditorRegion;
@@ -25,12 +25,11 @@ pub struct AppExtension {
 }
 
 impl AppExtension {
-    /// Resolves the currently registered core region extensions.
+    /// Uses an explicit shell implementation (mainly for tests and hosts that
+    /// replace the built-in composition).
     #[must_use]
-    pub fn from_registry(registry: &CoreExtensionRegistry) -> Self {
-        Self {
-            shell: registry.try_get_extension(EP_CORE_SHELL).ok(),
-        }
+    pub fn with_shell(shell: Arc<dyn ShellRegion>) -> Self {
+        Self { shell: Some(shell) }
     }
 
     /// Draws the core extension and all registered regions.

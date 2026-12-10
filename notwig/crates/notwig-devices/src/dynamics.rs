@@ -1,6 +1,6 @@
 use egui::{Color32, CornerRadius, Rect, Stroke, StrokeKind};
-use notwig_contracts::palette;
-use notwig_contracts::{DeviceMeterSnapshot, egui};
+use notwig_ext_core::palette;
+use notwig_ext_core::{DeviceMeterSnapshot, egui};
 
 /// Number of frames retained by [`History`].
 pub const HISTORY_LEN: usize = 128;

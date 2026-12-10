@@ -1,6 +1,6 @@
 mod common;
 
-use notwig_contracts::DeviceExtension;
+use notwig_ext_core::DeviceExtension;
 use notwig_core::DeviceKind;
 use notwig_devices::{
     CLIPPER_TYPE_ID, ClipperDevice, clipper_drive_id, clipper_knee_id, clipper_mix_id,

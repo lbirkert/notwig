@@ -1,7 +1,7 @@
 //! Side-by-side egui and `UiBuilder` showcase.
 
 use crate::ui_host::UiHost;
-use crate::ui_renderer::Renderer;
+use notwig_ui::Renderer;
 use eframe::egui;
 use notwig_shell::UiBuilder;
 use notwig_shell::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
@@ -70,7 +70,7 @@ pub struct BuilderState {
     hovered: Option<String>,
     active_id: Option<String>,
     focus_id: Option<String>,
-    text_states: std::collections::BTreeMap<String, notwig_contracts::TextState>,
+    text_states: std::collections::BTreeMap<String, notwig_ext_core::TextState>,
     scroll_metrics: std::collections::BTreeMap<String, f32>,
 }
 
@@ -760,4 +760,32 @@ pub fn show_ruler_builder(ui: &mut UiBuilder) {
         ui.overlay(label, label_rect);
     }
     ui.set_min_size(size);
+}
+
+/// egui combo box (closed) used as baseline for parity checks.
+pub fn show_combo_egui(ui: &mut egui::Ui) {
+    let mut selected = 3usize;
+    egui::ComboBox::from_id_salt("showcase.combo")
+        .selected_text("Four")
+        .width(120.0)
+        .show_ui(ui, |ui| {
+            for (index, option) in ["One", "Two", "Three", "Four"].iter().enumerate() {
+                ui.selectable_value(&mut selected, index, *option);
+            }
+        });
+}
+
+/// UiBuilder combo box (closed) using the same options.
+pub fn show_combo_builder(ui: &mut UiBuilder) {
+    let mut selected = 3usize;
+    let mut open = false;
+    teilbar_ui::widgets::combo_box_sized(
+        ui,
+        "showcase.combo",
+        &mut selected,
+        &mut open,
+        &["One", "Two", "Three", "Four"],
+        120.0,
+    );
+    ui.set_min_size(egui::vec2(120.0, 24.0));
 }

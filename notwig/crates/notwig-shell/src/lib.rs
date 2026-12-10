@@ -8,7 +8,7 @@
 //! `notwig-ui`. It is conceptually a separate extension package; the code lives
 //! here until it is split into dedicated `notwig-ext-*` crates.
 
-pub use notwig_contracts::components::*;
+pub use notwig_ext_core::components::*;
 pub use notwig_ui::*;
 
 pub mod app_extension;
@@ -23,8 +23,8 @@ pub mod views;
 pub mod waveform;
 pub mod widgets;
 
-pub use notwig_contracts::Clipboard;
-pub use notwig_contracts::{
+pub use notwig_ext_core::Clipboard;
+pub use notwig_ext_core::{
     SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, area, beats_to_time, clipboard,
     curve_selection, extension_ui, line_editor, snap_step_label, snap_time, timeline_grid,
 };
@@ -92,8 +92,6 @@ pub use format::{format_db, format_param};
 pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};
 pub use regions::{
     ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion, DeviceEditorRegion,
-    EP_CORE_ARRANGER, EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL, EP_CORE_AUTOMATION_EDITOR,
-    EP_CORE_DEVICE_EDITOR, EP_CORE_MIDI_EDITOR_BOTTOM_PANEL, EP_CORE_SHELL, EP_CORE_SIDEBAR,
     MidiEditorBottomPanelRegion, ShellRegion, SidebarRegion,
 };
 pub use runtime::{
@@ -140,7 +138,7 @@ pub fn configure(ctx: &egui::Context) {
 /// Synchronises the guest `UiBuilder` layout engine with the host font metrics.
 pub fn update_ui_assets(pixels_per_point: f32) {
     let version = ((pixels_per_point.max(0.0) * 1000.0).round() as u64).max(1);
-    notwig_contracts::update_assets(widgets::theme::ui_assets(version, pixels_per_point));
+    notwig_ext_core::update_assets(widgets::theme::ui_assets(version, pixels_per_point));
 }
 
 #[doc(hidden)]

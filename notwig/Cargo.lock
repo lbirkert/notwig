@@ -571,18 +571,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cargo-notwig-ext"
-version = "0.1.0"
-dependencies = [
- "clap",
- "notwig-contracts",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "zip",
-]
-
-[[package]]
 name = "cast"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2663,9 +2651,9 @@ dependencies = [
  "js-sys",
  "log",
  "mouse_position",
- "notwig-contracts",
  "notwig-core",
  "notwig-engine",
+ "notwig-ext-core",
  "notwig-project",
  "notwig-shell",
  "notwig-ui",
@@ -2677,6 +2665,7 @@ dependencies = [
  "sha2",
  "teilbar",
  "teilbar-container",
+ "teilbar-ui",
  "teilbar-web",
  "thiserror 2.0.21",
  "tracing",
@@ -2690,23 +2679,6 @@ dependencies = [
  "web-sys",
  "web-time",
  "wgpu",
-]
-
-[[package]]
-name = "notwig-contracts"
-version = "0.1.0"
-dependencies = [
- "bitcode",
- "egui",
- "notwig-core",
- "notwig-ext-macros",
- "notwig-ui",
- "postcard",
- "serde",
- "serde_json",
- "teilbar",
- "teilbar-ext",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2727,8 +2699,8 @@ dependencies = [
 name = "notwig-devices"
 version = "0.1.0"
 dependencies = [
- "notwig-contracts",
  "notwig-core",
+ "notwig-ext-core",
  "serde_json",
  "teilbar-ext",
  "uuid",
@@ -2751,39 +2723,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "notwig-ext-example"
+name = "notwig-ext-core"
 version = "0.1.0"
 dependencies = [
- "notwig-contracts",
- "notwig-core",
- "postcard",
- "serde_json",
- "uuid",
-]
-
-[[package]]
-name = "notwig-ext-macros"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "notwig-legacy-ui"
-version = "0.1.0"
-dependencies = [
+ "bitcode",
  "egui",
- "image",
- "notwig-contracts",
  "notwig-core",
- "notwig-project",
- "notwig-shell",
+ "notwig-ui",
+ "postcard",
  "serde",
  "serde_json",
+ "teilbar",
+ "teilbar-ext",
  "thiserror 2.0.21",
- "uuid",
 ]
 
 [[package]]
@@ -2812,8 +2764,8 @@ version = "0.1.0"
 dependencies = [
  "egui",
  "image",
- "notwig-contracts",
  "notwig-core",
+ "notwig-ext-core",
  "notwig-ui",
  "serde",
  "teilbar-ui",

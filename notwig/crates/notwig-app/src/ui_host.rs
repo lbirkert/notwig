@@ -1,12 +1,12 @@
 //! Host adapter for the extension-owned UI tree.
 //!
-//! The host builds the frame input, invokes only [`AppExtension::draw`], paints
+//! The host builds the frame input, invokes the core shell, paints
 //! the returned scene, renders guest leaves, and drains the frame actions.
 
 use egui::{Context, Id, LayerId, Order, Rect};
-use notwig_contracts::{AppExtension, UiAction, UiBuilder, UiInput, block_on};
+use notwig_ext_core::{UiAction, UiBuilder, UiInput, block_on};
 
-use crate::ui_renderer::Renderer;
+use notwig_ui::Renderer;
 
 /// Paints the root extension's UI tree into a host rectangle.
 pub struct UiHost {
@@ -302,31 +302,6 @@ impl UiHost {
         let painter =
             context.layer_painter(LayerId::new(Order::Background, Id::new("notwig.ui_host")));
         self.renderer.paint(scene, &painter);
-    }
-
-    /// Draws the root extension, renders guest leaves, and returns actions.
-    pub fn draw(
-        &self,
-        context: &Context,
-        rect: Rect,
-        app: &dyn AppExtension,
-        mut render_guest: impl FnMut(&str, Rect),
-    ) -> Vec<UiAction> {
-        let input = Self::input(context);
-        let builder = UiBuilder::new(rect, input);
-        let mut builder = match block_on(app.draw(builder)) {
-            Ok(builder) => builder,
-            Err(_error) => UiBuilder::new(rect, UiInput::default()),
-        };
-        let actions = builder.take_actions();
-        let scene = self.renderer.layout(&builder.finish(), rect.size());
-        let painter =
-            context.layer_painter(LayerId::new(Order::Background, Id::new("notwig.ui_host")));
-        self.renderer.paint(&scene, &painter);
-        for (key, leaf_rect) in scene.guest_leaves() {
-            render_guest(key, leaf_rect);
-        }
-        actions
     }
 }
 

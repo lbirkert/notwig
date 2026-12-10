@@ -1,8 +1,8 @@
 //! Synth panel drawing.
 
 use egui::{Sense, Vec2};
-use notwig_contracts::{DeviceMeterSnapshot, egui, panel_frame};
-use notwig_contracts::{dropdown, knob, section};
+use notwig_ext_core::{DeviceMeterSnapshot, egui, panel_frame};
+use notwig_ext_core::{dropdown, knob, section};
 use notwig_core::ParamValue;
 
 use super::SynthDevice;

@@ -5,7 +5,7 @@
 
 #![allow(unused_must_use)]
 use egui::{Align, Layout, RawInput, Rect, pos2, vec2};
-use notwig_contracts::UiBuilder;
+use notwig_ext_core::UiBuilder;
 use notwig_shell::UiInput;
 
 fn screen() -> Rect {
@@ -86,7 +86,7 @@ fn find_label(node: &notwig_shell::ui_layout::PlacedNode, text: &str) -> Option<
 }
 
 fn builder_label_rect(ctx: &egui::Context, text: &str) -> Rect {
-    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
     let mut builder = UiBuilder::new(screen(), UiInput::default());
     builder.label(text);
     let scene = renderer.layout(&builder.finish(), screen().size());
@@ -129,7 +129,7 @@ fn builder_rect(ctx: &egui::Context, build: impl FnOnce(&mut UiBuilder)) -> Rect
     notwig_shell::update_ui_assets(ctx.pixels_per_point());
     let mut builder = UiBuilder::new(screen(), UiInput::default());
     build(&mut builder);
-    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
     let scene = renderer.layout(&builder.finish(), screen().size());
     scene.root.rect
 }

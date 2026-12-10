@@ -10,7 +10,7 @@ use uuid::Uuid;
 use crate::intent::UiIntent;
 use crate::regions::MidiEditorBottomPanelRegion;
 use crate::ui_state::CoreUiState;
-use notwig_contracts::{ExtensionError, Task, UiBuilder};
+use notwig_ext_core::{ExtensionError, Task, UiBuilder};
 
 use super::geometry::{ROW_HEIGHT, TOP_PITCH, absolute_offset, clamp_pitch_scroll, y_for_pitch};
 use super::panel::finish_note_drag;
@@ -616,7 +616,7 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
             snap_enabled = !snap_enabled;
             state.ui.state.snap.enabled = snap_enabled;
         }
-        let snap_label = notwig_contracts::snap_step_label(grid, state.doc.meta.bar_length());
+        let snap_label = notwig_ext_core::snap_step_label(grid, state.doc.meta.bar_length());
         if ruler_chip(
             &mut ruler,
             &mut chip_x,
@@ -629,13 +629,13 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
             let snap = &mut state.ui.state.snap;
             if snap.adaptive {
                 snap.adaptive = false;
-                snap.level = notwig_contracts::SNAP_LEVELS[0];
-            } else if let Some(index) = notwig_contracts::SNAP_LEVELS
+                snap.level = notwig_ext_core::SNAP_LEVELS[0];
+            } else if let Some(index) = notwig_ext_core::SNAP_LEVELS
                 .iter()
                 .position(|level| *level == snap.level)
             {
-                if index + 1 < notwig_contracts::SNAP_LEVELS.len() {
-                    snap.level = notwig_contracts::SNAP_LEVELS[index + 1];
+                if index + 1 < notwig_ext_core::SNAP_LEVELS.len() {
+                    snap.level = notwig_ext_core::SNAP_LEVELS[index + 1];
                 } else {
                     snap.adaptive = true;
                 }

@@ -12,7 +12,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 notwig-core = { workspace = true, default-features = false }
 teilbar-ext = { path = "../../../teilbar/teilbar-ext", default-features = false }
-notwig-contracts = { workspace = true, default-features = false }
+notwig-ext-core = { workspace = true, default-features = false }
 serde_json.workspace = true
 uuid = { version = "1", default-features = false, features = ["serde", "std"] }
 

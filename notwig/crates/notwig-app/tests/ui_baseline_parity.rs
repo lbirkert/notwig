@@ -12,16 +12,13 @@ use std::sync::Arc;
 
 use egui::{RawInput, Rect, pos2, vec2};
 use notwig_app::ui_host::UiHost;
-use notwig_contracts::CoreExtensionRegistry;
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
 use notwig_shell::{
     AppExtension, AppUiState, ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion,
     BuilderArrangerRegion, BuilderAudioEditorRegion, BuilderAutomationEditorRegion,
     BuilderDeviceEditorRegion, BuilderMidiEditorRegion, BuilderShellRegion, BuilderSidebarRegion,
-    CoreUiState, DeviceEditorRegion, EP_CORE_ARRANGER, EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL,
-    EP_CORE_AUTOMATION_EDITOR, EP_CORE_DEVICE_EDITOR, EP_CORE_MIDI_EDITOR_BOTTOM_PANEL,
-    EP_CORE_SHELL, EP_CORE_SIDEBAR, MidiEditorBottomPanelRegion, RuntimeView, ShellRegion,
+    CoreUiState, DeviceEditorRegion, MidiEditorBottomPanelRegion, RuntimeView, ShellRegion,
     SidebarRegion,
 };
 
@@ -135,53 +132,7 @@ fn id<T>(n: u128) -> Id<T> {
 }
 
 fn app_extension() -> AppExtension {
-    let mut registry = CoreExtensionRegistry::new();
-    let sidebar: Arc<dyn SidebarRegion> = Arc::new(BuilderSidebarRegion);
-    let arranger: Arc<dyn ArrangerRegion> = Arc::new(BuilderArrangerRegion::default());
-    let audio: Arc<dyn AudioEditorBottomPanelRegion> = Arc::new(BuilderAudioEditorRegion);
-    let midi: Arc<dyn MidiEditorBottomPanelRegion> = Arc::new(BuilderMidiEditorRegion::default());
-    let device: Arc<dyn DeviceEditorRegion> = Arc::new(BuilderDeviceEditorRegion);
-    let automation: Arc<dyn AutomationEditorRegion> = Arc::new(BuilderAutomationEditorRegion);
-    registry
-        .register(EP_CORE_SIDEBAR, "notwig.core.sidebar", sidebar.clone())
-        .unwrap();
-    registry
-        .register(EP_CORE_ARRANGER, "notwig.core.arranger", arranger.clone())
-        .unwrap();
-    registry
-        .register(
-            EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL,
-            "notwig.core.audio",
-            audio.clone(),
-        )
-        .unwrap();
-    registry
-        .register(
-            EP_CORE_MIDI_EDITOR_BOTTOM_PANEL,
-            "notwig.core.midi",
-            midi.clone(),
-        )
-        .unwrap();
-    registry
-        .register(EP_CORE_DEVICE_EDITOR, "notwig.core.device", device.clone())
-        .unwrap();
-    registry
-        .register(
-            EP_CORE_AUTOMATION_EDITOR,
-            "notwig.core.automation",
-            automation.clone(),
-        )
-        .unwrap();
-    registry
-        .register(
-            EP_CORE_SHELL,
-            "notwig.core.shell",
-            Arc::new(BuilderShellRegion::with_regions(
-                sidebar, arranger, audio, midi, device, automation,
-            )) as Arc<dyn ShellRegion>,
-        )
-        .unwrap();
-    AppExtension::from_registry(&registry)
+    AppExtension::default()
 }
 
 fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8> {
@@ -206,7 +157,7 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
     let mut state = AppUiState::default();
     let app = app_extension();
     let host = UiHost::new(ctx.clone());
-    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
     let output = ctx.run(
         RawInput {
             screen_rect: Some(rect),

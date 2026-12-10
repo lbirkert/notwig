@@ -6,7 +6,7 @@ use std::sync::mpsc;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
 
-use notwig_contracts::ExtensionSettings;
+use notwig_ext_core::ExtensionSettings;
 use notwig_core::dsp::{
     CompiledPlan, CompositeDeviceFactory, DeviceFactory, EngineCaps, StockDeviceFactory,
 };

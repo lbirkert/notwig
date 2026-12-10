@@ -8,8 +8,8 @@ mod devices;
 pub use devices::*;
 pub(crate) use devices::{dynamics, synth, ui, util};
 
-use notwig_contracts::teilbar_ext::{ExtensionPack, teilbar_ext_pack};
-use notwig_contracts::{
+use notwig_ext_core::teilbar_ext::{ExtensionPack, teilbar_ext_pack};
+use notwig_ext_core::{
     DeviceExtension as LegacyDevice, LegacyDeviceAdapter, PACK, device::encode_device_spec,
 };
 

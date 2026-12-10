@@ -1474,7 +1474,7 @@ fn apply_batch_records_one_undo_entry() {
 
 #[test]
 fn extension_command_effect_applies_as_one_undo_entry() {
-    use notwig_contracts::{CommandEdit, CommandEffect};
+    use notwig_ext_core::{CommandEdit, CommandEffect};
     let mut workspace = Workspace::new_empty().unwrap();
     let track = workspace.create_track(TrackKind::Instrument).unwrap();
     let clip = workspace
@@ -2410,7 +2410,7 @@ struct TestClipboardProvider {
     text: std::sync::Mutex<Option<String>>,
 }
 
-impl notwig_contracts::ClipboardProvider for TestClipboardProvider {
+impl notwig_ext_core::ClipboardProvider for TestClipboardProvider {
     fn get(&self) -> notwig_shell::Clipboard {
         self.data.lock().unwrap().clone()
     }

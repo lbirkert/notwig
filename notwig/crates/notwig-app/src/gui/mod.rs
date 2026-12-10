@@ -346,9 +346,9 @@ impl NotwigApp {
     }
 
     fn extension_info_view(
-        info: &notwig_contracts::ExtensionInfo,
+        info: &notwig_ext_core::ExtensionInfo,
     ) -> notwig_shell::ExtensionInfoView {
-        use notwig_contracts::ExtensionStatus;
+        use notwig_ext_core::ExtensionStatus;
         use notwig_shell::ExtensionStatusView;
 
         notwig_shell::ExtensionInfoView {
@@ -373,7 +373,7 @@ impl NotwigApp {
     }
 
     fn extension_index_view(
-        entry: &notwig_contracts::ExtensionIndexEntry,
+        entry: &notwig_ext_core::ExtensionIndexEntry,
     ) -> notwig_shell::ExtensionIndexEntryView {
         notwig_shell::ExtensionIndexEntryView {
             id: entry.id.clone(),
@@ -821,8 +821,7 @@ impl eframe::App for NotwigApp {
             self.ui.registry.register(spec.clone());
         }
         self.ui.apply_selection(&self.workspace.selection);
-        let app_extension =
-            notwig_shell::AppExtension::from_registry(self.workspace.core_extensions());
+        let app_extension = notwig_shell::AppExtension::default();
         let ui_host = crate::ui_host::UiHost::new(ctx.clone());
         let (actions, leaves, scene) = {
             let ui = &mut self.ui;

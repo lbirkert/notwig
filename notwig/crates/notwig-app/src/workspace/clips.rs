@@ -1,4 +1,5 @@
 use crate::edit_lowering::lower_arranger;
+use notwig_ext_core::ClipboardProvider;
 use notwig_core::edit::{self, ArrangerModel, ClipContent, SelectionInfo};
 use notwig_core::ids::Clip as ClipMarker;
 use notwig_core::protocol::CommandPayload;
@@ -380,30 +381,20 @@ impl Workspace {
     /// Returns the active clipboard snapshot.
     #[must_use]
     pub fn clipboard(&self) -> Clipboard {
-        self.extensions
-            .get_extension(notwig_contracts::EP_NOTWIG_CLIPBOARD)
-            .get()
+        self.clipboard.get()
     }
 
     /// Replaces the clipboard payload through the active provider.
     pub fn set_clipboard(&mut self, clipboard: Clipboard) {
-        self.extensions
-            .get_extension(notwig_contracts::EP_NOTWIG_CLIPBOARD)
-            .set(clipboard);
+        self.clipboard.set(clipboard);
     }
 
     /// Replaces the active clipboard provider.
     pub fn set_clipboard_provider(
         &mut self,
-        provider: Box<dyn notwig_contracts::ClipboardProvider>,
+        provider: Box<dyn notwig_ext_core::ClipboardProvider>,
     ) {
-        self.extensions
-            .replace(
-                notwig_contracts::EP_NOTWIG_CLIPBOARD,
-                "external.clipboard",
-                std::sync::Arc::from(provider),
-            )
-            .expect("clipboard provider registration");
+        self.clipboard = provider;
     }
 
     pub fn delete_selection(

@@ -3,7 +3,7 @@ use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use notwig_contracts::ExtensionSettings;
+use notwig_ext_core::ExtensionSettings;
 use notwig_core::dsp::CompiledPlan;
 use notwig_core::protocol::PlaybackSchedule;
 use notwig_core::{AssetId, AudioAssetBuffer, AudioInputRef, DeviceId, ParamId, TrackId};

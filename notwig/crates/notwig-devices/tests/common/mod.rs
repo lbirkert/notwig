@@ -1,4 +1,4 @@
-use notwig_contracts::{
+use notwig_ext_core::{
     DeviceMeterSnapshot, PanelFrame, PanelInput, PanelModifiers, ThemeSnapshot, egui, panel_frame,
 };
 

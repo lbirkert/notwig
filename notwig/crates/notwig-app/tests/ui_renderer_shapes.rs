@@ -1,6 +1,6 @@
 use egui::Rect;
-use notwig_app::ui_renderer::Renderer;
-use notwig_contracts::{UiBuilder, UiInput, UiShape};
+use notwig_ui::Renderer;
+use notwig_ext_core::{UiBuilder, UiInput, UiShape};
 use notwig_shell::ui_layout::UiColor;
 
 #[test]

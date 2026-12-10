@@ -1,5 +1,5 @@
 use eframe::egui;
-use notwig_app::ui_renderer::Renderer;
+use notwig_ui::Renderer;
 use notwig_app::ui_showcase::{BuilderState, show_builder};
 
 #[test]

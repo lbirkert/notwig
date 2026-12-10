@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use notwig_contracts::device::{decode_device_spec, encode_note_events, param_id_for};
-use notwig_contracts::{AudioSubEditorEp, BottomPanelEp, CommandsEp, DevicePanelEp};
+use notwig_ext_core::device::{decode_device_spec, encode_note_events, param_id_for};
+use notwig_ext_core::{AudioSubEditorEp, BottomPanelEp, CommandsEp, DevicePanelEp};
 use notwig_core::dsp::devices::{DeviceProcessor, Latency, ProcessContext, ProcessStatus};
 use notwig_core::dsp::graph::{CompiledPlan, GraphError, PlanDevice};
 use notwig_core::dsp::{DeviceFactory, DeviceSpec};

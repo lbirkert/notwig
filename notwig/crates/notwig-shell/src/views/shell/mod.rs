@@ -125,7 +125,7 @@ pub struct AppUiState {
     /// Widget id currently holding keyboard focus.
     pub ui_focus_id: Option<String>,
     /// Persistent text cursor/selection state, keyed by widget id.
-    pub ui_text_states: BTreeMap<String, notwig_contracts::TextState>,
+    pub ui_text_states: BTreeMap<String, notwig_ext_core::TextState>,
     pub ui_scroll_metrics: BTreeMap<String, f32>,
     /// Interactive ids in build order, for Tab focus traversal.
     pub ui_focus_order: Vec<String>,
