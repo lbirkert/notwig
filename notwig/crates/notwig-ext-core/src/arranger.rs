@@ -1,5 +1,6 @@
 //! Arranger region extension definition.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Draws the arranger through a guest-owned `UiBuilder`.
@@ -13,7 +14,7 @@ pub trait Arranger {
 }
 
 /// Stable host point id for the arranger.
-#[teilbar_ext::teilbar_ext_point(PACK, Arranger, id = "notwig.arranger", count = 1)]
+#[teilbar_ext::teilbar_ext_point(PACK, Arranger, count = 1)]
 pub struct ArrangerEp;
 
 /// Default host implementation of the arranger.

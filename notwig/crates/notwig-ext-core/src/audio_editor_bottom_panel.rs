@@ -1,5 +1,6 @@
 //! Bottom region of the audio editor extension definition.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Draws the audio editor bottom panel through a guest-owned `UiBuilder`.
@@ -13,12 +14,7 @@ pub trait AudioEditorBottomPanel {
 }
 
 /// Stable host point id for the audio editor bottom panel.
-#[teilbar_ext::teilbar_ext_point(
-    PACK,
-    AudioEditorBottomPanel,
-    id = "notwig.audio_editor_bottom_panel",
-    count = 1
-)]
+#[teilbar_ext::teilbar_ext_point(PACK, AudioEditorBottomPanel, count = 1)]
 pub struct AudioEditorBottomPanelEp;
 
 /// Default host implementation of the audio editor bottom panel.

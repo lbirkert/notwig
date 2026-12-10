@@ -3,6 +3,7 @@
 //! The built-in implementation lives in `notwig-shell`; this module owns only
 //! the contract and point so the pane can be replaced by an extension pack.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Draws the status bar.
@@ -16,7 +17,7 @@ pub trait StatusBar {
 }
 
 /// Point for the status bar. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, StatusBar, id = "notwig.status_bar", count = 1)]
+#[teilbar_ext::teilbar_ext_point(PACK, StatusBar, count = 1)]
 pub struct StatusBarEp;
 
 /// Default host implementation of the status bar.

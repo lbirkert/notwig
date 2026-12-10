@@ -3,6 +3,7 @@
 //! The built-in implementation lives in `notwig-shell`; this module owns only
 //! the contract and point so the pane can be replaced by an extension pack.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Draws the automation editor.
@@ -16,12 +17,7 @@ pub trait AutomationEditor {
 }
 
 /// Point for the automation editor. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(
-    PACK,
-    AutomationEditor,
-    id = "notwig.automation_editor",
-    count = 1
-)]
+#[teilbar_ext::teilbar_ext_point(PACK, AutomationEditor, count = 1)]
 pub struct AutomationEditorEp;
 
 /// Default host implementation of the automation editor.

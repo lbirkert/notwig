@@ -3,6 +3,7 @@
 //! The built-in implementation lives in `notwig-shell`; this module owns only
 //! the contract and point so the pane can be replaced by an extension pack.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Draws the recovery dialog.
@@ -16,7 +17,7 @@ pub trait Recovery {
 }
 
 /// Point for the recovery dialog. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, Recovery, id = "notwig.recovery", count = 1)]
+#[teilbar_ext::teilbar_ext_point(PACK, Recovery, count = 1)]
 pub struct RecoveryEp;
 
 /// Default host implementation of the recovery dialog.

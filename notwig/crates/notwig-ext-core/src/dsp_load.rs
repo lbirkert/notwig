@@ -3,6 +3,7 @@
 //! The built-in implementation lives in `notwig-shell`; this module owns only
 //! the contract and point so the pane can be replaced by an extension pack.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Draws the DSP load window.
@@ -16,7 +17,7 @@ pub trait DspLoad {
 }
 
 /// Point for the DSP load window. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, DspLoad, id = "notwig.dsp_load", count = 1)]
+#[teilbar_ext::teilbar_ext_point(PACK, DspLoad, count = 1)]
 pub struct DspLoadEp;
 
 /// Default host implementation of the DSP load window.

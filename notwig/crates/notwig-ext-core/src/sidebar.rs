@@ -1,5 +1,6 @@
 //! Left sidebar region extension definition.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Draws the sidebar through a guest-owned `UiBuilder`.
@@ -13,7 +14,7 @@ pub trait Sidebar {
 }
 
 /// Stable host point id for the sidebar.
-#[teilbar_ext::teilbar_ext_point(PACK, Sidebar, id = "notwig.sidebar", count = 1)]
+#[teilbar_ext::teilbar_ext_point(PACK, Sidebar, count = 1)]
 pub struct SidebarEp;
 
 /// Default host implementation of the left sidebar.

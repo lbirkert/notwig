@@ -1,5 +1,6 @@
 //! Bottom panel extension definition.
 
+use crate::PACK;
 use crate::extensions::{BottomPanelContext, BottomPanelDescriptor, BottomPanelFrame};
 use teilbar_ext::ExtensionPack;
 
@@ -19,7 +20,7 @@ pub trait BottomPanel {
 }
 
 /// Stable host point id for bottom panels.
-#[teilbar_ext::teilbar_ext_point(PACK, BottomPanel, id = "notwig.bottom_panel", count = 0..)]
+#[teilbar_ext::teilbar_ext_point(PACK, BottomPanel, count = 0..)]
 pub struct BottomPanelEp;
 
 /// Registers the bottom panel point.

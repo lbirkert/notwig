@@ -1,5 +1,6 @@
 //! Root application shell extension definition.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Draws the app shell through a guest-owned `UiBuilder`.
@@ -13,7 +14,7 @@ pub trait App {
 }
 
 /// Stable host point id for the app shell.
-#[teilbar_ext::teilbar_ext_point(PACK, App, id = "notwig.app", count = 1)]
+#[teilbar_ext::teilbar_ext_point(PACK, App, count = 1)]
 pub struct AppEp;
 
 /// Default host implementation of the root application shell.

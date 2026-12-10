@@ -1,5 +1,6 @@
 //! Audio sub-editor extension definition.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Extension-drawn audio sub-editor with a validated panel frame.
@@ -27,7 +28,6 @@ pub trait AudioSubEditor {
 #[teilbar_ext::teilbar_ext_point(
     PACK,
     AudioSubEditor,
-    id = "notwig.audio_editor.sub_editor",
     count = 0..
 )]
 pub struct AudioSubEditorEp;

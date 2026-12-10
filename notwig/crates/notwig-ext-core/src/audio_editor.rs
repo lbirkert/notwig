@@ -3,6 +3,7 @@
 //! The built-in implementation lives in `notwig-shell`; this module owns only
 //! the contract and point so the pane can be replaced by an extension pack.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Draws the audio editor.
@@ -16,7 +17,7 @@ pub trait AudioEditor {
 }
 
 /// Point for the audio editor. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, AudioEditor, id = "notwig.audio_editor", count = 1)]
+#[teilbar_ext::teilbar_ext_point(PACK, AudioEditor, count = 1)]
 pub struct AudioEditorEp;
 
 /// Default host implementation of the audio editor.

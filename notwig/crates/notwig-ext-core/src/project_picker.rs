@@ -3,6 +3,7 @@
 //! The built-in implementation lives in `notwig-shell`; this module owns only
 //! the contract and point so the pane can be replaced by an extension pack.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Draws the project picker.
@@ -16,7 +17,7 @@ pub trait ProjectPicker {
 }
 
 /// Point for the project picker. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, ProjectPicker, id = "notwig.project_picker", count = 1)]
+#[teilbar_ext::teilbar_ext_point(PACK, ProjectPicker, count = 1)]
 pub struct ProjectPickerEp;
 
 /// Default host implementation of the project picker.

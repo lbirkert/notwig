@@ -1,5 +1,6 @@
 //! Application bar extension definition.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Draws the application bar.
@@ -13,7 +14,7 @@ pub trait AppBar {
 }
 
 /// Point for the application bar. Exactly one implementation is active.
-#[teilbar_ext::teilbar_ext_point(PACK, AppBar, id = "notwig.app_bar", count = 1)]
+#[teilbar_ext::teilbar_ext_point(PACK, AppBar, count = 1)]
 pub struct AppBarEp;
 
 /// Default application bar, drawn from the host's published frame snapshot.

@@ -33,13 +33,13 @@ impl Command for Ping {
 
 #[test]
 fn command_point_keeps_its_host_id_and_is_callable() {
-    assert_eq!(CommandsEp::id(), "notwig.commands");
-    assert_eq!(AppEp::id(), "notwig.app");
-    assert_eq!(BottomPanelEp::id(), "notwig.bottom_panel");
-    assert_eq!(AudioSubEditorEp::id(), "notwig.audio_editor.sub_editor");
+    assert_eq!(CommandsEp::id(), "notwig.core.commands_ep");
+    assert_eq!(AppEp::id(), "notwig.core.app_ep");
+    assert_eq!(BottomPanelEp::id(), "notwig.core.bottom_panel_ep");
+    assert_eq!(AudioSubEditorEp::id(), "notwig.core.audio_sub_editor_ep");
     assert_eq!(
         AudioEditorBottomPanelEp::id(),
-        "notwig.audio_editor_bottom_panel"
+        "notwig.core.audio_editor_bottom_panel_ep"
     );
 
     let runtime = Runtime::builder(RuntimeConfig::default())

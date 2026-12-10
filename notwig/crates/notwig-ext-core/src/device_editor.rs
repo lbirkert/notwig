@@ -3,6 +3,7 @@
 //! The built-in implementation lives in `notwig-shell`; this module owns only
 //! the contract and point so the pane can be replaced by an extension pack.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Draws the device editor.
@@ -16,7 +17,7 @@ pub trait DeviceEditor {
 }
 
 /// Point for the device editor. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, DeviceEditor, id = "notwig.device_editor", count = 1)]
+#[teilbar_ext::teilbar_ext_point(PACK, DeviceEditor, count = 1)]
 pub struct DeviceEditorEp;
 
 /// Default host implementation of the device editor.

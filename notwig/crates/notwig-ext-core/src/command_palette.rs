@@ -3,6 +3,7 @@
 //! The built-in implementation lives in `notwig-shell`; this module owns only
 //! the contract and point so the pane can be replaced by an extension pack.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Draws the command palette.
@@ -16,7 +17,7 @@ pub trait CommandPalette {
 }
 
 /// Point for the command palette. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, CommandPalette, id = "notwig.command_palette", count = 1)]
+#[teilbar_ext::teilbar_ext_point(PACK, CommandPalette, count = 1)]
 pub struct CommandPaletteEp;
 
 /// Default host implementation of the command palette.

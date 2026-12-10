@@ -3,6 +3,7 @@
 //! The built-in implementation lives in `notwig-shell`; this module owns only
 //! the contract and point so the pane can be replaced by an extension pack.
 
+use crate::PACK;
 use teilbar_ext::ExtensionPack;
 
 /// Draws the settings window.
@@ -16,7 +17,7 @@ pub trait Settings {
 }
 
 /// Point for the settings window. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, Settings, id = "notwig.settings", count = 1)]
+#[teilbar_ext::teilbar_ext_point(PACK, Settings, count = 1)]
 pub struct SettingsEp;
 
 /// Default host implementation of the settings window.

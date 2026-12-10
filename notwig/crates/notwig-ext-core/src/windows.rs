@@ -1,5 +1,6 @@
 //! Modal windows extension definition.
 
+use crate::PACK;
 use ::teilbar_ext::ExtensionPack;
 
 /// Draws the modal windows and dialogs.
@@ -13,7 +14,7 @@ pub trait Windows {
 }
 
 /// Point for the modal windows. Exactly one implementation is active.
-#[::teilbar_ext::teilbar_ext_point(PACK, Windows, id = "notwig.windows", count = 1)]
+#[::teilbar_ext::teilbar_ext_point(PACK, Windows, count = 1)]
 pub struct WindowsEp;
 
 /// Default windows implementation, delegating to the host drawer.

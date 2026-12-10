@@ -1,5 +1,6 @@
 //! Commands extension definition.
 
+use crate::PACK;
 use crate::extensions::{CommandContext, CommandDescriptor, CommandEffect};
 use teilbar_ext::ExtensionPack;
 
@@ -19,7 +20,7 @@ pub trait Command {
 }
 
 /// Stable host point id for commands.
-#[teilbar_ext::teilbar_ext_point(PACK, Command, id = "notwig.commands", count = 0..)]
+#[teilbar_ext::teilbar_ext_point(PACK, Command, count = 0..)]
 pub struct CommandsEp;
 
 /// Registers the commands point.
