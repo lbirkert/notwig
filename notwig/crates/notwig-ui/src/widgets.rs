@@ -29,6 +29,10 @@ fn paint_hover_background(
     );
 }
 
+fn color_from_egui(color: egui::Color32) -> UiColor {
+    UiColor::rgba(color.r(), color.g(), color.b(), color.a())
+}
+
 fn label_style(theme: Theme) -> UiTextStyle {
     UiTextStyle {
         font: UiFont::proportional(12.5),
@@ -625,6 +629,31 @@ pub fn text_edit_rows(
     if focused {
         edit_text(ui, text, &mut state, multiline);
     }
+    let visuals = ui.style().egui_style.visuals.clone();
+    let field_rect = Rect::from_min_size(
+        ui.next_widget_position(),
+        egui::vec2(desired_width, ui.style().egui_style.spacing.interact_size.y),
+    );
+    let hovered = ui
+        .input()
+        .pointer_pos
+        .is_some_and(|pointer| field_rect.contains(pointer));
+    let widget = if hovered {
+        &visuals.widgets.hovered
+    } else {
+        &visuals.widgets.inactive
+    };
+    let appearance = ::teilbar_ui::ui_layout::TextEditAppearance {
+        fill: color_from_egui(visuals.extreme_bg_color),
+        stroke: Some((
+            color_from_egui(widget.bg_stroke.color),
+            widget.bg_stroke.width,
+        )),
+        corner: f32::from(widget.corner_radius.nw),
+        expansion: if hovered { 0.5 } else { 0.0 },
+        text_color: color_from_egui(visuals.text_color()),
+        hint_color: color_from_egui(visuals.widgets.inactive.text_color()),
+    };
     let node = UiNode::text_edit(
         text.clone(),
         style.clone(),
@@ -634,7 +663,8 @@ pub fn text_edit_rows(
         multiline,
         rows,
         desired_width,
-    );
+    )
+    .with_text_edit_appearance(appearance);
     let response = ui.add_widget_with_response(node, id.clone());
     ui.set_last_text_edit_hovered(response.hovered || response.focused);
     if response.hovered() {

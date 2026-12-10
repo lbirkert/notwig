@@ -818,6 +818,16 @@ fn hovered_text_edit_pixels_match_egui() {
         },
     );
     let (differing, worst) = difference(&hovered_reference, &builder);
+    for (name, image) in [
+        ("te-hover-egui", &hovered_reference),
+        ("te-hover-builder", &builder),
+    ] {
+        let mut ppm = "P6\n200 100\n255\n".to_string().into_bytes();
+        for pixel in &image.pixels {
+            ppm.extend_from_slice(pixel);
+        }
+        let _ = std::fs::write(format!("/tmp/opencode/{name}.ppm"), ppm);
+    }
     assert_eq!(
         differing, 0,
         "hovered text edit differs in {differing} pixels (worst {worst})"
