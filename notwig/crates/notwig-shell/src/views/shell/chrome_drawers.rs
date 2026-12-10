@@ -329,6 +329,7 @@ impl PaneDrawer for TopBarDrawer {
             if file_response.pressed() {
                 state.ui.top_file_open = !state.ui.top_file_open;
             }
+            row.spacer(vec2(18.0, 0.0));
 
             let playing = state.runtime.playing;
             let play = icon_button(
