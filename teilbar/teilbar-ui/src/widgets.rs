@@ -2803,6 +2803,7 @@ impl UiBuilder {
 #[allow(clippy::too_many_arguments)]
 pub fn horizontal_scrollbar(
     ui: &mut UiBuilder,
+    origin: Pos2,
     bar_rect: Rect,
     track_rect: Rect,
     content: f64,
@@ -2830,10 +2831,12 @@ pub fn horizontal_scrollbar(
         thumb_fill
     };
     let id = id.into();
-    let mut bar = ui.child_at(bar_rect);
+    let bar_rect_local = bar_rect.translate(-origin.to_vec2());
+    let track_rect_local = track_rect.translate(-origin.to_vec2());
+    let mut bar = ui.child_at(bar_rect_local);
     bar.paint_rect_at(
         Pos2::ZERO,
-        Rect::from_min_size(Pos2::ZERO, bar_rect.size()),
+        Rect::from_min_size(Pos2::ZERO, bar_rect_local.size()),
         Some(bar_fill),
         None,
         0.0,
@@ -2844,11 +2847,11 @@ pub fn horizontal_scrollbar(
         track_rect.left() - bar_rect.left() + (start / content) as f32 * track_rect.width();
     let thumb_w = ((visible / content) as f32 * track_rect.width())
         .max(24.0)
-        .min(track_rect.width());
+        .min(track_rect_local.width());
     let thumb_rect = Rect::from_min_size(
         Pos2::new(
-            thumb_x.min(track_rect.right() - bar_rect.left() - thumb_w),
-            track_rect.top() - bar_rect.top(),
+            thumb_x.min(track_rect_local.right() - bar_rect_local.left() - thumb_w),
+            track_rect_local.top() - bar_rect_local.top(),
         ),
         Vec2::new(thumb_w, track_rect.height()),
     );
@@ -2861,7 +2864,7 @@ pub fn horizontal_scrollbar(
     );
     bar.paint_rect_at(Pos2::ZERO, track_local, Some(track_fill), None, 3.0);
     bar.paint_rect_at(Pos2::ZERO, thumb_rect, Some(thumb_fill), None, 3.0);
-    bar.set_min_size(bar_rect.size());
+    bar.set_min_size(bar_rect_local.size());
     let response = ui.add_with_response(bar, id);
     if (response.clicked() || response.dragged())
         && let Some(pos) = ui.input().pointer_pos
