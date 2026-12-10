@@ -36,7 +36,10 @@ fn local_context_dispatches_directly() {
         .register_extension(EchoPoint, Echoer)
         .expect("matching contract");
     let extension = extension.into_shared();
-    let cx = extension.root_cx(std::sync::Arc::new(teilbar_ext::LocalRuntimeCalls::default()), 1);
+    let cx = extension.root_cx(
+        std::sync::Arc::new(teilbar_ext::LocalRuntimeCalls::default()),
+        1,
+    );
 
     let handle = cx.extension(EchoPoint);
     let reply = teilbar_ext::block_on(handle.echo("direct".into())).expect("local call");
@@ -60,7 +63,10 @@ fn counter_ids_allow_the_same_type_twice() {
     );
 
     let extension = extension.into_shared();
-    let cx = extension.root_cx(std::sync::Arc::new(teilbar_ext::LocalRuntimeCalls::default()), 1);
+    let cx = extension.root_cx(
+        std::sync::Arc::new(teilbar_ext::LocalRuntimeCalls::default()),
+        1,
+    );
     let handles = cx.extensions(ManyEchoPoint).expect("two targets");
     assert_eq!(handles.len(), 2);
     for handle in handles {
