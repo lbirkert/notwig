@@ -439,11 +439,9 @@ impl ArrangerRegion for BuilderArrangerRegion {
             header.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, header_rect.size()),
                 if selected {
-                    theme.accent_dim
-                } else if inactive {
-                    theme.panel
-                } else {
                     theme.panel_light
+                } else {
+                    UiColor::rgb(20, 20, 22)
                 },
                 0.0,
             );
@@ -563,6 +561,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
             };
             let name = clipped_name(&header_row, &track.name, &name_style, 52.0);
             header_row.label_with_style(name, name_style);
+            header_row.spacer(vec2(50.0, 0.0));
             let arm = track_toggle(
                 &mut header_row,
                 format!("arranger.track.{}.arm", track.id),
@@ -648,6 +647,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 },
             );
             let mut strip = content.row(4.0, Padding::ZERO);
+            strip.spacer(vec2(24.0, 0.0));
             let volume = track.mixer.volume_db.0;
             if let Some(volume) = volume_fader(
                 &mut strip,
