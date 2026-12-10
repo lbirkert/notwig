@@ -1,11 +1,11 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use notwig_core::CommandContext;
 use notwig_core::{
     AssetId, AutomationLane, ClipId, Color, Curve, Db, DeviceChainId, DeviceId, DeviceKind,
     NoteEntity, NoteId, Pan, ParamId, ParamValue, RangeMus, TimeMus, TrackId, TrackKind,
 };
+use notwig_ext_core::CommandContext;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ExportFormat {
@@ -314,7 +314,7 @@ pub enum UiIntent {
     },
     ApplyExtensionEffect {
         revision: u64,
-        effect: notwig_core::CommandEffect,
+        effect: notwig_ext_core::CommandEffect,
     },
     Quit,
     NewProject,

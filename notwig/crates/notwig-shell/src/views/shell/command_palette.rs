@@ -1,5 +1,5 @@
 use notwig_core::{ClipPayload, ProjectDoc};
-use notwig_core::{
+use notwig_ext_core::{
     CommandContext, CommandFocus, CommandSelection, CommandTimeSelection,
     MAX_COMMAND_CONTEXT_NOTES, MAX_COMMAND_CONTEXT_SLICES,
 };

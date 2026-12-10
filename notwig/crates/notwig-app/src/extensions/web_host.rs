@@ -2,17 +2,17 @@
 
 use std::sync::Arc;
 
+use BottomPanelHost;
 use notwig_core::dsp::devices::{DeviceProcessor, Latency, ProcessContext, ProcessStatus};
 use notwig_core::dsp::graph::{CompiledPlan, GraphError, PlanDevice};
 use notwig_core::dsp::{DeviceFactory, DeviceSpec};
-use notwig_core::extension_audio::AudioSubEditorHost;
-use notwig_core::extension_bottom::BottomPanelHost;
-use notwig_core::{
-    AudioSubEditorContext, AudioSubEditorDescriptor, AudioSubEditorFrame, BottomPanelContext,
-    BottomPanelFrame, CommandContext, CommandDescriptor, CommandEffect, DeviceDrawContext,
-    DevicePanelHost, PanelFrame, ParamId, ParamValue,
-};
+use notwig_core::{DeviceDrawContext, DevicePanelHost, ParamId, ParamValue};
 use notwig_ext_core::device::{decode_device_spec, encode_note_events, param_id_for};
+use notwig_ext_core::extensions::extension_audio::AudioSubEditorHost;
+use notwig_ext_core::{
+    AudioSubEditorContext, AudioSubEditorDescriptor, AudioSubEditorFrame, BottomPanelContext,
+    BottomPanelFrame, CommandContext, CommandDescriptor, CommandEffect, PanelFrame,
+};
 use notwig_ext_core::{AudioSubEditorEp, BottomPanelEp, CommandsEp, DevicePanelEp};
 use teilbar_web::{WebDevice, WebRuntime, WebRuntimeBuilder};
 

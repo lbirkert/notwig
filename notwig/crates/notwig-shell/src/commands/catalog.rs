@@ -1,5 +1,5 @@
 use egui::Key;
-use notwig_core::CommandDescriptor;
+use notwig_ext_core::CommandDescriptor;
 
 use super::KeyChord;
 

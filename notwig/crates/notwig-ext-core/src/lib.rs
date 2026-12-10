@@ -9,23 +9,29 @@
 extern crate self as notwig_ext_api;
 extern crate self as notwig_ext_core;
 
+pub use extensions::{DeviceDrawContext, PanelAction, ThemeSnapshot};
 pub use notwig_core;
+pub use notwig_core::AudioWaveformColumn;
+pub use notwig_core::{AudioSubEditorSelectionActions, AudioWaveformPreview, CurveTarget};
+pub use notwig_core::{
+    Color, NOTE_EVENT_BYTES, NoteEvent, NoteKind, SNAP_LEVELS, SnapLevel, SnapSettings,
+    adaptive_step, beats_to_time, decode_note_event, encode_note_event, snap_step_label, snap_time,
+};
 pub use notwig_ui;
 pub use teilbar_ext;
 
+pub use extensions::{
+    AUDIO_SUB_EDITOR_POINT, AudioSubEditorClip, AudioSubEditorContext, AudioSubEditorDescriptor,
+    AudioSubEditorFrame, AudioSubEditorHost, AudioSubEditorResponse, BottomPanelContext,
+    BottomPanelDescriptor, BottomPanelFrame, BottomPanelHost, BottomPanelResponse,
+    CORE_EXTENSION_ID, CORE_EXTENSION_NAME, CommandContext, CommandDescriptor, CommandEdit,
+    CommandEffect, CommandFocus, CommandId, CommandSelection, CommandTimeSelection,
+    CommandUiRequest, CursorIcon, DeviceMeterSnapshot, DevicePanelHost,
+    MAX_AUDIO_SUB_EDITOR_CLIPBOARD_POINTS, MAX_AUDIO_SUB_EDITOR_TITLE_BYTES,
+    MAX_COMMAND_CONTEXT_NOTES, MAX_COMMAND_CONTEXT_SLICES, MAX_COMMAND_DESCRIPTION_BYTES,
+    MAX_COMMAND_EDITS, NOTWIG_BOTTOM_PANEL_POINT, WhenError, evaluate_when, validate_when,
+};
 pub use manifest::ExtensionCapability;
-pub use notwig_core::extension_audio::{AudioSubEditorDescriptor, AudioSubEditorHost};
-pub use notwig_core::extension_bottom::BottomPanelHost;
-pub use notwig_core::extension_command::{
-    CommandContext, CommandDescriptor, CommandEdit, CommandEffect, CommandFocus, CommandUiRequest,
-    MAX_COMMAND_EDITS,
-};
-pub use notwig_core::{
-    Color, CursorIcon, DeviceDrawContext, DeviceMeterSnapshot, DevicePanelHost, NOTE_EVENT_BYTES,
-    NoteEvent, NoteKind, PanelAction, SNAP_LEVELS, SnapLevel, SnapSettings, ThemeSnapshot,
-    adaptive_step, beats_to_time, decode_note_event, encode_note_event, snap_step_label, snap_time,
-};
-pub use notwig_core::{extension_audio, extension_bottom, extension_command};
 pub use notwig_ui::palette;
 
 pub use bitcode;
@@ -57,6 +63,8 @@ pub mod device_editor;
 pub mod device_panel;
 pub mod dsp_load;
 pub mod extension_bottom_panel;
+pub mod extensions;
+pub use extensions::{extension_audio, extension_bottom, extension_command, extension_target};
 pub mod frame;
 pub mod help;
 pub mod index;
@@ -80,13 +88,13 @@ pub use config::{CONFIG_VERSION, DEFAULT_INDEX_URL, ExtensionConfig};
 pub use device::{
     DeviceExtension, decode_device_spec, encode_device_spec, encode_note_events, param_id_for,
 };
-pub use index::{ExtensionIndexDevice, ExtensionIndexEntry, ExtensionIndexUrl};
-pub use legacy_device::LegacyDeviceAdapter;
-pub use panel_frame::{
+pub use extensions::extension_panel::panel_frame::{
     MAX_PANEL_FRAME_BYTES, PanelEvent, PanelFrame, PanelImage, PanelInput, PanelMesh,
     PanelModifiers, PanelPointerButton, PanelPrimitive, PanelTextureDelta, PanelTextureOptions,
     PanelVertex,
 };
+pub use index::{ExtensionIndexDevice, ExtensionIndexEntry, ExtensionIndexUrl};
+pub use legacy_device::LegacyDeviceAdapter;
 pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};
 
 /// Core owner identity. Core registrations use the same point ids as packages.

@@ -6,8 +6,9 @@
 use std::collections::BTreeSet;
 
 use crate::{Curve, CurvePoint, RangeMus, TimeMus};
+use serde::{Deserialize, Serialize};
 
-pub use crate::AudioSubEditorSelectionActions as CurveEditActions;
+pub type CurveEditActions = AudioSubEditorSelectionActions;
 
 /// Result of applying one frame of curve edit gestures.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -143,4 +144,37 @@ fn append_points(curve: &mut Curve, copies: Vec<CurvePoint>) -> Option<BTreeSet<
         .collect();
     *curve = Curve::from_points(tagged.into_iter().map(|(_, point)| point)).ok()?;
     Some(selection)
+}
+
+/// Resolved selection gestures supplied to an extension-drawn sub-editor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AudioSubEditorSelectionActions {
+    /// Copy the current selection.
+    pub copy: bool,
+    /// Cut the current selection.
+    pub cut: bool,
+    /// Paste the shared curve clipboard.
+    pub paste: bool,
+    /// Duplicate the current selection.
+    pub duplicate: bool,
+    /// Delete the current selection.
+    pub delete: bool,
+    /// Select every point.
+    pub select_all: bool,
+    /// Clip-local paste position.
+    pub paste_at: TimeMus,
+}
+
+impl Default for AudioSubEditorSelectionActions {
+    fn default() -> Self {
+        Self {
+            copy: false,
+            cut: false,
+            paste: false,
+            duplicate: false,
+            delete: false,
+            select_all: false,
+            paste_at: TimeMus::zero(),
+        }
+    }
 }

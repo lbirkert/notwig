@@ -1,9 +1,9 @@
 use notwig_core::{ParamId, ParamValue};
 
-use notwig_core::extension_panel::context::ThemeSnapshot;
-use notwig_core::extension_panel::cursor::CursorIcon;
-use notwig_core::extension_panel::geometry::Color;
-use notwig_core::extension_panel::panel::PanelAction;
+use crate::extensions::extension_panel::context::ThemeSnapshot;
+use crate::extensions::extension_panel::cursor::CursorIcon;
+use crate::extensions::extension_panel::geometry::Color;
+use crate::extensions::extension_panel::panel::PanelAction;
 
 use super::{
     PanelEvent, PanelFrame, PanelImage, PanelInput, PanelMesh, PanelModifiers, PanelPointerButton,

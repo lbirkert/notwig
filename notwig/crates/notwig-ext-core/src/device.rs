@@ -38,7 +38,7 @@ pub trait DeviceExtension: Send + 'static {
     /// and are only valid for the duration of this call. Do not store `ui` or
     /// any reference derived from it; copy out the values you need into device
     /// state. Panels run on the UI/display path, not the audio path.
-    fn draw(&mut self, ui: &mut egui::Ui, meter: notwig_core::DeviceMeterSnapshot);
+    fn draw(&mut self, ui: &mut egui::Ui, meter: notwig_ext_core::DeviceMeterSnapshot);
 
     /// Prepares the processor for a sample rate and channel count.
     fn prepare(&mut self, _sample_rate: u32, _channels: u16) {}

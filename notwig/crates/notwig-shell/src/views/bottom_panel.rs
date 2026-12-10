@@ -1,7 +1,7 @@
 use egui::{Pos2, Vec2};
-use notwig_core::CommandEffect;
 use notwig_core::ProjectDoc;
-use notwig_core::{BottomPanelContext, BottomPanelFrame};
+use notwig_ext_core::CommandEffect;
+use notwig_ext_core::{BottomPanelContext, BottomPanelFrame};
 
 use crate::intent::UiIntent;
 use crate::shell::AppUiState;

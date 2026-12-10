@@ -2,9 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::extension_panel::context::ThemeSnapshot;
-use super::extension_panel::panel_frame::{PanelFrame, PanelInput};
-use crate::CommandEffect;
+use crate::extensions::extension_command::CommandEffect;
+use crate::extensions::extension_panel::context::ThemeSnapshot;
+use crate::extensions::extension_panel::panel_frame::{PanelFrame, PanelInput};
 
 /// Maximum length of a bottom-panel title.
 pub const MAX_BOTTOM_PANEL_TITLE_BYTES: usize = 64;

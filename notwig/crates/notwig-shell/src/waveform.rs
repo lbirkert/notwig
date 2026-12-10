@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use egui::epaint::{Vertex, WHITE_UV};
 use egui::{Color32, Mesh, Painter, Rect, Shape, Stroke, pos2};
-use notwig_core::AudioWaveformColumn;
 use notwig_core::{AssetId, AudioAssetBuffer, Curve, Db, TempoMap, TimeMus};
+use notwig_ext_core::AudioWaveformColumn;
 
 pub type WaveformCache = BTreeMap<AssetId, AudioWaveform>;
 

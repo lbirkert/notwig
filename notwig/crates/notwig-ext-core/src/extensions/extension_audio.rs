@@ -5,16 +5,16 @@
 //! to the shared editor or asks the host to run an extension-drawn panel over a
 //! bounded audio-editor context.
 
-use crate::sequencer::{AudioClipData, AudioSlice};
-use crate::{ClipId, CurvePoint, RangeMus, TimeMus, TrackId};
+use notwig_core::sequencer::{AudioClipData, AudioSlice};
+use notwig_core::{ClipId, CurvePoint, RangeMus, TimeMus, TrackId};
 use serde::{Deserialize, Serialize};
 
-use super::extension_panel::context::ThemeSnapshot;
-use super::extension_panel::panel_frame::{PanelFrame, PanelInput};
-use crate::CommandEffect;
-pub use crate::extension_audio_view::{
+pub use crate::extensions::extension_audio_view::{
     AudioSubEditorSelectionActions, AudioWaveformColumn, AudioWaveformPreview, CurveTarget,
 };
+use crate::extensions::extension_command::CommandEffect;
+use crate::extensions::extension_panel::context::ThemeSnapshot;
+use crate::extensions::extension_panel::panel_frame::{PanelFrame, PanelInput};
 
 /// Contract id and major version for audio-editor sub-editor contributions.
 pub const AUDIO_SUB_EDITOR_CONTRACT: &str = "notwig.audio_editor.sub_editor@1";
@@ -61,23 +61,23 @@ impl AudioSubEditorDescriptor {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioSubEditorClip {
     /// Source asset.
-    pub asset_id: crate::AssetId,
+    pub asset_id: notwig_core::AssetId,
     /// First source sample shown by the clip.
     pub source_start_sample: u64,
     /// One past the last source sample shown by the clip.
     pub source_end_sample: u64,
     /// Clip gain in dB.
-    pub gain_db: crate::Db,
+    pub gain_db: notwig_core::Db,
     /// Time-varying gain offset in dB.
-    pub gain_curve: Option<crate::Curve>,
+    pub gain_curve: Option<notwig_core::Curve>,
     /// Time-varying stereo pan in `-1..=1`.
-    pub pan_curve: Option<crate::Curve>,
+    pub pan_curve: Option<notwig_core::Curve>,
     /// Fade-in length in samples.
     pub fade_in_samples: u64,
     /// Fade-out length in samples.
     pub fade_out_samples: u64,
     /// Fade curve shape.
-    pub fade_shape: crate::sequencer::FadeShape,
+    pub fade_shape: notwig_core::sequencer::FadeShape,
     /// Audio slices.
     pub slices: Vec<AudioSlice>,
     /// Whether slices drive playback.

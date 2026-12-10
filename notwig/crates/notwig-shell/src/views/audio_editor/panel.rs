@@ -1,10 +1,11 @@
 use egui::Rect;
+use notwig_core::AudioWaveformPreview;
 use notwig_core::sequencer::{AudioClipData, AudioSlice};
-use notwig_core::{
-    AudioSubEditorClip, AudioSubEditorContext, AudioSubEditorDescriptor, AudioWaveformColumn,
-    AudioWaveformPreview, CommandEffect,
-};
 use notwig_core::{ProjectDoc, TimeMus};
+use notwig_ext_core::{
+    AudioSubEditorClip, AudioSubEditorContext, AudioSubEditorDescriptor, AudioWaveformColumn,
+    CommandEffect,
+};
 
 use crate::intent::UiIntent;
 use crate::runtime::RuntimeView;
@@ -43,7 +44,7 @@ impl AppUiState {
             && self.shortcut_editor.capture.is_none()
         {
             let (copy, cut, paste) = self.shortcuts.copy_cut_paste_pressed(ctx);
-            notwig_core::AudioSubEditorSelectionActions {
+            notwig_ext_core::AudioSubEditorSelectionActions {
                 copy,
                 cut,
                 paste,
@@ -62,7 +63,7 @@ impl AppUiState {
                     - clip.range.start,
             }
         } else {
-            notwig_core::AudioSubEditorSelectionActions::default()
+            notwig_ext_core::AudioSubEditorSelectionActions::default()
         };
         let clipboard = match &runtime.clipboard {
             crate::Clipboard::Curve(points) => points.clone(),

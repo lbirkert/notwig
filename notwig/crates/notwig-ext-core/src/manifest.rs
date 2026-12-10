@@ -4,14 +4,14 @@ use std::path::{Component, Path};
 use notwig_core::SchemaVersion;
 use serde::{Deserialize, Serialize};
 
-use crate::notwig_core::extension_audio::{
+use crate::extensions::extension_audio::{
     AUDIO_SUB_EDITOR_CONTRACT, MAX_AUDIO_SUB_EDITOR_TITLE_BYTES,
 };
-use crate::notwig_core::extension_command::{
+use crate::extensions::extension_command::{
     COMMAND_CONTRACT, COMMAND_POINT, MAX_COMMAND_DESCRIPTION_BYTES, MAX_COMMAND_WHEN_BYTES,
 };
+use crate::extensions::target;
 use crate::teilbar_ext::ABI_VERSION;
-use notwig_core::target;
 
 /// Optional feature an extension declares in its manifest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -251,10 +251,10 @@ impl ExtensionManifest {
                 )));
             }
             match contribution.point.as_str() {
-                notwig_core::extension_command::COMMAND_POINT => {
+                COMMAND_POINT => {
                     validate_command_contribution(contribution)?;
                 }
-                notwig_core::AUDIO_SUB_EDITOR_POINT => {
+                notwig_ext_core::AUDIO_SUB_EDITOR_POINT => {
                     validate_audio_sub_editor_contribution(contribution)?;
                 }
                 point => {
@@ -292,7 +292,7 @@ impl ExtensionManifest {
     pub fn audio_sub_editor_contributions(&self) -> impl Iterator<Item = &ExtensionContribution> {
         self.contributes
             .iter()
-            .filter(|contribution| contribution.point == notwig_core::AUDIO_SUB_EDITOR_POINT)
+            .filter(|contribution| contribution.point == notwig_ext_core::AUDIO_SUB_EDITOR_POINT)
     }
 
     /// Returns `true` when the manifest declares `capability`.
@@ -359,7 +359,7 @@ fn validate_command_contribution(
                 contribution.id
             )));
         }
-        crate::notwig_core::extension_command::validate_when(when).map_err(|error| {
+        crate::validate_when(when).map_err(|error| {
             ManifestError::Invalid(format!("command {} {error}", contribution.id))
         })?;
     }

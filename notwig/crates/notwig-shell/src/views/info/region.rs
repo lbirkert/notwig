@@ -333,7 +333,7 @@ fn track_content(
             .add_with_response(swatch, format!("info.track.color.{index}"))
             .pressed()
         {
-            let selected = notwig_core::Color {
+            let selected = notwig_ext_core::Color {
                 r: color.0,
                 g: color.1,
                 b: color.2,
@@ -1114,7 +1114,7 @@ fn clip_content(
         {
             state.ui.emit(crate::intent::UiIntent::SetClipColor {
                 clip_id,
-                color: Some(notwig_core::Color {
+                color: Some(notwig_ext_core::Color {
                     r: color.0,
                     g: color.1,
                     b: color.2,

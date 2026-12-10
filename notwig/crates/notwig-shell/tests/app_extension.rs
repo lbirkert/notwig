@@ -2839,7 +2839,7 @@ fn builder_arranger_track_header_has_chrome_and_dims_inactive_tracks() {
             name: "A very long audio track name".into(),
             parent: None,
             index: None,
-            color: Some(notwig_core::Color {
+            color: Some(notwig_ext_core::Color {
                 r: 200,
                 g: 30,
                 b: 40,
@@ -3471,7 +3471,7 @@ fn builder_arranger_nested_tree_indents_collapses_and_draws_parent_strips() {
             name: "Group".into(),
             parent: None,
             index: None,
-            color: Some(notwig_core::Color {
+            color: Some(notwig_ext_core::Color {
                 r: 90,
                 g: 160,
                 b: 210,

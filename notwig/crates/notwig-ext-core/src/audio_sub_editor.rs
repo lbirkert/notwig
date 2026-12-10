@@ -8,13 +8,19 @@ pub trait AudioSubEditor {
     async fn descriptor(
         &self,
         cx: &::teilbar_ext::Cx,
-    ) -> Result<notwig_core::extension_audio::AudioSubEditorDescriptor, ::teilbar_ext::ExtensionError>;
+    ) -> Result<
+        notwig_ext_core::extensions::extension_audio::AudioSubEditorDescriptor,
+        ::teilbar_ext::ExtensionError,
+    >;
 
     async fn draw(
         &self,
         cx: &::teilbar_ext::Cx,
-        context: notwig_core::extension_audio::AudioSubEditorContext,
-    ) -> Result<notwig_core::extension_audio::AudioSubEditorFrame, ::teilbar_ext::ExtensionError>;
+        context: notwig_ext_core::extensions::extension_audio::AudioSubEditorContext,
+    ) -> Result<
+        notwig_ext_core::extensions::extension_audio::AudioSubEditorFrame,
+        ::teilbar_ext::ExtensionError,
+    >;
 }
 
 /// Stable host point id for audio sub-editors.

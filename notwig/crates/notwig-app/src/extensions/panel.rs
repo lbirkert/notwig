@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use notwig_core::extension_audio::AudioSubEditorHost;
-use notwig_core::extension_bottom::BottomPanelHost;
-use notwig_core::{
+use notwig_ext_core::extensions::extension_audio::AudioSubEditorHost;
+use notwig_ext_core::{
     AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext, BottomPanelFrame,
 };
 use notwig_ext_core::{AudioSubEditorEp, BottomPanelEp, DevicePanelEp};
 
-use notwig_core::{DeviceDrawContext, DevicePanelHost, PanelFrame};
+use notwig_ext_core::PanelFrame;
+use notwig_ext_core::{BottomPanelHost, DeviceDrawContext, DevicePanelHost};
 use teilbar::{Runtime, RuntimeConfig};
 
 /// Draws extension panels by resolving typed implementations from a runtime.

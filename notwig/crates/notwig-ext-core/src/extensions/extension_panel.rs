@@ -3,11 +3,11 @@
 pub mod context {
     use std::collections::BTreeMap;
 
-    use crate::{ParamId, ParamValue};
+    use notwig_core::{ParamId, ParamValue};
     use serde::{Deserialize, Serialize};
 
-    use super::geometry::Color;
-    use super::panel_frame::PanelInput;
+    use crate::extensions::extension_panel::geometry::Color;
+    use crate::extensions::extension_panel::panel_frame::PanelInput;
 
     /// Host theme colors copied into the guest for one panel frame.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -178,12 +178,12 @@ pub mod geometry {
 }
 
 pub mod panel {
-    use crate::{ParamId, ParamValue};
+    use notwig_core::{ParamId, ParamValue};
     use serde::{Deserialize, Serialize};
 
-    use super::context::DeviceDrawContext;
-    use super::cursor::CursorIcon;
-    use super::panel_frame::PanelFrame;
+    use crate::extensions::extension_panel::context::DeviceDrawContext;
+    use crate::extensions::extension_panel::cursor::CursorIcon;
+    use crate::extensions::extension_panel::panel_frame::PanelFrame;
 
     /// A host-side action requested by an extension panel.
     ///
@@ -259,8 +259,8 @@ pub mod panel_frame {
 
     use serde::{Deserialize, Serialize};
 
-    use super::cursor::CursorIcon;
-    use super::panel::{PanelAction, validate_action};
+    use crate::extensions::extension_panel::cursor::CursorIcon;
+    use crate::extensions::extension_panel::panel::{PanelAction, validate_action};
 
     /// Maximum serialized size of one panel frame.
     pub const MAX_PANEL_FRAME_BYTES: usize = 8 * 1024 * 1024;

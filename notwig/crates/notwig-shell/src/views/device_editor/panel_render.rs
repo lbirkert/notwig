@@ -3,8 +3,8 @@ use std::time::Duration;
 use egui::{Pos2, Rect, Vec2};
 use notwig_core::DeviceInstance;
 use notwig_core::dsp::DeviceSpec;
-use notwig_core::extension_panel::cursor::CursorIcon;
-use notwig_core::extension_panel::panel_frame::{
+use notwig_ext_core::extensions::extension_panel::cursor::CursorIcon;
+use notwig_ext_core::extensions::extension_panel::panel_frame::{
     PanelEvent, PanelFrame, PanelInput, PanelModifiers, PanelPointerButton,
 };
 
@@ -88,7 +88,7 @@ pub(crate) fn panel_input(
         // cannot request textures the renderer cannot allocate.
         max_texture_side: u32::try_from(max_texture_side).unwrap_or(4096).clamp(
             1,
-            notwig_core::extension_panel::panel_frame::MAX_PANEL_TEXTURE_DIM,
+            notwig_ext_core::extensions::extension_panel::panel_frame::MAX_PANEL_TEXTURE_DIM,
         ),
         modifiers: modifiers_of(modifiers),
         events,
@@ -225,7 +225,7 @@ fn pointer_button(button: egui::PointerButton) -> PanelPointerButton {
 }
 
 fn to_color_image(
-    image: &notwig_core::extension_panel::panel_frame::PanelImage,
+    image: &notwig_ext_core::extensions::extension_panel::panel_frame::PanelImage,
 ) -> egui::ColorImage {
     let pixels = image
         .pixels
@@ -243,7 +243,7 @@ fn to_color_image(
 }
 
 fn to_texture_options(
-    options: notwig_core::extension_panel::panel_frame::PanelTextureOptions,
+    options: notwig_ext_core::extensions::extension_panel::panel_frame::PanelTextureOptions,
 ) -> egui::TextureOptions {
     if options.repeat {
         egui::TextureOptions {
@@ -268,7 +268,7 @@ fn to_texture_options(
 }
 
 fn to_panel_mesh(
-    mesh: &notwig_core::extension_panel::panel_frame::PanelMesh,
+    mesh: &notwig_ext_core::extensions::extension_panel::panel_frame::PanelMesh,
     texture_id: egui::TextureId,
     offset: egui::Vec2,
 ) -> egui::epaint::Mesh {

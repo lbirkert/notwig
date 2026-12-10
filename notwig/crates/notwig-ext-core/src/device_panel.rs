@@ -13,8 +13,8 @@ pub trait DevicePanel {
     async fn draw(
         &self,
         cx: &::teilbar_ext::Cx,
-        context: notwig_core::DeviceDrawContext,
-    ) -> Result<notwig_core::PanelFrame, ::teilbar_ext::ExtensionError>;
+        context: crate::extensions::DeviceDrawContext,
+    ) -> Result<notwig_ext_core::PanelFrame, ::teilbar_ext::ExtensionError>;
 }
 
 /// Host point id for device panels.

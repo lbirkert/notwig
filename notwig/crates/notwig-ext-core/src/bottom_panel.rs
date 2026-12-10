@@ -1,5 +1,6 @@
 //! Bottom panel extension definition.
 
+use crate::extensions::{BottomPanelContext, BottomPanelDescriptor, BottomPanelFrame};
 use teilbar_ext::ExtensionPack;
 
 /// Extension-drawn bottom panel with a validated panel frame.
@@ -8,13 +9,13 @@ pub trait BottomPanel {
     async fn descriptor(
         &self,
         cx: &::teilbar_ext::Cx,
-    ) -> Result<notwig_core::extension_bottom::BottomPanelDescriptor, ::teilbar_ext::ExtensionError>;
+    ) -> Result<BottomPanelDescriptor, ::teilbar_ext::ExtensionError>;
 
     async fn draw(
         &self,
         cx: &::teilbar_ext::Cx,
-        context: notwig_core::extension_bottom::BottomPanelContext,
-    ) -> Result<notwig_core::extension_bottom::BottomPanelFrame, ::teilbar_ext::ExtensionError>;
+        context: BottomPanelContext,
+    ) -> Result<BottomPanelFrame, ::teilbar_ext::ExtensionError>;
 }
 
 /// Stable host point id for bottom panels.

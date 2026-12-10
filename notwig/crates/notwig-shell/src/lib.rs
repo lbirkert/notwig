@@ -40,7 +40,7 @@ pub fn command_context(
     ui: &AppUiState,
     doc: &notwig_core::ProjectDoc,
     runtime: &RuntimeView,
-) -> notwig_core::CommandContext {
+) -> notwig_ext_core::CommandContext {
     AppUiState::command_context(ui, doc, runtime)
 }
 

@@ -2,8 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use notwig_core::DeviceMeterSnapshot;
 use notwig_core::{AssetId, DeviceId, DeviceKind, TimeMus, TrackId};
+use notwig_ext_core::DeviceMeterSnapshot;
+use notwig_ext_core::extensions::target::{is_supported, is_wasm};
 
 use crate::clipboard::Clipboard;
 use crate::waveform::{AudioWaveform, WaveformCache};
@@ -376,22 +377,16 @@ impl ExtensionIndexEntryView {
     /// Returns the first download containing a supported target.
     #[must_use]
     pub fn download_for_host(&self) -> Option<&ExtensionIndexUrlView> {
-        self.urls.iter().find(|download| {
-            download
-                .targets
-                .iter()
-                .any(|target| notwig_core::target::is_supported(target))
-        })
+        self.urls
+            .iter()
+            .find(|download| download.targets.iter().any(|target| is_supported(target)))
     }
 
     /// Returns the first download containing the Wasm target.
     #[must_use]
     pub fn download_for_wasm(&self) -> Option<&ExtensionIndexUrlView> {
-        self.urls.iter().find(|download| {
-            download
-                .targets
-                .iter()
-                .any(|target| notwig_core::target::is_wasm(target))
-        })
+        self.urls
+            .iter()
+            .find(|download| download.targets.iter().any(|target| is_wasm(target)))
     }
 }

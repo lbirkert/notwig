@@ -47,14 +47,14 @@ pub struct AppUiState {
     pub state: UiState,
     pub intents: Vec<UiIntent>,
     pub registry: DeviceRegistry,
-    pub(crate) device_panel_host: Option<Box<dyn notwig_core::DevicePanelHost>>,
-    pub(crate) audio_sub_editor_host: Option<Box<dyn notwig_core::AudioSubEditorHost>>,
-    pub(crate) bottom_panel_host: Option<Box<dyn notwig_core::BottomPanelHost>>,
+    pub(crate) device_panel_host: Option<Box<dyn notwig_ext_core::DevicePanelHost>>,
+    pub(crate) audio_sub_editor_host: Option<Box<dyn notwig_ext_core::AudioSubEditorHost>>,
+    pub(crate) bottom_panel_host: Option<Box<dyn notwig_ext_core::BottomPanelHost>>,
     pub(crate) extension_bottom_panel: Option<String>,
     pub(crate) extension_panel_textures: BTreeMap<String, BTreeMap<u64, egui::TextureHandle>>,
-    pub(crate) last_extension_frames: BTreeMap<String, notwig_core::PanelFrame>,
+    pub(crate) last_extension_frames: BTreeMap<String, notwig_ext_core::PanelFrame>,
     pub(crate) extension_panel_keyboard: bool,
-    pub(crate) extension_audio_sub_editors: Vec<notwig_core::AudioSubEditorDescriptor>,
+    pub(crate) extension_audio_sub_editors: Vec<notwig_ext_core::AudioSubEditorDescriptor>,
     pub show_notifications: bool,
     pub show_help: bool,
     pub track_rows: BTreeMap<TrackId, Rect>,
@@ -212,7 +212,10 @@ impl AppUiState {
         self.command_palette.is_some()
     }
 
-    pub fn set_device_panel_host(&mut self, host: Option<Box<dyn notwig_core::DevicePanelHost>>) {
+    pub fn set_device_panel_host(
+        &mut self,
+        host: Option<Box<dyn notwig_ext_core::DevicePanelHost>>,
+    ) {
         self.device_panel_host = host;
         self.last_extension_frames.clear();
         self.extension_panel_textures.clear();
@@ -220,13 +223,16 @@ impl AppUiState {
 
     pub fn set_audio_sub_editor_host(
         &mut self,
-        host: Option<Box<dyn notwig_core::AudioSubEditorHost>>,
+        host: Option<Box<dyn notwig_ext_core::AudioSubEditorHost>>,
     ) {
         self.audio_sub_editor_host = host;
         self.extension_panel_textures.clear();
     }
 
-    pub fn set_bottom_panel_host(&mut self, host: Option<Box<dyn notwig_core::BottomPanelHost>>) {
+    pub fn set_bottom_panel_host(
+        &mut self,
+        host: Option<Box<dyn notwig_ext_core::BottomPanelHost>>,
+    ) {
         self.bottom_panel_host = host;
         self.extension_panel_textures.clear();
     }
@@ -344,7 +350,7 @@ impl AppUiState {
 
     /// Replaces the extension command catalog and adds missing default
     /// bindings. Built-in commands remain authoritative.
-    pub fn set_extension_commands(&mut self, commands: Vec<notwig_core::CommandDescriptor>) {
+    pub fn set_extension_commands(&mut self, commands: Vec<notwig_ext_core::CommandDescriptor>) {
         self.commands.replace_extension_commands(commands.clone());
         self.shortcuts.add_defaults(&commands);
     }
@@ -355,7 +361,7 @@ impl AppUiState {
     /// Events instead of leaving the editor on a missing surface.
     pub fn set_extension_audio_sub_editors(
         &mut self,
-        editors: Vec<notwig_core::AudioSubEditorDescriptor>,
+        editors: Vec<notwig_ext_core::AudioSubEditorDescriptor>,
     ) {
         self.extension_audio_sub_editors = editors;
         let still_present = self.clip_editor.as_ref().is_some_and(|state| {
@@ -643,28 +649,28 @@ pub mod test_api {
 
     pub fn set_extension_commands(
         ui: &mut AppUiState,
-        commands: Vec<notwig_core::CommandDescriptor>,
+        commands: Vec<notwig_ext_core::CommandDescriptor>,
     ) {
         ui.set_extension_commands(commands);
     }
 
     pub fn set_extension_audio_sub_editors(
         ui: &mut AppUiState,
-        editors: Vec<notwig_core::AudioSubEditorDescriptor>,
+        editors: Vec<notwig_ext_core::AudioSubEditorDescriptor>,
     ) {
         ui.set_extension_audio_sub_editors(editors);
     }
 
     pub fn set_audio_sub_editor_host(
         ui: &mut AppUiState,
-        host: Option<Box<dyn notwig_core::AudioSubEditorHost>>,
+        host: Option<Box<dyn notwig_ext_core::AudioSubEditorHost>>,
     ) {
         ui.set_audio_sub_editor_host(host);
     }
 
     pub fn set_bottom_panel_host(
         ui: &mut AppUiState,
-        host: Option<Box<dyn notwig_core::BottomPanelHost>>,
+        host: Option<Box<dyn notwig_ext_core::BottomPanelHost>>,
     ) {
         ui.set_bottom_panel_host(host);
     }
@@ -682,7 +688,7 @@ pub mod test_api {
         ui: &AppUiState,
         doc: &ProjectDoc,
         runtime: &RuntimeView,
-    ) -> notwig_core::CommandContext {
+    ) -> notwig_ext_core::CommandContext {
         ui.command_context(doc, runtime)
     }
 

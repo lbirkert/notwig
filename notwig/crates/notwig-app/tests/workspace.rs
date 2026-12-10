@@ -1027,7 +1027,7 @@ fn track_color_and_comment_round_trip() {
         .find(|track| track.kind == TrackKind::Audio)
         .unwrap()
         .id;
-    let color = notwig_core::Color {
+    let color = notwig_ext_core::Color {
         r: 64,
         g: 128,
         b: 192,

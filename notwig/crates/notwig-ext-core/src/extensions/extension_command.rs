@@ -4,8 +4,8 @@
 //! [`CommandEffect`]. The host owns validation, command lowering, selection,
 //! and undo. Commands never receive the project document or a mutable UI.
 
-use crate::sequencer::{AudioSlice, NoteEntity};
-use crate::{
+use notwig_core::sequencer::{AudioSlice, NoteEntity};
+use notwig_core::{
     ClipId, Db, DeviceId, NoteId, Pan, ParamId, ParamValue, RangeMus, TimeMus, TrackId, time::Color,
 };
 use serde::{Deserialize, Serialize};
@@ -207,10 +207,10 @@ pub enum CommandEdit {
         clip_id: ClipId,
         /// Gain curve change, when requested.
         #[serde(default)]
-        gain_curve: Option<Option<crate::Curve>>,
+        gain_curve: Option<Option<notwig_core::Curve>>,
         /// Pan curve change, when requested.
         #[serde(default)]
-        pan_curve: Option<Option<crate::Curve>>,
+        pan_curve: Option<Option<notwig_core::Curve>>,
     },
     /// Update clip fields.
     ClipFields {
