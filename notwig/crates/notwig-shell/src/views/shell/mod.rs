@@ -121,7 +121,6 @@ pub struct AppUiState {
     pub analyzer_tilt: f32,
     pub analyzer_range: (f32, f32),
     initialized: bool,
-    top_file_open: bool,
     pub window_rects: BTreeMap<String, egui::Rect>,
 }
 
@@ -201,7 +200,6 @@ impl Default for AppUiState {
             analyzer_tilt: 4.5,
             analyzer_range: (-100.0, 0.0),
             initialized: false,
-            top_file_open: false,
             window_rects: BTreeMap::new(),
         }
     }

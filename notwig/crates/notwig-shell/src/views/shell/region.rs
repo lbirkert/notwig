@@ -5,18 +5,17 @@ use std::sync::Arc;
 use egui::emath::{Pos2, Rect, Vec2, vec2};
 use notwig_ext_core::{ExtensionError, Task};
 use notwig_ui::Theme;
-use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
+use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use teilbar_ui::UiBuilder;
 
+use crate::AppUiState;
 use crate::intent::UiIntent;
 use crate::regions::{
     AppBarRegion, ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion,
     CommandPaletteRegion, DeviceEditorRegion, MidiEditorBottomPanelRegion, ShellRegion,
     SidebarRegion, StatusBarRegion, TopBarRegion, WindowsRegion,
 };
-use crate::state::OpenedEditor;
 use crate::ui_state::CoreUiState;
-use crate::{AppUiState, Icon};
 
 const APP_BAR_HEIGHT: f32 = 28.0;
 const TOP_BAR_HEIGHT: f32 = 34.0;
@@ -405,173 +404,8 @@ impl ShellRegion for BuilderShellRegion {
     }
 }
 
-fn icon_style(theme: Theme, selected: bool) -> UiTextStyle {
-    UiTextStyle {
-        font: UiFont {
-            size: 15.0,
-            family: UiFontFamily::Name("Lucide".into()),
-        },
-        color: if selected {
-            theme.accent
-        } else {
-            theme.text_muted
-        },
-    }
-}
-
-fn icon_button(ui: &mut UiBuilder, id: &str, icon: Icon, selected: bool) -> notwig_ui::Response {
-    let theme = Theme::default();
-    let size = vec2(24.0, 24.0);
-    let mut stack = ui.stack(Padding::ZERO);
-    if selected {
-        stack.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.accent_dim, 3.0);
-    }
-    stack.label_centered(icon.glyph().to_string(), icon_style(theme, selected), size);
-    stack.set_min_size(size);
-    let response = ui.add_with_response(stack, id);
-    if response.hovered() && !selected {
-        ui.paint_rect_at(
-            Pos2::ZERO,
-            response.rect,
-            Some(theme.panel_light),
-            None,
-            3.0,
-        );
-    }
-    response
-}
-
-fn vertical_separator(row: &mut UiBuilder, height: f32) {
-    let theme = Theme::default();
-    let mut separator = row.stack(Padding::ZERO);
-    separator.paint_rect_filled(
-        Rect::from_min_size(Pos2::ZERO, vec2(1.0, height)),
-        theme.grid,
-        0.0,
-    );
-    separator.set_min_size(vec2(1.0, height));
-    row.add(separator);
-}
-
-fn action_button(ui: &mut UiBuilder, id: &str, text: &str) -> notwig_ui::Response {
-    let theme = Theme::default();
-    let mut child = ui.child();
-    child.label_with_style(
-        text,
-        UiTextStyle {
-            font: UiFont::proportional(13.0),
-            color: theme.text_muted,
-        },
-    );
-    ui.add_with_response(child, id)
-}
-
 #[allow(dead_code)]
 fn _keep_notwig_ui_type(_: &AppUiState) {}
-
-fn color32(color: egui::Color32) -> UiColor {
-    UiColor::rgba(color.r(), color.g(), color.b(), color.a())
-}
-
-fn position_text(time: notwig_core::TimeMus, tempo_bpm: f64) -> String {
-    let seconds = (time.as_f64() * 60.0 / tempo_bpm.max(1.0)).max(0.0);
-    let minutes = (seconds / 60.0).floor() as u64;
-    let seconds = seconds % 60.0;
-    format!("{minutes}:{seconds:06.3}")
-}
-
-fn blue() -> UiColor {
-    UiColor::rgb(104, 164, 236)
-}
-
-fn cpu_widget(ui: &mut UiBuilder, cpu: f32) -> notwig_ui::Response {
-    let mut child = ui.stack(Padding::ZERO);
-    let size = vec2(56.0, 26.0);
-    let blue = UiColor::rgba(80, 145, 230, 255);
-    let icon = Rect::from_center_size(Pos2::new(9.0, 13.0), Vec2::splat(10.0));
-    child.paint_rect_stroke(icon, blue, 1.0, 1.0);
-    for offset in [-3.0_f32, 0.0, 3.0] {
-        child.paint_line(
-            vec![
-                Pos2::new(icon.left() - 2.0, icon.center().y + offset),
-                Pos2::new(icon.left(), icon.center().y + offset),
-            ],
-            blue,
-            1.0,
-            size,
-        );
-        child.paint_line(
-            vec![
-                Pos2::new(icon.right(), icon.center().y + offset),
-                Pos2::new(icon.right() + 2.0, icon.center().y + offset),
-            ],
-            blue,
-            1.0,
-            size,
-        );
-    }
-    let bar = Rect::from_min_max(Pos2::new(21.0, 10.5), Pos2::new(54.0, 15.5));
-    child.paint_rect_filled(bar, color32(crate::theme::GRID), 0.0);
-    let fill = Rect::from_min_max(
-        bar.min,
-        Pos2::new(
-            bar.left() + bar.width() * cpu.clamp(0.0, 100.0) / 100.0,
-            bar.bottom(),
-        ),
-    );
-    child.paint_rect_filled(fill, blue, 0.0);
-    child.set_min_size(size);
-    ui.add_with_response(child, "top.cpu")
-}
-
-fn file_menu(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, anchor: Rect) {
-    let options = [
-        ("top.file.new", "New Project", UiIntent::NewProject),
-        ("top.file.open", "Open Project", UiIntent::OpenProject),
-        ("top.file.save", "Save Project", UiIntent::Save),
-        ("top.file.save_as", "Save As", UiIntent::SaveAs),
-        ("top.file.import", "Import Audio", UiIntent::ImportAudio),
-        ("top.file.quit", "Quit", UiIntent::Quit),
-    ];
-    let rect = Rect::from_min_size(
-        egui::pos2(anchor.left(), anchor.bottom()),
-        vec2(210.0, options.len() as f32 * 24.0 + 8.0),
-    );
-    let mut list = ui.child_at(rect);
-    list.paint_rect_filled(
-        Rect::from_min_size(Pos2::ZERO, rect.size()),
-        color32(crate::theme::PANEL),
-        4.0,
-    );
-    list.paint_rect_stroke(
-        Rect::from_min_size(Pos2::ZERO, rect.size()),
-        color32(crate::theme::GRID),
-        1.0,
-        4.0,
-    );
-    for (id, label, intent) in options {
-        if list.button_with_id(id, label).pressed() {
-            state.ui.emit(intent);
-            state.ui.top_file_open = false;
-        }
-    }
-    list.set_min_size(rect.size());
-    if list
-        .button_with_id("top.file.settings", "Settings")
-        .pressed()
-    {
-        state.ui.open_settings(state.runtime);
-        state.ui.top_file_open = false;
-    }
-    if list
-        .button_with_id("top.file.render", "Render Mixdown")
-        .pressed()
-    {
-        state.ui.open_render(state.doc);
-        state.ui.top_file_open = false;
-    }
-    ui.overlay(list, rect);
-}
 
 fn panel_child(ui: &mut UiBuilder, rect: Rect, fill: UiColor, stroke: UiColor) -> UiBuilder {
     let mut panel = ui.child_at(rect);
@@ -1319,213 +1153,20 @@ pub struct CoreTopBar;
 impl TopBarRegion for CoreTopBar {
     fn draw(
         &self,
-        state: &mut CoreUiState<'_>,
+        _state: &mut CoreUiState<'_>,
         ui: &mut UiBuilder,
     ) -> Task<Result<(), ExtensionError>> {
-        let width = ui.available_size().x;
-
-        let size = vec2(width, TOP_BAR_HEIGHT);
-        let mut bar = ui.stack(Padding::ZERO);
-        bar.set_clip_rect(Rect::from_min_size(Pos2::ZERO, size));
-        bar.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, size),
-            color32(crate::theme::PANEL_LIGHT),
-            0.0,
-        );
-        let mut row = bar.row(4.0, Padding::symmetric(8.0, 2.0));
-        row.set_clip_rect(Rect::from_min_size(Pos2::ZERO, size));
-
-        let mut file = row.stack(Padding::ZERO);
-        let file_size = vec2(64.0, 30.0);
-        file.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, file_size),
-            color32(crate::theme::PANEL),
-            4.0,
-        );
-        file.paint_rect_stroke(
-            Rect::from_min_size(Pos2::ZERO, file_size),
-            color32(crate::theme::GRID),
-            1.0,
-            4.0,
-        );
-        file.label_with_style(
-            "FILE",
-            UiTextStyle {
-                font: UiFont {
-                    size: 10.0,
-                    family: UiFontFamily::Monospace,
-                },
-                color: UiColor::WHITE,
-            },
-        );
-        file.set_min_size(file_size);
-        let file_response = row.add_with_response(file, "top.file");
-        if file_response.pressed() {
-            state.ui.top_file_open = !state.ui.top_file_open;
-        }
-
-        let playing = state.runtime.playing;
-        let play = icon_button(
-            &mut row,
-            "top.play",
-            if playing { Icon::Pause } else { Icon::Play },
-            playing,
-        );
-        if play.hovered() {
-            notwig_ui::widgets::tooltip(&mut row, &play, if playing { "Pause" } else { "Play" });
-        }
-        if play.pressed() {
-            state.ui.emit(if playing {
-                UiIntent::Pause
-            } else {
-                UiIntent::Play
-            });
-        }
-        let stop = icon_button(&mut row, "top.stop", Icon::Stop, false);
-        if stop.hovered() {
-            notwig_ui::widgets::tooltip(&mut row, &stop, "Stop");
-        }
-        if stop.pressed() {
-            state.ui.emit(UiIntent::Stop);
-        }
-        let record = icon_button(
-            &mut row,
-            "top.record",
-            Icon::Record,
-            state.doc.transport.recording,
-        );
-        if record.hovered() {
-            notwig_ui::widgets::tooltip(&mut row, &record, "Record");
-        }
-        if record.pressed() {
-            state.ui.emit(UiIntent::ToggleRecord);
-        }
-        if state.doc.transport.recording {
-            row.paint_rect_at(
-                Pos2::ZERO,
-                record.rect,
-                Some(UiColor::rgba(255, 122, 92, 70)),
-                None,
-                3.0,
-            );
-        }
-        let loop_button = icon_button(
-            &mut row,
-            "top.loop",
-            Icon::Loop,
-            state.doc.transport.loop_enabled,
-        );
-        if loop_button.hovered() {
-            notwig_ui::widgets::tooltip(&mut row, &loop_button, "Loop");
-        }
-        if loop_button.pressed() {
-            state.ui.emit(UiIntent::ToggleLoop);
-        }
-        let metronome = icon_button(
-            &mut row,
-            "top.metronome",
-            Icon::Metronome,
-            state.doc.transport.metronome_enabled,
-        );
-        if metronome.hovered() {
-            notwig_ui::widgets::tooltip(&mut row, &metronome, "Metronome");
-        }
-        if metronome.pressed() {
-            state.ui.emit(UiIntent::ToggleMetronome);
-        }
-
-        let left_used = 8.0 + 64.0 + 4.0 + 5.0 * 30.0 + 8.0;
-        let engine_gap = (width * 0.5 - 190.0 - left_used).max(8.0);
-        row.spacer(vec2(engine_gap, 0.0));
-        let mut engine = row.stack(Padding::ZERO);
-        let engine_size = vec2(400.0, 30.0);
-        engine.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, engine_size),
-            color32(egui::Color32::from_rgb(16, 17, 21)),
-            4.0,
-        );
-        let mut engine_row = engine.row(6.0, Padding::symmetric(8.0, 2.0));
-        if cpu_widget(&mut engine_row, state.runtime.cpu_load.unwrap_or_default()).pressed() {
-            state.ui.dsp_open = true;
-        }
-        engine_row.spacer(vec2(10.0, 0.0));
-        let mut tempo = state.doc.meta.tempo_bpm;
-        let tempo_response =
-            notwig_ui::widgets::drag_value(&mut engine_row, "top.tempo", &mut tempo, 0.1);
-        if tempo_response.dragged() {
-            state.ui.emit(UiIntent::SetTempo(tempo));
-        }
-        engine_row.spacer(vec2(25.0, 0.0));
-        let mut numerator = f64::from(state.doc.meta.time_sig_num);
-        let numerator_response =
-            notwig_ui::widgets::drag_value(&mut engine_row, "top.numerator", &mut numerator, 0.05);
-        if numerator_response.dragged() {
-            state.ui.emit(UiIntent::SetTimeSignature {
-                numerator: (numerator.round() as u8).clamp(1, 32),
-                denominator: state.doc.meta.time_sig_den,
-            });
-        }
-        engine_row.label_with_style(
-            "/",
-            UiTextStyle {
-                font: UiFont::monospace(11.0),
-                color: color32(crate::theme::TEXT_MUTED),
-            },
-        );
-        engine_row.spacer(vec2(30.0, 0.0));
-        if engine_row
-            .button_with_id("top.denominator", state.doc.meta.time_sig_den.to_string())
-            .pressed()
-        {
-            let values = [1u8, 2, 4, 8, 16, 32];
-            let current = state.doc.meta.time_sig_den;
-            let index = values
-                .iter()
-                .position(|value| *value == current)
-                .unwrap_or(2);
-            state.ui.emit(UiIntent::SetTimeSignature {
-                numerator: state.doc.meta.time_sig_num,
-                denominator: values[(index + 1) % values.len()],
-            });
-        }
-        if width > 800.0 {
-            engine_row.label_with_style(
-                crate::format_beats(
-                    state.runtime.playhead,
-                    state.doc.meta.bar_length(),
-                    state.doc.meta.beat_length(),
-                ),
-                UiTextStyle {
-                    font: UiFont::monospace(11.0),
-                    color: blue(),
-                },
-            );
-            engine_row.label_with_style(
-                position_text(state.runtime.playhead, state.doc.meta.tempo_bpm),
-                UiTextStyle {
-                    font: UiFont::monospace(11.0),
-                    color: blue(),
-                },
-            );
-        }
-        engine.add(engine_row);
-        engine.set_min_size(engine_size);
-        eprintln!(
-            "TOPBAR row min={:?} engine min={:?}",
-            row.min_rect(),
-            engine.min_rect()
-        );
-        row.add(engine);
-        bar.add(row);
-        bar.set_min_size(size);
-        ui.add(bar);
-
-        if state.ui.top_file_open {
-            if ui.input().key_escape {
-                state.ui.top_file_open = false;
-            } else {
-                file_menu(ui, state, file_response.rect);
-            }
+        let cx = notwig_ext_core::current_cx().unwrap_or_else(|| {
+            notwig_ext_core::Cx::new(
+                0,
+                std::sync::Arc::new(notwig_ext_core::LocalRuntimeCalls::default()),
+                1,
+            )
+        });
+        let handle = cx.extension(notwig_ext_core::TopBarEp);
+        let child = ui.child();
+        if let Ok(child) = notwig_ext_core::block_on(handle.draw(child)) {
+            ui.add(child);
         }
         Task::ready(Ok(()))
     }
@@ -1537,65 +1178,21 @@ pub struct CoreStatusBar;
 impl StatusBarRegion for CoreStatusBar {
     fn draw(
         &self,
-        state: &mut CoreUiState<'_>,
+        _state: &mut CoreUiState<'_>,
         ui: &mut UiBuilder,
     ) -> Task<Result<(), ExtensionError>> {
-        let width = ui.available_size().x;
-
-        let theme = Theme::default();
-        let size = vec2(width, 40.0);
-        let mut bar = ui.stack(Padding::ZERO);
-        bar.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, size),
-            theme.panel_light,
-            0.0,
-        );
-        let mut row = bar.row(6.0, Padding::symmetric(8.0, 8.0));
-
-        let info = icon_button(&mut row, "status.info", Icon::Info, state.ui.show_info);
-        if info.hovered() {
-            notwig_ui::widgets::tooltip(&mut row, &info, "Show or hide the info panel");
+        let cx = notwig_ext_core::current_cx().unwrap_or_else(|| {
+            notwig_ext_core::Cx::new(
+                0,
+                std::sync::Arc::new(notwig_ext_core::LocalRuntimeCalls::default()),
+                1,
+            )
+        });
+        let handle = cx.extension(notwig_ext_core::StatusBarEp);
+        let child = ui.child();
+        if let Ok(child) = notwig_ext_core::block_on(handle.draw(child)) {
+            ui.add(child);
         }
-        if info.pressed() {
-            state.ui.show_info = !state.ui.show_info;
-        }
-        vertical_separator(&mut row, 24.0);
-        let device_open = state.ui.currently_opened == Some(OpenedEditor::DeviceEditor);
-        let device = icon_button(&mut row, "status.device", Icon::Sliders, device_open);
-        if device.hovered() {
-            notwig_ui::widgets::tooltip(&mut row, &device, "Show or hide the device editor");
-        }
-        if device.pressed() {
-            state.ui.toggle_device_editor();
-        }
-        let clip_open = matches!(
-            state.ui.currently_opened,
-            Some(OpenedEditor::ClipEditor | OpenedEditor::MidiEditor)
-        );
-        let clip = icon_button(&mut row, "status.clip", Icon::Clip, clip_open);
-        if clip.hovered() {
-            notwig_ui::widgets::tooltip(&mut row, &clip, "Show or hide the clip editor");
-        }
-        if clip.pressed() {
-            state.ui.toggle_clip_editor(state.doc);
-        }
-        vertical_separator(&mut row, 24.0);
-        let (action, id) = if device_open {
-            ("Hide Device Editor", "status.hide_device")
-        } else {
-            ("Show Device Editor", "status.show_device")
-        };
-        let action_response = action_button(&mut row, id, action);
-        if action_response.hovered() {
-            notwig_ui::widgets::tooltip(&mut row, &action_response, action);
-        }
-        if action_response.pressed() {
-            state.ui.toggle_device_editor();
-        }
-
-        bar.add(row);
-        bar.set_min_size(size);
-        ui.add(bar);
         Task::ready(Ok(()))
     }
 }
@@ -1606,12 +1203,21 @@ pub struct CoreCommandPalette;
 impl CommandPaletteRegion for CoreCommandPalette {
     fn draw(
         &self,
-        state: &mut CoreUiState<'_>,
+        _state: &mut CoreUiState<'_>,
         ui: &mut UiBuilder,
     ) -> Task<Result<(), ExtensionError>> {
-        state
-            .ui
-            .command_palette_builder(ui, state.ctx, state.doc, state.runtime);
+        let cx = notwig_ext_core::current_cx().unwrap_or_else(|| {
+            notwig_ext_core::Cx::new(
+                0,
+                std::sync::Arc::new(notwig_ext_core::LocalRuntimeCalls::default()),
+                1,
+            )
+        });
+        let handle = cx.extension(notwig_ext_core::CommandPaletteEp);
+        let child = ui.child();
+        if let Ok(child) = notwig_ext_core::block_on(handle.draw(child)) {
+            ui.add(child);
+        }
         Task::ready(Ok(()))
     }
 }

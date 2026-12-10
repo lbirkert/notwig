@@ -56,6 +56,7 @@ impl AppBar for CoreAppBar {
         } else {
             row.label("Notwig");
         }
+        bar.add(row);
         ui.add(bar);
         Ok(ui)
     }

@@ -6,6 +6,15 @@ use notwig_shell::ui_layout::{PlacedKind, PlacedNode};
 use teilbar::{Runtime, RuntimeConfig};
 use teilbar_ui::{UiBuilder, UiInput};
 
+fn labels(node: &PlacedNode, out: &mut Vec<String>) {
+    if let PlacedKind::Label { text, .. } = &node.kind {
+        out.push(text.clone());
+    }
+    for child in &node.children {
+        labels(child, out);
+    }
+}
+
 fn find_label(node: &PlacedNode, text: &str) -> bool {
     if let PlacedKind::Label { text: found, .. } = &node.kind
         && found.contains(text)
@@ -42,8 +51,10 @@ fn app_bar_point_draws_the_published_project_name() {
 
     let renderer = notwig_ui::Renderer::new(egui::Context::default());
     let scene = renderer.layout(&builder.finish(), rect.size());
+    let mut found = Vec::new();
+    labels(&scene.root, &mut found);
     assert!(
         find_label(&scene.root, "Demo Project"),
-        "app bar did not draw the published project name"
+        "app bar did not draw the published project name; labels: {found:?}"
     );
 }
