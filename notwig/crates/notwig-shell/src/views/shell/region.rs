@@ -577,6 +577,46 @@ fn blue() -> UiColor {
     UiColor::rgb(104, 164, 236)
 }
 
+fn cpu_widget(ui: &mut UiBuilder, cpu: f32) -> notwig_ui::Response {
+    let mut child = ui.stack(Padding::ZERO);
+    let size = vec2(56.0, 26.0);
+    let blue = UiColor::rgba(80, 145, 230, 255);
+    let icon = Rect::from_center_size(Pos2::new(9.0, 13.0), Vec2::splat(10.0));
+    child.paint_rect_stroke(icon, blue, 1.0, 1.0);
+    for offset in [-3.0_f32, 0.0, 3.0] {
+        child.paint_line(
+            vec![
+                Pos2::new(icon.left() - 2.0, icon.center().y + offset),
+                Pos2::new(icon.left(), icon.center().y + offset),
+            ],
+            blue,
+            1.0,
+            size,
+        );
+        child.paint_line(
+            vec![
+                Pos2::new(icon.right(), icon.center().y + offset),
+                Pos2::new(icon.right() + 2.0, icon.center().y + offset),
+            ],
+            blue,
+            1.0,
+            size,
+        );
+    }
+    let bar = Rect::from_min_max(Pos2::new(21.0, 10.5), Pos2::new(54.0, 15.5));
+    child.paint_rect_filled(bar, color32(crate::theme::GRID), 0.0);
+    let fill = Rect::from_min_max(
+        bar.min,
+        Pos2::new(
+            bar.left() + bar.width() * cpu.clamp(0.0, 100.0) / 100.0,
+            bar.bottom(),
+        ),
+    );
+    child.paint_rect_filled(fill, blue, 0.0);
+    child.set_min_size(size);
+    ui.add_with_response(child, "top.cpu")
+}
+
 fn top_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     let size = vec2(width, TOP_BAR_HEIGHT);
     let mut bar = ui.stack(Padding::ZERO);
@@ -695,11 +735,7 @@ fn top_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
         4.0,
     );
     let mut engine_row = engine.row(6.0, Padding::symmetric(8.0, 2.0));
-    let cpu = state.runtime.cpu_load.unwrap_or_default();
-    if engine_row
-        .button_with_id("top.cpu", format!("CPU {cpu:.0}%"))
-        .pressed()
-    {
+    if cpu_widget(&mut engine_row, state.runtime.cpu_load.unwrap_or_default()).pressed() {
         state.ui.dsp_open = true;
     }
     let mut tempo = state.doc.meta.tempo_bpm;

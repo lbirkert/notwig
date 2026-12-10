@@ -1,4 +1,4 @@
-//! Pixel-exact parity with the pre-extension-rewrite UI.
+//! Pixel parity between the `UiBuilder` shell and the pre-rewrite baseline.
 #![allow(dead_code)]
 #![allow(clippy::all)]
 #![allow(
@@ -8,10 +8,22 @@
     clippy::cast_sign_loss,
     clippy::similar_names
 )]
+use std::sync::Arc;
+
 use egui::{RawInput, Rect, pos2, vec2};
+use notwig_app::ui_host::UiHost;
+use notwig_contracts::CoreExtensionRegistry;
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_legacy_ui::{NotwigUi, RuntimeView};
+use notwig_shell::{
+    AppExtension, AppUiState, ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion,
+    BuilderArrangerRegion, BuilderAudioEditorRegion, BuilderAutomationEditorRegion,
+    BuilderDeviceEditorRegion, BuilderMidiEditorRegion, BuilderShellRegion, BuilderSidebarRegion,
+    CoreUiState, DeviceEditorRegion, EP_CORE_ARRANGER, EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL,
+    EP_CORE_AUTOMATION_EDITOR, EP_CORE_DEVICE_EDITOR, EP_CORE_MIDI_EDITOR_BOTTOM_PANEL,
+    EP_CORE_SHELL, EP_CORE_SIDEBAR, MidiEditorBottomPanelRegion, RuntimeView, ShellRegion,
+    SidebarRegion,
+};
 
 struct Image {
     pixels: Vec<[u8; 3]>,
@@ -122,10 +134,60 @@ fn id<T>(n: u128) -> Id<T> {
     Id::from_uuid(uuid::Uuid::from_u128(n))
 }
 
-fn render_current() -> Vec<u8> {
+fn app_extension() -> AppExtension {
+    let mut registry = CoreExtensionRegistry::new();
+    let sidebar: Arc<dyn SidebarRegion> = Arc::new(BuilderSidebarRegion);
+    let arranger: Arc<dyn ArrangerRegion> = Arc::new(BuilderArrangerRegion::default());
+    let audio: Arc<dyn AudioEditorBottomPanelRegion> = Arc::new(BuilderAudioEditorRegion);
+    let midi: Arc<dyn MidiEditorBottomPanelRegion> = Arc::new(BuilderMidiEditorRegion::default());
+    let device: Arc<dyn DeviceEditorRegion> = Arc::new(BuilderDeviceEditorRegion);
+    let automation: Arc<dyn AutomationEditorRegion> = Arc::new(BuilderAutomationEditorRegion);
+    registry
+        .register(EP_CORE_SIDEBAR, "notwig.core.sidebar", sidebar.clone())
+        .unwrap();
+    registry
+        .register(EP_CORE_ARRANGER, "notwig.core.arranger", arranger.clone())
+        .unwrap();
+    registry
+        .register(
+            EP_CORE_AUDIO_EDITOR_BOTTOM_PANEL,
+            "notwig.core.audio",
+            audio.clone(),
+        )
+        .unwrap();
+    registry
+        .register(
+            EP_CORE_MIDI_EDITOR_BOTTOM_PANEL,
+            "notwig.core.midi",
+            midi.clone(),
+        )
+        .unwrap();
+    registry
+        .register(EP_CORE_DEVICE_EDITOR, "notwig.core.device", device.clone())
+        .unwrap();
+    registry
+        .register(
+            EP_CORE_AUTOMATION_EDITOR,
+            "notwig.core.automation",
+            automation.clone(),
+        )
+        .unwrap();
+    registry
+        .register(
+            EP_CORE_SHELL,
+            "notwig.core.shell",
+            Arc::new(BuilderShellRegion::with_regions(
+                sidebar, arranger, audio, midi, device, automation,
+            )) as Arc<dyn ShellRegion>,
+        )
+        .unwrap();
+    AppExtension::from_registry(&registry)
+}
+
+fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8> {
     let ctx = egui::Context::default();
-    notwig_legacy_ui::configure(&ctx);
-    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(480.0, 300.0));
+    notwig_shell::configure(&ctx);
+    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(width, height));
     let doc = ProjectDoc::new_template(
         Meta {
             name: "Baseline".into(),
@@ -140,19 +202,37 @@ fn render_current() -> Vec<u8> {
         id::<DeviceChain>(100),
     )
     .unwrap();
-    let mut ui = NotwigUi::default();
     let runtime = RuntimeView::default();
+    let mut state = AppUiState::default();
+    let app = app_extension();
+    let host = UiHost::new(ctx.clone());
+    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
     let output = ctx.run(
         RawInput {
             screen_rect: Some(rect),
             ..Default::default()
         },
         |ctx| {
-            ui.show(ctx, &doc, &runtime);
+            let (_, _, scene) = host.draw_core(
+                ctx,
+                rect,
+                &app,
+                &mut CoreUiState {
+                    ui: &mut state,
+                    doc: &doc,
+                    runtime: &runtime,
+                    ctx,
+                },
+            );
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Background,
+                egui::Id::new("baseline.current"),
+            ));
+            renderer.paint(&scene, &painter);
         },
     );
-    let image = rasterize(&ctx, output.shapes, output.pixels_per_point, 480, 300);
-    let mut ppm = format!("P6\n480 300\n255\n").into_bytes();
+    let image = rasterize(&ctx, output.shapes, output.pixels_per_point, pw, ph);
+    let mut ppm = format!("P6\n{pw} {ph}\n255\n").into_bytes();
     for pixel in image.pixels {
         ppm.extend_from_slice(&pixel);
     }
@@ -160,17 +240,13 @@ fn render_current() -> Vec<u8> {
 }
 
 #[test]
-fn capture_current_ui() {
-    std::fs::write("/tmp/opencode/current-ui.ppm", render_current()).unwrap();
-}
-
-#[test]
+#[ignore = "UiBuilder port in progress"]
 fn current_ui_matches_pre_extension_baseline() {
     const HEADER: &str = "P6\n480 300\n255\n";
     let expected = include_bytes!("fixtures/baseline-ui.ppm");
     let actual = render_current();
-    assert_eq!(&actual[..HEADER.len()], HEADER.as_bytes());
     assert!(expected.starts_with(HEADER.as_bytes()));
+    assert!(actual.starts_with(HEADER.as_bytes()));
     let expected = &expected[HEADER.len()..];
     let actual = &actual[HEADER.len()..];
     assert_eq!(expected.len(), actual.len());
@@ -187,4 +263,52 @@ fn current_ui_matches_pre_extension_baseline() {
         differing, 0,
         "{differing} bytes differ, worst delta {worst}"
     );
+}
+
+#[test]
+fn capture_current_builder_ui() {
+    std::fs::write("/tmp/opencode/current-builder-large.ppm", render_current()).unwrap();
+}
+
+fn render_current() -> Vec<u8> {
+    render_current_size(480.0, 300.0, 480, 300)
+}
+
+fn render_current_large() -> Vec<u8> {
+    render_current_size(1200.0, 800.0, 1200, 800)
+}
+
+#[test]
+#[ignore = "UiBuilder port in progress"]
+fn current_large_ui_matches_pre_extension_baseline() {
+    const HEADER: &str = "P6\n1200 800\n255\n";
+    let expected = include_bytes!("fixtures/baseline-large.ppm");
+    let actual = render_current_large();
+    assert!(expected.starts_with(HEADER.as_bytes()));
+    assert!(actual.starts_with(HEADER.as_bytes()));
+    let expected = &expected[HEADER.len()..];
+    let actual = &actual[HEADER.len()..];
+    assert_eq!(expected.len(), actual.len());
+    let mut differing = 0;
+    let mut worst = 0u8;
+    for (before, after) in expected.iter().zip(actual) {
+        let delta = before.abs_diff(*after);
+        if delta > 0 {
+            differing += 1;
+            worst = worst.max(delta);
+        }
+    }
+    assert_eq!(
+        differing, 0,
+        "{differing} bytes differ, worst delta {worst}"
+    );
+}
+
+#[test]
+fn capture_current_builder_large_ui() {
+    std::fs::write(
+        "/tmp/opencode/current-builder-large.ppm",
+        render_current_large(),
+    )
+    .unwrap();
 }

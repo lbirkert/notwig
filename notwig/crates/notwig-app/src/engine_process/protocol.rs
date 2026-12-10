@@ -14,7 +14,8 @@ use serde::de::DeserializeOwned;
 
 use crate::audio::{AudioSettings, AudioSnapshot};
 
-pub(crate) const PROTOCOL_VERSION: u32 = 1;
+pub(crate) const PROTOCOL_VERSION: u32 = 2;
+const FRAME_MAGIC: [u8; 4] = *b"NTWI";
 const MAX_FRAME_BYTES: usize = 1024 * 1024 * 1024;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -109,12 +110,24 @@ pub(crate) fn write_frame<W: Write, T: Serialize>(writer: &mut W, value: &T) -> 
         .map_err(|error| io::Error::other(format!("encode engine frame: {error}")))?;
     let len =
         u32::try_from(bytes.len()).map_err(|_| io::Error::other("engine frame is too large"))?;
+    writer.write_all(&FRAME_MAGIC)?;
     writer.write_all(&len.to_le_bytes())?;
     writer.write_all(&bytes)?;
     writer.flush()
 }
 
 pub(crate) fn read_frame<R: Read, T: DeserializeOwned>(reader: &mut R) -> io::Result<Option<T>> {
+    let mut magic = [0_u8; 4];
+    match reader.read_exact(&mut magic) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
+        Err(error) => return Err(error),
+    }
+    if magic != FRAME_MAGIC {
+        return Err(io::Error::other(
+            "invalid engine frame magic; stale engine host or non-frame stdout output",
+        ));
+    }
     let mut len = [0_u8; 4];
     match reader.read_exact(&mut len) {
         Ok(()) => {}
@@ -137,6 +150,26 @@ pub(crate) fn read_frame<R: Read, T: DeserializeOwned>(reader: &mut R) -> io::Re
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    #[test]
+    fn snapshot_round_trip() {
+        let mut bytes = Vec::new();
+        let snapshot = Box::<crate::audio::AudioSnapshot>::default();
+        write_frame(&mut bytes, &EngineReply::Snapshot(snapshot)).unwrap();
+        let mut reader = Cursor::new(bytes);
+        let reply: EngineReply = read_frame(&mut reader).unwrap().unwrap();
+        assert!(matches!(reply, EngineReply::Snapshot(_)));
+    }
+
+    #[test]
+    fn corrupt_frame_is_rejected_before_decode() {
+        let mut bytes = Vec::new();
+        write_frame(&mut bytes, &EngineReply::BuildFinished(Ok(()))).unwrap();
+        bytes[0] = b'X';
+        let mut reader = Cursor::new(bytes);
+        let error = read_frame::<_, EngineReply>(&mut reader).unwrap_err();
+        assert!(error.to_string().contains("invalid engine frame magic"));
+    }
 
     #[test]
     fn frames_round_trip() {

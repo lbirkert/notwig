@@ -4,7 +4,7 @@ use crate::clock::{Duration, Instant};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::engine_process::EngineClient;
 use notwig_core::AssetId;
-use notwig_legacy_ui::NotificationKind;
+use notwig_shell::NotificationKind;
 
 use super::NotwigApp;
 
