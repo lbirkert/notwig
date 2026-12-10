@@ -185,3 +185,46 @@ internal pack rather than being privileged by the runtime.
 - The dependency solver rejects ambiguous clears and duplicate defines. Some
   existing Notwig core registrations may need to become replacements instead
   of additions.
+
+## Current restructuring pass (December 2026)
+
+The earlier phases left legacy crates and a custom renderer in place. The
+following is the authoritative remaining sequence. It is executed in order and
+each step must keep `cargo check --workspace --all-targets` green.
+
+1. **Delete the legacy extension workspace.**
+   - Remove `crates/notwig-ext/` entirely: `cargo-notwig-ext`, `notwig-ext-example`,
+     `notwig-ext-macros`. No Notwig extension should be built with the old
+     lifecycle macros.
+   - Packaging comes from `cargo-teilbar`; example packs come from
+     `teilbar-example`.
+
+2. **Rename the contract crate to `notwig-ext-core`.**
+   - `notwig-contracts` becomes `notwig-ext-core` and owns every core extension
+     contract: point markers, typed traits, device descriptors, command/panel
+     contexts, and registration helpers. All imports use `notwig_ext_core`.
+   - `notwig-shell` remains the implementation crate for the built-in shell
+     regions; it depends on `notwig-ext-core`, never the reverse.
+
+3. **Put reusable UI components in `notwig-ui`.**
+   - `notwig-ui` owns reusable components built exclusively on
+     `teilbar_ui::UiBuilder`: layout, widgets, timeline, grid, faders, panels and
+     editor chrome. No component takes `egui::Ui`.
+   - Delete `notwig-legacy-ui`; it exists only to render the pre-rewrite baseline.
+   - Move generic widgets from `notwig-shell`/`notwig-app` into `teilbar-ui` when
+     egui already provides them (combo box, scrollbar, grid, selectable labels).
+     Domain widgets (decibel fader, CPU meter) stay in Notwig.
+
+4. **Remove `notwig-app`'s custom renderer.**
+   - Delete `notwig-app/src/ui_renderer/` and `ui_builder_host.rs`.
+   - Use `teilbar_ui::UiHost`/`Renderer` directly from `notwig-app`, with only
+     Notwig domain adapters remaining in the app crate.
+
+5. **Finish the UiBuilder port.**
+   - Shell, command palette, settings, device panels, arranger and editors draw
+     through UiBuilder regions.
+   - Per-primitive baseline tests stay byte-exact; whole-frame tests use the
+     graduated tolerance suite until exact parity is reached.
+
+6. **Verify.** `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`,
+   `cargo test --workspace`, wasm32 check, and desktop binary check.
