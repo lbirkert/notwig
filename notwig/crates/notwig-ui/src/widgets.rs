@@ -552,8 +552,12 @@ pub fn drag_value_overlay(
     height: f32,
     y_offset: f32,
 ) -> Response {
+    let _ = (width, height);
     let mut child = ui.child();
-    child.set_min_size(egui::vec2(width, height));
+    // Keep a transparent sizing label so the row flow matches `drag_value`.
+    let mut hidden = style.clone();
+    hidden.color = UiColor::rgba(0, 0, 0, 0);
+    child.label_with_style(format!("{value:.2}"), hidden);
     let response = ui.add_with_response(child, id);
     let mut label = ui.stack(::teilbar_ui::ui_layout::Padding::ZERO);
     label.label_centered(format!("{value:.2}"), style, response.rect.size());
