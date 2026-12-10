@@ -1681,6 +1681,20 @@ impl UiBuilder {
         }
     }
 
+    /// Creates a child that inherits this builder's input, style, and actions
+    /// but lays out from a zero origin, for use with [`Self::add_at`].
+    #[must_use]
+    pub fn child_at_origin(&self, size: Vec2) -> Self {
+        let mut child = self.child();
+        child.layout = LayoutUi::new(
+            Rect::from_min_size(Pos2::ZERO, size),
+            *self.layout.layout(),
+            self.layout.spacing(),
+        );
+        child.clip_rect = Rect::from_min_size(Pos2::ZERO, size);
+        child
+    }
+
     /// Adds a prebuilt child at an absolute rect without advancing the
     /// parent's layout cursor.
     pub fn add_at(&mut self, rect: Rect, mut child: Self) -> Response {
