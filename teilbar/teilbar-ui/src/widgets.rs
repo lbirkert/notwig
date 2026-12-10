@@ -1430,9 +1430,9 @@ pub fn select_sized(
             );
             ui.add(label);
             let arrow = vec![
-                Pos2::new(size.x - 20.0, size.y * 0.5 - 3.0),
-                Pos2::new(size.x - 10.0, size.y * 0.5 - 3.0),
-                Pos2::new(size.x - 15.0, size.y * 0.5 + 3.0),
+                Pos2::new(size.x - 19.8, size.y * 0.5 - 3.1),
+                Pos2::new(size.x - 10.2, size.y * 0.5 - 3.1),
+                Pos2::new(size.x - 15.0, size.y * 0.5 + 3.2),
             ];
             ui.paint_polygon(arrow, egui_color(visuals.fg_stroke.color), size);
             ui.set_min_size(size);

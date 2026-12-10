@@ -1099,6 +1099,68 @@ fn ruler_primitive_matches_egui_baseline() {
 }
 
 #[test]
+fn debug_combo_arrow_triangles() {
+    use notwig_app::ui_showcase::{show_combo_builder, show_combo_egui};
+    let ctx = egui::Context::default();
+    notwig_shell::configure(&ctx);
+    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 80.0));
+    let out = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ctx, show_combo_egui);
+        },
+    );
+    for p in ctx.tessellate(out.shapes, out.pixels_per_point) {
+        if let egui::epaint::Primitive::Mesh(m) = p.primitive {
+            for t in m.indices.chunks_exact(3) {
+                let pts: Vec<_> = t.iter().map(|i| m.vertices[*i as usize].pos).collect();
+                if pts
+                    .iter()
+                    .any(|q| q.x > 95.0 && q.x < 115.0 && q.y > 5.0 && q.y < 18.0)
+                {
+                    println!("EGUI {:?}", pts);
+                }
+            }
+        }
+    }
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
+    let out = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Background,
+                egui::Id::new("combo.dbg"),
+            ));
+            let mut b = UiBuilder::new(rect, UiInput::default());
+            show_combo_builder(&mut b);
+            let scene = renderer.layout(&b.finish(), rect.size());
+            renderer.paint(&scene, &painter);
+        },
+    );
+    for p in ctx.tessellate(out.shapes, out.pixels_per_point) {
+        if let egui::epaint::Primitive::Mesh(m) = p.primitive {
+            for t in m.indices.chunks_exact(3) {
+                let pts: Vec<_> = t.iter().map(|i| m.vertices[*i as usize].pos).collect();
+                if pts
+                    .iter()
+                    .any(|q| q.x > 95.0 && q.x < 115.0 && q.y > 5.0 && q.y < 18.0)
+                {
+                    println!("BLDR {:?}", pts);
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn combo_box_matches_egui_baseline() {
     use notwig_app::ui_showcase::{show_combo_builder, show_combo_egui};
     use teilbar_ui::{UiBuilder, UiInput};
