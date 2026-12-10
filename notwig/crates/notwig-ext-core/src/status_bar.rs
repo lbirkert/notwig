@@ -31,32 +31,13 @@ impl StatusBar for CoreStatusBar {
         cx: &::teilbar_ext::Cx,
         mut ui: teilbar_ui::UiBuilder,
     ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        let drawer = cx
+            .state::<crate::PaneDrawers>()
+            .and_then(|drawers| drawers.status_bar.clone());
         ::core::future::ready(()).await;
-        let width = ui.available_size().x;
-        let mut bar = ui.stack(notwig_ui::ui_layout::Padding::ZERO);
-        bar.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, vec2(width, 40.0)),
-            notwig_ui::UiColor::rgba(24, 25, 30, 255),
-            0.0,
-        );
-        let mut row = bar.row(8.0, notwig_ui::ui_layout::Padding::symmetric(10.0, 6.0));
-        if let Some(state) = cx.state::<UiFrameState>() {
-            let cpu = state
-                .cpu_load
-                .map_or_else(|| "--".to_owned(), |load| format!("{load:.1}%"));
-            let status = state.status.as_deref().unwrap_or("Ready");
-            row.label_with_style(
-                format!("{status}   |   CPU {cpu}"),
-                notwig_ui::UiTextStyle {
-                    font: notwig_ui::UiFont::proportional(11.0),
-                    color: notwig_ui::UiColor::rgba(180, 183, 194, 255),
-                },
-            );
-        } else {
-            row.label("Ready");
+        if let Some(drawer) = drawer {
+            drawer.draw(&mut ui);
         }
-        bar.add(row);
-        ui.add(bar);
         Ok(ui)
     }
 }

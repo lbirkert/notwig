@@ -15,6 +15,7 @@ use crate::views::automation::AutomationEditorState;
 use crate::views::device_editor::DeviceBrowserState;
 use crate::views::midi_editor::MidiEditorState;
 
+pub(crate) mod chrome_drawers;
 mod command_palette;
 mod drag_drop;
 mod help;
@@ -120,6 +121,7 @@ pub struct AppUiState {
     pub analyzer_speed: usize,
     pub analyzer_tilt: f32,
     pub analyzer_range: (f32, f32),
+    top_file_open: bool,
     initialized: bool,
     pub window_rects: BTreeMap<String, egui::Rect>,
 }
@@ -199,6 +201,7 @@ impl Default for AppUiState {
             analyzer_speed: 1,
             analyzer_tilt: 4.5,
             analyzer_range: (-100.0, 0.0),
+            top_file_open: false,
             initialized: false,
             window_rects: BTreeMap::new(),
         }

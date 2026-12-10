@@ -4,17 +4,24 @@ use notwig_ext_core::{
     MAX_COMMAND_CONTEXT_NOTES, MAX_COMMAND_CONTEXT_SLICES,
 };
 
+use crate::commands::ShortcutCommand;
+use crate::intent::UiIntent;
 use crate::runtime::RuntimeView;
 use crate::state::OpenedEditor;
 
 use super::AppUiState;
 
 #[derive(Debug, Clone, Default)]
-pub(crate) struct CommandPaletteState;
+pub(crate) struct CommandPaletteState {
+    query: String,
+    selected: usize,
+    scroll: egui::Vec2,
+    focus_requested: bool,
+}
 
 impl AppUiState {
     pub(crate) fn open_command_palette(&mut self) {
-        self.command_palette = Some(CommandPaletteState);
+        self.command_palette = Some(CommandPaletteState::default());
     }
 
     pub(crate) fn command_context(
@@ -99,3 +106,189 @@ impl AppUiState {
 }
 
 impl AppUiState {}
+
+impl AppUiState {
+    pub(crate) fn command_palette_builder(
+        &mut self,
+        ui: &mut teilbar_ui::UiBuilder,
+        ctx: &egui::Context,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+    ) {
+        let Some(mut state) = self.command_palette.take() else {
+            return;
+        };
+        let context = self.command_context(doc, runtime);
+        let theme = notwig_ui::Theme::default();
+        let screen = ctx.screen_rect();
+        let rect = egui::Rect::from_min_size(
+            egui::pos2(screen.center().x - 260.0, screen.top() + 72.0),
+            egui::vec2(520.0, 360.0),
+        );
+        let mut panel = ui.child_at(rect);
+        let background = egui::Rect::from_min_size(egui::Pos2::ZERO, rect.size());
+        panel.paint_rect_filled(background, theme.panel, 8.0);
+        panel.paint_rect_stroke(background, theme.grid_strong, 1.0, 8.0);
+
+        if !state.focus_requested {
+            panel.request_focus("palette.query");
+            state.focus_requested = true;
+        }
+        let _ = notwig_ui::widgets::text_edit(&mut panel, "palette.query", &mut state.query);
+
+        let close = panel.input().key_escape;
+        let mut run_builtin = None;
+        let mut run_extension = None;
+        let commands: Vec<_> = self
+            .commands
+            .sorted()
+            .into_iter()
+            .filter(|command| matches_query(&state.query, command))
+            .cloned()
+            .collect();
+        if commands.is_empty() {
+            state.selected = 0;
+        } else {
+            state.selected = state.selected.min(commands.len() - 1);
+            if !commands[state.selected].enabled(&context)
+                && let Some(index) = commands
+                    .iter()
+                    .position(|command| command.enabled(&context))
+            {
+                state.selected = index;
+            }
+            let delta = i32::from(panel.input().key_down) - i32::from(panel.input().key_up);
+            if delta != 0
+                && let Some(index) = next_enabled(&commands, &context, state.selected, delta)
+            {
+                state.selected = index;
+            }
+            if panel.input().key_enter && commands[state.selected].enabled(&context) {
+                let command = &commands[state.selected];
+                if let Some(builtin) = ShortcutCommand::from_id(&command.id) {
+                    run_builtin = Some(builtin);
+                } else {
+                    run_extension = Some(command.id.clone());
+                }
+            }
+        }
+
+        // Keep the selected row inside the 280 px viewport.
+        let row_height = 22.0;
+        let selected_top = state.selected as f32 * row_height;
+        let selected_bottom = selected_top + row_height;
+        if selected_top < state.scroll.y {
+            state.scroll.y = selected_top;
+        } else if selected_bottom > state.scroll.y + 280.0 {
+            state.scroll.y = selected_bottom - 280.0;
+        }
+        let mut scroll = state.scroll;
+        notwig_ui::widgets::scroll_area(&mut panel, "palette.list", &mut scroll, 280.0, |list| {
+            if commands.is_empty() {
+                list.label_with_style(
+                    "No matching commands.",
+                    notwig_ui::ui_layout::UiTextStyle {
+                        font: notwig_ui::ui_layout::UiFont::proportional(12.0),
+                        color: theme.text_muted,
+                    },
+                );
+            }
+            for (index, command) in commands.iter().enumerate() {
+                let binding = self
+                    .shortcuts
+                    .bindings_for(&command.id)
+                    .iter()
+                    .map(|chord| chord.label())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let prefix = if index == state.selected { "> " } else { "  " };
+                let text = if binding.is_empty() {
+                    format!("{prefix}{}  ·  {}", command.title, command.category)
+                } else {
+                    format!(
+                        "{prefix}{}  ·  {}        {binding}",
+                        command.title, command.category
+                    )
+                };
+                let enabled = command.enabled(&context);
+                let response = list.button_with_style(
+                    format!("palette.{}", command.id),
+                    text,
+                    notwig_ui::ui_layout::UiTextStyle {
+                        font: notwig_ui::ui_layout::UiFont::proportional(12.0),
+                        color: if enabled {
+                            theme.text
+                        } else {
+                            theme.text_muted
+                        },
+                    },
+                    enabled,
+                );
+                if !enabled && response.hovered() {
+                    notwig_ui::widgets::tooltip(
+                        list,
+                        &response,
+                        "Not available in the current context",
+                    );
+                }
+                if response.pressed() {
+                    if let Some(builtin) = ShortcutCommand::from_id(&command.id) {
+                        run_builtin = Some(builtin);
+                    } else {
+                        run_extension = Some(command.id.clone());
+                    }
+                }
+            }
+        });
+        state.scroll = scroll;
+        ui.overlay(panel, rect);
+
+        if close {
+            self.command_palette = None;
+        } else if let Some(command) = run_builtin {
+            self.command_palette = None;
+            self.pending_builtin_command = Some(command);
+        } else if let Some(command_id) = run_extension {
+            self.command_palette = None;
+            self.emit(UiIntent::RunExtensionCommand {
+                command_id,
+                context,
+            });
+        } else {
+            self.command_palette = Some(state);
+        }
+    }
+}
+
+fn next_enabled(
+    commands: &[notwig_ext_core::CommandDescriptor],
+    context: &CommandContext,
+    current: usize,
+    delta: i32,
+) -> Option<usize> {
+    if commands.is_empty() {
+        return None;
+    }
+    let len = i32::try_from(commands.len()).ok()?;
+    let mut index = i32::try_from(current).ok()?;
+    for _ in 0..len {
+        index = (index + delta.signum()).rem_euclid(len);
+        let candidate = usize::try_from(index).ok()?;
+        if commands[candidate].enabled(context) {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+fn matches_query(query: &str, command: &notwig_ext_core::CommandDescriptor) -> bool {
+    let query = query.trim().to_lowercase();
+    if query.is_empty() {
+        return true;
+    }
+    let id = command.id.to_lowercase();
+    command.title.to_lowercase().contains(&query)
+        || command.category.to_lowercase().contains(&query)
+        || command.description.to_lowercase().contains(&query)
+        || id.contains(&query)
+}

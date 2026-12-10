@@ -32,16 +32,20 @@ macro_rules! region_drawer {
         }
 
         impl PaneDrawer for $name {
-            fn draw(&self, ui: UiBuilder) -> UiBuilder {
-                let child = ui.child();
+            fn draw(&self, ui: &mut UiBuilder) {
+                let taken = std::mem::replace(
+                    ui,
+                    UiBuilder::new(
+                        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1.0, 1.0)),
+                        teilbar_ui::UiInput::default(),
+                    ),
+                );
                 let drawn = core_ui_state::<CoreUiState<'_>, _>(|state| {
-                    block_on(self.region.draw(state, child)).ok()
+                    block_on(self.region.draw(state, taken)).ok()
                 });
-                let mut ui = ui;
-                if let Some(Some(child)) = drawn {
-                    ui.add(child);
+                if let Some(Some(result)) = drawn {
+                    *ui = result;
                 }
-                ui
             }
         }
     };
@@ -66,12 +70,10 @@ impl WindowsDrawer {
 }
 
 impl PaneDrawer for WindowsDrawer {
-    fn draw(&self, ui: UiBuilder) -> UiBuilder {
-        let mut ui = ui;
+    fn draw(&self, ui: &mut UiBuilder) {
         core_ui_state::<CoreUiState<'_>, _>(|state| {
-            let _ = block_on(self.region.draw(state, &mut ui));
+            let _ = block_on(self.region.draw(state, ui));
         });
-        ui
     }
 }
 
@@ -79,7 +81,7 @@ impl PaneDrawer for WindowsDrawer {
 pub(crate) struct ExtensionPanelDrawer;
 
 impl PaneDrawer for ExtensionPanelDrawer {
-    fn draw(&self, mut ui: UiBuilder) -> UiBuilder {
+    fn draw(&self, ui: &mut UiBuilder) {
         core_ui_state::<CoreUiState<'_>, _>(|state| {
             let Some(panel_id) = state.ui.extension_bottom_panel.clone() else {
                 return;
@@ -87,7 +89,8 @@ impl PaneDrawer for ExtensionPanelDrawer {
             let theme = notwig_ui::Theme::default();
             let width = ui.available_size().x;
             let height = state.ui.extension_panel_height.max(120.0);
-            let mut column = ui.column(4.0, Padding::same(6.0));
+            let mut panel = ui.child_sized(egui::vec2(width, height));
+            let mut column = panel.column(4.0, Padding::same(6.0));
             let mut header = column.row(8.0, Padding::ZERO);
             header.label_with_style(
                 "Extension Panel",
@@ -110,8 +113,8 @@ impl PaneDrawer for ExtensionPanelDrawer {
                 ),
                 egui::vec2(width - 12.0, (height - 44.0).max(1.0)),
             );
-            ui.add(column);
+            panel.add(column);
+            ui.add(panel);
         });
-        ui
     }
 }

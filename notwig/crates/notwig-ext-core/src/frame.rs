@@ -62,7 +62,7 @@ pub struct CoreUiStateKey;
 /// Implementations are published by the host in [`PaneDrawers`] and invoked by
 /// the default pane extensions through their Teilbar points.
 pub trait PaneDrawer: Send + Sync {
-    fn draw(&self, ui: teilbar_ui::UiBuilder) -> teilbar_ui::UiBuilder;
+    fn draw(&self, ui: &mut teilbar_ui::UiBuilder);
 }
 
 /// Registered host drawers, keyed by pane.
@@ -76,6 +76,10 @@ pub struct PaneDrawers {
     pub automation_editor: Option<std::sync::Arc<dyn PaneDrawer>>,
     pub windows: Option<std::sync::Arc<dyn PaneDrawer>>,
     pub extension_bottom_panel: Option<std::sync::Arc<dyn PaneDrawer>>,
+    pub app_bar: Option<std::sync::Arc<dyn PaneDrawer>>,
+    pub top_bar: Option<std::sync::Arc<dyn PaneDrawer>>,
+    pub status_bar: Option<std::sync::Arc<dyn PaneDrawer>>,
+    pub command_palette: Option<std::sync::Arc<dyn PaneDrawer>>,
 }
 
 /// Installs a borrowed host state pointer for the duration of `draw`.

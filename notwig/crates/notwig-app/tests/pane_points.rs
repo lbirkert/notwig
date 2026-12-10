@@ -178,14 +178,11 @@ fn pane_point_can_read_the_host_core_ui_state() {
     struct StateReaderDrawer;
 
     impl PaneDrawer for StateReaderDrawer {
-        fn draw(&self, mut ui: TeilbarUiBuilder) -> TeilbarUiBuilder {
+        fn draw(&self, ui: &mut UiBuilder) {
             let name = core_ui_state::<CoreUiState<'_>, _>(|state| state.doc.meta.name.clone());
             ui.label(name.unwrap_or_else(|| "no state".to_owned()));
-            ui
         }
     }
-
-    type TeilbarUiBuilder = UiBuilder;
 
     let doc = ProjectDoc::new_template(
         Meta {

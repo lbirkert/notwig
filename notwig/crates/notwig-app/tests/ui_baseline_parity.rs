@@ -132,6 +132,8 @@ fn app_extension() -> AppExtension {
 fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8> {
     let ctx = egui::Context::default();
     notwig_shell::configure(&ctx);
+    // epaint installs configured fonts on the first frame.
+    let _ = ctx.run(RawInput::default(), |_| {});
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(width, height));
     let doc = ProjectDoc::new_template(
         Meta {
@@ -157,18 +159,29 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
             ..Default::default()
         },
         |ctx| {
+            notwig_shell::update_ui_assets(ctx.pixels_per_point());
             let input = UiHost::input(ctx);
             let builder = UiBuilder::new(rect, input);
-            let builder = block_on(app.draw_with(
-                &mut CoreUiState {
-                    ui: &mut state,
-                    doc: &doc,
-                    runtime: &runtime,
-                    ctx,
-                },
-                builder,
-            ))
-            .expect("draw");
+            let mut core_state = CoreUiState {
+                ui: &mut state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let runtime = teilbar::Runtime::builder(teilbar::RuntimeConfig::default())
+                .add_internal(notwig_ext_core::PACK, notwig_ext_core::build)
+                .build()
+                .expect("runtime");
+            runtime.shared_state().set(app.pane_drawers());
+            let cx = runtime.context();
+            let state_ptr = (&raw mut core_state).cast::<()>();
+            let builder = notwig_ext_core::with_current_cx(cx, || {
+                notwig_ext_core::with_core_ui_state_ptr(state_ptr, || {
+                    runtime
+                        .block_on(app.draw_with(&mut core_state, builder))
+                        .expect("draw")
+                })
+            });
             let scene = renderer.layout(&builder.finish(), rect.size());
             let painter = ctx.layer_painter(egui::LayerId::new(
                 egui::Order::Background,
@@ -257,4 +270,34 @@ fn capture_current_builder_large_ui() {
         render_current_large(),
     )
     .unwrap();
+}
+
+/// Reports differing pixels per panel so parity work can proceed panel by panel.
+#[test]
+fn report_per_panel_pixel_differences() {
+    let expected = include_bytes!("fixtures/baseline-ui.ppm");
+    let actual = render_current();
+    const HEADER: &str = "P6\n480 300\n255\n";
+    let expected = &expected[HEADER.len()..];
+    let actual = &actual[HEADER.len()..];
+
+    let panels = [
+        ("app_bar", 0, 0, 480, 28),
+        ("top_bar", 0, 28, 480, 38),
+        ("sidebar", 0, 66, 125, 195),
+        ("arranger", 125, 66, 355, 195),
+        ("status_bar", 0, 260, 480, 40),
+    ];
+    for (name, x, y, w, h) in panels {
+        let mut differing = 0usize;
+        for row in y..y + h {
+            for col in x..x + w {
+                let i = (row * 480 + col) * 3;
+                if expected[i..i + 3] != actual[i..i + 3] {
+                    differing += 1;
+                }
+            }
+        }
+        println!("panel {name}: {differing} differing pixels of {}", w * h);
+    }
 }

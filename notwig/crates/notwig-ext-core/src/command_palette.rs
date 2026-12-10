@@ -31,23 +31,13 @@ impl CommandPalette for CoreCommandPalette {
         cx: &::teilbar_ext::Cx,
         mut ui: teilbar_ui::UiBuilder,
     ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        let drawer = cx
+            .state::<crate::PaneDrawers>()
+            .and_then(|drawers| drawers.command_palette.clone());
         ::core::future::ready(()).await;
-        if cx
-            .state::<UiFrameState>()
-            .is_none_or(|state| !state.show_command_palette)
-        {
-            ::core::future::ready(()).await;
-            return Ok(ui);
+        if let Some(drawer) = drawer {
+            drawer.draw(&mut ui);
         }
-        let size = vec2(360.0, 120.0);
-        let mut panel = ui.stack(notwig_ui::ui_layout::Padding::same(8.0));
-        panel.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, size),
-            notwig_ui::UiColor::rgba(32, 33, 40, 255),
-            4.0,
-        );
-        panel.label("Commands");
-        ui.add(panel);
         Ok(ui)
     }
 }

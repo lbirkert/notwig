@@ -29,35 +29,13 @@ impl AppBar for CoreAppBar {
         cx: &::teilbar_ext::Cx,
         mut ui: teilbar_ui::UiBuilder,
     ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        let drawer = cx
+            .state::<crate::PaneDrawers>()
+            .and_then(|drawers| drawers.app_bar.clone());
         ::core::future::ready(()).await;
-        let width = ui.available_size().x;
-        let mut bar = ui.stack(notwig_ui::ui_layout::Padding::ZERO);
-        bar.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, vec2(width, 28.0)),
-            notwig_ui::UiColor::rgba(24, 25, 30, 255),
-            0.0,
-        );
-        let mut row = bar.row(6.0, notwig_ui::ui_layout::Padding::symmetric(10.0, 2.0));
-        if let Some(state) = cx.state::<UiFrameState>() {
-            let title = format!(
-                "{}{}  |  {:.1} BPM  |  {}",
-                state.project_name,
-                if state.status.is_some() { "*" } else { "" },
-                state.tempo_bpm,
-                state.engine_readout,
-            );
-            row.label_with_style(
-                title,
-                notwig_ui::UiTextStyle {
-                    font: notwig_ui::UiFont::proportional(11.0),
-                    color: notwig_ui::UiColor::rgba(224, 225, 232, 255),
-                },
-            );
-        } else {
-            row.label("Notwig");
+        if let Some(drawer) = drawer {
+            drawer.draw(&mut ui);
         }
-        bar.add(row);
-        ui.add(bar);
         Ok(ui)
     }
 }

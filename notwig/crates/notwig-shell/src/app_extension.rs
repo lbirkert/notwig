@@ -7,7 +7,7 @@ use teilbar_ui::UiBuilder;
 
 use crate::pane_drawers::{
     ArrangerDrawer, AudioEditorDrawer, AutomationEditorDrawer, DeviceEditorDrawer,
-    ExtensionPanelDrawer, MidiDrawer, SidebarDrawer, WindowsDrawer,
+    ExtensionPanelDrawer, MidiDrawer, SidebarDrawer,
 };
 use crate::regions::{
     AppBarRegion, ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion,
@@ -21,6 +21,9 @@ use crate::views::automation::region::BuilderAutomationEditorRegion;
 use crate::views::device_editor::region::BuilderDeviceEditorRegion;
 use crate::views::info::region::BuilderSidebarRegion;
 use crate::views::midi_editor::region::BuilderMidiEditorRegion;
+use crate::views::shell::chrome_drawers::{
+    AppBarDrawer, CommandPaletteDrawer, StatusBarDrawer, TopBarDrawer, WindowsDrawer,
+};
 use crate::views::shell::{
     BuilderShellRegion, CoreAppBar, CoreCommandPalette, CoreStatusBar, CoreTopBar, RealWindows,
 };
@@ -81,8 +84,12 @@ impl AppExtension {
             midi_editor: Some(Arc::new(MidiDrawer::new(midi))),
             device_editor: Some(Arc::new(DeviceEditorDrawer::new(device))),
             automation_editor: Some(Arc::new(AutomationEditorDrawer::new(automation))),
-            windows: Some(Arc::new(WindowsDrawer::new(self.windows.clone()))),
+            windows: Some(Arc::new(WindowsDrawer)),
             extension_bottom_panel: Some(Arc::new(ExtensionPanelDrawer)),
+            app_bar: Some(Arc::new(AppBarDrawer)),
+            top_bar: Some(Arc::new(TopBarDrawer)),
+            status_bar: Some(Arc::new(StatusBarDrawer)),
+            command_palette: Some(Arc::new(CommandPaletteDrawer)),
         }
     }
 

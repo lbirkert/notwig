@@ -1,6 +1,6 @@
 //! Regressions for the Lucide font binding across a host frame.
 
-use egui::{RawInput, Rect, pos2, vec2};
+use egui::{FontFamily, RawInput, Rect, pos2, vec2};
 use notwig_shell::ui_layout::{TextMeasurer, UiFont, UiFontFamily, UiTextStyle};
 use teilbar_ui::UiHost;
 
@@ -46,4 +46,19 @@ fn renderer_falls_back_when_a_named_family_is_not_bound() {
     };
     let size = renderer.measure("glyph", &font, f32::INFINITY);
     assert!(size.x > 0.0);
+}
+
+#[test]
+fn debug_bound_families() {
+    let ctx = egui::Context::default();
+    notwig_shell::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    ctx.fonts(|fonts| {
+        for name in ["Lucide", "Geist Black", "Geist"] {
+            println!(
+                "{name}: {}",
+                fonts.families().contains(&FontFamily::Name(name.into()))
+            );
+        }
+    });
 }

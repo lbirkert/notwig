@@ -17,24 +17,25 @@ use crate::regions::{
 };
 use crate::ui_state::CoreUiState;
 
-const APP_BAR_HEIGHT: f32 = 28.0;
-const TOP_BAR_HEIGHT: f32 = 34.0;
-const STATUS_BAR_HEIGHT: f32 = 40.0;
-const AUDIO_EDITOR_HEIGHT: f32 = 420.0;
-const MIDI_EDITOR_HEIGHT: f32 = 440.0;
-const AUTOMATION_EDITOR_HEIGHT: f32 = 300.0;
-const DEVICE_EDITOR_HEIGHT: f32 = 260.0;
-const EXTENSION_PANEL_HEIGHT: f32 = 300.0;
+pub(crate) const APP_BAR_HEIGHT: f32 = 28.0;
+pub(crate) const TOP_BAR_HEIGHT: f32 = 28.0;
+pub(crate) const TOP_GAP_HEIGHT: f32 = 10.0;
+pub(crate) const STATUS_BAR_HEIGHT: f32 = 40.0;
+pub(crate) const AUDIO_EDITOR_HEIGHT: f32 = 420.0;
+pub(crate) const MIDI_EDITOR_HEIGHT: f32 = 440.0;
+pub(crate) const AUTOMATION_EDITOR_HEIGHT: f32 = 300.0;
+pub(crate) const DEVICE_EDITOR_HEIGHT: f32 = 260.0;
+pub(crate) const EXTENSION_PANEL_HEIGHT: f32 = 300.0;
 
 /// Width of the builder sidebar.
 pub const SIDEBAR_WIDTH: f32 = 250.0;
 /// Height of the builder chrome above the body.
-pub const SHELL_TOP_HEIGHT: f32 = APP_BAR_HEIGHT + TOP_BAR_HEIGHT;
+pub const SHELL_TOP_HEIGHT: f32 = APP_BAR_HEIGHT + TOP_BAR_HEIGHT + TOP_GAP_HEIGHT;
 /// Height of the builder chrome below the body.
 pub const SHELL_BOTTOM_HEIGHT: f32 = STATUS_BAR_HEIGHT;
 
 /// Whether the frame published host drawers for pane points.
-fn pane_point_available() -> bool {
+pub(crate) fn pane_point_available() -> bool {
     notwig_ext_core::current_cx()
         .and_then(|cx| cx.state::<notwig_ext_core::PaneDrawers>())
         .is_some()
@@ -146,8 +147,14 @@ impl ShellRegion for BuilderShellRegion {
         let _ = notwig_ext_core::block_on(app_bar.draw(state, &mut ui));
         let top_bar = self.top_bar();
         let _ = notwig_ext_core::block_on(top_bar.draw(state, &mut ui));
-        let body_height =
-            (available.y - APP_BAR_HEIGHT - TOP_BAR_HEIGHT - STATUS_BAR_HEIGHT).max(0.0);
+        let mut gap = ui.child_sized(vec2(available.x, TOP_GAP_HEIGHT));
+        gap.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, vec2(available.x, TOP_GAP_HEIGHT)),
+            UiColor::rgba(0, 0, 0, 255),
+            0.0,
+        );
+        ui.add(gap);
+        let body_height = (available.y - SHELL_TOP_HEIGHT - STATUS_BAR_HEIGHT).max(0.0);
         if let Some(sidebar) = self.sidebar.clone()
             && state.ui.show_info
         {
@@ -493,9 +500,14 @@ impl ShellRegion for BuilderShellRegion {
 }
 
 #[allow(dead_code)]
-fn _keep_notwig_ui_type(_: &AppUiState) {}
+pub(crate) fn _keep_notwig_ui_type(_: &AppUiState) {}
 
-fn panel_child(ui: &mut UiBuilder, rect: Rect, fill: UiColor, stroke: UiColor) -> UiBuilder {
+pub(crate) fn panel_child(
+    ui: &mut UiBuilder,
+    rect: Rect,
+    fill: UiColor,
+    stroke: UiColor,
+) -> UiBuilder {
     let mut panel = ui.child_at(rect);
     let background = Rect::from_min_size(Pos2::ZERO, rect.size());
     panel.paint_rect_filled(background, fill, 4.0);
@@ -509,7 +521,12 @@ enum OverlayAnchor {
     CenterTop,
 }
 
-fn anchored_rect(screen: Rect, size: Vec2, anchor: OverlayAnchor, offset_y: f32) -> Rect {
+pub(crate) fn anchored_rect(
+    screen: Rect,
+    size: Vec2,
+    anchor: OverlayAnchor,
+    offset_y: f32,
+) -> Rect {
     let x = match anchor {
         OverlayAnchor::RightTop => screen.right() - size.x - 12.0,
         OverlayAnchor::CenterTop => screen.center().x - size.x * 0.5,
@@ -517,7 +534,7 @@ fn anchored_rect(screen: Rect, size: Vec2, anchor: OverlayAnchor, offset_y: f32)
     Rect::from_min_size(Pos2::new(x, screen.top() + offset_y), size)
 }
 
-fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     let theme = notwig_ui::Theme::default();
     let screen = state.ctx.screen_rect();
     state
@@ -694,7 +711,7 @@ fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     }
 }
 
-fn draw_window(
+pub(crate) fn draw_window(
     ui: &mut UiBuilder,
     state: &mut CoreUiState<'_>,
     key: &str,
@@ -713,7 +730,7 @@ fn draw_window(
     state.ui.window_rects.insert(key.to_owned(), rect);
 }
 
-fn draw_window_closable(
+pub(crate) fn draw_window_closable(
     ui: &mut UiBuilder,
     state: &mut CoreUiState<'_>,
     key: &str,
@@ -755,7 +772,7 @@ struct BrowserChoice {
     category: BrowserCategory,
 }
 
-fn browser_row(
+pub(crate) fn browser_row(
     ui: &mut UiBuilder,
     id: String,
     label: &str,
@@ -800,7 +817,7 @@ fn browser_row(
     response
 }
 
-fn device_browser_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+pub(crate) fn device_browser_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     let Some(mut browser) = state.ui.device_browser.take() else {
         return;
     };
@@ -1046,7 +1063,7 @@ fn device_browser_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     }
 }
 
-fn settings_nav_item(
+pub(crate) fn settings_nav_item(
     ui: &mut UiBuilder,
     id: String,
     label: &str,
@@ -1091,7 +1108,9 @@ fn settings_nav_item(
     response
 }
 
-fn settings_category_label(category: crate::views::settings::SettingsCategory) -> &'static str {
+pub(crate) fn settings_category_label(
+    category: crate::views::settings::SettingsCategory,
+) -> &'static str {
     match category {
         crate::views::settings::SettingsCategory::Shortcuts => "Shortcuts",
         crate::views::settings::SettingsCategory::Extensions => "Extensions",
@@ -1099,7 +1118,7 @@ fn settings_category_label(category: crate::views::settings::SettingsCategory) -
     }
 }
 
-fn recovery_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+pub(crate) fn recovery_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     let Some(recovery) = state.runtime.recovery.clone() else {
         return;
     };

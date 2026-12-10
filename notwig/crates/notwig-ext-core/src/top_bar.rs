@@ -31,29 +31,13 @@ impl TopBar for CoreTopBar {
         cx: &::teilbar_ext::Cx,
         mut ui: teilbar_ui::UiBuilder,
     ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        let drawer = cx
+            .state::<crate::PaneDrawers>()
+            .and_then(|drawers| drawers.top_bar.clone());
         ::core::future::ready(()).await;
-        let width = ui.available_size().x;
-        let mut bar = ui.stack(notwig_ui::ui_layout::Padding::ZERO);
-        bar.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, vec2(width, 34.0)),
-            notwig_ui::UiColor::rgba(30, 31, 37, 255),
-            0.0,
-        );
-        let mut row = bar.row(6.0, notwig_ui::ui_layout::Padding::symmetric(10.0, 4.0));
-        if let Some(state) = cx.state::<UiFrameState>() {
-            let transport = if state.playing { "Stop" } else { "Play" };
-            row.label_with_style(
-                format!("{transport}   {:.2} bar", state.playhead_beats / 4.0),
-                notwig_ui::UiTextStyle {
-                    font: notwig_ui::UiFont::proportional(12.0),
-                    color: notwig_ui::UiColor::rgba(224, 225, 232, 255),
-                },
-            );
-        } else {
-            row.label("Play");
+        if let Some(drawer) = drawer {
+            drawer.draw(&mut ui);
         }
-        bar.add(row);
-        ui.add(bar);
         Ok(ui)
     }
 }
