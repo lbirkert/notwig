@@ -540,6 +540,30 @@ pub fn drag_value_styled(
     response
 }
 
+/// Draws a drag value whose label is placed as an overlay, allowing a
+/// vertical offset without changing the row's flow height.
+pub fn drag_value_overlay(
+    ui: &mut ::teilbar_ui::UiBuilder,
+    id: impl Into<String>,
+    value: &mut f64,
+    speed: f64,
+    style: UiTextStyle,
+    width: f32,
+    height: f32,
+    y_offset: f32,
+) -> Response {
+    let mut child = ui.child();
+    child.set_min_size(egui::vec2(width, height));
+    let response = ui.add_with_response(child, id);
+    let mut label = ui.stack(::teilbar_ui::ui_layout::Padding::ZERO);
+    label.label_centered(format!("{value:.2}"), style, response.rect.size());
+    ui.overlay(label, response.rect.translate(egui::vec2(0.0, y_offset)));
+    if response.dragged() {
+        *value += f64::from(ui.input().pointer_delta.x) * speed;
+    }
+    response
+}
+
 /// Draws a rotary knob over `min..=max`.
 pub fn knob(
     ui: &mut ::teilbar_ui::UiBuilder,
