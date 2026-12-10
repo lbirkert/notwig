@@ -38,9 +38,12 @@ fn icon_button(ui: &mut UiBuilder, id: &str, icon: Icon, selected: bool) -> notw
     if selected {
         stack.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.accent_dim, 3.0);
     }
-    stack.label_centered(icon.glyph().to_string(), icon_style(theme, selected), size);
     stack.set_min_size(size);
     let response = ui.add_with_response(stack, id);
+    let label_rect = Rect::from_min_size(response.rect.min + vec2(0.0, 6.0), size);
+    let mut label = ui.stack(Padding::ZERO);
+    label.label_centered(icon.glyph().to_string(), icon_style(theme, selected), size);
+    ui.overlay(label, label_rect);
     if response.hovered() && !selected {
         ui.paint_rect_at(
             Pos2::ZERO,
@@ -314,7 +317,12 @@ impl PaneDrawer for TopBarDrawer {
                 1.0,
                 2.0,
             );
-            file.label_centered(
+            file.set_min_size(file_size);
+            let file_response = row.add_with_response(file, "top.file");
+            let label_rect =
+                Rect::from_min_size(file_response.rect.min + vec2(0.0, 12.0), vec2(64.0, 10.0));
+            let mut file_label = row.stack(Padding::ZERO);
+            file_label.label_centered(
                 "FILE",
                 UiTextStyle {
                     font: UiFont {
@@ -323,10 +331,9 @@ impl PaneDrawer for TopBarDrawer {
                     },
                     color: UiColor::WHITE,
                 },
-                file_size,
+                label_rect.size(),
             );
-            file.set_min_size(file_size);
-            let file_response = row.add_with_response(file, "top.file");
+            row.overlay(file_label, label_rect);
             if file_response.pressed() {
                 state.ui.top_file_open = !state.ui.top_file_open;
             }
