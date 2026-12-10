@@ -385,3 +385,34 @@ fn capture_current_triangles() {
     std::fs::write("/tmp/opencode/current-triangles.txt", lines.join("\n")).unwrap();
     println!("dumped {} triangles", lines.len());
 }
+
+/// Reports pixel differences per top-bar control region.
+#[test]
+fn report_topbar_control_differences() {
+    const HEADER: &str = "P6\n480 300\n255\n";
+    let expected = include_bytes!("fixtures/baseline-ui.ppm");
+    let actual = render_current();
+    let expected = &expected[HEADER.len()..];
+    let actual = &actual[HEADER.len()..];
+    let regions = [
+        ("file", 0, 80),
+        ("transport", 80, 256),
+        ("engine", 256, 360),
+        ("tempo_time", 360, 480),
+    ];
+    for (name, x0, x1) in regions {
+        let mut differing = 0usize;
+        for y in 28..66 {
+            for x in x0..x1 {
+                let i = (y * 480 + x) * 3;
+                if (0..3).any(|c| expected[i + c].abs_diff(actual[i + c]) > 2) {
+                    differing += 1;
+                }
+            }
+        }
+        println!(
+            "control {name}: {differing} differing pixels of {}",
+            (x1 - x0) * 38
+        );
+    }
+}
