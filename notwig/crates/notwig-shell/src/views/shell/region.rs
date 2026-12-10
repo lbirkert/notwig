@@ -493,7 +493,8 @@ fn app_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     let name = project_display_name(state.doc, state.runtime);
     let dirty = if state.runtime.dirty { "*" } else { "" };
     let mut project = row.stack(Padding::symmetric(6.0, 2.0));
-    let card_size = vec2(90.0, 18.0);
+    let card_width = if width < 800.0 { 80.0 } else { 90.0 };
+    let card_size = vec2(card_width, 18.0);
     project.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, card_size),
         color32(crate::theme::PANEL_LIGHT),
@@ -529,7 +530,7 @@ fn app_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     if close.pressed() {
         state.ui.emit(UiIntent::CloseProject);
     }
-    let gap = (width * 0.5 - 174.0).max(0.0);
+    let gap = (width * 0.5 - if width < 800.0 { 188.0 } else { 174.0 }).max(0.0);
     row.spacer(vec2(gap, 0.0));
     let mut brand = row.stack(Padding::ZERO);
     let mark = vec2(14.0, 14.0);
