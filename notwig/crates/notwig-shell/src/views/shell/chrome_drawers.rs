@@ -32,8 +32,9 @@ fn icon_style(theme: Theme, selected: bool) -> UiTextStyle {
 
 fn icon_button(ui: &mut UiBuilder, id: &str, icon: Icon, selected: bool) -> notwig_ui::Response {
     let theme = Theme::default();
-    let size = vec2(24.0, 24.0);
+    let size = vec2(30.0, 24.0);
     let mut stack = ui.stack(Padding::ZERO);
+    stack.paint_rect_stroke(Rect::from_min_size(Pos2::ZERO, size), theme.grid, 1.0, 2.0);
     if selected {
         stack.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.accent_dim, 3.0);
     }
@@ -329,7 +330,7 @@ impl PaneDrawer for TopBarDrawer {
             if file_response.pressed() {
                 state.ui.top_file_open = !state.ui.top_file_open;
             }
-            row.spacer(vec2(18.0, 0.0));
+            row.spacer(vec2(16.0, 0.0));
 
             let playing = state.runtime.playing;
             let play = icon_button(
@@ -447,7 +448,7 @@ impl PaneDrawer for TopBarDrawer {
                     color: color32(crate::theme::TEXT_MUTED),
                 },
             );
-            engine_row.spacer(vec2(30.0, 0.0));
+            engine_row.spacer(vec2(36.0, 0.0));
             if engine_row
                 .button_with_id("top.denominator", state.doc.meta.time_sig_den.to_string())
                 .pressed()

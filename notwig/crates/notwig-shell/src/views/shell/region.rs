@@ -19,7 +19,7 @@ use crate::ui_state::CoreUiState;
 
 pub(crate) const APP_BAR_HEIGHT: f32 = 28.0;
 pub(crate) const TOP_BAR_HEIGHT: f32 = 28.0;
-pub(crate) const TOP_GAP_HEIGHT: f32 = 10.0;
+pub(crate) const TOP_GAP_HEIGHT: f32 = 18.0;
 pub(crate) const STATUS_BAR_HEIGHT: f32 = 40.0;
 pub(crate) const AUDIO_EDITOR_HEIGHT: f32 = 420.0;
 pub(crate) const MIDI_EDITOR_HEIGHT: f32 = 440.0;
