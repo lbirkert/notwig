@@ -52,3 +52,49 @@ pub struct UiFrameState {
     /// Whether the command palette is open.
     pub show_command_palette: bool,
 }
+
+/// Marker key for the host's borrowed UI frame state.
+#[derive(Debug, Clone, Copy)]
+pub struct CoreUiStateKey;
+
+/// Draws one pane using host state that cannot cross the ABI boundary.
+///
+/// Implementations are published by the host in [`PaneDrawers`] and invoked by
+/// the default pane extensions through their Teilbar points.
+pub trait PaneDrawer: Send + Sync {
+    fn draw(&self, ui: teilbar_ui::UiBuilder) -> teilbar_ui::UiBuilder;
+}
+
+/// Registered host drawers, keyed by pane.
+#[derive(Clone, Default)]
+pub struct PaneDrawers {
+    pub sidebar: Option<std::sync::Arc<dyn PaneDrawer>>,
+    pub arranger: Option<std::sync::Arc<dyn PaneDrawer>>,
+    pub audio_editor: Option<std::sync::Arc<dyn PaneDrawer>>,
+    pub midi_editor: Option<std::sync::Arc<dyn PaneDrawer>>,
+    pub device_editor: Option<std::sync::Arc<dyn PaneDrawer>>,
+    pub automation_editor: Option<std::sync::Arc<dyn PaneDrawer>>,
+    pub windows: Option<std::sync::Arc<dyn PaneDrawer>>,
+}
+
+/// Installs a borrowed host state pointer for the duration of `draw`.
+///
+/// The pointer must remain valid until `draw` returns. This form lets hosts
+/// keep using the state directly inside `draw`.
+pub fn with_core_ui_state_ptr<R>(ptr: *mut (), draw: impl FnOnce() -> R) -> R {
+    teilbar_ext::scoped::with_scoped_ptr(std::any::TypeId::of::<CoreUiStateKey>(), ptr, draw)
+}
+
+/// Installs a borrowed host state value for the duration of `draw`.
+pub fn with_core_ui_state<T, R>(state: &mut T, draw: impl FnOnce() -> R) -> R
+where
+    T: teilbar_ext::Scoped,
+{
+    let ptr = state.scoped_ptr();
+    teilbar_ext::scoped::with_scoped_ptr(std::any::TypeId::of::<CoreUiStateKey>(), ptr, draw)
+}
+
+/// Reads the borrowed host state installed by [`with_core_ui_state`].
+pub fn core_ui_state<T, R>(draw: impl FnOnce(&mut T) -> R) -> Option<R> {
+    teilbar_ext::scoped::scoped_mut(std::any::TypeId::of::<CoreUiStateKey>(), draw)
+}

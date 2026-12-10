@@ -835,6 +835,7 @@ impl eframe::App for NotwigApp {
                 table,
             )
         };
+        state_table.set(app_extension.pane_drawers());
         state_table.set(notwig_ext_core::UiFrameState {
             project_name: self.workspace.doc.meta.name.clone(),
             tempo_bpm: self.workspace.doc.meta.tempo_bpm as f32,
@@ -865,11 +866,14 @@ impl eframe::App for NotwigApp {
                 ctx,
             };
             let rect = ctx.screen_rect();
-            ui_host.show(ctx, rect, |builder| {
-                match notwig_ext_core::block_on(app_extension.draw_with(&mut state, builder)) {
-                    Ok(builder) => builder,
-                    Err(_) => teilbar_ui::UiBuilder::new(rect, teilbar_ui::UiInput::default()),
-                }
+            let state_ptr = (&raw mut state).cast::<()>();
+            notwig_ext_core::with_core_ui_state_ptr(state_ptr, || {
+                ui_host.show(ctx, rect, |builder| {
+                    match notwig_ext_core::block_on(app_extension.draw_with(&mut state, builder)) {
+                        Ok(builder) => builder,
+                        Err(_) => teilbar_ui::UiBuilder::new(rect, teilbar_ui::UiInput::default()),
+                    }
+                })
             })
         });
         let actions = frame.actions;

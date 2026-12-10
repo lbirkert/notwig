@@ -113,7 +113,7 @@ fn core_pack_defines_and_implements_every_pane_point() {
         AppBarEp, AppEp, ArrangerEp, AudioEditorBottomPanelEp, AudioEditorEp, AutomationEditorEp,
         CommandPaletteEp, DeviceBrowserEp, DeviceEditorEp, DspLoadEp, ExtensionBottomPanelEp,
         HelpEp, MidiEditorEp, NotificationsEp, ProjectPickerEp, RecoveryEp, RenderEp, SettingsEp,
-        SidebarEp, StatusBarEp, TopBarEp,
+        SidebarEp, StatusBarEp, TopBarEp, WindowsEp,
     };
 
     let runtime = Runtime::builder(RuntimeConfig::default())
@@ -155,5 +155,85 @@ fn core_pack_defines_and_implements_every_pane_point() {
         "project_picker" => ProjectPickerEp,
         "recovery" => RecoveryEp,
         "device_browser" => DeviceBrowserEp,
+        "windows" => WindowsEp,
     }
+}
+
+#[test]
+fn pane_point_can_read_the_host_core_ui_state() {
+    use std::sync::Arc;
+
+    use notwig_core::ids::{DeviceChain, Track};
+    use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
+    use notwig_ext_core::{
+        PaneDrawer, PaneDrawers, SidebarEp, core_ui_state, with_core_ui_state_ptr,
+    };
+    use notwig_shell::{AppUiState, CoreUiState, RuntimeView};
+    use uuid::Uuid;
+
+    fn id<T>(n: u128) -> Id<T> {
+        Id::from_uuid(Uuid::from_u128(n))
+    }
+
+    struct StateReaderDrawer;
+
+    impl PaneDrawer for StateReaderDrawer {
+        fn draw(&self, mut ui: TeilbarUiBuilder) -> TeilbarUiBuilder {
+            let name = core_ui_state::<CoreUiState<'_>, _>(|state| state.doc.meta.name.clone());
+            ui.label(name.unwrap_or_else(|| "no state".to_owned()));
+            ui
+        }
+    }
+
+    type TeilbarUiBuilder = UiBuilder;
+
+    let doc = ProjectDoc::new_template(
+        Meta {
+            name: "Borrowed State".to_owned(),
+            created_utc: 0,
+            modified_utc: 0,
+            sample_rate: SampleRate::DEFAULT,
+            tempo_bpm: 120.0,
+            time_sig_num: 4,
+            time_sig_den: 4,
+        },
+        id::<Track>(1),
+        id::<DeviceChain>(100),
+    )
+    .unwrap();
+    let runtime = Runtime::builder(RuntimeConfig::default())
+        .add_internal(PACK, build)
+        .build()
+        .expect("runtime");
+    runtime.shared_state().set(PaneDrawers {
+        sidebar: Some(Arc::new(StateReaderDrawer)),
+        ..PaneDrawers::default()
+    });
+
+    let mut ui_state = AppUiState::default();
+    let runtime_view = RuntimeView::default();
+    let ctx = egui::Context::default();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime_view,
+        ctx: &ctx,
+    };
+
+    let cx = runtime.context();
+    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 80.0));
+    let builder = UiBuilder::new(rect, UiInput::default());
+    let state_ptr = (&raw mut state).cast::<()>();
+    let builder = with_core_ui_state_ptr(state_ptr, || {
+        block_on(cx.extension(SidebarEp).draw(builder)).expect("sidebar draw")
+    });
+
+    let renderer = notwig_ui::Renderer::new(ctx);
+    let scene = renderer.layout(&builder.finish(), rect.size());
+    let mut found = Vec::new();
+    labels(&scene.root, &mut found);
+    assert!(
+        found.iter().any(|label| label == "Borrowed State"),
+        "extension could not read CoreUiState: {found:?}"
+    );
 }

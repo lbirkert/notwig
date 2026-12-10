@@ -2,11 +2,17 @@
 
 use std::sync::Arc;
 
-use notwig_ext_core::{ExtensionError, Task};
+use notwig_ext_core::{ExtensionError, PaneDrawers, Task};
 use teilbar_ui::UiBuilder;
 
+use crate::pane_drawers::{
+    ArrangerDrawer, AudioEditorDrawer, AutomationEditorDrawer, DeviceEditorDrawer, MidiDrawer,
+    SidebarDrawer, WindowsDrawer,
+};
 use crate::regions::{
-    AppBarRegion, CommandPaletteRegion, ShellRegion, StatusBarRegion, TopBarRegion, WindowsRegion,
+    AppBarRegion, ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion,
+    CommandPaletteRegion, DeviceEditorRegion, MidiEditorBottomPanelRegion, ShellRegion,
+    SidebarRegion, StatusBarRegion, TopBarRegion, WindowsRegion,
 };
 use crate::ui_state::CoreUiState;
 use crate::views::arranger::region::BuilderArrangerRegion;
@@ -16,7 +22,7 @@ use crate::views::device_editor::region::BuilderDeviceEditorRegion;
 use crate::views::info::region::BuilderSidebarRegion;
 use crate::views::midi_editor::region::BuilderMidiEditorRegion;
 use crate::views::shell::{
-    BuilderShellRegion, CoreAppBar, CoreCommandPalette, CoreStatusBar, CoreTopBar, CoreWindows,
+    BuilderShellRegion, CoreAppBar, CoreCommandPalette, CoreStatusBar, CoreTopBar, RealWindows,
 };
 
 /// The built-in root extension.
@@ -41,7 +47,7 @@ impl Default for AppExtension {
             app_bar: Arc::new(CoreAppBar),
             top_bar: Arc::new(CoreTopBar),
             status_bar: Arc::new(CoreStatusBar),
-            windows: Arc::new(CoreWindows),
+            windows: Arc::new(RealWindows),
             command_palette: Arc::new(CoreCommandPalette),
         }
     }
@@ -55,6 +61,27 @@ impl AppExtension {
         Self {
             shell: Some(shell),
             ..Self::default()
+        }
+    }
+
+    /// Returns host drawers that let each pane point run the real host drawing.
+    #[must_use]
+    pub fn pane_drawers(&self) -> PaneDrawers {
+        let sidebar = Arc::new(BuilderSidebarRegion) as Arc<dyn SidebarRegion>;
+        let arranger = Arc::new(BuilderArrangerRegion::default()) as Arc<dyn ArrangerRegion>;
+        let audio = Arc::new(BuilderAudioEditorRegion) as Arc<dyn AudioEditorBottomPanelRegion>;
+        let midi =
+            Arc::new(BuilderMidiEditorRegion::default()) as Arc<dyn MidiEditorBottomPanelRegion>;
+        let device = Arc::new(BuilderDeviceEditorRegion) as Arc<dyn DeviceEditorRegion>;
+        let automation = Arc::new(BuilderAutomationEditorRegion) as Arc<dyn AutomationEditorRegion>;
+        PaneDrawers {
+            sidebar: Some(Arc::new(SidebarDrawer::new(sidebar))),
+            arranger: Some(Arc::new(ArrangerDrawer::new(arranger))),
+            audio_editor: Some(Arc::new(AudioEditorDrawer::new(audio))),
+            midi_editor: Some(Arc::new(MidiDrawer::new(midi))),
+            device_editor: Some(Arc::new(DeviceEditorDrawer::new(device))),
+            automation_editor: Some(Arc::new(AutomationEditorDrawer::new(automation))),
+            windows: Some(Arc::new(WindowsDrawer::new(self.windows.clone()))),
         }
     }
 

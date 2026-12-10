@@ -27,6 +27,7 @@ pub mod registration;
 pub mod registry;
 pub mod rpc;
 pub mod runtime;
+pub mod scoped;
 pub mod state;
 pub mod status;
 pub mod target;
@@ -63,6 +64,7 @@ pub use rpc::{
     SharedRpcTransport,
 };
 pub use runtime::{RuntimeRequest, RuntimeResponse};
+pub use scoped::Scoped;
 pub use serde;
 pub use serde_json;
 pub use state::SharedState;

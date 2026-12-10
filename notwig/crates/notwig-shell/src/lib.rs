@@ -15,6 +15,7 @@ pub mod app_extension;
 pub mod commands;
 pub mod format;
 pub mod intent;
+mod pane_drawers;
 pub mod regions;
 pub mod runtime;
 pub mod state;

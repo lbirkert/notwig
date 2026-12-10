@@ -73,6 +73,7 @@ pub mod sidebar;
 pub mod status;
 pub mod status_bar;
 pub mod top_bar;
+pub mod windows;
 
 pub use clipboard::{Clipboard, ClipboardProvider};
 pub use config::{CONFIG_VERSION, DEFAULT_INDEX_URL, ExtensionConfig};
@@ -110,7 +111,10 @@ pub use device_editor::{DeviceEditor, DeviceEditorEp};
 pub use device_panel::{DevicePanel, DevicePanelEp};
 pub use dsp_load::{DspLoad, DspLoadEp};
 pub use extension_bottom_panel::{ExtensionBottomPanel, ExtensionBottomPanelEp};
-pub use frame::{UiFrameState, current_cx, with_current_cx};
+pub use frame::{
+    CoreUiStateKey, PaneDrawer, PaneDrawers, UiFrameState, core_ui_state, current_cx,
+    with_core_ui_state, with_core_ui_state_ptr, with_current_cx,
+};
 pub use help::{Help, HelpEp};
 pub use midi_editor::{MidiEditor, MidiEditorEp};
 pub use notifications::{Notifications, NotificationsEp};
@@ -121,6 +125,7 @@ pub use settings::{Settings, SettingsEp};
 pub use sidebar::{Sidebar, SidebarEp};
 pub use status_bar::{StatusBar, StatusBarEp};
 pub use top_bar::{TopBar, TopBarEp};
+pub use windows::{Windows, WindowsEp};
 
 /// Builds the core extension pack from each domain module's `load` method.
 pub fn build(pack: &mut ExtensionPack) {
@@ -149,4 +154,5 @@ pub fn build(pack: &mut ExtensionPack) {
     project_picker::load(pack);
     recovery::load(pack);
     device_browser::load(pack);
+    windows::load(pack);
 }

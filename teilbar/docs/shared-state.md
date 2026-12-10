@@ -48,3 +48,28 @@ the same table when no full `Runtime` is present.
 State is a read/write table owned by the host. Extensions can read it, but
 mutations must go through normal extension calls or host-owned handles so the
 host keeps authority over application state.
+
+## Borrowed host state
+
+`SharedState` only holds owned `'static` values. A host can also expose a
+borrowed frame view (for example a UI state that owns `&mut` references) for the
+duration of one extension call:
+
+```rust
+use std::any::TypeId;
+use teilbar::teilbar_ext::{Scoped, scoped::{with_scoped, scoped_mut}};
+
+struct FrameKey;
+
+let mut frame = MyFrameView { /* borrowed host data */ };
+with_scoped(TypeId::of::<FrameKey>(), &mut frame, || {
+    // Any extension invoked here can read the borrowed value:
+    scoped_mut::<MyFrameView, _>(TypeId::of::<FrameKey>(), |view| {
+        // ... use view ...
+    });
+});
+```
+
+The key is a stable marker type chosen by the host contract; `T` passed to
+`scoped_mut` must be the type installed by `with_scoped`. The pointer is only
+valid inside the `with_scoped` closure.

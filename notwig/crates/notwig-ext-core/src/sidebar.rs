@@ -23,11 +23,17 @@ pub struct CoreSidebar;
 impl Sidebar for CoreSidebar {
     async fn draw(
         &self,
-        _cx: &::teilbar_ext::Cx,
+        cx: &::teilbar_ext::Cx,
         ui: teilbar_ui::UiBuilder,
     ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        let drawer = cx
+            .state::<crate::PaneDrawers>()
+            .and_then(|drawers| drawers.sidebar.clone());
         ::core::future::ready(()).await;
-        Ok(ui)
+        Ok(match drawer {
+            Some(drawer) => drawer.draw(ui),
+            None => ui,
+        })
     }
 }
 
