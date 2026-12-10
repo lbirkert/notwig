@@ -494,7 +494,7 @@ fn app_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     let name = project_display_name(state.doc, state.runtime);
     let dirty = if state.runtime.dirty { "*" } else { "" };
     let mut project = row.stack(Padding::symmetric(6.0, 2.0));
-    let card_size = vec2(180.0, 20.0);
+    let card_size = vec2(90.0, 18.0);
     project.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, card_size),
         color32(crate::theme::PANEL_LIGHT),
@@ -530,13 +530,13 @@ fn app_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     if close.pressed() {
         state.ui.emit(UiIntent::CloseProject);
     }
-    let gap = (width * 0.5 - 120.0).max(0.0);
+    let gap = (width * 0.5 - 174.0).max(0.0);
     row.spacer(vec2(gap, 0.0));
     let mut brand = row.stack(Padding::ZERO);
     let mark = vec2(14.0, 14.0);
     brand.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, mark),
-        color32(crate::theme::ACCENT),
+        color32(crate::theme::TEXT_PRIMARY),
         3.0,
     );
     brand.label_centered(
@@ -726,7 +726,9 @@ fn top_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
         state.ui.emit(UiIntent::ToggleMetronome);
     }
 
-    row.spacer(vec2(8.0, 0.0));
+    let left_used = 8.0 + 64.0 + 4.0 + 5.0 * 30.0 + 8.0;
+    let engine_gap = (width * 0.5 - 200.0 - left_used).max(8.0);
+    row.spacer(vec2(engine_gap, 0.0));
     let mut engine = row.stack(Padding::ZERO);
     let engine_size = vec2(400.0, 30.0);
     engine.paint_rect_filled(

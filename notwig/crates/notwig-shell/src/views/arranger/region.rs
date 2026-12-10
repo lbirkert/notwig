@@ -586,28 +586,6 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     "Record arm track"
                 },
             );
-            let mute = track_toggle(
-                &mut header_row,
-                format!("arranger.track.{}.mute", track.id),
-                "M",
-                track.mixer.mute,
-                theme.playhead,
-                &theme,
-            );
-            if mute.pressed() {
-                state.ui.emit(UiIntent::SetTrackMixer {
-                    track_id: track.id,
-                    volume_db: None,
-                    pan: None,
-                    mute: Some(!track.mixer.mute),
-                    solo: None,
-                });
-            }
-            notwig_ui::widgets::tooltip(
-                &mut header_row,
-                &mute,
-                if track.mixer.mute { "Unmute" } else { "Mute" },
-            );
             let solo = track_toggle(
                 &mut header_row,
                 format!("arranger.track.{}.solo", track.id),
@@ -629,6 +607,28 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 &mut header_row,
                 &solo,
                 if track.mixer.solo { "Unsolo" } else { "Solo" },
+            );
+            let mute = track_toggle(
+                &mut header_row,
+                format!("arranger.track.{}.mute", track.id),
+                "M",
+                track.mixer.mute,
+                theme.playhead,
+                &theme,
+            );
+            if mute.pressed() {
+                state.ui.emit(UiIntent::SetTrackMixer {
+                    track_id: track.id,
+                    volume_db: None,
+                    pan: None,
+                    mute: Some(!track.mixer.mute),
+                    solo: None,
+                });
+            }
+            notwig_ui::widgets::tooltip(
+                &mut header_row,
+                &mute,
+                if track.mixer.mute { "Unmute" } else { "Mute" },
             );
             content.add(header_row);
             content.label_with_style(
@@ -1813,7 +1813,7 @@ fn volume_fader(
     max_db: f32,
     theme: &Theme,
 ) -> Option<f32> {
-    let size = vec2(76.0, 12.0);
+    let size = vec2(150.0, 12.0);
     let mut fader = ui.stack(Padding::ZERO);
     fader.paint_rect(
         Rect::from_min_size(Pos2::ZERO, size),
