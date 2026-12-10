@@ -563,31 +563,6 @@ impl ArrangerRegion for BuilderArrangerRegion {
             };
             let name = clipped_name(&header_row, &track.name, &name_style, 52.0);
             header_row.label_with_style(name, name_style);
-            let automation_visible = state.ui.automation_visible_tracks.contains(track_id);
-            let automation = track_toggle(
-                &mut header_row,
-                format!("arranger.track.{}.automation", track.id),
-                "A",
-                automation_visible,
-                theme.accent_dim,
-                &theme,
-            );
-            if automation.pressed() {
-                if automation_visible {
-                    state.ui.automation_visible_tracks.remove(track_id);
-                } else {
-                    state.ui.automation_visible_tracks.insert(*track_id);
-                }
-            }
-            notwig_ui::widgets::tooltip(
-                &mut header_row,
-                &automation,
-                if automation_visible {
-                    "Hide automation lanes"
-                } else {
-                    "Show automation lanes"
-                },
-            );
             let arm = track_toggle(
                 &mut header_row,
                 format!("arranger.track.{}.arm", track.id),
@@ -673,16 +648,15 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 },
             );
             let mut strip = content.row(4.0, Padding::ZERO);
-            let mut volume = track.mixer.volume_db.0;
-            let volume_response = notwig_ui::widgets::slider(
+            let volume = track.mixer.volume_db.0;
+            if let Some(volume) = volume_fader(
                 &mut strip,
                 format!("arranger.track.{}.volume", track.id),
-                &mut volume,
+                volume,
                 -60.0,
                 6.0,
-                76.0,
-            );
-            if volume_response.dragged() || volume_response.pressed() {
+                &theme,
+            ) {
                 state.ui.emit(UiIntent::SetTrackMixer {
                     track_id: track.id,
                     volume_db: Some(notwig_core::Db(volume)),
@@ -1829,6 +1803,57 @@ fn clipped_name(ui: &UiBuilder, text: &str, style: &UiTextStyle, max_width: f32)
     } else {
         format!("{clipped}…")
     }
+}
+
+fn volume_fader(
+    ui: &mut UiBuilder,
+    id: String,
+    db: f32,
+    min_db: f32,
+    max_db: f32,
+    theme: &Theme,
+) -> Option<f32> {
+    let size = vec2(76.0, 12.0);
+    let mut fader = ui.stack(Padding::ZERO);
+    fader.paint_rect(
+        Rect::from_min_size(Pos2::ZERO, size),
+        Some(UiColor::rgb(15, 16, 20)),
+        Some((theme.grid, 1.0)),
+        3.0,
+    );
+    let t = ((db - min_db) / (max_db - min_db)).clamp(0.0, 1.0);
+    let fill = Rect::from_min_max(Pos2::ZERO, Pos2::new(size.x * t, size.y));
+    fader.paint_rect_filled(fill, UiColor::rgb(116, 67, 25), 3.0);
+    if t > 0.0 {
+        fader.paint_line(
+            vec![
+                Pos2::new(fill.right().max(1.0), 2.0),
+                Pos2::new(fill.right().max(1.0), size.y - 2.0),
+            ],
+            UiColor::rgb(255, 145, 46),
+            1.5,
+            size,
+        );
+    }
+    let zero_x = size.x * ((0.0 - min_db) / (max_db - min_db));
+    fader.paint_line(
+        vec![Pos2::new(zero_x, 3.0), Pos2::new(zero_x, size.y - 3.0)],
+        UiColor::rgba(255, 255, 255, 50),
+        1.0,
+        size,
+    );
+    fader.set_min_size(size);
+    let response = ui.add_with_response(fader, id);
+    if response.dragged() {
+        let delta = (response.drag_delta().x / size.x) * (max_db - min_db);
+        let next = (db + delta).clamp(min_db, max_db);
+        return if (next - db).abs() > 1e-9 {
+            Some(next)
+        } else {
+            None
+        };
+    }
+    None
 }
 
 fn track_toggle(
