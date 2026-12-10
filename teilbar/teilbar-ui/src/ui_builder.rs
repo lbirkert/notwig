@@ -2797,7 +2797,6 @@ impl UiBuilder {
     pub fn set_fixed_size(&mut self, size: Vec2) {
         self.fixed_size = Some(size);
         self.min_size = Some(size);
-        self.set_max_size(size);
     }
 
     /// Adds a guest-egui leaf with a stable key and fixed size.
