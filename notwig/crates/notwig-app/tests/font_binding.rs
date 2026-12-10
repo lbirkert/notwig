@@ -62,3 +62,21 @@ fn debug_bound_families() {
         }
     });
 }
+
+#[test]
+fn symbols_missing_from_geist_render_without_warnings() {
+    let ctx = egui::Context::default();
+    notwig_shell::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let renderer = notwig_ui::Renderer::new(ctx);
+    let font = UiFont {
+        family: UiFontFamily::Name("Geist".to_owned()),
+        size: 14.0,
+    };
+    assert!(renderer.measure("⏻ ○ ▶ →", &font, f32::INFINITY).x > 0.0);
+    let glyph_font = UiFont {
+        family: UiFontFamily::Name("Lucide".to_owned()),
+        size: 14.0,
+    };
+    assert!(renderer.measure("\u{e13c}?", &glyph_font, f32::INFINITY).x > 0.0);
+}

@@ -142,6 +142,20 @@ const FONT_SOURCES: &[(&str, &[u8])] = &[
 
 fn install_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
+    // Keep epaint's default glyph coverage as a fallback: several UI symbols
+    // (power, arrows, geometric shapes) are not in Geist or Lucide. Without a
+    // fallback that contains '?' epaint logs a missing-glyph warning and draws
+    // an empty glyph.
+    let default_proportional = fonts
+        .families
+        .get(&FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
+    let default_monospace = fonts
+        .families
+        .get(&FontFamily::Monospace)
+        .cloned()
+        .unwrap_or_default();
     for (key, bytes) in FONT_SOURCES {
         fonts
             .font_data
@@ -164,15 +178,25 @@ fn install_fonts(ctx: &egui::Context) {
         .families
         .insert(FontFamily::Name("Lucide".into()), vec!["lucide".into()]);
 
-    let fallback = fonts
-        .families
-        .get(&FontFamily::Proportional)
-        .cloned()
-        .unwrap_or_default();
     for (key, name) in GEIST_FAMILIES {
         let mut family = vec![key.into()];
-        family.extend(fallback.iter().filter(|font| *font != key).cloned());
+        family.extend(
+            default_proportional
+                .iter()
+                .chain(default_monospace.iter())
+                .filter(|font| *font != key)
+                .cloned(),
+        );
         fonts.families.insert(FontFamily::Name(name.into()), family);
+    }
+    let lucide_family = fonts
+        .families
+        .entry(FontFamily::Name("Lucide".into()))
+        .or_default();
+    for font in default_proportional.iter().chain(default_monospace.iter()) {
+        if !lucide_family.contains(font) {
+            lucide_family.push(font.clone());
+        }
     }
 
     ctx.set_fonts(fonts);
