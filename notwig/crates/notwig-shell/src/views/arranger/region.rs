@@ -64,10 +64,14 @@ impl ArrangerRegion for BuilderArrangerRegion {
         let header_width = state.ui.arranger_header_width.clamp(160.0, 520.0);
         let mut canvas = ui.child_at(area);
         let theme = Theme::default();
-        canvas.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.panel, 0.0);
+        canvas.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, size),
+            UiColor::rgba(54, 54, 57, 255),
+            0.0,
+        );
         canvas.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, vec2(header_width, size.y)),
-            theme.panel_light,
+            UiColor::rgba(20, 20, 22, 255),
             0.0,
         );
         canvas.set_min_size(size);
@@ -355,10 +359,11 @@ impl ArrangerRegion for BuilderArrangerRegion {
             let bar_index = (beat / bar).floor() as i64 + 1;
             let beat_in_bar =
                 ((beat - (bar_index - 1) as f64 * bar) / beat_length).round() as i64 + 1;
-            let mut label = ruler.child_at(Rect::from_min_size(
-                Pos2::new(x + 3.0, 3.0),
+            let label_rect = Rect::from_min_size(
+                Pos2::new(lane_left + x + 3.0, area.top() + 3.0),
                 vec2(44.0, 14.0),
-            ));
+            );
+            let mut label = ruler.child_at(label_rect);
             label.label_with_style(
                 format!("{bar_index}.{beat_in_bar}"),
                 UiTextStyle {
@@ -366,10 +371,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
                     color,
                 },
             );
-            ruler.overlay(
-                label,
-                Rect::from_min_size(Pos2::new(x + 3.0, 3.0), vec2(44.0, 14.0)),
-            );
+            ruler.overlay(label, label_rect);
         }
         let play_start_x = state
             .ui
@@ -399,10 +401,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
         }
         canvas.overlay(
             ruler,
-            Rect::from_min_size(
-                Pos2::new(lane_left, area.top()),
-                vec2(lane_width, RULER_HEIGHT),
-            ),
+            Rect::from_min_size(Pos2::new(header_width, 0.0), vec2(lane_width, RULER_HEIGHT)),
         );
 
         let mut row_y = body_top - scroll_y;
@@ -1263,9 +1262,9 @@ impl ArrangerRegion for BuilderArrangerRegion {
         drop(resizing);
 
         let controls_width = 62.0;
-        let scroll_rect = Rect::from_min_max(
-            Pos2::new(area.left(), area.bottom() - SCROLLBAR_HEIGHT),
-            Pos2::new(area.right() - controls_width, area.bottom()),
+        let scroll_rect = Rect::from_min_size(
+            Pos2::new(0.0, size.y - SCROLLBAR_HEIGHT),
+            vec2(size.x - controls_width, SCROLLBAR_HEIGHT),
         );
         let track_rect = Rect::from_min_max(
             Pos2::new(
@@ -1284,18 +1283,48 @@ impl ArrangerRegion for BuilderArrangerRegion {
             .map(|clip| clip.range.end.as_f64())
             .fold(8.0_f64, f64::max)
             + 4.0;
-        if let Some(start) = teilbar_ui::widgets::horizontal_scrollbar(
-            &mut canvas,
+        let total = content_end.max(visible_beats);
+        let thumb_width = (visible_beats / total * f64::from(track_rect.width()))
+            .clamp(24.0, f64::from(track_rect.width()));
+        let thumb_x = ((state.ui.state.viewport.start.as_f64() / total)
+            * f64::from(track_rect.width()))
+        .clamp(0.0, f64::from(track_rect.width()) - thumb_width);
+        canvas.paint_rect_at(
+            Pos2::ZERO,
             scroll_rect,
+            Some(UiColor::rgba(38, 38, 41, 255)),
+            None,
+            0.0,
+        );
+        canvas.paint_rect_at(
+            Pos2::ZERO,
             track_rect,
-            content_end,
-            visible_beats,
-            state.ui.state.viewport.start.as_f64(),
-            "arranger_hscroll",
-            theme.panel_light,
-            theme.grid,
-            theme.text_muted,
-        ) {
+            Some(UiColor::rgba(66, 66, 70, 255)),
+            None,
+            3.0,
+        );
+        canvas.paint_rect_at(
+            Pos2::ZERO,
+            Rect::from_min_size(
+                Pos2::new(track_rect.left() + thumb_x as f32, track_rect.top()),
+                vec2(thumb_width as f32, track_rect.height()),
+            ),
+            Some(UiColor::rgba(150, 150, 158, 255)),
+            None,
+            3.0,
+        );
+        if (pointer_pressed || pointer_down)
+            && let Some(pos) = pointer
+            && let Some(origin) = state.ctx.input(|input| input.pointer.press_origin())
+        {
+            let local = pos - origin;
+            let _ = local;
+            let ratio = f64::from(
+                ((pos.x - area.left() - track_rect.left()) / track_rect.width().max(1.0))
+                    .clamp(0.0, 1.0),
+            );
+            let start =
+                (ratio * total - visible_beats * 0.5).clamp(0.0, (total - visible_beats).max(0.0));
             state.ui.state.viewport.start = crate::beats_to_time(start);
         }
 
