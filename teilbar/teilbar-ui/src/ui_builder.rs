@@ -1060,6 +1060,7 @@ pub struct UiBuilder {
     widget_infos: Vec<WidgetInfo>,
     clipboard_write: Option<String>,
     min_size: Option<Vec2>,
+    fixed_size: Option<Vec2>,
     surface: Option<SurfaceStyle>,
     style: UiStyle,
     auto_id: u64,
@@ -1158,6 +1159,7 @@ impl UiBuilder {
             widget_infos: Vec::new(),
             clipboard_write: None,
             min_size: None,
+            fixed_size: None,
             surface: None,
             style: default_style(),
             auto_id: 0,
@@ -1667,6 +1669,7 @@ impl UiBuilder {
             widget_infos: Vec::new(),
             clipboard_write: None,
             min_size: None,
+            fixed_size: None,
             surface: None,
             style: self.style.clone(),
             auto_id: 0,
@@ -1801,6 +1804,7 @@ impl UiBuilder {
             widget_infos: Vec::new(),
             clipboard_write: None,
             min_size: None,
+            fixed_size: None,
             surface: None,
             style: self.style.clone(),
             auto_id: 0,
@@ -2222,6 +2226,7 @@ impl UiBuilder {
             widget_infos: Vec::new(),
             clipboard_write: None,
             min_size: None,
+            fixed_size: None,
             surface: None,
             style: self.style.clone(),
             auto_id: 0,
@@ -2774,6 +2779,15 @@ impl UiBuilder {
         self.min_size = Some(self.min_size.map_or(size, |current| current.max(size)));
     }
 
+    /// Pins the builder's returned size, so oversized children cannot push
+    /// following widgets down. Children are still laid out and clipped by the
+    /// builder's clip rect.
+    pub fn set_fixed_size(&mut self, size: Vec2) {
+        self.fixed_size = Some(size);
+        self.min_size = Some(size);
+        self.set_max_size(size);
+    }
+
     /// Adds a guest-egui leaf with a stable key and fixed size.
     pub fn guest_egui(&mut self, key: impl Into<String>, size: Vec2) {
         self.push(UiNode::guest_egui(key, size));
@@ -3096,8 +3110,10 @@ impl UiBuilder {
 
     fn finish_with_size(self) -> (UiNode, Vec2) {
         let content_size = self.min_rect().size();
-        let size = (content_size + self.container.padding().size())
-            .max(self.min_size.unwrap_or(Vec2::ZERO));
+        let size = self.fixed_size.unwrap_or(
+            (content_size + self.container.padding().size())
+                .max(self.min_size.unwrap_or(Vec2::ZERO)),
+        );
         let gap = self.layout.spacing().item_spacing.y;
         let mut paint_nodes = self.paint_nodes;
         if let Some(surface) = self.surface
