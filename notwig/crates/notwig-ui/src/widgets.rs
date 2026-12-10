@@ -527,9 +527,7 @@ pub fn drag_value_styled(
     style: UiTextStyle,
     _size: Vec2,
 ) -> Response {
-    let theme = Theme::default();
     let mut child = ui.child();
-    let _ = theme;
     child.label_with_style(format!("{value:.2}"), style);
     let response = ui.add_with_response(child, id);
     if response.dragged() {
@@ -1278,7 +1276,7 @@ pub fn image_button(
     ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     texture: &str,
-    _size: Vec2,
+    size: Vec2,
 ) -> Response {
     let theme = Theme::default();
     let size = size.max(vec2(24.0, 24.0));
@@ -1366,7 +1364,7 @@ pub fn color_edit_button(
 pub fn resize_handle(
     ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
-    _size: Vec2,
+    size: Vec2,
 ) -> Response {
     resize_handle_axis(ui, id, size, size.y > size.x)
 }
@@ -1375,7 +1373,7 @@ pub fn resize_handle(
 pub fn resize_handle_axis(
     ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
-    _size: Vec2,
+    size: Vec2,
     vertical: bool,
 ) -> Response {
     let response = ui.interact(id, size);
@@ -1599,7 +1597,7 @@ pub fn modal(
     ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     screen: Rect,
-    _size: Vec2,
+    size: Vec2,
     title: &str,
     build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) {
