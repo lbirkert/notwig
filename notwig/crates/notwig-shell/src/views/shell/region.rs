@@ -493,7 +493,7 @@ fn app_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     let name = project_display_name(state.doc, state.runtime);
     let dirty = if state.runtime.dirty { "*" } else { "" };
     let mut project = row.stack(Padding::symmetric(6.0, 2.0));
-    let card_width = if width < 800.0 { 80.0 } else { 90.0 };
+    let card_width = 80.0;
     let card_size = vec2(card_width, 18.0);
     project.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, card_size),
