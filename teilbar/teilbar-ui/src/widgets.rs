@@ -1323,15 +1323,15 @@ pub fn select(
                 let mut ui = ui.column(0.0, Padding::symmetric(padding.x, padding.y));
                 ui.label_left_centered(
                     selected,
-                    text_style,
+                    text_style.clone(),
                     vec2((size.x - padding.x * 2.0 - 16.0).max(1.0), size.y),
                 );
                 ui
             });
             let arrow = vec![
-                Pos2::new(size.x - 15.0, size.y * 0.5 - 3.0),
-                Pos2::new(size.x - 5.0, size.y * 0.5 - 3.0),
-                Pos2::new(size.x - 10.0, size.y * 0.5 + 3.0),
+                Pos2::new(size.x - 20.0, size.y * 0.5 - 3.0),
+                Pos2::new(size.x - 10.0, size.y * 0.5 - 3.0),
+                Pos2::new(size.x - 15.0, size.y * 0.5 + 3.0),
             ];
             ui.paint_polygon(arrow, egui_color(visuals.fg_stroke.color), size);
             ui.set_min_size(size);
@@ -1364,9 +1364,124 @@ pub fn select(
             stroke,
             corner,
         );
+        let selection_fill = egui_color(style.visuals.selection.bg_fill);
+        let row_width = (list_rect.width() - 8.0).max(24.0);
         for (index, option) in options.iter().enumerate() {
+            let mut row = list.stack(Padding::symmetric(6.0, 2.0));
+            let row_size = vec2(row_width, 20.0);
+            if index == *value {
+                row.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, row_size),
+                    selection_fill,
+                    3.0,
+                );
+            }
+            row.label_left_centered(*option, text_style.clone(), row_size);
+            row.set_min_size(row_size);
             if list
-                .button_with_id(format!("{id}.option.{index}"), *option)
+                .add_with_response(row, format!("{id}.option.{index}"))
+                .pressed()
+            {
+                *value = index;
+                *open = false;
+            }
+        }
+        ui.overlay(list, list_rect);
+        dismiss_on_outside_click(ui, open, response.rect, list_rect);
+    }
+    response
+}
+pub fn select_sized(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    value: &mut usize,
+    open: &mut bool,
+    options: &[&str],
+    width: f32,
+) -> Response {
+    let id = id.into();
+    let style = ui.style().egui_style.clone();
+    let selected = options.get(*value).copied().unwrap_or_default();
+    let padding = style.spacing.button_padding;
+    let size = vec2(width, style.spacing.interact_size.y);
+    let visuals = widget_visuals(
+        ui,
+        &id,
+        Rect::from_min_size(ui.next_widget_position(), size),
+    );
+    let mut text_style = ui.style().button.clone();
+    text_style.color = egui_color(visuals.text_color());
+    let response = ui.add_with_response(
+        {
+            let mut ui = ui.stack(Padding::ZERO);
+            let frame = Rect::from_min_size(Pos2::ZERO, size).expand(visuals.expansion);
+            ui.paint_rect(
+                frame,
+                Some(egui_color(visuals.weak_bg_fill)),
+                Some((egui_color(visuals.bg_stroke.color), visuals.bg_stroke.width)),
+                f32::from(visuals.corner_radius.nw),
+            );
+            ui.add({
+                let mut ui = ui.column(0.0, Padding::symmetric(padding.x, padding.y));
+                ui.label_left_centered(
+                    selected,
+                    text_style.clone(),
+                    vec2((size.x - padding.x * 2.0 - 16.0).max(1.0), size.y),
+                );
+                ui
+            });
+            let arrow = vec![
+                Pos2::new(size.x - 20.0, size.y * 0.5 - 3.0),
+                Pos2::new(size.x - 10.0, size.y * 0.5 - 3.0),
+                Pos2::new(size.x - 15.0, size.y * 0.5 + 3.0),
+            ];
+            ui.paint_polygon(arrow, egui_color(visuals.fg_stroke.color), size);
+            ui.set_min_size(size);
+            ui
+        },
+        id.clone(),
+    );
+    if response.hovered() {
+        ui.set_cursor_icon(crate::UiCursor::PointingHand);
+    }
+    if response.pressed() {
+        *open = !*open;
+    }
+    if *open {
+        if ui.input().key_escape {
+            *open = false;
+        }
+        let list_rect = Rect::from_min_size(
+            Pos2::new(response.rect.left(), response.rect.bottom() + 4.0),
+            vec2(
+                response.rect.width().max(100.0),
+                (options.len() as f32) * 24.0 + 8.0,
+            ),
+        );
+        let (fill, stroke, corner) = menu_frame(ui);
+        let mut list = ui.child_at(list_rect);
+        list.paint_rect(
+            Rect::from_min_size(Pos2::ZERO, list_rect.size()),
+            Some(fill),
+            stroke,
+            corner,
+        );
+        let selection_fill = egui_color(style.visuals.selection.bg_fill);
+        let row_width = (list_rect.width() - 8.0).max(24.0);
+        for (index, option) in options.iter().enumerate() {
+            let mut row = list.stack(Padding::symmetric(6.0, 2.0));
+            let row_size = vec2(row_width, 20.0);
+            if index == *value {
+                row.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, row_size),
+                    selection_fill,
+                    3.0,
+                );
+            }
+            row.label_left_centered(*option, text_style.clone(), row_size);
+            row.set_min_size(row_size);
+            if list
+                .add_with_response(row, format!("{id}.option.{index}"))
                 .pressed()
             {
                 *value = index;
@@ -1801,6 +1916,17 @@ pub fn combo_box(
 }
 
 /// Draws an expandable section header.
+pub fn combo_box_sized(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    value: &mut usize,
+    open: &mut bool,
+    options: &[&str],
+    width: f32,
+) -> Response {
+    select_sized(ui, id, value, open, options, width)
+}
+
 pub fn collapsing_header(
     ui: &mut UiBuilder,
     id: impl Into<String>,
