@@ -1,6 +1,7 @@
 //! Core panes draw through their Teilbar points using published frame state.
 
 use egui::{Rect, pos2, vec2};
+use notwig_ext_core::teilbar_ext::ExtensionPoint;
 use notwig_ext_core::{AppBarEp, PACK, StatusBarEp, TopBarEp, UiFrameState, block_on, build};
 use notwig_shell::ui_layout::{PlacedKind, PlacedNode};
 use teilbar::{Runtime, RuntimeConfig};
@@ -104,4 +105,55 @@ fn top_bar_and_status_bar_points_draw_from_published_state() {
             .any(|label| label.contains("Rendering") && label.contains("12.5%")),
         "status bar missed status/cpu: {found:?}"
     );
+}
+
+#[test]
+fn core_pack_defines_and_implements_every_pane_point() {
+    use notwig_ext_core::{
+        AppBarEp, AppEp, ArrangerEp, AudioEditorBottomPanelEp, AudioEditorEp, AutomationEditorEp,
+        CommandPaletteEp, DeviceBrowserEp, DeviceEditorEp, DspLoadEp, ExtensionBottomPanelEp,
+        HelpEp, MidiEditorEp, NotificationsEp, ProjectPickerEp, RecoveryEp, RenderEp, SettingsEp,
+        SidebarEp, StatusBarEp, TopBarEp,
+    };
+
+    let runtime = Runtime::builder(RuntimeConfig::default())
+        .add_internal(PACK, build)
+        .build()
+        .expect("runtime");
+
+    macro_rules! check {
+        ($($name:literal => $point:ty),+ $(,)?) => {
+            $({
+                let id = <$point>::id();
+                assert!(
+                    !runtime.targets(&id, <$point>::HASH, <$point>::ABI_VERSION).is_empty(),
+                    "point {} ({id}) has no implementation",
+                    $name
+                );
+            })+
+        };
+    }
+    check! {
+        "app" => AppEp,
+        "app_bar" => AppBarEp,
+        "top_bar" => TopBarEp,
+        "status_bar" => StatusBarEp,
+        "sidebar" => SidebarEp,
+        "arranger" => ArrangerEp,
+        "audio_editor" => AudioEditorEp,
+        "midi_editor" => MidiEditorEp,
+        "device_editor" => DeviceEditorEp,
+        "automation_editor" => AutomationEditorEp,
+        "audio_editor_bottom_panel" => AudioEditorBottomPanelEp,
+        "extension_bottom_panel" => ExtensionBottomPanelEp,
+        "command_palette" => CommandPaletteEp,
+        "settings" => SettingsEp,
+        "help" => HelpEp,
+        "notifications" => NotificationsEp,
+        "dsp_load" => DspLoadEp,
+        "render" => RenderEp,
+        "project_picker" => ProjectPickerEp,
+        "recovery" => RecoveryEp,
+        "device_browser" => DeviceBrowserEp,
+    }
 }
