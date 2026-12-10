@@ -619,12 +619,14 @@ fn cpu_widget(ui: &mut UiBuilder, cpu: f32) -> notwig_ui::Response {
 fn top_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     let size = vec2(width, TOP_BAR_HEIGHT);
     let mut bar = ui.stack(Padding::ZERO);
+    bar.set_clip_rect(Rect::from_min_size(Pos2::ZERO, size));
     bar.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, size),
         color32(crate::theme::PANEL_LIGHT),
         0.0,
     );
     let mut row = bar.row(4.0, Padding::symmetric(8.0, 2.0));
+    row.set_clip_rect(Rect::from_min_size(Pos2::ZERO, size));
 
     let mut file = row.stack(Padding::ZERO);
     let file_size = vec2(64.0, 30.0);
@@ -776,26 +778,33 @@ fn top_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
             denominator: values[(index + 1) % values.len()],
         });
     }
-    engine_row.label_with_style(
-        crate::format_beats(
-            state.runtime.playhead,
-            state.doc.meta.bar_length(),
-            state.doc.meta.beat_length(),
-        ),
-        UiTextStyle {
-            font: UiFont::monospace(11.0),
-            color: blue(),
-        },
-    );
-    engine_row.label_with_style(
-        position_text(state.runtime.playhead, state.doc.meta.tempo_bpm),
-        UiTextStyle {
-            font: UiFont::monospace(11.0),
-            color: blue(),
-        },
-    );
+    if width > 800.0 {
+        engine_row.label_with_style(
+            crate::format_beats(
+                state.runtime.playhead,
+                state.doc.meta.bar_length(),
+                state.doc.meta.beat_length(),
+            ),
+            UiTextStyle {
+                font: UiFont::monospace(11.0),
+                color: blue(),
+            },
+        );
+        engine_row.label_with_style(
+            position_text(state.runtime.playhead, state.doc.meta.tempo_bpm),
+            UiTextStyle {
+                font: UiFont::monospace(11.0),
+                color: blue(),
+            },
+        );
+    }
     engine.add(engine_row);
     engine.set_min_size(engine_size);
+    eprintln!(
+        "TOPBAR row min={:?} engine min={:?}",
+        row.min_rect(),
+        engine.min_rect()
+    );
     row.add(engine);
     bar.add(row);
     bar.set_min_size(size);
