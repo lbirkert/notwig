@@ -248,6 +248,76 @@ fn difference(left: &Image, right: &Image) -> (usize, usize) {
 }
 
 #[test]
+fn button_hover_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_shell::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let pointer = pos2(20.0, 10.0);
+    let reference = reference_at(
+        &ctx,
+        vec![egui::Event::PointerMoved(pointer)],
+        vec![egui::Event::PointerMoved(pointer)],
+        |ui| {
+            ui.button("Click me");
+        },
+    );
+    let builder = builder_at(
+        &ctx,
+        UiInput {
+            pointer_pos: Some(pointer),
+            ..UiInput::default()
+        },
+        |ui| {
+            ui.button_with_id("pixels.button", "Click me");
+        },
+    );
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "hovered button differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn button_pressed_pixels_match_egui() {
+    let ctx = egui::Context::default();
+    notwig_shell::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let pointer = pos2(20.0, 10.0);
+    let press = egui::Event::PointerButton {
+        pos: pointer,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::default(),
+    };
+    let reference = reference_at(
+        &ctx,
+        vec![egui::Event::PointerMoved(pointer)],
+        vec![egui::Event::PointerMoved(pointer), press],
+        |ui| {
+            ui.button("Click me");
+        },
+    );
+    let builder = builder_at(
+        &ctx,
+        UiInput {
+            pointer_pos: Some(pointer),
+            pointer_down: true,
+            pointer_pressed: true,
+            ..UiInput::default()
+        },
+        |ui| {
+            ui.button_with_id("pixels.button", "Click me");
+        },
+    );
+    let (differing, worst) = difference(&reference, &builder);
+    assert_eq!(
+        differing, 0,
+        "pressed button differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
 fn button_pixels_match_egui() {
     let ctx = egui::Context::default();
     notwig_shell::configure(&ctx);
