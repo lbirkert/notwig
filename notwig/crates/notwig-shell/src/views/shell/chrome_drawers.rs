@@ -31,8 +31,17 @@ fn icon_style(theme: Theme, selected: bool) -> UiTextStyle {
 }
 
 fn icon_button(ui: &mut UiBuilder, id: &str, icon: Icon, selected: bool) -> notwig_ui::Response {
+    icon_button_sized(ui, id, icon, selected, vec2(30.0, 24.0))
+}
+
+fn icon_button_sized(
+    ui: &mut UiBuilder,
+    id: &str,
+    icon: Icon,
+    selected: bool,
+    size: Vec2,
+) -> notwig_ui::Response {
     let theme = Theme::default();
-    let size = vec2(30.0, 24.0);
     let mut stack = ui.stack(Padding::ZERO);
     stack.paint_rect_stroke(Rect::from_min_size(Pos2::ZERO, size), theme.grid, 1.0, 2.0);
     if selected {
@@ -527,7 +536,13 @@ impl PaneDrawer for StatusBarDrawer {
             );
             let mut row = bar.row(6.0, Padding::symmetric(8.0, 8.0));
 
-            let info = icon_button(&mut row, "status.info", Icon::Info, state.ui.show_info);
+            let info = icon_button_sized(
+                &mut row,
+                "status.info",
+                Icon::Info,
+                state.ui.show_info,
+                vec2(24.0, 24.0),
+            );
             if info.hovered() {
                 notwig_ui::widgets::tooltip(&mut row, &info, "Show or hide the info panel");
             }
@@ -536,7 +551,13 @@ impl PaneDrawer for StatusBarDrawer {
             }
             vertical_separator(&mut row, 24.0);
             let device_open = state.ui.currently_opened == Some(OpenedEditor::DeviceEditor);
-            let device = icon_button(&mut row, "status.device", Icon::Sliders, device_open);
+            let device = icon_button_sized(
+                &mut row,
+                "status.device",
+                Icon::Sliders,
+                device_open,
+                vec2(24.0, 24.0),
+            );
             if device.hovered() {
                 notwig_ui::widgets::tooltip(&mut row, &device, "Show or hide the device editor");
             }
@@ -547,7 +568,13 @@ impl PaneDrawer for StatusBarDrawer {
                 state.ui.currently_opened,
                 Some(OpenedEditor::ClipEditor | OpenedEditor::MidiEditor)
             );
-            let clip = icon_button(&mut row, "status.clip", Icon::Clip, clip_open);
+            let clip = icon_button_sized(
+                &mut row,
+                "status.clip",
+                Icon::Clip,
+                clip_open,
+                vec2(24.0, 24.0),
+            );
             if clip.hovered() {
                 notwig_ui::widgets::tooltip(&mut row, &clip, "Show or hide the clip editor");
             }
