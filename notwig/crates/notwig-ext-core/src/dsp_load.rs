@@ -16,10 +16,26 @@ pub trait DspLoad {
 }
 
 /// Point for the DSP load window. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, DspLoad, id = "notwig.dsp_load", count = 0..=1)]
+#[teilbar_ext::teilbar_ext_point(PACK, DspLoad, id = "notwig.dsp_load", count = 1)]
 pub struct DspLoadEp;
+
+/// Default host implementation of the DSP load window.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CoreDspLoad;
+
+impl DspLoad for CoreDspLoad {
+    async fn draw(
+        &self,
+        _cx: &::teilbar_ext::Cx,
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        ::core::future::ready(()).await;
+        Ok(ui)
+    }
+}
 
 /// Registers the DSP load window point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(DspLoadEp);
+    pack.adds(DspLoadEp, || CoreDspLoad);
 }

@@ -16,10 +16,31 @@ pub trait ExtensionBottomPanel {
 }
 
 /// Point for the extension bottom panel. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, ExtensionBottomPanel, id = "notwig.extension_bottom_panel", count = 0..=1)]
+#[teilbar_ext::teilbar_ext_point(
+    PACK,
+    ExtensionBottomPanel,
+    id = "notwig.extension_bottom_panel",
+    count = 1
+)]
 pub struct ExtensionBottomPanelEp;
+
+/// Default host implementation of the extension bottom panel.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CoreExtensionBottomPanel;
+
+impl ExtensionBottomPanel for CoreExtensionBottomPanel {
+    async fn draw(
+        &self,
+        _cx: &::teilbar_ext::Cx,
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        ::core::future::ready(()).await;
+        Ok(ui)
+    }
+}
 
 /// Registers the extension bottom panel point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(ExtensionBottomPanelEp);
+    pack.adds(ExtensionBottomPanelEp, || CoreExtensionBottomPanel);
 }

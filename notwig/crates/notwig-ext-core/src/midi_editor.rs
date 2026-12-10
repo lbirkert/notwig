@@ -16,10 +16,26 @@ pub trait MidiEditor {
 }
 
 /// Point for the MIDI editor. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, MidiEditor, id = "notwig.midi_editor", count = 0..=1)]
+#[teilbar_ext::teilbar_ext_point(PACK, MidiEditor, id = "notwig.midi_editor", count = 1)]
 pub struct MidiEditorEp;
+
+/// Default host implementation of the MIDI editor.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CoreMidiEditor;
+
+impl MidiEditor for CoreMidiEditor {
+    async fn draw(
+        &self,
+        _cx: &::teilbar_ext::Cx,
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        ::core::future::ready(()).await;
+        Ok(ui)
+    }
+}
 
 /// Registers the MIDI editor point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(MidiEditorEp);
+    pack.adds(MidiEditorEp, || CoreMidiEditor);
 }

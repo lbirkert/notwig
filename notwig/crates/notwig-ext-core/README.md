@@ -14,9 +14,12 @@ is mandatory and must stay consistent across all modules:
    `#[teilbar_ext_point(PACK, Trait, id = "...", count = ...)]` directly below
    its trait. Point marker structs are named `<Domain>Ep`.
 3. **Implementations may follow** the trait/point definitions.
-4. **A `load` method** may be placed below the definitions. It takes a
-   `&mut ExtensionPack` and registers only that module's points and built-in
-   extensions via `pack.define(...)` / `pack.add(...)`.
+4. **A `load` method** is placed below the definitions. It takes a
+   `&mut ExtensionPack` and registers that module's point **and a built-in
+   implementation**: `pack.defines(XxxEp); pack.adds(XxxEp, || CoreXxx);`.
+   Never declare a point without an implementation. Singleton points use
+   `count = 1` (never `0..=1`); multi-contribution points use a range such as
+   `count = 0..`.
 5. **`lib.rs` builds the core pack** by calling each module's `load` method in
    one `#[teilbar_ext_pack] pub fn build(pack: &mut ExtensionPack)`.
 

@@ -16,10 +16,26 @@ pub trait AppBar {
 }
 
 /// Point for the application bar. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, AppBar, id = "notwig.app_bar", count = 0..=1)]
+#[teilbar_ext::teilbar_ext_point(PACK, AppBar, id = "notwig.app_bar", count = 1)]
 pub struct AppBarEp;
+
+/// Default host implementation of the application bar.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CoreAppBar;
+
+impl AppBar for CoreAppBar {
+    async fn draw(
+        &self,
+        _cx: &::teilbar_ext::Cx,
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        ::core::future::ready(()).await;
+        Ok(ui)
+    }
+}
 
 /// Registers the application bar point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(AppBarEp);
+    pack.adds(AppBarEp, || CoreAppBar);
 }

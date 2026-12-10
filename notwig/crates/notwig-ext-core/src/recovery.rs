@@ -16,10 +16,26 @@ pub trait Recovery {
 }
 
 /// Point for the recovery dialog. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, Recovery, id = "notwig.recovery", count = 0..=1)]
+#[teilbar_ext::teilbar_ext_point(PACK, Recovery, id = "notwig.recovery", count = 1)]
 pub struct RecoveryEp;
+
+/// Default host implementation of the recovery dialog.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CoreRecovery;
+
+impl Recovery for CoreRecovery {
+    async fn draw(
+        &self,
+        _cx: &::teilbar_ext::Cx,
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        ::core::future::ready(()).await;
+        Ok(ui)
+    }
+}
 
 /// Registers the recovery dialog point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(RecoveryEp);
+    pack.adds(RecoveryEp, || CoreRecovery);
 }

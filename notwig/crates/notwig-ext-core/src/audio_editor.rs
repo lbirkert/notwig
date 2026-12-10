@@ -16,10 +16,26 @@ pub trait AudioEditor {
 }
 
 /// Point for the audio editor. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, AudioEditor, id = "notwig.audio_editor", count = 0..=1)]
+#[teilbar_ext::teilbar_ext_point(PACK, AudioEditor, id = "notwig.audio_editor", count = 1)]
 pub struct AudioEditorEp;
+
+/// Default host implementation of the audio editor.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CoreAudioEditor;
+
+impl AudioEditor for CoreAudioEditor {
+    async fn draw(
+        &self,
+        _cx: &::teilbar_ext::Cx,
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        ::core::future::ready(()).await;
+        Ok(ui)
+    }
+}
 
 /// Registers the audio editor point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(AudioEditorEp);
+    pack.adds(AudioEditorEp, || CoreAudioEditor);
 }

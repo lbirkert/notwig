@@ -16,10 +16,26 @@ pub trait TopBar {
 }
 
 /// Point for the top toolbar. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, TopBar, id = "notwig.top_bar", count = 0..=1)]
+#[teilbar_ext::teilbar_ext_point(PACK, TopBar, id = "notwig.top_bar", count = 1)]
 pub struct TopBarEp;
+
+/// Default host implementation of the top toolbar.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CoreTopBar;
+
+impl TopBar for CoreTopBar {
+    async fn draw(
+        &self,
+        _cx: &::teilbar_ext::Cx,
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        ::core::future::ready(()).await;
+        Ok(ui)
+    }
+}
 
 /// Registers the top toolbar point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(TopBarEp);
+    pack.adds(TopBarEp, || CoreTopBar);
 }

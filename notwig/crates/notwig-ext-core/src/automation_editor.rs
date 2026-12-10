@@ -16,10 +16,31 @@ pub trait AutomationEditor {
 }
 
 /// Point for the automation editor. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, AutomationEditor, id = "notwig.automation_editor", count = 0..=1)]
+#[teilbar_ext::teilbar_ext_point(
+    PACK,
+    AutomationEditor,
+    id = "notwig.automation_editor",
+    count = 1
+)]
 pub struct AutomationEditorEp;
+
+/// Default host implementation of the automation editor.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CoreAutomationEditor;
+
+impl AutomationEditor for CoreAutomationEditor {
+    async fn draw(
+        &self,
+        _cx: &::teilbar_ext::Cx,
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        ::core::future::ready(()).await;
+        Ok(ui)
+    }
+}
 
 /// Registers the automation editor point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(AutomationEditorEp);
+    pack.adds(AutomationEditorEp, || CoreAutomationEditor);
 }

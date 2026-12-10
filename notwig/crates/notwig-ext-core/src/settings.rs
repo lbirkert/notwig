@@ -16,10 +16,26 @@ pub trait Settings {
 }
 
 /// Point for the settings window. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, Settings, id = "notwig.settings", count = 0..=1)]
+#[teilbar_ext::teilbar_ext_point(PACK, Settings, id = "notwig.settings", count = 1)]
 pub struct SettingsEp;
+
+/// Default host implementation of the settings window.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CoreSettings;
+
+impl Settings for CoreSettings {
+    async fn draw(
+        &self,
+        _cx: &::teilbar_ext::Cx,
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        ::core::future::ready(()).await;
+        Ok(ui)
+    }
+}
 
 /// Registers the settings window point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(SettingsEp);
+    pack.adds(SettingsEp, || CoreSettings);
 }

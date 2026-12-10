@@ -16,10 +16,26 @@ pub trait DeviceEditor {
 }
 
 /// Point for the device editor. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, DeviceEditor, id = "notwig.device_editor", count = 0..=1)]
+#[teilbar_ext::teilbar_ext_point(PACK, DeviceEditor, id = "notwig.device_editor", count = 1)]
 pub struct DeviceEditorEp;
+
+/// Default host implementation of the device editor.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CoreDeviceEditor;
+
+impl DeviceEditor for CoreDeviceEditor {
+    async fn draw(
+        &self,
+        _cx: &::teilbar_ext::Cx,
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        ::core::future::ready(()).await;
+        Ok(ui)
+    }
+}
 
 /// Registers the device editor point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(DeviceEditorEp);
+    pack.adds(DeviceEditorEp, || CoreDeviceEditor);
 }

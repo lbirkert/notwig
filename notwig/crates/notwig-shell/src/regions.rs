@@ -77,3 +77,48 @@ pub trait AutomationEditorRegion: Send + Sync {
         ui: UiBuilder,
     ) -> Task<Result<UiBuilder, ExtensionError>>;
 }
+
+/// Draws the application bar.
+pub trait AppBarRegion: Send + Sync {
+    fn draw(
+        &self,
+        state: &mut CoreUiState<'_>,
+        ui: &mut UiBuilder,
+    ) -> Task<Result<(), ExtensionError>>;
+}
+
+/// Draws the top toolbar.
+pub trait TopBarRegion: Send + Sync {
+    fn draw(
+        &self,
+        state: &mut CoreUiState<'_>,
+        ui: &mut UiBuilder,
+    ) -> Task<Result<(), ExtensionError>>;
+}
+
+/// Draws the status bar.
+pub trait StatusBarRegion: Send + Sync {
+    fn draw(
+        &self,
+        state: &mut CoreUiState<'_>,
+        ui: &mut UiBuilder,
+    ) -> Task<Result<(), ExtensionError>>;
+}
+
+/// Draws the modal windows and dialogs.
+pub trait WindowsRegion: Send + Sync {
+    fn draw(
+        &self,
+        state: &mut CoreUiState<'_>,
+        ui: &mut UiBuilder,
+    ) -> Task<Result<(), ExtensionError>>;
+}
+
+/// Draws the command palette.
+pub trait CommandPaletteRegion: Send + Sync {
+    fn draw(
+        &self,
+        state: &mut CoreUiState<'_>,
+        ui: &mut UiBuilder,
+    ) -> Task<Result<(), ExtensionError>>;
+}

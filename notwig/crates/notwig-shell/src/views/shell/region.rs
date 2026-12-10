@@ -10,8 +10,9 @@ use teilbar_ui::UiBuilder;
 
 use crate::intent::UiIntent;
 use crate::regions::{
-    ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion, DeviceEditorRegion,
-    MidiEditorBottomPanelRegion, ShellRegion, SidebarRegion,
+    AppBarRegion, ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion,
+    CommandPaletteRegion, DeviceEditorRegion, MidiEditorBottomPanelRegion, ShellRegion,
+    SidebarRegion, StatusBarRegion, TopBarRegion, WindowsRegion,
 };
 use crate::state::OpenedEditor;
 use crate::ui_state::CoreUiState;
@@ -42,6 +43,11 @@ pub struct BuilderShellRegion {
     midi_editor: Option<Arc<dyn MidiEditorBottomPanelRegion>>,
     device_editor: Option<Arc<dyn DeviceEditorRegion>>,
     automation_editor: Option<Arc<dyn AutomationEditorRegion>>,
+    app_bar: Option<Arc<dyn AppBarRegion>>,
+    top_bar: Option<Arc<dyn TopBarRegion>>,
+    status_bar: Option<Arc<dyn StatusBarRegion>>,
+    windows: Option<Arc<dyn WindowsRegion>>,
+    command_palette: Option<Arc<dyn CommandPaletteRegion>>,
 }
 
 impl BuilderShellRegion {
@@ -62,7 +68,38 @@ impl BuilderShellRegion {
             midi_editor: Some(midi_editor),
             device_editor: Some(device_editor),
             automation_editor: Some(automation_editor),
+            app_bar: None,
+            top_bar: None,
+            status_bar: None,
+            windows: None,
+            command_palette: None,
         }
+    }
+
+    fn app_bar(&self) -> Arc<dyn AppBarRegion> {
+        self.app_bar.clone().unwrap_or_else(|| Arc::new(CoreAppBar))
+    }
+
+    fn top_bar(&self) -> Arc<dyn TopBarRegion> {
+        self.top_bar.clone().unwrap_or_else(|| Arc::new(CoreTopBar))
+    }
+
+    fn status_bar(&self) -> Arc<dyn StatusBarRegion> {
+        self.status_bar
+            .clone()
+            .unwrap_or_else(|| Arc::new(CoreStatusBar))
+    }
+
+    fn windows(&self) -> Arc<dyn WindowsRegion> {
+        self.windows
+            .clone()
+            .unwrap_or_else(|| Arc::new(CoreWindows))
+    }
+
+    fn command_palette(&self) -> Arc<dyn CommandPaletteRegion> {
+        self.command_palette
+            .clone()
+            .unwrap_or_else(|| Arc::new(CoreCommandPalette))
     }
 }
 
@@ -74,8 +111,10 @@ impl ShellRegion for BuilderShellRegion {
     ) -> Task<Result<UiBuilder, ExtensionError>> {
         let mut ui = root.column(0.0, Padding::ZERO);
         let available = ui.available_size();
-        app_bar(&mut ui, state, available.x);
-        top_bar(&mut ui, state, available.x);
+        let app_bar = self.app_bar();
+        let _ = notwig_ext_core::block_on(app_bar.draw(state, &mut ui));
+        let top_bar = self.top_bar();
+        let _ = notwig_ext_core::block_on(top_bar.draw(state, &mut ui));
         let body_height =
             (available.y - APP_BAR_HEIGHT - TOP_BAR_HEIGHT - STATUS_BAR_HEIGHT).max(0.0);
         if let Some(sidebar) = self.sidebar.clone()
@@ -336,12 +375,13 @@ impl ShellRegion for BuilderShellRegion {
             };
             ui.add(arranger_ui);
         }
-        status_bar(&mut ui, state, available.x);
-        state
-            .ui
-            .command_palette_builder(&mut ui, state.ctx, state.doc, state.runtime);
+        let status_bar = self.status_bar();
+        let _ = notwig_ext_core::block_on(status_bar.draw(state, &mut ui));
+        let command_palette = self.command_palette();
+        let _ = notwig_ext_core::block_on(command_palette.draw(state, &mut ui));
         overlays(&mut ui, state);
-        windows(&mut ui, state);
+        let windows = self.windows();
+        let _ = notwig_ext_core::block_on(windows.draw(state, &mut ui));
         root.add(ui);
         Task::ready(Ok(root))
     }
@@ -2669,4 +2709,79 @@ fn recovery_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
             ui.add(actions);
         },
     );
+}
+
+/// Built-in app bar implementation.
+pub struct CoreAppBar;
+
+impl AppBarRegion for CoreAppBar {
+    fn draw(
+        &self,
+        state: &mut CoreUiState<'_>,
+        ui: &mut UiBuilder,
+    ) -> Task<Result<(), ExtensionError>> {
+        let width = ui.available_size().x;
+        app_bar(ui, state, width);
+        Task::ready(Ok(()))
+    }
+}
+
+/// Built-in top bar implementation.
+pub struct CoreTopBar;
+
+impl TopBarRegion for CoreTopBar {
+    fn draw(
+        &self,
+        state: &mut CoreUiState<'_>,
+        ui: &mut UiBuilder,
+    ) -> Task<Result<(), ExtensionError>> {
+        let width = ui.available_size().x;
+        top_bar(ui, state, width);
+        Task::ready(Ok(()))
+    }
+}
+
+/// Built-in status bar implementation.
+pub struct CoreStatusBar;
+
+impl StatusBarRegion for CoreStatusBar {
+    fn draw(
+        &self,
+        state: &mut CoreUiState<'_>,
+        ui: &mut UiBuilder,
+    ) -> Task<Result<(), ExtensionError>> {
+        let width = ui.available_size().x;
+        status_bar(ui, state, width);
+        Task::ready(Ok(()))
+    }
+}
+
+/// Built-in command palette implementation.
+pub struct CoreCommandPalette;
+
+impl CommandPaletteRegion for CoreCommandPalette {
+    fn draw(
+        &self,
+        state: &mut CoreUiState<'_>,
+        ui: &mut UiBuilder,
+    ) -> Task<Result<(), ExtensionError>> {
+        state
+            .ui
+            .command_palette_builder(ui, state.ctx, state.doc, state.runtime);
+        Task::ready(Ok(()))
+    }
+}
+
+/// Built-in modal windows implementation.
+pub struct CoreWindows;
+
+impl WindowsRegion for CoreWindows {
+    fn draw(
+        &self,
+        state: &mut CoreUiState<'_>,
+        ui: &mut UiBuilder,
+    ) -> Task<Result<(), ExtensionError>> {
+        windows(ui, state);
+        Task::ready(Ok(()))
+    }
 }

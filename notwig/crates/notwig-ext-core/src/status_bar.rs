@@ -16,10 +16,26 @@ pub trait StatusBar {
 }
 
 /// Point for the status bar. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, StatusBar, id = "notwig.status_bar", count = 0..=1)]
+#[teilbar_ext::teilbar_ext_point(PACK, StatusBar, id = "notwig.status_bar", count = 1)]
 pub struct StatusBarEp;
+
+/// Default host implementation of the status bar.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CoreStatusBar;
+
+impl StatusBar for CoreStatusBar {
+    async fn draw(
+        &self,
+        _cx: &::teilbar_ext::Cx,
+        ui: teilbar_ui::UiBuilder,
+    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        ::core::future::ready(()).await;
+        Ok(ui)
+    }
+}
 
 /// Registers the status bar point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(StatusBarEp);
+    pack.adds(StatusBarEp, || CoreStatusBar);
 }
