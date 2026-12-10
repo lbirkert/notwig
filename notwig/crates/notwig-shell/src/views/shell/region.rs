@@ -423,7 +423,13 @@ impl ShellRegion for BuilderShellRegion {
                 notwig_ui::widgets::tooltip(&mut handle, &handle_response, "Drag down to close");
                 main.add(handle);
             }
-            if let Some(panel_id) = extension_panel {
+            if pane_point_available() && extension_panel.is_some() {
+                let panel_ui = main.child_sized(vec2(main_width, extension_height));
+                if let Ok(panel_ui) = pane_point!(panel_ui, notwig_ext_core::ExtensionBottomPanelEp)
+                {
+                    main.add(panel_ui);
+                }
+            } else if let Some(panel_id) = extension_panel {
                 let theme = Theme::default();
                 let mut panel = main.child_sized(vec2(main_width, extension_height));
                 let mut column = panel.column(4.0, Padding::same(6.0));

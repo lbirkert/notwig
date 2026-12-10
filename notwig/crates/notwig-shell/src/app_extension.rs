@@ -6,8 +6,8 @@ use notwig_ext_core::{ExtensionError, PaneDrawers, Task};
 use teilbar_ui::UiBuilder;
 
 use crate::pane_drawers::{
-    ArrangerDrawer, AudioEditorDrawer, AutomationEditorDrawer, DeviceEditorDrawer, MidiDrawer,
-    SidebarDrawer, WindowsDrawer,
+    ArrangerDrawer, AudioEditorDrawer, AutomationEditorDrawer, DeviceEditorDrawer,
+    ExtensionPanelDrawer, MidiDrawer, SidebarDrawer, WindowsDrawer,
 };
 use crate::regions::{
     AppBarRegion, ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion,
@@ -82,6 +82,7 @@ impl AppExtension {
             device_editor: Some(Arc::new(DeviceEditorDrawer::new(device))),
             automation_editor: Some(Arc::new(AutomationEditorDrawer::new(automation))),
             windows: Some(Arc::new(WindowsDrawer::new(self.windows.clone()))),
+            extension_bottom_panel: Some(Arc::new(ExtensionPanelDrawer)),
         }
     }
 

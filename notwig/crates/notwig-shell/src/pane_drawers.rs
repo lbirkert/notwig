@@ -6,6 +6,8 @@
 //! runtime's shared state. The default pane extensions resolve the drawer from
 //! `Cx::state::<PaneDrawers>()` and call it.
 
+use notwig_ui::ui_layout::Padding;
+use notwig_ui::{UiFont, UiTextStyle};
 use std::sync::Arc;
 
 use notwig_ext_core::{PaneDrawer, block_on, core_ui_state};
@@ -68,6 +70,47 @@ impl PaneDrawer for WindowsDrawer {
         let mut ui = ui;
         core_ui_state::<CoreUiState<'_>, _>(|state| {
             let _ = block_on(self.region.draw(state, &mut ui));
+        });
+        ui
+    }
+}
+
+/// Draws the extension bottom panel from the host frame state.
+pub(crate) struct ExtensionPanelDrawer;
+
+impl PaneDrawer for ExtensionPanelDrawer {
+    fn draw(&self, mut ui: UiBuilder) -> UiBuilder {
+        core_ui_state::<CoreUiState<'_>, _>(|state| {
+            let Some(panel_id) = state.ui.extension_bottom_panel.clone() else {
+                return;
+            };
+            let theme = notwig_ui::Theme::default();
+            let width = ui.available_size().x;
+            let height = state.ui.extension_panel_height.max(120.0);
+            let mut column = ui.column(4.0, Padding::same(6.0));
+            let mut header = column.row(8.0, Padding::ZERO);
+            header.label_with_style(
+                "Extension Panel",
+                UiTextStyle {
+                    font: UiFont::proportional(13.0),
+                    color: theme.text,
+                },
+            );
+            if header
+                .button_with_id("extension_bottom_panel.close", "Close")
+                .pressed()
+            {
+                state.ui.close_extension_bottom_panel();
+            }
+            column.add(header);
+            column.guest_egui(
+                format!(
+                    "{}{panel_id}",
+                    crate::views::bottom_panel::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX
+                ),
+                egui::vec2(width - 12.0, (height - 44.0).max(1.0)),
+            );
+            ui.add(column);
         });
         ui
     }

@@ -75,6 +75,7 @@ pub struct PaneDrawers {
     pub device_editor: Option<std::sync::Arc<dyn PaneDrawer>>,
     pub automation_editor: Option<std::sync::Arc<dyn PaneDrawer>>,
     pub windows: Option<std::sync::Arc<dyn PaneDrawer>>,
+    pub extension_bottom_panel: Option<std::sync::Arc<dyn PaneDrawer>>,
 }
 
 /// Installs a borrowed host state pointer for the duration of `draw`.
