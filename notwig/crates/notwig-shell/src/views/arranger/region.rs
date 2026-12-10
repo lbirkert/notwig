@@ -1236,16 +1236,16 @@ impl ArrangerRegion for BuilderArrangerRegion {
         drop(resizing);
 
         let controls_width = 62.0;
-        let scroll_rect = Rect::from_min_size(
-            Pos2::new(0.0, size.y - SCROLLBAR_HEIGHT),
-            vec2(size.x - controls_width, SCROLLBAR_HEIGHT),
+        let scroll_rect = Rect::from_min_max(
+            Pos2::new(area.left(), area.bottom() - SCROLLBAR_HEIGHT),
+            Pos2::new(area.right() - controls_width, area.bottom() + 2.0),
         );
         let track_rect = Rect::from_min_max(
             Pos2::new(
                 scroll_rect.left() + header_width + 4.0,
                 scroll_rect.top() + 4.0,
             ),
-            Pos2::new(scroll_rect.right() - 4.0, scroll_rect.bottom() - 4.0),
+            Pos2::new(scroll_rect.right() - 4.0, scroll_rect.bottom()),
         );
         let ppb = state.ui.state.viewport.pixels_per_beat.max(0.001);
         let visible_beats = f64::from(track_rect.width().max(1.0)) / f64::from(ppb);
@@ -1273,15 +1273,18 @@ impl ArrangerRegion for BuilderArrangerRegion {
         canvas.paint_rect_at(
             Pos2::ZERO,
             track_rect,
-            Some(UiColor::rgba(66, 66, 70, 255)),
+            Some(UiColor::rgba(38, 38, 41, 255)),
             None,
             3.0,
         );
         canvas.paint_rect_at(
             Pos2::ZERO,
-            Rect::from_min_size(
-                Pos2::new(track_rect.left() + thumb_x as f32, track_rect.top()),
-                vec2(thumb_width as f32, track_rect.height()),
+            Rect::from_min_max(
+                Pos2::new(track_rect.left() + thumb_x as f32, track_rect.top() + 4.0),
+                Pos2::new(
+                    track_rect.left() + thumb_x as f32 + thumb_width as f32,
+                    track_rect.bottom() - 1.0,
+                ),
             ),
             Some(UiColor::rgba(150, 150, 158, 255)),
             None,
@@ -1294,8 +1297,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
             let local = pos - origin;
             let _ = local;
             let ratio = f64::from(
-                ((pos.x - area.left() - track_rect.left()) / track_rect.width().max(1.0))
-                    .clamp(0.0, 1.0),
+                ((pos.x - track_rect.left()) / track_rect.width().max(1.0)).clamp(0.0, 1.0),
             );
             let start =
                 (ratio * total - visible_beats * 0.5).clamp(0.0, (total - visible_beats).max(0.0));
