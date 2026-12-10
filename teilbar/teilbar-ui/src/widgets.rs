@@ -1319,15 +1319,15 @@ pub fn select(
                 Some((egui_color(visuals.bg_stroke.color), visuals.bg_stroke.width)),
                 f32::from(visuals.corner_radius.nw),
             );
-            ui.add({
-                let mut ui = ui.column(0.0, Padding::symmetric(padding.x, padding.y));
-                ui.label_left_centered(
-                    selected,
-                    text_style.clone(),
-                    vec2((size.x - padding.x * 2.0 - 16.0).max(1.0), size.y),
-                );
-                ui
-            });
+            // egui centers the ComboBox label in the full button height.
+            // A child column with egui's button padding would shift it down.
+            let mut label = ui.column(0.0, Padding::symmetric(padding.x, 0.0));
+            label.label_left_centered(
+                selected,
+                text_style.clone(),
+                vec2((size.x - padding.x * 2.0 - 16.0).max(1.0), size.y),
+            );
+            ui.add(label);
             let arrow = vec![
                 Pos2::new(size.x - 20.0, size.y * 0.5 - 3.0),
                 Pos2::new(size.x - 10.0, size.y * 0.5 - 3.0),
@@ -1421,15 +1421,14 @@ pub fn select_sized(
                 Some((egui_color(visuals.bg_stroke.color), visuals.bg_stroke.width)),
                 f32::from(visuals.corner_radius.nw),
             );
-            ui.add({
-                let mut ui = ui.column(0.0, Padding::symmetric(padding.x, padding.y));
-                ui.label_left_centered(
-                    selected,
-                    text_style.clone(),
-                    vec2((size.x - padding.x * 2.0 - 16.0).max(1.0), size.y),
-                );
-                ui
-            });
+            // egui centers the ComboBox label in the full button height.
+            let mut label = ui.column(0.0, Padding::symmetric(padding.x, 0.0));
+            label.label_left_centered(
+                selected,
+                text_style.clone(),
+                vec2((size.x - padding.x * 2.0 - 16.0).max(1.0), size.y),
+            );
+            ui.add(label);
             let arrow = vec![
                 Pos2::new(size.x - 20.0, size.y * 0.5 - 3.0),
                 Pos2::new(size.x - 10.0, size.y * 0.5 - 3.0),

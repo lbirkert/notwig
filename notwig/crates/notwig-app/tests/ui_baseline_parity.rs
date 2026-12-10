@@ -300,3 +300,88 @@ fn report_per_panel_pixel_differences() {
         println!("panel {name}: {differing} differing pixels of {}", w * h);
     }
 }
+
+/// Diagnostic: dump tessellated triangles of the current UiBuilder UI.
+#[test]
+fn capture_current_triangles() {
+    const W: f32 = 480.0;
+    const H: f32 = 300.0;
+    let ctx = egui::Context::default();
+    notwig_shell::configure(&ctx);
+    let _ = ctx.run(RawInput::default(), |_| {});
+    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(W, H));
+    let doc = ProjectDoc::new_template(
+        Meta {
+            name: "Baseline".into(),
+            created_utc: 0,
+            modified_utc: 0,
+            sample_rate: SampleRate::DEFAULT,
+            tempo_bpm: 120.0,
+            time_sig_num: 4,
+            time_sig_den: 4,
+        },
+        id::<Track>(1),
+        id::<DeviceChain>(100),
+    )
+    .unwrap();
+    let runtime = RuntimeView::default();
+    let mut state = AppUiState::default();
+    let app = AppExtension::default();
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
+    let ext_runtime = teilbar::Runtime::builder(teilbar::RuntimeConfig::default())
+        .add_internal(notwig_ext_core::PACK, notwig_ext_core::build)
+        .build()
+        .unwrap();
+    ext_runtime.shared_state().set(app.pane_drawers());
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            notwig_shell::update_ui_assets(ctx.pixels_per_point());
+            let builder = UiBuilder::new(rect, UiHost::input(ctx));
+            let mut core = CoreUiState {
+                ui: &mut state,
+                doc: &doc,
+                runtime: &runtime,
+                ctx,
+            };
+            let ptr = (&raw mut core).cast::<()>();
+            let builder = notwig_ext_core::with_current_cx(ext_runtime.context(), || {
+                notwig_ext_core::with_core_ui_state_ptr(ptr, || {
+                    ext_runtime
+                        .block_on(app.draw_with(&mut core, builder))
+                        .unwrap()
+                })
+            });
+            let scene = renderer.layout(&builder.finish(), rect.size());
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Background,
+                egui::Id::new("tri.current"),
+            ));
+            renderer.paint(&scene, &painter);
+        },
+    );
+    let primitives = ctx.tessellate(output.shapes, output.pixels_per_point);
+    let mut lines = Vec::new();
+    for p in primitives {
+        if let egui::epaint::Primitive::Mesh(mesh) = p.primitive {
+            for tri in mesh.indices.chunks_exact(3) {
+                let (a, b, c) = (
+                    mesh.vertices[tri[0] as usize],
+                    mesh.vertices[tri[1] as usize],
+                    mesh.vertices[tri[2] as usize],
+                );
+                lines.push(format!(
+                    "{:.2},{:.2} {:.2},{:.2} {:.2},{:.2} {:02x}{:02x}{:02x}{:02x} clip={:.0},{:.0}-{:.0},{:.0}",
+                    a.pos.x, a.pos.y, b.pos.x, b.pos.y, c.pos.x, c.pos.y,
+                    a.color.r(), a.color.g(), a.color.b(), a.color.a(),
+                    p.clip_rect.min.x, p.clip_rect.min.y, p.clip_rect.max.x, p.clip_rect.max.y,
+                ));
+            }
+        }
+    }
+    std::fs::write("/tmp/opencode/current-triangles.txt", lines.join("\n")).unwrap();
+    println!("dumped {} triangles", lines.len());
+}
