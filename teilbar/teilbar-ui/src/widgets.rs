@@ -2795,3 +2795,80 @@ impl UiBuilder {
         response
     }
 }
+
+/// Horizontal scrollbar built from generic UiBuilder primitives.
+///
+/// `start` and `content`/`visible` use the same caller-defined units. Returns a
+/// new `start` when the user clicks or drags the bar.
+#[allow(clippy::too_many_arguments)]
+pub fn horizontal_scrollbar(
+    ui: &mut UiBuilder,
+    bar_rect: Rect,
+    track_rect: Rect,
+    content: f64,
+    visible: f64,
+    start: f64,
+    id: impl Into<String>,
+    bar_fill: UiColor,
+    track_fill: UiColor,
+    thumb_fill: UiColor,
+) -> Option<f64> {
+    let theme = ui.style().theme;
+    let bar_fill = if bar_fill == UiColor::rgb(0, 0, 0) {
+        theme.panel_light
+    } else {
+        bar_fill
+    };
+    let track_fill = if track_fill == UiColor::rgb(0, 0, 0) {
+        theme.grid
+    } else {
+        track_fill
+    };
+    let thumb_fill = if thumb_fill == UiColor::rgb(0, 0, 0) {
+        theme.text_muted
+    } else {
+        thumb_fill
+    };
+    let id = id.into();
+    let mut bar = ui.child_at(bar_rect);
+    bar.paint_rect_at(
+        Pos2::ZERO,
+        Rect::from_min_size(Pos2::ZERO, bar_rect.size()),
+        Some(bar_fill),
+        None,
+        0.0,
+    );
+    let content = content.max(visible).max(1.0);
+    let start = start.clamp(0.0, (content - visible).max(0.0));
+    let thumb_x =
+        track_rect.left() - bar_rect.left() + (start / content) as f32 * track_rect.width();
+    let thumb_w = ((visible / content) as f32 * track_rect.width())
+        .max(24.0)
+        .min(track_rect.width());
+    let thumb_rect = Rect::from_min_size(
+        Pos2::new(
+            thumb_x.min(track_rect.right() - bar_rect.left() - thumb_w),
+            track_rect.top() - bar_rect.top(),
+        ),
+        Vec2::new(thumb_w, track_rect.height()),
+    );
+    let track_local = Rect::from_min_size(
+        Pos2::new(
+            track_rect.left() - bar_rect.left(),
+            track_rect.top() - bar_rect.top(),
+        ),
+        track_rect.size(),
+    );
+    bar.paint_rect_at(Pos2::ZERO, track_local, Some(track_fill), None, 3.0);
+    bar.paint_rect_at(Pos2::ZERO, thumb_rect, Some(thumb_fill), None, 3.0);
+    bar.set_min_size(bar_rect.size());
+    let response = ui.add_with_response(bar, id);
+    if (response.clicked() || response.dragged())
+        && let Some(pos) = ui.input().pointer_pos
+    {
+        let fraction =
+            f64::from(((pos.x - track_rect.left()) / track_rect.width()).clamp(0.0, 1.0));
+        return Some(fraction * (content - visible).max(0.0));
+    }
+    None
+}
