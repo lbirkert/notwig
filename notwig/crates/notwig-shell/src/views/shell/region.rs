@@ -729,7 +729,7 @@ fn top_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     }
 
     let left_used = 8.0 + 64.0 + 4.0 + 5.0 * 30.0 + 8.0;
-    let engine_gap = (width * 0.5 - 200.0 - left_used).max(8.0);
+    let engine_gap = (width * 0.5 - 190.0 - left_used).max(8.0);
     row.spacer(vec2(engine_gap, 0.0));
     let mut engine = row.stack(Padding::ZERO);
     let engine_size = vec2(400.0, 30.0);
@@ -742,12 +742,14 @@ fn top_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
     if cpu_widget(&mut engine_row, state.runtime.cpu_load.unwrap_or_default()).pressed() {
         state.ui.dsp_open = true;
     }
+    engine_row.spacer(vec2(10.0, 0.0));
     let mut tempo = state.doc.meta.tempo_bpm;
     let tempo_response =
         notwig_ui::widgets::drag_value(&mut engine_row, "top.tempo", &mut tempo, 0.1);
     if tempo_response.dragged() {
         state.ui.emit(UiIntent::SetTempo(tempo));
     }
+    engine_row.spacer(vec2(25.0, 0.0));
     let mut numerator = f64::from(state.doc.meta.time_sig_num);
     let numerator_response =
         notwig_ui::widgets::drag_value(&mut engine_row, "top.numerator", &mut numerator, 0.05);
@@ -764,6 +766,7 @@ fn top_bar(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, width: f32) {
             color: color32(crate::theme::TEXT_MUTED),
         },
     );
+    engine_row.spacer(vec2(30.0, 0.0));
     if engine_row
         .button_with_id("top.denominator", state.doc.meta.time_sig_den.to_string())
         .pressed()
