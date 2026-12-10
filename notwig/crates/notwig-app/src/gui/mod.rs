@@ -822,8 +822,8 @@ impl eframe::App for NotwigApp {
         }
         self.ui.apply_selection(&self.workspace.selection);
         let app_extension = notwig_shell::AppExtension::default();
-        let ui_host = notwig_shell::ui_host::UiHost::new(ctx.clone());
-        let (actions, leaves, scene) = {
+        let mut ui_host = teilbar_ui::UiHost::new(ctx.clone());
+        let frame = {
             let ui = &mut self.ui;
             let doc = &self.workspace.doc;
             ui.prepare_frame(ctx, doc, &runtime);
@@ -833,8 +833,16 @@ impl eframe::App for NotwigApp {
                 runtime: &runtime,
                 ctx,
             };
-            ui_host.draw_core(ctx, ctx.screen_rect(), &app_extension, &mut state)
+            let rect = ctx.screen_rect();
+            ui_host.show(ctx, rect, |builder| {
+                match notwig_ext_core::block_on(app_extension.draw_with(&mut state, builder)) {
+                    Ok(builder) => builder,
+                    Err(_) => teilbar_ui::UiBuilder::new(rect, teilbar_ui::UiInput::default()),
+                }
+            })
         };
+        let actions = frame.actions;
+        let leaves = frame.leaves;
         let mut intents = std::mem::take(&mut self.ui.intents);
         for (key, rect) in leaves {
             if let Some(panel_id) =
@@ -876,7 +884,6 @@ impl eframe::App for NotwigApp {
                 }
             }
         }
-        ui_host.paint_scene(ctx, &scene);
         for action in actions {
             if let Some(command_id) = action.id.strip_prefix("command:") {
                 let context =

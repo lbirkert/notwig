@@ -40,27 +40,52 @@ pub use teilbar_ext::{
     Cx, ExtensionError, ExtensionPack, ExtensionPackConfig, Task, TaskPoll, block_on,
 };
 
+pub mod app;
+pub mod app_bar;
 pub mod area;
+pub mod arranger;
+pub mod audio_editor;
+pub mod audio_editor_bottom_panel;
+pub mod audio_sub_editor;
+pub mod automation_editor;
+pub mod bottom_panel;
 pub mod clipboard;
+pub mod command_palette;
+pub mod commands;
 pub mod components;
 pub mod config;
 pub mod context;
 pub mod cursor;
 pub mod curve_selection;
 pub mod device;
+pub mod device_browser;
+pub mod device_editor;
+pub mod device_panel;
+pub mod dsp_load;
+pub mod extension_bottom_panel;
 pub mod extension_ui;
 pub mod geometry;
+pub mod help;
 pub mod index;
 pub mod legacy_device;
 pub mod line_editor;
 pub mod manifest;
+pub mod midi_editor;
 pub mod note;
+pub mod notifications;
 pub mod panel;
 pub mod panel_frame;
+pub mod project_picker;
+pub mod recovery;
+pub mod render;
+pub mod settings;
+pub mod sidebar;
 pub mod snap;
 pub mod status;
+pub mod status_bar;
 pub mod target;
 pub mod timeline_grid;
+pub mod top_bar;
 pub mod ui_builder;
 
 pub use clipboard::{Clipboard, ClipboardProvider};
@@ -93,9 +118,64 @@ pub use ui_builder::{
     update_assets_bytes,
 };
 
-pub mod teilbar_traits;
-pub use teilbar_traits::{
-    App, AppEp, Arranger, ArrangerEp, AudioEditorBottomPanel, AudioEditorBottomPanelEp,
-    AudioSubEditor, AudioSubEditorEp, BottomPanel, BottomPanelEp, Command, CommandsEp, DevicePanel,
-    DevicePanelEp, PACK, Sidebar, SidebarEp,
+/// Core owner identity. Core registrations use the same point ids as packages.
+pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
+    id: "notwig.core",
+    name: "Notwig Core",
+    author: "notwig",
 };
+
+pub use app::{App, AppEp};
+pub use app_bar::{AppBar, AppBarEp};
+pub use arranger::{Arranger, ArrangerEp};
+pub use audio_editor::{AudioEditor, AudioEditorEp};
+pub use audio_editor_bottom_panel::{AudioEditorBottomPanel, AudioEditorBottomPanelEp};
+pub use audio_sub_editor::{AudioSubEditor, AudioSubEditorEp};
+pub use automation_editor::{AutomationEditor, AutomationEditorEp};
+pub use bottom_panel::{BottomPanel, BottomPanelEp};
+pub use command_palette::{CommandPalette, CommandPaletteEp};
+pub use commands::{Command, CommandsEp};
+pub use device_browser::{DeviceBrowser, DeviceBrowserEp};
+pub use device_editor::{DeviceEditor, DeviceEditorEp};
+pub use device_panel::{DevicePanel, DevicePanelEp};
+pub use dsp_load::{DspLoad, DspLoadEp};
+pub use extension_bottom_panel::{ExtensionBottomPanel, ExtensionBottomPanelEp};
+pub use help::{Help, HelpEp};
+pub use midi_editor::{MidiEditor, MidiEditorEp};
+pub use notifications::{Notifications, NotificationsEp};
+pub use project_picker::{ProjectPicker, ProjectPickerEp};
+pub use recovery::{Recovery, RecoveryEp};
+pub use render::{Render, RenderEp};
+pub use settings::{Settings, SettingsEp};
+pub use sidebar::{Sidebar, SidebarEp};
+pub use status_bar::{StatusBar, StatusBarEp};
+pub use top_bar::{TopBar, TopBarEp};
+
+/// Builds the core extension pack from each domain module's `load` method.
+pub fn build(pack: &mut ExtensionPack) {
+    commands::load(pack);
+    app::load(pack);
+    sidebar::load(pack);
+    arranger::load(pack);
+    audio_editor_bottom_panel::load(pack);
+    audio_sub_editor::load(pack);
+    bottom_panel::load(pack);
+    device_panel::load(pack);
+    app_bar::load(pack);
+    top_bar::load(pack);
+    status_bar::load(pack);
+    audio_editor::load(pack);
+    midi_editor::load(pack);
+    device_editor::load(pack);
+    automation_editor::load(pack);
+    extension_bottom_panel::load(pack);
+    command_palette::load(pack);
+    settings::load(pack);
+    help::load(pack);
+    notifications::load(pack);
+    dsp_load::load(pack);
+    render::load(pack);
+    project_picker::load(pack);
+    recovery::load(pack);
+    device_browser::load(pack);
+}

@@ -120,15 +120,6 @@ pub struct AppUiState {
     initialized: bool,
     top_file_open: bool,
     pub window_rects: BTreeMap<String, egui::Rect>,
-    /// Widget id currently capturing pointer drags.
-    pub ui_active_id: Option<String>,
-    /// Widget id currently holding keyboard focus.
-    pub ui_focus_id: Option<String>,
-    /// Persistent text cursor/selection state, keyed by widget id.
-    pub ui_text_states: BTreeMap<String, notwig_ext_core::TextState>,
-    pub ui_scroll_metrics: BTreeMap<String, f32>,
-    /// Interactive ids in build order, for Tab focus traversal.
-    pub ui_focus_order: Vec<String>,
 }
 
 impl Default for AppUiState {
@@ -209,11 +200,6 @@ impl Default for AppUiState {
             initialized: false,
             top_file_open: false,
             window_rects: BTreeMap::new(),
-            ui_active_id: None,
-            ui_focus_id: None,
-            ui_text_states: BTreeMap::new(),
-            ui_scroll_metrics: BTreeMap::new(),
-            ui_focus_order: Vec::new(),
         }
     }
 }

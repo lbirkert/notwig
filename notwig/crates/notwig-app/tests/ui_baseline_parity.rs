@@ -12,8 +12,9 @@
 use egui::{RawInput, Rect, pos2, vec2};
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_shell::ui_host::UiHost;
+use notwig_ext_core::block_on;
 use notwig_shell::{AppExtension, AppUiState, CoreUiState, RuntimeView};
+use teilbar_ui::{UiBuilder, UiHost};
 
 struct Image {
     pixels: Vec<[u8; 3]>,
@@ -149,7 +150,6 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
     let runtime = RuntimeView::default();
     let mut state = AppUiState::default();
     let app = app_extension();
-    let host = UiHost::new(ctx.clone());
     let renderer = notwig_ui::Renderer::new(ctx.clone());
     let output = ctx.run(
         RawInput {
@@ -157,17 +157,19 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
             ..Default::default()
         },
         |ctx| {
-            let (_, _, scene) = host.draw_core(
-                ctx,
-                rect,
-                &app,
+            let input = UiHost::input(ctx);
+            let builder = UiBuilder::new(rect, input);
+            let builder = block_on(app.draw_with(
                 &mut CoreUiState {
                     ui: &mut state,
                     doc: &doc,
                     runtime: &runtime,
                     ctx,
                 },
-            );
+                builder,
+            ))
+            .expect("draw");
+            let scene = renderer.layout(&builder.finish(), rect.size());
             let painter = ctx.layer_painter(egui::LayerId::new(
                 egui::Order::Background,
                 egui::Id::new("baseline.current"),

@@ -3,10 +3,9 @@ use std::sync::Arc;
 use egui::RawInput;
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_ext_core::{ExtensionError, Task};
-use notwig_shell::ui_host::UiHost;
+use notwig_ext_core::{ExtensionError, Task, block_on};
 use notwig_shell::{AppUiState, CoreUiState, RuntimeView, ShellRegion};
-use teilbar_ui::UiBuilder;
+use teilbar_ui::{UiBuilder, UiHost, advance_focus};
 use uuid::Uuid;
 
 struct ButtonShell;
@@ -53,7 +52,7 @@ fn button_app() -> notwig_shell::AppExtension {
 fn press_captures_active_and_focus_then_release_clears_active() {
     let context = egui::Context::default();
     let app = button_app();
-    let host = UiHost::new(context.clone());
+    let mut host = UiHost::new(context.clone());
     let doc = doc();
     let runtime = RuntimeView::default();
     let mut ui_state = AppUiState::default();
@@ -81,12 +80,19 @@ fn press_captures_active_and_focus_then_release_clears_active() {
                 runtime: &runtime,
                 ctx,
             };
-            let (actions, _, _) = host.draw_core(ctx, rect, &app, &mut state);
-            assert!(actions.iter().any(|action| action.id == "test.button"));
+            let frame = host.show(ctx, rect, |builder| {
+                block_on(app.draw_with(&mut state, builder)).expect("draw")
+            });
+            assert!(
+                frame
+                    .actions
+                    .iter()
+                    .any(|action| action.id == "test.button")
+            );
         },
     );
-    assert_eq!(ui_state.ui_active_id.as_deref(), Some("test.button"));
-    assert_eq!(ui_state.ui_focus_id.as_deref(), Some("test.button"));
+    assert_eq!(host.state().active_id.as_deref(), Some("test.button"));
+    assert_eq!(host.state().focus_id.as_deref(), Some("test.button"));
 
     let _ = context.run(
         RawInput {
@@ -106,10 +112,12 @@ fn press_captures_active_and_focus_then_release_clears_active() {
                 runtime: &runtime,
                 ctx,
             };
-            let _ = host.draw_core(ctx, rect, &app, &mut state);
+            let _ = host.show(ctx, rect, |builder| {
+                block_on(app.draw_with(&mut state, builder)).expect("draw")
+            });
         },
     );
-    assert_eq!(ui_state.ui_active_id, None);
+    assert_eq!(host.state().active_id, None);
 }
 
 use notwig_shell::ui_layout::{Padding, PlacedKind, PlacedNode};
@@ -158,20 +166,14 @@ fn long_labels_wrap_to_the_available_width() {
 #[test]
 fn focus_traversal_wraps_in_both_directions() {
     let order = vec!["a".to_owned(), "b".to_owned(), "c".to_owned()];
+    assert_eq!(advance_focus(&order, None, false).as_deref(), Some("a"));
     assert_eq!(
-        notwig_shell::ui_host::advance_focus(&order, None, false).as_deref(),
-        Some("a")
-    );
-    assert_eq!(
-        notwig_shell::ui_host::advance_focus(&order, Some("a"), false).as_deref(),
+        advance_focus(&order, Some("a"), false).as_deref(),
         Some("b")
     );
     assert_eq!(
-        notwig_shell::ui_host::advance_focus(&order, Some("c"), false).as_deref(),
+        advance_focus(&order, Some("c"), false).as_deref(),
         Some("a")
     );
-    assert_eq!(
-        notwig_shell::ui_host::advance_focus(&order, Some("a"), true).as_deref(),
-        Some("c")
-    );
+    assert_eq!(advance_focus(&order, Some("a"), true).as_deref(), Some("c"));
 }

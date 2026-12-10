@@ -1,0 +1,34 @@
+# notwig-ext-core
+
+Core extension contracts for Notwig, built on Teilbar's extension API.
+
+## Required module structure
+
+Every module in this crate is an **extension definition** for one domain (for
+example `audio_editor`, `midi_editor`, `sidebar`, `commands`). The file layout
+is mandatory and must stay consistent across all modules:
+
+1. **Extension traits first.** Declare each domain trait with
+   `#[teilbar_ext_trait]` at the top of the file.
+2. **Extension points second.** Declare each point with
+   `#[teilbar_ext_point(PACK, Trait, id = "...", count = ...)]` directly below
+   its trait. Point marker structs are named `<Domain>Ep`.
+3. **Implementations may follow** the trait/point definitions.
+4. **A `load` method** may be placed below the definitions. It takes a
+   `&mut ExtensionPack` and registers only that module's points and built-in
+   extensions via `pack.define(...)` / `pack.add(...)`.
+5. **`lib.rs` builds the core pack** by calling each module's `load` method in
+   one `#[teilbar_ext_pack] pub fn build(pack: &mut ExtensionPack)`.
+
+Every pane is an extension. The shell, app bar, top bar, status bar, sidebar,
+arranger, each editor (audio, MIDI, device, automation), the extension bottom
+panel, and every dialog/window (command palette, settings, help, notifications,
+DSP load, render, project picker, recovery, device browser) has its own trait,
+`<Pane>Ep` point, and `load` method. Keep this granularity; do not collapse panes
+back into one coarse `App` trait.
+
+Pure data modules (for example `snap`, `geometry`, `note`, `timeline_grid`) have
+no extension surface; they keep plain contract types and helpers only.
+
+Do not reintroduce the old `ExtensionPoint::typed_single(...)` constants or
+`EP_...` names. Teilbar owns the point type and the runtime.

@@ -326,7 +326,8 @@ fn pointer_button(button: egui::PointerButton) -> PointerButton {
     }
 }
 
-fn ui_cursor(cursor: UiCursor) -> egui::CursorIcon {
+/// Maps a builder cursor request onto an egui cursor icon.
+pub fn ui_cursor(cursor: UiCursor) -> egui::CursorIcon {
     match cursor {
         UiCursor::Default => egui::CursorIcon::Default,
         UiCursor::PointingHand => egui::CursorIcon::PointingHand,

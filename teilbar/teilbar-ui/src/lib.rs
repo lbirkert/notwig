@@ -67,6 +67,6 @@ macro_rules! ui_scope {
 pub use ui_layout::{Padding, Scene, UiColor, UiFont, UiShape, UiTextStyle};
 
 #[cfg(feature = "paint")]
-pub use host::{UiHost, UiHostFrame, UiHostState, advance_focus};
+pub use host::{UiHost, UiHostFrame, UiHostState, advance_focus, ui_cursor};
 #[cfg(feature = "paint")]
 pub use paint::{Renderer, Theme as PaintTheme};
