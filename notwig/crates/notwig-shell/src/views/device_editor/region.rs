@@ -4,7 +4,7 @@ use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ParamValue;
 use notwig_core::dsp::ParamKind;
 use notwig_ui::Theme;
-use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
+use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 
 use crate::intent::UiIntent;
 use crate::regions::DeviceEditorRegion;
@@ -33,12 +33,16 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
         let height = ui.available_size().y.max(1.0);
         let size = vec2(width, height);
         let mut panel = ui.stack(Padding::ZERO);
+        panel.set_surface(notwig_ui::SurfaceStyle {
+            fill: Some(UiColor::rgb(0, 0, 0)),
+            ..Default::default()
+        });
         panel.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, size),
-            theme.panel_light,
+            UiColor::rgb(0, 0, 0),
             0.0,
         );
-        let mut column = panel.column(6.0, Padding::same(10.0));
+        let mut column = panel.column(6.0, Padding::symmetric(6.0, 4.0));
         column.label_with_style(
             "Device Editor",
             UiTextStyle {

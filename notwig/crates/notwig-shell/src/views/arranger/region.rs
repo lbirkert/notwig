@@ -284,6 +284,13 @@ impl ArrangerRegion for BuilderArrangerRegion {
             theme.panel_light,
             0.0,
         );
+        header_bar.label_with_style(
+            "TRACKS",
+            UiTextStyle {
+                font: UiFont::proportional(14.0),
+                color: theme.text,
+            },
+        );
         let mut add_row = header_bar.row(4.0, Padding::same(3.0));
         let add_response = add_row.button_with_id("arranger.add.track", "+ Add track");
         if add_response.pressed() {
@@ -316,57 +323,53 @@ impl ArrangerRegion for BuilderArrangerRegion {
         let ruler_start = state.ui.state.viewport.start.as_f64();
         let ruler_ppb = f64::from(state.ui.state.viewport.pixels_per_beat.max(0.001));
         let bar = state.doc.meta.bar_length().as_f64().max(f64::EPSILON);
-        let first_bar = (ruler_start / bar).floor() as i64;
-        let last_bar = ((ruler_start + f64::from(lane_width) / ruler_ppb) / bar).ceil() as i64;
-        for index in first_bar..=last_bar {
-            let beat = index as f64 * bar;
+        let beat_length = state.doc.meta.beat_length().as_f64().max(f64::EPSILON);
+        let first_beat = (ruler_start / beat_length).floor() as i64;
+        let last_beat =
+            ((ruler_start + f64::from(lane_width) / ruler_ppb) / beat_length).ceil() as i64;
+        for index in first_beat..=last_beat {
+            let beat = index as f64 * beat_length;
+            if beat < 0.0 {
+                continue;
+            }
             let x = ((beat - ruler_start) as f32) * state.ui.state.viewport.pixels_per_beat;
             if x < 0.0 || x > lane_width {
                 continue;
             }
+            let on_bar = (beat / bar).fract().abs() < 1e-6;
+            let color = if on_bar {
+                theme.grid_strong
+            } else {
+                theme.grid
+            };
+            let line_len = if on_bar { 8.0 } else { 5.0 };
             ruler.paint_line(
-                vec![Pos2::new(x, RULER_HEIGHT - 8.0), Pos2::new(x, RULER_HEIGHT)],
-                theme.grid_strong,
+                vec![
+                    Pos2::new(x, RULER_HEIGHT - line_len),
+                    Pos2::new(x, RULER_HEIGHT),
+                ],
+                color,
                 1.0,
                 vec2(lane_width, RULER_HEIGHT),
             );
+            let bar_index = (beat / bar).floor() as i64 + 1;
+            let beat_in_bar =
+                ((beat - (bar_index - 1) as f64 * bar) / beat_length).round() as i64 + 1;
             let mut label = ruler.child_at(Rect::from_min_size(
-                Pos2::new(x + 3.0, 2.0),
-                vec2(48.0, 14.0),
+                Pos2::new(x + 3.0, 3.0),
+                vec2(44.0, 14.0),
             ));
             label.label_with_style(
-                format!("{}", index + 1),
+                format!("{bar_index}.{beat_in_bar}"),
                 UiTextStyle {
-                    font: UiFont::proportional(10.0),
-                    color: theme.text_muted,
+                    font: UiFont::monospace(9.0),
+                    color,
                 },
             );
             ruler.overlay(
                 label,
-                Rect::from_min_size(Pos2::new(x + 3.0, 2.0), vec2(48.0, 14.0)),
+                Rect::from_min_size(Pos2::new(x + 3.0, 3.0), vec2(44.0, 14.0)),
             );
-        }
-        let ruler_step = beat_grid_step(ruler_ppb as f32);
-        if ruler_step > 0.0 && ruler_step < bar {
-            let first = (ruler_start / ruler_step).floor() as i64;
-            let last =
-                ((ruler_start + f64::from(lane_width) / ruler_ppb) / ruler_step).ceil() as i64;
-            for index in first..=last {
-                let beat = index as f64 * ruler_step;
-                if (beat / bar).fract().abs() < 1e-6 {
-                    continue;
-                }
-                let x = ((beat - ruler_start) as f32) * state.ui.state.viewport.pixels_per_beat;
-                if x < 0.0 || x > lane_width {
-                    continue;
-                }
-                ruler.paint_line(
-                    vec![Pos2::new(x, RULER_HEIGHT - 5.0), Pos2::new(x, RULER_HEIGHT)],
-                    theme.grid,
-                    1.0,
-                    vec2(lane_width, RULER_HEIGHT),
-                );
-            }
         }
         let play_start_x = state
             .ui
