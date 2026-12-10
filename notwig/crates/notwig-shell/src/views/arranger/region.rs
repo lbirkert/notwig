@@ -198,10 +198,10 @@ impl ArrangerRegion for BuilderArrangerRegion {
                 }
             } else if scroll_delta.y.abs() > f32::EPSILON {
                 state.ui.arranger_scroll_y =
-                    (state.ui.arranger_scroll_y - scroll_delta.y).clamp(0.0, max_scroll);
+                    (state.ui.arranger_scroll_y - scroll_delta.y).clamp(0.0, max_scroll.max(0.0));
             }
         }
-        state.ui.arranger_scroll_y = state.ui.arranger_scroll_y.clamp(0.0, max_scroll);
+        state.ui.arranger_scroll_y = state.ui.arranger_scroll_y.clamp(0.0, max_scroll.max(0.0));
         let pinch = state.ctx.input(egui::InputState::zoom_delta);
         if (pinch - 1.0).abs() > 1e-4
             && scroll_delta.length_sq() <= f32::EPSILON
@@ -1259,10 +1259,10 @@ impl ArrangerRegion for BuilderArrangerRegion {
             + 4.0;
         let total = content_end.max(visible_beats);
         let thumb_width = (visible_beats / total * f64::from(track_rect.width()))
-            .clamp(24.0, f64::from(track_rect.width()));
+            .clamp(24.0, f64::from(track_rect.width()).max(24.0));
         let thumb_x = ((state.ui.state.viewport.start.as_f64() / total)
             * f64::from(track_rect.width()))
-        .clamp(0.0, f64::from(track_rect.width()) - thumb_width);
+        .clamp(0.0, (f64::from(track_rect.width()) - thumb_width).max(0.0));
         canvas.paint_rect_at(
             Pos2::ZERO,
             scroll_rect,

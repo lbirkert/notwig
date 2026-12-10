@@ -177,10 +177,15 @@ impl ShellRegion for BuilderShellRegion {
                 preferred_height
             };
             let editor_height = if editor_open {
-                stored_height.clamp(
-                    120.0,
-                    (body_height - extension_height - extension_handle_height - 120.0).max(120.0),
-                )
+                if body_height < 380.0 {
+                    body_height
+                } else {
+                    stored_height.clamp(
+                        120.0,
+                        (body_height - extension_height - extension_handle_height - 120.0)
+                            .max(120.0),
+                    )
+                }
             } else {
                 0.0
             };
@@ -191,7 +196,9 @@ impl ShellRegion for BuilderShellRegion {
                 - extension_height
                 - extension_handle_height)
                 .max(0.0);
-            if let Some(arranger) = self.arranger.clone() {
+            if let Some(arranger) = self.arranger.clone()
+                && arranger_height > 40.0
+            {
                 let arranger_ui = main.child_sized(vec2(main_width, arranger_height));
                 let arranger_ui =
                     match notwig_contracts::block_on(arranger.draw(state, arranger_ui)) {
