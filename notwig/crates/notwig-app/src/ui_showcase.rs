@@ -6,6 +6,7 @@ use eframe::egui;
 use notwig_shell::UiBuilder;
 use notwig_shell::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use notwig_ui::widgets;
+use teilbar_ui;
 
 const LONG_TEXT: &str = "This is a longer paragraph used to verify wrapping. It should remain inside its column, break across multiple lines when the pane is narrow, and not overlap the controls that follow it. Resize the window to watch both implementations reflow.";
 
@@ -569,4 +570,194 @@ pub fn show_builder(
         ],
         egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(66, 70, 82)),
     );
+}
+
+/// Draws a plain beat grid with egui (baseline primitive).
+pub fn show_grid_egui(ui: &mut egui::Ui) {
+    let rect = ui.available_rect_before_wrap();
+    ui.allocate_rect(rect, egui::Sense::hover());
+    let painter = ui.painter();
+    let color = egui::Color32::from_rgb(66, 66, 70);
+    let mut x = 0.0;
+    while x <= rect.width() {
+        painter.line_segment(
+            [
+                egui::pos2(rect.left() + x, rect.top()),
+                egui::pos2(rect.left() + x, rect.bottom()),
+            ],
+            egui::Stroke::new(1.0, color),
+        );
+        x += 64.0;
+    }
+    let mut y = 0.0;
+    while y <= rect.height() {
+        painter.line_segment(
+            [
+                egui::pos2(rect.left(), rect.top() + y),
+                egui::pos2(rect.right(), rect.top() + y),
+            ],
+            egui::Stroke::new(1.0, color),
+        );
+        y += 32.0;
+    }
+}
+
+/// Draws the same beat grid with `UiBuilder`.
+pub fn show_grid_builder(ui: &mut UiBuilder) {
+    let size = egui::vec2(400.0, 200.0);
+    let color = UiColor::rgb(66, 66, 70);
+    let mut x = 64.0;
+    while x < size.x {
+        ui.paint_rect_filled(
+            egui::Rect::from_min_size(egui::pos2(x, 0.0), egui::vec2(1.0, size.y)),
+            color,
+            0.0,
+        );
+        x += 64.0;
+    }
+    let mut y = 32.0;
+    while y < size.y {
+        ui.paint_rect_filled(
+            egui::Rect::from_min_size(egui::pos2(0.0, y), egui::vec2(size.x, 1.0)),
+            color,
+            0.0,
+        );
+        y += 32.0;
+    }
+    ui.set_min_size(size);
+}
+
+/// Baseline-style horizontal scrollbar drawn with egui.
+pub fn show_scrollbar_egui(ui: &mut egui::Ui) {
+    let rect =
+        egui::Rect::from_min_size(ui.available_rect_before_wrap().min, egui::vec2(400.0, 14.0));
+    let track = egui::Rect::from_min_max(
+        egui::pos2(rect.left() + 4.0, rect.top() + 4.0),
+        egui::pos2(rect.right() - 4.0, rect.bottom() - 4.0),
+    );
+    ui.allocate_rect(rect, egui::Sense::click_and_drag());
+    let painter = ui.painter();
+    painter.rect_filled(
+        rect,
+        egui::CornerRadius::ZERO,
+        egui::Color32::from_rgb(38, 38, 41),
+    );
+    painter.rect_filled(
+        track,
+        egui::CornerRadius::same(3),
+        egui::Color32::from_rgb(66, 66, 70),
+    );
+    let thumb = egui::Rect::from_min_size(
+        egui::pos2(track.left() + track.width() * 0.25, track.top()),
+        egui::vec2(track.width() * 0.5, track.height()),
+    );
+    painter.rect_filled(
+        thumb,
+        egui::CornerRadius::same(3),
+        egui::Color32::from_rgb(150, 150, 158),
+    );
+}
+
+/// Same scrollbar drawn through the generic UiBuilder widget.
+pub fn show_scrollbar_builder(ui: &mut UiBuilder) {
+    let size = egui::vec2(400.0, 14.0);
+    let bar = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+    let track = egui::Rect::from_min_max(egui::pos2(4.0, 4.0), egui::pos2(396.0, 10.0));
+    teilbar_ui::widgets::horizontal_scrollbar(
+        ui,
+        egui::Pos2::ZERO,
+        bar,
+        track,
+        16.0,
+        8.0,
+        4.0,
+        "scrollbar.showcase",
+        UiColor::rgb(38, 38, 41),
+        UiColor::rgb(66, 66, 70),
+        UiColor::rgb(150, 150, 158),
+    );
+    ui.set_min_size(size);
+}
+
+/// Baseline-style black panel fill drawn with egui.
+pub fn show_panel_egui(ui: &mut egui::Ui) {
+    let rect = ui.available_rect_before_wrap();
+    ui.allocate_rect(rect, egui::Sense::hover());
+    ui.painter()
+        .rect_filled(rect, egui::CornerRadius::ZERO, egui::Color32::BLACK);
+}
+
+/// Same panel fill drawn with `UiBuilder`.
+pub fn show_panel_builder(ui: &mut UiBuilder) {
+    let size = egui::vec2(400.0, 200.0);
+    ui.paint_rect_filled(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, size),
+        UiColor::rgb(0, 0, 0),
+        0.0,
+    );
+    ui.set_min_size(size);
+}
+
+/// Baseline-style beat ruler drawn with egui.
+pub fn show_ruler_egui(ui: &mut egui::Ui) {
+    let rect =
+        egui::Rect::from_min_size(ui.available_rect_before_wrap().min, egui::vec2(400.0, 38.0));
+    ui.allocate_rect(rect, egui::Sense::hover());
+    let painter = ui.painter();
+    let color = egui::Color32::from_rgb(86, 86, 92);
+    painter.rect_filled(
+        rect,
+        egui::CornerRadius::ZERO,
+        egui::Color32::from_rgb(38, 38, 41),
+    );
+    for index in 1..=6 {
+        let x = rect.left() + (index - 1) as f32 * 64.0;
+        painter.line_segment(
+            [
+                egui::pos2(x, rect.bottom() - 8.0),
+                egui::pos2(x, rect.bottom()),
+            ],
+            egui::Stroke::new(1.0, color),
+        );
+        painter.text(
+            egui::pos2(x + 3.0, rect.top() + 3.0),
+            egui::Align2::LEFT_TOP,
+            format!("1.{index}"),
+            egui::FontId::monospace(9.0),
+            color,
+        );
+    }
+}
+
+/// Same beat ruler drawn with generic `UiBuilder` primitives.
+pub fn show_ruler_builder(ui: &mut UiBuilder) {
+    let size = egui::vec2(400.0, 38.0);
+    let color = UiColor::rgb(86, 86, 92);
+    ui.paint_rect_filled(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, size),
+        UiColor::rgb(38, 38, 41),
+        0.0,
+    );
+    for index in 1..=6 {
+        let x = (index - 1) as f32 * 64.0;
+        if x > 0.0 {
+            ui.paint_rect_filled(
+                egui::Rect::from_min_size(egui::pos2(x, size.y - 8.0), egui::vec2(1.0, 8.0)),
+                color,
+                0.0,
+            );
+        }
+        let label_rect =
+            egui::Rect::from_min_size(egui::pos2(x + 3.0, 3.0), egui::vec2(40.0, 14.0));
+        let mut label = ui.child_at(label_rect);
+        label.label_with_style(
+            format!("1.{index}"),
+            UiTextStyle {
+                font: UiFont::monospace(9.0),
+                color,
+            },
+        );
+        ui.overlay(label, label_rect);
+    }
+    ui.set_min_size(size);
 }

@@ -840,3 +840,190 @@ fn hovered_vertical_slider_pixels_match_egui() {
         "hovered vertical slider differs in {differing} pixels (worst {worst})"
     );
 }
+
+#[test]
+fn grid_primitive_matches_egui_baseline() {
+    use notwig_app::ui_showcase::{show_grid_builder, show_grid_egui};
+    use notwig_shell::{UiBuilder, UiInput};
+
+    let ctx = egui::Context::default();
+    notwig_shell::configure(&ctx);
+    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 200.0));
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ctx, |ui| show_grid_egui(ui));
+        },
+    );
+    let baseline = rasterize(&ctx, output.shapes, output.pixels_per_point, 400, 200);
+
+    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Background,
+                egui::Id::new("grid.builder"),
+            ));
+            let mut builder = UiBuilder::new(rect, UiInput::default());
+            show_grid_builder(&mut builder);
+            let scene = renderer.layout(&builder.finish(), rect.size());
+            renderer.paint(&scene, &painter);
+        },
+    );
+    let actual = rasterize(&ctx, output.shapes, output.pixels_per_point, 400, 200);
+    let (differing, worst) = difference(&baseline, &actual);
+    assert_eq!(
+        differing, 0,
+        "grid differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn scrollbar_primitive_matches_egui_baseline() {
+    use notwig_app::ui_showcase::{show_scrollbar_builder, show_scrollbar_egui};
+    use notwig_shell::{UiBuilder, UiInput};
+
+    let ctx = egui::Context::default();
+    notwig_shell::configure(&ctx);
+    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 14.0));
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ctx, |ui| {
+                    show_scrollbar_egui(ui);
+                });
+        },
+    );
+    let baseline = rasterize(&ctx, output.shapes, output.pixels_per_point, 400, 14);
+    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Background,
+                egui::Id::new("scrollbar.builder"),
+            ));
+            let mut builder = UiBuilder::new(rect, UiInput::default());
+            show_scrollbar_builder(&mut builder);
+            let scene = renderer.layout(&builder.finish(), rect.size());
+            renderer.paint(&scene, &painter);
+        },
+    );
+    let actual = rasterize(&ctx, output.shapes, output.pixels_per_point, 400, 14);
+    let (differing, worst) = difference(&baseline, &actual);
+    assert_eq!(
+        differing, 0,
+        "scrollbar differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn panel_fill_primitive_matches_egui_baseline() {
+    use notwig_app::ui_showcase::{show_panel_builder, show_panel_egui};
+    use notwig_shell::{UiBuilder, UiInput};
+
+    let ctx = egui::Context::default();
+    notwig_shell::configure(&ctx);
+    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 200.0));
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ctx, |ui| {
+                    show_panel_egui(ui);
+                });
+        },
+    );
+    let baseline = rasterize(&ctx, output.shapes, output.pixels_per_point, 400, 200);
+    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Background,
+                egui::Id::new("panel.builder"),
+            ));
+            let mut builder = UiBuilder::new(rect, UiInput::default());
+            show_panel_builder(&mut builder);
+            let scene = renderer.layout(&builder.finish(), rect.size());
+            renderer.paint(&scene, &painter);
+        },
+    );
+    let actual = rasterize(&ctx, output.shapes, output.pixels_per_point, 400, 200);
+    let (differing, worst) = difference(&baseline, &actual);
+    assert_eq!(
+        differing, 0,
+        "panel fill differs in {differing} pixels (worst {worst})"
+    );
+}
+
+#[test]
+fn ruler_primitive_matches_egui_baseline() {
+    use notwig_app::ui_showcase::{show_ruler_builder, show_ruler_egui};
+    use notwig_shell::{UiBuilder, UiInput};
+
+    let ctx = egui::Context::default();
+    notwig_shell::configure(&ctx);
+    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 38.0));
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ctx, |ui| {
+                    show_ruler_egui(ui);
+                });
+        },
+    );
+    let baseline = rasterize(&ctx, output.shapes, output.pixels_per_point, 400, 38);
+    let renderer = notwig_app::ui_renderer::Renderer::new(ctx.clone());
+    let output = ctx.run(
+        RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Background,
+                egui::Id::new("ruler.builder"),
+            ));
+            let mut builder = UiBuilder::new(rect, UiInput::default());
+            show_ruler_builder(&mut builder);
+            let scene = renderer.layout(&builder.finish(), rect.size());
+            renderer.paint(&scene, &painter);
+        },
+    );
+    let actual = rasterize(&ctx, output.shapes, output.pixels_per_point, 400, 38);
+    let (differing, worst) = difference(&baseline, &actual);
+    assert_eq!(
+        differing, 0,
+        "ruler differs in {differing} pixels (worst {worst})"
+    );
+}

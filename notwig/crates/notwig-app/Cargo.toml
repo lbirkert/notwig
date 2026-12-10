@@ -31,6 +31,7 @@ notwig-project.workspace = true
 notwig-ui.workspace = true
 notwig-engine = { workspace = true, default-features = false }
 notwig-shell.workspace = true
+teilbar-ui = { path = "../../../teilbar/teilbar-ui" }
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
