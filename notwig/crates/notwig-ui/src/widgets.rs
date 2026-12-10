@@ -518,6 +518,32 @@ pub fn drag_value(
     response
 }
 
+/// Draws a drag value in an outlined, rounded box with an explicit text style.
+pub fn drag_value_styled(
+    ui: &mut ::teilbar_ui::UiBuilder,
+    id: impl Into<String>,
+    value: &mut f64,
+    speed: f64,
+    style: UiTextStyle,
+    size: Vec2,
+) -> Response {
+    let theme = Theme::default();
+    let mut child = ui.child();
+    child.paint_rect(
+        Rect::from_min_size(Pos2::ZERO, size),
+        Some(theme.panel_light),
+        Some((theme.grid, 1.0)),
+        4.0,
+    );
+    child.label_centered(format!("{value:.2}"), style, size);
+    child.set_min_size(size);
+    let response = ui.add_with_response(child, id);
+    if response.dragged() {
+        *value += f64::from(ui.input().pointer_delta.x) * speed;
+    }
+    response
+}
+
 /// Draws a rotary knob over `min..=max`.
 pub fn knob(
     ui: &mut ::teilbar_ui::UiBuilder,

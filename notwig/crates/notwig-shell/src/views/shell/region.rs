@@ -516,7 +516,7 @@ pub(crate) fn panel_child(
 }
 
 #[derive(Clone, Copy)]
-enum OverlayAnchor {
+pub(crate) enum OverlayAnchor {
     RightTop,
     CenterTop,
 }

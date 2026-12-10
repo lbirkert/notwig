@@ -1,9 +1,6 @@
 //! Application bar extension definition.
 
-use egui::{Pos2, Rect, vec2};
 use teilbar_ext::ExtensionPack;
-
-use crate::UiFrameState;
 
 /// Draws the application bar.
 #[teilbar_ext::teilbar_ext_trait]

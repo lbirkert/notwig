@@ -15,7 +15,7 @@ use teilbar_ui::UiBuilder;
 
 use crate::regions::{
     ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion, DeviceEditorRegion,
-    MidiEditorBottomPanelRegion, SidebarRegion, WindowsRegion,
+    MidiEditorBottomPanelRegion, SidebarRegion,
 };
 use crate::ui_state::CoreUiState;
 
@@ -57,25 +57,6 @@ region_drawer!(AudioEditorDrawer, AudioEditorBottomPanelRegion);
 region_drawer!(MidiDrawer, MidiEditorBottomPanelRegion);
 region_drawer!(DeviceEditorDrawer, DeviceEditorRegion);
 region_drawer!(AutomationEditorDrawer, AutomationEditorRegion);
-
-/// Draws the modal windows through their registered shell implementation.
-pub(crate) struct WindowsDrawer {
-    region: Arc<dyn WindowsRegion>,
-}
-
-impl WindowsDrawer {
-    pub(crate) fn new(region: Arc<dyn WindowsRegion>) -> Self {
-        Self { region }
-    }
-}
-
-impl PaneDrawer for WindowsDrawer {
-    fn draw(&self, ui: &mut UiBuilder) {
-        core_ui_state::<CoreUiState<'_>, _>(|state| {
-            let _ = block_on(self.region.draw(state, ui));
-        });
-    }
-}
 
 /// Draws the extension bottom panel from the host frame state.
 pub(crate) struct ExtensionPanelDrawer;

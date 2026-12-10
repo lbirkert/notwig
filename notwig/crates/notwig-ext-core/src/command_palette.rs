@@ -3,8 +3,6 @@
 //! The built-in implementation lives in `notwig-shell`; this module owns only
 //! the contract and point so the pane can be replaced by an extension pack.
 
-use crate::UiFrameState;
-use egui::{Pos2, Rect, vec2};
 use teilbar_ext::ExtensionPack;
 
 /// Draws the command palette.

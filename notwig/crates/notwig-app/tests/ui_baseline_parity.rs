@@ -12,7 +12,6 @@
 use egui::{RawInput, Rect, pos2, vec2};
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_ext_core::block_on;
 use notwig_shell::{AppExtension, AppUiState, CoreUiState, RuntimeView};
 use teilbar_ui::{UiBuilder, UiHost};
 
@@ -275,9 +274,9 @@ fn capture_current_builder_large_ui() {
 /// Reports differing pixels per panel so parity work can proceed panel by panel.
 #[test]
 fn report_per_panel_pixel_differences() {
+    const HEADER: &str = "P6\n480 300\n255\n";
     let expected = include_bytes!("fixtures/baseline-ui.ppm");
     let actual = render_current();
-    const HEADER: &str = "P6\n480 300\n255\n";
     let expected = &expected[HEADER.len()..];
     let actual = &actual[HEADER.len()..];
 
