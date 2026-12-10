@@ -1,4 +1,3 @@
-
 #[test]
 fn fixed_size_pins_builder_height() {
     let mut builder = teilbar_ui::UiBuilder::new(
