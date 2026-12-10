@@ -1730,9 +1730,21 @@ impl UiBuilder {
 
     /// Merges a child builder and returns the interaction response for its rect.
     pub fn add_with_response(&mut self, mut child: Self, id: impl Into<String>) -> Response {
+        let overlay_start = self.overlays.len();
         self.merge_child_metadata(&mut child);
         let (node, size) = child.finish_with_size();
         let rect = self.add_node(node, size);
+        // Overlays created inside the child are in child-local coordinates.
+        // Translate them into the parent's coordinate space now that the
+        // child's placement is known.
+        for overlay in &mut self.overlays[overlay_start..] {
+            if let UiKind::Overlay {
+                rect: overlay_rect, ..
+            } = &mut overlay.kind
+            {
+                *overlay_rect = overlay_rect.translate(rect.min.to_vec2());
+            }
+        }
         self.widget_response(id.into(), rect)
     }
 
