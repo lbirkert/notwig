@@ -776,11 +776,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
             let mut lane = canvas.child_at(lane_rect);
             lane.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, lane_rect.size()),
-                if index % 2 == 0 {
-                    theme.lane
-                } else {
-                    theme.panel
-                },
+                UiColor::rgba(54, 54, 57, 255),
                 0.0,
             );
             canvas.overlay(lane, lane_rect);
