@@ -25,7 +25,7 @@ fn icon_style(theme: Theme, selected: bool) -> UiTextStyle {
         color: if selected {
             theme.accent
         } else {
-            theme.text_muted
+            UiColor::WHITE
         },
     }
 }
@@ -294,26 +294,26 @@ impl PaneDrawer for TopBarDrawer {
             bar.set_clip_rect(Rect::from_min_size(Pos2::ZERO, size));
             bar.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, size),
-                color32(crate::theme::PANEL_LIGHT),
+                color32(crate::theme::PANEL),
                 0.0,
             );
             let mut row = bar.row(4.0, Padding::symmetric(8.0, 2.0));
             row.set_clip_rect(Rect::from_min_size(Pos2::ZERO, size));
 
             let mut file = row.stack(Padding::ZERO);
-            let file_size = vec2(64.0, 30.0);
+            let file_size = vec2(64.0, 24.0);
             file.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, file_size),
                 color32(crate::theme::PANEL),
-                4.0,
+                2.0,
             );
             file.paint_rect_stroke(
                 Rect::from_min_size(Pos2::ZERO, file_size),
                 color32(crate::theme::GRID),
                 1.0,
-                4.0,
+                2.0,
             );
-            file.label_with_style(
+            file.label_centered(
                 "FILE",
                 UiTextStyle {
                     font: UiFont {
@@ -322,6 +322,7 @@ impl PaneDrawer for TopBarDrawer {
                     },
                     color: UiColor::WHITE,
                 },
+                file_size,
             );
             file.set_min_size(file_size);
             let file_response = row.add_with_response(file, "top.file");

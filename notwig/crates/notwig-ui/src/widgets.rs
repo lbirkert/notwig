@@ -529,14 +529,8 @@ pub fn drag_value_styled(
 ) -> Response {
     let theme = Theme::default();
     let mut child = ui.child();
-    child.paint_rect(
-        Rect::from_min_size(Pos2::ZERO, size),
-        Some(theme.panel_light),
-        Some((theme.grid, 1.0)),
-        4.0,
-    );
-    child.label_centered(format!("{value:.2}"), style, size);
-    child.set_min_size(size);
+    let _ = theme;
+    child.label_with_style(format!("{value:.2}"), style);
     let response = ui.add_with_response(child, id);
     if response.dragged() {
         *value += f64::from(ui.input().pointer_delta.x) * speed;
