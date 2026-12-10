@@ -869,6 +869,10 @@ impl eframe::App for NotwigApp {
             let state_ptr = (&raw mut state).cast::<()>();
             notwig_ext_core::with_core_ui_state_ptr(state_ptr, || {
                 ui_host.show(ctx, rect, |builder| {
+                    // Teilbar's host installs its own default assets at the start
+                    // of `show`; reinstall Notwig's fonts (including Lucide)
+                    // before any pane is built.
+                    notwig_shell::update_ui_assets(ctx.pixels_per_point());
                     match notwig_ext_core::block_on(app_extension.draw_with(&mut state, builder)) {
                         Ok(builder) => builder,
                         Err(_) => teilbar_ui::UiBuilder::new(rect, teilbar_ui::UiInput::default()),

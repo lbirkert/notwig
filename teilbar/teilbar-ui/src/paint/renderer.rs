@@ -81,14 +81,15 @@ impl Renderer {
 
 impl TextMeasurer for Renderer {
     fn measure(&self, text: &str, font: &UiFont, wrap_width: f32) -> Vec2 {
-        let font_id = ui_font(font);
+        let font_id = ui_font(&self.context, font);
         self.context
             .fonts(|fonts| fonts.layout(text.to_owned(), font_id, Color32::WHITE, wrap_width))
             .size()
     }
 
     fn row_height(&self, font: &UiFont) -> f32 {
-        self.context.fonts(|fonts| fonts.row_height(&ui_font(font)))
+        self.context
+            .fonts(|fonts| fonts.row_height(&ui_font(&self.context, font)))
     }
 }
 
@@ -96,11 +97,22 @@ fn ui_color(color: UiColor) -> Color32 {
     Color32::from_rgba_unmultiplied(color.r, color.g, color.b, color.a)
 }
 
-fn ui_font(font: &UiFont) -> FontId {
+fn ui_font(context: &Context, font: &UiFont) -> FontId {
     let family = match &font.family {
         UiFontFamily::Proportional => FontFamily::Proportional,
         UiFontFamily::Monospace => FontFamily::Monospace,
-        UiFontFamily::Name(name) => FontFamily::Name(Arc::from(name.as_str())),
+        UiFontFamily::Name(name) => {
+            let named = FontFamily::Name(Arc::from(name.as_str()));
+            // Named families are installed asynchronously and a host may not
+            // install them at all. epaint panics on an unbound name during
+            // tessellation, which happens on the platform draw thread and
+            // cannot unwind. Fall back to the proportional family instead.
+            if context.fonts(|fonts| fonts.families().contains(&named)) {
+                named
+            } else {
+                FontFamily::Proportional
+            }
+        }
     };
     FontId::new(font.size, family)
 }
@@ -112,9 +124,10 @@ fn layout_galley(
     color: Color32,
     wrap_width: f32,
 ) -> Arc<egui::Galley> {
+    let font_id = ui_font(painter.ctx(), font);
     painter
         .ctx()
-        .fonts(|fonts| fonts.layout(text.to_owned(), ui_font(font), color, wrap_width))
+        .fonts(|fonts| fonts.layout(text.to_owned(), font_id, color, wrap_width))
 }
 
 fn paint_node(
