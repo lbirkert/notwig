@@ -1681,6 +1681,28 @@ impl UiBuilder {
         }
     }
 
+    /// Adds a prebuilt child at an absolute rect without advancing the
+    /// parent's layout cursor.
+    pub fn add_at(&mut self, rect: Rect, mut child: Self) -> Response {
+        let overlay_start = self.overlays.len();
+        self.merge_child_metadata(&mut child);
+        let (node, size) = child.finish_with_size();
+        self.overlays.push(UiNode::overlay(
+            rect,
+            node.with_size(SizePolicy::fixed(size)),
+        ));
+        for overlay in &mut self.overlays[overlay_start + 1..] {
+            if let UiKind::Overlay {
+                rect: overlay_rect, ..
+            } = &mut overlay.kind
+            {
+                *overlay_rect = overlay_rect.translate(rect.min.to_vec2());
+            }
+        }
+        let id = self.next_auto_id();
+        self.passive_response(id, rect)
+    }
+
     /// Adds a widget or child builder and advances the parent cursor.
     pub fn add<W: Widget>(&mut self, widget: W) -> Response {
         widget.ui(self)

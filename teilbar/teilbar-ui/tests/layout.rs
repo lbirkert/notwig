@@ -49,3 +49,37 @@ fn child_overlay_is_translated_into_parent_space() {
     let rect = find_label(&scene.root).expect("overlay label");
     assert!(rect.min.x >= 40.0, "overlay not translated: {rect:?}");
 }
+
+#[test]
+fn add_at_places_child_without_advancing_flow() {
+    use teilbar_ui::ui_layout::{PlacedKind, PlacedNode};
+
+    fn find(node: &PlacedNode, text: &str) -> Option<egui::Rect> {
+        if let PlacedKind::Label { text: found, .. } = &node.kind
+            && found == text
+        {
+            return Some(node.rect);
+        }
+        node.children.iter().find_map(|c| find(c, text))
+    }
+
+    let mut b = teilbar_ui::UiBuilder::new(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(200.0, 100.0)),
+        teilbar_ui::UiInput::default(),
+    );
+    b.label("top");
+    let mut child = b.child();
+    child.label("body");
+    b.add_at(
+        egui::Rect::from_min_size(egui::pos2(0.0, 60.0), egui::vec2(200.0, 40.0)),
+        child,
+    );
+    let ctx = egui::Context::default();
+    let renderer = teilbar_ui::Renderer::new(ctx);
+    let scene = renderer.layout(&b.finish(), egui::vec2(200.0, 100.0));
+    let rect = find(&scene.root, "body").expect("body label");
+    assert!(
+        rect.min.y >= 60.0,
+        "child not placed at absolute rect: {rect:?}"
+    );
+}
