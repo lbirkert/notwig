@@ -155,3 +155,44 @@ fn internal_device_is_registered() {
     assert_eq!(descriptors[0].descriptor, b"test-device");
     assert!(runtime.device_instance("test.device").is_some());
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct FrameCounter(u32);
+
+#[teilbar_ext_trait]
+trait StateReader {
+    async fn read(&self, cx: &Cx) -> Result<Option<u32>, ExtensionError>;
+}
+
+#[teilbar_ext_point(PACK, StateReader, count = 1)]
+struct StateReaderPoint;
+
+struct Reader;
+impl StateReader for Reader {
+    async fn read(&self, cx: &Cx) -> Result<Option<u32>, ExtensionError> {
+        Ok(cx.state::<FrameCounter>().map(|counter| counter.0))
+    }
+}
+
+#[test]
+fn runtime_publishes_state_to_extensions() {
+    let runtime = Runtime::builder(RuntimeConfig::default())
+        .with_state(FrameCounter(7))
+        .add_internal(PACK, |pack| {
+            pack.defines(StateReaderPoint);
+            pack.adds(StateReaderPoint, || Reader);
+        })
+        .build()
+        .expect("runtime");
+
+    let cx = runtime.context();
+    assert_eq!(cx.state::<FrameCounter>().map(|c| c.0), Some(7));
+    let reader = cx.extension(StateReaderPoint);
+    assert_eq!(runtime.block_on(reader.read()).expect("read"), Some(7));
+
+    // Hosts can replace state for the next frame.
+    runtime.shared_state().set(FrameCounter(11));
+    let cx = runtime.context();
+    let reader = cx.extension(StateReaderPoint);
+    assert_eq!(runtime.block_on(reader.read()).expect("read"), Some(11));
+}

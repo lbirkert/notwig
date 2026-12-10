@@ -208,6 +208,12 @@ impl Default for AppUiState {
 }
 
 impl AppUiState {
+    /// Returns whether the command palette is currently open.
+    #[must_use]
+    pub fn command_palette_open(&self) -> bool {
+        self.command_palette.is_some()
+    }
+
     pub fn set_device_panel_host(&mut self, host: Option<Box<dyn notwig_core::DevicePanelHost>>) {
         self.device_panel_host = host;
         self.last_extension_frames.clear();

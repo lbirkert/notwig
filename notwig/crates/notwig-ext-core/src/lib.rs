@@ -35,7 +35,8 @@ pub use serde;
 pub use serde_json;
 
 pub use teilbar_ext::{
-    Cx, ExtensionError, ExtensionPack, ExtensionPackConfig, Task, TaskPoll, block_on,
+    Cx, ExtensionError, ExtensionPack, ExtensionPackConfig, LocalRuntimeCalls, SharedState, Task,
+    TaskPoll, block_on,
 };
 
 pub mod app;
@@ -56,6 +57,7 @@ pub mod device_editor;
 pub mod device_panel;
 pub mod dsp_load;
 pub mod extension_bottom_panel;
+pub mod frame;
 pub mod help;
 pub mod index;
 pub mod legacy_device;
@@ -108,6 +110,7 @@ pub use device_editor::{DeviceEditor, DeviceEditorEp};
 pub use device_panel::{DevicePanel, DevicePanelEp};
 pub use dsp_load::{DspLoad, DspLoadEp};
 pub use extension_bottom_panel::{ExtensionBottomPanel, ExtensionBottomPanelEp};
+pub use frame::{UiFrameState, current_cx, with_current_cx};
 pub use help::{Help, HelpEp};
 pub use midi_editor::{MidiEditor, MidiEditorEp};
 pub use notifications::{Notifications, NotificationsEp};

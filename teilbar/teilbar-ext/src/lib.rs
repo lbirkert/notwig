@@ -27,6 +27,7 @@ pub mod registration;
 pub mod registry;
 pub mod rpc;
 pub mod runtime;
+pub mod state;
 pub mod status;
 pub mod target;
 pub mod task;
@@ -64,6 +65,7 @@ pub use rpc::{
 pub use runtime::{RuntimeRequest, RuntimeResponse};
 pub use serde;
 pub use serde_json;
+pub use state::SharedState;
 pub use status::{PackInfo, PackSettings, PackStatus};
 pub use target::{self as targets, is_native, is_supported, is_wasm};
 pub use task::{
@@ -96,7 +98,8 @@ pub use crate::ui::{
 /// Prelude for extension authors.
 pub mod prelude {
     pub use crate::{
-        Cx, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint, Task, UnloadContext,
+        Cx, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint, SharedState, Task,
+        UnloadContext,
     };
     #[cfg(feature = "macros")]
     pub use teilbar_ext_macros::{teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait};

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::future::Future;
 use std::pin::Pin;
 use std::task::{Context as TaskContext, Poll, Waker};
-use teilbar_ext::{Cx, ExtensionError as ExtError, TaskPoll};
+use teilbar_ext::{Cx, ExtensionError as ExtError, SharedState, TaskPoll};
 use teilbar_ext::{
     ExtensionPack, ExtensionPackConfig, ExtensionPointDescriptor, PackRegistrations, PackStatus,
     RemoteTarget, RuntimeRequest,
@@ -49,6 +49,7 @@ pub struct RuntimeBuilder {
     config: RuntimeConfig,
     engines: Arc<ExtensionEngines>,
     calls: Arc<RuntimeCallState>,
+    state: SharedState,
     next_key: u64,
     sources: Vec<Source>,
 }
@@ -89,9 +90,23 @@ impl RuntimeBuilder {
             config,
             engines: Arc::new(ExtensionEngines::new().expect("create wasm engine")),
             calls: Arc::new(RuntimeCallState::default()),
+            state: SharedState::default(),
             next_key: 0,
             sources: Vec::new(),
         }
+    }
+
+    /// Publishes a value that extensions can read through `Cx::state::<T>()`.
+    #[must_use]
+    pub fn with_state<T: std::any::Any + Send + Sync>(self, value: T) -> Self {
+        self.state.set(value);
+        self
+    }
+
+    /// Returns the runtime's shared state table.
+    #[must_use]
+    pub fn shared_state(&self) -> &SharedState {
+        &self.state
     }
 
     fn key(&mut self) -> ExtensionKey {
@@ -381,6 +396,7 @@ impl RuntimeBuilder {
             Arc::clone(&self.calls),
             by_implementation.clone(),
             internal,
+            self.state.clone(),
         ));
         let loaded = Arc::new(LoadedExtensions {
             by_key,
@@ -475,7 +491,12 @@ impl Runtime {
     ///
     /// Internal extensions are invoked directly; calls that cross into a WASM
     /// or native pack are suspended and resumed by [`Self::block_on`].
+    /// Returns the state table shared with extensions.
     #[must_use]
+    pub fn shared_state(&self) -> &SharedState {
+        self.context_calls.shared_state()
+    }
+
     pub fn context(&self) -> Cx {
         Cx::new(0, self.context_calls.clone(), 1)
     }

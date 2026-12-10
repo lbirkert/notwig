@@ -4,11 +4,14 @@
 //! the host to start or poll calls. A task returns `Pending` only after it has
 //! enqueued exactly one host call.
 
+use std::any::{Any, TypeId};
 use std::ffi::c_void;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Weak};
 use std::task::{Context, Poll, Waker};
+
+use crate::state::SharedState;
 
 use serde::{Deserialize, Serialize};
 
@@ -118,14 +121,35 @@ pub trait RuntimeCalls: Send + Sync {
         trait_hash: u64,
         abi_version: u32,
     ) -> Result<Vec<RemoteTarget>, ExtensionError>;
+
+    /// Returns one host-published value by type, when available.
+    fn state(&self, _type_id: TypeId) -> Option<Arc<dyn Any + Send + Sync>> {
+        None
+    }
 }
 
 /// Host calls for a purely in-process runtime.
 ///
 /// Local targets are resolved by [`Cx`] and dispatched directly. Any call that
 /// reaches the host fallback is reported as an error.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct LocalRuntimeCalls;
+#[derive(Debug, Clone, Default)]
+pub struct LocalRuntimeCalls {
+    state: SharedState,
+}
+
+impl LocalRuntimeCalls {
+    /// Creates local calls that expose `state` to extensions.
+    #[must_use]
+    pub fn with_state(state: SharedState) -> Self {
+        Self { state }
+    }
+
+    /// Returns the shared state table.
+    #[must_use]
+    pub fn state(&self) -> &SharedState {
+        &self.state
+    }
+}
 
 impl RuntimeCalls for LocalRuntimeCalls {
     fn call_start(
@@ -155,6 +179,10 @@ impl RuntimeCalls for LocalRuntimeCalls {
         _abi_version: u32,
     ) -> Result<Vec<RemoteTarget>, ExtensionError> {
         Ok(Vec::new())
+    }
+
+    fn state(&self, type_id: TypeId) -> Option<Arc<dyn Any + Send + Sync>> {
+        self.state.get_erased(type_id)
     }
 }
 
@@ -226,6 +254,17 @@ impl Cx {
             .into_iter()
             .map(|target| P::create_handle(transport.clone(), target))
             .collect())
+    }
+
+    /// Reads host-published state of type `T`.
+    ///
+    /// Hosts publish values on the runtime before building extension contexts.
+    /// Extensions can consume snapshots, services, or frame-scoped handles this
+    /// way without adding them to the ABI payload.
+    #[must_use]
+    pub fn state<T: Any + Send + Sync>(&self) -> Option<Arc<T>> {
+        let value = self.calls.state(TypeId::of::<T>())?;
+        value.downcast::<T>().ok()
     }
 
     pub(crate) fn transport(&self) -> SharedRpcTransport {

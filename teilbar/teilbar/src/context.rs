@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use teilbar_ext::{
     Cx, DeviceDescriptor, DeviceExtension, Extension, ExtensionError, RemoteTarget, RuntimeCalls,
-    RuntimeRequest, SharedDevice, TaskPoll,
+    RuntimeRequest, SharedDevice, SharedState, TaskPoll,
 };
 
 use crate::call_state::RuntimeCallState;
@@ -27,6 +27,7 @@ pub(crate) struct RuntimeContextCalls {
     next_call: AtomicU64,
     self_calls: OnceLock<Arc<dyn RuntimeCalls>>,
     external_devices: Mutex<BTreeMap<String, SharedDevice>>,
+    state: SharedState,
 }
 
 impl RuntimeContextCalls {
@@ -34,6 +35,7 @@ impl RuntimeContextCalls {
         calls: Arc<RuntimeCallState>,
         by_implementation: BTreeMap<String, ExtensionKey>,
         internal: BTreeMap<ExtensionKey, Arc<Extension>>,
+        state: SharedState,
     ) -> Self {
         Self {
             calls,
@@ -45,7 +47,14 @@ impl RuntimeContextCalls {
             next_call: AtomicU64::new(0),
             self_calls: OnceLock::new(),
             external_devices: Mutex::new(BTreeMap::new()),
+            state,
         }
+    }
+
+    /// Returns the state table shared with extensions.
+    #[must_use]
+    pub(crate) fn shared_state(&self) -> &SharedState {
+        &self.state
     }
 
     /// Installs the self-reference used to build task contexts for internal calls.
@@ -207,5 +216,8 @@ impl RuntimeCalls for RuntimeContextCalls {
         abi_version: u32,
     ) -> Result<Vec<RemoteTarget>, ExtensionError> {
         Ok(self.calls.targets(point_id, trait_hash, abi_version))
+    }
+    fn state(&self, type_id: std::any::TypeId) -> Option<Arc<dyn std::any::Any + Send + Sync>> {
+        self.state.get_erased(type_id)
     }
 }

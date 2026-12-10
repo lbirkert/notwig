@@ -217,6 +217,11 @@ impl ExtensionManager {
             .unwrap_or_default()
     }
 
+    /// Returns the active Teilbar runtime, when one was loaded.
+    pub(crate) fn runtime(&self) -> Option<&Arc<Runtime>> {
+        self.runtime.as_ref()
+    }
+
     pub(crate) fn commands(&self) -> Vec<CommandDescriptor> {
         let Some(runtime) = &self.runtime else {
             return Vec::new();

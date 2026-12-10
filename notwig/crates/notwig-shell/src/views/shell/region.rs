@@ -473,16 +473,6 @@ fn color32(color: egui::Color32) -> UiColor {
     UiColor::rgba(color.r(), color.g(), color.b(), color.a())
 }
 
-fn project_display_name(doc: &notwig_core::ProjectDoc, runtime: &crate::RuntimeView) -> String {
-    runtime
-        .bundle_path
-        .as_ref()
-        .and_then(|path| path.file_stem())
-        .and_then(|stem| stem.to_str())
-        .filter(|stem| !stem.is_empty())
-        .map_or_else(|| doc.meta.name.clone(), str::to_owned)
-}
-
 fn position_text(time: notwig_core::TimeMus, tempo_bpm: f64) -> String {
     let seconds = (time.as_f64() * 60.0 / tempo_bpm.max(1.0)).max(0.0);
     let minutes = (seconds / 60.0).floor() as u64;
@@ -1304,93 +1294,21 @@ pub struct CoreAppBar;
 impl AppBarRegion for CoreAppBar {
     fn draw(
         &self,
-        state: &mut CoreUiState<'_>,
+        _state: &mut CoreUiState<'_>,
         ui: &mut UiBuilder,
     ) -> Task<Result<(), ExtensionError>> {
-        let width = ui.available_size().x;
-
-        let size = vec2(width, APP_BAR_HEIGHT);
-        let mut bar = ui.stack(Padding::ZERO);
-        bar.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, size),
-            color32(crate::theme::APP_BAR),
-            0.0,
-        );
-        let mut row = bar.row(6.0, Padding::symmetric(10.0, 2.0));
-        let name = project_display_name(state.doc, state.runtime);
-        let dirty = if state.runtime.dirty { "*" } else { "" };
-        let mut project = row.stack(Padding::symmetric(6.0, 2.0));
-        let card_width = 80.0;
-        let card_size = vec2(card_width, 18.0);
-        project.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, card_size),
-            color32(crate::theme::PANEL_LIGHT),
-            3.0,
-        );
-        project.paint_rect_stroke(
-            Rect::from_min_size(Pos2::ZERO, card_size),
-            color32(crate::theme::GRID),
-            1.0,
-            3.0,
-        );
-        project.label_with_style(
-            format!("{name}{dirty}"),
-            UiTextStyle {
-                font: UiFont::proportional(11.0),
-                color: color32(crate::theme::TEXT_PRIMARY),
-            },
-        );
-        project.set_min_size(card_size);
-        let project_response = row.add_with_response(project, "app.project");
-        if project_response.hovered() {
-            let path = state
-                .runtime
-                .bundle_path
-                .as_ref()
-                .map_or_else(|| name.clone(), |path| path.display().to_string());
-            notwig_ui::widgets::tooltip(&mut row, &project_response, &path);
+        let cx = notwig_ext_core::current_cx().unwrap_or_else(|| {
+            notwig_ext_core::Cx::new(
+                0,
+                std::sync::Arc::new(notwig_ext_core::LocalRuntimeCalls::default()),
+                1,
+            )
+        });
+        let handle = cx.extension(notwig_ext_core::AppBarEp);
+        let child = ui.child();
+        if let Ok(child) = notwig_ext_core::block_on(handle.draw(child)) {
+            ui.add(child);
         }
-        let close = icon_button(&mut row, "app.close", Icon::Close, false);
-        if close.hovered() {
-            notwig_ui::widgets::tooltip(&mut row, &close, "Close project");
-        }
-        if close.pressed() {
-            state.ui.emit(UiIntent::CloseProject);
-        }
-        let gap = (width * 0.5 - if width < 800.0 { 188.0 } else { 174.0 }).max(0.0);
-        row.spacer(vec2(gap, 0.0));
-        let mut brand = row.stack(Padding::ZERO);
-        let mark = vec2(14.0, 14.0);
-        brand.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, mark),
-            color32(crate::theme::TEXT_PRIMARY),
-            3.0,
-        );
-        brand.label_centered(
-            "N",
-            UiTextStyle {
-                font: UiFont::proportional(10.0),
-                color: color32(crate::theme::APP_BAR),
-            },
-            mark,
-        );
-        brand.set_min_size(mark);
-        row.add(brand);
-        row.label_with_style(
-            "NOTWIG",
-            UiTextStyle {
-                font: UiFont::proportional(13.0),
-                color: color32(crate::theme::TEXT_PRIMARY),
-            },
-        );
-        bar.paint_rect_filled(
-            Rect::from_min_size(Pos2::new(0.0, size.y - 1.0), vec2(width, 1.0)),
-            color32(crate::theme::GRID_STRONG),
-            0.0,
-        );
-        bar.add(row);
-        bar.set_min_size(size);
-        ui.add(bar);
         Task::ready(Ok(()))
     }
 }

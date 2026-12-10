@@ -823,7 +823,38 @@ impl eframe::App for NotwigApp {
         self.ui.apply_selection(&self.workspace.selection);
         let app_extension = notwig_shell::AppExtension::default();
         let mut ui_host = teilbar_ui::UiHost::new(ctx.clone());
-        let frame = {
+        // Extensions read a frame snapshot through `Cx::state`. The runtime owns
+        // the shared table when one is loaded; otherwise a local table is used.
+        let (cx, state_table) = if let Some(runtime) = self.extensions.runtime() {
+            (runtime.context(), runtime.shared_state().clone())
+        } else {
+            let table = notwig_ext_core::SharedState::default();
+            let calls = notwig_ext_core::LocalRuntimeCalls::with_state(table.clone());
+            (
+                notwig_ext_core::Cx::new(0, std::sync::Arc::new(calls), 1),
+                table,
+            )
+        };
+        state_table.set(notwig_ext_core::UiFrameState {
+            project_name: self.workspace.doc.meta.name.clone(),
+            tempo_bpm: self.workspace.doc.meta.tempo_bpm as f32,
+            playing: runtime.playing,
+            playhead_beats: runtime.playhead.as_f64(),
+            cpu_load: runtime.cpu_load,
+            status: self.workspace.status.clone(),
+            engine_readout: format!(
+                "{} BPM  |  {}",
+                self.workspace.doc.meta.tempo_bpm,
+                if runtime.playing {
+                    "Playing"
+                } else {
+                    "Stopped"
+                }
+            ),
+            show_info: self.ui.show_info,
+            show_command_palette: self.ui.command_palette_open(),
+        });
+        let frame = notwig_ext_core::with_current_cx(cx, || {
             let ui = &mut self.ui;
             let doc = &self.workspace.doc;
             ui.prepare_frame(ctx, doc, &runtime);
@@ -840,7 +871,7 @@ impl eframe::App for NotwigApp {
                     Err(_) => teilbar_ui::UiBuilder::new(rect, teilbar_ui::UiInput::default()),
                 }
             })
-        };
+        });
         let actions = frame.actions;
         let leaves = frame.leaves;
         let mut intents = std::mem::take(&mut self.ui.intents);
