@@ -70,7 +70,7 @@ pub struct BuilderState {
     hovered: Option<String>,
     active_id: Option<String>,
     focus_id: Option<String>,
-    text_states: std::collections::BTreeMap<String, notwig_ext_core::TextState>,
+    text_states: std::collections::BTreeMap<String, teilbar_ui::TextState>,
     scroll_metrics: std::collections::BTreeMap<String, f32>,
 }
 

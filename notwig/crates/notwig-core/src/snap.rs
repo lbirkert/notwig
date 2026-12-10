@@ -1,6 +1,6 @@
-use notwig_core::TimeMus;
+use crate::TimeMus;
 
-use super::beats_to_time;
+use crate::time::beats_to_time;
 
 /// Note-value relative to a whole note (e.g. `1/16` is a sixteenth note).
 ///
@@ -132,16 +132,6 @@ impl SnapSettings {
             return time;
         }
         snap_time(time, self.step(pixels_per_beat, bar_length), false)
-    }
-
-    /// Returns `true` when a gesture must not snap.
-    ///
-    /// Shift is the universal bypass; Alt remains supported because the clip
-    /// and audio editors already document it. Turning snap off disables it for
-    /// every editor at once.
-    #[must_use]
-    pub fn bypassed(self, modifiers: egui::Modifiers) -> bool {
-        !self.enabled || modifiers.shift || modifiers.alt
     }
 }
 

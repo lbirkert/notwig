@@ -1225,7 +1225,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
             *resizing = Some(pos.x);
         }
         if pointer.is_some_and(|pos| handle_rect.contains(pos)) {
-            canvas.set_cursor_icon(notwig_ext_core::UiCursor::ResizeHorizontal);
+            canvas.set_cursor_icon(teilbar_ui::UiCursor::ResizeHorizontal);
         }
         if pointer_released {
             *resizing = None;
@@ -1862,7 +1862,7 @@ fn track_toggle(
     active: bool,
     color: UiColor,
     theme: &Theme,
-) -> notwig_ext_core::Response {
+) -> teilbar_ui::Response {
     let mut chip = ui.stack(Padding::ZERO);
     let size = vec2(18.0, 16.0);
     chip.paint_rect_filled(

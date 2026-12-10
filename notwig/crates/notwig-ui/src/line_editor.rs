@@ -5,10 +5,10 @@ use std::collections::BTreeSet;
 use egui::{Color32, Id, Pos2, Rect, Sense, Stroke, Vec2};
 use notwig_core::{Curve, CurvePoint, MAX_CURVATURE, MIN_CURVATURE, RangeMus, TimeMus};
 
-use crate::beats_to_time;
+use crate::fine_drag::FineDrag;
+use crate::palette;
 use crate::timeline_grid::TimelineGrid;
-use notwig_ui::fine_drag::FineDrag;
-use notwig_ui::palette;
+use notwig_core::beats_to_time;
 
 const POINT_RADIUS: f32 = 4.5;
 const POINT_HIT_RADIUS: f32 = 9.0;

@@ -1,8 +1,8 @@
 use egui::{Painter, Rect, Stroke};
 use notwig_core::TimeMus;
 
-use crate::{SnapSettings, beats_to_time, snap_step_label};
-use notwig_ui::palette;
+use crate::palette;
+use notwig_core::{SnapSettings, beats_to_time, snap_step_label};
 
 #[derive(Debug, Clone, Copy)]
 pub struct TimelineGrid {
@@ -50,7 +50,7 @@ impl TimelineGrid {
 
     #[must_use]
     pub fn snap(self, beat: TimeMus, bypass: bool) -> TimeMus {
-        crate::snap_time(beat, self.step, !self.snap_enabled || bypass)
+        notwig_core::snap_time(beat, self.step, !self.snap_enabled || bypass)
     }
 
     #[must_use]
@@ -138,5 +138,18 @@ pub fn grid_color(color: egui::Color32, snap_enabled: bool) -> egui::Color32 {
         color
     } else {
         color.gamma_multiply(0.55)
+    }
+}
+
+/// UI-side snap bypass rules. Kept out of `notwig-core` because they depend on
+/// `egui::Modifiers`.
+pub trait SnapBypassExt {
+    /// Returns `true` when a gesture must not snap.
+    fn bypassed(self, modifiers: egui::Modifiers) -> bool;
+}
+
+impl SnapBypassExt for notwig_core::SnapSettings {
+    fn bypassed(self, modifiers: egui::Modifiers) -> bool {
+        !self.enabled || modifiers.shift || modifiers.alt
     }
 }

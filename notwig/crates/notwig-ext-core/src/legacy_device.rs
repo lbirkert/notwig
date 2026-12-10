@@ -2,8 +2,9 @@
 
 use std::sync::Mutex;
 
+use crate::DeviceExtension as LegacyDevice;
 use crate::device::{encode_device_spec, param_id_for};
-use crate::{DeviceExtension as LegacyDevice, note};
+use notwig_core::note;
 
 /// Wraps a legacy device implementation in the Teilbar device interface.
 pub struct LegacyDeviceAdapter<D> {

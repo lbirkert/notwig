@@ -236,7 +236,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
         edge_handles.set_min_size(end_handle.size());
         wave.overlay(edge_handles, end_handle);
         if pointer.is_some_and(|pos| start_handle.contains(pos) || end_handle.contains(pos)) {
-            ui.set_cursor_icon(notwig_ext_core::UiCursor::ResizeHorizontal);
+            ui.set_cursor_icon(teilbar_ui::UiCursor::ResizeHorizontal);
         }
         if pointer_pressed
             && editor.edge_drag.is_none()

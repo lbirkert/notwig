@@ -1,6 +1,6 @@
 use egui::{Color32, Rect, Sense, Stroke};
 
-use notwig_ui::palette;
+use crate::palette;
 
 /// Draws a rotary knob and handles drag interaction.
 ///

@@ -4,6 +4,7 @@ use notwig_core::time::TimeSignature;
 use notwig_shell::{
     SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, snap_step_label, snap_time,
 };
+use notwig_ui::timeline_grid::SnapBypassExt;
 
 const ZOOM_LEVELS: [f32; 12] = [
     1.0,

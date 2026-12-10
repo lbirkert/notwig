@@ -2,7 +2,7 @@
 
 use notwig_core::dsp::DeviceSpec;
 
-use crate::note::NoteEvent;
+use notwig_core::note::NoteEvent;
 
 /// Built-in extension point for device implementations.
 /// A device implemented by a WASM extension.

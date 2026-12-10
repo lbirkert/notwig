@@ -8,7 +8,7 @@
 //! `notwig-ui`. It is conceptually a separate extension package; the code lives
 //! here until it is split into dedicated `notwig-ext-*` crates.
 
-pub use notwig_ext_core::components::*;
+pub use notwig_ui::components::*;
 pub use notwig_ui::*;
 
 pub mod app_extension;
@@ -23,11 +23,13 @@ pub mod views;
 pub mod waveform;
 pub mod widgets;
 
-pub use notwig_ext_core::Clipboard;
-pub use notwig_ext_core::{
-    SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, area, beats_to_time, clipboard,
-    curve_selection, extension_ui, line_editor, snap_step_label, snap_time, timeline_grid,
+pub use notwig_core::curve_selection;
+pub use notwig_core::{
+    SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, beats_to_time, snap_step_label, snap_time,
 };
+pub use notwig_ext_core::Clipboard;
+pub use notwig_ext_core::clipboard;
+pub use notwig_ui::{area, extension_ui, line_editor, timeline_grid};
 
 pub use app_extension::AppExtension;
 
@@ -138,7 +140,7 @@ pub fn configure(ctx: &egui::Context) {
 /// Synchronises the guest `UiBuilder` layout engine with the host font metrics.
 pub fn update_ui_assets(pixels_per_point: f32) {
     let version = ((pixels_per_point.max(0.0) * 1000.0).round() as u64).max(1);
-    notwig_ext_core::update_assets(widgets::theme::ui_assets(version, pixels_per_point));
+    teilbar_ui::update_assets(widgets::theme::ui_assets(version, pixels_per_point));
 }
 
 #[doc(hidden)]

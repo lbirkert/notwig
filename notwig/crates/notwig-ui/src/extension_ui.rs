@@ -3,11 +3,13 @@
 use egui::{Color32, Painter, Rect, Stroke, pos2};
 use notwig_core::AudioWaveformPreview;
 
-pub use crate::curve_selection::{CurveEditActions, CurveEditResult, apply_curve_edit_actions};
 pub use crate::line_editor::{
     LineEditorConfig, LineEditorResponse, LineEditorState, show, show_with_background,
 };
 pub use crate::timeline_grid::TimelineGrid;
+pub use notwig_core::curve_selection::{
+    CurveEditActions, CurveEditResult, apply_curve_edit_actions,
+};
 
 /// Draws a host-generated waveform preview as a min/max underlay.
 pub fn draw_waveform_preview(painter: &Painter, rect: Rect, preview: &AudioWaveformPreview) {

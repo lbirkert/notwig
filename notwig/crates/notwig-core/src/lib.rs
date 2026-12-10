@@ -4,6 +4,7 @@ pub mod apply;
 pub mod automation;
 pub mod clipboard;
 pub mod curve;
+pub mod curve_selection;
 pub mod domain;
 pub mod dsp;
 pub mod edit;
@@ -13,11 +14,13 @@ pub mod extension_bottom;
 pub mod extension_command;
 pub mod extension_panel;
 pub mod extension_target;
+pub mod note;
 pub use extension_target as target;
 pub mod ids;
 pub mod protocol;
 pub mod selection;
 pub mod sequencer;
+pub mod snap;
 pub mod time;
 pub mod tracks;
 
@@ -62,6 +65,7 @@ pub use ids::{
     AssetId, AutomationLaneId, ClipId, DeviceChainId, DeviceId, Entity, Id, NoteId, ParamId,
     SendId, SliceId, TrackId,
 };
+pub use note::*;
 pub use protocol::{
     AffectedSet, Command, CommandPayload, DocChange, EngineEffect, EngineMsg, PlanHandle,
     PlaybackSchedule, Query, QueryResult, RtEvent, StateDelta,
@@ -74,9 +78,10 @@ pub use sequencer::{
     ArrangerState, AudioClipData, ClipEntity, ClipKind, ClipPayload, ExprValue, FadeShape, Lane,
     MidiClipData, NoteEntity,
 };
+pub use snap::*;
 pub use time::{
     Color, Db, GainLinear, Hz, Norm01, Pan, RangeMus, Rational, SampleRate, SchemaVersion,
-    Semitones, TempoMap, TimeAudio, TimeMus,
+    Semitones, TempoMap, TimeAudio, TimeMus, beats_to_time,
 };
 pub use tracks::{
     AudioInputRef, Connection, MixerState, MonitorMode, RoutingGraph, Send as TrackSend,

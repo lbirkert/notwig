@@ -21,6 +21,8 @@ or commands uses the types in this crate.
 - `apply(doc, command)`, which returns the new document, a delta, and engine
   messages.
 - The shared editing algebra in `edit/`.
+- Snap levels and musical-time conversion (`snap`, `beats_to_time`).
+- Encoded note events (`note`) and curve-edit operations (`curve_selection`).
 - Device contracts, parameter definitions, plan compilation, stock devices,
   factories, and editor monitoring in `dsp/`.
 
@@ -51,6 +53,9 @@ or commands uses the types in this crate.
 | `curve.rs` | Ordered time/value curves, curvature interpolation, validation, and stable curve fingerprints |
 | `selection.rs` | Canonical arranger/editor selection types and stale-reference pruning |
 | `clipboard.rs` | Shared arranger, audio-clip, curve, and device clipboard payloads |
+| `snap.rs` | Snap levels, adaptive steps, and musical-time snapping |
+| `note.rs` | 12-byte note-event encoding shared with the extension ABI |
+| `curve_selection.rs` | Shared copy/cut/paste/duplicate/delete curve operations |
 | `protocol/` | Commands, deltas, queries, plans, schedules, engine messages, RT events |
 | `apply/` | Command application by family: transport, tracks, clips, notes, devices, assets, audio; `apply` enforces an end-state document validation |
 | `edit/` | Edit algebra (`algebra/`: materialize, delete, paste, move, trim) and arranger adapter |

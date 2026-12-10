@@ -35,3 +35,11 @@ no extension surface; they keep plain contract types and helpers only.
 
 Do not reintroduce the old `ExtensionPoint::typed_single(...)` constants or
 `EP_...` names. Teilbar owns the point type and the runtime.
+
+## Not owned here
+
+Shared drawing helpers live in `notwig-ui` (`area`, `timeline_grid`,
+`line_editor`, `extension_ui`, `components`). Domain data types live in
+`notwig-core` (`snap`, `note`, `curve_selection`, `beats_to_time`).
+This crate contains only extension traits, their points, registration helpers,
+and extension-boundary glue (ABI, manifests, panel frames).

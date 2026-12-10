@@ -4,7 +4,8 @@ use std::time::Duration;
 
 use egui::{Align2, FontId, Sense, Vec2};
 use notwig_ext_core::{DeviceMeterSnapshot, egui, panel_frame};
-use notwig_ext_core::{draw_stereo_meter_with_peak, knob, palette, section};
+use notwig_ui::components::{draw_stereo_meter_with_peak, knob, section};
+use notwig_ui::palette;
 
 use super::GateDevice;
 use super::params::{

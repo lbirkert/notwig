@@ -10,8 +10,8 @@ use crate::notwig_core::extension_audio::{
 use crate::notwig_core::extension_command::{
     COMMAND_CONTRACT, COMMAND_POINT, MAX_COMMAND_DESCRIPTION_BYTES, MAX_COMMAND_WHEN_BYTES,
 };
-use crate::target;
 use crate::teilbar_ext::ABI_VERSION;
+use notwig_core::target;
 
 /// Optional feature an extension declares in its manifest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -9,7 +9,8 @@ use notwig_core::dsp::{
 };
 use notwig_core::{DeviceKind, ParamId, ParamValue, SchemaVersion};
 use notwig_ext_core::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
-use notwig_ext_core::{draw_stereo_meter_with_peak, dropdown, palette, section};
+use notwig_ui::components::{draw_stereo_meter_with_peak, dropdown, section};
+use notwig_ui::palette;
 use uuid::Uuid;
 
 use crate::ui::knob_cell;

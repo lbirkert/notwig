@@ -29,13 +29,13 @@ pub struct NoteEvent {
     pub velocity: f32,
 }
 
-impl From<notwig_core::dsp::NoteEvent> for NoteEvent {
-    fn from(event: notwig_core::dsp::NoteEvent) -> Self {
+impl From<crate::dsp::NoteEvent> for NoteEvent {
+    fn from(event: crate::dsp::NoteEvent) -> Self {
         Self {
             sample_offset: event.sample_offset,
             kind: match event.kind {
-                notwig_core::dsp::NoteKind::On => NoteKind::On,
-                notwig_core::dsp::NoteKind::Off => NoteKind::Off,
+                crate::dsp::NoteKind::On => NoteKind::On,
+                crate::dsp::NoteKind::Off => NoteKind::Off,
             },
             pitch: event.pitch,
             velocity: event.velocity,

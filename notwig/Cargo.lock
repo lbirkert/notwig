@@ -2699,8 +2699,10 @@ dependencies = [
 name = "notwig-devices"
 version = "0.1.0"
 dependencies = [
+ "egui",
  "notwig-core",
  "notwig-ext-core",
+ "notwig-ui",
  "serde_json",
  "teilbar-ext",
  "uuid",
@@ -2780,6 +2782,7 @@ version = "0.1.0"
 dependencies = [
  "egui",
  "emath",
+ "notwig-core",
  "serde",
  "teilbar-ui",
 ]

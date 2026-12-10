@@ -7,8 +7,13 @@
 
 pub use teilbar_ui::*;
 
+pub mod area;
+pub mod components;
+pub mod extension_ui;
 pub mod fine_drag;
+pub mod line_editor;
 pub mod palette;
+pub mod timeline_grid;
 pub mod ui_builder;
 pub mod ui_layout;
 pub mod widgets;

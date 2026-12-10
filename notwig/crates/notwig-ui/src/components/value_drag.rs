@@ -1,6 +1,6 @@
 use egui::{Id, Response};
 
-use notwig_ui::fine_drag::FineDrag;
+use crate::fine_drag::FineDrag;
 
 #[derive(Clone)]
 struct ValueDrag {

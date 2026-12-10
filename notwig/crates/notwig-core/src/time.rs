@@ -422,3 +422,9 @@ impl TempoMap {
         (delta.as_f64() * self.samples_per_beat()).round() as i64
     }
 }
+
+/// Converts a beat position to a micro-beat grid value.
+#[must_use]
+pub fn beats_to_time(beats: f64) -> TimeMus {
+    TimeMus::new((beats * 1_000_000.0).round() as i64, 1_000_000)
+}
