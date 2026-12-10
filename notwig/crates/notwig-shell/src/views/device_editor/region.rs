@@ -25,11 +25,6 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
         state: &mut CoreUiState<'_>,
         mut ui: UiBuilder,
     ) -> Task<Result<UiBuilder, ExtensionError>> {
-        eprintln!(
-            "DEV EDITOR opened={:?} size={:?}",
-            state.ui.currently_opened,
-            ui.available_size()
-        );
         if state.ui.currently_opened != Some(OpenedEditor::DeviceEditor) {
             return Task::ready(Ok(ui));
         }
