@@ -548,11 +548,9 @@ pub fn drag_value_overlay(
     value: &mut f64,
     speed: f64,
     style: UiTextStyle,
-    width: f32,
-    height: f32,
+    x_offset: f32,
     y_offset: f32,
 ) -> Response {
-    let _ = (width, height);
     let mut child = ui.child();
     // Keep a transparent sizing label so the row flow matches `drag_value`.
     let mut hidden = style.clone();
@@ -561,7 +559,10 @@ pub fn drag_value_overlay(
     let response = ui.add_with_response(child, id);
     let mut label = ui.stack(::teilbar_ui::ui_layout::Padding::ZERO);
     label.label_centered(format!("{value:.2}"), style, response.rect.size());
-    ui.overlay(label, response.rect.translate(egui::vec2(0.0, y_offset)));
+    ui.overlay(
+        label,
+        response.rect.translate(egui::vec2(x_offset, y_offset)),
+    );
     if response.dragged() {
         *value += f64::from(ui.input().pointer_delta.x) * speed;
     }
