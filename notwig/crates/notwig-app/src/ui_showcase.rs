@@ -585,7 +585,7 @@ pub fn show_grid_egui(ui: &mut egui::Ui) {
                 egui::pos2(rect.left() + x, rect.top()),
                 egui::pos2(rect.left() + x, rect.bottom()),
             ],
-            egui::Stroke::new(1.0, color),
+            egui::Stroke::new(1.0_f32, color),
         );
         x += 64.0;
     }
@@ -596,7 +596,7 @@ pub fn show_grid_egui(ui: &mut egui::Ui) {
                 egui::pos2(rect.left(), rect.top() + y),
                 egui::pos2(rect.right(), rect.top() + y),
             ],
-            egui::Stroke::new(1.0, color),
+            egui::Stroke::new(1.0_f32, color),
         );
         y += 32.0;
     }
@@ -658,7 +658,7 @@ pub fn show_scrollbar_egui(ui: &mut egui::Ui) {
     );
 }
 
-/// Same scrollbar drawn through the generic UiBuilder widget.
+/// Same scrollbar drawn through the generic `UiBuilder` widget.
 pub fn show_scrollbar_builder(ui: &mut UiBuilder) {
     let size = egui::vec2(400.0, 14.0);
     let bar = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
@@ -717,7 +717,7 @@ pub fn show_ruler_egui(ui: &mut egui::Ui) {
                 egui::pos2(x, rect.bottom() - 8.0),
                 egui::pos2(x, rect.bottom()),
             ],
-            egui::Stroke::new(1.0, color),
+            egui::Stroke::new(1.0_f32, color),
         );
         painter.text(
             egui::pos2(x + 3.0, rect.top() + 3.0),
