@@ -19,7 +19,7 @@ use crate::ui_state::CoreUiState;
 
 pub(crate) const APP_BAR_HEIGHT: f32 = 28.0;
 pub(crate) const TOP_BAR_HEIGHT: f32 = 28.0;
-pub(crate) const TOP_GAP_HEIGHT: f32 = 18.0;
+pub(crate) const TOP_GAP_HEIGHT: f32 = 10.0;
 pub(crate) const STATUS_BAR_HEIGHT: f32 = 40.0;
 pub(crate) const AUDIO_EDITOR_HEIGHT: f32 = 420.0;
 pub(crate) const MIDI_EDITOR_HEIGHT: f32 = 440.0;
@@ -147,7 +147,14 @@ impl ShellRegion for BuilderShellRegion {
         let _ = notwig_ext_core::block_on(app_bar.draw(state, &mut ui));
         let top_bar = self.top_bar();
         let _ = notwig_ext_core::block_on(top_bar.draw(state, &mut ui));
+        // The top bar row overshoots its visual 28px rect by 12px of padding;
+        // rewind the cursor so the gap and body land on baseline rows.
+        let overshoot = (ui.min_rect().bottom() - APP_BAR_HEIGHT - TOP_BAR_HEIGHT).max(0.0);
+        let chrome_clip = ui.clip_rect();
+        ui.translate_layout(vec2(0.0, -overshoot));
+        ui.set_clip_rect(chrome_clip);
         let mut gap = ui.child_sized(vec2(available.x, TOP_GAP_HEIGHT));
+        gap.set_min_size(vec2(available.x, TOP_GAP_HEIGHT));
         gap.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, vec2(available.x, TOP_GAP_HEIGHT)),
             UiColor::rgba(0, 0, 0, 255),
@@ -487,6 +494,12 @@ impl ShellRegion for BuilderShellRegion {
             };
             ui.add(arranger_ui);
         }
+        // The body panes overflow their allocated rect by a few pixels in
+        // flow; rewind so the status bar begins on the baseline row.
+        let body_overflow = (ui.min_rect().bottom() - SHELL_TOP_HEIGHT - body_height).max(0.0);
+        let body_clip = ui.clip_rect();
+        ui.translate_layout(vec2(0.0, -body_overflow));
+        ui.set_clip_rect(body_clip);
         let status_bar = self.status_bar();
         let _ = notwig_ext_core::block_on(status_bar.draw(state, &mut ui));
         let command_palette = self.command_palette();

@@ -553,6 +553,11 @@ impl PaneDrawer for StatusBarDrawer {
                 theme.panel_light,
                 0.0,
             );
+            bar.paint_rect_filled(
+                Rect::from_min_size(Pos2::ZERO, vec2(width, 1.0)),
+                UiColor::rgb(60, 60, 60),
+                0.0,
+            );
             let mut row = bar.row(6.0, Padding::symmetric(8.0, 8.0));
 
             let info = icon_button_sized(
