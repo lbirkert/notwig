@@ -611,7 +611,7 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     }
 }
 
-pub(crate) fn draw_window(
+pub fn draw_window(
     ui: &mut UiBuilder,
     state: &mut CoreUiState<'_>,
     key: &str,
@@ -630,7 +630,7 @@ pub(crate) fn draw_window(
     state.ui.window_rects.insert(key.to_owned(), rect);
 }
 
-pub(crate) fn draw_window_closable(
+pub fn draw_window_closable(
     ui: &mut UiBuilder,
     state: &mut CoreUiState<'_>,
     key: &str,
@@ -717,7 +717,7 @@ pub(crate) fn browser_row(
     response
 }
 
-pub(crate) fn device_browser_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+pub fn device_browser_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     let Some(mut browser) = state.ui.device_browser.take() else {
         return;
     };
@@ -963,7 +963,7 @@ pub(crate) fn device_browser_window(ui: &mut UiBuilder, state: &mut CoreUiState<
     }
 }
 
-pub(crate) fn settings_nav_item(
+pub fn settings_nav_item(
     ui: &mut UiBuilder,
     id: String,
     label: &str,
@@ -1008,7 +1008,7 @@ pub(crate) fn settings_nav_item(
     response
 }
 
-pub(crate) fn settings_category_label(category: crate::settings::SettingsCategory) -> &'static str {
+pub fn settings_category_label(category: crate::settings::SettingsCategory) -> &'static str {
     match category {
         crate::settings::SettingsCategory::Shortcuts => "Shortcuts",
         crate::settings::SettingsCategory::Extensions => "Extensions",
@@ -1016,7 +1016,7 @@ pub(crate) fn settings_category_label(category: crate::settings::SettingsCategor
     }
 }
 
-pub(crate) fn recovery_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+pub fn recovery_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     let Some(recovery) = state.runtime.recovery.clone() else {
         return;
     };
