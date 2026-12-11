@@ -7,7 +7,6 @@ use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 
 use crate::shell::intent::UiIntent;
-use crate::shell::regions::DeviceEditorRegion;
 use crate::shell::state::OpenedEditor;
 use crate::shell::ui_state::CoreUiState;
 use notwig_ext_core::{ExtensionError, Task};
@@ -20,14 +19,10 @@ pub const DEVICE_PANEL_LEAF_PREFIX: &str = "notwig.core.device_panel:";
 #[derive(Clone, Copy, Default)]
 pub struct BuilderDeviceEditorRegion;
 
-impl DeviceEditorRegion for BuilderDeviceEditorRegion {
-    fn draw(
-        &self,
-        state: &mut CoreUiState<'_>,
-        mut ui: UiBuilder,
-    ) -> Task<Result<UiBuilder, ExtensionError>> {
+impl BuilderDeviceEditorRegion {
+    pub fn draw(&self, state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
         if state.ui.currently_opened != Some(OpenedEditor::DeviceEditor) {
-            return Task::ready(Ok(ui));
+            return ui;
         }
         let theme = Theme::default();
         let width = ui.available_size().x.max(1.0);
@@ -513,6 +508,6 @@ impl DeviceEditorRegion for BuilderDeviceEditorRegion {
         panel.add(column);
         panel.set_min_size(size);
         ui.add(panel);
-        Task::ready(Ok(ui))
+        ui
     }
 }

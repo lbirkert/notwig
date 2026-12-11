@@ -10,10 +10,7 @@ use teilbar_ui::UiBuilder;
 
 use crate::shell::AppUiState;
 use crate::shell::intent::UiIntent;
-use crate::shell::regions::{
-    ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion, DeviceEditorRegion,
-    MidiEditorBottomPanelRegion, ShellRegion, SidebarRegion,
-};
+use crate::shell::regions::ShellRegion;
 use crate::shell::ui_state::CoreUiState;
 
 pub(crate) const APP_BAR_HEIGHT: f32 = 28.0;
@@ -36,6 +33,7 @@ pub const SHELL_BOTTOM_HEIGHT: f32 = STATUS_BAR_HEIGHT;
 /// Calls a pane point directly with the frame context, falling back when there
 /// is no runtime or the point fails.
 fn draw_point<F>(
+    cx: &notwig_ext_core::ExtensionContext,
     ui: UiBuilder,
     point: impl FnOnce(&notwig_ext_core::ExtensionContext, UiBuilder) -> F,
     fallback: impl FnOnce() -> UiBuilder,
@@ -43,403 +41,370 @@ fn draw_point<F>(
 where
     F: std::future::Future<Output = Result<UiBuilder, ExtensionError>>,
 {
-    match notwig_ext_core::current_cx() {
-        Some(cx) => notwig_ext_core::block_on(point(&cx, ui)).unwrap_or_else(|_| fallback()),
-        None => fallback(),
-    }
+    notwig_ext_core::block_on(point(cx, ui)).unwrap_or_else(|_| fallback())
 }
 
 /// Shell region that draws the builder chrome and hosts the legacy body leaf.
 #[derive(Clone, Default)]
-pub struct BuilderShellRegion {
-    sidebar: Option<Arc<dyn SidebarRegion>>,
-    arranger: Option<Arc<dyn ArrangerRegion>>,
-    audio_editor: Option<Arc<dyn AudioEditorBottomPanelRegion>>,
-    midi_editor: Option<Arc<dyn MidiEditorBottomPanelRegion>>,
-    device_editor: Option<Arc<dyn DeviceEditorRegion>>,
-    automation_editor: Option<Arc<dyn AutomationEditorRegion>>,
-}
-
-impl BuilderShellRegion {
-    /// Creates a shell with the composed regions.
-    #[must_use]
-    pub fn with_regions(
-        sidebar: Arc<dyn SidebarRegion>,
-        arranger: Arc<dyn ArrangerRegion>,
-        audio_editor: Arc<dyn AudioEditorBottomPanelRegion>,
-        midi_editor: Arc<dyn MidiEditorBottomPanelRegion>,
-        device_editor: Arc<dyn DeviceEditorRegion>,
-        automation_editor: Arc<dyn AutomationEditorRegion>,
-    ) -> Self {
-        Self {
-            sidebar: Some(sidebar),
-            arranger: Some(arranger),
-            audio_editor: Some(audio_editor),
-            midi_editor: Some(midi_editor),
-            device_editor: Some(device_editor),
-            automation_editor: Some(automation_editor),
-        }
-    }
-}
+pub struct BuilderShellRegion;
 
 /// Adds a child produced by another extension point.
 ///
 /// Extensions are only ever reached through their trait handles, never through
 /// a concrete implementation type.
 fn add_point<F>(
+    cx: &notwig_ext_core::ExtensionContext,
     ui: &mut UiBuilder,
     point: impl FnOnce(&notwig_ext_core::ExtensionContext, UiBuilder) -> F,
 ) where
     F: std::future::Future<Output = Result<UiBuilder, ExtensionError>>,
 {
-    if let Some(cx) = notwig_ext_core::current_cx()
-        && let Ok(child) = notwig_ext_core::block_on(point(&cx, ui.child()))
-    {
+    if let Ok(child) = notwig_ext_core::block_on(point(cx, ui.child())) {
         ui.add(child);
     }
 }
 
-impl ShellRegion for BuilderShellRegion {
-    fn draw(
-        &self,
-        state: &mut CoreUiState<'_>,
-        mut root: UiBuilder,
-    ) -> Task<Result<UiBuilder, ExtensionError>> {
-        let mut ui = root.column(0.0, Padding::ZERO);
-        let available = ui.available_size();
-        add_point(&mut ui, |cx, child| {
-            cx.extension(notwig_ext_core::AppBarEp).draw(child)
-        });
-        add_point(&mut ui, |cx, child| {
-            cx.extension(notwig_ext_core::TopBarEp).draw(child)
-        });
-        // The top bar row overshoots its visual 28px rect by 12px of padding;
-        // rewind the cursor so the gap and body land on baseline rows.
-        let overshoot = (ui.min_rect().bottom() - APP_BAR_HEIGHT - TOP_BAR_HEIGHT).max(0.0);
-        let chrome_clip = ui.clip_rect();
-        ui.translate_layout(vec2(0.0, -overshoot));
-        ui.set_clip_rect(chrome_clip);
-        let mut gap = ui.child_sized(vec2(available.x, TOP_GAP_HEIGHT));
-        gap.set_min_size(vec2(available.x, TOP_GAP_HEIGHT));
-        gap.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, vec2(available.x, TOP_GAP_HEIGHT)),
-            UiColor::rgba(0, 0, 0, 255),
+pub(crate) fn draw_shell(
+    cx: &notwig_ext_core::ExtensionContext,
+    state: &mut CoreUiState<'_>,
+    mut root: UiBuilder,
+) -> UiBuilder {
+    let mut ui = root.column(0.0, Padding::ZERO);
+    let available = ui.available_size();
+    add_point(cx, &mut ui, |cx, child| {
+        cx.extension(notwig_ext_core::AppBarEp).draw(child)
+    });
+    add_point(cx, &mut ui, |cx, child| {
+        cx.extension(notwig_ext_core::TopBarEp).draw(child)
+    });
+    // The top bar row overshoots its visual 28px rect by 12px of padding;
+    // rewind the cursor so the gap and body land on baseline rows.
+    let overshoot = (ui.min_rect().bottom() - APP_BAR_HEIGHT - TOP_BAR_HEIGHT).max(0.0);
+    let chrome_clip = ui.clip_rect();
+    ui.translate_layout(vec2(0.0, -overshoot));
+    ui.set_clip_rect(chrome_clip);
+    let mut gap = ui.child_sized(vec2(available.x, TOP_GAP_HEIGHT));
+    gap.set_min_size(vec2(available.x, TOP_GAP_HEIGHT));
+    gap.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, vec2(available.x, TOP_GAP_HEIGHT)),
+        UiColor::rgba(0, 0, 0, 255),
+        0.0,
+    );
+    ui.add(gap);
+    let body_height = (available.y - SHELL_TOP_HEIGHT - STATUS_BAR_HEIGHT).max(0.0);
+    if state.ui.show_info {
+        let mut row = ui.row(0.0, Padding::ZERO);
+        let sidebar_width = state.ui.sidebar_width.clamp(160.0, 520.0);
+        let sidebar_ui = row.child_sized(vec2(sidebar_width, body_height));
+        let sidebar_ui = draw_point(
+            cx,
+            sidebar_ui,
+            |cx, ui| cx.extension(notwig_ext_core::SidebarEp).draw(ui),
+            || {
+                row.child_at(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    vec2(SIDEBAR_WIDTH, body_height),
+                ))
+            },
+        );
+        row.add(sidebar_ui);
+        let mut divider = row.child_sized(vec2(6.0, body_height));
+        let divider_response = notwig_ui::widgets::resize_handle_axis(
+            &mut divider,
+            "sidebar.resize",
+            vec2(6.0, body_height),
+            false,
+        );
+        let divider_theme = Theme::default();
+        divider.paint_rect_filled(
+            Rect::from_min_size(Pos2::new(2.0, 0.0), vec2(1.0, body_height)),
+            divider_theme.grid,
             0.0,
         );
-        ui.add(gap);
-        let body_height = (available.y - SHELL_TOP_HEIGHT - STATUS_BAR_HEIGHT).max(0.0);
-        if let Some(_) = self.sidebar.clone()
-            && state.ui.show_info
+        let divider_rect = divider.min_rect();
+        if divider_response.dragged() {
+            let width =
+                (state.ui.sidebar_width + divider_response.drag_delta().x).clamp(80.0, 520.0);
+            if width < 120.0 {
+                state.ui.show_info = false;
+                state.ui.sidebar_width = 250.0;
+            } else {
+                state.ui.sidebar_width = width;
+            }
+        }
+        row.add(divider);
+        if let Some(pointer) = row.input().pointer_pos
+            && divider_rect.contains(pointer)
         {
-            let mut row = ui.row(0.0, Padding::ZERO);
-            let sidebar_width = state.ui.sidebar_width.clamp(160.0, 520.0);
-            let sidebar_ui = row.child_sized(vec2(sidebar_width, body_height));
-            let sidebar_ui = draw_point(
-                sidebar_ui,
-                |cx, ui| cx.extension(notwig_ext_core::SidebarEp).draw(ui),
-                || {
-                    row.child_at(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        vec2(SIDEBAR_WIDTH, body_height),
-                    ))
+            let theme = Theme::default();
+            let rect = Rect::from_min_size(pointer + vec2(12.0, 12.0), vec2(150.0, 20.0));
+            let mut tip = row.child_at(rect);
+            tip.paint_rect(
+                Rect::from_min_size(Pos2::ZERO, rect.size()),
+                Some(theme.panel_light),
+                Some((theme.grid_strong, 1.0)),
+                4.0,
+            );
+            tip.label_with_style(
+                "Drag left to collapse",
+                UiTextStyle {
+                    font: UiFont::proportional(11.0),
+                    color: theme.text,
                 },
             );
-            row.add(sidebar_ui);
-            let mut divider = row.child_sized(vec2(6.0, body_height));
-            let divider_response = notwig_ui::widgets::resize_handle_axis(
-                &mut divider,
-                "sidebar.resize",
-                vec2(6.0, body_height),
-                false,
-            );
-            let divider_theme = Theme::default();
-            divider.paint_rect_filled(
-                Rect::from_min_size(Pos2::new(2.0, 0.0), vec2(1.0, body_height)),
-                divider_theme.grid,
-                0.0,
-            );
-            let divider_rect = divider.min_rect();
-            if divider_response.dragged() {
-                let width =
-                    (state.ui.sidebar_width + divider_response.drag_delta().x).clamp(80.0, 520.0);
-                if width < 120.0 {
-                    state.ui.show_info = false;
-                    state.ui.sidebar_width = 250.0;
-                } else {
-                    state.ui.sidebar_width = width;
-                }
-            }
-            row.add(divider);
-            if let Some(pointer) = row.input().pointer_pos
-                && divider_rect.contains(pointer)
-            {
-                let theme = Theme::default();
-                let rect = Rect::from_min_size(pointer + vec2(12.0, 12.0), vec2(150.0, 20.0));
-                let mut tip = row.child_at(rect);
-                tip.paint_rect(
-                    Rect::from_min_size(Pos2::ZERO, rect.size()),
-                    Some(theme.panel_light),
-                    Some((theme.grid_strong, 1.0)),
-                    4.0,
-                );
-                tip.label_with_style(
-                    "Drag left to collapse",
-                    UiTextStyle {
-                        font: UiFont::proportional(11.0),
-                        color: theme.text,
-                    },
-                );
-                row.overlay(tip, rect);
-            }
-            let main_width = (available.x - sidebar_width - 6.0).max(1.0);
-            let mut main = row.column(0.0, Padding::ZERO);
-            let device_open =
-                state.ui.currently_opened == Some(crate::shell::state::OpenedEditor::DeviceEditor);
-            let automation_open = state.ui.currently_opened
-                == Some(crate::shell::state::OpenedEditor::AutomationEditor)
-                && state.ui.automation_editor.is_some();
-            let audio_open = state.ui.clip_editor.is_some() && !device_open;
-            let midi_open = state.ui.midi_editor.is_some() && !audio_open && !device_open;
-            let extension_panel = state.ui.extension_bottom_panel.clone();
-            let stored_extension_height = if state.ui.extension_panel_height > 0.0 {
-                state.ui.extension_panel_height
+            row.overlay(tip, rect);
+        }
+        let main_width = (available.x - sidebar_width - 6.0).max(1.0);
+        let mut main = row.column(0.0, Padding::ZERO);
+        let device_open =
+            state.ui.currently_opened == Some(crate::shell::state::OpenedEditor::DeviceEditor);
+        let automation_open = state.ui.currently_opened
+            == Some(crate::shell::state::OpenedEditor::AutomationEditor)
+            && state.ui.automation_editor.is_some();
+        let audio_open = state.ui.clip_editor.is_some() && !device_open;
+        let midi_open = state.ui.midi_editor.is_some() && !audio_open && !device_open;
+        let extension_panel = state.ui.extension_bottom_panel.clone();
+        let stored_extension_height = if state.ui.extension_panel_height > 0.0 {
+            state.ui.extension_panel_height
+        } else {
+            EXTENSION_PANEL_HEIGHT
+        };
+        let extension_height = if extension_panel.is_some() {
+            stored_extension_height.clamp(100.0, (body_height - 240.0).max(100.0))
+        } else {
+            0.0
+        };
+        let extension_handle_height = if extension_panel.is_some() { 6.0 } else { 0.0 };
+        if extension_panel.is_some() {
+            state.ui.extension_panel_height = extension_height;
+        }
+        let editor_open = device_open || automation_open || audio_open || midi_open;
+        let preferred_height = if device_open {
+            DEVICE_EDITOR_HEIGHT
+        } else if automation_open {
+            AUTOMATION_EDITOR_HEIGHT
+        } else if midi_open {
+            MIDI_EDITOR_HEIGHT
+        } else {
+            AUDIO_EDITOR_HEIGHT
+        };
+        let stored_height = if state.ui.editor_panel_height > 0.0 {
+            state.ui.editor_panel_height
+        } else {
+            preferred_height
+        };
+        let editor_height = if editor_open {
+            if body_height < 380.0 {
+                body_height
             } else {
-                EXTENSION_PANEL_HEIGHT
-            };
-            let extension_height = if extension_panel.is_some() {
-                stored_extension_height.clamp(100.0, (body_height - 240.0).max(100.0))
-            } else {
-                0.0
-            };
-            let extension_handle_height = if extension_panel.is_some() { 6.0 } else { 0.0 };
-            if extension_panel.is_some() {
-                state.ui.extension_panel_height = extension_height;
+                stored_height.clamp(
+                    120.0,
+                    (body_height - extension_height - extension_handle_height - 120.0).max(120.0),
+                )
             }
-            let editor_open = device_open || automation_open || audio_open || midi_open;
-            let preferred_height = if device_open {
-                DEVICE_EDITOR_HEIGHT
-            } else if automation_open {
-                AUTOMATION_EDITOR_HEIGHT
-            } else if midi_open {
-                MIDI_EDITOR_HEIGHT
-            } else {
-                AUDIO_EDITOR_HEIGHT
-            };
-            let stored_height = if state.ui.editor_panel_height > 0.0 {
-                state.ui.editor_panel_height
-            } else {
-                preferred_height
-            };
-            let editor_height = if editor_open {
-                if body_height < 380.0 {
-                    body_height
-                } else {
-                    stored_height.clamp(
-                        120.0,
-                        (body_height - extension_height - extension_handle_height - 120.0)
-                            .max(120.0),
-                    )
-                }
-            } else {
-                0.0
-            };
-            let handle_height = if editor_height > 0.0 { 6.0 } else { 0.0 };
-            let arranger_height = (body_height
-                - editor_height
-                - handle_height
-                - extension_height
-                - extension_handle_height)
-                .max(0.0);
-            if let Some(_) = self.arranger.clone()
-                && arranger_height > 40.0
-            {
-                let arranger_ui = main.child_sized(vec2(main_width, arranger_height));
-                let arranger_ui = draw_point(
-                    arranger_ui,
-                    |cx, ui| cx.extension(notwig_ext_core::ArrangerEp).draw(ui),
-                    || {
-                        main.child_at(egui::Rect::from_min_size(
-                            egui::Pos2::ZERO,
-                            vec2(main_width, arranger_height),
-                        ))
-                    },
-                );
-                main.add(arranger_ui);
-            }
-            if editor_height > 0.0 {
-                let mut handle = main.child_sized(vec2(main_width, handle_height));
-                let handle_response = notwig_ui::widgets::resize_handle_axis(
-                    &mut handle,
-                    "editor.panel.resize",
-                    vec2(main_width, handle_height),
-                    true,
-                );
-                if handle_response.dragged() {
-                    state.ui.editor_panel_height = (state.ui.editor_panel_height
-                        - handle_response.drag_delta().y)
-                        .clamp(120.0, (body_height - extension_height - 120.0).max(120.0));
-                }
-                notwig_ui::widgets::tooltip(&mut handle, &handle_response, "Drag down to close");
-                main.add(handle);
-                let editor_ui = if let Some(_) = self.automation_editor.clone()
-                    && automation_open
-                {
-                    let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                    draw_point(
-                        editor_ui,
-                        |cx, ui| cx.extension(notwig_ext_core::AutomationEditorEp).draw(ui),
-                        || {
-                            main.child_at(egui::Rect::from_min_size(
-                                egui::Pos2::ZERO,
-                                vec2(main_width, editor_height),
-                            ))
-                        },
-                    )
-                } else if let Some(_) = self.device_editor.clone()
-                    && device_open
-                {
-                    let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                    draw_point(
-                        editor_ui,
-                        |cx, ui| cx.extension(notwig_ext_core::DeviceEditorEp).draw(ui),
-                        || {
-                            main.child_at(egui::Rect::from_min_size(
-                                egui::Pos2::ZERO,
-                                vec2(main_width, editor_height),
-                            ))
-                        },
-                    )
-                } else if let Some(_) = self.audio_editor.clone()
-                    && audio_open
-                {
-                    let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                    draw_point(
-                        editor_ui,
-                        |cx, ui| cx.extension(notwig_ext_core::AudioEditorEp).draw(ui),
-                        || {
-                            main.child_at(egui::Rect::from_min_size(
-                                egui::Pos2::ZERO,
-                                vec2(main_width, editor_height),
-                            ))
-                        },
-                    )
-                } else if let Some(_) = self.midi_editor.clone()
-                    && midi_open
-                {
-                    let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                    draw_point(
-                        editor_ui,
-                        |cx, ui| cx.extension(notwig_ext_core::MidiEditorEp).draw(ui),
-                        || {
-                            main.child_at(egui::Rect::from_min_size(
-                                egui::Pos2::ZERO,
-                                vec2(main_width, editor_height),
-                            ))
-                        },
-                    )
-                } else {
-                    main.child_at(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        vec2(main_width, editor_height),
-                    ))
-                };
-                main.add(editor_ui);
-            }
-            if extension_panel.is_some() {
-                let mut handle = main.child_sized(vec2(main_width, extension_handle_height));
-                let handle_response = notwig_ui::widgets::resize_handle_axis(
-                    &mut handle,
-                    "extension.panel.resize",
-                    vec2(main_width, extension_handle_height),
-                    true,
-                );
-                if handle_response.dragged() {
-                    state.ui.extension_panel_height = (extension_height
-                        - handle_response.drag_delta().y)
-                        .clamp(100.0, (body_height - 240.0).max(100.0));
-                }
-                notwig_ui::widgets::tooltip(&mut handle, &handle_response, "Drag down to close");
-                main.add(handle);
-            }
-            if extension_panel.is_some() {
-                let panel_ui = main.child_sized(vec2(main_width, extension_height));
-                let panel_ui = draw_point(
-                    panel_ui,
-                    |cx, ui| {
-                        cx.extension(notwig_ext_core::ExtensionBottomPanelEp)
-                            .draw(ui)
-                    },
-                    || {
-                        main.child_at(egui::Rect::from_min_size(
-                            egui::Pos2::ZERO,
-                            vec2(main_width, extension_height),
-                        ))
-                    },
-                );
-                main.add(panel_ui);
-            } else if let Some(panel_id) = extension_panel {
-                let theme = Theme::default();
-                let mut panel = main.child_sized(vec2(main_width, extension_height));
-                let mut column = panel.column(4.0, Padding::same(6.0));
-                let mut header = column.row(8.0, Padding::ZERO);
-                header.label_with_style(
-                    "Extension Panel",
-                    UiTextStyle {
-                        font: UiFont::proportional(13.0),
-                        color: theme.text,
-                    },
-                );
-                if header
-                    .button_with_id("extension_bottom_panel.close", "Close")
-                    .pressed()
-                {
-                    state.ui.close_extension_bottom_panel();
-                }
-                column.add(header);
-                column.guest_egui(
-                    format!(
-                        "{}{panel_id}",
-                        crate::shell::views::bottom_panel::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX
-                    ),
-                    vec2(main_width - 12.0, (extension_height - 44.0).max(1.0)),
-                );
-                panel.add(column);
-                main.add(panel);
-            }
-            row.add(main);
-            ui.add(row);
-        } else if self.arranger.is_some() {
-            let arranger_ui = ui.child_sized(vec2(available.x, body_height));
+        } else {
+            0.0
+        };
+        let handle_height = if editor_height > 0.0 { 6.0 } else { 0.0 };
+        let arranger_height = (body_height
+            - editor_height
+            - handle_height
+            - extension_height
+            - extension_handle_height)
+            .max(0.0);
+        if arranger_height > 40.0 {
+            let arranger_ui = main.child_sized(vec2(main_width, arranger_height));
             let arranger_ui = draw_point(
+                cx,
                 arranger_ui,
                 |cx, ui| cx.extension(notwig_ext_core::ArrangerEp).draw(ui),
                 || {
-                    ui.child_at(egui::Rect::from_min_size(
+                    main.child_at(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
-                        vec2(available.x, body_height),
+                        vec2(main_width, arranger_height),
                     ))
                 },
             );
-            ui.add(arranger_ui);
+            main.add(arranger_ui);
         }
-        // The body panes overflow their allocated rect by a few pixels in
-        // flow; rewind so the status bar begins on the baseline row.
-        let body_overflow = (ui.min_rect().bottom() - SHELL_TOP_HEIGHT - body_height).max(0.0);
-        let body_clip = ui.clip_rect();
-        ui.translate_layout(vec2(0.0, -body_overflow));
-        ui.set_clip_rect(body_clip);
-        add_point(&mut ui, |cx, child| {
-            cx.extension(notwig_ext_core::StatusBarEp).draw(child)
-        });
-        add_point(&mut ui, |cx, child| {
-            cx.extension(notwig_ext_core::CommandPaletteEp).draw(child)
-        });
-        overlays(&mut ui, state);
-        add_point(&mut ui, |cx, child| {
-            cx.extension(notwig_ext_core::WindowsEp).draw(child)
-        });
-        root.add(ui);
-        Task::ready(Ok(root))
+        if editor_height > 0.0 {
+            let mut handle = main.child_sized(vec2(main_width, handle_height));
+            let handle_response = notwig_ui::widgets::resize_handle_axis(
+                &mut handle,
+                "editor.panel.resize",
+                vec2(main_width, handle_height),
+                true,
+            );
+            if handle_response.dragged() {
+                state.ui.editor_panel_height = (state.ui.editor_panel_height
+                    - handle_response.drag_delta().y)
+                    .clamp(120.0, (body_height - extension_height - 120.0).max(120.0));
+            }
+            notwig_ui::widgets::tooltip(&mut handle, &handle_response, "Drag down to close");
+            main.add(handle);
+            let editor_ui = if automation_open {
+                let editor_ui = main.child_sized(vec2(main_width, editor_height));
+                draw_point(
+                    cx,
+                    editor_ui,
+                    |cx, ui| cx.extension(notwig_ext_core::AutomationEditorEp).draw(ui),
+                    || {
+                        main.child_at(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            vec2(main_width, editor_height),
+                        ))
+                    },
+                )
+            } else if device_open {
+                let editor_ui = main.child_sized(vec2(main_width, editor_height));
+                draw_point(
+                    cx,
+                    editor_ui,
+                    |cx, ui| cx.extension(notwig_ext_core::DeviceEditorEp).draw(ui),
+                    || {
+                        main.child_at(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            vec2(main_width, editor_height),
+                        ))
+                    },
+                )
+            } else if audio_open {
+                let editor_ui = main.child_sized(vec2(main_width, editor_height));
+                draw_point(
+                    cx,
+                    editor_ui,
+                    |cx, ui| cx.extension(notwig_ext_core::AudioEditorEp).draw(ui),
+                    || {
+                        main.child_at(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            vec2(main_width, editor_height),
+                        ))
+                    },
+                )
+            } else if midi_open {
+                let editor_ui = main.child_sized(vec2(main_width, editor_height));
+                draw_point(
+                    cx,
+                    editor_ui,
+                    |cx, ui| cx.extension(notwig_ext_core::MidiEditorEp).draw(ui),
+                    || {
+                        main.child_at(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            vec2(main_width, editor_height),
+                        ))
+                    },
+                )
+            } else {
+                main.child_at(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    vec2(main_width, editor_height),
+                ))
+            };
+            main.add(editor_ui);
+        }
+        if extension_panel.is_some() {
+            let mut handle = main.child_sized(vec2(main_width, extension_handle_height));
+            let handle_response = notwig_ui::widgets::resize_handle_axis(
+                &mut handle,
+                "extension.panel.resize",
+                vec2(main_width, extension_handle_height),
+                true,
+            );
+            if handle_response.dragged() {
+                state.ui.extension_panel_height = (extension_height
+                    - handle_response.drag_delta().y)
+                    .clamp(100.0, (body_height - 240.0).max(100.0));
+            }
+            notwig_ui::widgets::tooltip(&mut handle, &handle_response, "Drag down to close");
+            main.add(handle);
+        }
+        if extension_panel.is_some() {
+            let panel_ui = main.child_sized(vec2(main_width, extension_height));
+            let panel_ui = draw_point(
+                cx,
+                panel_ui,
+                |cx, ui| {
+                    cx.extension(notwig_ext_core::ExtensionBottomPanelEp)
+                        .draw(ui)
+                },
+                || {
+                    main.child_at(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        vec2(main_width, extension_height),
+                    ))
+                },
+            );
+            main.add(panel_ui);
+        } else if let Some(panel_id) = extension_panel {
+            let theme = Theme::default();
+            let mut panel = main.child_sized(vec2(main_width, extension_height));
+            let mut column = panel.column(4.0, Padding::same(6.0));
+            let mut header = column.row(8.0, Padding::ZERO);
+            header.label_with_style(
+                "Extension Panel",
+                UiTextStyle {
+                    font: UiFont::proportional(13.0),
+                    color: theme.text,
+                },
+            );
+            if header
+                .button_with_id("extension_bottom_panel.close", "Close")
+                .pressed()
+            {
+                state.ui.close_extension_bottom_panel();
+            }
+            column.add(header);
+            column.guest_egui(
+                format!(
+                    "{}{panel_id}",
+                    crate::shell::views::bottom_panel::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX
+                ),
+                vec2(main_width - 12.0, (extension_height - 44.0).max(1.0)),
+            );
+            panel.add(column);
+            main.add(panel);
+        }
+        row.add(main);
+        ui.add(row);
+    } else {
+        let arranger_ui = ui.child_sized(vec2(available.x, body_height));
+        let arranger_ui = draw_point(
+            cx,
+            arranger_ui,
+            |cx, ui| cx.extension(notwig_ext_core::ArrangerEp).draw(ui),
+            || {
+                ui.child_at(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    vec2(available.x, body_height),
+                ))
+            },
+        );
+        ui.add(arranger_ui);
+    }
+    // The body panes overflow their allocated rect by a few pixels in
+    // flow; rewind so the status bar begins on the baseline row.
+    let body_overflow = (ui.min_rect().bottom() - SHELL_TOP_HEIGHT - body_height).max(0.0);
+    let body_clip = ui.clip_rect();
+    ui.translate_layout(vec2(0.0, -body_overflow));
+    ui.set_clip_rect(body_clip);
+    add_point(cx, &mut ui, |cx, child| {
+        cx.extension(notwig_ext_core::StatusBarEp).draw(child)
+    });
+    add_point(cx, &mut ui, |cx, child| {
+        cx.extension(notwig_ext_core::CommandPaletteEp).draw(child)
+    });
+    overlays(&mut ui, state);
+    add_point(cx, &mut ui, |cx, child| {
+        cx.extension(notwig_ext_core::WindowsEp).draw(child)
+    });
+    root.add(ui);
+    root
+}
+
+impl ShellRegion for BuilderShellRegion {
+    fn draw(&self, state: &mut CoreUiState<'_>, ui: UiBuilder) -> UiBuilder {
+        let cx = notwig_ext_core::current_cx().expect("shell requires a frame context");
+        draw_shell(&cx, state, ui)
     }
 }
 

@@ -1,13 +1,11 @@
 //! Builder-based audio-editor bottom panel.
 
+use crate::shell::ui_state::CoreUiState;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ClipPayload;
+use notwig_ext_core::{ExtensionError, Task};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
-
-use crate::shell::regions::AudioEditorBottomPanelRegion;
-use crate::shell::ui_state::CoreUiState;
-use notwig_ext_core::{ExtensionError, Task};
 use teilbar_ui::UiBuilder;
 
 use super::geometry::{edge_preview_range, finish_slice_drag};
@@ -20,22 +18,18 @@ pub const AUDIO_SUB_EDITOR_LEAF_PREFIX: &str = "notwig.core.audio_sub_editor:";
 #[derive(Clone, Copy, Default)]
 pub struct BuilderAudioEditorRegion;
 
-impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
-    fn draw(
-        &self,
-        state: &mut CoreUiState<'_>,
-        mut ui: UiBuilder,
-    ) -> Task<Result<UiBuilder, ExtensionError>> {
+impl BuilderAudioEditorRegion {
+    pub fn draw(&self, state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
         let Some(mut editor) = state.ui.clip_editor.take() else {
-            return Task::ready(Ok(ui));
+            return ui;
         };
         let Some(clip) = state.doc.arranger.clips.get(&editor.clip_id).cloned() else {
             state.ui.clip_editor = Some(editor);
-            return Task::ready(Ok(ui));
+            return ui;
         };
         let ClipPayload::Audio(audio) = &clip.payload else {
             state.ui.clip_editor = Some(editor);
-            return Task::ready(Ok(ui));
+            return ui;
         };
         let mut audio = audio.clone();
         let theme = Theme::default();
@@ -811,7 +805,7 @@ impl AudioEditorBottomPanelRegion for BuilderAudioEditorRegion {
 
         ui.overlay(wave, wave_rect);
         state.ui.clip_editor = Some(editor);
-        Task::ready(Ok(ui))
+        ui
     }
 }
 

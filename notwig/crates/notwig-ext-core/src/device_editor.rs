@@ -4,7 +4,6 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use crate::shell::regions::DeviceEditorRegion;
 use teilbar::prelude::*;
 
 /// Draws the device editor.
@@ -30,7 +29,7 @@ impl DeviceEditor for CoreDeviceEditor {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         crate::draw_with_core_state(ui, |state, ui| {
-            crate::block_on(crate::shell::BuilderDeviceEditorRegion.draw(state, ui))
+            Ok(crate::shell::BuilderDeviceEditorRegion.draw(state, ui))
         })
     }
 }

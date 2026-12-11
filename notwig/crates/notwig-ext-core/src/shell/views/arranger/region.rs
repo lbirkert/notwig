@@ -8,7 +8,6 @@ use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 
 use crate::shell::Icon;
 use crate::shell::intent::UiIntent;
-use crate::shell::regions::ArrangerRegion;
 use crate::shell::ui_state::CoreUiState;
 use notwig_ext_core::{ExtensionError, Task};
 use teilbar_ui::UiBuilder;
@@ -48,12 +47,8 @@ struct ClipResize {
     end: notwig_core::TimeMus,
 }
 
-impl ArrangerRegion for BuilderArrangerRegion {
-    fn draw(
-        &self,
-        state: &mut CoreUiState<'_>,
-        ui: UiBuilder,
-    ) -> Task<Result<UiBuilder, ExtensionError>> {
+impl BuilderArrangerRegion {
+    pub fn draw(&self, state: &mut CoreUiState<'_>, ui: UiBuilder) -> UiBuilder {
         let mut ui = ui;
         let size = ui.available_size();
         let command_modifier =
@@ -1837,7 +1832,7 @@ impl ArrangerRegion for BuilderArrangerRegion {
         drop(resize);
         drop(stored_press);
         ui.add(canvas);
-        Task::ready(Ok(ui))
+        ui
     }
 }
 

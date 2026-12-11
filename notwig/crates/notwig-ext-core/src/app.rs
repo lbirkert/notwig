@@ -26,28 +26,8 @@ impl App for CoreApp {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let _ = cx;
         crate::draw_with_core_state(ui, |state, ui| {
-            let shell = crate::shell::views::shell::BuilderShellRegion::with_regions(
-                std::sync::Arc::new(crate::shell::views::info::region::BuilderSidebarRegion),
-                std::sync::Arc::new(
-                    crate::shell::views::arranger::region::BuilderArrangerRegion::default(),
-                ),
-                std::sync::Arc::new(
-                    crate::shell::views::audio_editor::region::BuilderAudioEditorRegion,
-                ),
-                std::sync::Arc::new(
-                    crate::shell::views::midi_editor::region::BuilderMidiEditorRegion::default(),
-                ),
-                std::sync::Arc::new(
-                    crate::shell::views::device_editor::region::BuilderDeviceEditorRegion,
-                ),
-                std::sync::Arc::new(
-                    crate::shell::views::automation::region::BuilderAutomationEditorRegion,
-                ),
-            );
-
-            crate::block_on(shell.draw(state, ui))
+            Ok(crate::shell::views::shell::draw_shell(cx, state, ui))
         })
     }
 }

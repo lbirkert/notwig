@@ -11,15 +11,11 @@ use uuid::Uuid;
 struct ButtonShell;
 
 impl ShellRegion for ButtonShell {
-    fn draw(
-        &self,
-        _state: &mut CoreUiState<'_>,
-        mut ui: UiBuilder,
-    ) -> Task<Result<UiBuilder, ExtensionError>> {
+    fn draw(&self, _state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
         if ui.button_with_id("test.button", "Press").pressed() {
             // The host observes the action and retains active/focus state.
         }
-        Task::ready(Ok(ui))
+        ui
     }
 }
 

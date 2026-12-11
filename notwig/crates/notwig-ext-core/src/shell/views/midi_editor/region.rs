@@ -8,7 +8,6 @@ use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use uuid::Uuid;
 
 use crate::shell::intent::UiIntent;
-use crate::shell::regions::MidiEditorBottomPanelRegion;
 use crate::shell::ui_state::CoreUiState;
 use notwig_ext_core::{ExtensionError, Task};
 use teilbar_ui::UiBuilder;
@@ -34,22 +33,18 @@ struct VelocityDrag {
     velocity: f32,
 }
 
-impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
-    fn draw(
-        &self,
-        state: &mut CoreUiState<'_>,
-        mut ui: UiBuilder,
-    ) -> Task<Result<UiBuilder, ExtensionError>> {
+impl BuilderMidiEditorRegion {
+    pub fn draw(&self, state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
         let Some(mut editor) = state.ui.midi_editor.take() else {
-            return Task::ready(Ok(ui));
+            return ui;
         };
         let Some(clip) = state.doc.arranger.clips.get(&editor.clip_id).cloned() else {
             state.ui.midi_editor = Some(editor);
-            return Task::ready(Ok(ui));
+            return ui;
         };
         let ClipPayload::Midi(midi) = &clip.payload else {
             state.ui.midi_editor = Some(editor);
-            return Task::ready(Ok(ui));
+            return ui;
         };
         let mut midi = midi.clone();
         let theme = Theme::default();
@@ -778,7 +773,7 @@ impl MidiEditorBottomPanelRegion for BuilderMidiEditorRegion {
         }
         ui.overlay(velocity_ui, velocity_rect);
         state.ui.midi_editor = Some(editor);
-        Task::ready(Ok(ui))
+        ui
     }
 }
 fn ruler_chip(

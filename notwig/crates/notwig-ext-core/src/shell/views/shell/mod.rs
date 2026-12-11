@@ -20,6 +20,7 @@ mod command_palette;
 mod drag_drop;
 mod help;
 mod region;
+pub(crate) use region::draw_shell;
 mod selection;
 mod shortcuts;
 mod splash;

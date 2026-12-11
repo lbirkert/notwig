@@ -4,7 +4,6 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use crate::shell::regions::AutomationEditorRegion;
 use teilbar::prelude::*;
 
 /// Draws the automation editor.
@@ -30,7 +29,7 @@ impl AutomationEditor for CoreAutomationEditor {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         crate::draw_with_core_state(ui, |state, ui| {
-            crate::block_on(crate::shell::BuilderAutomationEditorRegion.draw(state, ui))
+            Ok(crate::shell::BuilderAutomationEditorRegion.draw(state, ui))
         })
     }
 }

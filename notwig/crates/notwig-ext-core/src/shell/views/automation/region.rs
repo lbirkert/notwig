@@ -6,7 +6,6 @@ use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
 
 use super::state::AutomationDrag;
-use crate::shell::regions::AutomationEditorRegion;
 use crate::shell::ui_state::CoreUiState;
 use notwig_ext_core::{ExtensionError, Task};
 use teilbar_ui::UiBuilder;
@@ -17,14 +16,10 @@ const POINT_HIT_RADIUS: f32 = 9.0;
 #[derive(Clone, Copy, Default)]
 pub struct BuilderAutomationEditorRegion;
 
-impl AutomationEditorRegion for BuilderAutomationEditorRegion {
-    fn draw(
-        &self,
-        state: &mut CoreUiState<'_>,
-        mut ui: UiBuilder,
-    ) -> Task<Result<UiBuilder, ExtensionError>> {
+impl BuilderAutomationEditorRegion {
+    pub fn draw(&self, state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
         let Some(mut editor) = state.ui.automation_editor.take() else {
-            return Task::ready(Ok(ui));
+            return ui;
         };
         let theme = Theme::default();
         let width = ui.available_size().x.max(1.0);
@@ -246,7 +241,7 @@ impl AutomationEditorRegion for BuilderAutomationEditorRegion {
         panel.set_min_size(size);
         ui.add(panel);
         state.ui.automation_editor = Some(editor);
-        Task::ready(Ok(ui))
+        ui
     }
 }
 

@@ -93,10 +93,7 @@ pub fn open_device_browser(
 pub use commands::{CommandRegistry, KeyChord, ShortcutCommand, Shortcuts};
 pub use format::{format_db, format_param};
 pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};
-pub use regions::{
-    ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion, DeviceEditorRegion,
-    MidiEditorBottomPanelRegion, ShellRegion, SidebarRegion,
-};
+pub use regions::ShellRegion;
 pub use runtime::{
     AudioChannelConfig, AudioChannelDirection, AudioChannelFormat, AudioDeviceView,
     AudioDriverView, AudioInputView, AudioSettingsValue, AudioSettingsView, DspAnalysisView,

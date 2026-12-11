@@ -7,12 +7,6 @@ use teilbar_ui::UiBuilder;
 
 use crate::shell::regions::ShellRegion;
 use crate::shell::ui_state::CoreUiState;
-use crate::shell::views::arranger::region::BuilderArrangerRegion;
-use crate::shell::views::audio_editor::region::BuilderAudioEditorRegion;
-use crate::shell::views::automation::region::BuilderAutomationEditorRegion;
-use crate::shell::views::device_editor::region::BuilderDeviceEditorRegion;
-use crate::shell::views::info::region::BuilderSidebarRegion;
-use crate::shell::views::midi_editor::region::BuilderMidiEditorRegion;
 use crate::shell::views::shell::BuilderShellRegion;
 
 /// Composes the shell region. All other extensions are reached through their
@@ -29,35 +23,17 @@ impl AppExtension {
         Self { shell: Some(shell) }
     }
 
-    /// Draws the core extension and all registered regions.
+    /// Draws the composed shell.
     pub fn draw_with(
         &self,
         state: &mut CoreUiState<'_>,
         ui: UiBuilder,
     ) -> Task<Result<UiBuilder, ExtensionError>> {
-        let shell = self
-            .shell
-            .clone()
-            .unwrap_or_else(|| self.shell())
-            .draw(state, ui.child());
-        Task::new(async move {
-            let mut ui = ui;
-            ui.add(shell.await?);
-            Ok(ui)
-        })
+        let shell = self.shell.clone().unwrap_or_else(|| self.shell());
+        Task::ready(Ok(shell.draw(state, ui.child())))
     }
 
     fn shell(&self) -> Arc<dyn ShellRegion> {
-        if let Some(shell) = &self.shell {
-            return shell.clone();
-        }
-        Arc::new(BuilderShellRegion::with_regions(
-            Arc::new(BuilderSidebarRegion),
-            Arc::new(BuilderArrangerRegion::default()),
-            Arc::new(BuilderAudioEditorRegion),
-            Arc::new(BuilderMidiEditorRegion::default()),
-            Arc::new(BuilderDeviceEditorRegion),
-            Arc::new(BuilderAutomationEditorRegion),
-        ))
+        Arc::new(BuilderShellRegion)
     }
 }

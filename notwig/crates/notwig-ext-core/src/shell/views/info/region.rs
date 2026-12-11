@@ -1,12 +1,10 @@
 //! Builder-based sidebar/info region.
 
+use crate::shell::ui_state::CoreUiState;
 use egui::emath::{Pos2, Rect, vec2};
+use notwig_ext_core::{ExtensionError, Task};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
-
-use crate::shell::regions::SidebarRegion;
-use crate::shell::ui_state::CoreUiState;
-use notwig_ext_core::{ExtensionError, Task};
 use teilbar_ui::UiBuilder;
 
 const TRACK_COLORS: [[u8; 3]; 30] = [
@@ -46,12 +44,8 @@ const TRACK_COLORS: [[u8; 3]; 30] = [
 #[derive(Clone, Copy, Default)]
 pub struct BuilderSidebarRegion;
 
-impl SidebarRegion for BuilderSidebarRegion {
-    fn draw(
-        &self,
-        state: &mut CoreUiState<'_>,
-        mut ui: UiBuilder,
-    ) -> Task<Result<UiBuilder, ExtensionError>> {
+impl BuilderSidebarRegion {
+    pub fn draw(&self, state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
         let theme = Theme::default();
         let width = ui.available_size().x.max(1.0);
         let height = ui.available_size().y.max(1.0);
@@ -89,7 +83,7 @@ impl SidebarRegion for BuilderSidebarRegion {
         state.ui.sidebar_scroll = scroll;
         panel.set_min_size(size);
         ui.add(panel);
-        Task::ready(Ok(ui))
+        ui
     }
 }
 

@@ -4,7 +4,6 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use crate::shell::regions::AudioEditorBottomPanelRegion;
 use teilbar::prelude::*;
 
 /// Draws the audio editor.
@@ -30,7 +29,7 @@ impl AudioEditor for CoreAudioEditor {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         crate::draw_with_core_state(ui, |state, ui| {
-            crate::block_on(crate::shell::BuilderAudioEditorRegion.draw(state, ui))
+            Ok(crate::shell::BuilderAudioEditorRegion.draw(state, ui))
         })
     }
 }
