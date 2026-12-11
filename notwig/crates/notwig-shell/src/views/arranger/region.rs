@@ -75,6 +75,11 @@ impl ArrangerRegion for BuilderArrangerRegion {
             UiColor::rgba(20, 20, 22, 255),
             0.0,
         );
+        canvas.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, vec2(size.x, 2.0)),
+            UiColor::rgb(60, 60, 60),
+            0.0,
+        );
         canvas.set_min_size(size);
 
         let lane_left = area.left() + header_width;

@@ -29,6 +29,18 @@ impl SidebarRegion for BuilderSidebarRegion {
             theme.panel_light,
             0.0,
         );
+        // Baseline pane border: 1px top and right edge.
+        let border = UiColor::rgb(60, 60, 60);
+        panel.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, vec2(width, 1.0)),
+            border,
+            0.0,
+        );
+        panel.paint_rect_filled(
+            Rect::from_min_size(Pos2::new(width - 1.0, 0.0), vec2(1.0, height)),
+            border,
+            0.0,
+        );
         let mut scroll = state.ui.sidebar_scroll;
         notwig_ui::widgets::scroll_area(
             &mut panel,
