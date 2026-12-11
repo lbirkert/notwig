@@ -915,18 +915,24 @@ impl GuestLayoutEngine {
                 egui::FontData::from_owned(font.data.clone()).into(),
             );
         }
-        if !assets.families.is_empty() {
-            definitions.families.clear();
-            for family in &assets.families {
-                let family_name = match family.name.as_str() {
-                    "Monospace" => FontFamily::Monospace,
-                    "Proportional" => FontFamily::Proportional,
-                    name => FontFamily::Name(Arc::from(name)),
-                };
-                definitions
-                    .families
-                    .insert(family_name, family.fonts.clone());
+        for family in &assets.families {
+            let family_name = match family.name.as_str() {
+                "Monospace" => FontFamily::Monospace,
+                "Proportional" => FontFamily::Proportional,
+                name => FontFamily::Name(Arc::from(name)),
+            };
+            // Keep epaint's default fonts as trailing fallbacks. Replacing the
+            // family outright makes every symbol outside the supplied fonts
+            // (arrows, bullets, ellipsis, ...) emit a missing-glyph warning on
+            // every measured frame and render as an empty box.
+            let entry = definitions.families.entry(family_name).or_default();
+            let mut merged = family.fonts.clone();
+            for font in entry.iter() {
+                if !merged.contains(font) {
+                    merged.push(font.clone());
+                }
             }
+            *entry = merged;
         }
         self.context.set_fonts(definitions);
         self.context.set_pixels_per_point(assets.pixels_per_point);

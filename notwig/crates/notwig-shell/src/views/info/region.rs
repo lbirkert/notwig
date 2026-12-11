@@ -1000,24 +1000,52 @@ fn device_content(
             }
             ui.add(taps);
             let mut settings = ui.row(4.0, Padding::ZERO);
-            if settings
-                .button_with_id(
-                    "info.eq.resolution",
-                    format!("Res {}", state.ui.analyzer_resolution),
-                )
-                .pressed()
-            {
-                state.ui.analyzer_resolution = (state.ui.analyzer_resolution + 1) % 4 + 1;
+            let resolution_labels = ["Low", "Medium", "High"];
+            let (mut resolution, mut resolution_open) = state
+                .ui
+                .combo_states
+                .get("info.analyzer.resolution")
+                .copied()
+                .unwrap_or((state.ui.analyzer_resolution.min(2) as usize, false));
+            settings.label_with_style("Resolution", muted(theme));
+            let _ = teilbar_ui::widgets::combo_box_sized(
+                &mut settings,
+                "info.analyzer.resolution",
+                &mut resolution,
+                &mut resolution_open,
+                &resolution_labels,
+                72.0,
+            );
+            if resolution != state.ui.analyzer_resolution.min(2) as usize {
+                state.ui.analyzer_resolution = resolution;
             }
-            if settings
-                .button_with_id(
-                    "info.eq.speed",
-                    format!("Speed {}", state.ui.analyzer_speed),
-                )
-                .pressed()
-            {
-                state.ui.analyzer_speed = (state.ui.analyzer_speed + 1) % 4 + 1;
+            state.ui.combo_states.insert(
+                "info.analyzer.resolution".to_owned(),
+                (resolution, resolution_open),
+            );
+            let speed_labels = ["Slow", "Medium", "Fast"];
+            let (mut speed, mut speed_open) = state
+                .ui
+                .combo_states
+                .get("info.analyzer.speed")
+                .copied()
+                .unwrap_or((state.ui.analyzer_speed.min(2) as usize, false));
+            settings.label_with_style("Speed", muted(theme));
+            let _ = teilbar_ui::widgets::combo_box_sized(
+                &mut settings,
+                "info.analyzer.speed",
+                &mut speed,
+                &mut speed_open,
+                &speed_labels,
+                72.0,
+            );
+            if speed != state.ui.analyzer_speed.min(2) as usize {
+                state.ui.analyzer_speed = speed;
             }
+            state
+                .ui
+                .combo_states
+                .insert("info.analyzer.speed".to_owned(), (speed, speed_open));
             if settings
                 .button_with_id(
                     "info.eq.tilt",
