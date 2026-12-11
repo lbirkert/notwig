@@ -473,6 +473,32 @@ impl CoreArranger {
             canvas.overlay(marker, marker_rect);
         }
 
+        let group_anchor_start = if pointer_down && state.state.selection.clips.len() > 1 {
+            press_origin.and_then(|origin| {
+                state.state.selection.clips.iter().find_map(|id| {
+                    let clip = state.doc.arranger.clips.get(id)?;
+                    let row = state.track_rows.get(&clip.track_id)?;
+                    let left = state
+                        .state
+                        .viewport
+                        .beat_to_x(clip.range.start, lane_left)
+                        .max(lane_left);
+                    let right = state
+                        .state
+                        .viewport
+                        .beat_to_x(clip.range.end, lane_left)
+                        .min(lane_left + lane_width);
+                    let rect = Rect::from_min_max(
+                        Pos2::new(left, row.top() + 4.0),
+                        Pos2::new(right, row.bottom() - 4.0),
+                    );
+                    rect.contains(origin).then_some(clip.range.start)
+                })
+            })
+        } else {
+            None
+        };
+
         let mut row_y = body_top - scroll_y;
         for (index, (track_id, depth)) in tracks.iter().enumerate() {
             let is_master = master_ids.contains(track_id);
@@ -877,8 +903,31 @@ impl CoreArranger {
                 } else {
                     egui::Vec2::ZERO
                 };
-                let clip_rect = if pointer_down && pressed_here {
-                    base_rect.translate(drag_delta)
+                let group_preview =
+                    group_anchor_start.is_some() && state.state.selection.clips.contains(&clip.id);
+                let anchor_start = group_anchor_start.unwrap_or(clip.range.start);
+                let preview_delta = if pointer_down && (pressed_here || group_preview) {
+                    let bypass = ui.input().shift || ui.input().alt;
+                    if bypass {
+                        vec2(drag_delta.x, if group_preview { 0.0 } else { drag_delta.y })
+                    } else {
+                        let delta_beats = f64::from(drag_delta.x)
+                            / f64::from(state.state.viewport.pixels_per_beat.max(0.001));
+                        let target = crate::shell::beats_to_time(
+                            (anchor_start.as_f64() + delta_beats).max(0.0),
+                        );
+                        let snapped = snap_beat(state, target, false);
+                        let snapped_delta = (snapped.as_f64() - anchor_start.as_f64()) as f32;
+                        vec2(
+                            snapped_delta * state.state.viewport.pixels_per_beat,
+                            if group_preview { 0.0 } else { drag_delta.y },
+                        )
+                    }
+                } else {
+                    egui::Vec2::ZERO
+                };
+                let clip_rect = if pointer_down && (pressed_here || group_preview) {
+                    base_rect.translate(preview_delta)
                 } else {
                     base_rect
                 };
@@ -910,23 +959,37 @@ impl CoreArranger {
                         color: theme.text,
                     },
                 );
-                let handle = Rect::from_min_max(
-                    Pos2::new(base_rect.right() - 6.0, base_rect.top()),
-                    Pos2::new(base_rect.right(), base_rect.bottom()),
-                );
-                let mut handle_ui = canvas.child_at(handle);
-                handle_ui.paint_rect_filled(
-                    Rect::from_min_size(Pos2::ZERO, handle.size()),
-                    theme.selection,
-                    2.0,
-                );
-                canvas.overlay(handle_ui, handle);
-                if pointer_pressed && pointer.is_some_and(|pos| handle.contains(pos)) {
-                    *resize = Some(ClipResize {
-                        clip_id: clip.id,
-                        start: clip.range.start,
-                        end: clip.range.end,
-                    });
+                for (edge, handle) in [
+                    (
+                        ResizeEdge::Start,
+                        Rect::from_min_max(
+                            Pos2::new(base_rect.left(), base_rect.top()),
+                            Pos2::new(base_rect.left() + 6.0, base_rect.bottom()),
+                        ),
+                    ),
+                    (
+                        ResizeEdge::End,
+                        Rect::from_min_max(
+                            Pos2::new(base_rect.right() - 6.0, base_rect.top()),
+                            Pos2::new(base_rect.right(), base_rect.bottom()),
+                        ),
+                    ),
+                ] {
+                    let mut handle_ui = canvas.child_at(handle);
+                    handle_ui.paint_rect_filled(
+                        Rect::from_min_size(Pos2::ZERO, handle.size()),
+                        theme.selection,
+                        2.0,
+                    );
+                    canvas.overlay(handle_ui, handle);
+                    if pointer_pressed && pointer.is_some_and(|pos| handle.contains(pos)) {
+                        *resize = Some(ClipResize {
+                            clip_id: clip.id,
+                            start: clip.range.start,
+                            end: clip.range.end,
+                            edge,
+                        });
+                    }
                 }
                 let response = canvas.overlay_with_response(
                     clip_ui,
@@ -1889,13 +1952,40 @@ impl CoreArranger {
                     state.state.viewport.x_to_beat(pos.x, lane_left)
                 });
                 let bypass = ui.input().shift || ui.input().alt;
-                let end = snap_beat(state, beat, bypass)
-                    .max(active.start + notwig_core::TimeMus::new(1, 16));
-                if let Ok(range) = notwig_core::RangeMus::new(active.start, end) {
-                    state.emit(UiIntent::EditClipRange {
-                        clip_id: active.clip_id,
-                        range,
-                    });
+                let beat = snap_beat(state, beat, bypass);
+                let (start, end) = match active.edge {
+                    ResizeEdge::Start => (
+                        beat.max(notwig_core::TimeMus::zero())
+                            .min(active.end - notwig_core::TimeMus::new(1, 16)),
+                        active.end,
+                    ),
+                    ResizeEdge::End => (
+                        active.start,
+                        beat.max(active.start + notwig_core::TimeMus::new(1, 16)),
+                    ),
+                };
+                if let Ok(range) = notwig_core::RangeMus::new(start, end) {
+                    let audio_trim_start = active.edge == ResizeEdge::Start
+                        && start < active.start
+                        && state
+                            .doc
+                            .arranger
+                            .clips
+                            .get(&active.clip_id)
+                            .is_some_and(|clip| {
+                                matches!(clip.payload, notwig_core::ClipPayload::Audio(_))
+                            });
+                    if audio_trim_start {
+                        state.emit(UiIntent::SetClipRange {
+                            clip_id: active.clip_id,
+                            range,
+                        });
+                    } else {
+                        state.emit(UiIntent::EditClipRange {
+                            clip_id: active.clip_id,
+                            range,
+                        });
+                    }
                 }
             }
             *stored_press = None;
@@ -1925,11 +2015,18 @@ struct TrackDrag {
     target: usize,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ResizeEdge {
+    Start,
+    End,
+}
+
+#[derive(Debug)]
 struct ClipResize {
     clip_id: notwig_core::ClipId,
     start: notwig_core::TimeMus,
     end: notwig_core::TimeMus,
+    edge: ResizeEdge,
 }
 
 fn collect_visible_tracks(
