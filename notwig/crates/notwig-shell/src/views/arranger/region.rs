@@ -1301,6 +1301,78 @@ impl ArrangerRegion for BuilderArrangerRegion {
             state.ui.state.viewport.start = crate::beats_to_time(start);
         }
 
+        // Snap and grid controls occupy the reserved strip at the end of the
+        // scrollbar row, matching the original timeline controls.
+        let snap_height = 16.0_f32.min(scroll_rect.height()).max(14.0);
+        let snap_top = scroll_rect.center().y - snap_height * 0.5;
+        let snap_rect = Rect::from_min_size(
+            Pos2::new(area.right() - 62.0, snap_top),
+            vec2(20.0, snap_height),
+        );
+        let grid_rect = Rect::from_min_size(
+            Pos2::new(snap_rect.right() + 4.0, snap_top),
+            vec2(38.0, snap_height),
+        );
+        let snap_text = if state.ui.state.snap.enabled {
+            "S"
+        } else {
+            "-"
+        };
+        let snap_response = canvas.add_with_response(
+            {
+                let mut snap = canvas.child_at(snap_rect);
+                snap.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, snap_rect.size()),
+                    if state.ui.state.snap.enabled {
+                        theme.accent_dim
+                    } else {
+                        theme.panel_light
+                    },
+                    3.0,
+                );
+                snap.label_centered(
+                    snap_text,
+                    UiTextStyle {
+                        font: UiFont::proportional(10.0),
+                        color: theme.text,
+                    },
+                    snap_rect.size(),
+                );
+                snap
+            },
+            "arranger.snap",
+        );
+        if snap_response.pressed() {
+            state.ui.state.snap.enabled = !state.ui.state.snap.enabled;
+        }
+        let snap_step = notwig_ext_core::snap_step_label(
+            state.ui.state.snap.step(ppb, state.doc.meta.bar_length()),
+            state.doc.meta.bar_length(),
+        );
+        let mut grid = canvas.child_at(grid_rect);
+        grid.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, grid_rect.size()),
+            theme.panel_light,
+            3.0,
+        );
+        grid.label_centered(
+            snap_step,
+            UiTextStyle {
+                font: UiFont::monospace(10.0),
+                color: theme.text,
+            },
+            grid_rect.size(),
+        );
+        let grid_response = canvas.add_with_response(grid, "arranger.grid");
+        if grid_response.pressed() {
+            let levels = notwig_ext_core::SNAP_LEVELS;
+            let current = levels
+                .iter()
+                .position(|level| *level == state.ui.state.snap.level)
+                .unwrap_or(0);
+            state.ui.state.snap.level = levels[(current + 1) % levels.len()];
+        }
+
         let pending_drag = {
             self.track_drag
                 .lock()
