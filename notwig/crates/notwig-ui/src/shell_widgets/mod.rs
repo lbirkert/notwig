@@ -1,11 +1,11 @@
-pub(crate) mod brand;
-pub(crate) mod drop_target;
-pub(crate) mod icons;
-pub(crate) mod theme;
-pub(crate) mod timeline;
+pub mod brand;
+pub mod drop_target;
+pub mod icons;
+pub mod theme;
+pub mod timeline;
 
-pub(crate) use crate::{area, line_editor, timeline_grid};
-pub(crate) use notwig_core::beats_to_time;
+pub use crate::{area, line_editor, timeline_grid};
+pub use notwig_core::beats_to_time;
 pub use notwig_core::{
     SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, snap_step_label, snap_time,
 };
