@@ -24,10 +24,7 @@ mod selection;
 mod shortcuts;
 mod splash;
 
-pub use region::{
-    BuilderShellRegion, CoreAppBar, CoreCommandPalette, CoreStatusBar, CoreTopBar, RealWindows,
-    SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH,
-};
+pub use region::{BuilderShellRegion, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH};
 
 /// Host-owned UI state shared by the extension regions.
 ///

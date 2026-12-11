@@ -18,12 +18,9 @@ pub struct AppEp;
 /// The single root extension. It composes the whole application by calling
 /// every other extension point recursively; no host crate performs layout.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct CoreShell;
+pub struct CoreApp;
 
-/// Backwards-compatible name for the root extension.
-pub type CoreApp = CoreShell;
-
-impl App for CoreShell {
+impl App for CoreApp {
     async fn draw(
         &self,
         cx: &ExtensionContext,
@@ -49,14 +46,8 @@ impl App for CoreShell {
                 std::sync::Arc::new(
                     crate::shell::views::automation::region::BuilderAutomationEditorRegion,
                 ),
-            )
-            .with_panes(
-                std::sync::Arc::new(crate::shell::views::shell::CoreAppBar),
-                std::sync::Arc::new(crate::shell::views::shell::CoreTopBar),
-                std::sync::Arc::new(crate::shell::views::shell::CoreStatusBar),
-                std::sync::Arc::new(crate::shell::views::shell::RealWindows),
-                std::sync::Arc::new(crate::shell::views::shell::CoreCommandPalette),
             );
+
             crate::block_on(shell.draw(state, ui))
         })
     }
@@ -65,5 +56,5 @@ impl App for CoreShell {
 /// Registers the app shell point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(AppEp);
-    pack.adds(AppEp, || CoreShell);
+    pack.adds(AppEp, || CoreApp);
 }

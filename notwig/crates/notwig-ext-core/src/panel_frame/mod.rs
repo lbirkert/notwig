@@ -1,4 +1,4 @@
-pub use crate::extensions::extension_panel::panel_frame::*;
+pub use crate::device_panel::panel_frame::*;
 
 mod bridge;
 pub use bridge::{apply_theme, run_frame, set_param_normalized, set_param_value};
@@ -8,9 +8,9 @@ pub fn run_bottom_panel_frame(
     context: &egui::Context,
     input: notwig_ext_core::PanelInput,
     theme: &notwig_ext_core::ThemeSnapshot,
-    mut draw: impl FnMut(&mut egui::Ui) -> notwig_ext_core::BottomPanelResponse,
+    mut draw: impl FnMut(&mut egui::Ui) -> notwig_ext_core::BottomPanelDrawResponse,
 ) -> Result<notwig_ext_core::BottomPanelFrame, crate::ExtensionError> {
-    let mut response = notwig_ext_core::BottomPanelResponse::none();
+    let mut response = notwig_ext_core::BottomPanelDrawResponse::none();
     let panel = bridge::run_frame(context, input, theme, |ui| {
         response = draw(ui);
     });

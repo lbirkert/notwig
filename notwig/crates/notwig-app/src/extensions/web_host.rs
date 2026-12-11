@@ -7,8 +7,8 @@ use notwig_core::dsp::devices::{DeviceProcessor, Latency, ProcessContext, Proces
 use notwig_core::dsp::graph::{CompiledPlan, GraphError, PlanDevice};
 use notwig_core::dsp::{DeviceFactory, DeviceSpec};
 use notwig_core::{DeviceDrawContext, DevicePanelHost, ParamId, ParamValue};
+use notwig_ext_core::audio_editor::AudioSubEditorHost;
 use notwig_ext_core::device::{decode_device_spec, encode_note_events, param_id_for};
-use notwig_ext_core::extensions::extension_audio::AudioSubEditorHost;
 use notwig_ext_core::{
     AudioSubEditorContext, AudioSubEditorDescriptor, AudioSubEditorFrame, BottomPanelContext,
     BottomPanelFrame, CommandContext, CommandDescriptor, CommandEffect, PanelFrame,

@@ -9,7 +9,7 @@
 extern crate self as notwig_ext_api;
 extern crate self as notwig_ext_core;
 
-pub use extensions::{DeviceDrawContext, PanelAction, ThemeSnapshot};
+pub use device_panel::{DeviceDrawContext, PanelAction, ThemeSnapshot};
 pub use notwig_core;
 pub use notwig_core::AudioWaveformColumn;
 pub use notwig_core::{AudioSubEditorSelectionActions, AudioWaveformPreview, CurveTarget};
@@ -23,7 +23,7 @@ pub use teilbar_ext;
 pub use extensions::{
     AUDIO_SUB_EDITOR_POINT, AudioSubEditorClip, AudioSubEditorContext, AudioSubEditorDescriptor,
     AudioSubEditorFrame, AudioSubEditorHost, AudioSubEditorResponse, BottomPanelContext,
-    BottomPanelDescriptor, BottomPanelFrame, BottomPanelHost, BottomPanelResponse,
+    BottomPanelDescriptor, BottomPanelDrawResponse, BottomPanelFrame, BottomPanelHost,
     CORE_EXTENSION_ID, CORE_EXTENSION_NAME, CommandContext, CommandDescriptor, CommandEdit,
     CommandEffect, CommandFocus, CommandId, CommandSelection, CommandTimeSelection,
     CommandUiRequest, CursorIcon, DeviceMeterSnapshot, DevicePanelHost,
@@ -65,7 +65,7 @@ pub mod dsp_load;
 pub mod extension_bottom_panel;
 pub mod extensions;
 pub mod shell;
-pub use extensions::{extension_audio, extension_bottom, extension_command, extension_target};
+pub use extensions::target;
 pub mod frame;
 pub mod help;
 pub mod index;
@@ -89,7 +89,7 @@ pub use config::{CONFIG_VERSION, DEFAULT_INDEX_URL, ExtensionConfig};
 pub use device::{
     DeviceExtension, decode_device_spec, encode_device_spec, encode_note_events, param_id_for,
 };
-pub use extensions::extension_panel::panel_frame::{
+pub use device_panel::panel_frame::{
     MAX_PANEL_FRAME_BYTES, PanelEvent, PanelFrame, PanelImage, PanelInput, PanelMesh,
     PanelModifiers, PanelPointerButton, PanelPrimitive, PanelTextureDelta, PanelTextureOptions,
     PanelVertex,
@@ -105,7 +105,7 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
     author: "notwig",
 };
 
-pub use app::{App, AppEp, CoreApp, CoreShell};
+pub use app::{App, AppEp, CoreApp};
 pub use app_bar::{AppBar, AppBarEp, CoreAppBar};
 pub use arranger::{Arranger, ArrangerEp, CoreArranger};
 pub use audio_editor::{AudioEditor, AudioEditorEp, CoreAudioEditor};

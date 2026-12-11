@@ -141,14 +141,18 @@ await to satisfy that rewrite — it is not a yield point and does no work.
 
 ## 6. Anti-patterns
 
+- **STRICT: accessing another extension through its implementation type.**
+  Never construct, store, or call another extension's concrete struct or
+  `Arc<dyn Trait>` implementation. Always use its extension point and trait
+  handle: `cx.extension(StatusBarEp)`, `cx.extensions(...)`. This applies to
+  the root/shell extension too — composition is done with extension calls,
+  not by passing implementation objects around.
 - A `PaneDrawer`-style registry in `SharedState` that implementations fetch and
   call. Register a real implementation of the trait instead.
 - Macros that paper over a one-off layout or dispatch problem. Keep the
   extension system macro-generated (`teilbar_ext_trait`, `teilbar_ext_point`,
   `teilbar_ext_pack`); do not add local dispatch macros for panes.
 - Long flat re-export lists when a prelude exists.
-- A pane that reaches into another pane's implementation type. It should call
-  that pane's point.
 - Drawing logic in `main.rs` or the window struct. The host sets up the runtime
   and input; extensions draw.
 - `guest_egui` or raw `egui` widgets inside `UiBuilder` panes when an

@@ -1,6 +1,6 @@
 #![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 
-use notwig_ext_core::extension_command::{CommandContext, CommandDescriptor, CommandEffect};
+use notwig_ext_core::commands::{CommandContext, CommandDescriptor, CommandEffect};
 use notwig_ext_core::{
     AppEp, AudioEditorBottomPanelEp, AudioSubEditorEp, BottomPanelEp, Command, CommandsEp, PACK,
 };

@@ -9,16 +9,13 @@ pub trait AudioSubEditor {
     async fn descriptor(
         &self,
         cx: &ExtensionContext,
-    ) -> Result<
-        notwig_ext_core::extensions::extension_audio::AudioSubEditorDescriptor,
-        ExtensionError,
-    >;
+    ) -> Result<notwig_ext_core::audio_editor::AudioSubEditorDescriptor, ExtensionError>;
 
     async fn draw(
         &self,
         cx: &ExtensionContext,
-        context: notwig_ext_core::extensions::extension_audio::AudioSubEditorContext,
-    ) -> Result<notwig_ext_core::extensions::extension_audio::AudioSubEditorFrame, ExtensionError>;
+        context: notwig_ext_core::audio_editor::AudioSubEditorContext,
+    ) -> Result<notwig_ext_core::audio_editor::AudioSubEditorFrame, ExtensionError>;
 }
 
 /// Stable host point id for audio sub-editors.

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use notwig_ext_core::extensions::extension_audio::AudioSubEditorHost;
+use notwig_ext_core::audio_editor::AudioSubEditorHost;
 use notwig_ext_core::{
     AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext, BottomPanelFrame,
 };

@@ -84,12 +84,19 @@ application. Work pane by pane until every measured diff is zero.
 
 This is the composition model. Do not reintroduce the old indirection.
 
-1. **One singleton root extension.** `CoreShell` implements `App` and is the
+1. **STRICT: never access another extension through its implementation type.**
+   Extension code must only reach other extensions via their traits and points
+   (`cx.extension(StatusBarEp)`, `cx.extensions(...)`, or a direct trait call on
+   a handle). Passing `Arc<dyn ...Region>` implementations around, constructing
+   another extension's struct, or calling a concrete implementation's `draw` is
+   forbidden — even from the root extension. Layout helpers call points, not
+   implementation objects.
+2. **One singleton root extension.** `CoreApp` implements `App` and is the
    only implementation of `AppEp`. It composes the whole application by calling
    every other extension point recursively. The host calls only
    `cx.extension(AppEp).draw(builder)`; `notwig-shell` is a facade of re-exports
    and contains no extension calls or layout logic.
-2. **Extensions are implemented sanely.** Keep `CoreArranger`, `CoreSidebar`,
+3. **Extensions are implemented sanely.** Keep `CoreArranger`, `CoreSidebar`,
    `CoreAppBar` and every other `Core*` implementation in `notwig-ext-core`.
    Their `draw` methods own the drawing: they call the pane's drawing code
    directly. `notwig-ext-core` owns that drawing code as well, so the
