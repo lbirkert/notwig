@@ -1860,7 +1860,7 @@ impl HelpDrawer {
                                     ui.label_with_style(
                                         format!(
                                             "{}  {} — {}",
-                                            super::help::binding_label(
+                                            crate::help_drawer::binding_label(
                                                 &state.ui.shortcuts,
                                                 spec.command
                                             ),

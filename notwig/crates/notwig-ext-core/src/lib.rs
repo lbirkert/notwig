@@ -66,6 +66,7 @@ pub mod device;
 pub mod device_browser;
 pub mod device_editor;
 pub mod device_panel;
+pub mod app_ui_state;
 pub mod drawers;
 pub mod dsp_load;
 pub mod extension_bottom_panel;
