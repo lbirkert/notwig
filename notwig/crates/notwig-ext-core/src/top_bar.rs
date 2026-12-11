@@ -27,7 +27,6 @@ impl TopBar for CoreTopBar {
         _cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        ::core::future::ready(()).await;
         crate::shell::views::shell::chrome_drawers::TopBarDrawer::draw(&mut ui);
         Ok(ui)
     }

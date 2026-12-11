@@ -24,7 +24,6 @@ impl AudioEditorBottomPanel for CoreAudioEditorBottomPanel {
         _cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        ::core::future::ready(()).await;
         Ok(ui)
     }
 }

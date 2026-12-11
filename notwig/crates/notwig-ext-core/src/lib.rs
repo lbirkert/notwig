@@ -5,6 +5,9 @@
 //! has no legacy extension registry, ABI, or lifecycle of its own.
 
 #![deny(unsafe_code)]
+// Extension trait methods are async by contract; their bodies are often
+// synchronous. Keeping the bodies free of fake awaits is intentional.
+#![allow(clippy::unused_async_trait_impl)]
 
 extern crate self as notwig_ext_api;
 extern crate self as notwig_ext_core;

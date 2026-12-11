@@ -97,9 +97,9 @@ The context type is `ExtensionContext` (formerly `Cx`); the proc-macro
 recognises it as the task context. The registry/RPC view is `RegistryContext`.
 `teilbar::prelude` re-exports `teilbar_ext::prelude::*` and
 `teilbar_ui::prelude::*` under the `ui` feature, including the macros,
-`ExtensionContext`, `ExtensionError` and `UiBuilder`. A bare
-`::core::future::ready(()).await;` in a trait implementation is only a no-op
-await to satisfy that rewrite — it is not a yield point and does no work.
+`ExtensionContext`, `ExtensionError` and `UiBuilder`. An `async fn` body may
+be entirely synchronous — the macro rewrite to `fn -> impl Future` supports it;
+do not add fake awaits such as `::core::future::ready(()).await`.
 
 ## 4. State discipline
 

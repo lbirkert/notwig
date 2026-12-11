@@ -29,7 +29,6 @@ impl DeviceEditor for CoreDeviceEditor {
         _cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        ::core::future::ready(()).await;
         crate::draw_with_core_state(ui, |state, ui| {
             crate::block_on(crate::shell::BuilderDeviceEditorRegion.draw(state, ui))
         })

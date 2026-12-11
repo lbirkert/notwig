@@ -27,7 +27,6 @@ impl ExtensionBottomPanel for CoreExtensionBottomPanel {
         _cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        ::core::future::ready(()).await;
         crate::core_ui_state::<crate::shell::CoreUiState<'_>, _>(|state| {
             let Some(panel_id) = state.ui.extension_bottom_panel.clone() else {
                 return;

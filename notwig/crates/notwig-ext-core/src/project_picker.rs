@@ -27,7 +27,6 @@ impl ProjectPicker for CoreProjectPicker {
         _cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        ::core::future::ready(()).await;
         Ok(ui)
     }
 }

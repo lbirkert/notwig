@@ -27,7 +27,6 @@ impl Recovery for CoreRecovery {
         _cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        ::core::future::ready(()).await;
         Ok(ui)
     }
 }

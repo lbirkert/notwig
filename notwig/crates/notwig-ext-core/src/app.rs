@@ -26,7 +26,6 @@ impl App for CoreApp {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        ::core::future::ready(()).await;
         let _ = cx;
         crate::draw_with_core_state(ui, |state, ui| {
             let shell = crate::shell::views::shell::BuilderShellRegion::with_regions(

@@ -27,7 +27,6 @@ impl StatusBar for CoreStatusBar {
         _cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        ::core::future::ready(()).await;
         crate::shell::views::shell::chrome_drawers::StatusBarDrawer::draw(&mut ui);
         Ok(ui)
     }
