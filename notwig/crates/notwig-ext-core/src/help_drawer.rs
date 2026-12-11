@@ -2,7 +2,7 @@
 
 use crate::shell::commands::{ShortcutCommand, Shortcuts};
 
-pub(super) fn binding_label(shortcuts: &Shortcuts, command: ShortcutCommand) -> String {
+pub(crate) fn binding_label(shortcuts: &Shortcuts, command: ShortcutCommand) -> String {
     let bindings = shortcuts.bindings(command);
     if bindings.is_empty() {
         "Unassigned".to_owned()

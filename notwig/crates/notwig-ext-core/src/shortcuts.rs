@@ -416,7 +416,7 @@ impl AppUiState {
             self.emit(UiIntent::Quit);
         }
         if forced.is_none() {
-            let extension_commands = self.commands.extension_commands();
+            let extension_commands = self.commands.clone();
             if extension_commands
                 .iter()
                 .any(|command| self.shortcuts.was_pressed_id(ctx, &command.id))

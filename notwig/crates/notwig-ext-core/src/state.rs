@@ -109,7 +109,7 @@ use crate::audio_editor::ClipEditorState;
 use crate::automation::AutomationEditorState;
 use crate::device_editor::DeviceBrowserState;
 use crate::midi_editor::MidiEditorState;
-use crate::shell::commands::{CommandRegistry, Shortcuts};
+use crate::shell::commands::Shortcuts;
 use crate::shell::drop_target::DragPreview;
 use crate::shell::intent::UiIntent;
 use crate::shell::runtime::RuntimeView;
@@ -174,7 +174,7 @@ pub struct AppUiState {
     pub settings_category: crate::settings::SettingsCategory,
     pub audio_draft: crate::shell::runtime::AudioSettingsValue,
     pub(crate) shortcuts: Shortcuts,
-    pub(crate) commands: CommandRegistry,
+    pub(crate) commands: Vec<notwig_ext_core::CommandDescriptor>,
     pub(crate) command_palette: Option<command_palette::CommandPaletteState>,
     pub(crate) pending_builtin_command: Option<crate::shell::commands::ShortcutCommand>,
     pub(crate) shortcut_editor: crate::shell::commands::ShortcutEditorState,
@@ -208,7 +208,7 @@ pub struct AppUiState {
     pub analyzer_speed: usize,
     pub analyzer_tilt: f32,
     pub analyzer_range: (f32, f32),
-    top_file_open: bool,
+    pub(crate) top_file_open: bool,
     initialized: bool,
     pub window_rects: BTreeMap<String, egui::Rect>,
 }
@@ -259,7 +259,7 @@ impl Default for AppUiState {
             settings_category: crate::settings::SettingsCategory::Audio,
             audio_draft: crate::shell::runtime::AudioSettingsValue::default(),
             shortcuts: Shortcuts::default(),
-            commands: CommandRegistry::new(),
+            commands: Vec::new(),
             command_palette: None,
             pending_builtin_command: None,
             shortcut_editor: crate::shell::commands::ShortcutEditorState::default(),
@@ -435,14 +435,14 @@ impl AppUiState {
 
     pub fn set_shortcuts(&mut self, shortcuts: Shortcuts) {
         self.shortcuts = shortcuts;
-        let extension_commands = self.commands.extension_commands();
+        let extension_commands = self.commands.clone();
         self.shortcuts.add_defaults(&extension_commands);
     }
 
     /// Replaces the extension command catalog and adds missing default
     /// bindings. Built-in commands remain authoritative.
     pub fn set_extension_commands(&mut self, commands: Vec<notwig_ext_core::CommandDescriptor>) {
-        self.commands.replace_extension_commands(commands.clone());
+        self.commands = commands.clone();
         self.shortcuts.add_defaults(&commands);
     }
 
@@ -470,7 +470,7 @@ impl AppUiState {
 
     /// Returns the resolved command catalog.
     #[must_use]
-    pub fn commands(&self) -> &CommandRegistry {
+    pub fn commands(&self) -> &[notwig_ext_core::CommandDescriptor] {
         &self.commands
     }
 
