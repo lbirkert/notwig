@@ -139,6 +139,28 @@ do not add fake awaits such as `::core::future::ready(()).await`.
   either register a default implementation or handle the missing case in the
   caller. Do not invent a "drawer registry" in shared state.
 
+## 5.1 UI extension structure (precise rules)
+
+- One file per extension: trait, point, and implementation, in that order. The
+  `draw` method contains the UI add-on so it can be read directly.
+- Compose children only with `cx.extension(ChildEp).draw(child)`. Never reach
+  another extension through its concrete struct or a stored trait object.
+- Use `ui_scope!(ui.row(...), { ... })` / `ui_scope!(ui.column(...), { ... })`
+  for nested UI. Do not manually create a child builder, fill it, then call
+  `ui.add(child)`.
+- A large `draw` may be split into private helper methods on the same
+  extension struct in a separate `impl` block. That is the only indirection
+  allowed; reusable widgets are the other. No registry, drawer, or region
+  abstraction.
+- Do not model drawing as "panels". `UiBuilder` already provides input, style,
+  fonts and painting; serialized panel frames and guest egui contexts are
+  redundant. Extensions draw directly into the host builder.
+- Use state only when the drawing contract needs host-owned data that cannot be
+  an argument. Access scoped state inline; do not add a helper just to pass it.
+- Async trait methods may be fully synchronous; no fake `ready(())` awaits.
+- Import `teilbar::prelude::*`; it provides `ExtensionContext`,
+  `ExtensionError`, `UiBuilder`, and the extension macros.
+
 ## 6. Anti-patterns
 
 - **STRICT: accessing another extension through its implementation type.**
