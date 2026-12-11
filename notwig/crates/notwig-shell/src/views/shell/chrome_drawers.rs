@@ -79,15 +79,19 @@ fn vertical_separator(row: &mut UiBuilder, height: f32) {
 
 fn action_button(ui: &mut UiBuilder, id: &str, text: &str) -> notwig_ui::Response {
     let theme = Theme::default();
+    let style = UiTextStyle {
+        font: UiFont::proportional(13.0),
+        color: theme.text_muted,
+    };
     let mut child = ui.child();
-    child.label_with_style(
-        text,
-        UiTextStyle {
-            font: UiFont::proportional(13.0),
-            color: theme.text_muted,
-        },
-    );
-    ui.add_with_response(child, id)
+    let mut hidden = style.clone();
+    hidden.color = UiColor::rgba(0, 0, 0, 0);
+    child.label_with_style(text, hidden);
+    let response = ui.add_with_response(child, id);
+    let mut label = ui.stack(Padding::ZERO);
+    label.label_centered(text, style, response.rect.size());
+    ui.overlay(label, response.rect.translate(vec2(9.0, 4.0)));
+    response
 }
 
 fn color32(color: egui::Color32) -> UiColor {
