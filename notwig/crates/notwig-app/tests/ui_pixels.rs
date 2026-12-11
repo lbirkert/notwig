@@ -1221,3 +1221,91 @@ fn combo_box_matches_egui_baseline() {
         "combo box differs in {differing} pixels (worst {worst})"
     );
 }
+
+#[test]
+fn combo_box_click_selects_option_like_egui() {
+    let ctx = egui::Context::default();
+    notwig_shell::configure(&ctx);
+    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 160.0));
+    let pointer = pos2(30.0, 12.0);
+    let press = egui::Event::PointerButton {
+        pos: pointer,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::default(),
+    };
+    let release = egui::Event::PointerButton {
+        pos: pointer,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::default(),
+    };
+
+    let mut egui_selected = 0usize;
+    let mut egui_open = false;
+    for events in [
+        vec![egui::Event::PointerMoved(pointer)],
+        vec![egui::Event::PointerMoved(pointer), press.clone()],
+        vec![egui::Event::PointerMoved(pointer), release.clone()],
+    ] {
+        let _ = ctx.run(
+            RawInput {
+                screen_rect: Some(rect),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ctx, |ui| {
+                        egui::ComboBox::from_id_salt("behaviour.combo")
+                            .selected_text(["One", "Two"][egui_selected])
+                            .show_ui(ui, |ui| {
+                                for (index, label) in ["One", "Two"].iter().enumerate() {
+                                    if ui
+                                        .selectable_label(egui_selected == index, *label)
+                                        .clicked()
+                                    {
+                                        egui_selected = index;
+                                    }
+                                }
+                            });
+                    });
+            },
+        );
+    }
+    let _ = &mut egui_open;
+
+    let mut builder_selected = 0usize;
+    let mut builder_open = false;
+    for input in [
+        UiInput {
+            pointer_pos: Some(pointer),
+            ..UiInput::default()
+        },
+        UiInput {
+            pointer_pos: Some(pointer),
+            pointer_down: true,
+            pointer_pressed: true,
+            ..UiInput::default()
+        },
+        UiInput {
+            pointer_pos: Some(pointer),
+            pointer_released: true,
+            ..UiInput::default()
+        },
+    ] {
+        let mut builder = UiBuilder::new(rect, input);
+        let _ = notwig_ui::widgets::combo_box(
+            &mut builder,
+            "behaviour.combo",
+            &mut builder_selected,
+            &mut builder_open,
+            &["One", "Two"],
+        );
+    }
+    assert_eq!(
+        egui_selected, builder_selected,
+        "combo selection differs: egui={egui_selected} builder={builder_selected}"
+    );
+}

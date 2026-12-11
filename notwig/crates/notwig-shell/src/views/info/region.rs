@@ -87,7 +87,7 @@ fn content(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, theme: Theme) {
 }
 
 fn track_content(
-    ui: &mut UiBuilder,
+    mut ui: &mut UiBuilder,
     state: &mut CoreUiState<'_>,
     theme: Theme,
     track_id: notwig_core::TrackId,
@@ -241,23 +241,40 @@ fn track_content(
         },
     );
     ui.add(arm_row);
-    let mut monitor = ui.row(4.0, Padding::ZERO);
-    for mode in [
+    let monitor_modes = [
         notwig_core::MonitorMode::Disabled,
         notwig_core::MonitorMode::Enabled,
         notwig_core::MonitorMode::LowLatency,
-    ] {
-        let label = mode.label();
-        if monitor
-            .button_with_id(format!("info.track.monitor.{label}"), label)
-            .pressed()
-        {
-            state
-                .ui
-                .emit(crate::intent::UiIntent::SetTrackMonitorMode { track_id, mode });
-        }
+    ];
+    let monitor_labels: Vec<&str> = monitor_modes.iter().map(|mode| mode.label()).collect();
+    let monitor_initial = monitor_modes
+        .iter()
+        .position(|mode| *mode == track.io.monitor)
+        .unwrap_or(0);
+    let (mut monitor_index, mut monitor_open) = state
+        .ui
+        .combo_states
+        .get("info.track.monitor")
+        .copied()
+        .unwrap_or((monitor_initial, false));
+    let _ = teilbar_ui::widgets::combo_box_sized(
+        &mut ui,
+        "info.track.monitor",
+        &mut monitor_index,
+        &mut monitor_open,
+        &monitor_labels,
+        120.0,
+    );
+    if monitor_index != monitor_initial {
+        state.ui.emit(crate::intent::UiIntent::SetTrackMonitorMode {
+            track_id,
+            mode: monitor_modes[monitor_index.min(monitor_modes.len() - 1)],
+        });
     }
-    ui.add(monitor);
+    state.ui.combo_states.insert(
+        "info.track.monitor".to_owned(),
+        (monitor_index, monitor_open),
+    );
     let input_channels = state
         .runtime
         .audio_settings
@@ -271,36 +288,62 @@ fn track_content(
         ui.label_with_style("No inputs configured in Audio Settings.", muted(theme));
     } else {
         ui.label_with_style("Audio input", muted(theme));
-        let mut inputs = ui.column(2.0, Padding::ZERO);
-        for (index, channel) in input_channels.iter().enumerate() {
-            let label = format!("{} · {}", channel.name, channel.format.label());
-            if inputs
-                .button_with_id(format!("info.track.input.{index}"), label)
-                .pressed()
-            {
-                state.ui.emit(crate::intent::UiIntent::SetTrackInput {
-                    track_id,
-                    input: Some(notwig_core::tracks::AudioInputRef {
-                        driver: channel.driver.clone(),
-                        device: channel.device.clone(),
-                        channel: channel.left_channel,
-                        channels: channel.format.channel_count(),
-                        right_channel: channel.right_channel,
-                    }),
-                });
-            }
-        }
-        ui.add(inputs);
-        if track.io.audio_input.is_some()
-            && ui
-                .button_with_id("info.track.input.clear", "Clear input")
-                .pressed()
-        {
+        let input_labels: Vec<String> = input_channels
+            .iter()
+            .map(|channel| format!("{} · {}", channel.name, channel.format.label()))
+            .collect();
+        let input_refs: Vec<Option<notwig_core::tracks::AudioInputRef>> = input_channels
+            .iter()
+            .map(|channel| {
+                Some(notwig_core::tracks::AudioInputRef {
+                    driver: channel.driver.clone(),
+                    device: channel.device.clone(),
+                    channel: channel.left_channel,
+                    channels: channel.format.channel_count(),
+                    right_channel: channel.right_channel,
+                })
+            })
+            .chain(std::iter::once(None))
+            .collect();
+        let input_options: Vec<&str> = input_labels
+            .iter()
+            .map(String::as_str)
+            .chain(std::iter::once("Clear input"))
+            .collect();
+        let input_initial = track
+            .io
+            .audio_input
+            .as_ref()
+            .and_then(|input| {
+                input_refs
+                    .iter()
+                    .position(|candidate| candidate.as_ref() == Some(input))
+            })
+            .unwrap_or(input_refs.len() - 1);
+        let (mut input_index, mut input_open) = state
+            .ui
+            .combo_states
+            .get("info.track.input")
+            .copied()
+            .unwrap_or((input_initial, false));
+        let _ = teilbar_ui::widgets::combo_box_sized(
+            &mut ui,
+            "info.track.input",
+            &mut input_index,
+            &mut input_open,
+            &input_options,
+            120.0,
+        );
+        if input_index != input_initial {
             state.ui.emit(crate::intent::UiIntent::SetTrackInput {
                 track_id,
-                input: None,
+                input: input_refs[input_index.min(input_refs.len() - 1)].clone(),
             });
         }
+        state
+            .ui
+            .combo_states
+            .insert("info.track.input".to_owned(), (input_index, input_open));
     }
     let mut colors = ui.row(2.0, Padding::ZERO);
     for (index, color) in [

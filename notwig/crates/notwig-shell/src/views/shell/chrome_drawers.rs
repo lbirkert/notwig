@@ -465,21 +465,36 @@ impl PaneDrawer for TopBarDrawer {
                 },
             );
             engine_row.spacer(vec2(36.0, 0.0));
-            if engine_row
-                .button_with_id("top.denominator", state.doc.meta.time_sig_den.to_string())
-                .pressed()
-            {
-                let values = [1u8, 2, 4, 8, 16, 32];
-                let current = state.doc.meta.time_sig_den;
-                let index = values
-                    .iter()
-                    .position(|value| *value == current)
-                    .unwrap_or(2);
+            let denominator_values = [1u8, 2, 4, 8, 16, 32];
+            let denominator_labels = ["1", "2", "4", "8", "16", "32"];
+            let denominator_initial = denominator_values
+                .iter()
+                .position(|value| *value == state.doc.meta.time_sig_den)
+                .unwrap_or(2);
+            let (mut denominator_index, mut denominator_open) = state
+                .ui
+                .combo_states
+                .get("top.denominator")
+                .copied()
+                .unwrap_or((denominator_initial, false));
+            let _ = teilbar_ui::widgets::combo_box_sized(
+                &mut engine_row,
+                "top.denominator",
+                &mut denominator_index,
+                &mut denominator_open,
+                &denominator_labels,
+                32.0,
+            );
+            if denominator_index != denominator_initial {
                 state.ui.emit(UiIntent::SetTimeSignature {
                     numerator: state.doc.meta.time_sig_num,
-                    denominator: values[(index + 1) % values.len()],
+                    denominator: denominator_values[denominator_index.min(5)],
                 });
             }
+            state.ui.combo_states.insert(
+                "top.denominator".to_owned(),
+                (denominator_index, denominator_open),
+            );
             if width > 800.0 {
                 engine_row.label_with_style(
                     crate::format_beats(
