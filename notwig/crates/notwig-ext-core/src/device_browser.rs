@@ -69,13 +69,14 @@ fn browser_row(
 ) -> Response {
     let mut item = ui.stack(Padding::ZERO);
     let size = vec2(220.0, 24.0);
-    item.paint_rect_filled(
+    item.paint_rect(
         Rect::from_min_size(Pos2::ZERO, size),
         Some(if selected {
             theme.grid_strong
         } else {
             theme.panel
         }),
+        Some((theme.grid, 1.0)),
         3.0,
     );
     item.label_centered(
