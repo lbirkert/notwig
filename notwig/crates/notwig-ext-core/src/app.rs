@@ -351,16 +351,6 @@ pub fn load(pack: &mut ExtensionPack) {
 }
 // Builder-based shell region helpers inlined into the root extension.
 
-use egui::emath::{Pos2, Rect, Vec2, vec2};
-use notwig_ext_core::ExtensionError;
-use notwig_ui::Theme;
-use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
-use teilbar_ui::UiBuilder;
-
-use crate::shell::AppUiState;
-use crate::shell::intent::UiIntent;
-use crate::shell::ui_state::CoreUiState;
-
 pub(crate) const APP_BAR_HEIGHT: f32 = 28.0;
 pub(crate) const TOP_BAR_HEIGHT: f32 = 28.0;
 pub(crate) const TOP_GAP_HEIGHT: f32 = 10.0;
