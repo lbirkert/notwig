@@ -363,16 +363,9 @@ impl BuilderAudioEditorRegion {
             }
         }
 
-        if let Some(editor_id) = editor.sub_editor.extension_id() {
+        if editor.sub_editor.extension_id().is_some() {
             let wave_size = wave_rect.size();
-            let mut leaf = wave.child_at(Rect::from_min_size(Pos2::ZERO, wave_size));
-            leaf.guest_egui(
-                format!(
-                    "{}{}:{}",
-                    AUDIO_SUB_EDITOR_LEAF_PREFIX, editor.clip_id, editor_id
-                ),
-                wave_size,
-            );
+            let leaf = wave.child_at(Rect::from_min_size(Pos2::ZERO, wave_size));
             wave.overlay(leaf, Rect::from_min_size(Pos2::ZERO, wave_size));
         }
 

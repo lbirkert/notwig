@@ -28,7 +28,7 @@ impl ExtensionBottomPanel for CoreExtensionBottomPanel {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         crate::core_ui_state::<crate::shell::CoreUiState<'_>, _>(|state| {
-            let Some(panel_id) = state.ui.extension_bottom_panel.clone() else {
+            let Some(_panel_id) = state.ui.extension_bottom_panel.clone() else {
                 return;
             };
             let theme = crate::shell::Theme::default();
@@ -51,13 +51,6 @@ impl ExtensionBottomPanel for CoreExtensionBottomPanel {
                 state.ui.close_extension_bottom_panel();
             }
             column.add(header);
-            column.guest_egui(
-                format!(
-                    "{}{panel_id}",
-                    crate::bottom_panel_view::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX
-                ),
-                egui::vec2(width - 12.0, (height - 44.0).max(1.0)),
-            );
             panel.add(column);
             ui.add(panel);
         });

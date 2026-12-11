@@ -859,48 +859,8 @@ impl eframe::App for NotwigApp {
             })
         });
         let actions = frame.actions;
-        let leaves = frame.leaves;
         let mut intents = std::mem::take(&mut self.ui.intents);
-        for (key, rect) in leaves {
-            if let Some(panel_id) =
-                key.strip_prefix(notwig_shell::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX)
-            {
-                notwig_shell::paint_extension_bottom_panel_leaf(
-                    &mut self.ui,
-                    ctx,
-                    &self.workspace.doc,
-                    panel_id,
-                    rect,
-                );
-            } else if let Some(rest) = key.strip_prefix(notwig_shell::AUDIO_SUB_EDITOR_LEAF_PREFIX)
-            {
-                if let Some((clip_id, editor_id)) = rest.split_once(':')
-                    && let Ok(uuid) = uuid::Uuid::parse_str(clip_id)
-                {
-                    notwig_shell::paint_audio_sub_editor_leaf(
-                        &mut self.ui,
-                        ctx,
-                        &self.workspace.doc,
-                        &runtime,
-                        notwig_core::ClipId::from_uuid(uuid),
-                        editor_id,
-                        rect,
-                    );
-                }
-            } else if let Some(device_id) = key.strip_prefix(notwig_shell::DEVICE_PANEL_LEAF_PREFIX)
-            {
-                if let Ok(uuid) = uuid::Uuid::parse_str(device_id) {
-                    notwig_shell::paint_device_panel_leaf(
-                        &mut self.ui,
-                        ctx,
-                        &self.workspace.doc,
-                        &runtime,
-                        notwig_core::DeviceId::from_uuid(uuid),
-                        rect,
-                    );
-                }
-            }
-        }
+        let _ = frame.leaves;
         for action in actions {
             if let Some(command_id) = action.id.strip_prefix("command:") {
                 let context =

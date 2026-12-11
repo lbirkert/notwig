@@ -9,7 +9,6 @@
 use std::cell::RefCell;
 
 use teilbar_ext::ExtensionContext;
-use teilbar_ext::ExtensionError;
 
 thread_local! {
     static CURRENT_CX: RefCell<Option<ExtensionContext>> = const { RefCell::new(None) };
@@ -55,23 +54,4 @@ where
 /// Reads the borrowed host state installed by [`with_core_ui_state`].
 pub fn core_ui_state<T, R>(draw: impl FnOnce(&mut T) -> R) -> Option<R> {
     teilbar_ext::scoped::scoped_mut(std::any::TypeId::of::<CoreUiStateKey>(), draw)
-}
-
-/// Runs a pane's drawing with the frame's `CoreUiState` installed.
-///
-/// This is the only state a core pane needs: host-owned data that cannot cross
-/// the ABI boundary. All drawing happens in `draw` itself.
-pub fn draw_with_core_state(
-    ui: teilbar_ui::UiBuilder,
-    draw: impl for<'a> FnOnce(
-        &mut crate::shell::CoreUiState<'a>,
-        teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ExtensionError>,
-) -> Result<teilbar_ui::UiBuilder, ExtensionError> {
-    let mut slot = Some(ui);
-    let result = core_ui_state::<crate::shell::CoreUiState<'_>, _>(|state| {
-        let taken = slot.take().expect("ui was already taken");
-        draw(state, taken)
-    });
-    result.unwrap_or_else(|| Ok(slot.take().expect("ui was not taken")))
 }

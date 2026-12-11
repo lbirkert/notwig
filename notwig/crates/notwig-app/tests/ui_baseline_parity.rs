@@ -12,7 +12,7 @@
 use egui::{RawInput, Rect, pos2, vec2};
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_shell::{AppExtension, AppUiState, CoreUiState, RuntimeView};
+use notwig_shell::{AppUiState, CoreUiState, RuntimeView};
 use teilbar_ui::{UiBuilder, UiHost};
 
 struct Image {
@@ -124,10 +124,6 @@ fn id<T>(n: u128) -> Id<T> {
     Id::from_uuid(uuid::Uuid::from_u128(n))
 }
 
-fn app_extension() -> AppExtension {
-    AppExtension::default()
-}
-
 fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8> {
     let ctx = egui::Context::default();
     notwig_shell::configure(&ctx);
@@ -150,7 +146,6 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
     .unwrap();
     let runtime = RuntimeView::default();
     let mut state = AppUiState::default();
-    let app = app_extension();
     let renderer = notwig_ui::Renderer::new(ctx.clone());
     let output = ctx.run(
         RawInput {
@@ -175,8 +170,8 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
             let state_ptr = (&raw mut core_state).cast::<()>();
             let builder = notwig_ext_core::with_current_cx(cx, || {
                 notwig_ext_core::with_core_ui_state_ptr(state_ptr, || {
-                    runtime
-                        .block_on(app.draw_with(&mut core_state, builder))
+                    let cx = notwig_ext_core::current_cx().expect("frame context");
+                    notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppEp).draw(builder))
                         .expect("draw")
                 })
             });
@@ -325,7 +320,6 @@ fn capture_current_triangles() {
     .unwrap();
     let runtime = RuntimeView::default();
     let mut state = AppUiState::default();
-    let app = AppExtension::default();
     let renderer = notwig_ui::Renderer::new(ctx.clone());
     let ext_runtime = teilbar::Runtime::builder(teilbar::RuntimeConfig::default())
         .add_internal(notwig_ext_core::PACK, notwig_ext_core::build)
@@ -348,8 +342,8 @@ fn capture_current_triangles() {
             let ptr = (&raw mut core).cast::<()>();
             let builder = notwig_ext_core::with_current_cx(ext_runtime.context(), || {
                 notwig_ext_core::with_core_ui_state_ptr(ptr, || {
-                    ext_runtime
-                        .block_on(app.draw_with(&mut core, builder))
+                    let cx = notwig_ext_core::current_cx().expect("frame context");
+                    notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppEp).draw(builder))
                         .unwrap()
                 })
             });

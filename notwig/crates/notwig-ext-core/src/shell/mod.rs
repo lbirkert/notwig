@@ -11,7 +11,6 @@
 pub use notwig_ui::components::*;
 pub use notwig_ui::*;
 
-pub mod app_extension;
 pub mod commands;
 pub mod format;
 
@@ -31,8 +30,6 @@ pub use notwig_ext_core::Clipboard;
 pub use notwig_ext_core::clipboard;
 pub use notwig_ui::{area, extension_ui, line_editor, timeline_grid};
 
-pub use app_extension::AppExtension;
-
 /// Builds the command context for the current selection and runtime view.
 #[must_use]
 pub fn command_context(
@@ -41,42 +38,6 @@ pub fn command_context(
     runtime: &RuntimeView,
 ) -> notwig_ext_core::CommandContext {
     AppUiState::command_context(ui, doc, runtime)
-}
-
-/// Paints an extension audio sub-editor inside a builder guest leaf.
-pub fn paint_audio_sub_editor_leaf(
-    ui: &mut AppUiState,
-    ctx: &egui::Context,
-    doc: &notwig_core::ProjectDoc,
-    runtime: &RuntimeView,
-    clip_id: notwig_core::ClipId,
-    editor_id: &str,
-    rect: egui::Rect,
-) {
-    ui.audio_sub_editor_leaf(ctx, doc, runtime, clip_id, editor_id, rect);
-}
-
-/// Paints a device-owned panel inside a builder guest leaf.
-pub fn paint_device_panel_leaf(
-    ui: &mut AppUiState,
-    ctx: &egui::Context,
-    doc: &notwig_core::ProjectDoc,
-    runtime: &RuntimeView,
-    device_id: notwig_core::DeviceId,
-    rect: egui::Rect,
-) {
-    ui.device_panel_leaf(ctx, doc, runtime, device_id, rect);
-}
-
-/// Paints an extension bottom panel inside a builder guest leaf.
-pub fn paint_extension_bottom_panel_leaf(
-    ui: &mut AppUiState,
-    ctx: &egui::Context,
-    doc: &notwig_core::ProjectDoc,
-    panel_id: &str,
-    rect: egui::Rect,
-) {
-    ui.extension_bottom_panel_leaf(ctx, doc, panel_id, rect);
 }
 
 /// Opens the device browser for a track chain.
@@ -95,10 +56,7 @@ pub use crate::audio_editor::region::{AUDIO_SUB_EDITOR_LEAF_PREFIX, BuilderAudio
 pub use crate::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
 pub use crate::automation::AutomationEditorState;
 pub use crate::automation::region::BuilderAutomationEditorRegion;
-pub use crate::bottom_panel_view::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX;
-pub use crate::chrome::{
-    AppUiState, BuilderShellRegion, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH,
-};
+pub use crate::chrome::{AppUiState, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH};
 pub use crate::device_editor::region::{BuilderDeviceEditorRegion, DEVICE_PANEL_LEAF_PREFIX};
 pub use crate::info::region::BuilderSidebarRegion;
 pub use crate::midi_editor::MidiEditorState;
@@ -120,6 +78,8 @@ pub use state::{
     EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
 };
 pub use ui_state::CoreUiState;
+
+pub const EXTENSION_BOTTOM_PANEL_LEAF_PREFIX: &str = "notwig.core.extension_bottom_panel:";
 pub use waveform::{AudioWaveform, WaveformCache};
 pub use widgets::drop_target::DragPreview;
 pub use widgets::format_beats;

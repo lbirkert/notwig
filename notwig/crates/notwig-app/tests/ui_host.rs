@@ -1,17 +1,15 @@
-use std::sync::Arc;
-
+#![allow(unused_variables)]
 use egui::RawInput;
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_ext_core::block_on;
-use notwig_shell::{AppUiState, CoreUiState, RuntimeView, ShellRegion};
+use notwig_shell::{AppUiState, CoreUiState, RuntimeView};
 use teilbar_ui::{UiBuilder, UiHost, advance_focus};
 use uuid::Uuid;
 
-struct ButtonShell;
+struct ButtonApp;
 
-impl ShellRegion for ButtonShell {
-    fn draw(&self, _state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
+impl ButtonApp {
+    fn draw_with(_state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
         if ui.button_with_id("test.button", "Press").pressed() {
             // The host observes the action and retains active/focus state.
         }
@@ -40,8 +38,8 @@ fn doc() -> ProjectDoc {
     .unwrap()
 }
 
-fn button_app() -> notwig_shell::AppExtension {
-    notwig_shell::AppExtension::with_shell(Arc::new(ButtonShell) as Arc<dyn ShellRegion>)
+fn button_app() -> ButtonApp {
+    ButtonApp
 }
 
 #[test]
@@ -77,7 +75,7 @@ fn press_captures_active_and_focus_then_release_clears_active() {
                 ctx,
             };
             let frame = host.show(ctx, rect, |builder| {
-                block_on(app.draw_with(&mut state, builder)).expect("draw")
+                ButtonApp::draw_with(&mut state, builder)
             });
             assert!(
                 frame
@@ -109,7 +107,7 @@ fn press_captures_active_and_focus_then_release_clears_active() {
                 ctx,
             };
             let _ = host.show(ctx, rect, |builder| {
-                block_on(app.draw_with(&mut state, builder)).expect("draw")
+                ButtonApp::draw_with(&mut state, builder)
             });
         },
     );

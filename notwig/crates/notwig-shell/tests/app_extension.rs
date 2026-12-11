@@ -1,3 +1,4 @@
+#![allow(unused_variables)]
 use std::sync::Arc;
 
 use egui::emath::{Pos2, Rect, vec2};
@@ -8,12 +9,14 @@ use notwig_core::tracks::TrackKind;
 use notwig_core::{
     AssetEntry, AssetKind, Db, Id, Meta, ProjectDoc, RangeMus, SampleRate, SliceId, TimeMus, apply,
 };
-use notwig_ext_core::block_on;
+use notwig_ext_core::{
+    App, CoreApp, ExtensionContext, LocalRuntimeCalls, block_on, with_core_ui_state_ptr,
+};
 use notwig_shell::{
-    AppExtension, AppUiState, AudioSubEditor, AutomationEditorState, BuilderArrangerRegion,
+    AppUiState, AudioSubEditor, AutomationEditorState, BuilderArrangerRegion,
     BuilderAudioEditorRegion, BuilderAutomationEditorRegion, BuilderDeviceEditorRegion,
-    BuilderMidiEditorRegion, BuilderShellRegion, BuilderSidebarRegion, ClipEditorState,
-    CoreUiState, MidiEditorState, RuntimeView, ShellRegion,
+    BuilderMidiEditorRegion, BuilderSidebarRegion, ClipEditorState, CoreUiState, MidiEditorState,
+    RuntimeView,
 };
 use teilbar_ui::{UiBuilder, UiInput};
 use uuid::Uuid;
@@ -33,15 +36,6 @@ fn doc() -> ProjectDoc {
         time_sig_den: 4,
     };
     ProjectDoc::new_template(meta, id::<Track>(1), id::<DeviceChain>(100)).unwrap()
-}
-
-struct Shell;
-
-impl ShellRegion for Shell {
-    fn draw(&self, _state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
-        ui.label("Shell");
-        ui
-    }
 }
 
 #[allow(dead_code)]
@@ -175,6 +169,14 @@ fn doc_with_audio_clip() -> ProjectDoc {
     .doc
 }
 
+fn draw_app(state: &mut CoreUiState<'_>, ui: UiBuilder) -> UiBuilder {
+    let cx = ExtensionContext::new(0, Arc::new(LocalRuntimeCalls::default()), 1);
+    let ptr = std::ptr::from_mut(state).cast::<()>();
+    with_core_ui_state_ptr(ptr, || {
+        block_on(App::draw(&CoreApp, &cx, ui)).expect("app draw")
+    })
+}
+
 fn root() -> UiBuilder {
     UiBuilder::new(
         Rect::from_min_size(Pos2::ZERO, vec2(400.0, 300.0)),
@@ -184,7 +186,6 @@ fn root() -> UiBuilder {
 
 #[test]
 fn core_app_composes_regions() {
-    let app = AppExtension::with_shell(Arc::new(Shell) as Arc<dyn ShellRegion>);
     let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -195,13 +196,12 @@ fn core_app_composes_regions() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = block_on(app.draw_with(&mut state, root())).unwrap();
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().y > 0.0);
 }
 
 #[test]
 fn core_app_without_regions_draws_the_builder_shell() {
-    let app = AppExtension::default();
     let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -212,14 +212,13 @@ fn core_app_without_regions_draws_the_builder_shell() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = block_on(app.draw_with(&mut state, root())).unwrap();
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     assert_eq!(scene.guest_leaves().count(), 0);
 }
 
 #[test]
 fn builder_shell_does_not_emit_a_legacy_body_leaf() {
-    let app = AppExtension::with_shell(Arc::new(BuilderShellRegion) as Arc<dyn ShellRegion>);
     let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -230,14 +229,13 @@ fn builder_shell_does_not_emit_a_legacy_body_leaf() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = block_on(app.draw_with(&mut state, root())).unwrap();
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     assert_eq!(scene.guest_leaves().count(), 0);
 }
 
 #[test]
 fn builder_shell_composes_the_sidebar() {
-    let shell = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -248,7 +246,7 @@ fn builder_shell_composes_the_sidebar() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     assert_eq!(scene.guest_leaves().count(), 0);
 }
@@ -266,7 +264,7 @@ fn builder_sidebar_draws_an_empty_selection() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().x > 0.0);
     assert!(ui.size().y > 0.0);
 }
@@ -284,7 +282,7 @@ fn builder_arranger_draws_the_empty_timeline() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().x > 0.0);
     assert!(ui.size().y > 0.0);
 }
@@ -368,7 +366,7 @@ fn builder_audio_editor_is_empty_without_an_open_editor() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert_eq!(ui.size(), vec2(0.0, 0.0));
 }
 
@@ -386,7 +384,7 @@ fn builder_audio_editor_draws_an_open_clip() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().y > 0.0);
 }
 
@@ -520,7 +518,7 @@ fn builder_midi_editor_is_empty_without_an_open_editor() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert_eq!(ui.size(), vec2(0.0, 0.0));
 }
 
@@ -654,7 +652,7 @@ fn builder_device_editor_draws_without_a_selection() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().y > 0.0);
 }
 
@@ -672,13 +670,12 @@ fn builder_device_editor_draws_the_browser() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().y > 0.0);
 }
 
 #[test]
 fn builder_shell_draws_the_help_window() {
-    let region = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     ui_state.show_help = true;
     let doc = doc();
@@ -690,7 +687,7 @@ fn builder_shell_draws_the_help_window() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().y > 0.0);
 }
 
@@ -712,13 +709,12 @@ fn builder_automation_editor_draws_an_open_lane() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().y > 0.0);
 }
 
 #[test]
 fn builder_shell_emits_an_extension_panel_leaf() {
-    let shell = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     ui_state.open_extension_bottom_panel("test.panel");
     let doc = doc();
@@ -730,7 +726,7 @@ fn builder_shell_emits_an_extension_panel_leaf() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     assert!(scene.guest_leaves().any(|(key, _)| key
         == format!(
@@ -742,7 +738,6 @@ fn builder_shell_emits_an_extension_panel_leaf() {
 
 #[test]
 fn builder_shell_draws_the_device_browser_window() {
-    let shell = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     notwig_shell::open_device_browser(&mut ui_state, id::<Track>(2), id::<DeviceChain>(102), 0);
     let doc = doc();
@@ -754,14 +749,13 @@ fn builder_shell_draws_the_device_browser_window() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().y > 0.0);
     assert!(ui_state.device_browser.is_some());
 }
 
 #[test]
 fn builder_shell_draws_the_render_and_dsp_windows() {
-    let shell = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     ui_state.render_open = true;
     ui_state.dsp_open = true;
@@ -774,13 +768,12 @@ fn builder_shell_draws_the_render_and_dsp_windows() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().y > 0.0);
 }
 
 #[test]
 fn builder_shell_draws_the_project_picker() {
-    let shell = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     let doc = doc();
     let mut runtime = RuntimeView::default();
@@ -799,13 +792,12 @@ fn builder_shell_draws_the_project_picker() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().y > 0.0);
 }
 
 #[test]
 fn builder_shell_draws_the_settings_window() {
-    let shell = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     ui_state.settings_open = true;
     let doc = doc();
@@ -817,13 +809,12 @@ fn builder_shell_draws_the_settings_window() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().y > 0.0);
 }
 
 #[test]
 fn builder_settings_extension_indexes_add_and_remove() {
-    let shell = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     ui_state.settings_open = true;
     ui_state.settings_category = notwig_shell::SettingsCategory::Extensions;
@@ -849,7 +840,7 @@ fn builder_settings_extension_indexes_add_and_remove() {
                 runtime: &runtime,
                 ctx,
             };
-            let ui = shell.draw(&mut state, root());
+            let ui = draw_app(&mut state, root());
             let scene = ui.scene(egui::vec2(400.0, 300.0));
             add_rect = find_placed_button(&scene.root, "Add index");
         },
@@ -877,7 +868,7 @@ fn builder_settings_extension_indexes_add_and_remove() {
                 runtime: &runtime,
                 ctx,
             };
-            let _ = shell.draw(&mut state, ui);
+            let _ = draw_app(&mut state, ui);
         },
     );
     assert!(ui_state.intents.iter().any(|intent| matches!(
@@ -904,7 +895,7 @@ fn builder_settings_extension_indexes_add_and_remove() {
                 runtime: &runtime,
                 ctx,
             };
-            let ui = shell.draw(&mut state, root());
+            let ui = draw_app(&mut state, root());
             let scene = ui.scene(egui::vec2(400.0, 300.0));
             remove_rect = find_placed_button(&scene.root, "Remove");
         },
@@ -933,7 +924,7 @@ fn builder_settings_extension_indexes_add_and_remove() {
                 runtime: &runtime,
                 ctx,
             };
-            let _ = shell.draw(&mut state, ui);
+            let _ = draw_app(&mut state, ui);
         },
     );
     assert!(
@@ -960,7 +951,7 @@ fn builder_settings_extension_indexes_add_and_remove() {
                 runtime: &runtime,
                 ctx,
             };
-            let ui = shell.draw(&mut state, root());
+            let ui = draw_app(&mut state, root());
             let scene = ui.scene(egui::vec2(400.0, 300.0));
             refresh_rect = find_placed_button(&scene.root, "Refresh");
         },
@@ -989,7 +980,7 @@ fn builder_settings_extension_indexes_add_and_remove() {
                 runtime: &runtime,
                 ctx,
             };
-            let _ = shell.draw(&mut state, ui);
+            let _ = draw_app(&mut state, ui);
         },
     );
     assert!(
@@ -1019,7 +1010,7 @@ fn builder_sidebar_draws_clip_and_time_selections() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().y > 0.0);
 
     ui_state.state.selection.select_time(
@@ -1032,7 +1023,7 @@ fn builder_sidebar_draws_clip_and_time_selections() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().y > 0.0);
 }
 
@@ -1532,7 +1523,7 @@ fn builder_audio_editor_emits_an_extension_sub_editor_leaf() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     assert!(scene.guest_leaves().any(|(key, _)| key
         == format!(
@@ -1545,7 +1536,6 @@ fn builder_audio_editor_emits_an_extension_sub_editor_leaf() {
 
 #[test]
 fn builder_shell_draws_the_recovery_window() {
-    let shell = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView {
@@ -1569,7 +1559,7 @@ fn builder_shell_draws_the_recovery_window() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     assert!(ui.size().y > 0.0);
 }
 
@@ -1605,7 +1595,6 @@ fn find_placed_button(
 #[test]
 #[allow(clippy::items_after_statements)]
 fn shell_layout_stays_within_the_root_rect() {
-    let shell = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -1617,7 +1606,7 @@ fn shell_layout_stays_within_the_root_rect() {
         ctx: &context,
     };
     let root_size = egui::vec2(1280.0, 900.0);
-    let ui = shell.draw(
+    let ui = draw_app(
         &mut state,
         UiBuilder::new(
             egui::Rect::from_min_size(egui::Pos2::ZERO, root_size),
@@ -1843,7 +1832,7 @@ fn builder_arranger_draws_automation_lane_rows() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     assert!(find_placed_label(&scene.root, "Pan automation · ±").is_some());
 }
@@ -1940,7 +1929,7 @@ fn builder_arranger_creates_automation_lanes_from_the_track_menu() {
                 runtime: &runtime,
                 ctx,
             };
-            let ui = region.draw(&mut state, root());
+            let ui = draw_app(&mut state, root());
             let scene = ui.scene(egui::vec2(400.0, 300.0));
             menu_item = find_placed_button(&scene.root, "Automate pan");
         },
@@ -2047,7 +2036,7 @@ fn builder_device_editor_drags_devices_to_reorder() {
                 runtime: &runtime,
                 ctx,
             };
-            let ui = region.draw(&mut state, root());
+            let ui = draw_app(&mut state, root());
             let scene = ui.scene(egui::vec2(600.0, 300.0));
             cards = Some((
                 find_placed_button(&scene.root, "A").expect("A card"),
@@ -2094,7 +2083,7 @@ fn builder_device_editor_drags_devices_to_reorder() {
                     runtime: &runtime,
                     ctx,
                 };
-                let ui = region.draw(&mut state, root());
+                let ui = draw_app(&mut state, root());
                 if frame == 1 {
                     fn scan(node: &notwig_shell::ui_layout::PlacedNode) -> bool {
                         if let notwig_shell::ui_layout::PlacedKind::Shape {
@@ -2787,7 +2776,7 @@ fn builder_arranger_track_header_has_chrome_and_dims_inactive_tracks() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     let theme = notwig_ui::Theme::default();
     let muted = notwig_shell::ui_layout::UiColor::rgb(
@@ -2861,7 +2850,7 @@ fn builder_audio_editor_draws_ruler_markers_and_snap_controls() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     let mut labels = Vec::new();
     fn collect(node: &notwig_shell::ui_layout::PlacedNode, labels: &mut Vec<String>) {
@@ -2956,7 +2945,7 @@ fn builder_midi_editor_draws_ruler_keyboard_and_controls() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     let mut labels = Vec::new();
     fn collect(node: &notwig_shell::ui_layout::PlacedNode, labels: &mut Vec<String>) {
@@ -3053,7 +3042,6 @@ fn builder_midi_editor_draws_ruler_keyboard_and_controls() {
 #[test]
 #[allow(clippy::items_after_statements)]
 fn builder_shell_bars_have_brand_borders_and_tooltips() {
-    let shell = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -3064,7 +3052,7 @@ fn builder_shell_bars_have_brand_borders_and_tooltips() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     let mut labels = Vec::new();
     fn collect(node: &notwig_shell::ui_layout::PlacedNode, labels: &mut Vec<String>) {
@@ -3142,7 +3130,7 @@ fn builder_shell_bars_have_brand_borders_and_tooltips() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, ui);
+    let ui = draw_app(&mut state, ui);
     let scene = ui.scene(vec2(400.0, 300.0));
     let tooltip = find_placed_label(&scene.root, "Close project");
     assert!(tooltip.is_some(), "expected the close-button tooltip");
@@ -3151,7 +3139,6 @@ fn builder_shell_bars_have_brand_borders_and_tooltips() {
 #[test]
 #[allow(clippy::items_after_statements)]
 fn builder_sidebar_collapses_scrolls_and_shows_the_collapse_tooltip() {
-    let shell = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();
@@ -3162,7 +3149,7 @@ fn builder_sidebar_collapses_scrolls_and_shows_the_collapse_tooltip() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     let empty_text = "No selection. Click a track, clip, or device.";
     assert!(find_placed_label(&scene.root, empty_text).is_some());
@@ -3188,7 +3175,7 @@ fn builder_sidebar_collapses_scrolls_and_shows_the_collapse_tooltip() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, ui);
+    let ui = draw_app(&mut state, ui);
     let scene = ui.scene(vec2(400.0, 300.0));
     assert!(find_placed_label(&scene.root, "Drag left to collapse").is_some());
 
@@ -3199,7 +3186,7 @@ fn builder_sidebar_collapses_scrolls_and_shows_the_collapse_tooltip() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     assert!(find_placed_label(&scene.root, empty_text).is_none());
     assert!(!has_scroll(&scene.root));
@@ -3412,7 +3399,7 @@ fn builder_arranger_nested_tree_indents_collapses_and_draws_parent_strips() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     let group_rect = find_placed_label(&scene.root, "Group").expect("group");
     let child_rect = find_placed_label(&scene.root, "Child A").expect("child");
@@ -3462,7 +3449,7 @@ fn builder_arranger_nested_tree_indents_collapses_and_draws_parent_strips() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     assert!(find_placed_label(&scene.root, "Child A").is_none());
     assert!(find_placed_label(&scene.root, "Child B").is_none());
@@ -3494,7 +3481,7 @@ fn builder_sidebar_track_mixer_has_fader_meters_and_toggles() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     let mut labels = Vec::new();
     fn collect(node: &notwig_shell::ui_layout::PlacedNode, labels: &mut Vec<String>) {
@@ -3555,7 +3542,7 @@ fn builder_sidebar_clip_info_has_mute_fields_colors_and_metadata() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     let mut labels = Vec::new();
     fn collect(node: &notwig_shell::ui_layout::PlacedNode, labels: &mut Vec<String>) {
@@ -3686,7 +3673,7 @@ fn builder_sidebar_device_info_shows_parameters_eq_bands_and_spectrum() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     let mut labels = Vec::new();
     fn collect(node: &notwig_shell::ui_layout::PlacedNode, labels: &mut Vec<String>) {
@@ -3709,7 +3696,7 @@ fn builder_sidebar_device_info_shows_parameters_eq_bands_and_spectrum() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     let band = find_placed_label(&scene.root, "B1 · T0 · OFF").expect("band card");
     let input = UiInput {
@@ -3743,7 +3730,7 @@ fn builder_sidebar_device_info_shows_parameters_eq_bands_and_spectrum() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     let spectrum = find_placed_button(&scene.root, "Spectrum Analyzer ▸").expect("spectrum");
     let input = UiInput {
@@ -3768,7 +3755,6 @@ fn builder_sidebar_device_info_shows_parameters_eq_bands_and_spectrum() {
 #[test]
 #[allow(clippy::items_after_statements)]
 fn builder_settings_window_scrolls_and_closes() {
-    let shell = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     ui_state.settings_open = true;
     let doc = doc();
@@ -3787,7 +3773,7 @@ fn builder_settings_window_scrolls_and_closes() {
                 runtime: &runtime,
                 ctx,
             };
-            let ui = shell.draw(&mut state, root());
+            let ui = draw_app(&mut state, root());
             let scene = ui.scene(egui::vec2(1280.0, 800.0));
             assert!(find_placed_label(&scene.root, "Settings").is_some());
             fn has_scroll(node: &notwig_shell::ui_layout::PlacedNode) -> bool {
@@ -3820,7 +3806,7 @@ fn builder_settings_window_scrolls_and_closes() {
                 runtime: &runtime,
                 ctx,
             };
-            let _ = shell.draw(&mut state, root());
+            let _ = draw_app(&mut state, root());
         },
     );
     assert!(!ui_state.settings_open);
@@ -3839,7 +3825,7 @@ fn builder_settings_window_scrolls_and_closes() {
                 runtime: &runtime,
                 ctx,
             };
-            let ui = shell.draw(&mut state, root());
+            let ui = draw_app(&mut state, root());
             let scene = ui.scene(egui::vec2(1280.0, 800.0));
             close_rect = find_placed_label(&scene.root, "×");
         },
@@ -3860,14 +3846,13 @@ fn builder_settings_window_scrolls_and_closes() {
         runtime: &runtime,
         ctx: &context,
     };
-    let _ = shell.draw(&mut state, ui);
+    let _ = draw_app(&mut state, ui);
     assert!(!ui_state.settings_open);
 }
 
 #[test]
 #[allow(clippy::items_after_statements)]
 fn builder_shell_overlays_show_progress_and_retry_actions() {
-    let shell = BuilderShellRegion;
     let runtime = RuntimeView {
         engine_crashed: true,
         audio_device_lost: true,
@@ -3905,7 +3890,7 @@ fn builder_shell_overlays_show_progress_and_retry_actions() {
                 runtime: &runtime,
                 ctx,
             };
-            let ui = shell.draw(&mut state, root());
+            let ui = draw_app(&mut state, root());
             let scene = ui.scene(egui::vec2(1280.0, 800.0));
             let mut labels = Vec::new();
             fn collect(node: &notwig_shell::ui_layout::PlacedNode, labels: &mut Vec<String>) {
@@ -3947,7 +3932,7 @@ fn builder_shell_overlays_show_progress_and_retry_actions() {
                 runtime: &runtime,
                 ctx,
             };
-            let ui = shell.draw(&mut state, root());
+            let ui = draw_app(&mut state, root());
             let scene = ui.scene(egui::vec2(1280.0, 800.0));
             retry = find_placed_button(&scene.root, "Retry now");
         },
@@ -3968,7 +3953,7 @@ fn builder_shell_overlays_show_progress_and_retry_actions() {
         runtime: &runtime,
         ctx: &context,
     };
-    let _ = shell.draw(&mut state, ui);
+    let _ = draw_app(&mut state, ui);
     assert!(
         ui_state
             .intents
@@ -3980,7 +3965,6 @@ fn builder_shell_overlays_show_progress_and_retry_actions() {
 #[test]
 #[allow(clippy::items_after_statements)]
 fn builder_render_and_dsp_windows_have_chrome_and_escape() {
-    let shell = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     ui_state.render_open = true;
     let doc = doc();
@@ -3993,7 +3977,7 @@ fn builder_render_and_dsp_windows_have_chrome_and_escape() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(egui::vec2(1280.0, 800.0));
     assert!(find_placed_label(&scene.root, "Start").is_some());
     assert!(find_placed_label(&scene.root, "End").is_some());
@@ -4019,7 +4003,7 @@ fn builder_render_and_dsp_windows_have_chrome_and_escape() {
                 runtime: &runtime,
                 ctx,
             };
-            let _ = shell.draw(&mut state, root());
+            let _ = draw_app(&mut state, root());
         },
     );
     assert!(!ui_state.render_open);
@@ -4038,7 +4022,7 @@ fn builder_render_and_dsp_windows_have_chrome_and_escape() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(egui::vec2(1280.0, 800.0));
     assert!(find_placed_label(&scene.root, "Block").is_some());
     assert!(find_placed_label(&scene.root, "Load (AVG)").is_some());
@@ -4063,7 +4047,7 @@ fn builder_render_and_dsp_windows_have_chrome_and_escape() {
                 runtime: &runtime,
                 ctx,
             };
-            let _ = shell.draw(&mut state, root());
+            let _ = draw_app(&mut state, root());
         },
     );
     assert!(!ui_state.dsp_open);
@@ -4122,7 +4106,7 @@ fn builder_sidebar_track_input_and_device_selection() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     assert!(find_placed_label(&scene.root, "● Tool").is_some());
     assert!(find_placed_label(&scene.root, "● EQ").is_some());
@@ -4157,7 +4141,7 @@ fn builder_sidebar_track_input_and_device_selection() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     let eq_row = find_placed_label(&scene.root, "● EQ").expect("EQ row");
     let ui_input = UiInput {
@@ -4190,7 +4174,7 @@ fn builder_sidebar_track_input_and_device_selection() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     let tool_button = find_placed_button(&scene.root, "Tool").expect("Tool selector");
     let ui_input = UiInput {
@@ -4649,7 +4633,7 @@ fn builder_midi_velocity_lane_draws_note_handles() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     fn handles(
         node: &notwig_shell::ui_layout::PlacedNode,
@@ -4682,7 +4666,6 @@ fn builder_midi_velocity_lane_draws_note_handles() {
 
 #[test]
 fn builder_device_browser_supports_keyboard_and_search() {
-    let shell = BuilderShellRegion;
     let doc = doc_with_clip();
     let track = id::<Track>(2);
     let chain = id::<DeviceChain>(102);
@@ -4710,7 +4693,7 @@ fn builder_device_browser_supports_keyboard_and_search() {
                 runtime: &runtime,
                 ctx,
             };
-            let _ = shell.draw(&mut state, root());
+            let _ = draw_app(&mut state, root());
         },
     );
     assert_eq!(
@@ -4739,7 +4722,7 @@ fn builder_device_browser_supports_keyboard_and_search() {
                 runtime: &runtime,
                 ctx,
             };
-            let _ = shell.draw(&mut state, root());
+            let _ = draw_app(&mut state, root());
         },
     );
     assert!(ui_state.device_browser.is_none());
@@ -4759,14 +4742,13 @@ fn builder_device_browser_supports_keyboard_and_search() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(1280.0, 800.0));
     assert!(find_placed_label(&scene.root, "No devices match the search.").is_some());
 }
 
 #[test]
 fn builder_shell_persists_extension_panel_height_within_bounds() {
-    let shell = BuilderShellRegion;
     let doc = doc();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -4779,7 +4761,7 @@ fn builder_shell_persists_extension_panel_height_within_bounds() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(1280.0, 800.0));
     assert!(find_placed_label(&scene.root, "Extension Panel").is_some());
     assert!(ui_state.extension_panel_height <= 560.0);
@@ -4863,7 +4845,6 @@ fn builder_device_editor_renders_bool_enum_and_formatted_params() {
 
 #[test]
 fn builder_settings_nav_switches_categories() {
-    let shell = BuilderShellRegion;
     let doc = doc();
     let runtime = RuntimeView::default();
     let context = ctx();
@@ -4876,7 +4857,7 @@ fn builder_settings_nav_switches_categories() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let _ = ui;
     ui_state.window_rects.insert(
         "settings".into(),
@@ -4888,7 +4869,7 @@ fn builder_settings_nav_switches_categories() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, UiBuilder::new(rect, UiInput::default()));
+    let ui = draw_app(&mut state, UiBuilder::new(rect, UiInput::default()));
     let scene = ui.scene(egui::vec2(1280.0, 800.0));
     let audio = find_placed_label(&scene.root, "Audio").expect("Audio nav");
     let mut state = CoreUiState {
@@ -4897,7 +4878,7 @@ fn builder_settings_nav_switches_categories() {
         runtime: &runtime,
         ctx: &context,
     };
-    let _ = shell.draw(
+    let _ = draw_app(
         &mut state,
         UiBuilder::new(
             rect,
@@ -4916,7 +4897,6 @@ fn builder_settings_nav_switches_categories() {
 
 #[test]
 fn builder_device_browser_row_click_inserts_a_device() {
-    let shell = BuilderShellRegion;
     let doc = doc_with_clip();
     let track = id::<Track>(2);
     let chain = id::<DeviceChain>(102);
@@ -4931,7 +4911,7 @@ fn builder_device_browser_row_click_inserts_a_device() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, UiBuilder::new(rect, UiInput::default()));
+    let ui = draw_app(&mut state, UiBuilder::new(rect, UiInput::default()));
     let scene = ui.scene(egui::vec2(1280.0, 800.0));
     let tool = find_placed_label(&scene.root, "> Tool").expect("selected Tool row");
     let mut state = CoreUiState {
@@ -4940,7 +4920,7 @@ fn builder_device_browser_row_click_inserts_a_device() {
         runtime: &runtime,
         ctx: &context,
     };
-    let _ = shell.draw(
+    let _ = draw_app(
         &mut state,
         UiBuilder::new(
             rect,
@@ -5118,7 +5098,7 @@ fn builder_device_editor_has_the_legacy_empty_state() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     assert!(find_placed_label(&scene.root, "Select an Arrangement Lane to edit.").is_some());
 }
@@ -5455,7 +5435,7 @@ fn builder_arranger_groups_selected_tracks_from_the_menu() {
                 runtime: &runtime,
                 ctx,
             };
-            let ui = region.draw(&mut state, root());
+            let ui = draw_app(&mut state, root());
             let scene = ui.scene(vec2(400.0, 600.0));
             group = find_placed_button(&scene.root, "Group selected tracks");
         },
@@ -5773,7 +5753,6 @@ fn builder_arranger_track_header_toggles_automation_lanes() {
 
 #[test]
 fn builder_settings_extension_cards_show_vendor_and_targets() {
-    let shell = BuilderShellRegion;
     let mut ui_state = AppUiState::default();
     ui_state.settings_open = true;
     ui_state.settings_category = notwig_shell::SettingsCategory::Extensions;
@@ -5802,7 +5781,7 @@ fn builder_settings_extension_cards_show_vendor_and_targets() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     assert!(
         find_placed_label(
@@ -5816,7 +5795,6 @@ fn builder_settings_extension_cards_show_vendor_and_targets() {
 
 #[test]
 fn builder_settings_extension_filters_cards() {
-    let shell = BuilderShellRegion;
     let installed = notwig_shell::ExtensionInfoView {
         id: "installed.ext".into(),
         name: "Installed".into(),
@@ -5861,7 +5839,7 @@ fn builder_settings_extension_filters_cards() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, UiBuilder::new(rect, UiInput::default()));
+    let ui = draw_app(&mut state, UiBuilder::new(rect, UiInput::default()));
     let scene = ui.scene(egui::vec2(1280.0, 800.0));
     let available_button =
         find_placed_button(&scene.root, "Available (1)").expect("available filter");
@@ -5871,7 +5849,7 @@ fn builder_settings_extension_filters_cards() {
         runtime: &runtime,
         ctx: &context,
     };
-    let _ = shell.draw(
+    let _ = draw_app(
         &mut state,
         UiBuilder::new(
             rect,
@@ -5889,7 +5867,7 @@ fn builder_settings_extension_filters_cards() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, UiBuilder::new(rect, UiInput::default()));
+    let ui = draw_app(&mut state, UiBuilder::new(rect, UiInput::default()));
     let scene = ui.scene(egui::vec2(1280.0, 800.0));
     assert!(
         find_placed_label(
@@ -5909,7 +5887,6 @@ fn builder_settings_extension_filters_cards() {
 
 #[test]
 fn builder_settings_extensions_show_empty_state() {
-    let shell = BuilderShellRegion;
     let doc = doc();
     let runtime = RuntimeView {
         extension_index_loading: true,
@@ -5925,7 +5902,7 @@ fn builder_settings_extensions_show_empty_state() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = shell.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     assert!(find_placed_label(&scene.root, "No extensions installed.").is_some());
     assert!(find_placed_label(&scene.root, "Loading extension index…").is_some());
@@ -6187,7 +6164,7 @@ fn builder_arranger_pins_the_master_track_while_scrolling() {
         runtime: &runtime,
         ctx: &context,
     };
-    let ui = region.draw(&mut state, root());
+    let ui = draw_app(&mut state, root());
     let scene = ui.scene(vec2(400.0, 300.0));
     let master = find_placed_label(&scene.root, "Master").expect("pinned master");
     assert!(master.center().y > 200.0);

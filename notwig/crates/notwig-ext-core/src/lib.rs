@@ -58,7 +58,6 @@ pub mod audio_editor_bottom_panel;
 pub mod audio_sub_editor;
 pub mod automation_editor;
 pub mod bottom_panel;
-pub(crate) mod bottom_panel_view;
 pub mod clipboard;
 pub mod command_palette;
 pub mod commands;
@@ -136,8 +135,8 @@ pub use extension_bottom_panel::{
     CoreExtensionBottomPanel, ExtensionBottomPanel, ExtensionBottomPanelEp,
 };
 pub use frame::{
-    CoreUiStateKey, core_ui_state, current_cx, draw_with_core_state, with_core_ui_state,
-    with_core_ui_state_ptr, with_current_cx,
+    CoreUiStateKey, core_ui_state, current_cx, with_core_ui_state, with_core_ui_state_ptr,
+    with_current_cx,
 };
 pub use help::{Help, HelpEp};
 pub use midi_editor::{CoreMidiEditor, MidiEditor, MidiEditorEp};

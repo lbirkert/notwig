@@ -490,10 +490,6 @@ impl BuilderDeviceEditorRegion {
                         color: theme.text_muted,
                     },
                 );
-                column.guest_egui(
-                    format!("{}{}", DEVICE_PANEL_LEAF_PREFIX, device.id),
-                    vec2(300.0, 120.0),
-                );
             }
         } else {
             column.label_with_style(

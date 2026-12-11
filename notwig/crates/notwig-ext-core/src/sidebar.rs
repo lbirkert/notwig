@@ -26,9 +26,14 @@ impl Sidebar for CoreSidebar {
         _cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        crate::draw_with_core_state(ui, |state, ui| {
-            Ok(crate::info::region::BuilderSidebarRegion.draw(state, ui))
-        })
+        let mut slot = Some(ui);
+        let drawn = crate::core_ui_state::<crate::shell::CoreUiState<'_>, _>(|state| {
+            let ui = slot.take().expect("ui already taken");
+            Some(Ok(crate::info::region::BuilderSidebarRegion.draw(state, ui)))
+        });
+        drawn
+            .flatten()
+            .unwrap_or_else(|| Ok(slot.take().expect("ui was not taken")))
     }
 }
 
