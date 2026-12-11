@@ -925,8 +925,8 @@ impl eframe::App for NotwigApp {
             let _ = self.report(result);
         }
         self.workspace.autosave_if_due();
-        if dialog_open {
-            ctx.request_repaint_after(Duration::from_millis(50));
+        if dialog_open || self.ui.debug_viewer_open {
+            ctx.request_repaint_after(Duration::from_millis(16));
         }
         if rendering {
             // An active render advances only when `update` runs, so drive it
