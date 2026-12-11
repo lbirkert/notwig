@@ -343,7 +343,6 @@ impl App for CoreApp {
             ) {
                 ui.add(child);
             }
-            crate::chrome::region::overlays(&mut ui, state);
             if let Ok(child) = block_on(cx.extension(notwig_ext_core::WindowsEp).draw(ui.child())) {
                 ui.add(child);
             }

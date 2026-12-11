@@ -58,7 +58,7 @@ impl UiState {
 pub struct AppStateValues(std::sync::Mutex<AppStateData>);
 
 /// Cloneable typed snapshot of the application state.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct AppStateData {
     pub show_info: bool,
     pub sidebar_width: f32,
