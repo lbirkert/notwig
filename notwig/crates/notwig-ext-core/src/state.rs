@@ -76,7 +76,7 @@ impl AppStateValues {
         self.0.lock().map_or_default(|state| state.clone())
     }
     pub fn update(&self, state: AppStateData) {
-        if let Ok(current) = self.0.lock() {
+        if let Ok(mut current) = self.0.lock() {
             *current = state;
         }
     }
