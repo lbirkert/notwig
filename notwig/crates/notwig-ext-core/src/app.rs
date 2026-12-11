@@ -32,12 +32,7 @@ impl App for CoreApp {
         cx: &ExtensionContext,
         root: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let ptr = block_on(cx.extension(notwig_ext_core::AppStateEp).frame_ptr())?;
-        if ptr == 0 {
-            return Ok(root);
-        }
-        #[allow(unsafe_code)]
-        let state = unsafe { &mut *(ptr as *mut CoreUiState<'_>) };
+        let mut state = block_on(cx.extension(notwig_ext_core::AppStateEp).get())?;
         let mut root = root;
         {
             let mut ui = root.column(0.0, Padding::ZERO);
@@ -72,9 +67,9 @@ impl App for CoreApp {
                 - crate::chrome::region::SHELL_TOP_HEIGHT
                 - crate::chrome::region::STATUS_BAR_HEIGHT)
                 .max(0.0);
-            if state.ui.show_info {
+            if state.show_info {
                 ui_scope!(ui.row(0.0, Padding::ZERO), {
-                    let sidebar_width = state.ui.sidebar_width.clamp(160.0, 520.0);
+                    let sidebar_width = state.sidebar_width.clamp(160.0, 520.0);
                     let sidebar_ui = ui.child_sized(vec2(sidebar_width, body_height));
                     let sidebar_ui =
                         block_on(cx.extension(notwig_ext_core::SidebarEp).draw(sidebar_ui))
@@ -100,13 +95,13 @@ impl App for CoreApp {
                     );
                     let divider_rect = divider.min_rect();
                     if divider_response.dragged() {
-                        let width = (state.ui.sidebar_width + divider_response.drag_delta().x)
+                        let width = (state.sidebar_width + divider_response.drag_delta().x)
                             .clamp(80.0, 520.0);
                         if width < 120.0 {
-                            state.ui.show_info = false;
-                            state.ui.sidebar_width = 250.0;
+                            state.show_info = false;
+                            state.sidebar_width = 250.0;
                         } else {
-                            state.ui.sidebar_width = width;
+                            state.sidebar_width = width;
                         }
                     }
                     ui.add(divider);
@@ -134,17 +129,16 @@ impl App for CoreApp {
                     }
                     let main_width = (available.x - sidebar_width - 6.0).max(1.0);
                     ui_scope!(ui.column(0.0, Padding::ZERO), {
-                        let device_open = state.ui.currently_opened
+                        let device_open = state.currently_opened
                             == Some(crate::state::OpenedEditor::DeviceEditor);
-                        let automation_open = state.ui.currently_opened
+                        let automation_open = state.currently_opened
                             == Some(crate::state::OpenedEditor::AutomationEditor)
-                            && state.ui.automation_editor.is_some();
-                        let audio_open = state.ui.clip_editor.is_some() && !device_open;
-                        let midi_open =
-                            state.ui.midi_editor.is_some() && !audio_open && !device_open;
-                        let extension_panel = state.ui.extension_bottom_panel.clone();
-                        let stored_extension_height = if state.ui.extension_panel_height > 0.0 {
-                            state.ui.extension_panel_height
+                            && state.automation_editor.is_some();
+                        let audio_open = state.clip_editor.is_some() && !device_open;
+                        let midi_open = state.midi_editor.is_some() && !audio_open && !device_open;
+                        let extension_panel = state.extension_bottom_panel.clone();
+                        let stored_extension_height = if state.extension_panel_height > 0.0 {
+                            state.extension_panel_height
                         } else {
                             crate::chrome::region::EXTENSION_PANEL_HEIGHT
                         };
@@ -156,7 +150,7 @@ impl App for CoreApp {
                         let extension_handle_height =
                             if extension_panel.is_some() { 6.0 } else { 0.0 };
                         if extension_panel.is_some() {
-                            state.ui.extension_panel_height = extension_height;
+                            state.extension_panel_height = extension_height;
                         }
                         let editor_open = device_open || automation_open || audio_open || midi_open;
                         let preferred_height = if device_open {
@@ -168,8 +162,8 @@ impl App for CoreApp {
                         } else {
                             crate::chrome::region::AUDIO_EDITOR_HEIGHT
                         };
-                        let stored_height = if state.ui.editor_panel_height > 0.0 {
-                            state.ui.editor_panel_height
+                        let stored_height = if state.editor_panel_height > 0.0 {
+                            state.editor_panel_height
                         } else {
                             preferred_height
                         };
@@ -218,7 +212,7 @@ impl App for CoreApp {
                                 true,
                             );
                             if handle_response.dragged() {
-                                state.ui.editor_panel_height = (state.ui.editor_panel_height
+                                state.editor_panel_height = (state.editor_panel_height
                                     - handle_response.drag_delta().y)
                                     .clamp(
                                         120.0,
@@ -295,7 +289,7 @@ impl App for CoreApp {
                                 true,
                             );
                             if handle_response.dragged() {
-                                state.ui.extension_panel_height = (extension_height
+                                state.extension_panel_height = (extension_height
                                     - handle_response.drag_delta().y)
                                     .clamp(100.0, (body_height - 240.0).max(100.0));
                             }

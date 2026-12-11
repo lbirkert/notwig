@@ -53,24 +53,31 @@ impl UiState {
     }
 }
 
-/// Shared application state values, keyed by string.
+/// Typed application state shared with extensions.
 #[derive(Debug, Default)]
-pub struct AppStateValues {
-    values: std::sync::Mutex<std::collections::BTreeMap<String, String>>,
+pub struct AppStateValues(std::sync::Mutex<AppStateData>);
+
+/// Cloneable typed snapshot of the application state.
+#[derive(Debug, Clone, Default)]
+pub struct AppStateData {
+    pub show_info: bool,
+    pub sidebar_width: f32,
+    pub extension_panel: Option<String>,
+    pub extension_panel_height: f32,
+    pub editor_panel_height: f32,
+    pub opened_editor: u8,
+    pub clip_editor: bool,
+    pub midi_editor: bool,
+    pub automation_editor: bool,
 }
 
 impl AppStateValues {
-    pub fn get(&self, key: &str) -> Option<String> {
-        self.values.lock().ok()?.get(key).cloned()
+    pub fn snapshot(&self) -> AppStateData {
+        self.0.lock().map_or_default(|state| state.clone())
     }
-
-    pub fn set(&self, key: String, value: Option<String>) {
-        if let Ok(mut values) = self.values.lock() {
-            if let Some(value) = value {
-                values.insert(key, value);
-            } else {
-                values.remove(&key);
-            }
+    pub fn update(&self, state: AppStateData) {
+        if let Ok(current) = self.0.lock() {
+            *current = state;
         }
     }
 }
@@ -78,36 +85,8 @@ impl AppStateValues {
 /// Extension point for reading and updating application state.
 #[teilbar::prelude::teilbar_ext_trait]
 pub trait AppStateExtension {
-    async fn get(
-        &self,
-        cx: &ExtensionContext,
-        key: String,
-    ) -> Result<Option<String>, ExtensionError>;
-
-    async fn set(
-        &self,
-        cx: &ExtensionContext,
-        key: String,
-        value: Option<String>,
-    ) -> Result<(), ExtensionError>;
-
-    async fn show_info(&self, cx: &ExtensionContext) -> Result<bool, ExtensionError>;
-    async fn sidebar_width(&self, cx: &ExtensionContext) -> Result<f32, ExtensionError>;
-    async fn set_sidebar_width(
-        &self,
-        cx: &ExtensionContext,
-        width: f32,
-    ) -> Result<(), ExtensionError>;
-    async fn set_show_info(&self, cx: &ExtensionContext, show: bool) -> Result<(), ExtensionError>;
-    async fn extension_panel(
-        &self,
-        cx: &ExtensionContext,
-    ) -> Result<Option<String>, ExtensionError>;
-    async fn extension_panel_height(&self, cx: &ExtensionContext) -> Result<f32, ExtensionError>;
-    async fn editor_panel_height(&self, cx: &ExtensionContext) -> Result<f32, ExtensionError>;
-    async fn opened_editor(&self, cx: &ExtensionContext) -> Result<u8, ExtensionError>;
-    async fn has_editor(&self, cx: &ExtensionContext, editor: u8) -> Result<bool, ExtensionError>;
-    async fn frame_ptr(&self, cx: &ExtensionContext) -> Result<u64, ExtensionError>;
+    async fn get(&self, cx: &ExtensionContext) -> Result<AppStateData, ExtensionError>;
+    async fn set(&self, cx: &ExtensionContext, state: AppStateData) -> Result<(), ExtensionError>;
 }
 
 #[teilbar::prelude::teilbar_ext_point(crate::PACK, AppStateExtension, count = 1)]
@@ -117,90 +96,17 @@ pub struct AppStateEp;
 pub struct CoreAppState;
 
 impl AppStateExtension for CoreAppState {
-    async fn get(
-        &self,
-        cx: &ExtensionContext,
-        key: String,
-    ) -> Result<Option<String>, ExtensionError> {
+    async fn get(&self, cx: &ExtensionContext) -> Result<AppStateData, ExtensionError> {
         Ok(cx
             .state::<AppStateValues>()
-            .and_then(|values| values.get(&key)))
+            .map_or_default(|v| v.snapshot()))
     }
 
-    async fn set(
-        &self,
-        cx: &ExtensionContext,
-        key: String,
-        value: Option<String>,
-    ) -> Result<(), ExtensionError> {
+    async fn set(&self, cx: &ExtensionContext, state: AppStateData) -> Result<(), ExtensionError> {
         if let Some(values) = cx.state::<AppStateValues>() {
-            values.set(key, value);
+            values.update(state);
         }
         Ok(())
-    }
-
-    async fn show_info(&self, cx: &ExtensionContext) -> Result<bool, ExtensionError> {
-        Ok(self.get(cx, "show_info".into()).await?.as_deref() == Some("1"))
-    }
-    async fn sidebar_width(&self, cx: &ExtensionContext) -> Result<f32, ExtensionError> {
-        Ok(self
-            .get(cx, "sidebar_width".into())
-            .await?
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(250.0))
-    }
-    async fn set_sidebar_width(
-        &self,
-        cx: &ExtensionContext,
-        width: f32,
-    ) -> Result<(), ExtensionError> {
-        self.set(cx, "sidebar_width".into(), Some(width.to_string()))
-            .await
-    }
-    async fn set_show_info(&self, cx: &ExtensionContext, show: bool) -> Result<(), ExtensionError> {
-        self.set(
-            cx,
-            "show_info".into(),
-            Some(if show { "1" } else { "0" }.into()),
-        )
-        .await
-    }
-    async fn extension_panel(
-        &self,
-        cx: &ExtensionContext,
-    ) -> Result<Option<String>, ExtensionError> {
-        self.get(cx, "extension_panel".into()).await
-    }
-    async fn extension_panel_height(&self, cx: &ExtensionContext) -> Result<f32, ExtensionError> {
-        Ok(self
-            .get(cx, "extension_panel_height".into())
-            .await?
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(300.0))
-    }
-    async fn editor_panel_height(&self, cx: &ExtensionContext) -> Result<f32, ExtensionError> {
-        Ok(self
-            .get(cx, "editor_panel_height".into())
-            .await?
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(120.0))
-    }
-    async fn opened_editor(&self, cx: &ExtensionContext) -> Result<u8, ExtensionError> {
-        Ok(self
-            .get(cx, "opened_editor".into())
-            .await?
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(255))
-    }
-    async fn has_editor(&self, cx: &ExtensionContext, editor: u8) -> Result<bool, ExtensionError> {
-        Ok(self.get(cx, format!("editor.{editor}")).await?.as_deref() == Some("1"))
-    }
-    async fn frame_ptr(&self, cx: &ExtensionContext) -> Result<u64, ExtensionError> {
-        Ok(self
-            .get(cx, "frame_ptr".into())
-            .await?
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0))
     }
 }
 
