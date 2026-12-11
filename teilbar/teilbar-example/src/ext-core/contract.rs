@@ -5,7 +5,8 @@
 
 use serde::{Deserialize, Serialize};
 use teilbar_ext::{
-    Cx, ExtensionError, ExtensionPackConfig, UiBuilder, teilbar_ext_point, teilbar_ext_trait,
+    ExtensionContext, ExtensionError, ExtensionPackConfig, UiBuilder, teilbar_ext_point,
+    teilbar_ext_trait,
 };
 
 pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
@@ -28,7 +29,8 @@ pub enum Page {
 #[teilbar_ext_trait]
 pub trait App: Send + Sync {
     /// Draws the root builder tree.
-    async fn draw(&self, cx: &Cx, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
+    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
+    -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Draws the top bar.
@@ -49,14 +51,16 @@ pub trait Navigation: Send + Sync {
 #[teilbar_ext_trait]
 pub trait Sidebar: Send + Sync {
     /// Draws the sidebar region.
-    async fn draw(&self, cx: &Cx, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
+    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
+    -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Draws the main content.
 #[teilbar_ext_trait]
 pub trait Content: Send + Sync {
     /// Draws the content region.
-    async fn draw(&self, cx: &Cx, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
+    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
+    -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Contributes one footer status line.

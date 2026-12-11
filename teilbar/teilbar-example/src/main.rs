@@ -11,12 +11,12 @@ use ext_core::{
     NavigationService, PACK, SidebarEp, SidebarView, StatusEp, VersionStatus,
 };
 use teilbar::{Runtime, RuntimeConfig};
-use teilbar_ext::{Cx, ExtensionPack, UiBuilder, UiInput};
+use teilbar_ext::{ExtensionContext, ExtensionPack, UiBuilder, UiInput};
 use teilbar_ui::UiHost;
 
 struct ExampleWindow {
     ui_host: UiHost,
-    cx: Cx,
+    cx: ExtensionContext,
     runtime: Runtime,
     last_frame: Instant,
     fps: f64,
@@ -81,7 +81,7 @@ fn build(pack: &mut ExtensionPack) {
     pack.adds(AppEp, || DemoApp);
 }
 
-fn build_runtime() -> (Runtime, Cx) {
+fn build_runtime() -> (Runtime, ExtensionContext) {
     let runtime = Runtime::builder(RuntimeConfig::default())
         .add_internal(PACK, build)
         .build()

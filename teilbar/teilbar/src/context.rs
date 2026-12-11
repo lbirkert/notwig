@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use teilbar_ext::{
-    Cx, DeviceDescriptor, DeviceExtension, Extension, ExtensionError, RemoteTarget, RuntimeCalls,
-    RuntimeRequest, SharedDevice, SharedState, TaskPoll,
+    DeviceDescriptor, DeviceExtension, Extension, ExtensionContext, ExtensionError, RemoteTarget,
+    RuntimeCalls, RuntimeRequest, SharedDevice, SharedState, TaskPoll,
 };
 
 use crate::call_state::RuntimeCallState;
@@ -160,7 +160,7 @@ impl RuntimeCalls for RuntimeContextCalls {
         };
 
         if let Some(extension) = self.internal.get(&key) {
-            let cx = Cx::new(
+            let cx = ExtensionContext::new(
                 call,
                 self.self_calls
                     .get()

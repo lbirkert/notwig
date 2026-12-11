@@ -1,6 +1,6 @@
 #![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 use teilbar_ext::{
-    Cx, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint,
+    ExtensionContext, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint,
     lifecycle::{ensure_loaded, run_load, run_preload},
     teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
 };
@@ -19,12 +19,12 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
 
 #[teilbar_ext_trait]
 pub trait Ping {
-    async fn ping(&self, cx: &Cx) -> Result<String, ExtensionError>;
+    async fn ping(&self, cx: &ExtensionContext) -> Result<String, ExtensionError>;
 }
 
 pub struct A;
 impl Ping for A {
-    async fn ping(&self, cx: &Cx) -> Result<String, ExtensionError> {
+    async fn ping(&self, cx: &ExtensionContext) -> Result<String, ExtensionError> {
         let _ = cx;
         Ok("a".into())
     }
@@ -32,7 +32,7 @@ impl Ping for A {
 
 pub struct B;
 impl Ping for B {
-    async fn ping(&self, cx: &Cx) -> Result<String, ExtensionError> {
+    async fn ping(&self, cx: &ExtensionContext) -> Result<String, ExtensionError> {
         let _ = cx;
         Ok("b".into())
     }

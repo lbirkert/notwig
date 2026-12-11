@@ -1,4 +1,4 @@
-use teilbar_ext::{Cx, ExtensionError, UiBuilder, ui_scope};
+use teilbar_ext::{ExtensionContext, ExtensionError, UiBuilder, ui_scope};
 use teilbar_ui::Padding;
 
 use crate::ext_core::contract::{App, ContentEp, HeaderEp, SidebarEp, StatusEp};
@@ -8,7 +8,11 @@ use crate::ext_core::style::DemoStyle;
 pub struct DemoApp;
 
 impl App for DemoApp {
-    async fn draw(&self, cx: &Cx, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
+    async fn draw(
+        &self,
+        cx: &ExtensionContext,
+        ui: UiBuilder,
+    ) -> Result<UiBuilder, ExtensionError> {
         let style = DemoStyle::default();
         let root_size = ui.max_rect().size();
         let mut ui = ui.styled_column(style.root);

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::future::Future;
 use std::pin::Pin;
 use std::task::{Context as TaskContext, Poll, Waker};
-use teilbar_ext::{Cx, ExtensionError as ExtError, SharedState, TaskPoll};
+use teilbar_ext::{ExtensionContext, ExtensionError as ExtError, SharedState, TaskPoll};
 use teilbar_ext::{
     ExtensionPack, ExtensionPackConfig, ExtensionPointDescriptor, PackRegistrations, PackStatus,
     RemoteTarget, RuntimeRequest,
@@ -96,7 +96,7 @@ impl RuntimeBuilder {
         }
     }
 
-    /// Publishes a value that extensions can read through `Cx::state::<T>()`.
+    /// Publishes a value that extensions can read through `ExtensionContext::state::<T>()`.
     #[must_use]
     pub fn with_state<T: std::any::Any + Send + Sync>(self, value: T) -> Self {
         self.state.set(value);
@@ -497,8 +497,8 @@ impl Runtime {
         self.context_calls.shared_state()
     }
 
-    pub fn context(&self) -> Cx {
-        Cx::new(0, self.context_calls.clone(), 1)
+    pub fn context(&self) -> ExtensionContext {
+        ExtensionContext::new(0, self.context_calls.clone(), 1)
     }
 
     /// Drives a future to completion, pumping external calls as needed.

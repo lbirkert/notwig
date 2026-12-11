@@ -1,4 +1,4 @@
-use teilbar_ext::{Cx, ExtensionError, UiBuilder};
+use teilbar_ext::{ExtensionContext, ExtensionError, UiBuilder};
 use tracing::info;
 
 use crate::ext_core::contract::{NavigationEp, Page, Sidebar};
@@ -8,7 +8,11 @@ use crate::ext_core::style::DemoStyle;
 pub struct SidebarView;
 
 impl Sidebar for SidebarView {
-    async fn draw(&self, cx: &Cx, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
+    async fn draw(
+        &self,
+        cx: &ExtensionContext,
+        ui: UiBuilder,
+    ) -> Result<UiBuilder, ExtensionError> {
         let style = DemoStyle::default();
         let sidebar_style = style.sidebar.with_min_size(egui::vec2(220.0, 360.0));
         let mut ui = ui.styled_column(sidebar_style);

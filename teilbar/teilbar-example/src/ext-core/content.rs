@@ -1,4 +1,4 @@
-use teilbar_ext::{Cx, ExtensionError, UiBuilder};
+use teilbar_ext::{ExtensionContext, ExtensionError, UiBuilder};
 
 use crate::ext_core::contract::{Content, NavigationEp, Page};
 use crate::ext_core::style::DemoStyle;
@@ -7,7 +7,11 @@ use crate::ext_core::style::DemoStyle;
 pub struct ContentView;
 
 impl Content for ContentView {
-    async fn draw(&self, cx: &Cx, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
+    async fn draw(
+        &self,
+        cx: &ExtensionContext,
+        ui: UiBuilder,
+    ) -> Result<UiBuilder, ExtensionError> {
         let style = DemoStyle::default();
         let content_style = style
             .content

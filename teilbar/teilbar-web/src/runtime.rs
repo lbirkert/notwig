@@ -14,7 +14,8 @@ use teilbar::scheduler::{
     TaskPoll as SchedPoll,
 };
 use teilbar_ext::{
-    Cx, ExtensionError, RemoteTarget, RuntimeCallRequest, RuntimeCalls, RuntimeRequest, TaskPoll,
+    ExtensionContext, ExtensionError, RemoteTarget, RuntimeCallRequest, RuntimeCalls,
+    RuntimeRequest, TaskPoll,
 };
 
 use crate::WebError;
@@ -268,8 +269,8 @@ impl WebRuntime {
 
     /// Returns a root context for typed calls into browser extensions.
     #[must_use]
-    pub fn context(&self) -> Cx {
-        Cx::new(0, Arc::clone(&self.calls), 1)
+    pub fn context(&self) -> ExtensionContext {
+        ExtensionContext::new(0, Arc::clone(&self.calls), 1)
     }
 
     /// Returns the active targets of a typed point.

@@ -1,5 +1,5 @@
 use teilbar_ext::{
-    Cx, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint,
+    ExtensionContext, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint,
     lifecycle::{ensure_loaded, run_load, run_preload},
     teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
 };
@@ -15,7 +15,7 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
 
 #[teilbar_ext_trait]
 pub trait Ping {
-    async fn ping(&self, cx: &Cx) -> Result<(), ExtensionError>;
+    async fn ping(&self, cx: &ExtensionContext) -> Result<(), ExtensionError>;
 }
 
 #[teilbar_ext_pack(PACK)]

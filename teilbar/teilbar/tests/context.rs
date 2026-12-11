@@ -2,8 +2,8 @@
 use teilbar::{
     Runtime, RuntimeConfig,
     teilbar_ext::{
-        Cx, DeviceExtension, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint,
-        teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
+        DeviceExtension, ExtensionContext, ExtensionError, ExtensionPack, ExtensionPackConfig,
+        ExtensionPoint, teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
     },
 };
 
@@ -30,7 +30,7 @@ impl Greeter for Hello {
 
 #[teilbar_ext_trait]
 pub trait Wrapper {
-    async fn wrap(&self, cx: &Cx, name: String) -> Result<String, ExtensionError>;
+    async fn wrap(&self, cx: &ExtensionContext, name: String) -> Result<String, ExtensionError>;
 }
 
 #[teilbar_ext_point(PACK, Wrapper, count = 1)]
@@ -38,7 +38,7 @@ pub struct WrapperEp;
 
 pub struct WrapperImpl;
 impl Wrapper for WrapperImpl {
-    async fn wrap(&self, cx: &Cx, name: String) -> Result<String, ExtensionError> {
+    async fn wrap(&self, cx: &ExtensionContext, name: String) -> Result<String, ExtensionError> {
         let greeting = cx.extension(GreeterPoint).greet(name).await?;
         Ok(format!("[{greeting}]"))
     }
@@ -161,7 +161,7 @@ struct FrameCounter(u32);
 
 #[teilbar_ext_trait]
 trait StateReader {
-    async fn read(&self, cx: &Cx) -> Result<Option<u32>, ExtensionError>;
+    async fn read(&self, cx: &ExtensionContext) -> Result<Option<u32>, ExtensionError>;
 }
 
 #[teilbar_ext_point(PACK, StateReader, count = 1)]
@@ -169,7 +169,7 @@ struct StateReaderPoint;
 
 struct Reader;
 impl StateReader for Reader {
-    async fn read(&self, cx: &Cx) -> Result<Option<u32>, ExtensionError> {
+    async fn read(&self, cx: &ExtensionContext) -> Result<Option<u32>, ExtensionError> {
         Ok(cx.state::<FrameCounter>().map(|counter| counter.0))
     }
 }
