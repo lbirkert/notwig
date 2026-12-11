@@ -2,7 +2,7 @@
 
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
-use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
+use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 
 use crate::regions::SidebarRegion;
 use crate::ui_state::CoreUiState;
@@ -131,7 +131,20 @@ fn track_content(
     let mut heading_row = ui.row(6.0, Padding::ZERO);
     heading_row.label_with_style(track.name.clone(), heading(theme));
     heading_row.spacer(vec2(120.0, 0.0));
-    let power_response = heading_row.button_with_id("info.track.power", "⏻");
+    let mut power = heading_row.stack(Padding::ZERO);
+    power.label_centered(
+        crate::Icon::Power.glyph().to_string(),
+        UiTextStyle {
+            font: UiFont {
+                family: UiFontFamily::Name("Lucide".into()),
+                size: 14.0,
+            },
+            color: theme.text_muted,
+        },
+        vec2(24.0, 24.0),
+    );
+    power.set_min_size(vec2(24.0, 24.0));
+    let power_response = heading_row.add_with_response(power, "info.track.power");
     if power_response.pressed() {
         state.ui.emit(crate::intent::UiIntent::SetTrackActive {
             track_id,
