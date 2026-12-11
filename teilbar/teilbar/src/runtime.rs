@@ -7,7 +7,9 @@ use std::sync::Arc;
 use std::future::Future;
 use std::pin::Pin;
 use std::task::{Context as TaskContext, Poll, Waker};
-use teilbar_ext::{ExtensionContext, ExtensionError as ExtError, SharedState, TaskPoll};
+use teilbar_ext::{
+    ExtensionCallTrace, ExtensionContext, ExtensionError as ExtError, SharedState, TaskPoll,
+};
 use teilbar_ext::{
     ExtensionPack, ExtensionPackConfig, ExtensionPointDescriptor, PackRegistrations, PackStatus,
     RemoteTarget, RuntimeRequest,
@@ -499,6 +501,12 @@ impl Runtime {
 
     pub fn context(&self) -> ExtensionContext {
         ExtensionContext::new(0, self.context_calls.clone(), 1)
+    }
+
+    /// Returns the shared per-frame extension call trace.
+    #[must_use]
+    pub fn call_trace(&self) -> Arc<ExtensionCallTrace> {
+        self.context_calls.trace()
     }
 
     /// Drives a future to completion, pumping external calls as needed.

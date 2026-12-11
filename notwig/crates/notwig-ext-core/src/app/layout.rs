@@ -231,3 +231,92 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut AppStateData) {
         ui.overlay(panel, rect);
     }
 }
+
+pub(crate) fn debug_viewer(
+    ui: &mut UiBuilder,
+    state: &AppStateData,
+    trace: &[crate::teilbar_ext::ExtensionCallEntry],
+) {
+    if !state.debug_viewer_open {
+        return;
+    }
+    let theme = notwig_ui::Theme::default();
+    let screen = ui.clip_rect();
+    let visible = trace.len().min(12);
+    let size = vec2(
+        360.0,
+        (112.0 + visible as f32 * 14.0).min((screen.height() - 24.0).max(120.0)),
+    );
+    let rect = Rect::from_min_size(
+        Pos2::new(screen.right() - size.x - 12.0, screen.top() + 12.0),
+        size,
+    );
+    let mut panel = panel_child(ui, rect, theme.panel_light, theme.grid_strong);
+    ui_scope!(panel.column(2.0, Padding::same(8.0)), {
+        panel.label_with_style(
+            "DEBUG VIEWER",
+            UiTextStyle {
+                font: UiFont::proportional(12.0),
+                color: theme.text,
+            },
+        );
+        panel.label_with_style(
+            format!("FPS        {:>7.1}", state.fps),
+            UiTextStyle {
+                font: UiFont::monospace(11.0),
+                color: theme.text_muted,
+            },
+        );
+        panel.label_with_style(
+            format!("Frame      {:>7.2} ms", state.frame_time_ms),
+            UiTextStyle {
+                font: UiFont::monospace(11.0),
+                color: theme.text_muted,
+            },
+        );
+        panel.label_with_style(
+            format!("UI jitter  {:>7.2} ms", state.frame_jitter_ms),
+            UiTextStyle {
+                font: UiFont::monospace(11.0),
+                color: if state.frame_jitter_ms > 8.0 {
+                    UiColor::rgb(238, 196, 96)
+                } else {
+                    theme.text_muted
+                },
+            },
+        );
+        for entry in trace.iter().take(visible) {
+            let indent = "  ".repeat(entry.depth);
+            let target = entry
+                .target
+                .rsplit("::")
+                .next()
+                .unwrap_or(entry.target.as_str());
+            let duration = entry.duration_us.map_or_else(
+                || "-".to_owned(),
+                |us| {
+                    if us < 1_000 {
+                        format!("{us} us")
+                    } else {
+                        format!("{:.2} ms", us as f64 / 1_000.0)
+                    }
+                },
+            );
+            panel.label_with_style(
+                format!("{indent}{:<22} {target:<12} {duration}", entry.method),
+                UiTextStyle {
+                    font: UiFont::monospace(10.0),
+                    color: theme.text_muted,
+                },
+            );
+        }
+        panel.label_with_style(
+            "F1 to close",
+            UiTextStyle {
+                font: UiFont::proportional(10.0),
+                color: theme.text_muted,
+            },
+        );
+    });
+    ui.overlay_with_layer(panel, rect, notwig_ui::ui_layout::UiLayer::Window);
+}

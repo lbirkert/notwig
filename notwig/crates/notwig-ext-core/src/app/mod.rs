@@ -29,6 +29,7 @@ impl App for CoreApp {
         root: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let mut root = root;
+        let trace = cx.call_trace();
         let mut app_data = cx.extension(crate::AppStateEp).get().await?;
         app_data.prepare_frame(&mut root);
         let opened_editor = app_data.currently_opened;
@@ -178,15 +179,23 @@ impl App for CoreApp {
                 }
                 let mut overlay_state = cx.extension(crate::AppStateEp).get().await?;
                 crate::app::layout::overlays(root, &mut overlay_state);
+                let trace_entries = trace
+                    .as_ref()
+                    .map_or_else(Vec::new, |trace| trace.entries());
+                crate::app::layout::debug_viewer(root, &overlay_state, &trace_entries);
                 cx.extension(crate::AppStateEp).set(overlay_state).await?;
+                let window_ui = root.child_at(root.clip_rect());
                 if let Ok(child) = cx
                     .extension(notwig_ext_core::WindowsEp)
-                    .draw(root.child())
+                    .draw(window_ui)
                     .await
                 {
                     root.add(child);
                 }
             });
+        }
+        if let Some(trace) = &trace {
+            trace.begin_frame();
         }
         Ok(root)
     }

@@ -101,7 +101,7 @@ impl CoreTopBar {
         }
         row.spacer(vec2(16.0, 0.0));
 
-        let playing = state.runtime.playing;
+        let playing = state.doc.transport.playing || state.runtime.playing;
         let play = top_icon_button(
             &mut row,
             "top.play",

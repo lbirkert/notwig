@@ -388,22 +388,13 @@ pub const COMMANDS: &[CommandSpec] = &[
         label: "Show All Commands",
         description: "Search and run commands.",
         category: CommandCategory::View,
-        defaults: &[
-            KeyChord {
-                key: Key::F1,
-                command: false,
-                ctrl: false,
-                alt: false,
-                shift: false,
-            },
-            KeyChord {
-                key: Key::P,
-                command: true,
-                ctrl: false,
-                alt: false,
-                shift: true,
-            },
-        ],
+        defaults: &[KeyChord {
+            key: Key::P,
+            command: true,
+            ctrl: false,
+            alt: false,
+            shift: true,
+        }],
     },
     CommandSpec {
         command: ShortcutCommand::Cancel,

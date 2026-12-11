@@ -14,8 +14,8 @@ use teilbar::scheduler::{
     TaskPoll as SchedPoll,
 };
 use teilbar_ext::{
-    ExtensionContext, ExtensionError, RemoteTarget, RuntimeCallRequest, RuntimeCalls,
-    RuntimeRequest, TaskPoll,
+    ExtensionCallTrace, ExtensionContext, ExtensionError, RemoteTarget, RuntimeCallRequest,
+    RuntimeCalls, RuntimeRequest, TaskPoll,
 };
 
 use crate::WebError;
@@ -100,12 +100,15 @@ impl WebRuntimeBuilder {
             self.calls.set_targets(point, *hash, *abi, entries.clone());
         }
 
+        let trace = Arc::new(ExtensionCallTrace::default());
         let calls: Arc<dyn RuntimeCalls> = Arc::new(HostCalls {
             state: Arc::clone(&self.calls),
+            trace: Arc::clone(&trace),
         });
         Ok(WebRuntime {
             calls,
             call_state: self.calls,
+            trace,
             instances,
             by_implementation,
             targets,
@@ -214,6 +217,7 @@ impl WebDevice {
 
 struct HostCalls {
     state: Arc<WebCallState>,
+    trace: Arc<ExtensionCallTrace>,
 }
 
 impl RuntimeCalls for HostCalls {
@@ -248,12 +252,17 @@ impl RuntimeCalls for HostCalls {
     ) -> Result<Vec<RemoteTarget>, ExtensionError> {
         Ok(self.state.targets(point_id, trait_hash, abi_version))
     }
+
+    fn call_trace(&self) -> Option<Arc<ExtensionCallTrace>> {
+        Some(Arc::clone(&self.trace))
+    }
 }
 
 /// Loaded browser extension runtime.
 pub struct WebRuntime {
     calls: Arc<dyn RuntimeCalls>,
     call_state: Arc<WebCallState>,
+    trace: Arc<ExtensionCallTrace>,
     instances: Vec<(ExtensionKey, u32)>,
     by_implementation: BTreeMap<String, ExtensionKey>,
     targets: BTreeMap<(String, u64, u32), Vec<RemoteTarget>>,
@@ -271,6 +280,12 @@ impl WebRuntime {
     #[must_use]
     pub fn context(&self) -> ExtensionContext {
         ExtensionContext::new(0, Arc::clone(&self.calls), 1)
+    }
+
+    /// Returns the shared per-frame extension call trace.
+    #[must_use]
+    pub fn call_trace(&self) -> Arc<ExtensionCallTrace> {
+        Arc::clone(&self.trace)
     }
 
     /// Returns the active targets of a typed point.

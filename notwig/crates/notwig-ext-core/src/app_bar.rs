@@ -32,7 +32,7 @@ impl AppBar for CoreAppBar {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let mut state = cx.extension(crate::AppStateEp).get().await?;
-        self.draw_pane(&mut ui, &mut state);
+        self.draw_pane(&mut ui, &mut state, cx.platform());
         cx.extension(crate::AppStateEp).set(state).await?;
         Ok(ui)
     }
@@ -48,7 +48,7 @@ use crate::draw_helpers::{color32, project_display_name};
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreAppBar {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData, platform: ExtensionPlatform) {
         let width = ui.available_size().x;
 
         let size = vec2(width, APP_BAR_HEIGHT);
@@ -60,7 +60,7 @@ impl CoreAppBar {
             );
             ui_scope!(ui.row(6.0, Padding::new(10.0, 10.0, 5.0, 5.0)), {
                 // macOS reserves the leading strip for native window buttons.
-                if cfg!(target_os = "macos") && !cfg!(target_arch = "wasm32") {
+                if platform.is_macos() {
                     ui.spacer(vec2(68.0, 0.0));
                 }
                 let name = project_display_name(&state.doc, &state.runtime);

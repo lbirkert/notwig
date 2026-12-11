@@ -18,7 +18,7 @@ pub trait Scoped {
 
 impl<T> Scoped for T {
     fn scoped_ptr(&mut self) -> *mut () {
-        (self as *mut T).cast()
+        std::ptr::from_mut(self).cast()
     }
 }
 

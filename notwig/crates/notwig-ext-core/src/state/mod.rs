@@ -198,6 +198,18 @@ pub struct AppStateData {
     pub analyzer_speed: usize,
     pub analyzer_tilt: f32,
     pub analyzer_range: (f32, f32),
+    /// Whether the F1 debug viewer is visible.
+    pub debug_viewer_open: bool,
+    /// Smoothed frames per second measured from builder frame times.
+    pub fps: f32,
+    /// Last frame duration in milliseconds.
+    pub frame_time_ms: f32,
+    /// Absolute change in frame duration from the previous frame.
+    pub frame_jitter_ms: f32,
+    #[serde(skip)]
+    last_frame_time: Option<f64>,
+    #[serde(skip)]
+    last_frame_dt: Option<f64>,
     pub(crate) top_file_open: bool,
     initialized: bool,
     pub window_rects: BTreeMap<String, egui::Rect>,
@@ -304,6 +316,12 @@ impl Default for AppStateData {
             analyzer_speed: 1,
             analyzer_tilt: 4.5,
             analyzer_range: (-100.0, 0.0),
+            debug_viewer_open: false,
+            fps: 0.0,
+            frame_time_ms: 0.0,
+            frame_jitter_ms: 0.0,
+            last_frame_time: None,
+            last_frame_dt: None,
             top_file_open: false,
             initialized: false,
             window_rects: BTreeMap::new(),
@@ -403,6 +421,22 @@ impl AppStateData {
         runtime: &RuntimeView,
     ) -> Option<String> {
         self.intents.clear();
+        if input.pressed_keys.contains(&egui::Key::F1) {
+            self.debug_viewer_open = !self.debug_viewer_open;
+        }
+        let now = input.time;
+        if let Some(previous) = self.last_frame_time {
+            let dt = now - previous;
+            if dt > 0.0 && dt < 1.0 {
+                self.fps = 1.0 / dt as f32;
+                self.frame_time_ms = (dt * 1000.0) as f32;
+                if let Some(previous_dt) = self.last_frame_dt {
+                    self.frame_jitter_ms = ((dt - previous_dt).abs() * 1000.0) as f32;
+                }
+                self.last_frame_dt = Some(dt);
+            }
+        }
+        self.last_frame_time = Some(now);
         if let Some(pos) = input.pointer_pos {
             self.last_pointer = Some(pos);
         }
