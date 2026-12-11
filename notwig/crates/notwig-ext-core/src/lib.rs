@@ -125,7 +125,13 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
     author: "notwig",
 };
 
-pub use app::{App, AppEp, CoreApp};
+pub use app::{
+    APP_BAR_HEIGHT, AUDIO_EDITOR_HEIGHT, AUTOMATION_EDITOR_HEIGHT, App, AppEp, CoreApp,
+    DEVICE_EDITOR_HEIGHT, EXTENSION_PANEL_HEIGHT, MIDI_EDITOR_HEIGHT, SHELL_BOTTOM_HEIGHT,
+    SHELL_TOP_HEIGHT, SIDEBAR_WIDTH, STATUS_BAR_HEIGHT, TOP_BAR_HEIGHT, TOP_GAP_HEIGHT,
+    device_browser_window, draw_window, draw_window_closable, recovery_window,
+    settings_category_label, settings_nav_item,
+};
 pub use app_bar::{AppBar, AppBarEp, CoreAppBar};
 pub use arranger::{Arranger, ArrangerEp, CoreArranger};
 pub use audio_editor::{AudioEditor, AudioEditorEp, CoreAudioEditor};
