@@ -34,10 +34,24 @@ impl Settings for CoreSettings {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        Ok(crate::with_app_state!(cx, |state| {
-            self.draw_pane(&mut ui, state);
-            Ok(ui)
-        }))
+        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
+        let host = cx
+            .state::<crate::HostUiContext>()
+            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
+        let result = host
+            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
+                let mut state = crate::state::CoreUiState {
+                    ui: &mut app_data,
+                    doc: &frame.doc,
+                    runtime: &frame.runtime,
+                    ctx: &frame.ctx,
+                };
+                self.draw_pane(&mut ui, &mut state);
+                Ok(ui)
+            })
+            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
+        cx.extension(crate::AppStateEp).set(app_data).await?;
+        Ok(result)
     }
 }
 
@@ -466,16 +480,20 @@ impl CoreSettings {
                                 }
                                 content.add(filters);
                                 let filter = state.ui.extension_filter;
-                                for extension in state.runtime.extensions.iter().filter(
-                                    |extension| match filter {
-                                        1 => matches!(
+                                for extension in
+                                    state
+                                        .runtime
+                                        .extensions
+                                        .iter()
+                                        .filter(|extension| match filter {
+                                            1 => matches!(
                                             extension.status,
                                             crate::shell::runtime::ExtensionStatusView::Discovered
                                         ),
-                                        2 => extension.installed_hash.is_some(),
-                                        _ => true,
-                                    },
-                                ) {
+                                            2 => extension.installed_hash.is_some(),
+                                            _ => true,
+                                        })
+                                {
                                     content.label_with_style(
                                         format!(
                                             "{} · {} · v{} · {} device(s) · {:?}",

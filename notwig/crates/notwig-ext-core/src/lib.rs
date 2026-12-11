@@ -149,56 +149,6 @@ pub use extension_bottom_panel::{
 };
 pub use host_context::{HostUiContext, HostUiFrame};
 
-/// Runs a core-extension draw body with the latest application state and the
-/// host-published frame context. State is read and written through
-/// [`AppStateEp`]; no borrowed host pointer crosses the extension boundary.
-#[macro_export]
-macro_rules! with_app_state {
-    ($cx:expr, |$state:ident| $body:block) => {{
-        let mut __app_data = $cx.extension($crate::AppStateEp).get().await?;
-        let __host = $cx
-            .state::<$crate::HostUiContext>()
-            .ok_or_else(|| $crate::ExtensionError::new("host UI context missing"))?;
-        let __result = __host
-            .with_frame(|__frame| -> Result<_, $crate::ExtensionError> {
-                let mut __core = $crate::state::CoreUiState {
-                    ui: &mut __app_data,
-                    doc: &__frame.doc,
-                    runtime: &__frame.runtime,
-                    ctx: &__frame.ctx,
-                };
-                let $state = &mut __core;
-                $body
-            })
-            .ok_or_else(|| $crate::ExtensionError::new("host UI frame missing"))??;
-        $cx.extension($crate::AppStateEp).set(__app_data).await?;
-        __result
-    }};
-}
-
-/// Like [`with_app_state`], but does not write the state back. Use this for
-/// read-only snapshots; child panes remain responsible for their own updates.
-#[macro_export]
-macro_rules! with_app_state_read {
-    ($cx:expr, |$state:ident| $body:block) => {{
-        let mut __app_data = $cx.extension($crate::AppStateEp).get().await?;
-        let __host = $cx
-            .state::<$crate::HostUiContext>()
-            .ok_or_else(|| $crate::ExtensionError::new("host UI context missing"))?;
-        __host
-            .with_frame(|__frame| -> Result<_, $crate::ExtensionError> {
-                let mut __core = $crate::state::CoreUiState {
-                    ui: &mut __app_data,
-                    doc: &__frame.doc,
-                    runtime: &__frame.runtime,
-                    ctx: &__frame.ctx,
-                };
-                let $state = &mut __core;
-                $body
-            })
-            .ok_or_else(|| $crate::ExtensionError::new("host UI frame missing"))??
-    }};
-}
 pub use help::{Help, HelpEp};
 pub use midi_editor::{CoreMidiEditor, MidiEditor, MidiEditorEp};
 pub use notifications::{Notifications, NotificationsEp};

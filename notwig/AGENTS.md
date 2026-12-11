@@ -104,14 +104,17 @@ This is the composition model. Do not reintroduce the old indirection.
    shared state and delegate to it.
 3. **No `PaneDrawer` state.** `PaneDrawers`, `region_drawer!`, and every
    "fetch a drawer and call it" shim are removed. Host state is read only where
-   the drawing contract genuinely needs it (the scoped `CoreUiState` bridge,
-   via `draw_with_core_state`). Do not add another state registry to replace
-   `PaneDrawers`.
-4. **No custom macros for problems that do not persist.** Delete `pane_point!`
-   in `views/shell/region.rs` and `region_drawer!` in `pane_drawers.rs`. Call
-   extensions using their traits directly (for example
-   `block_on(cx.extension(ArrangerEp).draw(ui))`). Do not add a new macro to
-   replace either one.
+   the drawing contract genuinely needs it. Fetch the full `AppStateData`
+   through `AppStateEp` and build `CoreUiState` inline at the call site; never
+   add a scoped pointer/thread-local bridge or another state registry.
+4. **No macros.** Do not add macros to Notwig. This includes draw-state
+   helpers, extension-call wrappers, layout shorthands, and replacements for
+   removed macros. Call extensions and state points directly and write the
+   explicit code at each site, even when it repeats. Macros obscure ownership
+   and state flow and will hinder the migration to a proper state-management
+   system. Existing UI-definition macros such as `ui_scope!` are the only
+   exception. Delete `pane_point!` in `views/shell/region.rs` and
+   `region_drawer!` in `pane_drawers.rs`; do not replace either one.
 5. **Preludes for Teilbar and Notwig.** `teilbar::prelude` includes
    `teilbar_ext::prelude::*` and `teilbar_ui::prelude::*` (when the umbrella
    crate's `ui` feature is enabled), re-exporting macros, `ExtensionContext`,

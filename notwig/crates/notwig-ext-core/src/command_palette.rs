@@ -29,10 +29,24 @@ impl CommandPalette for CoreCommandPalette {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        Ok(crate::with_app_state!(cx, |state| {
-            self.draw_pane(&mut ui, state);
-            Ok(ui)
-        }))
+        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
+        let host = cx
+            .state::<crate::HostUiContext>()
+            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
+        let result = host
+            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
+                let mut state = crate::state::CoreUiState {
+                    ui: &mut app_data,
+                    doc: &frame.doc,
+                    runtime: &frame.runtime,
+                    ctx: &frame.ctx,
+                };
+                self.draw_pane(&mut ui, &mut state);
+                Ok(ui)
+            })
+            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
+        cx.extension(crate::AppStateEp).set(app_data).await?;
+        Ok(result)
     }
 }
 

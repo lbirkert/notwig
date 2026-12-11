@@ -36,15 +36,28 @@ impl App for CoreApp {
             bool,
             bool,
             Option<String>,
-        ) = crate::with_app_state_read!(cx, |state| {
-            Ok((
-                state.ui.currently_opened,
-                state.ui.clip_editor.is_some(),
-                state.ui.midi_editor.is_some(),
-                state.ui.automation_editor.is_some(),
-                state.ui.extension_bottom_panel.clone(),
-            ))
-        });
+        ) = {
+            let mut app_data = cx.extension(crate::AppStateEp).get().await?;
+            let host = cx
+                .state::<crate::HostUiContext>()
+                .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
+            host.with_frame(|frame| -> Result<_, crate::ExtensionError> {
+                let mut state = crate::state::CoreUiState {
+                    ui: &mut app_data,
+                    doc: &frame.doc,
+                    runtime: &frame.runtime,
+                    ctx: &frame.ctx,
+                };
+                Ok((
+                    state.ui.currently_opened,
+                    state.ui.clip_editor.is_some(),
+                    state.ui.midi_editor.is_some(),
+                    state.ui.automation_editor.is_some(),
+                    state.ui.extension_bottom_panel.clone(),
+                ))
+            })
+            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??
+        };
 
         let mut root = root;
         {
@@ -186,10 +199,22 @@ impl App for CoreApp {
                 {
                     root.add(child);
                 }
-                crate::with_app_state!(cx, |state| {
-                    crate::app::layout::overlays(root, state);
+                let mut app_data = cx.extension(crate::AppStateEp).get().await?;
+                let host = cx
+                    .state::<crate::HostUiContext>()
+                    .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
+                host.with_frame(|frame| -> Result<_, crate::ExtensionError> {
+                    let mut state = crate::state::CoreUiState {
+                        ui: &mut app_data,
+                        doc: &frame.doc,
+                        runtime: &frame.runtime,
+                        ctx: &frame.ctx,
+                    };
+                    crate::app::layout::overlays(root, &mut state);
                     Ok(())
-                });
+                })
+                .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
+                cx.extension(crate::AppStateEp).set(app_data).await?;
                 if let Ok(child) = cx
                     .extension(notwig_ext_core::WindowsEp)
                     .draw(root.child())

@@ -38,9 +38,23 @@ impl AudioEditor for CoreAudioEditor {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        Ok(crate::with_app_state!(cx, |state| {
-            Ok(self.draw_region(state, ui))
-        }))
+        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
+        let host = cx
+            .state::<crate::HostUiContext>()
+            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
+        let result = host
+            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
+                let mut state = crate::state::CoreUiState {
+                    ui: &mut app_data,
+                    doc: &frame.doc,
+                    runtime: &frame.runtime,
+                    ctx: &frame.ctx,
+                };
+                Ok(self.draw_region(&mut state, ui))
+            })
+            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
+        cx.extension(crate::AppStateEp).set(app_data).await?;
+        Ok(result)
     }
 }
 
@@ -50,9 +64,23 @@ impl crate::audio_editor_bottom_panel::AudioEditorBottomPanel for CoreAudioEdito
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        Ok(crate::with_app_state!(cx, |state| {
-            Ok(self.draw_region(state, ui))
-        }))
+        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
+        let host = cx
+            .state::<crate::HostUiContext>()
+            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
+        let result = host
+            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
+                let mut state = crate::state::CoreUiState {
+                    ui: &mut app_data,
+                    doc: &frame.doc,
+                    runtime: &frame.runtime,
+                    ctx: &frame.ctx,
+                };
+                Ok(self.draw_region(&mut state, ui))
+            })
+            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
+        cx.extension(crate::AppStateEp).set(app_data).await?;
+        Ok(result)
     }
 }
 
