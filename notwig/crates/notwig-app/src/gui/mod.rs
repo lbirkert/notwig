@@ -841,6 +841,11 @@ impl eframe::App for NotwigApp {
             };
             let rect = ctx.screen_rect();
             let state_ptr = (&raw mut state).cast::<()>();
+            if let Some(cx) = notwig_ext_core::current_cx()
+                && let Some(values) = cx.state::<notwig_ext_core::AppStateValues>()
+            {
+                values.set("frame_ptr".into(), Some((state_ptr as usize).to_string()));
+            }
             notwig_ext_core::with_core_ui_state_ptr(state_ptr, || {
                 ui_host.show(ctx, rect, |builder| {
                     // Teilbar's host installs its own default assets at the start

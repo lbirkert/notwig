@@ -1,4 +1,5 @@
 use notwig_core::TrackId;
+use teilbar::prelude::*;
 
 use crate::shell::widgets::SnapSettings;
 
@@ -79,16 +80,34 @@ impl AppStateValues {
 pub trait AppStateExtension {
     async fn get(
         &self,
-        cx: &::teilbar::prelude::ExtensionContext,
+        cx: &ExtensionContext,
         key: String,
-    ) -> Result<Option<String>, ::teilbar::prelude::ExtensionError>;
+    ) -> Result<Option<String>, ExtensionError>;
 
     async fn set(
         &self,
-        cx: &::teilbar::prelude::ExtensionContext,
+        cx: &ExtensionContext,
         key: String,
         value: Option<String>,
-    ) -> Result<(), ::teilbar::prelude::ExtensionError>;
+    ) -> Result<(), ExtensionError>;
+
+    async fn show_info(&self, cx: &ExtensionContext) -> Result<bool, ExtensionError>;
+    async fn sidebar_width(&self, cx: &ExtensionContext) -> Result<f32, ExtensionError>;
+    async fn set_sidebar_width(
+        &self,
+        cx: &ExtensionContext,
+        width: f32,
+    ) -> Result<(), ExtensionError>;
+    async fn set_show_info(&self, cx: &ExtensionContext, show: bool) -> Result<(), ExtensionError>;
+    async fn extension_panel(
+        &self,
+        cx: &ExtensionContext,
+    ) -> Result<Option<String>, ExtensionError>;
+    async fn extension_panel_height(&self, cx: &ExtensionContext) -> Result<f32, ExtensionError>;
+    async fn editor_panel_height(&self, cx: &ExtensionContext) -> Result<f32, ExtensionError>;
+    async fn opened_editor(&self, cx: &ExtensionContext) -> Result<u8, ExtensionError>;
+    async fn has_editor(&self, cx: &ExtensionContext, editor: u8) -> Result<bool, ExtensionError>;
+    async fn frame_ptr(&self, cx: &ExtensionContext) -> Result<u64, ExtensionError>;
 }
 
 #[teilbar::prelude::teilbar_ext_point(crate::PACK, AppStateExtension, count = 1)]
@@ -100,9 +119,9 @@ pub struct CoreAppState;
 impl AppStateExtension for CoreAppState {
     async fn get(
         &self,
-        cx: &::teilbar::prelude::ExtensionContext,
+        cx: &ExtensionContext,
         key: String,
-    ) -> Result<Option<String>, ::teilbar::prelude::ExtensionError> {
+    ) -> Result<Option<String>, ExtensionError> {
         Ok(cx
             .state::<AppStateValues>()
             .and_then(|values| values.get(&key)))
@@ -110,14 +129,78 @@ impl AppStateExtension for CoreAppState {
 
     async fn set(
         &self,
-        cx: &::teilbar::prelude::ExtensionContext,
+        cx: &ExtensionContext,
         key: String,
         value: Option<String>,
-    ) -> Result<(), ::teilbar::prelude::ExtensionError> {
+    ) -> Result<(), ExtensionError> {
         if let Some(values) = cx.state::<AppStateValues>() {
             values.set(key, value);
         }
         Ok(())
+    }
+
+    async fn show_info(&self, cx: &ExtensionContext) -> Result<bool, ExtensionError> {
+        Ok(self.get(cx, "show_info".into()).await?.as_deref() == Some("1"))
+    }
+    async fn sidebar_width(&self, cx: &ExtensionContext) -> Result<f32, ExtensionError> {
+        Ok(self
+            .get(cx, "sidebar_width".into())
+            .await?
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(250.0))
+    }
+    async fn set_sidebar_width(
+        &self,
+        cx: &ExtensionContext,
+        width: f32,
+    ) -> Result<(), ExtensionError> {
+        self.set(cx, "sidebar_width".into(), Some(width.to_string()))
+            .await
+    }
+    async fn set_show_info(&self, cx: &ExtensionContext, show: bool) -> Result<(), ExtensionError> {
+        self.set(
+            cx,
+            "show_info".into(),
+            Some(if show { "1" } else { "0" }.into()),
+        )
+        .await
+    }
+    async fn extension_panel(
+        &self,
+        cx: &ExtensionContext,
+    ) -> Result<Option<String>, ExtensionError> {
+        self.get(cx, "extension_panel".into()).await
+    }
+    async fn extension_panel_height(&self, cx: &ExtensionContext) -> Result<f32, ExtensionError> {
+        Ok(self
+            .get(cx, "extension_panel_height".into())
+            .await?
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(300.0))
+    }
+    async fn editor_panel_height(&self, cx: &ExtensionContext) -> Result<f32, ExtensionError> {
+        Ok(self
+            .get(cx, "editor_panel_height".into())
+            .await?
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(120.0))
+    }
+    async fn opened_editor(&self, cx: &ExtensionContext) -> Result<u8, ExtensionError> {
+        Ok(self
+            .get(cx, "opened_editor".into())
+            .await?
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(255))
+    }
+    async fn has_editor(&self, cx: &ExtensionContext, editor: u8) -> Result<bool, ExtensionError> {
+        Ok(self.get(cx, format!("editor.{editor}")).await?.as_deref() == Some("1"))
+    }
+    async fn frame_ptr(&self, cx: &ExtensionContext) -> Result<u64, ExtensionError> {
+        Ok(self
+            .get(cx, "frame_ptr".into())
+            .await?
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0))
     }
 }
 
