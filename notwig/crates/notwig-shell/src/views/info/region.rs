@@ -403,7 +403,7 @@ fn track_content(
             .combo_states
             .insert("info.track.input".to_owned(), (input_index, input_open));
     }
-    let mut colors = ui.row(2.0, Padding::ZERO);
+    let mut colors = ui.horizontal_wrapped(2.0, Padding::ZERO);
     for (index, color) in TRACK_COLORS.into_iter().enumerate() {
         let ui_color = UiColor::rgb(color[0], color[1], color[2]);
         let shown = track.color.is_some_and(|current| {
@@ -1187,7 +1187,7 @@ fn clip_content(
         muted(theme),
     );
 
-    let mut colors = ui.row(2.0, Padding::ZERO);
+    let mut colors = ui.horizontal_wrapped(2.0, Padding::ZERO);
     for (index, color) in TRACK_COLORS.into_iter().enumerate() {
         let ui_color = UiColor::rgb(color[0], color[1], color[2]);
         let shown = clip.color.is_some_and(|current| {

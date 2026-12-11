@@ -240,30 +240,41 @@ impl PaneDrawer for AppBarDrawer {
                 color32(crate::theme::APP_BAR),
                 0.0,
             );
-            let mut row = bar.row(6.0, Padding::symmetric(10.0, 2.0));
+            let mut row = bar.row(6.0, Padding::new(10.0, 10.0, 5.0, 5.0));
+            // macOS reserves the leading strip for native window buttons.
+            if cfg!(target_os = "macos") && !cfg!(target_arch = "wasm32") {
+                row.spacer(vec2(68.0, 0.0));
+            }
             let name = project_display_name(state.doc, state.runtime);
             let dirty = if state.runtime.dirty { "*" } else { "" };
-            let mut project = row.stack(Padding::symmetric(6.0, 2.0));
-            let card_width = 80.0;
+            let label = format!("{name}{dirty}");
+            let text_style = UiTextStyle {
+                font: UiFont::proportional(11.0),
+                color: color32(crate::theme::TEXT_PRIMARY),
+            };
+            let text_width = row.measure_text(&label, &text_style, f32::INFINITY).x;
+            let card_width = (text_width + 12.0 + 16.0 + 4.0).clamp(80.0, 240.0);
             let card_size = vec2(card_width, 18.0);
+            let mut project = row.stack(Padding::ZERO);
+            let project_hover = project.input().pointer_pos.is_some_and(|pointer| {
+                Rect::from_min_size(Pos2::ZERO, card_size).contains(pointer)
+            });
             project.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, card_size),
-                color32(crate::theme::APP_BAR_CARD),
-                3.0,
+                if project_hover {
+                    color32(crate::theme::GRID)
+                } else {
+                    color32(crate::theme::APP_BAR_CARD)
+                },
+                5.0,
             );
             project.paint_rect_stroke(
                 Rect::from_min_size(Pos2::ZERO, card_size),
-                color32(crate::theme::GRID),
+                color32(crate::theme::GRID_STRONG),
                 1.0,
-                3.0,
+                5.0,
             );
-            project.label_with_style(
-                format!("{name}{dirty}"),
-                UiTextStyle {
-                    font: UiFont::proportional(11.0),
-                    color: color32(crate::theme::TEXT_PRIMARY),
-                },
-            );
+            project.label_with_style(label, text_style);
             project.set_min_size(card_size);
             let project_response = row.add_with_response(project, "app.project");
             if project_response.hovered() {
@@ -274,35 +285,67 @@ impl PaneDrawer for AppBarDrawer {
                     .map_or_else(|| name.clone(), |path| path.display().to_string());
                 notwig_ui::widgets::tooltip(&mut row, &project_response, &path);
             }
-            let close = icon_button(&mut row, "app.close", Icon::Close, false);
+            let close_rect = Rect::from_min_size(
+                Pos2::new(
+                    project_response.rect.right() - 18.0,
+                    project_response.rect.top() + 1.0,
+                ),
+                vec2(16.0, 16.0),
+            );
+            let close_point = row
+                .input()
+                .pointer_pos
+                .is_some_and(|pointer| close_rect.contains(pointer));
+            let mut close = row.stack(Padding::ZERO);
+            if close_point {
+                close.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, close_rect.size()),
+                    color32(crate::theme::GRID_STRONG),
+                    3.0,
+                );
+            }
+            close.label_centered(
+                Icon::Close.glyph().to_string(),
+                UiTextStyle {
+                    font: UiFont::monospace(10.0),
+                    color: if close_point {
+                        color32(crate::theme::TEXT_PRIMARY)
+                    } else {
+                        color32(crate::theme::TEXT_MUTED)
+                    },
+                },
+                close_rect.size(),
+            );
+            let close = row.overlay_with_response(close, close_rect, "app.close");
             if close.hovered() {
                 notwig_ui::widgets::tooltip(&mut row, &close, "Close project");
             }
             if close.pressed() {
                 state.ui.emit(UiIntent::CloseProject);
             }
-            let gap = (width * 0.5 - if width < 800.0 { 188.0 } else { 174.0 }).max(0.0);
+            let title_style = UiTextStyle {
+                font: UiFont {
+                    family: UiFontFamily::Name("Geist Black".into()),
+                    size: 14.0,
+                },
+                color: color32(crate::theme::TEXT_PRIMARY),
+            };
+            let title_width = row.measure_text("NOTWIG", &title_style, f32::INFINITY).x;
+            let mark_width = 14.0;
+            let centered_start = width * 0.5 - (mark_width + 6.0 + title_width) * 0.5;
+            let gap = (centered_start - 10.0 - card_width).max(0.0);
             row.spacer(vec2(gap, 0.0));
-            let mut brand = row.stack(Padding::ZERO);
+            let mut brand = row.stack(Padding::new(0.0, 0.0, 2.0, 0.0));
             let mark = vec2(14.0, 14.0);
             brand.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, mark),
-                color32(crate::theme::TEXT_PRIMARY),
+                UiColor::rgb(255, 255, 255),
                 3.0,
             );
             // The baseline mark is a solid square with no glyph.
             brand.set_min_size(mark);
             row.add(brand);
-            row.label_with_style(
-                "NOTWIG",
-                UiTextStyle {
-                    font: UiFont {
-                        family: UiFontFamily::Name("Geist Black".into()),
-                        size: 15.0,
-                    },
-                    color: color32(crate::theme::TEXT_PRIMARY),
-                },
-            );
+            row.label_with_style("NOTWIG", title_style);
             bar.paint_rect_filled(
                 Rect::from_min_size(Pos2::new(0.0, size.y - 1.0), vec2(width, 1.0)),
                 UiColor::rgb(60, 60, 60),
