@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
-use egui::Context;
 use notwig_ext_core::CommandDescriptor;
 
 use super::{COMMANDS, KeyChord, ShortcutCommand};
+use teilbar::prelude::UiInput;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Shortcuts {
@@ -124,15 +124,15 @@ impl Shortcuts {
     }
 
     #[must_use]
-    pub fn was_pressed(&self, ctx: &Context, command: ShortcutCommand) -> bool {
-        self.was_pressed_id(ctx, command.id())
+    pub fn was_pressed(&self, input: &UiInput, command: ShortcutCommand) -> bool {
+        self.was_pressed_id(input, command.id())
     }
 
     #[must_use]
-    pub fn was_pressed_id(&self, ctx: &Context, command_id: &str) -> bool {
+    pub fn was_pressed_id(&self, input: &UiInput, command_id: &str) -> bool {
         self.bindings_for(command_id)
             .iter()
-            .any(|chord| ctx.input(|input| chord.is_pressed(input)))
+            .any(|chord| chord.is_pressed(input))
     }
 
     /// Resolves the effective copy, cut, and paste gestures for this frame.
@@ -142,32 +142,16 @@ impl Shortcuts {
     /// still bound to that platform chord. This keeps shell shortcuts and the
     /// clip/MIDI editors using the same rule.
     #[must_use]
-    pub fn copy_cut_paste_pressed(&self, ctx: &Context) -> (bool, bool, bool) {
-        let (copy_event, cut_event, paste_event) = ctx.input(|input| {
-            (
-                input
-                    .events
-                    .iter()
-                    .any(|event| matches!(event, egui::Event::Copy)),
-                input
-                    .events
-                    .iter()
-                    .any(|event| matches!(event, egui::Event::Cut)),
-                input
-                    .events
-                    .iter()
-                    .any(|event| matches!(event, egui::Event::Paste(_))),
-            )
-        });
+    pub fn copy_cut_paste_pressed(&self, input: &UiInput) -> (bool, bool, bool) {
         (
-            self.was_pressed(ctx, ShortcutCommand::Copy)
-                || (copy_event
+            self.was_pressed(input, ShortcutCommand::Copy)
+                || (input.clipboard_copy
                     && self.has_binding(ShortcutCommand::Copy, KeyChord::command(egui::Key::C))),
-            self.was_pressed(ctx, ShortcutCommand::Cut)
-                || (cut_event
+            self.was_pressed(input, ShortcutCommand::Cut)
+                || (input.clipboard_cut
                     && self.has_binding(ShortcutCommand::Cut, KeyChord::command(egui::Key::X))),
-            self.was_pressed(ctx, ShortcutCommand::Paste)
-                || (paste_event
+            self.was_pressed(input, ShortcutCommand::Paste)
+                || (input.clipboard_paste.is_some()
                     && self.has_binding(ShortcutCommand::Paste, KeyChord::command(egui::Key::V))),
         )
     }

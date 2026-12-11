@@ -3,7 +3,7 @@
 use crate::PACK;
 use crate::app::APP_BAR_HEIGHT;
 use crate::shell::intent::UiIntent;
-use crate::state::ui_state::CoreUiState;
+use crate::state::AppStateData;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::shell_widgets::icons::Icon;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
@@ -31,24 +31,10 @@ impl AppBar for CoreAppBar {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                self.draw_pane(&mut ui, &mut state);
-                Ok(ui)
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
-        Ok(result)
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        self.draw_pane(&mut ui, &mut state);
+        cx.extension(crate::AppStateEp).set(state).await?;
+        Ok(ui)
     }
 }
 
@@ -62,7 +48,7 @@ use crate::draw_helpers::{color32, project_display_name};
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreAppBar {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
         let width = ui.available_size().x;
 
         let size = vec2(width, APP_BAR_HEIGHT);
@@ -77,7 +63,7 @@ impl CoreAppBar {
             if cfg!(target_os = "macos") && !cfg!(target_arch = "wasm32") {
                 row.spacer(vec2(68.0, 0.0));
             }
-            let name = project_display_name(state.doc, state.runtime);
+            let name = project_display_name(&state.doc, &state.runtime);
             let dirty = if state.runtime.dirty { "*" } else { "" };
             let label = format!("{name}{dirty}");
             let text_style = UiTextStyle {
@@ -153,7 +139,7 @@ impl CoreAppBar {
                 notwig_ui::widgets::tooltip(&mut row, &close, "Close project");
             }
             if close.pressed() {
-                state.ui.emit(UiIntent::CloseProject);
+                state.emit(UiIntent::CloseProject);
             }
             let title_style = UiTextStyle {
                 font: UiFont {

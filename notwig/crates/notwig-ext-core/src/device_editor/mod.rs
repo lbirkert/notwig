@@ -4,8 +4,8 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::shell::intent::UiIntent;
+use crate::state::AppStateData;
 use crate::state::OpenedEditor;
-use crate::state::ui_state::CoreUiState;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ParamValue;
 use notwig_core::dsp::ParamKind;
@@ -40,22 +40,9 @@ impl DeviceEditor for CoreDeviceEditor {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                Ok(self.draw_region(&mut state, ui))
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let result = self.draw_region(&mut state, ui);
+        cx.extension(crate::AppStateEp).set(state).await?;
         Ok(result)
     }
 }
@@ -73,8 +60,8 @@ pub(crate) use browser::DeviceBrowserState;
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreDeviceEditor {
-    pub(crate) fn draw_region(&self, state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
-        if state.ui.currently_opened != Some(OpenedEditor::DeviceEditor) {
+    pub(crate) fn draw_region(&self, state: &mut AppStateData, mut ui: UiBuilder) -> UiBuilder {
+        if state.currently_opened != Some(OpenedEditor::DeviceEditor) {
             return ui;
         }
         let theme = Theme::default();
@@ -100,10 +87,9 @@ impl CoreDeviceEditor {
             },
         );
 
-        let device_id = state.ui.state.selection.primary_device();
+        let device_id = state.state.selection.primary_device();
         let device = device_id.and_then(|id| state.doc.devices.get(&id).cloned());
         let track = state
-            .ui
             .state
             .selection
             .primary_track()
@@ -129,7 +115,7 @@ impl CoreDeviceEditor {
                 if notwig_ui::widgets::checkbox(column, "device.bypass", "Bypass", &mut bypass)
                     .pressed()
                 {
-                    state.ui.emit(UiIntent::SetDeviceBypass {
+                    state.emit(UiIntent::SetDeviceBypass {
                         device_id: device.id,
                         bypass,
                     });
@@ -138,7 +124,7 @@ impl CoreDeviceEditor {
                 if notwig_ui::widgets::checkbox(column, "device.active", "Active", &mut active)
                     .pressed()
                 {
-                    state.ui.emit(UiIntent::SetDevicesActive {
+                    state.emit(UiIntent::SetDevicesActive {
                         device_ids: vec![device.id],
                         active,
                     });
@@ -155,7 +141,7 @@ impl CoreDeviceEditor {
                         .button_with_id("device.open-plugin", "Open plugin window")
                         .pressed()
                     {
-                        state.ui.emit(UiIntent::OpenPluginWindow {
+                        state.emit(UiIntent::OpenPluginWindow {
                             device_id: device.id,
                         });
                     }
@@ -169,7 +155,7 @@ impl CoreDeviceEditor {
                 });
             }
             if let Some(track) = &track
-                && let Some(chain) = state.doc.chains.get(&track.main_chain)
+                && let Some(chain) = state.doc.chains.get(&track.main_chain).cloned()
             {
                 let mut row = column.row(4.0, Padding::ZERO);
                 let mut cards = Vec::with_capacity(chain.devices.len());
@@ -180,36 +166,32 @@ impl CoreDeviceEditor {
                     let name = item.name.clone().unwrap_or_else(|| item.type_id.clone());
                     let response = row.button_with_id(format!("device.chain.{id}"), name);
                     if response.pressed() {
-                        state.ui.emit(UiIntent::SelectDevice(*id));
+                        state.emit(UiIntent::SelectDevice(*id));
                     }
                     cards.push((*id, response.rect));
                     if row
                         .button_with_id(format!("device.chain.insert.{}", index + 1), "+")
                         .pressed()
                     {
-                        state
-                            .ui
-                            .open_device_browser(track.id, track.main_chain, index + 1);
+                        state.open_device_browser(track.id, track.main_chain, index + 1);
                     }
                 }
                 if row.button_with_id("device.chain.insert.end", "+").pressed() {
-                    state
-                        .ui
-                        .open_device_browser(track.id, track.main_chain, chain.devices.len());
+                    state.open_device_browser(track.id, track.main_chain, chain.devices.len());
                 }
                 column.add(row);
 
-                let pointer = state.ctx.input(|input| input.pointer.interact_pos());
-                let pressed = state.ctx.input(|input| input.pointer.primary_pressed());
-                let released = state.ctx.input(|input| input.pointer.primary_released());
-                let down = state.ctx.input(|input| input.pointer.any_down());
+                let pointer = ui.input().pointer_pos;
+                let pressed = ui.input().pointer_pressed;
+                let released = ui.input().pointer_released;
+                let down = ui.input().pointer_down;
                 if pressed
                     && let Some(pointer) = pointer
                     && let Some((drag_id, _)) =
                         cards.iter().find(|(_, rect)| rect.contains(pointer))
                     && let Some(origin) = chain.devices.iter().position(|id| id == drag_id)
                 {
-                    state.ui.device_drag = Some(crate::state::DeviceDragState {
+                    state.device_drag = Some(crate::state::DeviceDragState {
                         device_id: *drag_id,
                         chain_id: track.main_chain,
                         origin,
@@ -217,7 +199,7 @@ impl CoreDeviceEditor {
                         cards: cards.clone(),
                     });
                 }
-                if let Some(mut drag) = state.ui.device_drag.take() {
+                if let Some(mut drag) = state.device_drag.take() {
                     if down && let Some(pointer) = pointer {
                         let mut target = 0;
                         for (index, (_, rect)) in drag.cards.iter().enumerate() {
@@ -250,14 +232,14 @@ impl CoreDeviceEditor {
                         }
                         insert = insert.min(chain.devices.len().saturating_sub(1));
                         if insert != drag.origin {
-                            state.ui.emit(UiIntent::MoveDevice {
+                            state.emit(UiIntent::MoveDevice {
                                 device_id: drag.device_id,
                                 to_chain: drag.chain_id,
                                 index: insert,
                             });
                         }
                     } else {
-                        state.ui.device_drag = Some(drag);
+                        state.device_drag = Some(drag);
                     }
                 }
                 if let Some(index) = chain.devices.iter().position(|id| *id == device.id) {
@@ -267,7 +249,7 @@ impl CoreDeviceEditor {
                                 .button_with_id("device.chain.move-left", "◀")
                                 .pressed()
                         {
-                            state.ui.emit(UiIntent::MoveDevice {
+                            state.emit(UiIntent::MoveDevice {
                                 device_id: device.id,
                                 to_chain: track.main_chain,
                                 index: index - 1,
@@ -278,7 +260,7 @@ impl CoreDeviceEditor {
                                 .button_with_id("device.chain.move-right", "▶")
                                 .pressed()
                         {
-                            state.ui.emit(UiIntent::MoveDevice {
+                            state.emit(UiIntent::MoveDevice {
                                 device_id: device.id,
                                 to_chain: track.main_chain,
                                 index: index + 1,
@@ -288,7 +270,7 @@ impl CoreDeviceEditor {
                 }
             }
 
-            let spec = state.ui.registry.resolve_latest(&device.type_id).cloned();
+            let spec = state.registry.resolve_latest(&device.type_id).cloned();
             let is_plugin = state
                 .runtime
                 .plugins
@@ -356,15 +338,13 @@ impl CoreDeviceEditor {
                     let y = (size.y * 0.5 - (gain / 24.0) as f32 * size.y * 0.5)
                         .clamp(5.0, size.y - 5.0);
                     let handle_rect = Rect::from_center_size(Pos2::new(x, y), vec2(10.0, 10.0));
-                    let selected =
-                        state
-                            .ui
-                            .last_touched_param
-                            .get(&device.id)
-                            .is_some_and(|param| {
-                                *param == notwig_core::dsp::stock::band_param(band, 2)
-                                    || *param == notwig_core::dsp::stock::band_param(band, 3)
-                            });
+                    let selected = state
+                        .last_touched_param
+                        .get(&device.id)
+                        .is_some_and(|param| {
+                            *param == notwig_core::dsp::stock::band_param(band, 2)
+                                || *param == notwig_core::dsp::stock::band_param(band, 3)
+                        });
                     let mut handle = eq.child_at(handle_rect);
                     handle.paint_circle(
                         Pos2::new(5.0, 5.0),
@@ -387,7 +367,6 @@ impl CoreDeviceEditor {
                     }
                     if response.pressed() {
                         state
-                            .ui
                             .last_touched_param
                             .insert(device.id, notwig_core::dsp::stock::band_param(band, 2));
                     }
@@ -396,12 +375,12 @@ impl CoreDeviceEditor {
                         let next_frequency = (frequency * 2.0_f64.powf(f64::from(delta.x) / 48.0))
                             .clamp(20.0, 20_000.0);
                         let next_gain = (gain - f64::from(delta.y) * 0.4).clamp(-24.0, 24.0);
-                        state.ui.emit(UiIntent::SetParam {
+                        state.emit(UiIntent::SetParam {
                             device_id: device.id,
                             param_id: notwig_core::dsp::stock::band_param(band, 2),
                             value: ParamValue::F64(next_frequency),
                         });
-                        state.ui.emit(UiIntent::SetParam {
+                        state.emit(UiIntent::SetParam {
                             device_id: device.id,
                             param_id: notwig_core::dsp::stock::band_param(band, 3),
                             value: ParamValue::F64(next_gain),
@@ -428,20 +407,20 @@ impl CoreDeviceEditor {
                     notwig_ui::widgets::text_edit_hint(
                         &mut search,
                         "device.param.search",
-                        &mut state.ui.device_param_search,
+                        &mut state.device_param_search,
                         "Search parameters",
                     );
-                    if !state.ui.device_param_search.is_empty()
+                    if !state.device_param_search.is_empty()
                         && search
                             .button_with_id("device.param.search.clear", "×")
                             .pressed()
                     {
-                        state.ui.device_param_search.clear();
+                        state.device_param_search.clear();
                     }
                     column.add(search);
                 }
-                let needle = state.ui.device_param_search.to_lowercase();
-                let mut offset = vec2(0.0, state.ui.device_param_scroll);
+                let needle = state.device_param_search.to_lowercase();
+                let mut offset = vec2(0.0, state.device_param_scroll);
                 notwig_ui::widgets::scroll_area(
                     &mut column,
                     "device.param.scroll",
@@ -474,7 +453,7 @@ impl CoreDeviceEditor {
                                         180.0,
                                     );
                                     if response.dragged() || response.pressed() {
-                                        state.ui.emit(UiIntent::SetParam {
+                                        state.emit(UiIntent::SetParam {
                                             device_id: device.id,
                                             param_id: param.id,
                                             value: ParamValue::F64(f64::from(slider_value)),
@@ -505,7 +484,7 @@ impl CoreDeviceEditor {
                                     )
                                     .pressed()
                                     {
-                                        state.ui.emit(UiIntent::SetParam {
+                                        state.emit(UiIntent::SetParam {
                                             device_id: device.id,
                                             param_id: param.id,
                                             value: ParamValue::Bool(enabled),
@@ -522,7 +501,7 @@ impl CoreDeviceEditor {
                                         )
                                         .pressed()
                                     {
-                                        state.ui.emit(UiIntent::SetParam {
+                                        state.emit(UiIntent::SetParam {
                                             device_id: device.id,
                                             param_id: param.id,
                                             value: ParamValue::EnumIndex((current + 1) % count),
@@ -534,7 +513,7 @@ impl CoreDeviceEditor {
                         area.add(params);
                     },
                 );
-                state.ui.device_param_scroll = offset.y;
+                state.device_param_scroll = offset.y;
             }
             if extension_panel {
                 column.label_with_style(
@@ -566,7 +545,7 @@ impl CoreDeviceEditor {
 pub struct BuilderDeviceEditorRegion;
 
 impl BuilderDeviceEditorRegion {
-    pub fn draw(&self, state: &mut crate::shell::CoreUiState<'_>, ui: UiBuilder) -> UiBuilder {
+    pub fn draw(&self, state: &mut AppStateData, ui: UiBuilder) -> UiBuilder {
         CoreDeviceEditor.draw_region(state, ui)
     }
 }

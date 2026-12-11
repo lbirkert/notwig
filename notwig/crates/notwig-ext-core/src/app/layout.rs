@@ -1,5 +1,5 @@
-use crate::shell::{AppUiState, intent::UiIntent};
-use crate::state::ui_state::CoreUiState;
+use crate::shell::intent::UiIntent;
+use crate::state::AppStateData;
 use egui::emath::{Pos2, Rect, Vec2, vec2};
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use teilbar::prelude::*;
@@ -21,9 +21,6 @@ pub const SIDEBAR_WIDTH: f32 = 250.0;
 pub const SHELL_TOP_HEIGHT: f32 = APP_BAR_HEIGHT + TOP_BAR_HEIGHT;
 /// Height of the builder chrome below the body.
 pub const SHELL_BOTTOM_HEIGHT: f32 = STATUS_BAR_HEIGHT;
-
-#[allow(dead_code)]
-pub(crate) fn _keep_notwig_ui_type(_: &AppUiState) {}
 
 pub(crate) fn panel_child(
     ui: &mut UiBuilder,
@@ -57,20 +54,18 @@ pub(crate) fn anchored_rect(
     Rect::from_min_size(Pos2::new(x, screen.top() + offset_y), size)
 }
 
-pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut AppStateData) {
     let theme = notwig_ui::Theme::default();
-    let screen = state.ctx.screen_rect();
-    state
-        .ui
-        .state
-        .expire_notifications(state.ctx.input(|input| input.time));
+    let screen = ui.clip_rect();
+    let time = ui.input().time;
+    state.state.expire_notifications(time);
 
-    let mut offset = if state.ui.render_progress.is_some() {
+    let mut offset = if state.render_progress.is_some() {
         118.0
     } else {
         12.0
     };
-    let notes = state.ui.state.notifications.clone();
+    let notes = state.state.notifications.clone();
     for (index, note) in notes.iter().enumerate() {
         let color = match note.kind {
             crate::state::NotificationKind::Info => theme.text_muted,
@@ -95,7 +90,7 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                     .button_with_id(format!("notification.{index}.dismiss"), "x")
                     .pressed()
                 {
-                    state.ui.state.remove_notification(index);
+                    state.state.remove_notification(index);
                 }
             });
             if has_bar {
@@ -107,7 +102,7 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                         2.0,
                     );
                     if note.indeterminate {
-                        let time = state.ctx.input(|input| input.time) as f32;
+                        let time = ui.input().time as f32;
                         let travel = bar_size.x - 56.0;
                         let x = (time * 0.12).fract() * travel;
                         panel.paint_rect_filled(
@@ -126,13 +121,12 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                         );
                     }
                 });
-                state.ctx.request_repaint();
             }
         });
         ui.overlay(panel, rect);
     }
 
-    if let Some(progress) = state.ui.render_progress {
+    if let Some(progress) = state.render_progress {
         let rect = anchored_rect(screen, vec2(260.0, 84.0), OverlayAnchor::RightTop, 12.0);
         let mut panel = panel_child(ui, rect, theme.panel_light, theme.grid_strong);
         ui_scope!(panel.column(6.0, Padding::same(10.0)), {
@@ -160,7 +154,7 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                 .button_with_id("overlay.cancel-render", "Cancel")
                 .pressed()
             {
-                state.ui.emit(UiIntent::CancelRender);
+                state.emit(UiIntent::CancelRender);
             }
         });
         ui.overlay(panel, rect);
@@ -186,7 +180,7 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                 .button_with_id("overlay.restart-engine", "Restart engine")
                 .pressed()
             {
-                state.ui.emit(UiIntent::RestartAudioEngine);
+                state.emit(UiIntent::RestartAudioEngine);
             }
         });
         ui.overlay(panel, rect);
@@ -224,13 +218,13 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                     .button_with_id("overlay.retry-audio", "Retry now")
                     .pressed()
                 {
-                    state.ui.emit(UiIntent::RestartAudioEngine);
+                    state.emit(UiIntent::RestartAudioEngine);
                 }
                 if panel
                     .button_with_id("overlay.audio-settings", "Audio settings")
                     .pressed()
                 {
-                    state.ui.open_settings(state.runtime);
+                    state.open_settings();
                 }
             });
         });

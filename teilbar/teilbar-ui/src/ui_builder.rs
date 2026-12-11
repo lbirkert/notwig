@@ -403,6 +403,19 @@ impl Sense {
     };
 }
 
+/// One file involved in an OS drag-and-drop gesture.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UiFileDrag {
+    /// Path on the local filesystem, when available.
+    pub path: Option<std::path::PathBuf>,
+    /// Display name supplied by the platform.
+    pub name: String,
+    /// MIME type, when supplied by the platform.
+    pub mime: String,
+    /// File bytes for browser drops.
+    pub bytes: Option<Arc<[u8]>>,
+}
+
 /// Host-provided input snapshot for one UI frame.
 ///
 /// The host creates this from its platform input and stores it on the root
@@ -439,6 +452,21 @@ pub struct UiInput {
     pub pointer_delta: Vec2,
     /// Scroll wheel movement this frame.
     pub scroll_delta: Vec2,
+    /// Multi-touch/zoom factor for this frame.
+    #[serde(default)]
+    pub zoom_delta: f32,
+    /// Whether a text widget wants keyboard input this frame.
+    #[serde(default)]
+    pub wants_keyboard_input: bool,
+    /// Keys pressed this frame, in event order.
+    #[serde(default)]
+    pub pressed_keys: Vec<egui::Key>,
+    /// Files currently hovering over the window during an OS drag.
+    #[serde(skip)]
+    pub hovered_files: Vec<UiFileDrag>,
+    /// Files dropped on the window this frame.
+    #[serde(skip)]
+    pub dropped_files: Vec<UiFileDrag>,
     /// Widget id currently captured by a drag, if any.
     pub active_id: Option<String>,
     /// Widget id currently holding keyboard focus, if any.

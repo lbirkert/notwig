@@ -27,24 +27,10 @@ impl Recovery for CoreRecovery {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                crate::app::recovery_window(&mut ui, &mut state);
-                Ok(ui)
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
-        Ok(result)
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        crate::app::recovery_window(&mut ui, &mut state);
+        cx.extension(crate::AppStateEp).set(state).await?;
+        Ok(ui)
     }
 }
 

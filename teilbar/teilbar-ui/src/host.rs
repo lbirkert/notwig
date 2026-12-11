@@ -2,6 +2,7 @@
 
 use egui::{Context, Id, LayerId, Order, Rect};
 
+use crate::ui_builder::UiFileDrag;
 use crate::ui_layout::Scene;
 use crate::{
     PointerButton, Renderer, TextState, UiAction, UiBuilder, UiCursor, UiInput, default_assets,
@@ -68,6 +69,7 @@ impl UiHost {
     /// Captures the current egui input as one builder input snapshot.
     #[must_use]
     pub fn input(context: &Context) -> UiInput {
+        let wants_keyboard_input = context.wants_keyboard_input();
         context.input(|input| UiInput {
             pointer_pos: input.pointer.hover_pos(),
             pointer_down: input.pointer.any_down(),
@@ -96,6 +98,45 @@ impl UiHost {
             pointer_press_origin: input.pointer.press_origin(),
             pointer_delta: input.pointer.delta(),
             scroll_delta: input.raw_scroll_delta,
+            zoom_delta: input.zoom_delta(),
+            wants_keyboard_input,
+            pressed_keys: input
+                .events
+                .iter()
+                .filter_map(|event| match event {
+                    egui::Event::Key {
+                        key, pressed: true, ..
+                    } => Some(*key),
+                    _ => None,
+                })
+                .collect(),
+            hovered_files: input
+                .raw
+                .hovered_files
+                .iter()
+                .map(|file| UiFileDrag {
+                    path: file.path.clone(),
+                    name: file
+                        .path
+                        .as_ref()
+                        .and_then(|path| path.file_name())
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    mime: file.mime.clone(),
+                    bytes: None,
+                })
+                .collect(),
+            dropped_files: input
+                .raw
+                .dropped_files
+                .iter()
+                .map(|file| UiFileDrag {
+                    path: file.path.clone(),
+                    name: file.name.clone(),
+                    mime: file.mime.clone(),
+                    bytes: file.bytes.clone(),
+                })
+                .collect(),
             active_id: None,
             focus_id: None,
             previous_focus_id: None,

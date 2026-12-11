@@ -60,7 +60,8 @@ pub fn run(initial: Option<PathBuf>) -> Result<(), String> {
         "Notwig",
         options,
         Box::new(move |cc| {
-            notwig_ext_core::configure(&cc.egui_ctx);
+            notwig_ui::shell_widgets::theme::apply(&cc.egui_ctx);
+            notwig_ui::configure_style((*cc.egui_ctx.style()).clone());
             Ok(Box::new(NotwigApp::new(initial)))
         }),
     )
@@ -337,7 +338,8 @@ impl NotwigApp {
     }
 
     pub fn configure(&mut self, ctx: &egui::Context) {
-        notwig_ext_core::configure(ctx);
+        notwig_ui::shell_widgets::theme::apply(ctx);
+        notwig_ui::configure_style((*ctx.style()).clone());
     }
 
     pub fn enable_audio(&mut self) {
@@ -825,16 +827,11 @@ impl eframe::App for NotwigApp {
             runtime.context()
         } else {
             let table = notwig_ext_core::SharedState::default();
-            table.set(notwig_ext_core::HostUiContext::default());
             let calls = notwig_ext_core::LocalRuntimeCalls::with_state(table);
             notwig_ext_core::ExtensionContext::new(0, std::sync::Arc::new(calls), 1)
         };
-        let host_ui = cx
-            .state::<notwig_ext_core::HostUiContext>()
-            .map(|host| (*host).clone())
-            .unwrap_or_default();
-        host_ui.set_frame(self.workspace.doc.clone(), runtime.clone(), ctx.clone());
-        self.ui.prepare_frame(ctx, &self.workspace.doc, &runtime);
+        self.ui.doc = self.workspace.doc.clone();
+        self.ui.runtime = runtime.clone();
         let _ = notwig_ext_core::block_on(
             cx.extension(notwig_ext_core::AppStateEp)
                 .set(self.ui.clone()),
@@ -907,8 +904,11 @@ impl eframe::App for NotwigApp {
             self.workspace.set_selection(selection);
         }
         if let Some(opacity) = self.startup_splash.opacity() {
-            self.ui
-                .show_startup_splash(ctx, opacity.content, opacity.background);
+            notwig_ui::shell_widgets::splash::show_startup_splash(
+                ctx,
+                opacity.content,
+                opacity.background,
+            );
             ctx.request_repaint();
         }
         if self.ui.take_shortcuts_dirty() {

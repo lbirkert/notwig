@@ -5,7 +5,7 @@
 
 use crate::PACK;
 use crate::app::draw_window_closable;
-use crate::state::ui_state::CoreUiState;
+use crate::state::AppStateData;
 use crate::{settings_category_label, settings_nav_item};
 use egui::emath::vec2;
 use notwig_ui::Theme;
@@ -34,24 +34,10 @@ impl Settings for CoreSettings {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                self.draw_pane(&mut ui, &mut state);
-                Ok(ui)
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
-        Ok(result)
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        self.draw_pane(&mut ui, &mut state);
+        cx.extension(crate::AppStateEp).set(state).await?;
+        Ok(ui)
     }
 }
 
@@ -73,9 +59,9 @@ pub enum SettingsCategory {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreSettings {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
         let theme = Theme::default();
-        let screen = state.ctx.screen_rect();
+        let screen = ui.clip_rect();
         draw_window_closable(
             ui,
             state,
@@ -85,13 +71,10 @@ impl CoreSettings {
                 egui::pos2(screen.center().x - 450.0, screen.top() + 40.0),
                 vec2(900.0, 620.0),
             ),
-            state.ui.settings_open,
+            state.settings_open,
             |ui, state| {
-                if state
-                    .ctx
-                    .input(|input| input.key_pressed(egui::Key::Escape))
-                {
-                    state.ui.settings_open = false;
+                if ui.input().key_escape {
+                    state.settings_open = false;
                     return;
                 }
                 let mut row = ui.row(14.0, Padding::ZERO);
@@ -101,7 +84,7 @@ impl CoreSettings {
                     crate::settings::SettingsCategory::Extensions,
                     crate::settings::SettingsCategory::Audio,
                 ] {
-                    let selected = state.ui.settings_category == category;
+                    let selected = state.settings_category == category;
                     let label = settings_category_label(category);
                     if settings_nav_item(
                         &mut nav,
@@ -112,12 +95,12 @@ impl CoreSettings {
                     )
                     .pressed()
                     {
-                        state.ui.settings_category = category;
+                        state.settings_category = category;
                     }
                 }
                 nav.set_min_size(vec2(236.0, 0.0));
                 row.add(nav);
-                let mut settings_scroll = state.ui.settings_scroll;
+                let mut settings_scroll = state.settings_scroll;
                 notwig_ui::widgets::scroll_area(
                     &mut row,
                     "settings.content",
@@ -126,14 +109,12 @@ impl CoreSettings {
                     |area| {
                         let mut content = area.column(4.0, Padding::same(14.0));
 
-                        match state.ui.settings_category {
+                        match state.settings_category {
                             crate::settings::SettingsCategory::Audio => {
-                                state
-                                    .ui
-                                    .audio_settings_page_builder(&mut content, state.runtime);
+                                state.audio_settings_page_builder(&mut content);
                             }
                             crate::settings::SettingsCategory::Shortcuts => {
-                                state.ui.capture_shortcut(state.ctx);
+                                state.capture_shortcut(ui.input());
                                 content.label_with_style(
                                     "Shortcuts",
                                     UiTextStyle {
@@ -141,20 +122,20 @@ impl CoreSettings {
                                         color: theme.text,
                                     },
                                 );
-                                let mut filter = state.ui.shortcut_editor.filter.clone();
+                                let mut filter = state.shortcut_editor.filter.clone();
                                 notwig_ui::widgets::text_edit_hint(
                                     &mut content,
                                     "settings.shortcuts.search",
                                     &mut filter,
                                     "Search commands",
                                 );
-                                state.ui.shortcut_editor.filter = filter;
-                                let filter = state.ui.shortcut_editor.filter.to_lowercase();
+                                state.shortcut_editor.filter = filter;
+                                let filter = state.shortcut_editor.filter.to_lowercase();
                                 let mut reset = false;
                                 let mut begin_capture = None;
                                 let mut cancel_capture = false;
                                 let mut remove = None;
-                                let mut scroll = state.ui.settings_scroll;
+                                let mut scroll = state.settings_scroll;
                                 notwig_ui::widgets::scroll_area(
                                     &mut content,
                                     "settings.shortcuts.list",
@@ -176,7 +157,7 @@ impl CoreSettings {
                                                 },
                                             );
                                             let capturing =
-                                                state.ui.shortcut_editor.capture.as_deref()
+                                                state.shortcut_editor.capture.as_deref()
                                                     == Some(spec.command.id());
                                             if capturing {
                                                 row.label_with_style(
@@ -199,11 +180,8 @@ impl CoreSettings {
                                                     cancel_capture = true;
                                                 }
                                             } else {
-                                                let chords = state
-                                                    .ui
-                                                    .shortcuts
-                                                    .bindings(spec.command)
-                                                    .to_vec();
+                                                let chords =
+                                                    state.shortcuts.bindings(spec.command).to_vec();
                                                 if chords.is_empty() {
                                                     row.label_with_style(
                                                         "—",
@@ -245,7 +223,7 @@ impl CoreSettings {
                                         }
                                     },
                                 );
-                                state.ui.settings_scroll = scroll;
+                                state.settings_scroll = scroll;
                                 content.separator();
                                 ui_scope!(content.row(8.0, Padding::ZERO), {
                                     if content
@@ -259,17 +237,16 @@ impl CoreSettings {
                                     }
                                 });
                                 if reset {
-                                    state.ui.set_shortcuts(crate::shell::Shortcuts::default());
+                                    state.set_shortcuts(crate::shell::Shortcuts::default());
                                 }
                                 if let Some(command) = begin_capture {
-                                    state.ui.shortcut_editor.capture =
-                                        Some(command.id().to_owned());
+                                    state.shortcut_editor.capture = Some(command.id().to_owned());
                                 }
                                 if cancel_capture {
-                                    state.ui.shortcut_editor.capture = None;
+                                    state.shortcut_editor.capture = None;
                                 }
                                 if let Some((command, chord)) = remove {
-                                    state.ui.shortcuts.remove(command, chord);
+                                    state.shortcuts.remove(command, chord);
                                 }
                             }
                             crate::settings::SettingsCategory::Extensions => {
@@ -294,7 +271,7 @@ impl CoreSettings {
                                         .button_with_id("settings.extensions.import", "Import .ZIP")
                                         .pressed()
                                     {
-                                        state.ui.emit(
+                                        state.emit(
                                             crate::shell::intent::UiIntent::ImportExtensionZip,
                                         );
                                     }
@@ -303,7 +280,6 @@ impl CoreSettings {
                                         .pressed()
                                     {
                                         state
-                                            .ui
                                             .emit(crate::shell::intent::UiIntent::ReloadExtensions);
                                     }
                                     if content
@@ -313,7 +289,7 @@ impl CoreSettings {
                                         )
                                         .pressed()
                                     {
-                                        state.ui.emit(
+                                        state.emit(
                                             crate::shell::intent::UiIntent::RefreshExtensionIndex,
                                         );
                                     }
@@ -348,14 +324,14 @@ impl CoreSettings {
                                         }
                                     });
                                 }
-                                let mut input = state.ui.extension_index_input.clone();
+                                let mut input = state.extension_index_input.clone();
                                 notwig_ui::widgets::text_edit_hint(
                                     &mut content,
                                     "settings.extensions.index.input",
                                     &mut input,
                                     "Index URL",
                                 );
-                                state.ui.extension_index_input = input;
+                                state.extension_index_input = input;
                                 let mut add_index = false;
                                 let mut refresh_index = false;
                                 ui_scope!(content.row(6.0, Padding::ZERO), {
@@ -390,25 +366,25 @@ impl CoreSettings {
                                 let mut next_indexes = indexes;
                                 if let Some(index) = remove_index {
                                     next_indexes.remove(index);
-                                    state.ui.emit(
+                                    state.emit(
                                         crate::shell::intent::UiIntent::SetExtensionIndexes {
                                             indexes: next_indexes,
                                         },
                                     );
                                 } else if add_index {
-                                    let url = state.ui.extension_index_input.trim().to_owned();
+                                    let url = state.extension_index_input.trim().to_owned();
                                     if !url.is_empty() && !next_indexes.contains(&url) {
                                         next_indexes.push(url);
-                                        state.ui.emit(
+                                        state.emit(
                                             crate::shell::intent::UiIntent::SetExtensionIndexes {
                                                 indexes: next_indexes,
                                             },
                                         );
-                                        state.ui.extension_index_input.clear();
+                                        state.extension_index_input.clear();
                                     }
                                 }
                                 if refresh_index {
-                                    state.ui.emit(
+                                    state.emit(
                                         crate::shell::intent::UiIntent::RefreshExtensionIndex,
                                     );
                                 }
@@ -463,7 +439,7 @@ impl CoreSettings {
                                     (1, "Available", available_count),
                                     (2, "Installed", installed_count),
                                 ] {
-                                    let text = if state.ui.extension_filter == index {
+                                    let text = if state.extension_filter == index {
                                         format!("{label} ({count}) ·")
                                     } else {
                                         format!("{label} ({count})")
@@ -475,25 +451,26 @@ impl CoreSettings {
                                         )
                                         .pressed()
                                     {
-                                        state.ui.extension_filter = index;
+                                        state.extension_filter = index;
                                     }
                                 }
                                 content.add(filters);
-                                let filter = state.ui.extension_filter;
-                                for extension in
-                                    state
-                                        .runtime
-                                        .extensions
-                                        .iter()
-                                        .filter(|extension| match filter {
-                                            1 => matches!(
+                                let filter = state.extension_filter;
+                                let extensions: Vec<_> = state
+                                    .runtime
+                                    .extensions
+                                    .iter()
+                                    .filter(|extension| match filter {
+                                        1 => matches!(
                                             extension.status,
                                             crate::shell::runtime::ExtensionStatusView::Discovered
                                         ),
-                                            2 => extension.installed_hash.is_some(),
-                                            _ => true,
-                                        })
-                                {
+                                        2 => extension.installed_hash.is_some(),
+                                        _ => true,
+                                    })
+                                    .cloned()
+                                    .collect();
+                                for extension in extensions {
                                     content.label_with_style(
                                         format!(
                                             "{} · {} · v{} · {} device(s) · {:?}",
@@ -550,7 +527,7 @@ impl CoreSettings {
                                             )
                                             .pressed()
                                         {
-                                            state.ui.emit(
+                                            state.emit(
                                                 crate::shell::intent::UiIntent::SetExtensionEnabled {
                                                     id: extension.id.clone(),
                                                     enabled: !extension.enabled,
@@ -567,7 +544,7 @@ impl CoreSettings {
                                             )
                                             .pressed()
                                         {
-                                            state.ui.emit(
+                                            state.emit(
                                                 crate::shell::intent::UiIntent::ReloadExtensions,
                                             );
                                         }
@@ -582,7 +559,7 @@ impl CoreSettings {
                                                 )
                                                 .pressed()
                                         {
-                                            state.ui.emit(
+                                            state.emit(
                                                 crate::shell::intent::UiIntent::UninstallExtension {
                                                     id: extension.id.clone(),
                                                 },
@@ -596,10 +573,10 @@ impl CoreSettings {
                         area.add(content);
                     },
                 );
-                state.ui.settings_scroll = settings_scroll;
+                state.settings_scroll = settings_scroll;
                 ui.add(row);
                 if ui.button_with_id("settings.close", "Close").pressed() {
-                    state.ui.settings_open = false;
+                    state.settings_open = false;
                 }
             },
         );

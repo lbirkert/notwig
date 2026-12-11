@@ -8,6 +8,7 @@ use crate::shell::runtime::RuntimeView;
 use crate::state::{EditFocus, OpenedEditor};
 
 use super::AppUiState;
+use teilbar::prelude::UiInput;
 
 impl AppUiState {
     fn loop_range_for_selected_clips(
@@ -35,40 +36,40 @@ impl AppUiState {
     }
     pub(super) fn handle_shortcuts(
         &mut self,
-        ctx: &egui::Context,
+        input: &UiInput,
         doc: &ProjectDoc,
         runtime: &RuntimeView,
-    ) {
-        self.handle_shortcuts_inner(ctx, doc, runtime, None);
+    ) -> Option<String> {
+        self.handle_shortcuts_inner(input, doc, runtime, None)
     }
 
     pub(super) fn handle_shortcuts_inner(
         &mut self,
-        ctx: &egui::Context,
+        input: &UiInput,
         doc: &ProjectDoc,
         runtime: &RuntimeView,
         forced: Option<ShortcutCommand>,
-    ) {
+    ) -> Option<String> {
         if forced.is_none() && self.shortcut_editor.capture.is_some() {
-            return;
+            return None;
         }
         if forced.is_none() && self.extension_panel_keyboard {
-            return;
+            return None;
         }
-        if forced.is_none() && ctx.wants_keyboard_input() {
-            return;
+        if forced.is_none() && input.wants_keyboard_input {
+            return None;
         }
         if is_triggered(
             &self.shortcuts,
-            ctx,
+            input,
             forced,
             ShortcutCommand::CommandPalette,
         ) {
             self.open_command_palette();
-            return;
+            return None;
         }
         if self.command_palette.is_some() {
-            return;
+            return None;
         }
         let clip_editor_focused = self.edit_focus == EditFocus::ClipEditor
             && self.currently_opened == Some(OpenedEditor::ClipEditor)
@@ -91,13 +92,14 @@ impl AppUiState {
         } else {
             None
         };
-        let (mut copy, mut cut, mut paste) = self.shortcuts.copy_cut_paste_pressed(ctx);
+        let (mut copy, mut cut, mut paste) = self.shortcuts.copy_cut_paste_pressed(input);
         copy |= forced == Some(ShortcutCommand::Copy);
         cut |= forced == Some(ShortcutCommand::Cut);
         paste |= forced == Some(ShortcutCommand::Paste);
+        let mut clipboard = None;
         if copy && !editor_focused {
             if devices.is_empty() {
-                ctx.copy_text("notwig-clipboard".into());
+                clipboard = Some("notwig-clipboard".to_owned());
                 self.emit(UiIntent::CopySelection {
                     clips: clips.clone(),
                     time: copy_time.clone(),
@@ -108,7 +110,7 @@ impl AppUiState {
         }
         if cut && !editor_focused {
             if devices.is_empty() {
-                ctx.copy_text("notwig-clipboard".into());
+                clipboard = Some("notwig-clipboard".to_owned());
                 self.emit(UiIntent::CutSelection {
                     clips: clips.clone(),
                     time: copy_time.clone(),
@@ -172,36 +174,49 @@ impl AppUiState {
                 }
             }
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::Record) {
+        if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::Record) {
             self.emit(UiIntent::ToggleRecord);
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::Stop) {
+        if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::Stop) {
             self.emit(UiIntent::Stop);
-        } else if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::Play) {
+        } else if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::Play) {
             if doc.transport.playing {
                 self.emit(UiIntent::Stop);
             } else {
                 self.emit(UiIntent::Play);
             }
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::SaveAs) {
+        if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::SaveAs) {
             self.emit(UiIntent::SaveAs);
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::Save) {
+        if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::Save) {
             self.emit(UiIntent::Save);
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::NewProject) {
+        if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::NewProject) {
             self.emit(UiIntent::NewProject);
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::OpenProject) {
+        if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::OpenProject) {
             self.emit(UiIntent::OpenProject);
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::OpenSettings)
-            || is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::AudioSettings)
-        {
-            self.open_settings(runtime);
+        if is_triggered(
+            &self.shortcuts,
+            input,
+            forced,
+            ShortcutCommand::OpenSettings,
+        ) || is_triggered(
+            &self.shortcuts,
+            input,
+            forced,
+            ShortcutCommand::AudioSettings,
+        ) {
+            self.open_settings();
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::LoopSelection) {
+        if is_triggered(
+            &self.shortcuts,
+            input,
+            forced,
+            ShortcutCommand::LoopSelection,
+        ) {
             if let Some((range, _)) = time.clone() {
                 self.emit(UiIntent::SetLoopRange(range));
             } else if let Some(range) = Self::loop_range_for_selected_clips(doc, &clips) {
@@ -210,27 +225,33 @@ impl AppUiState {
                 self.emit(UiIntent::ToggleLoop);
             }
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::ToggleLoop) {
+        if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::ToggleLoop) {
             self.emit(UiIntent::ToggleLoop);
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::Undo) {
+        if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::Undo) {
             self.emit(UiIntent::Undo);
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::Redo) {
+        if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::Redo) {
             self.emit(UiIntent::Redo);
         }
         if is_triggered(
             &self.shortcuts,
-            ctx,
+            input,
             forced,
             ShortcutCommand::NewInstrumentTrack,
         ) {
             self.emit(UiIntent::CreateTrack(TrackKind::Instrument));
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::NewAudioTrack) {
+        if is_triggered(
+            &self.shortcuts,
+            input,
+            forced,
+            ShortcutCommand::NewAudioTrack,
+        ) {
             self.emit(UiIntent::CreateTrack(TrackKind::Audio));
         }
-        if !editor_focused && is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::SelectAll)
+        if !editor_focused
+            && is_triggered(&self.shortcuts, input, forced, ShortcutCommand::SelectAll)
         {
             let clips: Vec<_> = doc
                 .arranger
@@ -240,7 +261,8 @@ impl AppUiState {
                 .collect();
             self.state.selection.select_clips(&clips);
         }
-        if !editor_focused && is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::JoinClips)
+        if !editor_focused
+            && is_triggered(&self.shortcuts, input, forced, ShortcutCommand::JoinClips)
         {
             let mut clips: Vec<_> = self.state.selection.clips.iter().copied().collect();
             if clips.len() < 2
@@ -261,7 +283,7 @@ impl AppUiState {
                 self.emit(UiIntent::JoinClips { clips });
             }
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::GroupTracks) {
+        if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::GroupTracks) {
             let tracks: Vec<_> = self.state.selection.tracks.iter().copied().collect();
             if !tracks.is_empty() {
                 self.emit(UiIntent::GroupTracks { tracks });
@@ -270,7 +292,7 @@ impl AppUiState {
         if !editor_focused
             && is_triggered(
                 &self.shortcuts,
-                ctx,
+                input,
                 forced,
                 ShortcutCommand::ToggleTrackActive,
             )
@@ -307,7 +329,8 @@ impl AppUiState {
                 });
             }
         }
-        if !editor_focused && is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::Duplicate)
+        if !editor_focused
+            && is_triggered(&self.shortcuts, input, forced, ShortcutCommand::Duplicate)
         {
             match target {
                 Some(SelectionMode::Objects | SelectionMode::Time) => {
@@ -331,21 +354,26 @@ impl AppUiState {
         }
         if is_triggered(
             &self.shortcuts,
-            ctx,
+            input,
             forced,
             ShortcutCommand::FitArrangement,
         ) {
             self.zoom_to_fit(doc);
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::ImportAudio) {
+        if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::ImportAudio) {
             self.emit(UiIntent::ImportAudio);
-        }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::RenderMixdown) {
-            self.open_render(doc);
         }
         if is_triggered(
             &self.shortcuts,
-            ctx,
+            input,
+            forced,
+            ShortcutCommand::RenderMixdown,
+        ) {
+            self.open_render();
+        }
+        if is_triggered(
+            &self.shortcuts,
+            input,
             forced,
             ShortcutCommand::ToggleInfoPanel,
         ) {
@@ -353,7 +381,7 @@ impl AppUiState {
         }
         if is_triggered(
             &self.shortcuts,
-            ctx,
+            input,
             forced,
             ShortcutCommand::ToggleDeviceEditor,
         ) {
@@ -361,13 +389,13 @@ impl AppUiState {
         }
         if is_triggered(
             &self.shortcuts,
-            ctx,
+            input,
             forced,
             ShortcutCommand::ToggleClipEditor,
         ) {
-            self.toggle_clip_editor(doc);
+            self.toggle_clip_editor();
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::Cancel)
+        if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::Cancel)
             && !self.settings_open
             && !self.dsp_open
             && !self.render_open
@@ -378,7 +406,8 @@ impl AppUiState {
                 self.state.selection.clear();
             }
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::Delete) && !editor_focused {
+        if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::Delete) && !editor_focused
+        {
             let time = self
                 .state
                 .selection
@@ -412,18 +441,19 @@ impl AppUiState {
                 }
             }
         }
-        if is_triggered(&self.shortcuts, ctx, forced, ShortcutCommand::Quit) {
+        if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::Quit) {
             self.emit(UiIntent::Quit);
         }
         if forced.is_none() {
             let extension_commands = self.commands.clone();
             if extension_commands
                 .iter()
-                .any(|command| self.shortcuts.was_pressed_id(ctx, &command.id))
+                .any(|command| self.shortcuts.was_pressed_id(input, &command.id))
             {
                 let context = self.command_context(doc, runtime);
                 for command in extension_commands {
-                    if self.shortcuts.was_pressed_id(ctx, &command.id) && command.enabled(&context)
+                    if self.shortcuts.was_pressed_id(input, &command.id)
+                        && command.enabled(&context)
                     {
                         self.emit(UiIntent::RunExtensionCommand {
                             command_id: command.id.clone(),
@@ -433,6 +463,7 @@ impl AppUiState {
                 }
             }
         }
+        clipboard
     }
 }
 
@@ -451,9 +482,9 @@ fn device_chain_location(
 
 fn is_triggered(
     shortcuts: &crate::shell::commands::Shortcuts,
-    ctx: &egui::Context,
+    input: &UiInput,
     forced: Option<ShortcutCommand>,
     command: ShortcutCommand,
 ) -> bool {
-    forced == Some(command) || shortcuts.was_pressed(ctx, command)
+    forced == Some(command) || shortcuts.was_pressed(input, command)
 }

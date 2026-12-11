@@ -4,7 +4,7 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use crate::state::ui_state::CoreUiState;
+use crate::state::AppStateData;
 use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
 
@@ -29,24 +29,10 @@ impl CommandPalette for CoreCommandPalette {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                self.draw_pane(&mut ui, &mut state);
-                Ok(ui)
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
-        Ok(result)
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        self.draw_pane(&mut ui, &mut state);
+        cx.extension(crate::AppStateEp).set(state).await?;
+        Ok(ui)
     }
 }
 
@@ -58,9 +44,7 @@ pub fn load(pack: &mut ExtensionPack) {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreCommandPalette {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
-        state
-            .ui
-            .command_palette_builder(ui, state.ctx, state.doc, state.runtime);
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
+        state.command_palette_builder(ui);
     }
 }

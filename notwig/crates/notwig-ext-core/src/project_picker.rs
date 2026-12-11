@@ -6,7 +6,7 @@
 use crate::PACK;
 use crate::app::draw_window;
 use crate::shell::intent::UiIntent;
-use crate::state::ui_state::CoreUiState;
+use crate::state::AppStateData;
 use egui::emath::vec2;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
@@ -34,24 +34,10 @@ impl ProjectPicker for CoreProjectPicker {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                self.draw_pane(&mut ui, &mut state);
-                Ok(ui)
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
-        Ok(result)
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        self.draw_pane(&mut ui, &mut state);
+        cx.extension(crate::AppStateEp).set(state).await?;
+        Ok(ui)
     }
 }
 
@@ -63,19 +49,16 @@ pub fn load(pack: &mut ExtensionPack) {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreProjectPicker {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
         let theme = Theme::default();
-        let screen = state.ctx.screen_rect();
-        let Some(picker) = &state.runtime.project_picker else {
+        let screen = ui.clip_rect();
+        let Some(picker) = state.runtime.project_picker.clone() else {
             return;
         };
-        if picker.epoch != state.ui.project_picker_epoch {
-            state.ui.project_picker_epoch = picker.epoch;
-            state
-                .ui
-                .project_picker_name
-                .clone_from(&picker.suggested_name);
-            state.ui.project_picker_confirm_overwrite = false;
+        if picker.epoch != state.project_picker_epoch {
+            state.project_picker_epoch = picker.epoch;
+            state.project_picker_name.clone_from(&picker.suggested_name);
+            state.project_picker_confirm_overwrite = false;
         }
         let title = match picker.action {
             crate::shell::runtime::ProjectPickerAction::Open => "Open Project",
@@ -129,7 +112,7 @@ impl CoreProjectPicker {
                             color: theme.text_muted,
                         },
                     );
-                    let mut scroll = state.ui.project_picker_scroll;
+                    let mut scroll = state.project_picker_scroll;
                     notwig_ui::widgets::scroll_area(
                         ui,
                         "project-picker.list",
@@ -139,7 +122,7 @@ impl CoreProjectPicker {
                             for name in &projects {
                                 let selected = picker.action
                                     == crate::shell::runtime::ProjectPickerAction::SaveAs
-                                    && *name == state.ui.project_picker_name;
+                                    && *name == state.project_picker_name;
                                 let label = if selected {
                                     format!("> {name}")
                                 } else {
@@ -151,18 +134,18 @@ impl CoreProjectPicker {
                                 {
                                     match picker.action {
                                         crate::shell::runtime::ProjectPickerAction::Open => {
-                                            state.ui.emit(UiIntent::OpenProjectNamed(name.clone()));
+                                            state.emit(UiIntent::OpenProjectNamed(name.clone()));
                                         }
                                         crate::shell::runtime::ProjectPickerAction::SaveAs => {
-                                            state.ui.project_picker_name.clone_from(name);
-                                            state.ui.project_picker_confirm_overwrite = false;
+                                            state.project_picker_name.clone_from(name);
+                                            state.project_picker_confirm_overwrite = false;
                                         }
                                     }
                                 }
                             }
                         },
                     );
-                    state.ui.project_picker_scroll = scroll;
+                    state.project_picker_scroll = scroll;
                 }
                 if picker.action == crate::shell::runtime::ProjectPickerAction::SaveAs {
                     ui.separator();
@@ -176,9 +159,9 @@ impl CoreProjectPicker {
                     notwig_ui::widgets::text_edit(
                         ui,
                         "project-picker.name",
-                        &mut state.ui.project_picker_name,
+                        &mut state.project_picker_name,
                     );
-                    let name = state.ui.project_picker_name.trim().to_owned();
+                    let name = state.project_picker_name.trim().to_owned();
                     let exists = projects.iter().any(|project| project == &name);
                     if exists {
                         ui.label_with_style(
@@ -190,27 +173,27 @@ impl CoreProjectPicker {
                         );
                     }
                     ui_scope!(ui.row(6.0, Padding::ZERO), {
-                        if state.ui.project_picker_confirm_overwrite {
+                        if state.project_picker_confirm_overwrite {
                             if ui
                                 .button_with_id("project-picker.overwrite", "Overwrite")
                                 .pressed()
                             {
-                                state.ui.emit(UiIntent::SaveProjectNamed(name.clone()));
+                                state.emit(UiIntent::SaveProjectNamed(name.clone()));
                             }
                             if ui
                                 .button_with_id("project-picker.cancel-overwrite", "Cancel")
                                 .pressed()
                             {
-                                state.ui.project_picker_confirm_overwrite = false;
+                                state.project_picker_confirm_overwrite = false;
                             }
                         } else if !name.is_empty()
                             && !picker.loading
                             && ui.button_with_id("project-picker.save", "Save").pressed()
                         {
                             if exists {
-                                state.ui.project_picker_confirm_overwrite = true;
+                                state.project_picker_confirm_overwrite = true;
                             } else {
-                                state.ui.emit(UiIntent::SaveProjectNamed(name.clone()));
+                                state.emit(UiIntent::SaveProjectNamed(name.clone()));
                             }
                         }
                     });
@@ -219,7 +202,7 @@ impl CoreProjectPicker {
                     .button_with_id("project-picker.cancel", "Cancel")
                     .pressed()
                 {
-                    state.ui.emit(UiIntent::CancelProjectPicker);
+                    state.emit(UiIntent::CancelProjectPicker);
                 }
             },
         );

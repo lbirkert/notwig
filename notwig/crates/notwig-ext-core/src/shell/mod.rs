@@ -57,7 +57,6 @@ pub use crate::midi_editor::MidiEditorState;
 pub use crate::settings::SettingsCategory;
 pub use crate::sidebar::BuilderSidebarRegion;
 pub use crate::state::AppUiState;
-pub use crate::state::ui_state::CoreUiState;
 pub use crate::state::{
     EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
 };
@@ -76,18 +75,13 @@ pub use runtime::{
 };
 
 pub const EXTENSION_BOTTOM_PANEL_LEAF_PREFIX: &str = "notwig.core.extension_bottom_panel:";
+pub use notwig_ui::configure;
 pub use notwig_ui::shell_widgets::drop_target::DragPreview;
 pub use notwig_ui::shell_widgets::format_beats;
 pub use notwig_ui::shell_widgets::icons::Icon;
 pub use notwig_ui::waveform::{AudioWaveform, WaveformCache};
 
 pub(crate) use notwig_ui::shell_widgets::{drop_target, theme, timeline};
-
-/// Installs the shared theme and fonts before the first frame is painted.
-pub fn configure(ctx: &egui::Context) {
-    notwig_ui::shell_widgets::theme::apply(ctx);
-    notwig_ui::configure_style((*ctx.style()).clone());
-}
 
 /// Synchronises the guest `UiBuilder` layout engine with the host font metrics.
 pub fn update_ui_assets(pixels_per_point: f32) {

@@ -5,12 +5,12 @@ use std::sync::Arc;
 use std::sync::mpsc;
 
 use super::device::TeilbarDeviceFactory;
-use super::panel::{TeilbarPanelHost, build_runtime as build_panel_runtime};
+use super::panel::build_runtime as build_panel_runtime;
 use notwig_core::dsp::{DeviceFactory, DeviceSpec};
 use notwig_ext_core::CommandsEp;
 use notwig_ext_core::{
-    AudioSubEditorDescriptor, AudioSubEditorHost, CommandContext, CommandDescriptor, CommandEffect,
-    DevicePanelHost, ExtensionConfig, ExtensionIndexEntry, ExtensionInfo,
+    AudioSubEditorDescriptor, CommandContext, CommandDescriptor, CommandEffect, ExtensionConfig,
+    ExtensionIndexEntry, ExtensionInfo,
 };
 use teilbar::Runtime;
 use teilbar_container::{InstalledPack, install_pack_zip_bytes, uninstall};
@@ -279,25 +279,6 @@ impl ExtensionManager {
     pub(crate) fn factory(&self) -> Option<Arc<dyn DeviceFactory>> {
         self.runtime.as_ref().map(|runtime| {
             Arc::new(TeilbarDeviceFactory::new(Arc::clone(runtime))) as Arc<dyn DeviceFactory>
-        })
-    }
-
-    pub(crate) fn audio_sub_editor_host(&self) -> Option<Box<dyn AudioSubEditorHost>> {
-        self.runtime.as_ref().map(|runtime| {
-            Box::new(TeilbarPanelHost::new(Arc::clone(runtime))) as Box<dyn AudioSubEditorHost>
-        })
-    }
-
-    pub(crate) fn bottom_panel_host(&self) -> Option<Box<dyn notwig_ext_core::BottomPanelHost>> {
-        self.runtime.as_ref().map(|runtime| {
-            Box::new(TeilbarPanelHost::new(Arc::clone(runtime)))
-                as Box<dyn notwig_ext_core::BottomPanelHost>
-        })
-    }
-
-    pub(crate) fn panel_host(&self) -> Option<Box<dyn DevicePanelHost>> {
-        self.runtime.as_ref().map(|runtime| {
-            Box::new(TeilbarPanelHost::new(Arc::clone(runtime))) as Box<dyn DevicePanelHost>
         })
     }
 

@@ -7,7 +7,7 @@ use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 use teilbar_ui::UiBuilder;
 
 use crate::shell::intent::UiIntent;
-use crate::state::ui_state::CoreUiState;
+use crate::state::AppStateData;
 use notwig_ui::shell_widgets::icons::Icon;
 
 pub(crate) fn icon_style(theme: Theme, selected: bool) -> UiTextStyle {
@@ -165,7 +165,7 @@ pub(crate) fn cpu_widget(ui: &mut UiBuilder, cpu: f32) -> notwig_ui::Response {
     ui.add_with_response(child, "top.cpu")
 }
 
-pub(crate) fn file_menu(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, anchor: Rect) {
+pub(crate) fn file_menu(ui: &mut UiBuilder, state: &mut AppStateData, anchor: Rect) {
     let options = [
         ("top.file.new", "New Project", UiIntent::NewProject),
         ("top.file.open", "Open Project", UiIntent::OpenProject),
@@ -192,8 +192,8 @@ pub(crate) fn file_menu(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, anchor:
     );
     for (id, label, intent) in options {
         if list.button_with_id(id, label).pressed() {
-            state.ui.emit(intent);
-            state.ui.top_file_open = false;
+            state.emit(intent);
+            state.top_file_open = false;
         }
     }
     list.set_min_size(rect.size());
@@ -201,15 +201,15 @@ pub(crate) fn file_menu(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, anchor:
         .button_with_id("top.file.settings", "Settings")
         .pressed()
     {
-        state.ui.open_settings(state.runtime);
-        state.ui.top_file_open = false;
+        state.open_settings();
+        state.top_file_open = false;
     }
     if list
         .button_with_id("top.file.render", "Render Mixdown")
         .pressed()
     {
-        state.ui.open_render(state.doc);
-        state.ui.top_file_open = false;
+        state.open_render();
+        state.top_file_open = false;
     }
     ui.overlay(list, rect);
 }

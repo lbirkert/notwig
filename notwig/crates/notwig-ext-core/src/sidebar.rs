@@ -1,6 +1,6 @@
 //! Left sidebar region extension definition.
 
-use crate::state::ui_state::CoreUiState;
+use crate::state::AppStateData;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
@@ -64,22 +64,9 @@ impl Sidebar for CoreSidebar {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                Ok(self.draw_region(&mut state, ui))
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let result = self.draw_region(&mut state, ui);
+        cx.extension(crate::AppStateEp).set(state).await?;
         Ok(result)
     }
 }
@@ -92,7 +79,7 @@ pub fn load(pack: &mut ExtensionPack) {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreSidebar {
-    pub(crate) fn draw_region(&self, state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
+    pub(crate) fn draw_region(&self, state: &mut AppStateData, mut ui: UiBuilder) -> UiBuilder {
         let theme = Theme::default();
         let width = ui.available_size().x.max(1.0);
         let height = ui.available_size().y.max(1.0);
@@ -115,7 +102,7 @@ impl CoreSidebar {
                 border,
                 0.0,
             );
-            let mut scroll = state.ui.sidebar_scroll;
+            let mut scroll = state.sidebar_scroll;
             notwig_ui::widgets::scroll_area(
                 ui,
                 "sidebar.scroll",
@@ -127,7 +114,7 @@ impl CoreSidebar {
                     });
                 },
             );
-            state.ui.sidebar_scroll = scroll;
+            state.sidebar_scroll = scroll;
             ui.set_min_size(size);
         });
         ui
@@ -139,7 +126,7 @@ impl CoreSidebar {
 pub struct BuilderSidebarRegion;
 
 impl BuilderSidebarRegion {
-    pub fn draw(&self, state: &mut crate::shell::CoreUiState<'_>, ui: UiBuilder) -> UiBuilder {
+    pub fn draw(&self, state: &mut AppStateData, ui: UiBuilder) -> UiBuilder {
         CoreSidebar.draw_region(state, ui)
     }
 }
@@ -158,8 +145,8 @@ fn muted(theme: Theme) -> UiTextStyle {
     }
 }
 
-fn content(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, theme: Theme) {
-    let selection = state.ui.state.selection.clone();
+fn content(ui: &mut UiBuilder, state: &mut AppStateData, theme: Theme) {
+    let selection = state.state.selection.clone();
     if let Some(device_id) = selection.devices.primary() {
         device_content(ui, state, theme, device_id);
         return;
@@ -184,7 +171,7 @@ fn content(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, theme: Theme) {
 
 fn track_content(
     ui: &mut UiBuilder,
-    state: &mut CoreUiState<'_>,
+    state: &mut AppStateData,
     theme: Theme,
     track_id: notwig_core::TrackId,
 ) {
@@ -192,7 +179,6 @@ fn track_content(
         return;
     };
     let selected_tracks = state
-        .ui
         .state
         .selection
         .tracks
@@ -218,9 +204,7 @@ fn track_content(
                 .button_with_id(format!("info.track.select.{id}"), label)
                 .pressed()
             {
-                state
-                    .ui
-                    .emit(crate::shell::intent::UiIntent::SelectTrack(id));
+                state.emit(crate::shell::intent::UiIntent::SelectTrack(id));
             }
         }
         ui.add(list);
@@ -244,12 +228,10 @@ fn track_content(
         power.set_min_size(vec2(24.0, 24.0));
         let power_response = ui.add_with_response(power, "info.track.power");
         if power_response.pressed() {
-            state
-                .ui
-                .emit(crate::shell::intent::UiIntent::SetTrackActive {
-                    track_id,
-                    active: !track.active,
-                });
+            state.emit(crate::shell::intent::UiIntent::SetTrackActive {
+                track_id,
+                active: !track.active,
+            });
         }
         notwig_ui::widgets::tooltip(
             ui,
@@ -282,9 +264,7 @@ fn track_content(
     let mut name = track.name.clone();
     notwig_ui::widgets::text_edit(ui, "info.track.name", &mut name);
     if name != track.name {
-        state
-            .ui
-            .emit(crate::shell::intent::UiIntent::RenameTrack { track_id, name });
+        state.emit(crate::shell::intent::UiIntent::RenameTrack { track_id, name });
     }
     let mut comment = track.comment.clone();
     notwig_ui::widgets::text_edit_rows_hint(
@@ -295,9 +275,7 @@ fn track_content(
         4,
     );
     if comment != track.comment {
-        state
-            .ui
-            .emit(crate::shell::intent::UiIntent::SetTrackComment { track_id, comment });
+        state.emit(crate::shell::intent::UiIntent::SetTrackComment { track_id, comment });
     }
     ui_scope!(ui.row(4.0, Padding::ZERO), {
         let mut arm_chip = ui.stack(Padding::ZERO);
@@ -332,12 +310,10 @@ fn track_content(
         arm_chip.set_min_size(arm_size);
         let arm_response = ui.add_with_response(arm_chip, "info.track.armed");
         if arm_response.pressed() {
-            state
-                .ui
-                .emit(crate::shell::intent::UiIntent::SetTrackRecordArm {
-                    track_id,
-                    armed: !track.record_armed,
-                });
+            state.emit(crate::shell::intent::UiIntent::SetTrackRecordArm {
+                track_id,
+                armed: !track.record_armed,
+            });
         }
         notwig_ui::widgets::tooltip(
             ui,
@@ -367,7 +343,6 @@ fn track_content(
         .position(|mode| *mode == track.io.monitor)
         .unwrap_or(0);
     let (mut monitor_index, mut monitor_open) = state
-        .ui
         .combo_states
         .get("info.track.monitor")
         .copied()
@@ -381,14 +356,12 @@ fn track_content(
         120.0,
     );
     if monitor_index != monitor_initial {
-        state
-            .ui
-            .emit(crate::shell::intent::UiIntent::SetTrackMonitorMode {
-                track_id,
-                mode: monitor_modes[monitor_index.min(monitor_modes.len() - 1)],
-            });
+        state.emit(crate::shell::intent::UiIntent::SetTrackMonitorMode {
+            track_id,
+            mode: monitor_modes[monitor_index.min(monitor_modes.len() - 1)],
+        });
     }
-    state.ui.combo_states.insert(
+    state.combo_states.insert(
         "info.track.monitor".to_owned(),
         (monitor_index, monitor_open),
     );
@@ -438,7 +411,6 @@ fn track_content(
             })
             .unwrap_or(input_refs.len() - 1);
         let (mut input_index, mut input_open) = state
-            .ui
             .combo_states
             .get("info.track.input")
             .copied()
@@ -452,15 +424,12 @@ fn track_content(
             120.0,
         );
         if input_index != input_initial {
-            state
-                .ui
-                .emit(crate::shell::intent::UiIntent::SetTrackInput {
-                    track_id,
-                    input: input_refs[input_index.min(input_refs.len() - 1)].clone(),
-                });
+            state.emit(crate::shell::intent::UiIntent::SetTrackInput {
+                track_id,
+                input: input_refs[input_index.min(input_refs.len() - 1)].clone(),
+            });
         }
         state
-            .ui
             .combo_states
             .insert("info.track.input".to_owned(), (input_index, input_open));
     }
@@ -493,12 +462,10 @@ fn track_content(
                 b: color[2],
                 a: 255,
             };
-            state
-                .ui
-                .emit(crate::shell::intent::UiIntent::SetTrackColor {
-                    track_id,
-                    color: Some(selected),
-                });
+            state.emit(crate::shell::intent::UiIntent::SetTrackColor {
+                track_id,
+                color: Some(selected),
+            });
         }
     }
     let inherit_shown = track.color.is_none();
@@ -518,12 +485,10 @@ fn track_content(
         .add_with_response(inherit, "info.track.color.clear")
         .pressed()
     {
-        state
-            .ui
-            .emit(crate::shell::intent::UiIntent::SetTrackColor {
-                track_id,
-                color: None,
-            });
+        state.emit(crate::shell::intent::UiIntent::SetTrackColor {
+            track_id,
+            color: None,
+        });
     }
     ui.add(colors);
     ui.separator();
@@ -534,15 +499,13 @@ fn track_content(
     let volume_response =
         notwig_ui::widgets::fader(&mut fader, "info.volume", &mut volume, -60.0, 6.0, 110.0);
     if volume_response.dragged() || volume_response.pressed() {
-        state
-            .ui
-            .emit(crate::shell::intent::UiIntent::SetTrackMixer {
-                track_id,
-                volume_db: Some(notwig_core::Db(volume)),
-                pan: None,
-                mute: None,
-                solo: None,
-            });
+        state.emit(crate::shell::intent::UiIntent::SetTrackMixer {
+            track_id,
+            volume_db: Some(notwig_core::Db(volume)),
+            pan: None,
+            mute: None,
+            solo: None,
+        });
     }
     fader.label_with_style(format!("{volume:.1} dB"), muted(theme));
     mixer.add(fader);
@@ -594,15 +557,13 @@ fn track_content(
         let mut pan = track.mixer.pan.0;
         let pan_response = notwig_ui::widgets::pan_slider(mixer, "info.pan", &mut pan, 110.0);
         if pan_response.dragged() || pan_response.pressed() {
-            state
-                .ui
-                .emit(crate::shell::intent::UiIntent::SetTrackMixer {
-                    track_id,
-                    volume_db: None,
-                    pan: Some(notwig_core::Pan(pan)),
-                    mute: None,
-                    solo: None,
-                });
+            state.emit(crate::shell::intent::UiIntent::SetTrackMixer {
+                track_id,
+                volume_db: None,
+                pan: Some(notwig_core::Pan(pan)),
+                mute: None,
+                solo: None,
+            });
         }
         mixer.label_with_style(format!("Pan {pan:.2}"), muted(theme));
 
@@ -648,27 +609,23 @@ fn track_content(
         mixer.add(toggles);
         if mute_clicked {
             mute = !mute;
-            state
-                .ui
-                .emit(crate::shell::intent::UiIntent::SetTrackMixer {
-                    track_id,
-                    volume_db: None,
-                    pan: None,
-                    mute: Some(mute),
-                    solo: None,
-                });
+            state.emit(crate::shell::intent::UiIntent::SetTrackMixer {
+                track_id,
+                volume_db: None,
+                pan: None,
+                mute: Some(mute),
+                solo: None,
+            });
         }
         if solo_clicked {
             solo = !solo;
-            state
-                .ui
-                .emit(crate::shell::intent::UiIntent::SetTrackMixer {
-                    track_id,
-                    volume_db: None,
-                    pan: None,
-                    mute: None,
-                    solo: Some(solo),
-                });
+            state.emit(crate::shell::intent::UiIntent::SetTrackMixer {
+                track_id,
+                volume_db: None,
+                pan: None,
+                mute: None,
+                solo: Some(solo),
+            });
         }
         let peak = meter.peak_l.max(meter.peak_r).max(0.0);
         let peak_db = if peak > 1e-6 {
@@ -696,9 +653,7 @@ fn track_content(
         peak_chip.set_min_size(vec2(110.0, 16.0));
         let peak_response = mixer.add_with_response(peak_chip, "info.peak.reset");
         if peak_response.pressed() {
-            state
-                .ui
-                .emit(crate::shell::intent::UiIntent::ResetTrackMeters { track_id });
+            state.emit(crate::shell::intent::UiIntent::ResetTrackMeters { track_id });
         }
         notwig_ui::widgets::tooltip(mixer, &peak_response, "Peak since reset (click to reset)");
         if peak >= 1.0 {
@@ -716,9 +671,7 @@ fn track_content(
     let mut comment = track.comment.clone();
     notwig_ui::widgets::text_edit(ui, "info.track.comment", &mut comment);
     if comment != track.comment {
-        state
-            .ui
-            .emit(crate::shell::intent::UiIntent::SetTrackComment { track_id, comment });
+        state.emit(crate::shell::intent::UiIntent::SetTrackComment { track_id, comment });
     }
     if let Some(chain) = state.doc.chains.get(&track.main_chain).cloned() {
         ui.separator();
@@ -731,7 +684,7 @@ fn track_content(
             let Some(device) = state.doc.devices.get(device_id) else {
                 continue;
             };
-            if let Some(spec) = state.ui.registry.resolve_latest(&device.type_id) {
+            if let Some(spec) = state.registry.resolve_latest(&device.type_id) {
                 latency_samples = latency_samples.saturating_add(spec.latency_samples);
             }
         }
@@ -745,7 +698,7 @@ fn track_content(
                 .name
                 .clone()
                 .unwrap_or_else(|| device.type_id.clone());
-            let selected = state.ui.state.selection.devices.contains(&device_id);
+            let selected = state.state.selection.devices.contains(&device_id);
             let mut row = list.stack(Padding::symmetric(4.0, 2.0));
             let row_width = 200.0;
             row.paint_rect_filled(
@@ -794,7 +747,6 @@ fn track_content(
                 .pressed()
             {
                 state
-                    .ui
                     .state
                     .selection
                     .select_device(device_id, track_id, additive);
@@ -817,7 +769,7 @@ fn track_content(
 
 fn device_content(
     ui: &mut UiBuilder,
-    state: &mut CoreUiState<'_>,
+    state: &mut AppStateData,
     theme: Theme,
     device_id: notwig_core::DeviceId,
 ) {
@@ -825,7 +777,6 @@ fn device_content(
         return;
     };
     let selected_devices = state
-        .ui
         .state
         .selection
         .devices
@@ -853,8 +804,8 @@ fn device_content(
                 .button_with_id(format!("info.device.primary.{id}"), label)
                 .pressed()
             {
-                if let Some(track) = state.ui.state.selection.primary_track() {
-                    state.ui.state.selection.select_device(id, track, additive);
+                if let Some(track) = state.state.selection.primary_track() {
+                    state.state.selection.select_device(id, track, additive);
                 }
             }
         }
@@ -915,25 +866,21 @@ fn device_content(
         chip.set_min_size(size);
         if flags.add_with_response(chip, id).pressed() {
             if id == "info.device.active" {
-                state
-                    .ui
-                    .emit(crate::shell::intent::UiIntent::SetDevicesActive {
-                        device_ids: vec![device_id],
-                        active: !device.active,
-                    });
+                state.emit(crate::shell::intent::UiIntent::SetDevicesActive {
+                    device_ids: vec![device_id],
+                    active: !device.active,
+                });
             } else {
-                state
-                    .ui
-                    .emit(crate::shell::intent::UiIntent::SetDeviceBypass {
-                        device_id,
-                        bypass: !device.bypass,
-                    });
+                state.emit(crate::shell::intent::UiIntent::SetDeviceBypass {
+                    device_id,
+                    bypass: !device.bypass,
+                });
             }
         }
     }
     ui.add(flags);
 
-    let Some(spec) = state.ui.registry.resolve_latest(&device.type_id).cloned() else {
+    let Some(spec) = state.registry.resolve_latest(&device.type_id).cloned() else {
         return;
     };
     if device.type_id == notwig_core::dsp::stock::EQ_TYPE_ID {
@@ -942,7 +889,6 @@ fn device_content(
         let mut eq_controls = ui.row(6.0, Padding::ZERO);
         let band_labels = ["1", "2", "3", "4"];
         let (mut band_index, mut band_open) = state
-            .ui
             .combo_states
             .get("info.eq.band")
             .copied()
@@ -956,7 +902,6 @@ fn device_content(
             42.0,
         );
         state
-            .ui
             .combo_states
             .insert("info.eq.band".to_owned(), (band_index, band_open));
         let type_labels = ["Bell", "Low Shelf", "High Shelf", "High Pass", "Low Pass"];
@@ -977,7 +922,7 @@ fn device_content(
             92.0,
         );
         if type_value != type_index {
-            state.ui.emit(crate::shell::intent::UiIntent::SetParam {
+            state.emit(crate::shell::intent::UiIntent::SetParam {
                 device_id: device.id,
                 param_id: type_param,
                 value: notwig_core::ParamValue::EnumIndex(type_value as u32),
@@ -1017,7 +962,6 @@ fn device_content(
                         let size = vec2(112.0, 52.0);
                         let selected =
                             state
-                                .ui
                                 .last_touched_param
                                 .get(&device_id)
                                 .is_some_and(|param| {
@@ -1064,8 +1008,8 @@ fn device_content(
                         let response = ui.add_with_response(card, format!("info.eq.band.{band}"));
                         if response.pressed() {
                             let param = notwig_core::dsp::stock::band_param(band, 0);
-                            state.ui.last_touched_param.insert(device_id, param);
-                            state.ui.emit(crate::shell::intent::UiIntent::SetParam {
+                            state.last_touched_param.insert(device_id, param);
+                            state.emit(crate::shell::intent::UiIntent::SetParam {
                                 device_id,
                                 param_id: param,
                                 value: notwig_core::ParamValue::Bool(!enabled),
@@ -1080,7 +1024,7 @@ fn device_content(
         if spectrum
             .button_with_id(
                 "info.eq.spectrum",
-                if state.ui.analyzer_open {
+                if state.analyzer_open {
                     "Spectrum Analyzer ▾"
                 } else {
                     "Spectrum Analyzer ▸"
@@ -1088,28 +1032,24 @@ fn device_content(
             )
             .pressed()
         {
-            state.ui.analyzer_open = !state.ui.analyzer_open;
+            state.analyzer_open = !state.analyzer_open;
         }
         ui.add(spectrum);
-        if state.ui.analyzer_open {
+        if state.analyzer_open {
             ui_scope!(ui.row(4.0, Padding::ZERO), {
                 if ui
                     .button_with_id(
                         "info.eq.pre",
-                        if state.ui.analyzer_pre {
-                            "> Pre"
-                        } else {
-                            "Pre"
-                        },
+                        if state.analyzer_pre { "> Pre" } else { "Pre" },
                     )
                     .pressed()
                 {
-                    state.ui.analyzer_pre = !state.ui.analyzer_pre;
+                    state.analyzer_pre = !state.analyzer_pre;
                 }
                 if ui
                     .button_with_id(
                         "info.eq.post",
-                        if state.ui.analyzer_post {
+                        if state.analyzer_post {
                             "> Post"
                         } else {
                             "Post"
@@ -1117,17 +1057,16 @@ fn device_content(
                     )
                     .pressed()
                 {
-                    state.ui.analyzer_post = !state.ui.analyzer_post;
+                    state.analyzer_post = !state.analyzer_post;
                 }
             });
             ui_scope!(ui.row(4.0, Padding::ZERO), {
                 let resolution_labels = ["Low", "Medium", "High"];
                 let (mut resolution, mut resolution_open) = state
-                    .ui
                     .combo_states
                     .get("info.analyzer.resolution")
                     .copied()
-                    .unwrap_or((state.ui.analyzer_resolution.min(2), false));
+                    .unwrap_or((state.analyzer_resolution.min(2), false));
                 ui.label_with_style("Resolution", muted(theme));
                 let _ = teilbar_ui::widgets::combo_box_sized(
                     ui,
@@ -1137,20 +1076,19 @@ fn device_content(
                     &resolution_labels,
                     72.0,
                 );
-                if resolution != state.ui.analyzer_resolution.min(2) {
-                    state.ui.analyzer_resolution = resolution;
+                if resolution != state.analyzer_resolution.min(2) {
+                    state.analyzer_resolution = resolution;
                 }
-                state.ui.combo_states.insert(
+                state.combo_states.insert(
                     "info.analyzer.resolution".to_owned(),
                     (resolution, resolution_open),
                 );
                 let speed_labels = ["Slow", "Medium", "Fast"];
                 let (mut speed, mut speed_open) = state
-                    .ui
                     .combo_states
                     .get("info.analyzer.speed")
                     .copied()
-                    .unwrap_or((state.ui.analyzer_speed.min(2), false));
+                    .unwrap_or((state.analyzer_speed.min(2), false));
                 ui.label_with_style("Speed", muted(theme));
                 let _ = teilbar_ui::widgets::combo_box_sized(
                     ui,
@@ -1160,27 +1098,23 @@ fn device_content(
                     &speed_labels,
                     72.0,
                 );
-                if speed != state.ui.analyzer_speed.min(2) {
-                    state.ui.analyzer_speed = speed;
+                if speed != state.analyzer_speed.min(2) {
+                    state.analyzer_speed = speed;
                 }
                 state
-                    .ui
                     .combo_states
                     .insert("info.analyzer.speed".to_owned(), (speed, speed_open));
                 if ui
-                    .button_with_id(
-                        "info.eq.tilt",
-                        format!("Tilt {:.1}", state.ui.analyzer_tilt),
-                    )
+                    .button_with_id("info.eq.tilt", format!("Tilt {:.1}", state.analyzer_tilt))
                     .pressed()
                 {
-                    state.ui.analyzer_tilt = (state.ui.analyzer_tilt * -1.5).clamp(-12.0, 12.0);
+                    state.analyzer_tilt = (state.analyzer_tilt * -1.5).clamp(-12.0, 12.0);
                 }
             });
             ui.label_with_style(
                 format!(
                     "Range {:.0}…{:.0} dB",
-                    state.ui.analyzer_range.0, state.ui.analyzer_range.1
+                    state.analyzer_range.0, state.analyzer_range.1
                 ),
                 muted(theme),
             );
@@ -1219,14 +1153,14 @@ fn device_content(
 
 fn clip_content(
     ui: &mut UiBuilder,
-    state: &mut CoreUiState<'_>,
+    state: &mut AppStateData,
     theme: Theme,
     clip_id: notwig_core::ClipId,
 ) {
     let Some(clip) = state.doc.arranger.clips.get(&clip_id).cloned() else {
         return;
     };
-    let selected = state.ui.state.selection.clips.len();
+    let selected = state.state.selection.clips.len();
     if selected > 1 {
         ui.label_with_style(format!("{selected} clips selected"), muted(theme));
     }
@@ -1262,7 +1196,7 @@ fn clip_content(
     notwig_ui::widgets::text_edit_hint(ui, "info.clip.name", &mut name, "Clip name");
     let next_name = if name.is_empty() { None } else { Some(name) };
     if next_name != clip.name {
-        state.ui.emit(crate::shell::intent::UiIntent::RenameClip {
+        state.emit(crate::shell::intent::UiIntent::RenameClip {
             clip_id,
             name: next_name.unwrap_or_default(),
         });
@@ -1292,7 +1226,7 @@ fn clip_content(
     mute_chip.set_min_size(chip_size);
     if ui.add_with_response(mute_chip, "info.clip.muted").pressed() {
         muted_flag = !muted_flag;
-        state.ui.emit(crate::shell::intent::UiIntent::SetClipMuted {
+        state.emit(crate::shell::intent::UiIntent::SetClipMuted {
             clip_id,
             muted: muted_flag,
         });
@@ -1321,17 +1255,15 @@ fn clip_content(
             crate::shell::beats_to_time(new_start),
             crate::shell::beats_to_time(new_end),
         ) {
-            state
-                .ui
-                .emit(crate::shell::intent::UiIntent::SetClipRange { clip_id, range });
+            state.emit(crate::shell::intent::UiIntent::SetClipRange { clip_id, range });
         }
     }
     ui.label_with_style(
         format!(
             "Start {} · End {} · Length {}",
-            format_beats(clip.range.start, state.doc),
-            format_beats(clip.range.end, state.doc),
-            format_beats(clip.range.length(), state.doc)
+            format_beats(clip.range.start, &state.doc),
+            format_beats(clip.range.end, &state.doc),
+            format_beats(clip.range.length(), &state.doc)
         ),
         muted(theme),
     );
@@ -1359,7 +1291,7 @@ fn clip_content(
             .add_with_response(swatch, format!("info.clip.color.{index}"))
             .pressed()
         {
-            state.ui.emit(crate::shell::intent::UiIntent::SetClipColor {
+            state.emit(crate::shell::intent::UiIntent::SetClipColor {
                 clip_id,
                 color: Some(notwig_ext_core::Color {
                     r: color[0],
@@ -1387,7 +1319,7 @@ fn clip_content(
         .add_with_response(inherit, "info.clip.color.clear")
         .pressed()
     {
-        state.ui.emit(crate::shell::intent::UiIntent::SetClipColor {
+        state.emit(crate::shell::intent::UiIntent::SetClipColor {
             clip_id,
             color: None,
         });
@@ -1399,7 +1331,7 @@ fn clip_content(
         let response =
             notwig_ui::widgets::slider(ui, "info.clip.gain", &mut gain, -48.0, 12.0, 200.0);
         if response.dragged() || response.pressed() {
-            state.ui.emit(crate::shell::intent::UiIntent::SetClipGain {
+            state.emit(crate::shell::intent::UiIntent::SetClipGain {
                 clip_id,
                 gain_db: notwig_core::Db(gain),
             });
@@ -1429,35 +1361,31 @@ fn clip_content(
             .button_with_id("info.clip.duplicate", "Duplicate")
             .pressed()
         {
-            state
-                .ui
-                .emit(crate::shell::intent::UiIntent::DuplicateClip { clip_id });
+            state.emit(crate::shell::intent::UiIntent::DuplicateClip { clip_id });
         }
         if ui.button_with_id("info.clip.delete", "Delete").pressed() {
-            state
-                .ui
-                .emit(crate::shell::intent::UiIntent::DeleteClip(clip_id));
+            state.emit(crate::shell::intent::UiIntent::DeleteClip(clip_id));
         }
     });
 }
 
 fn time_content(
     ui: &mut UiBuilder,
-    state: &mut CoreUiState<'_>,
+    state: &mut AppStateData,
     theme: Theme,
     time: &notwig_core::selection::TimeSelection,
 ) {
     ui.label_with_style("Time Selection", heading(theme));
     ui.label_with_style(
-        format!("Start {}", format_beats(time.range.start, state.doc)),
+        format!("Start {}", format_beats(time.range.start, &state.doc)),
         muted(theme),
     );
     ui.label_with_style(
-        format!("End {}", format_beats(time.range.end, state.doc)),
+        format!("End {}", format_beats(time.range.end, &state.doc)),
         muted(theme),
     );
     ui.label_with_style(
-        format!("Length {}", format_beats(time.range.length(), state.doc)),
+        format!("Length {}", format_beats(time.range.length(), &state.doc)),
         muted(theme),
     );
     ui.separator();

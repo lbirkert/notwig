@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use crate::PACK;
 use crate::shell::intent::UiIntent;
-use crate::state::ui_state::CoreUiState;
+use crate::state::AppStateData;
 use teilbar::prelude::*;
 
 use crate::midi_editor::geometry::{
@@ -48,22 +48,9 @@ impl MidiEditor for CoreMidiEditor {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                Ok(self.draw_region(&mut state, ui))
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let result = self.draw_region(&mut state, ui);
+        cx.extension(crate::AppStateEp).set(state).await?;
         Ok(result)
     }
 }
@@ -82,16 +69,16 @@ pub(crate) mod state;
 pub use state::MidiEditorState;
 
 impl CoreMidiEditor {
-    pub(crate) fn draw_region(&self, state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
-        let Some(mut editor) = state.ui.midi_editor.take() else {
+    pub(crate) fn draw_region(&self, state: &mut AppStateData, mut ui: UiBuilder) -> UiBuilder {
+        let Some(mut editor) = state.midi_editor.take() else {
             return ui;
         };
         let Some(clip) = state.doc.arranger.clips.get(&editor.clip_id).cloned() else {
-            state.ui.midi_editor = Some(editor);
+            state.midi_editor = Some(editor);
             return ui;
         };
         let ClipPayload::Midi(midi) = &clip.payload else {
-            state.ui.midi_editor = Some(editor);
+            state.midi_editor = Some(editor);
             return ui;
         };
         let mut midi = midi.clone();
@@ -187,28 +174,23 @@ impl CoreMidiEditor {
         }
 
         let ppb = editor.viewport.pixels_per_beat.max(0.001);
-        let snap = state.ui.state.snap;
+        let snap = state.state.snap;
         let grid = snap.step(ppb, state.doc.meta.bar_length());
         let content_offset = absolute_offset(clip.range.start, midi.content_start);
-        let pointer = state.ctx.input(|input| input.pointer.interact_pos());
-        let press_origin = state.ctx.input(|input| input.pointer.press_origin());
-        let pointer_released = state.ctx.input(|input| input.pointer.any_released());
-        let pointer_pressed = state.ctx.input(|input| input.pointer.any_pressed());
-        let pointer_down = state.ctx.input(|input| input.pointer.any_down());
-        let additive = state
-            .ctx
-            .input(|input| input.modifiers.command || input.modifiers.shift);
-        let (command, copy, cut, paste, duplicate, delete, select_all) = state.ctx.input(|input| {
-            (
-                input.modifiers.command || input.modifiers.ctrl,
-                input.key_pressed(egui::Key::C),
-                input.key_pressed(egui::Key::X),
-                input.key_pressed(egui::Key::V),
-                input.key_pressed(egui::Key::D),
-                input.key_pressed(egui::Key::Delete) || input.key_pressed(egui::Key::Backspace),
-                input.key_pressed(egui::Key::A),
-            )
-        });
+        let pointer = ui.input().pointer_pos;
+        let press_origin = ui.input().pointer_press_origin;
+        let pointer_released = ui.input().pointer_released;
+        let pointer_pressed = ui.input().pointer_pressed;
+        let pointer_down = ui.input().pointer_down;
+        let additive = ui.input().command || ui.input().shift;
+        let input = ui.input();
+        let command = input.command || input.ctrl;
+        let copy = input.pressed_keys.contains(&egui::Key::C);
+        let cut = input.pressed_keys.contains(&egui::Key::X);
+        let paste = input.pressed_keys.contains(&egui::Key::V);
+        let duplicate = input.pressed_keys.contains(&egui::Key::D);
+        let delete = input.key_delete || input.key_backspace;
+        let select_all = input.key_select_all;
         let selected_notes = midi
             .notes
             .iter()
@@ -224,7 +206,7 @@ impl CoreMidiEditor {
                     .collect::<Vec<_>>();
                 midi.notes.retain(|note| !removed.contains(&note.id));
                 editor.select_notes(Vec::new());
-                state.ui.emit(UiIntent::EditMidiNotes {
+                state.emit(UiIntent::EditMidiNotes {
                     clip_id: editor.clip_id,
                     notes: Vec::new(),
                     removed,
@@ -251,7 +233,7 @@ impl CoreMidiEditor {
             midi.notes.extend(pasted.clone());
             editor.select_notes(ids);
             editor.sync_notes(&midi.notes);
-            state.ui.emit(UiIntent::EditMidiNotes {
+            state.emit(UiIntent::EditMidiNotes {
                 clip_id: editor.clip_id,
                 notes: pasted,
                 removed: Vec::new(),
@@ -268,7 +250,7 @@ impl CoreMidiEditor {
             midi.notes.extend(duplicated.clone());
             editor.select_notes(ids);
             editor.sync_notes(&midi.notes);
-            state.ui.emit(UiIntent::EditMidiNotes {
+            state.emit(UiIntent::EditMidiNotes {
                 clip_id: editor.clip_id,
                 notes: duplicated,
                 removed: Vec::new(),
@@ -282,20 +264,19 @@ impl CoreMidiEditor {
             midi.notes.retain(|note| !removed.contains(&note.id));
             editor.select_notes(Vec::new());
             editor.sync_notes(&midi.notes);
-            state.ui.emit(UiIntent::EditMidiNotes {
+            state.emit(UiIntent::EditMidiNotes {
                 clip_id: editor.clip_id,
                 notes: Vec::new(),
                 removed,
             });
         }
-        let (left, right, up, down) = state.ctx.input(|input| {
-            (
-                input.key_pressed(egui::Key::ArrowLeft),
-                input.key_pressed(egui::Key::ArrowRight),
-                input.key_pressed(egui::Key::ArrowUp),
-                input.key_pressed(egui::Key::ArrowDown),
-            )
-        });
+        let input = ui.input();
+        let (left, right, up, down) = (
+            input.key_left,
+            input.key_right,
+            input.key_up,
+            input.key_down,
+        );
         let delta_time = i32::from(right) - i32::from(left);
         let delta_pitch = i16::from(up) - i16::from(down);
         if (delta_time != 0 || delta_pitch != 0) && !editor.selected.is_empty() {
@@ -319,7 +300,7 @@ impl CoreMidiEditor {
             }
             if !changed.is_empty() {
                 editor.sync_notes(&midi.notes);
-                state.ui.emit(UiIntent::EditMidiNotes {
+                state.emit(UiIntent::EditMidiNotes {
                     clip_id: editor.clip_id,
                     notes: changed,
                     removed: Vec::new(),
@@ -354,7 +335,7 @@ impl CoreMidiEditor {
             );
             if response.pressed() {
                 editor.select_note(note.id, additive);
-                state.ui.emit(UiIntent::PreviewNote {
+                state.emit(UiIntent::PreviewNote {
                     track_id: clip.track_id,
                     note_id: note.id,
                     pitch: note.pitch,
@@ -427,7 +408,7 @@ impl CoreMidiEditor {
             }
         }
 
-        let now = state.ctx.input(|input| input.time);
+        let now = ui.input().time;
         let mut last_click = self
             .last_click
             .lock()
@@ -459,7 +440,7 @@ impl CoreMidiEditor {
             && note_area.contains(pos)
         {
             if let Some(note_id) = hit_note {
-                state.ui.emit(UiIntent::EditMidiNotes {
+                state.emit(UiIntent::EditMidiNotes {
                     clip_id: editor.clip_id,
                     notes: Vec::new(),
                     removed: vec![note_id],
@@ -481,7 +462,7 @@ impl CoreMidiEditor {
                     release_velocity: None,
                     expression: std::collections::BTreeMap::new(),
                 };
-                state.ui.emit(UiIntent::CreateMidiNote {
+                state.emit(UiIntent::CreateMidiNote {
                     clip_id: editor.clip_id,
                     note,
                 });
@@ -524,9 +505,7 @@ impl CoreMidiEditor {
             let end = pointer.unwrap_or(start);
             let selection_rect = Rect::from_two_pos(start, end);
             if selection_rect.width() > 2.0 || selection_rect.height() > 2.0 {
-                let additive = state
-                    .ctx
-                    .input(|input| input.modifiers.command || input.modifiers.shift);
+                let additive = ui.input().command || ui.input().shift;
                 let mut ids = if additive {
                     editor.selected_ids()
                 } else {
@@ -549,7 +528,7 @@ impl CoreMidiEditor {
         if pointer_released && let Some(drag) = editor.drag.take() {
             let origin = drag.origin_pointer;
             finish_note_drag(
-                state.ui,
+                state,
                 &mut editor,
                 &mut midi,
                 drag,
@@ -646,12 +625,12 @@ impl CoreMidiEditor {
             let beat = crate::shell::beats_to_time(
                 view_start + f64::from((pos.x - ruler_rect.left()) / ppb),
             );
-            state.ui.emit(UiIntent::SetPlayStart(
+            state.emit(UiIntent::SetPlayStart(
                 beat.max(notwig_core::TimeMus::zero()),
             ));
         }
         let mut chip_x = controls_x;
-        let mut snap_enabled = state.ui.state.snap.enabled;
+        let mut snap_enabled = state.state.snap.enabled;
         if ruler_chip(
             &mut ruler,
             &mut chip_x,
@@ -662,7 +641,7 @@ impl CoreMidiEditor {
             theme,
         ) {
             snap_enabled = !snap_enabled;
-            state.ui.state.snap.enabled = snap_enabled;
+            state.state.snap.enabled = snap_enabled;
         }
         let snap_label = notwig_ext_core::snap_step_label(grid, state.doc.meta.bar_length());
         if ruler_chip(
@@ -674,7 +653,7 @@ impl CoreMidiEditor {
             "midi.snap.level",
             theme,
         ) {
-            let snap = &mut state.ui.state.snap;
+            let snap = &mut state.state.snap;
             if snap.adaptive {
                 snap.adaptive = false;
                 snap.level = notwig_ext_core::SNAP_LEVELS[0];
@@ -816,14 +795,14 @@ impl CoreMidiEditor {
         {
             let mut changed = note;
             changed.velocity = notwig_core::Norm01::clamped(drag.velocity);
-            state.ui.emit(UiIntent::EditMidiNotes {
+            state.emit(UiIntent::EditMidiNotes {
                 clip_id: editor.clip_id,
                 notes: vec![changed],
                 removed: Vec::new(),
             });
         }
         ui.overlay(velocity_ui, velocity_rect);
-        state.ui.midi_editor = Some(editor);
+        state.midi_editor = Some(editor);
         ui
     }
 }

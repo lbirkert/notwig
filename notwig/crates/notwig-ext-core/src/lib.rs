@@ -70,7 +70,6 @@ pub mod device_panel;
 pub mod drag_drop;
 pub mod draw_helpers;
 pub mod help_drawer;
-pub mod host_context;
 pub mod selection;
 pub mod shortcuts;
 
@@ -78,7 +77,6 @@ pub mod dsp_load;
 pub mod extension_bottom_panel;
 pub mod extensions;
 pub mod shell;
-pub mod splash;
 pub use shell::*;
 pub use state::{AppStateData, AppStateEp, AppStateExtension, CoreAppState};
 pub mod state;
@@ -147,8 +145,6 @@ pub use dsp_load::{DspLoad, DspLoadEp};
 pub use extension_bottom_panel::{
     CoreExtensionBottomPanel, ExtensionBottomPanel, ExtensionBottomPanelEp,
 };
-pub use host_context::{HostUiContext, HostUiFrame};
-
 pub use help::{Help, HelpEp};
 pub use midi_editor::{CoreMidiEditor, MidiEditor, MidiEditorEp};
 pub use notifications::{Notifications, NotificationsEp};

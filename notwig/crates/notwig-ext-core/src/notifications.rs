@@ -6,7 +6,7 @@
 use crate::PACK;
 use crate::app::draw_window;
 use crate::shell::intent::UiIntent;
-use crate::state::ui_state::CoreUiState;
+use crate::state::AppStateData;
 use egui::emath::vec2;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{UiFont, UiTextStyle};
@@ -34,24 +34,10 @@ impl Notifications for CoreNotifications {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                self.draw_pane(&mut ui, &mut state);
-                Ok(ui)
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
-        Ok(result)
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        self.draw_pane(&mut ui, &mut state);
+        cx.extension(crate::AppStateEp).set(state).await?;
+        Ok(ui)
     }
 }
 
@@ -63,9 +49,9 @@ pub fn load(pack: &mut ExtensionPack) {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreNotifications {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
         let theme = Theme::default();
-        let screen = state.ctx.screen_rect();
+        let screen = ui.clip_rect();
         draw_window(
             ui,
             state,
@@ -75,9 +61,9 @@ impl CoreNotifications {
                 egui::pos2(screen.center().x - 180.0, screen.top() + 120.0),
                 vec2(360.0, 220.0),
             ),
-            state.ui.show_notifications,
+            state.show_notifications,
             |ui, state| {
-                if state.ui.state.notifications.is_empty() {
+                if state.state.notifications.is_empty() {
                     ui.label_with_style(
                         "No notifications.",
                         UiTextStyle {
@@ -86,7 +72,7 @@ impl CoreNotifications {
                         },
                     );
                 }
-                for note in &state.ui.state.notifications {
+                for note in &state.state.notifications {
                     ui.label_with_style(
                         note.message.clone(),
                         UiTextStyle {
@@ -96,10 +82,10 @@ impl CoreNotifications {
                     );
                 }
                 if ui.button_with_id("notifications.clear", "Clear").pressed() {
-                    state.ui.emit(UiIntent::ClearNotifications);
+                    state.emit(UiIntent::ClearNotifications);
                 }
                 if ui.button_with_id("notifications.close", "Close").pressed() {
-                    state.ui.show_notifications = false;
+                    state.show_notifications = false;
                 }
             },
         );

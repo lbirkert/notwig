@@ -29,51 +29,40 @@ impl ExtensionBottomPanel for CoreExtensionBottomPanel {
     ) -> Result<UiBuilder, ExtensionError> {
         let mut ui = ui;
         let size = ui.available_size();
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                let state = &mut state;
-                let Some(panel_id) = state.ui.extension_bottom_panel.clone() else {
-                    return Ok(ui);
-                };
-                let theme = crate::shell::Theme::default();
-                ui_scope!(ui.column(4.0, crate::shell::Padding::same(6.0)), {
-                    ui_scope!(ui.row(8.0, crate::shell::Padding::ZERO), {
-                        ui.label_with_style(
-                            "Extension Panel",
-                            crate::shell::UiTextStyle {
-                                font: crate::shell::UiFont::proportional(13.0),
-                                color: theme.text,
-                            },
-                        );
-                        if ui
-                            .button_with_id("extension_bottom_panel.close", "Close")
-                            .pressed()
-                        {
-                            state.ui.close_extension_bottom_panel();
-                        }
-                    });
-                    ui.guest_egui(
-                        format!(
-                            "{}{panel_id}",
-                            crate::shell::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX
-                        ),
-                        egui::vec2(size.x - 12.0, (size.y - 44.0).max(1.0)),
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let result = {
+            let state = &mut state;
+            let Some(panel_id) = state.extension_bottom_panel.clone() else {
+                return Ok(ui);
+            };
+            let theme = crate::shell::Theme::default();
+            ui_scope!(ui.column(4.0, crate::shell::Padding::same(6.0)), {
+                ui_scope!(ui.row(8.0, crate::shell::Padding::ZERO), {
+                    ui.label_with_style(
+                        "Extension Panel",
+                        crate::shell::UiTextStyle {
+                            font: crate::shell::UiFont::proportional(13.0),
+                            color: theme.text,
+                        },
                     );
+                    if ui
+                        .button_with_id("extension_bottom_panel.close", "Close")
+                        .pressed()
+                    {
+                        state.close_extension_bottom_panel();
+                    }
                 });
-                Ok(ui)
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
+                ui.guest_egui(
+                    format!(
+                        "{}{panel_id}",
+                        crate::shell::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX
+                    ),
+                    egui::vec2(size.x - 12.0, (size.y - 44.0).max(1.0)),
+                );
+            });
+            ui
+        };
+        cx.extension(crate::AppStateEp).set(state).await?;
         Ok(result)
     }
 }

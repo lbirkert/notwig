@@ -1,4 +1,3 @@
-use crate::shell::runtime::RuntimeView;
 use teilbar_ui::ui_scope;
 
 use crate::shell::AppUiState;
@@ -23,14 +22,10 @@ impl AppUiState {
 }
 impl AppUiState {
     /// Builder rendition of the audio settings page.
-    pub(crate) fn audio_settings_page_builder(
-        &mut self,
-        ui: &mut teilbar_ui::UiBuilder,
-        runtime: &RuntimeView,
-    ) {
+    pub(crate) fn audio_settings_page_builder(&mut self, ui: &mut teilbar_ui::UiBuilder) {
         use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
 
-        let view = &runtime.audio_settings;
+        let view = self.runtime.audio_settings.clone();
         let current = &view.current;
         if self.audio_draft.driver.is_empty() {
             self.audio_draft.driver.clone_from(&current.driver);
@@ -82,7 +77,7 @@ impl AppUiState {
         }
         ui.add(drivers);
 
-        let devices = self.devices_for(view).to_vec();
+        let devices = self.devices_for(&view).to_vec();
         if !devices.is_empty() {
             ui_scope!(ui.column(2.0, Padding::ZERO), {
                 for device in &devices {
@@ -108,7 +103,7 @@ impl AppUiState {
             });
         }
 
-        let rates = self.sample_rates_for(view);
+        let rates = self.sample_rates_for(&view);
         if !rates.is_empty() {
             ui.label_with_style("Sample rate", section());
             ui_scope!(ui.row(4.0, Padding::ZERO), {

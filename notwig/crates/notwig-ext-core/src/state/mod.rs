@@ -4,12 +4,10 @@ use teilbar::prelude::*;
 use notwig_ui::shell_widgets::SnapSettings;
 
 mod notifications;
-pub mod ui_state;
 mod viewport;
 
 pub use notifications::{Notification, NotificationKind};
 pub use notwig_core::selection::{ArrangerSelection as Selection, SelectionGroup, TimeSelection};
-pub use ui_state::CoreUiState;
 pub use viewport::Viewport;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -105,7 +103,6 @@ use crate::shell::commands::Shortcuts;
 use crate::shell::drop_target::DragPreview;
 use crate::shell::intent::UiIntent;
 use crate::shell::runtime::RuntimeView;
-use crate::shell::theme;
 
 /// Host-owned UI state shared by the extension regions.
 ///
@@ -124,14 +121,15 @@ pub(crate) struct DeviceDragState {
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct AppStateData {
+    /// Canonical project document supplied by the host for this frame.
+    pub doc: ProjectDoc,
+    /// Runtime projection supplied by the host for this frame.
+    #[serde(skip)]
+    pub runtime: RuntimeView,
     pub state: UiState,
     pub intents: Vec<UiIntent>,
     pub registry: DeviceRegistry,
     pub(crate) extension_bottom_panel: Option<String>,
-    #[serde(skip)]
-    pub(crate) extension_panel_textures: BTreeMap<String, BTreeMap<u64, egui::TextureHandle>>,
-    #[serde(skip)]
-    pub(crate) last_extension_frames: BTreeMap<String, notwig_ext_core::PanelFrame>,
     pub(crate) extension_panel_keyboard: bool,
     pub(crate) extension_audio_sub_editors: Vec<notwig_ext_core::AudioSubEditorDescriptor>,
     pub show_notifications: bool,
@@ -208,15 +206,40 @@ pub struct AppStateData {
 /// Backwards-compatible name for the full application UI state.
 pub type AppUiState = AppStateData;
 
+fn default_project_doc() -> ProjectDoc {
+    ProjectDoc {
+        schema: notwig_core::SCHEMA_VERSION,
+        revision: 0,
+        meta: notwig_core::Meta {
+            name: "Untitled".to_owned(),
+            created_utc: 0,
+            modified_utc: 0,
+            sample_rate: notwig_core::SampleRate(48_000),
+            tempo_bpm: 120.0,
+            time_sig_num: 4,
+            time_sig_den: 4,
+        },
+        transport: notwig_core::TransportDoc::default(),
+        tracks: BTreeMap::new(),
+        track_order: notwig_core::TrackForest::default(),
+        arranger: notwig_core::ArrangerState::default(),
+        devices: BTreeMap::new(),
+        chains: BTreeMap::new(),
+        assets: notwig_core::AssetIndex::default(),
+        routing: notwig_core::RoutingGraph::default(),
+        automation: notwig_core::AutomationState::default(),
+    }
+}
+
 impl Default for AppStateData {
     fn default() -> Self {
         Self {
+            doc: default_project_doc(),
+            runtime: RuntimeView::default(),
             state: UiState::default(),
             intents: Vec::new(),
             registry: notwig_core::dsp::stock_registry(),
             extension_bottom_panel: None,
-            extension_panel_textures: BTreeMap::new(),
-            last_extension_frames: BTreeMap::new(),
             extension_panel_keyboard: false,
             extension_audio_sub_editors: Vec::new(),
             show_notifications: false,
@@ -295,34 +318,34 @@ impl AppStateData {
         self.command_palette.is_some()
     }
 
-    pub(crate) fn open_settings(&mut self, runtime: &RuntimeView) {
+    pub(crate) fn open_settings(&mut self) {
         self.settings_open = true;
         self.settings_category = crate::settings::SettingsCategory::Audio;
-        self.audio_draft = runtime.audio_settings.current.clone();
+        self.audio_draft = self.runtime.audio_settings.current.clone();
         self.shortcut_editor.capture = None;
         self.shortcut_editor.filter.clear();
     }
 
-    pub(crate) fn capture_shortcut(&mut self, ctx: &egui::Context) {
+    pub(crate) fn capture_shortcut(&mut self, input: &UiInput) {
         let Some(command_id) = self.shortcut_editor.capture.clone() else {
             return;
         };
-        let captured = ctx.input(|input| {
-            if input.key_pressed(egui::Key::Escape) {
-                return Some(None);
-            }
-            input.events.iter().find_map(|event| match event {
-                egui::Event::Key {
-                    key,
-                    pressed: true,
-                    modifiers,
-                    ..
-                } => Some(Some(crate::shell::commands::KeyChord::from_modifiers(
-                    *key, *modifiers,
-                ))),
-                _ => None,
+        let captured = if input.key_escape {
+            Some(None)
+        } else {
+            input.pressed_keys.first().map(|key| {
+                Some(crate::shell::commands::KeyChord::from_modifiers(
+                    *key,
+                    egui::Modifiers {
+                        alt: input.alt,
+                        ctrl: input.ctrl,
+                        shift: input.shift,
+                        mac_cmd: false,
+                        command: input.command,
+                    },
+                ))
             })
-        });
+        };
         match captured {
             Some(Some(chord)) => {
                 self.shortcuts.assign_id(&command_id, chord);
@@ -334,10 +357,11 @@ impl AppStateData {
     }
 
     /// Opens the render dialog and resets its range to the project extent.
-    pub fn open_render(&mut self, doc: &ProjectDoc) {
+    pub fn open_render(&mut self) {
         self.render_open = true;
         self.render_start = notwig_core::TimeMus::zero();
-        self.render_end = doc
+        self.render_end = self
+            .doc
             .arranger
             .clips
             .values()
@@ -362,17 +386,24 @@ impl AppStateData {
     /// The builder entrypoint owns all drawing, but document sanitizing,
     /// file drops, drag previews, and keyboard shortcuts must run once per
     /// frame before widgets read their state.
-    pub fn prepare_frame(&mut self, ctx: &egui::Context, doc: &ProjectDoc, runtime: &RuntimeView) {
-        self.prepare_inner(ctx, doc, runtime);
+    pub fn prepare_frame(&mut self, ui: &mut UiBuilder) {
+        let input = ui.input().clone();
+        let doc = self.doc.clone();
+        let runtime = self.runtime.clone();
+        let clipboard = self.prepare_inner(&input, &doc, &runtime);
+        if let Some(text) = clipboard {
+            ui.copy_to_clipboard(text);
+        }
     }
 
-    fn prepare_inner(&mut self, ctx: &egui::Context, doc: &ProjectDoc, runtime: &RuntimeView) {
-        if !self.initialized {
-            theme::apply(ctx);
-            self.initialized = true;
-        }
+    fn prepare_inner(
+        &mut self,
+        input: &UiInput,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+    ) -> Option<String> {
         self.intents.clear();
-        if let Some(pos) = ctx.input(|input| input.pointer.hover_pos()) {
+        if let Some(pos) = input.pointer_pos {
             self.last_pointer = Some(pos);
         }
         if let Some(pos) = self.platform_pointer {
@@ -380,15 +411,16 @@ impl AppStateData {
         }
         self.sanitize(doc);
         self.last_track_rows = std::mem::take(&mut self.track_rows);
-        self.handle_dropped_files(ctx, doc);
-        self.update_drag_preview(ctx, doc, runtime);
+        self.handle_dropped_files(input, doc);
+        self.update_drag_preview(input, doc, runtime);
         self.track_rows.clear();
-        if let Some(command) = self.pending_builtin_command.take() {
-            self.handle_shortcuts_inner(ctx, doc, runtime, Some(command));
+        let clipboard = if let Some(command) = self.pending_builtin_command.take() {
+            self.handle_shortcuts_inner(input, doc, runtime, Some(command))
         } else {
-            self.handle_shortcuts(ctx, doc, runtime);
-        }
+            self.handle_shortcuts(input, doc, runtime)
+        };
         self.extension_panel_keyboard = false;
+        clipboard
     }
 
     pub fn set_platform_pointer(&mut self, pointer: Option<egui::Pos2>) {
@@ -483,16 +515,17 @@ impl AppStateData {
         self.edit_focus = EditFocus::AutomationEditor;
     }
 
-    pub fn open_editor_for_clip(&mut self, doc: &ProjectDoc, clip_id: notwig_core::ClipId) {
-        let Some(clip) = doc.arranger.clips.get(&clip_id) else {
+    pub fn open_editor_for_clip(&mut self, clip_id: notwig_core::ClipId) {
+        let Some(clip) = self.doc.arranger.clips.get(&clip_id) else {
             return;
         };
-        self.state
-            .selection
-            .select_clip(clip_id, clip.track_id, false);
-        match &clip.payload {
-            notwig_core::ClipPayload::Midi(_) => self.open_midi_editor(clip_id),
-            notwig_core::ClipPayload::Audio(_) => self.open_clip_editor(clip_id),
+        let track_id = clip.track_id;
+        let is_midi = matches!(clip.payload, notwig_core::ClipPayload::Midi(_));
+        self.state.selection.select_clip(clip_id, track_id, false);
+        if is_midi {
+            self.open_midi_editor(clip_id);
+        } else {
+            self.open_clip_editor(clip_id);
         }
     }
 
@@ -539,7 +572,7 @@ impl AppStateData {
         }
     }
 
-    pub fn toggle_clip_editor(&mut self, doc: &ProjectDoc) {
+    pub fn toggle_clip_editor(&mut self) {
         if matches!(
             self.currently_opened,
             Some(OpenedEditor::ClipEditor | OpenedEditor::MidiEditor)
@@ -551,14 +584,14 @@ impl AppStateData {
             .state
             .selection
             .primary_clip()
-            .filter(|clip_id| doc.arranger.clips.contains_key(clip_id))
+            .filter(|clip_id| self.doc.arranger.clips.contains_key(clip_id))
         {
-            self.open_editor_for_clip(doc, clip_id);
+            self.open_editor_for_clip(clip_id);
             return;
         }
-        if let Some(clip_id) = self.selected_midi_clip(doc) {
+        if let Some(clip_id) = self.selected_midi_clip(&self.doc) {
             self.open_midi_editor(clip_id);
-        } else if let Some(clip_id) = self.selected_audio_clip(doc) {
+        } else if let Some(clip_id) = self.selected_audio_clip(&self.doc) {
             self.open_clip_editor(clip_id);
         } else {
             self.currently_opened = Some(OpenedEditor::ClipEditor);
@@ -698,11 +731,11 @@ pub mod test_api {
 
     pub fn handle_shortcuts(
         ui: &mut AppUiState,
-        ctx: &egui::Context,
+        input: &UiInput,
         doc: &ProjectDoc,
         runtime: &RuntimeView,
-    ) {
-        ui.handle_shortcuts(ctx, doc, runtime);
+    ) -> Option<String> {
+        ui.handle_shortcuts(input, doc, runtime)
     }
 
     pub fn set_extension_commands(
@@ -743,8 +776,8 @@ pub mod test_api {
         ui.shortcut_editor.capture = Some(command.id().to_owned());
     }
 
-    pub fn capture_shortcut(ui: &mut AppUiState, ctx: &egui::Context) {
-        ui.capture_shortcut(ctx);
+    pub fn capture_shortcut(ui: &mut AppUiState, input: &UiInput) {
+        ui.capture_shortcut(input);
     }
 
     pub fn row_rect(ui: &AppUiState, track: TrackId) -> Option<egui::Rect> {

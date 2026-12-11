@@ -11,6 +11,7 @@ use crate::state::NotificationKind;
 use notwig_ui::shell_widgets::beats_to_time;
 
 use super::AppUiState;
+use teilbar::prelude::UiInput;
 
 impl AppUiState {
     fn clip_editor_drop_point(
@@ -65,26 +66,20 @@ impl AppUiState {
 
     pub(super) fn update_drag_preview(
         &mut self,
-        ctx: &egui::Context,
+        input: &UiInput,
         doc: &ProjectDoc,
         runtime: &RuntimeView,
     ) {
-        let hovered: Vec<PathBuf> = ctx.input(|input| {
-            input
-                .raw
-                .hovered_files
-                .iter()
-                .filter_map(|file| file.path.clone())
-                .collect()
-        });
+        let hovered: Vec<PathBuf> = input
+            .hovered_files
+            .iter()
+            .filter_map(|file| file.path.clone())
+            .collect();
         let Some(path) = hovered.first().cloned() else {
             self.drag_preview = None;
             return;
         };
-        let Some(pointer) = self
-            .last_pointer
-            .or_else(|| ctx.input(|input| input.pointer.latest_pos()))
-        else {
+        let Some(pointer) = self.last_pointer.or(input.pointer_pos) else {
             self.drag_preview = None;
             return;
         };
@@ -111,8 +106,8 @@ impl AppUiState {
         });
     }
 
-    pub(super) fn handle_dropped_files(&mut self, ctx: &egui::Context, doc: &ProjectDoc) {
-        let dropped = ctx.input(|input| input.raw.dropped_files.clone());
+    pub(super) fn handle_dropped_files(&mut self, input: &UiInput, doc: &ProjectDoc) {
+        let dropped = input.dropped_files.clone();
         if dropped.is_empty() {
             return;
         }
@@ -154,7 +149,7 @@ impl AppUiState {
             }
         }
 
-        let Some((first_target, at)) = self.drop_location(ctx, doc) else {
+        let Some((first_target, at)) = self.drop_location(input, doc) else {
             self.state.notify(
                 NotificationKind::Warning,
                 "Drop audio files onto the timeline or clip editor.",
@@ -219,12 +214,10 @@ impl AppUiState {
 
     fn drop_location(
         &self,
-        ctx: &egui::Context,
+        input: &UiInput,
         doc: &ProjectDoc,
     ) -> Option<(DropAudioTarget, notwig_core::TimeMus)> {
-        let pointer = self
-            .last_pointer
-            .or_else(|| ctx.input(|input| input.pointer.latest_pos()));
+        let pointer = self.last_pointer.or(input.pointer_pos);
         let from_pointer = pointer.and_then(|pointer| self.pointer_drop_location(doc, pointer));
         from_pointer.or_else(|| {
             self.drag_preview

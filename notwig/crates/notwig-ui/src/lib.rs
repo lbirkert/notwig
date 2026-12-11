@@ -43,6 +43,12 @@ pub fn configure_defaults() {
     set_default_style(notwig_style());
 }
 
+/// Installs the shared theme, fonts, and style before the first frame.
+pub fn configure(ctx: &egui::Context) {
+    shell_widgets::theme::apply(ctx);
+    configure_style((*ctx.style()).clone());
+}
+
 pub use ui_builder::{
     Response, TextState, Theme, UiAction, UiAssets, UiBuilder, UiCursor, UiFontAsset,
     UiFontFamilyAsset, UiInput, WidgetInfo, WidgetType, layout_scene, update_assets,

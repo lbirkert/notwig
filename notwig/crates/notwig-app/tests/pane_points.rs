@@ -19,7 +19,6 @@ fn labels(node: &PlacedNode, out: &mut Vec<String>) {
 fn runtime() -> Runtime {
     Runtime::builder(RuntimeConfig::default())
         .add_internal(PACK, notwig_ext_core::build)
-        .with_state(notwig_ext_core::HostUiContext::default())
         .build()
         .expect("runtime")
 }
@@ -28,7 +27,7 @@ fn runtime() -> Runtime {
 fn chrome_pane_point_draws_host_content() {
     use notwig_core::ids::{DeviceChain, Track};
     use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-    use notwig_ext_core::{AppStateEp, AppUiState, HostUiContext, RuntimeView};
+    use notwig_ext_core::{AppStateEp, AppUiState, RuntimeView};
     use uuid::Uuid;
 
     fn id<T>(n: u128) -> Id<T> {
@@ -49,14 +48,12 @@ fn chrome_pane_point_draws_host_content() {
         id::<DeviceChain>(100),
     )
     .unwrap();
-    let ui_state = AppUiState::default();
-    let runtime_view = RuntimeView::default();
+    let mut ui_state = AppUiState::default();
+    ui_state.doc = doc.clone();
+    ui_state.runtime = RuntimeView::default();
     let ctx = egui::Context::default();
-    let host = notwig_ext_core::HostUiContext::default();
-    host.set_frame(doc.clone(), runtime_view.clone(), ctx.clone());
     let runtime = Runtime::builder(RuntimeConfig::default())
         .add_internal(PACK, notwig_ext_core::build)
-        .with_state(host)
         .build()
         .expect("runtime");
     let cx = runtime.context();
@@ -124,11 +121,11 @@ fn core_pack_defines_and_implements_every_pane_point() {
 }
 
 #[test]
-fn host_point_can_read_the_host_core_ui_state() {
+fn host_point_can_read_the_host_app_state() {
     use notwig_core::ids::{DeviceChain, Track};
     use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
     use notwig_ext_core::SidebarEp;
-    use notwig_ext_core::{AppStateEp, AppUiState, HostUiContext, RuntimeView};
+    use notwig_ext_core::{AppStateEp, AppUiState, RuntimeView};
     use uuid::Uuid;
 
     fn id<T>(n: u128) -> Id<T> {
@@ -149,14 +146,12 @@ fn host_point_can_read_the_host_core_ui_state() {
         id::<DeviceChain>(100),
     )
     .unwrap();
-    let ui_state = AppUiState::default();
-    let runtime_view = RuntimeView::default();
+    let mut ui_state = AppUiState::default();
+    ui_state.doc = doc.clone();
+    ui_state.runtime = RuntimeView::default();
     let ctx = egui::Context::default();
-    let host = HostUiContext::default();
-    host.set_frame(doc.clone(), runtime_view.clone(), ctx.clone());
     let runtime = Runtime::builder(RuntimeConfig::default())
         .add_internal(PACK, notwig_ext_core::build)
-        .with_state(host)
         .build()
         .expect("runtime");
     let cx = runtime.context();

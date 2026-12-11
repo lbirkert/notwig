@@ -1,41 +1,17 @@
 #![allow(unused_variables)]
 use egui::RawInput;
-use notwig_core::ids::{DeviceChain, Track};
-use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_ext_core::{AppUiState, CoreUiState, RuntimeView};
+use notwig_ext_core::AppUiState;
 use teilbar_ui::{UiBuilder, UiHost, advance_focus};
-use uuid::Uuid;
 
 struct ButtonApp;
 
 impl ButtonApp {
-    fn draw_with(_state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
+    fn draw_with(_state: &mut AppUiState, mut ui: UiBuilder) -> UiBuilder {
         if ui.button_with_id("test.button", "Press").pressed() {
             // The host observes the action and retains active/focus state.
         }
         ui
     }
-}
-
-fn id<T>(n: u128) -> Id<T> {
-    Id::from_uuid(Uuid::from_u128(n))
-}
-
-fn doc() -> ProjectDoc {
-    ProjectDoc::new_template(
-        Meta {
-            name: "Host".into(),
-            created_utc: 0,
-            modified_utc: 0,
-            sample_rate: SampleRate::DEFAULT,
-            tempo_bpm: 120.0,
-            time_sig_num: 4,
-            time_sig_den: 4,
-        },
-        id::<Track>(1),
-        id::<DeviceChain>(100),
-    )
-    .unwrap()
 }
 
 fn button_app() -> ButtonApp {
@@ -47,8 +23,6 @@ fn press_captures_active_and_focus_then_release_clears_active() {
     let context = egui::Context::default();
     let app = button_app();
     let mut host = UiHost::new(context.clone());
-    let doc = doc();
-    let runtime = RuntimeView::default();
     let mut ui_state = AppUiState::default();
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
     let pointer = egui::pos2(10.0, 10.0);
@@ -68,14 +42,8 @@ fn press_captures_active_and_focus_then_release_clears_active() {
             ..Default::default()
         },
         |ctx| {
-            let mut state = CoreUiState {
-                ui: &mut ui_state,
-                doc: &doc,
-                runtime: &runtime,
-                ctx,
-            };
             let frame = host.show(ctx, rect, |builder| {
-                ButtonApp::draw_with(&mut state, builder)
+                ButtonApp::draw_with(&mut ui_state, builder)
             });
             assert!(
                 frame
@@ -100,14 +68,8 @@ fn press_captures_active_and_focus_then_release_clears_active() {
             ..Default::default()
         },
         |ctx| {
-            let mut state = CoreUiState {
-                ui: &mut ui_state,
-                doc: &doc,
-                runtime: &runtime,
-                ctx,
-            };
             let _ = host.show(ctx, rect, |builder| {
-                ButtonApp::draw_with(&mut state, builder)
+                ButtonApp::draw_with(&mut ui_state, builder)
             });
         },
     );

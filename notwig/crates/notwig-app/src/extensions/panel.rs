@@ -1,85 +1,14 @@
-//! Host adapters for extension-drawn panels using Teilbar typed points.
+//! Runtime construction for extension packs.
 
 use std::sync::Arc;
 
-use notwig_ext_core::audio_editor::AudioSubEditorHost;
-use notwig_ext_core::{
-    AudioSubEditorContext, AudioSubEditorFrame, BottomPanelContext, BottomPanelFrame,
-};
-use notwig_ext_core::{AudioSubEditorEp, BottomPanelEp, DevicePanelEp};
-
-use notwig_ext_core::PanelFrame;
-use notwig_ext_core::{BottomPanelHost, DeviceDrawContext, DevicePanelHost};
 use teilbar::{Runtime, RuntimeConfig};
-
-/// Draws extension panels by resolving typed implementations from a runtime.
-pub(crate) struct TeilbarPanelHost {
-    runtime: Arc<Runtime>,
-}
-
-impl TeilbarPanelHost {
-    pub(crate) fn new(runtime: Arc<Runtime>) -> Self {
-        Self { runtime }
-    }
-}
 
 /// Builds a runtime with the panel points declared by the host.
 pub(crate) fn build_runtime(root: &std::path::Path) -> Option<Arc<Runtime>> {
     use notwig_ext_core::PACK;
-    let builder = Runtime::builder(RuntimeConfig::default())
-        .add_internal(PACK, notwig_ext_core::build)
-        .with_state(notwig_ext_core::HostUiContext::default());
+    let builder =
+        Runtime::builder(RuntimeConfig::default()).add_internal(PACK, notwig_ext_core::build);
     let builder = teilbar_container::add_directory(builder, root).ok()?;
     builder.build().ok().map(Arc::new)
-}
-
-impl AudioSubEditorHost for TeilbarPanelHost {
-    fn draw_audio_sub_editor(
-        &mut self,
-        editor_id: &str,
-        context: &AudioSubEditorContext,
-    ) -> Option<AudioSubEditorFrame> {
-        let cx = self.runtime.context();
-        for handle in cx.extensions(AudioSubEditorEp).ok()? {
-            let descriptor = self.runtime.block_on(handle.descriptor()).ok()?;
-            if descriptor.id() == editor_id {
-                return self.runtime.block_on(handle.draw(context.clone())).ok();
-            }
-        }
-        None
-    }
-}
-
-impl BottomPanelHost for TeilbarPanelHost {
-    fn draw_bottom_panel(
-        &mut self,
-        panel_id: &str,
-        context: &BottomPanelContext,
-    ) -> Option<BottomPanelFrame> {
-        let cx = self.runtime.context();
-        for handle in cx.extensions(BottomPanelEp).ok()? {
-            let descriptor = self.runtime.block_on(handle.descriptor()).ok()?;
-            if descriptor.id == panel_id {
-                return self.runtime.block_on(handle.draw(context.clone())).ok();
-            }
-        }
-        None
-    }
-}
-
-impl DevicePanelHost for TeilbarPanelHost {
-    fn draw_device_panel(
-        &mut self,
-        type_id: &str,
-        context: &DeviceDrawContext,
-    ) -> Option<PanelFrame> {
-        let cx = self.runtime.context();
-        for handle in cx.extensions(DevicePanelEp).ok()? {
-            let descriptor = self.runtime.block_on(handle.descriptor()).ok()?;
-            if descriptor == type_id {
-                return self.runtime.block_on(handle.draw(context.clone())).ok();
-            }
-        }
-        None
-    }
 }

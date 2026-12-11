@@ -32,9 +32,10 @@ The goal is **exact** visual and functional parity with the pre-rewrite egui
 application. Work pane by pane until every measured diff is zero.
 
 1. **UiBuilder only.** All chrome and pane drawing must use `UiBuilder`
-   primitives. `guest_egui` is forbidden in chrome panes and in any pane whose
-   parity is being measured. Do not introduce it as a "temporary" workaround.
-   Every measured experiment must be UiBuilder-only.
+   primitives. Never draw with egui primitives and never use `guest_egui`.
+   `UiBuilder` already carries the input snapshot, style and clip rectangle;
+   do not pass an `egui::Context` around to retrieve them. Every measured
+   experiment must be UiBuilder-only.
 2. **Start with egui builtins.** Clickable, hover, pressed, selected and focus
    behaviour of every widget must match egui. Add comparison tests that drive
    identical pointer input through egui's widget and the `UiBuilder` equivalent
@@ -102,11 +103,13 @@ This is the composition model. Do not reintroduce the old indirection.
    directly. `notwig-ext-core` owns that drawing code as well, so the
    dependency direction stays one-way. Do not look up a callback object in
    shared state and delegate to it.
-3. **No `PaneDrawer` state.** `PaneDrawers`, `region_drawer!`, and every
+3. **No side-channel state.** `PaneDrawers`, `region_drawer!`, and every
    "fetch a drawer and call it" shim are removed. Host state is read only where
    the drawing contract genuinely needs it. Fetch the full `AppStateData`
-   through `AppStateEp` and build `CoreUiState` inline at the call site; never
-   add a scoped pointer/thread-local bridge or another state registry.
+   through `AppStateEp` get/set and pass it explicitly to drawing helpers; it
+   already contains the document, runtime view and all UI substates. Never use
+   `ctx.state`, thread-locals, raw-pointer scoped state, `HostUiContext`, or
+   another state registry.
 4. **No macros.** Do not add macros to Notwig. This includes draw-state
    helpers, extension-call wrappers, layout shorthands, and replacements for
    removed macros. Call extensions and state points directly and write the
@@ -115,26 +118,29 @@ This is the composition model. Do not reintroduce the old indirection.
    system. Existing UI-definition macros such as `ui_scope!` are the only
    exception. Delete `pane_point!` in `views/shell/region.rs` and
    `region_drawer!` in `pane_drawers.rs`; do not replace either one.
-5. **Preludes for Teilbar and Notwig.** `teilbar::prelude` includes
+5. **Ask, don't guess.** When requirements are ambiguous, ask at most five
+   focused questions in one batch. Do not assume scope, layout or state-flow
+   decisions when the answer changes the implementation.
+6. **Preludes for Teilbar and Notwig.** `teilbar::prelude` includes
    `teilbar_ext::prelude::*` and `teilbar_ui::prelude::*` (when the umbrella
    crate's `ui` feature is enabled), re-exporting macros, `ExtensionContext`,
    `ExtensionError` and `UiBuilder`. `notwig_ext_core::prelude` builds on it.
    Every extension module starts with `use teilbar::prelude::*;` instead of
    flat import lists.
-6. **The context type is `ExtensionContext`.** The former `Cx` was renamed
+7. **The context type is `ExtensionContext`.** The former `Cx` was renamed
    across Teilbar and Notwig; the proc macro recognises `ExtensionContext` as
    the task context. The older registry view is called `RegistryContext`. Do
    not reintroduce `Cx`.
-7. **`::core::future::ready(()).await;` is a no-op await.** It exists only to
+8. **`::core::future::ready(()).await;` is a no-op await.** It exists only to
    satisfy the `#[teilbar_ext_trait]` rewriting of `async fn` into
    `fn -> impl Future`; it yields an already-completed future and does no work.
    Do not treat it as a yield point, a scheduling hint, or a bug. Remove it only
    when the macro no longer needs an await in the body.
-8. **Extension points are identified by pack + interface name.** Never write
+9. **Extension points are identified by pack + interface name.** Never write
    an explicit `id = "..."` on `#[teilbar_ext_point]`; the macro derives the id
    from the pack id and point name. Keep core registrations under the fixed
    pack id `notwig.core`.
-9. **Manifest/module order:** extension traits first, extension points second,
+10. **Manifest/module order:** extension traits first, extension points second,
    optional `load` third. An extension crate's `lib.rs` is wiring only; put
    `load`/`unload`/`reload` last.
 
@@ -155,13 +161,14 @@ This is the composition model. Do not reintroduce the old indirection.
 - It is fine to split a large `draw` into private helper methods on the same
   extension struct in a separate `impl CoreX { ... }` block. Helpers must stay
   on the extension instance and only build UI for that extension.
-- No `guest_egui`, no `PanelInput`/`PanelFrame`/panel-action helpers. Panels are
-  not a concept: `UiBuilder` is the drawing API and already provides input,
-  style, fonts and painting. Extensions draw into it directly.
+- No `guest_egui`, no `PanelInput`/`PanelFrame`/panel-action helpers, and no
+  egui primitives. Panels are not a concept: `UiBuilder` is the drawing API and
+  already provides input, style, fonts and painting. Extensions draw into it
+  directly.
 - Do not add shared state merely to pass data to a sub-extension. State is used
   only when the drawing contract genuinely needs host-owned data that cannot
-  be passed as an argument; access it inline with the scoped-state bridge, not
-  through an extra helper.
+  be passed as an argument; fetch `AppStateData` through `AppStateEp` and pass
+  it explicitly, never through a helper or side channel.
 - Async trait methods may contain plain synchronous code. Never add fake
   awaits such as `::core::future::ready(()).await`.
 - **STRICT: no `block_on` anywhere in extension code.** Always call other

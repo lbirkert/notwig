@@ -1,7 +1,7 @@
 //! Arranger region extension definition.
 
 use crate::shell::intent::UiIntent;
-use crate::state::ui_state::CoreUiState;
+use crate::state::AppStateData;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
 use notwig_ui::shell_widgets::icons::Icon;
@@ -51,22 +51,9 @@ impl Arranger for CoreArranger {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                Ok(self.draw_region(&mut state, ui))
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let result = self.draw_region(&mut state, ui);
+        cx.extension(crate::AppStateEp).set(state).await?;
         Ok(result)
     }
 }
@@ -80,16 +67,15 @@ pub fn load(pack: &mut ExtensionPack) {
 pub(crate) mod edit;
 
 impl CoreArranger {
-    pub(crate) fn draw_region(&self, state: &mut CoreUiState<'_>, ui: UiBuilder) -> UiBuilder {
+    pub(crate) fn draw_region(&self, state: &mut AppStateData, ui: UiBuilder) -> UiBuilder {
         let mut ui = ui;
         let size = ui.available_size();
-        let command_modifier =
-            ui.input().command || state.ctx.input(|input| input.modifiers.command);
-        let shift_modifier = ui.input().shift || state.ctx.input(|input| input.modifiers.shift);
+        let command_modifier = ui.input().command || ui.input().command;
+        let shift_modifier = ui.input().shift || ui.input().shift;
         let additive_modifier = command_modifier || shift_modifier;
         let origin = ui.min_rect().min;
         let area = Rect::from_min_size(origin, size);
-        let header_width = state.ui.arranger_header_width.clamp(160.0, 520.0);
+        let header_width = state.arranger_header_width.clamp(160.0, 520.0);
         let mut canvas = ui.child_at(area);
         let theme = Theme::default();
         canvas.paint_rect_filled(
@@ -123,26 +109,26 @@ impl CoreArranger {
             &theme,
         );
 
-        let pointer = state.ctx.input(|input| input.pointer.interact_pos());
+        let pointer = ui.input().pointer_pos;
         if let Some(pointer) = pointer {
-            let beat = state.ui.state.viewport.x_to_beat(pointer.x, lane_left);
+            let beat = state.state.viewport.x_to_beat(pointer.x, lane_left);
             if pointer.y >= area.top()
                 && pointer.y < body_top
                 && pointer.x >= lane_left
-                && state.ctx.input(|input| input.pointer.any_pressed())
+                && ui.input().pointer_pressed
             {
                 let beat = beat.max(notwig_core::TimeMus::zero());
-                let shift = state.ctx.input(|input| input.modifiers.shift);
+                let shift = ui.input().shift;
                 if shift {
                     *self
                         .loop_drag
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(beat);
                 } else {
-                    state.ui.emit(UiIntent::SetPlayStart(beat));
+                    state.emit(UiIntent::SetPlayStart(beat));
                 }
             }
-            if state.ctx.input(|input| input.pointer.any_released())
+            if ui.input().pointer_released
                 && let Some(start) = self
                     .loop_drag
                     .lock()
@@ -151,16 +137,16 @@ impl CoreArranger {
             {
                 let end = beat.max(start + notwig_core::TimeMus::new(1, 16));
                 if let Ok(range) = notwig_core::RangeMus::new(start.min(end), start.max(end)) {
-                    state.ui.emit(UiIntent::SetLoopRange(range));
+                    state.emit(UiIntent::SetLoopRange(range));
                 }
             }
         }
 
-        let forest = &state.doc.track_order;
-        let collapsed = &state.ui.collapsed_tracks;
+        let forest = state.doc.track_order.clone();
+        let collapsed = &state.collapsed_tracks;
         let mut tracks = Vec::new();
         for root in &forest.roots {
-            collect_visible_tracks(forest, *root, 0, collapsed, &mut tracks);
+            collect_visible_tracks(&forest, *root, 0, collapsed, &mut tracks);
         }
         let master_ids = tracks
             .iter()
@@ -181,7 +167,7 @@ impl CoreArranger {
             .iter()
             .filter(|(track_id, _)| !master_ids.contains(track_id))
             .map(|(track_id, _)| {
-                let automation_height = if state.ui.automation_visible_tracks.contains(track_id) {
+                let automation_height = if state.automation_visible_tracks.contains(track_id) {
                     state.doc.automation.for_track(*track_id).len() as f32 * AUTOMATION_ROW_HEIGHT
                 } else {
                     0.0
@@ -190,13 +176,7 @@ impl CoreArranger {
             })
             .sum::<f32>();
         let max_scroll = (content_height - scroll_body_height).max(0.0);
-        let scroll_delta = state.ctx.input(|input| {
-            if input.raw_scroll_delta.length_sq() > 0.0 {
-                input.raw_scroll_delta
-            } else {
-                input.smooth_scroll_delta
-            }
-        });
+        let scroll_delta = ui.input().scroll_delta;
         if let Some(pos) = pointer
             && pos.x >= area.left()
             && pos.x <= area.right()
@@ -204,16 +184,16 @@ impl CoreArranger {
             && pos.y <= area.bottom()
         {
             if command_modifier && scroll_delta.y.abs() > f32::EPSILON {
-                let old_ppb = state.ui.state.viewport.pixels_per_beat;
+                let old_ppb = state.state.viewport.pixels_per_beat;
                 let next_ppb = (old_ppb * 2.0_f32.powf(scroll_delta.y / 240.0)).clamp(
                     crate::state::Viewport::MIN_PPB,
                     crate::state::Viewport::MAX_PPB,
                 );
-                let anchor = state.ui.state.viewport.x_to_beat(pos.x, lane_left).as_f64();
+                let anchor = state.state.viewport.x_to_beat(pos.x, lane_left).as_f64();
                 let anchor_offset = f64::from(pos.x - lane_left) / f64::from(next_ppb);
-                state.ui.state.viewport.start =
+                state.state.viewport.start =
                     crate::shell::beats_to_time((anchor - anchor_offset).max(0.0));
-                state.ui.state.viewport.pixels_per_beat = next_ppb;
+                state.state.viewport.pixels_per_beat = next_ppb;
             } else if shift_modifier || scroll_delta.x.abs() > scroll_delta.y.abs() {
                 let pan = if shift_modifier && scroll_delta.x.abs() > f32::EPSILON {
                     scroll_delta.x
@@ -223,19 +203,19 @@ impl CoreArranger {
                     scroll_delta.x
                 };
                 if pan.abs() > f32::EPSILON {
-                    let ppb = state.ui.state.viewport.pixels_per_beat.max(0.001);
-                    state.ui.state.viewport.start = crate::shell::beats_to_time(
-                        (state.ui.state.viewport.start.as_f64() - f64::from(pan) / f64::from(ppb))
+                    let ppb = state.state.viewport.pixels_per_beat.max(0.001);
+                    state.state.viewport.start = crate::shell::beats_to_time(
+                        (state.state.viewport.start.as_f64() - f64::from(pan) / f64::from(ppb))
                             .max(0.0),
                     );
                 }
             } else if scroll_delta.y.abs() > f32::EPSILON {
-                state.ui.arranger_scroll_y =
-                    (state.ui.arranger_scroll_y - scroll_delta.y).clamp(0.0, max_scroll.max(0.0));
+                state.arranger_scroll_y =
+                    (state.arranger_scroll_y - scroll_delta.y).clamp(0.0, max_scroll.max(0.0));
             }
         }
-        state.ui.arranger_scroll_y = state.ui.arranger_scroll_y.clamp(0.0, max_scroll.max(0.0));
-        let pinch = state.ctx.input(egui::InputState::zoom_delta);
+        state.arranger_scroll_y = state.arranger_scroll_y.clamp(0.0, max_scroll.max(0.0));
+        let pinch = ui.input().zoom_delta;
         if (pinch - 1.0).abs() > 1e-4
             && scroll_delta.length_sq() <= f32::EPSILON
             && let Some(pos) = pointer
@@ -244,25 +224,25 @@ impl CoreArranger {
             && pos.y >= body_top
             && pos.y <= area.bottom()
         {
-            let old_ppb = state.ui.state.viewport.pixels_per_beat;
+            let old_ppb = state.state.viewport.pixels_per_beat;
             let next_ppb = (old_ppb * pinch).clamp(
                 crate::state::Viewport::MIN_PPB,
                 crate::state::Viewport::MAX_PPB,
             );
-            let anchor = state.ui.state.viewport.x_to_beat(pos.x, lane_left).as_f64();
+            let anchor = state.state.viewport.x_to_beat(pos.x, lane_left).as_f64();
             let anchor_offset = f64::from(pos.x - lane_left) / f64::from(next_ppb);
-            state.ui.state.viewport.start =
+            state.state.viewport.start =
                 crate::shell::beats_to_time((anchor - anchor_offset).max(0.0));
-            state.ui.state.viewport.pixels_per_beat = next_ppb;
+            state.state.viewport.pixels_per_beat = next_ppb;
         }
-        let scroll_y = state.ui.arranger_scroll_y;
+        let scroll_y = state.arranger_scroll_y;
 
-        let middle_pressed = state
-            .ctx
-            .input(|input| input.pointer.button_pressed(egui::PointerButton::Middle));
-        let middle_down = state
-            .ctx
-            .input(|input| input.pointer.button_down(egui::PointerButton::Middle));
+        let middle_pressed =
+            ui.input().pointer_button_pressed == Some(notwig_ui::PointerButton::Middle);
+        let middle_down = ui
+            .input()
+            .pointer_buttons_down
+            .contains(&notwig_ui::PointerButton::Middle);
         if middle_pressed
             && let Some(pos) = pointer
             && pos.x >= area.left()
@@ -273,7 +253,7 @@ impl CoreArranger {
                 .pan_drag
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) =
-                Some((state.ui.state.viewport.start, pos));
+                Some((state.state.viewport.start, pos));
         }
         if let Some((start, origin)) = *self
             .pan_drag
@@ -282,8 +262,8 @@ impl CoreArranger {
         {
             if middle_down {
                 if let Some(pos) = pointer {
-                    let ppb = state.ui.state.viewport.pixels_per_beat.max(0.001);
-                    state.ui.state.viewport.start = crate::shell::beats_to_time(
+                    let ppb = state.state.viewport.pixels_per_beat.max(0.001);
+                    state.state.viewport.start = crate::shell::beats_to_time(
                         (start.as_f64() - f64::from(pos.x - origin.x) / f64::from(ppb)).max(0.0),
                     );
                 }
@@ -295,20 +275,17 @@ impl CoreArranger {
             }
         }
 
-        let pointer_down = state.ctx.input(|input| input.pointer.any_down());
-        let pointer_released = state.ctx.input(|input| input.pointer.any_released());
-        let pointer_pressed = state.ctx.input(|input| input.pointer.any_pressed());
+        let pointer_down = ui.input().pointer_down;
+        let pointer_released = ui.input().pointer_released;
+        let pointer_pressed = ui.input().pointer_pressed;
         let mut stored_press = self
             .press_origin
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if pointer_pressed
-            && let Some(origin) = state.ctx.input(|input| input.pointer.press_origin())
-        {
+        if pointer_pressed && let Some(origin) = ui.input().pointer_press_origin {
             *stored_press = Some(origin);
         }
-        let press_origin =
-            stored_press.or_else(|| state.ctx.input(|input| input.pointer.press_origin()));
+        let press_origin = stored_press.or_else(|| ui.input().pointer_press_origin);
         let mut resize = self
             .resize
             .lock()
@@ -358,8 +335,8 @@ impl CoreArranger {
             theme.panel_light,
             0.0,
         );
-        let ruler_start = state.ui.state.viewport.start.as_f64();
-        let ruler_ppb = f64::from(state.ui.state.viewport.pixels_per_beat.max(0.001));
+        let ruler_start = state.state.viewport.start.as_f64();
+        let ruler_ppb = f64::from(state.state.viewport.pixels_per_beat.max(0.001));
         let bar = state.doc.meta.bar_length().as_f64().max(f64::EPSILON);
         let beat_length = state.doc.meta.beat_length().as_f64().max(f64::EPSILON);
         let first_beat = (ruler_start / beat_length).floor() as i64;
@@ -370,7 +347,7 @@ impl CoreArranger {
             if beat < 0.0 {
                 continue;
             }
-            let x = ((beat - ruler_start) as f32) * state.ui.state.viewport.pixels_per_beat;
+            let x = ((beat - ruler_start) as f32) * state.state.viewport.pixels_per_beat;
             if x < 0.0 || x > lane_width {
                 continue;
             }
@@ -408,7 +385,6 @@ impl CoreArranger {
             ruler.overlay(label, label_rect);
         }
         let play_start_x = state
-            .ui
             .state
             .viewport
             .beat_to_x(state.runtime.play_start, lane_left)
@@ -451,7 +427,7 @@ impl CoreArranger {
                 row_y = y + ROW_HEIGHT;
                 continue;
             }
-            let automation_height = if state.ui.automation_visible_tracks.contains(track_id) {
+            let automation_height = if state.automation_visible_tracks.contains(track_id) {
                 state.doc.automation.for_track(*track_id).len() as f32 * AUTOMATION_ROW_HEIGHT
             } else {
                 0.0
@@ -461,13 +437,13 @@ impl CoreArranger {
                 row_y = next_y;
                 continue;
             }
-            let Some(track) = state.doc.tracks.get(track_id) else {
+            let Some(track) = state.doc.tracks.get(track_id).cloned() else {
                 row_y = next_y;
                 continue;
             };
             let header_rect =
                 Rect::from_min_size(Pos2::new(area.left(), y), vec2(header_width, ROW_HEIGHT));
-            let selected = state.ui.state.selection.tracks.contains(track_id);
+            let selected = state.state.selection.tracks.contains(track_id);
             let inactive = !track.active;
             let mut header = canvas.child_at(header_rect);
             header.paint_rect_filled(
@@ -548,7 +524,7 @@ impl CoreArranger {
                 let mut twisty = header_row.stack(Padding::ZERO);
                 let twisty_size = vec2(12.0, 16.0);
                 twisty.label_centered(
-                    if state.ui.collapsed_tracks.contains(track_id) {
+                    if state.collapsed_tracks.contains(track_id) {
                         "▸"
                     } else {
                         "▾"
@@ -563,9 +539,9 @@ impl CoreArranger {
                 if header_row
                     .add_with_response(twisty, format!("arranger.track.{}.collapse", track.id))
                     .pressed()
-                    && !state.ui.collapsed_tracks.remove(track_id)
+                    && !state.collapsed_tracks.remove(track_id)
                 {
-                    state.ui.collapsed_tracks.insert(*track_id);
+                    state.collapsed_tracks.insert(*track_id);
                 }
             }
             let icon = track_kind_icon(track.kind);
@@ -605,7 +581,7 @@ impl CoreArranger {
                 &theme,
             );
             if arm.pressed() {
-                state.ui.emit(UiIntent::SetTrackRecordArm {
+                state.emit(UiIntent::SetTrackRecordArm {
                     track_id: track.id,
                     armed: !track.record_armed,
                 });
@@ -628,7 +604,7 @@ impl CoreArranger {
                 &theme,
             );
             if solo.pressed() {
-                state.ui.emit(UiIntent::SetTrackMixer {
+                state.emit(UiIntent::SetTrackMixer {
                     track_id: track.id,
                     volume_db: None,
                     pan: None,
@@ -650,7 +626,7 @@ impl CoreArranger {
                 &theme,
             );
             if mute.pressed() {
-                state.ui.emit(UiIntent::SetTrackMixer {
+                state.emit(UiIntent::SetTrackMixer {
                     track_id: track.id,
                     volume_db: None,
                     pan: None,
@@ -691,7 +667,7 @@ impl CoreArranger {
                 6.0,
                 &theme,
             ) {
-                state.ui.emit(UiIntent::SetTrackMixer {
+                state.emit(UiIntent::SetTrackMixer {
                     track_id: track.id,
                     volume_db: Some(notwig_core::Db(volume)),
                     pan: None,
@@ -740,39 +716,35 @@ impl CoreArranger {
             if header_response.pressed() {
                 if shift_modifier {
                     let ids = tracks.iter().map(|(id, _)| *id).collect::<Vec<_>>();
-                    if let Some(primary) = state.ui.state.selection.primary_track()
+                    if let Some(primary) = state.state.selection.primary_track()
                         && let (Some(from), Some(to)) = (
                             ids.iter().position(|id| *id == primary),
                             ids.iter().position(|id| *id == track.id),
                         )
                     {
                         let (start, end) = if from <= to { (from, to) } else { (to, from) };
-                        state.ui.state.selection.select_track(ids[start], false);
+                        state.state.selection.select_track(ids[start], false);
                         for id in &ids[start..=end] {
                             if *id != ids[start] {
-                                state.ui.state.selection.select_track(*id, true);
+                                state.state.selection.select_track(*id, true);
                             }
                         }
                     } else {
-                        state.ui.state.selection.select_track(track.id, false);
+                        state.state.selection.select_track(track.id, false);
                     }
                 } else {
                     state
-                        .ui
                         .state
                         .selection
                         .select_track(track.id, command_modifier);
                 }
-                state.ui.emit(UiIntent::SelectTrack(track.id));
+                state.emit(UiIntent::SelectTrack(track.id));
             }
             let header_double_clicked = pointer.is_some_and(|pos| header_rect.contains(pos))
-                && state.ctx.input(|input| {
-                    input
-                        .pointer
-                        .button_double_clicked(egui::PointerButton::Primary)
-                });
+                && ui.input().pointer_button_double_clicked
+                    == Some(notwig_ui::PointerButton::Primary);
             if header_double_clicked {
-                state.ui.currently_opened = Some(crate::state::OpenedEditor::DeviceEditor);
+                state.currently_opened = Some(crate::state::OpenedEditor::DeviceEditor);
             }
             if pointer_pressed
                 && let Some(pos) = pointer
@@ -788,9 +760,8 @@ impl CoreArranger {
                     target: index,
                 });
             }
-            let secondary = state
-                .ctx
-                .input(|input| input.pointer.button_pressed(egui::PointerButton::Secondary));
+            let secondary =
+                ui.input().pointer_button_pressed == Some(notwig_ui::PointerButton::Secondary);
             if secondary
                 && let Some(pos) = pointer
                 && header_rect.contains(pos)
@@ -801,7 +772,7 @@ impl CoreArranger {
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((track.id, pos));
             }
 
-            state.ui.track_rows.insert(
+            state.track_rows.insert(
                 *track_id,
                 Rect::from_min_size(Pos2::new(area.left(), y), vec2(area.width(), ROW_HEIGHT)),
             );
@@ -825,16 +796,13 @@ impl CoreArranger {
                 &theme,
             );
 
-            for clip in state.doc.arranger.clips.values() {
+            let clips: Vec<_> = state.doc.arranger.clips.values().cloned().collect();
+            for clip in clips {
                 if clip.track_id != *track_id {
                     continue;
                 }
-                let start_x = state
-                    .ui
-                    .state
-                    .viewport
-                    .beat_to_x(clip.range.start, lane_left);
-                let end_x = state.ui.state.viewport.beat_to_x(clip.range.end, lane_left);
+                let start_x = state.state.viewport.beat_to_x(clip.range.start, lane_left);
+                let end_x = state.state.viewport.beat_to_x(clip.range.end, lane_left);
                 let left = start_x.max(lane_left);
                 let right = end_x.min(lane_left + lane_width);
                 if right <= left {
@@ -868,7 +836,7 @@ impl CoreArranger {
                     fill,
                     3.0,
                 );
-                if state.ui.state.selection.clips.contains(&clip.id) {
+                if state.state.selection.clips.contains(&clip.id) {
                     clip_ui.paint_rect_stroke(
                         Rect::from_min_size(Pos2::ZERO, clip_rect.size()),
                         theme.selection,
@@ -908,24 +876,19 @@ impl CoreArranger {
                 );
                 if response.pressed() {
                     state
-                        .ui
                         .state
                         .selection
                         .select_clip(clip.id, clip.track_id, additive_modifier);
-                    state.ui.emit(UiIntent::SelectClip(clip.id));
+                    state.emit(UiIntent::SelectClip(clip.id));
                 }
                 let clip_double_clicked = pointer.is_some_and(|pos| clip_rect.contains(pos))
-                    && state.ctx.input(|input| {
-                        input
-                            .pointer
-                            .button_double_clicked(egui::PointerButton::Primary)
-                    });
+                    && ui.input().pointer_button_double_clicked
+                        == Some(notwig_ui::PointerButton::Primary);
                 if clip_double_clicked {
-                    state.ui.open_editor_for_clip(state.doc, clip.id);
+                    state.open_editor_for_clip(clip.id);
                 }
-                let secondary = state
-                    .ctx
-                    .input(|input| input.pointer.button_pressed(egui::PointerButton::Secondary));
+                let secondary =
+                    ui.input().pointer_button_pressed == Some(notwig_ui::PointerButton::Secondary);
                 if secondary
                     && let Some(pos) = pointer
                     && base_rect.contains(pos)
@@ -937,11 +900,10 @@ impl CoreArranger {
                 }
                 if pointer_released && pressed_here && resize.is_none() {
                     let delta_beats = f64::from(drag_delta.x)
-                        / f64::from(state.ui.state.viewport.pixels_per_beat.max(0.001));
+                        / f64::from(state.state.viewport.pixels_per_beat.max(0.001));
                     let target_track = pointer
                         .and_then(|pos| {
                             state
-                                .ui
                                 .track_rows
                                 .iter()
                                 .find(|(_, rect)| rect.contains(pos))
@@ -950,7 +912,7 @@ impl CoreArranger {
                         .unwrap_or(*track_id);
                     if delta_beats.abs() > 1e-9 || target_track != *track_id {
                         let selected: Vec<_> =
-                            state.ui.state.selection.clips.iter().copied().collect();
+                            state.state.selection.clips.iter().copied().collect();
                         if selected.len() > 1 && selected.contains(&clip.id) {
                             let mut moves = Vec::with_capacity(selected.len());
                             for id in selected {
@@ -967,7 +929,7 @@ impl CoreArranger {
                                     moves.push((id, entity.track_id, range));
                                 }
                             }
-                            state.ui.emit(UiIntent::MoveClips { clips: moves });
+                            state.emit(UiIntent::MoveClips { clips: moves });
                         } else {
                             let start = crate::shell::beats_to_time(
                                 (clip.range.start.as_f64() + delta_beats).max(0.0),
@@ -976,7 +938,7 @@ impl CoreArranger {
                                 (clip.range.end.as_f64() + delta_beats).max(start.as_f64()),
                             );
                             if let Ok(range) = notwig_core::RangeMus::new(start, end) {
-                                state.ui.emit(UiIntent::MoveClip {
+                                state.emit(UiIntent::MoveClip {
                                     clip_id: clip.id,
                                     track_id: target_track,
                                     range,
@@ -995,7 +957,7 @@ impl CoreArranger {
                 && let Some(pos) = pointer
                 && lane_rect.contains(pos)
             {
-                let beat = state.ui.state.viewport.x_to_beat(pos.x, lane_left);
+                let beat = state.state.viewport.x_to_beat(pos.x, lane_left);
                 let clip_here = state
                     .doc
                     .arranger
@@ -1012,15 +974,13 @@ impl CoreArranger {
                 && let Some(pos) = pointer
                 && lane_rect.contains(pos)
             {
-                let current = state.ui.state.viewport.x_to_beat(pos.x, lane_left);
+                let current = state.state.viewport.x_to_beat(pos.x, lane_left);
                 let from = state
-                    .ui
                     .state
                     .viewport
                     .beat_to_x(start.min(current), lane_left)
                     .max(lane_left);
                 let to = state
-                    .ui
                     .state
                     .viewport
                     .beat_to_x(start.max(current), lane_left)
@@ -1041,16 +1001,16 @@ impl CoreArranger {
             }
             if pointer_released && let Some((id, start)) = time_drag.take() {
                 let current = pointer.map_or(start, |pos| {
-                    state.ui.state.viewport.x_to_beat(pos.x, lane_left)
+                    state.state.viewport.x_to_beat(pos.x, lane_left)
                 });
                 if let Ok(range) =
                     notwig_core::RangeMus::new(start.min(current), start.max(current))
                 {
-                    state.ui.state.selection.select_time(range, &[id]);
+                    state.state.selection.select_time(range, &[id]);
                 }
             }
 
-            let now = state.ctx.input(|input| input.time);
+            let now = ui.input().time;
             let mut last_click = self
                 .last_click
                 .lock()
@@ -1067,15 +1027,13 @@ impl CoreArranger {
                 false
             };
             if double_clicked && let Some(pos) = pointer {
-                let grid = state.ui.state.snap.step(
-                    state.ui.state.viewport.pixels_per_beat,
+                let grid = state.state.snap.step(
+                    state.state.viewport.pixels_per_beat,
                     state.doc.meta.bar_length(),
                 );
-                let shift = state
-                    .ctx
-                    .input(|input| input.modifiers.shift || input.modifiers.alt);
+                let shift = ui.input().shift || ui.input().alt;
                 let beat = notwig_ext_core::snap_time(
-                    state.ui.state.viewport.x_to_beat(pos.x, lane_left),
+                    state.state.viewport.x_to_beat(pos.x, lane_left),
                     grid,
                     shift,
                 );
@@ -1104,13 +1062,13 @@ impl CoreArranger {
                     {
                         match track.kind {
                             notwig_core::TrackKind::Instrument => {
-                                state.ui.emit(UiIntent::CreateMidiClip {
+                                state.emit(UiIntent::CreateMidiClip {
                                     track_id: *track_id,
                                     range,
                                 });
                             }
                             notwig_core::TrackKind::Audio => {
-                                state.ui.emit(UiIntent::CreateAudioClip {
+                                state.emit(UiIntent::CreateAudioClip {
                                     track_id: *track_id,
                                     range,
                                 });
@@ -1122,8 +1080,14 @@ impl CoreArranger {
             }
 
             let mut lane_y = y + ROW_HEIGHT;
-            if state.ui.automation_visible_tracks.contains(track_id) {
-                let lanes = state.doc.automation.for_track(*track_id);
+            if state.automation_visible_tracks.contains(track_id) {
+                let lanes: Vec<_> = state
+                    .doc
+                    .automation
+                    .for_track(*track_id)
+                    .into_iter()
+                    .cloned()
+                    .collect();
                 for lane in lanes {
                     let row_rect = Rect::from_min_size(
                         Pos2::new(area.left(), lane_y),
@@ -1170,8 +1134,8 @@ impl CoreArranger {
                         .points()
                         .iter()
                         .map(|point| {
-                            let x = state.ui.state.viewport.beat_to_x(point.time, lane_left)
-                                - area.left();
+                            let x =
+                                state.state.viewport.beat_to_x(point.time, lane_left) - area.left();
                             let y = 4.0
                                 + (1.0 - (point.value - lane.value_min) / value_span) as f32
                                     * curve_height;
@@ -1190,18 +1154,15 @@ impl CoreArranger {
                             row_rect.size(),
                         );
                     }
-                    let double_clicked = state.ctx.input(|input| {
-                        input
-                            .pointer
-                            .button_double_clicked(egui::PointerButton::Primary)
-                    });
+                    let double_clicked = ui.input().pointer_button_double_clicked
+                        == Some(notwig_ui::PointerButton::Primary);
                     let response = canvas.overlay_with_response(
                         row,
                         row_rect,
                         format!("arranger.automation.{}", lane.id),
                     );
                     if double_clicked && pointer.is_some_and(|pos| row_rect.contains(pos)) {
-                        state.ui.open_automation_editor(lane.id, lane.curve.clone());
+                        state.open_automation_editor(lane.id, lane.curve.clone());
                     }
                     let _ = response;
                     lane_y += AUTOMATION_ROW_HEIGHT;
@@ -1239,8 +1200,8 @@ impl CoreArranger {
         {
             let delta = pos.x - last;
             if delta != 0.0 {
-                state.ui.arranger_header_width =
-                    (state.ui.arranger_header_width + delta).clamp(160.0, 520.0);
+                state.arranger_header_width =
+                    (state.arranger_header_width + delta).clamp(160.0, 520.0);
             }
             *resizing = Some(pos.x);
         }
@@ -1264,7 +1225,7 @@ impl CoreArranger {
             ),
             Pos2::new(scroll_rect.right() - 4.0, scroll_rect.bottom()),
         );
-        let ppb = state.ui.state.viewport.pixels_per_beat.max(0.001);
+        let ppb = state.state.viewport.pixels_per_beat.max(0.001);
         let visible_beats = f64::from(track_rect.width().max(1.0)) / f64::from(ppb);
         let content_end = state
             .doc
@@ -1277,7 +1238,7 @@ impl CoreArranger {
         let total = content_end.max(visible_beats);
         let thumb_width = (visible_beats / total * f64::from(track_rect.width()))
             .clamp(24.0, f64::from(track_rect.width()).max(24.0));
-        let thumb_x = ((state.ui.state.viewport.start.as_f64() / total)
+        let thumb_x = ((state.state.viewport.start.as_f64() / total)
             * f64::from(track_rect.width()))
         .clamp(0.0, (f64::from(track_rect.width()) - thumb_width).max(0.0));
         canvas.paint_rect_at(
@@ -1309,7 +1270,7 @@ impl CoreArranger {
         );
         if (pointer_pressed || pointer_down)
             && let Some(pos) = pointer
-            && let Some(origin) = state.ctx.input(|input| input.pointer.press_origin())
+            && let Some(origin) = ui.input().pointer_press_origin
         {
             let local = pos - origin;
             let _ = local;
@@ -1318,7 +1279,7 @@ impl CoreArranger {
             );
             let start =
                 (ratio * total - visible_beats * 0.5).clamp(0.0, (total - visible_beats).max(0.0));
-            state.ui.state.viewport.start = crate::shell::beats_to_time(start);
+            state.state.viewport.start = crate::shell::beats_to_time(start);
         }
 
         // Snap and grid controls occupy the reserved strip at the end of the
@@ -1333,17 +1294,13 @@ impl CoreArranger {
             Pos2::new(snap_rect.right() + 4.0, snap_top),
             vec2(38.0, snap_height),
         );
-        let snap_text = if state.ui.state.snap.enabled {
-            "S"
-        } else {
-            "-"
-        };
+        let snap_text = if state.state.snap.enabled { "S" } else { "-" };
         let snap_response = canvas.add_with_response(
             {
                 let mut snap = canvas.child_at(snap_rect);
                 snap.paint_rect_filled(
                     Rect::from_min_size(Pos2::ZERO, snap_rect.size()),
-                    if state.ui.state.snap.enabled {
+                    if state.state.snap.enabled {
                         theme.accent_dim
                     } else {
                         theme.panel_light
@@ -1363,17 +1320,16 @@ impl CoreArranger {
             "arranger.snap",
         );
         if snap_response.pressed() {
-            state.ui.state.snap.enabled = !state.ui.state.snap.enabled;
+            state.state.snap.enabled = !state.state.snap.enabled;
         }
         let levels = notwig_ext_core::SNAP_LEVELS;
         let level_labels: Vec<String> = levels.iter().map(|level| level.label()).collect();
         let level_refs: Vec<&str> = level_labels.iter().map(String::as_str).collect();
         let level_initial = levels
             .iter()
-            .position(|level| *level == state.ui.state.snap.level)
+            .position(|level| *level == state.state.snap.level)
             .unwrap_or(0);
         let (mut level_index, mut level_open) = state
-            .ui
             .combo_states
             .get("arranger.snap.level")
             .copied()
@@ -1389,10 +1345,9 @@ impl CoreArranger {
         );
         canvas.overlay(grid, grid_rect);
         if level_index != level_initial {
-            state.ui.state.snap.level = levels[level_index.min(levels.len() - 1)];
+            state.state.snap.level = levels[level_index.min(levels.len() - 1)];
         }
         state
-            .ui
             .combo_states
             .insert("arranger.snap.level".to_owned(), (level_index, level_open));
 
@@ -1404,7 +1359,6 @@ impl CoreArranger {
         };
         if let Some(mut drag) = pending_drag {
             let mut rows = state
-                .ui
                 .track_rows
                 .iter()
                 .map(|(id, rect)| (*id, *rect))
@@ -1444,7 +1398,7 @@ impl CoreArranger {
                         } else {
                             drag.target
                         };
-                        state.ui.emit(UiIntent::MoveTrack {
+                        state.emit(UiIntent::MoveTrack {
                             id: drag.track_id,
                             parent: None,
                             index,
@@ -1464,18 +1418,16 @@ impl CoreArranger {
             }
         }
 
-        if let Some(preview) = state.ui.drag_preview.clone()
+        if let Some(preview) = state.drag_preview.clone()
             && let crate::shell::intent::DropAudioTarget::Track(track_id) = preview.target
-            && let Some(row) = state.ui.track_rows.get(&track_id)
+            && let Some(row) = state.track_rows.get(&track_id)
         {
             let start = state
-                .ui
                 .state
                 .viewport
                 .beat_to_x(preview.at, lane_left)
                 .max(lane_left);
             let end = state
-                .ui
                 .state
                 .viewport
                 .beat_to_x(preview.at + preview.duration, lane_left)
@@ -1550,16 +1502,14 @@ impl CoreArranger {
             panel.add(column);
             canvas.overlay(panel, menu_rect);
             if let Some(action) = action {
-                state.ui.emit(action);
+                state.emit(action);
                 *self
                     .add_menu
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
             } else {
-                let pressed = state.ctx.input(|input| input.pointer.primary_pressed());
-                let escape = state
-                    .ctx
-                    .input(|input| input.key_pressed(egui::Key::Escape));
+                let pressed = ui.input().pointer_pressed;
+                let escape = ui.input().key_escape;
                 let outside = pointer.is_some_and(|pos| !menu_rect.contains(pos));
                 if escape || (pressed && outside) {
                     *self
@@ -1586,7 +1536,7 @@ impl CoreArranger {
             let mut column = panel.column(2.0, Padding::same(4.0));
             let mut action = None;
             let mut toggle_automation = false;
-            let visible = state.ui.automation_visible_tracks.contains(&track_id);
+            let visible = state.automation_visible_tracks.contains(&track_id);
             if column
                 .button_with_id(
                     "track.menu.automation",
@@ -1654,11 +1604,10 @@ impl CoreArranger {
                             curve,
                         },
                     });
-                    state.ui.automation_visible_tracks.insert(track_id);
+                    state.automation_visible_tracks.insert(track_id);
                 }
             }
             let selected_tracks = state
-                .ui
                 .state
                 .selection
                 .tracks
@@ -1684,25 +1633,23 @@ impl CoreArranger {
             canvas.overlay(panel, menu_rect);
             if toggle_automation {
                 if visible {
-                    state.ui.automation_visible_tracks.remove(&track_id);
+                    state.automation_visible_tracks.remove(&track_id);
                 } else {
-                    state.ui.automation_visible_tracks.insert(track_id);
+                    state.automation_visible_tracks.insert(track_id);
                 }
                 *self
                     .track_menu
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
             } else if let Some(action) = action {
-                state.ui.emit(action);
+                state.emit(action);
                 *self
                     .track_menu
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
             } else {
-                let pressed = state.ctx.input(|input| input.pointer.primary_pressed());
-                let escape = state
-                    .ctx
-                    .input(|input| input.key_pressed(egui::Key::Escape));
+                let pressed = ui.input().pointer_pressed;
+                let escape = ui.input().key_escape;
                 let outside = pointer.is_some_and(|pos| !menu_rect.contains(pos));
                 if escape || (pressed && outside) {
                     *self
@@ -1763,16 +1710,14 @@ impl CoreArranger {
             panel.add(column);
             canvas.overlay(panel, menu_rect);
             if let Some(action) = action {
-                state.ui.emit(action);
+                state.emit(action);
                 *self
                     .menu
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
             } else {
-                let pressed = state.ctx.input(|input| input.pointer.any_pressed());
-                let escape = state
-                    .ctx
-                    .input(|input| input.key_pressed(egui::Key::Escape));
+                let pressed = ui.input().pointer_pressed;
+                let escape = ui.input().key_escape;
                 let outside = pointer.is_some_and(|pos| !menu_rect.contains(pos));
                 if escape || (pressed && outside) {
                     *self
@@ -1787,13 +1732,11 @@ impl CoreArranger {
             && state.doc.transport.loop_enabled
         {
             let start = state
-                .ui
                 .state
                 .viewport
                 .beat_to_x(range.start, lane_left)
                 .max(lane_left);
             let end = state
-                .ui
                 .state
                 .viewport
                 .beat_to_x(range.end, lane_left)
@@ -1812,7 +1755,6 @@ impl CoreArranger {
         }
 
         let playhead_x = state
-            .ui
             .state
             .viewport
             .beat_to_x(state.runtime.playhead, lane_left);
@@ -1834,11 +1776,11 @@ impl CoreArranger {
         if pointer_released {
             if let Some(active) = resize.take() {
                 let beat = pointer.map_or(active.end, |pos| {
-                    state.ui.state.viewport.x_to_beat(pos.x, lane_left)
+                    state.state.viewport.x_to_beat(pos.x, lane_left)
                 });
                 let end = beat.max(active.start + notwig_core::TimeMus::new(1, 16));
                 if let Ok(range) = notwig_core::RangeMus::new(active.start, end) {
-                    state.ui.emit(UiIntent::EditClipRange {
+                    state.emit(UiIntent::EditClipRange {
                         clip_id: active.clip_id,
                         range,
                     });
@@ -1859,7 +1801,7 @@ impl CoreArranger {
 pub type BuilderArrangerRegion = CoreArranger;
 
 impl CoreArranger {
-    pub fn draw(&self, state: &mut crate::shell::CoreUiState<'_>, ui: UiBuilder) -> UiBuilder {
+    pub fn draw(&self, state: &mut AppStateData, ui: UiBuilder) -> UiBuilder {
         self.draw_region(state, ui)
     }
 }
@@ -2017,14 +1959,14 @@ fn beat_grid_step(pixels_per_beat: f32) -> f64 {
 
 fn draw_grid(
     canvas: &mut UiBuilder,
-    state: &CoreUiState<'_>,
+    state: &AppStateData,
     lane_left: f32,
     lane_width: f32,
     top: f32,
     height: f32,
     theme: &Theme,
 ) {
-    let viewport = state.ui.state.viewport;
+    let viewport = state.state.viewport;
     let bar = state.doc.meta.bar_length().as_f64().max(f64::EPSILON);
     let start = viewport.start.as_f64();
     let visible = viewport.visible_beats(lane_width);

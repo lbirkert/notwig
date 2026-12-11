@@ -1,5 +1,5 @@
 use crate::shell::intent::UiIntent;
-use crate::state::ui_state::CoreUiState;
+use crate::state::AppStateData;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
@@ -7,36 +7,36 @@ use teilbar::prelude::*;
 
 pub fn draw_window(
     ui: &mut UiBuilder,
-    state: &mut CoreUiState<'_>,
+    state: &mut AppStateData,
     key: &str,
     title: &str,
     default_rect: egui::Rect,
     open: bool,
-    build: impl FnOnce(&mut UiBuilder, &mut CoreUiState<'_>),
+    build: impl FnOnce(&mut UiBuilder, &mut AppStateData),
 ) {
     if !open {
         return;
     }
-    let mut rect = *state.ui.window_rects.get(key).unwrap_or(&default_rect);
+    let mut rect = *state.window_rects.get(key).unwrap_or(&default_rect);
     notwig_ui::widgets::window(ui, format!("window.{key}"), &mut rect, title, |ui| {
         build(ui, state);
     });
-    state.ui.window_rects.insert(key.to_owned(), rect);
+    state.window_rects.insert(key.to_owned(), rect);
 }
 
 pub fn draw_window_closable(
     ui: &mut UiBuilder,
-    state: &mut CoreUiState<'_>,
+    state: &mut AppStateData,
     key: &str,
     title: &str,
     default_rect: egui::Rect,
     open: bool,
-    build: impl FnOnce(&mut UiBuilder, &mut CoreUiState<'_>),
+    build: impl FnOnce(&mut UiBuilder, &mut AppStateData),
 ) -> bool {
     if !open {
         return false;
     }
-    let mut rect = *state.ui.window_rects.get(key).unwrap_or(&default_rect);
+    let mut rect = *state.window_rects.get(key).unwrap_or(&default_rect);
     let closed = notwig_ui::widgets::window_with_close(
         ui,
         format!("window.{key}"),
@@ -46,7 +46,7 @@ pub fn draw_window_closable(
             build(ui, state);
         },
     );
-    state.ui.window_rects.insert(key.to_owned(), rect);
+    state.window_rects.insert(key.to_owned(), rect);
     closed
 }
 
@@ -103,12 +103,12 @@ pub fn settings_category_label(category: crate::settings::SettingsCategory) -> &
     }
 }
 
-pub fn recovery_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+pub fn recovery_window(ui: &mut UiBuilder, state: &mut AppStateData) {
     let Some(recovery) = state.runtime.recovery.clone() else {
         return;
     };
     let theme = Theme::default();
-    let screen = state.ctx.screen_rect();
+    let screen = ui.clip_rect();
     let dim_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, screen.size());
     let mut dim = ui.child_at(screen);
     dim.paint_rect_filled(dim_rect, UiColor::rgba(0, 0, 0, 120), 0.0);
@@ -172,9 +172,7 @@ pub fn recovery_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                             )
                             .pressed()
                         {
-                            state
-                                .ui
-                                .emit(UiIntent::SelectRecoveryCandidate(candidate.bundle.clone()));
+                            state.emit(UiIntent::SelectRecoveryCandidate(candidate.bundle.clone()));
                         }
                         ui.label_with_style(
                             candidate.bundle.display().to_string(),
@@ -201,10 +199,10 @@ pub fn recovery_window(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
                     .button_with_id("recovery.recover", "Recover latest autosave")
                     .pressed()
                 {
-                    state.ui.emit(UiIntent::RecoverAutosave);
+                    state.emit(UiIntent::RecoverAutosave);
                 }
                 if ui.button_with_id("recovery.discard", "Discard").pressed() {
-                    state.ui.emit(UiIntent::DiscardRecovery);
+                    state.emit(UiIntent::DiscardRecovery);
                 }
             });
         },

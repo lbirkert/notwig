@@ -6,8 +6,6 @@ use notwig_ui::ui_layout::Padding;
 use teilbar::prelude::*;
 use ui_scope;
 
-use crate::state::OpenedEditor;
-
 /// Draws the app shell through a guest-owned `UiBuilder`.
 #[teilbar_ext_trait]
 pub trait App {
@@ -30,36 +28,15 @@ impl App for CoreApp {
         cx: &ExtensionContext,
         root: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let (opened_editor, clip_editor, midi_editor, automation_editor, extension_panel): (
-            Option<OpenedEditor>,
-            bool,
-            bool,
-            bool,
-            Option<String>,
-        ) = {
-            let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-            let host = cx
-                .state::<crate::HostUiContext>()
-                .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-            host.with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                Ok((
-                    state.ui.currently_opened,
-                    state.ui.clip_editor.is_some(),
-                    state.ui.midi_editor.is_some(),
-                    state.ui.automation_editor.is_some(),
-                    state.ui.extension_bottom_panel.clone(),
-                ))
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??
-        };
-
         let mut root = root;
+        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
+        app_data.prepare_frame(&mut root);
+        let opened_editor = app_data.currently_opened;
+        let clip_editor = app_data.clip_editor.is_some();
+        let midi_editor = app_data.midi_editor.is_some();
+        let automation_editor = app_data.automation_editor.is_some();
+        let extension_panel = app_data.extension_bottom_panel.clone();
+        cx.extension(crate::AppStateEp).set(app_data).await?;
         {
             ui_scope!(root.column(0.0, Padding::ZERO), {
                 let available = root.available_size();
@@ -199,22 +176,9 @@ impl App for CoreApp {
                 {
                     root.add(child);
                 }
-                let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-                let host = cx
-                    .state::<crate::HostUiContext>()
-                    .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-                host.with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                    let mut state = crate::state::CoreUiState {
-                        ui: &mut app_data,
-                        doc: &frame.doc,
-                        runtime: &frame.runtime,
-                        ctx: &frame.ctx,
-                    };
-                    crate::app::layout::overlays(root, &mut state);
-                    Ok(())
-                })
-                .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-                cx.extension(crate::AppStateEp).set(app_data).await?;
+                let mut overlay_state = cx.extension(crate::AppStateEp).get().await?;
+                crate::app::layout::overlays(root, &mut overlay_state);
+                cx.extension(crate::AppStateEp).set(overlay_state).await?;
                 if let Ok(child) = cx
                     .extension(notwig_ext_core::WindowsEp)
                     .draw(root.child())

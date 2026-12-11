@@ -1,6 +1,7 @@
 pub mod brand;
 pub mod drop_target;
 pub mod icons;
+pub mod splash;
 pub mod theme;
 pub mod timeline;
 

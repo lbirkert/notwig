@@ -5,7 +5,7 @@
 
 use crate::PACK;
 use crate::shell::intent::UiIntent;
-use crate::state::ui_state::CoreUiState;
+use crate::state::AppStateData;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
@@ -32,24 +32,10 @@ impl DeviceBrowser for CoreDeviceBrowser {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                draw_device_browser(&mut ui, &mut state);
-                Ok(ui)
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
-        Ok(result)
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        draw_device_browser(&mut ui, &mut state);
+        cx.extension(crate::AppStateEp).set(state).await?;
+        Ok(ui)
     }
 }
 
@@ -109,8 +95,8 @@ fn browser_row(
     ui.add_with_response(item, id)
 }
 
-pub(crate) fn draw_device_browser(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
-    let Some(mut browser) = state.ui.device_browser.take() else {
+pub(crate) fn draw_device_browser(ui: &mut UiBuilder, state: &mut AppStateData) {
+    let Some(mut browser) = state.device_browser.take() else {
         return;
     };
     let stock = [
@@ -140,7 +126,6 @@ pub(crate) fn draw_device_browser(ui: &mut UiBuilder, state: &mut CoreUiState<'_
     })
     .collect::<Vec<_>>();
     let extensions = state
-        .ui
         .registry
         .iter()
         .filter(|spec| {
@@ -169,16 +154,14 @@ pub(crate) fn draw_device_browser(ui: &mut UiBuilder, state: &mut CoreUiState<'_
         })
         .collect::<Vec<_>>();
     let theme = Theme::default();
-    let screen = state.ctx.screen_rect();
-    let mut rect =
-        *state
-            .ui
-            .window_rects
-            .get("device-browser")
-            .unwrap_or(&egui::Rect::from_min_size(
-                egui::pos2(screen.center().x - 190.0, screen.top() + 100.0),
-                vec2(380.0, 440.0),
-            ));
+    let screen = ui.clip_rect();
+    let mut rect = *state
+        .window_rects
+        .get("device-browser")
+        .unwrap_or(&egui::Rect::from_min_size(
+            egui::pos2(screen.center().x - 190.0, screen.top() + 100.0),
+            vec2(380.0, 440.0),
+        ));
     let mut chosen: Option<BrowserChoice> = None;
     let mut close = false;
     notwig_ui::widgets::window(ui, "window.device-browser", &mut rect, "Add Device", |ui| {
@@ -235,27 +218,20 @@ pub(crate) fn draw_device_browser(ui: &mut UiBuilder, state: &mut CoreUiState<'_
         } else {
             browser.selected = browser.selected.min(all.len() - 1);
         }
-        if let Some(choice) = state.ctx.input(|input| {
-            if input.key_pressed(egui::Key::ArrowDown) && !all.is_empty() {
-                browser.selected = (browser.selected + 1).min(all.len() - 1);
-                browser.scroll = (browser.selected as f32 * 22.0 - 88.0).max(0.0);
-            }
-            if input.key_pressed(egui::Key::ArrowUp) && !all.is_empty() {
-                browser.selected = browser.selected.saturating_sub(1);
-                browser.scroll = (browser.selected as f32 * 22.0 - 88.0).max(0.0);
-            }
-            if input.key_pressed(egui::Key::Enter) {
-                all.get(browser.selected).map(|choice| (*choice).clone())
-            } else {
-                None
-            }
-        }) {
-            chosen = Some(choice);
+        if ui.input().key_down && !all.is_empty() {
+            browser.selected = (browser.selected + 1).min(all.len() - 1);
+            browser.scroll = (browser.selected as f32 * 22.0 - 88.0).max(0.0);
         }
-        if state
-            .ctx
-            .input(|input| input.key_pressed(egui::Key::Escape))
+        if ui.input().key_up && !all.is_empty() {
+            browser.selected = browser.selected.saturating_sub(1);
+            browser.scroll = (browser.selected as f32 * 22.0 - 88.0).max(0.0);
+        }
+        if ui.input().key_enter
+            && let Some(choice) = all.get(browser.selected)
         {
+            chosen = Some((*choice).clone());
+        }
+        if ui.input().key_escape {
             close = true;
         }
         let mut scroll = vec2(0.0, browser.scroll);
@@ -321,17 +297,17 @@ pub(crate) fn draw_device_browser(ui: &mut UiBuilder, state: &mut CoreUiState<'_
             close = true;
         }
     });
-    state.ui.window_rects.insert("device-browser".into(), rect);
+    state.window_rects.insert("device-browser".into(), rect);
     if let Some(choice) = chosen {
         match choice.category {
-            BrowserCategory::Stock => state.ui.emit(UiIntent::InsertStockDevice {
+            BrowserCategory::Stock => state.emit(UiIntent::InsertStockDevice {
                 track_id: browser.track_id,
                 chain_id: browser.chain_id,
                 type_id: choice.type_id,
                 kind: choice.kind,
                 index: Some(browser.index),
             }),
-            BrowserCategory::Extension => state.ui.emit(UiIntent::InsertDevice {
+            BrowserCategory::Extension => state.emit(UiIntent::InsertDevice {
                 track_id: browser.track_id,
                 chain_id: browser.chain_id,
                 type_id: choice.type_id,
@@ -339,7 +315,7 @@ pub(crate) fn draw_device_browser(ui: &mut UiBuilder, state: &mut CoreUiState<'_
                 kind: choice.kind,
                 index: Some(browser.index),
             }),
-            BrowserCategory::Plugin => state.ui.emit(UiIntent::InsertPlugin {
+            BrowserCategory::Plugin => state.emit(UiIntent::InsertPlugin {
                 track_id: browser.track_id,
                 chain_id: browser.chain_id,
                 type_id: choice.type_id,
@@ -347,10 +323,10 @@ pub(crate) fn draw_device_browser(ui: &mut UiBuilder, state: &mut CoreUiState<'_
                 index: Some(browser.index),
             }),
         }
-        state.ui.device_browser = None;
+        state.device_browser = None;
     } else if close {
-        state.ui.device_browser = None;
+        state.device_browser = None;
     } else {
-        state.ui.device_browser = Some(browser);
+        state.device_browser = Some(browser);
     }
 }

@@ -3,7 +3,7 @@
 //! The extension draws the audio editor directly.
 
 use crate::PACK;
-use crate::state::ui_state::CoreUiState;
+use crate::state::AppStateData;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ClipPayload;
 use notwig_ui::Theme;
@@ -38,22 +38,9 @@ impl AudioEditor for CoreAudioEditor {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                Ok(self.draw_region(&mut state, ui))
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let result = self.draw_region(&mut state, ui);
+        cx.extension(crate::AppStateEp).set(state).await?;
         Ok(result)
     }
 }
@@ -64,22 +51,9 @@ impl crate::audio_editor_bottom_panel::AudioEditorBottomPanel for CoreAudioEdito
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                Ok(self.draw_region(&mut state, ui))
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let result = self.draw_region(&mut state, ui);
+        cx.extension(crate::AppStateEp).set(state).await?;
         Ok(result)
     }
 }
@@ -384,16 +358,16 @@ pub use state::{AudioSubEditor, ClipEditorState};
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreAudioEditor {
-    pub(crate) fn draw_region(&self, state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
-        let Some(mut editor) = state.ui.clip_editor.take() else {
+    pub(crate) fn draw_region(&self, state: &mut AppStateData, mut ui: UiBuilder) -> UiBuilder {
+        let Some(mut editor) = state.clip_editor.take() else {
             return ui;
         };
         let Some(clip) = state.doc.arranger.clips.get(&editor.clip_id).cloned() else {
-            state.ui.clip_editor = Some(editor);
+            state.clip_editor = Some(editor);
             return ui;
         };
         let ClipPayload::Audio(audio) = &clip.payload else {
-            state.ui.clip_editor = Some(editor);
+            state.clip_editor = Some(editor);
             return ui;
         };
         let mut audio = audio.clone();
@@ -464,7 +438,7 @@ impl CoreAudioEditor {
 
         let map = state.doc.tempo_map();
         let ppb = editor.viewport.pixels_per_beat.max(0.001);
-        let snap = state.ui.state.snap;
+        let snap = state.state.snap;
         let grid = snap.step(ppb, state.doc.meta.bar_length());
         let duration = (clip.range.end.as_f64() - clip.range.start.as_f64()).max(f64::EPSILON);
         editor.viewport.start = editor
@@ -472,29 +446,22 @@ impl CoreAudioEditor {
             .start
             .clamp(clip.range.start, clip.range.end);
         let view_start = editor.viewport.start;
-        let pointer = state.ctx.input(|input| input.pointer.interact_pos());
-        let press_origin = state.ctx.input(|input| input.pointer.press_origin());
-        let pointer_released = state.ctx.input(|input| input.pointer.any_released());
-        let pointer_pressed = state.ctx.input(|input| input.pointer.any_pressed());
-        let pointer_down = state.ctx.input(|input| input.pointer.any_down());
-        let additive = state
-            .ctx
-            .input(|input| input.modifiers.command || input.modifiers.shift);
-        let bypass = state.ctx.input(|input| input.modifiers.alt);
+        let pointer = ui.input().pointer_pos;
+        let press_origin = ui.input().pointer_press_origin;
+        let pointer_released = ui.input().pointer_released;
+        let pointer_pressed = ui.input().pointer_pressed;
+        let pointer_down = ui.input().pointer_down;
+        let additive = ui.input().command || ui.input().shift;
+        let bypass = ui.input().alt;
         if !editor.sub_editor.is_curve() {
-            let (command, copy, cut, paste, duplicate, delete, select_all) =
-                state.ctx.input(|input| {
-                    (
-                        input.modifiers.command || input.modifiers.ctrl,
-                        input.key_pressed(egui::Key::C),
-                        input.key_pressed(egui::Key::X),
-                        input.key_pressed(egui::Key::V),
-                        input.key_pressed(egui::Key::D),
-                        input.key_pressed(egui::Key::Delete)
-                            || input.key_pressed(egui::Key::Backspace),
-                        input.key_pressed(egui::Key::A),
-                    )
-                });
+            let input = ui.input();
+            let command = input.command || input.ctrl;
+            let copy = input.pressed_keys.contains(&egui::Key::C);
+            let cut = input.pressed_keys.contains(&egui::Key::X);
+            let paste = input.pressed_keys.contains(&egui::Key::V);
+            let duplicate = input.pressed_keys.contains(&egui::Key::D);
+            let delete = input.key_delete || input.key_backspace;
+            let select_all = input.key_select_all;
             let selected: Vec<notwig_core::sequencer::AudioSlice> = audio
                 .slices
                 .iter()
@@ -557,12 +524,10 @@ impl CoreAudioEditor {
                 if let Some(selection) = next_selection {
                     editor.select_all(selection);
                 }
-                state
-                    .ui
-                    .emit(crate::shell::intent::UiIntent::SetClipSlices {
-                        clip_id: editor.clip_id,
-                        slices: audio.slices.clone(),
-                    });
+                state.emit(crate::shell::intent::UiIntent::SetClipSlices {
+                    clip_id: editor.clip_id,
+                    slices: audio.slices.clone(),
+                });
             }
         }
         let handle_width = 6.0;
@@ -778,7 +743,7 @@ impl CoreAudioEditor {
                     && let Some(pos) = pointer
                     && wave_rect.contains(pos)
                 {
-                    let now = state.ctx.input(|input| input.time);
+                    let now = ui.input().time;
                     let double = editor
                         .curve_last_click
                         .is_some_and(|(time, last)| now - time < 0.35 && last.distance(pos) < 5.0);
@@ -855,11 +820,7 @@ impl CoreAudioEditor {
                 if pointer_released && editor.curve_drag.take().is_some() {
                     commit = true;
                 }
-                if state
-                    .ctx
-                    .input(|input| input.key_pressed(egui::Key::Delete))
-                    && !editor.curve_selection.is_empty()
-                {
+                if ui.input().key_delete && !editor.curve_selection.is_empty() {
                     let selection = editor.curve_selection.clone();
                     gain_points = gain_points
                         .into_iter()
@@ -870,14 +831,13 @@ impl CoreAudioEditor {
                     editor.curve_selection.clear();
                     commit = true;
                 }
-                let (left, right, up, down) = state.ctx.input(|input| {
-                    (
-                        input.key_pressed(egui::Key::ArrowLeft),
-                        input.key_pressed(egui::Key::ArrowRight),
-                        input.key_pressed(egui::Key::ArrowUp),
-                        input.key_pressed(egui::Key::ArrowDown),
-                    )
-                });
+                let input = ui.input();
+                let (left, right, up, down) = (
+                    input.key_left,
+                    input.key_right,
+                    input.key_up,
+                    input.key_down,
+                );
                 let delta_time = i32::from(right) - i32::from(left);
                 let delta_value = f64::from(i32::from(up) - i32::from(down));
                 if (delta_time != 0 || delta_value != 0.0) && !editor.curve_selection.is_empty() {
@@ -903,21 +863,17 @@ impl CoreAudioEditor {
                 notwig_core::Curve::from_points(gain_points.clone()).ok()
             };
             if preview && let Some(curve) = &curve {
-                state
-                    .ui
-                    .emit(crate::shell::intent::UiIntent::PreviewClipGainCurve {
-                        clip_id: editor.clip_id,
-                        curve: Some(curve.clone()),
-                    });
+                state.emit(crate::shell::intent::UiIntent::PreviewClipGainCurve {
+                    clip_id: editor.clip_id,
+                    curve: Some(curve.clone()),
+                });
             }
             if commit {
                 audio.gain_curve.clone_from(&curve);
-                state
-                    .ui
-                    .emit(crate::shell::intent::UiIntent::SetClipGainCurve {
-                        clip_id: editor.clip_id,
-                        curve,
-                    });
+                state.emit(crate::shell::intent::UiIntent::SetClipGainCurve {
+                    clip_id: editor.clip_id,
+                    curve,
+                });
             }
             let display = gain_points
                 .iter()
@@ -1003,7 +959,7 @@ impl CoreAudioEditor {
         if pointer_released && let Some(drag) = editor.edge_drag.take() {
             let pos = pointer.unwrap_or(drag.start_pointer);
             if let Some(range) = edge_preview_range(drag, pos, ppb_wave, grid, bypass) {
-                state.ui.emit(crate::shell::intent::UiIntent::SetClipRange {
+                state.emit(crate::shell::intent::UiIntent::SetClipRange {
                     clip_id: editor.clip_id,
                     range,
                 });
@@ -1016,7 +972,7 @@ impl CoreAudioEditor {
         {
             let slices = audio.slices.clone();
             finish_slice_drag(
-                state.ui,
+                state,
                 &mut editor,
                 &mut audio,
                 slices,
@@ -1110,9 +1066,7 @@ impl CoreAudioEditor {
         {
             let ratio = f64::from((pos.x - ruler_rect.left()) / ruler_rect.width().max(1.0));
             let beat = crate::shell::beats_to_time(view_start.as_f64() + ratio * duration);
-            state
-                .ui
-                .emit(crate::shell::intent::UiIntent::SetPlayStart(beat));
+            state.emit(crate::shell::intent::UiIntent::SetPlayStart(beat));
         }
         ui.overlay(ruler, ruler_rect);
 
@@ -1122,13 +1076,13 @@ impl CoreAudioEditor {
         );
         let mut controls = ui.child_at(controls_rect);
         let mut row = controls.row(6.0, Padding::ZERO);
-        let mut snap_enabled = state.ui.state.snap.enabled;
+        let mut snap_enabled = state.state.snap.enabled;
         let _ =
             notwig_ui::widgets::checkbox(&mut row, "audio.snap.enabled", "Snap", &mut snap_enabled);
-        state.ui.state.snap.enabled = snap_enabled;
+        state.state.snap.enabled = snap_enabled;
         let snap_label = notwig_ext_core::snap_step_label(grid, bar_length);
         if row.button_with_id("audio.snap.level", snap_label).pressed() {
-            let snap = &mut state.ui.state.snap;
+            let snap = &mut state.state.snap;
             if snap.adaptive {
                 snap.adaptive = false;
                 snap.level = notwig_ext_core::SNAP_LEVELS[0];
@@ -1162,7 +1116,7 @@ impl CoreAudioEditor {
         ui.overlay(controls, controls_rect);
 
         ui.overlay(wave, wave_rect);
-        state.ui.clip_editor = Some(editor);
+        state.clip_editor = Some(editor);
         ui
     }
 }
@@ -1172,14 +1126,14 @@ impl CoreAudioEditor {
 pub struct BuilderAudioEditorRegion;
 
 impl BuilderAudioEditorRegion {
-    pub fn draw(&self, state: &mut crate::shell::CoreUiState<'_>, ui: UiBuilder) -> UiBuilder {
+    pub fn draw(&self, state: &mut AppStateData, ui: UiBuilder) -> UiBuilder {
         CoreAudioEditor.draw_region(state, ui)
     }
 }
 
 fn draw_wave_columns(
     wave: &mut UiBuilder,
-    state: &CoreUiState<'_>,
+    state: &AppStateData,
     audio: &notwig_core::sequencer::AudioClipData,
     wave_rect: Rect,
     theme: &Theme,

@@ -4,7 +4,7 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::automation::state::AutomationDrag;
-use crate::state::ui_state::CoreUiState;
+use crate::state::AppStateData;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::CurvePoint;
 use notwig_ui::Theme;
@@ -38,22 +38,9 @@ impl AutomationEditor for CoreAutomationEditor {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                Ok(self.draw_region(&mut state, ui))
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let result = self.draw_region(&mut state, ui);
+        cx.extension(crate::AppStateEp).set(state).await?;
         Ok(result)
     }
 }
@@ -66,8 +53,8 @@ pub fn load(pack: &mut ExtensionPack) {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreAutomationEditor {
-    pub(crate) fn draw_region(&self, state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
-        let Some(mut editor) = state.ui.automation_editor.take() else {
+    pub(crate) fn draw_region(&self, state: &mut AppStateData, mut ui: UiBuilder) -> UiBuilder {
+        let Some(mut editor) = state.automation_editor.take() else {
             return ui;
         };
         let theme = Theme::default();
@@ -146,13 +133,11 @@ impl CoreAutomationEditor {
         }
         ui.overlay(curve_ui, curve_rect);
 
-        let pointer = state.ctx.input(|input| input.pointer.interact_pos());
-        let pressed = state.ctx.input(|input| input.pointer.any_pressed());
-        let released = state.ctx.input(|input| input.pointer.any_released());
-        let additive = state
-            .ctx
-            .input(|input| input.modifiers.command || input.modifiers.shift);
-        let now = state.ctx.input(|input| input.time);
+        let pointer = ui.input().pointer_pos;
+        let pressed = ui.input().pointer_pressed;
+        let released = ui.input().pointer_released;
+        let additive = ui.input().command || ui.input().shift;
+        let now = ui.input().time;
         let mut commit = false;
 
         let mut hit = None;
@@ -238,26 +223,21 @@ impl CoreAutomationEditor {
             commit = true;
         }
 
-        if state
-            .ctx
-            .input(|input| input.key_pressed(egui::Key::Delete))
-            && editor.delete_selected()
-        {
+        if ui.input().key_delete && editor.delete_selected() {
             commit = true;
         }
-        let (left, right, up, down) = state.ctx.input(|input| {
-            (
-                input.key_pressed(egui::Key::ArrowLeft),
-                input.key_pressed(egui::Key::ArrowRight),
-                input.key_pressed(egui::Key::ArrowUp),
-                input.key_pressed(egui::Key::ArrowDown),
-            )
-        });
+        let input = ui.input();
+        let (left, right, up, down) = (
+            input.key_left,
+            input.key_right,
+            input.key_up,
+            input.key_down,
+        );
         let delta_time = i32::from(right) - i32::from(left);
         let delta_value = f64::from(i32::from(up) - i32::from(down)) * value_span * 0.01;
         if (delta_time != 0 || delta_value != 0.0) && !editor.selected.is_empty() {
-            let ppb = state.ui.state.viewport.pixels_per_beat.max(0.001);
-            let grid = state.ui.state.snap.step(ppb, state.doc.meta.bar_length());
+            let ppb = state.state.viewport.pixels_per_beat.max(0.001);
+            let grid = state.state.snap.step(ppb, state.doc.meta.bar_length());
             let step = if delta_time < 0 {
                 notwig_core::TimeMus::zero() - grid
             } else {
@@ -278,18 +258,16 @@ impl CoreAutomationEditor {
         }
 
         if commit {
-            state
-                .ui
-                .emit(crate::shell::intent::UiIntent::SetAutomationCurve {
-                    lane_id: editor.lane_id,
-                    curve: editor.curve.clone(),
-                });
+            state.emit(crate::shell::intent::UiIntent::SetAutomationCurve {
+                lane_id: editor.lane_id,
+                curve: editor.curve.clone(),
+            });
         }
 
         panel.add(column);
         panel.set_min_size(size);
         ui.add(panel);
-        state.ui.automation_editor = Some(editor);
+        state.automation_editor = Some(editor);
         ui
     }
 }
@@ -299,7 +277,7 @@ impl CoreAutomationEditor {
 pub struct BuilderAutomationEditorRegion;
 
 impl BuilderAutomationEditorRegion {
-    pub fn draw(&self, state: &mut crate::shell::CoreUiState<'_>, ui: UiBuilder) -> UiBuilder {
+    pub fn draw(&self, state: &mut AppStateData, ui: UiBuilder) -> UiBuilder {
         CoreAutomationEditor.draw_region(state, ui)
     }
 }

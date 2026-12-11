@@ -6,7 +6,7 @@
 use crate::PACK;
 use crate::app::TOP_BAR_HEIGHT;
 use crate::shell::intent::UiIntent;
-use crate::state::ui_state::CoreUiState;
+use crate::state::AppStateData;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::shell_widgets::icons::Icon;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
@@ -34,24 +34,10 @@ impl TopBar for CoreTopBar {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        let host = cx
-            .state::<crate::HostUiContext>()
-            .ok_or_else(|| crate::ExtensionError::new("host UI context missing"))?;
-        let result = host
-            .with_frame(|frame| -> Result<_, crate::ExtensionError> {
-                let mut state = crate::state::CoreUiState {
-                    ui: &mut app_data,
-                    doc: &frame.doc,
-                    runtime: &frame.runtime,
-                    ctx: &frame.ctx,
-                };
-                self.draw_pane(&mut ui, &mut state);
-                Ok(ui)
-            })
-            .ok_or_else(|| crate::ExtensionError::new("host UI frame missing"))??;
-        cx.extension(crate::AppStateEp).set(app_data).await?;
-        Ok(result)
+        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        self.draw_pane(&mut ui, &mut state);
+        cx.extension(crate::AppStateEp).set(state).await?;
+        Ok(ui)
     }
 }
 
@@ -68,7 +54,7 @@ use crate::draw_helpers::{
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreTopBar {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
         let width = ui.available_size().x;
 
         let size = vec2(width, TOP_BAR_HEIGHT);
@@ -113,7 +99,7 @@ impl CoreTopBar {
         );
         row.overlay(file_label, label_rect);
         if file_response.pressed() {
-            state.ui.top_file_open = !state.ui.top_file_open;
+            state.top_file_open = !state.top_file_open;
         }
         row.spacer(vec2(16.0, 0.0));
 
@@ -128,7 +114,7 @@ impl CoreTopBar {
             notwig_ui::widgets::tooltip(&mut row, &play, if playing { "Pause" } else { "Play" });
         }
         if play.pressed() {
-            state.ui.emit(if playing {
+            state.emit(if playing {
                 UiIntent::Pause
             } else {
                 UiIntent::Play
@@ -139,7 +125,7 @@ impl CoreTopBar {
             notwig_ui::widgets::tooltip(&mut row, &stop, "Stop");
         }
         if stop.pressed() {
-            state.ui.emit(UiIntent::Stop);
+            state.emit(UiIntent::Stop);
         }
         let record = top_icon_button(
             &mut row,
@@ -151,7 +137,7 @@ impl CoreTopBar {
             notwig_ui::widgets::tooltip(&mut row, &record, "Record");
         }
         if record.pressed() {
-            state.ui.emit(UiIntent::ToggleRecord);
+            state.emit(UiIntent::ToggleRecord);
         }
         if state.doc.transport.recording {
             row.paint_rect_at(
@@ -172,7 +158,7 @@ impl CoreTopBar {
             notwig_ui::widgets::tooltip(&mut row, &loop_button, "Loop");
         }
         if loop_button.pressed() {
-            state.ui.emit(UiIntent::ToggleLoop);
+            state.emit(UiIntent::ToggleLoop);
         }
         let metronome = top_icon_button(
             &mut row,
@@ -184,7 +170,7 @@ impl CoreTopBar {
             notwig_ui::widgets::tooltip(&mut row, &metronome, "Metronome");
         }
         if metronome.pressed() {
-            state.ui.emit(UiIntent::ToggleMetronome);
+            state.emit(UiIntent::ToggleMetronome);
         }
 
         let left_used = 8.0 + 64.0 + 4.0 + 5.0 * 30.0 + 8.0;
@@ -199,21 +185,21 @@ impl CoreTopBar {
             );
             ui_scope!(row.row(6.0, Padding::symmetric(8.0, 2.0)), {
                 if cpu_widget(row, state.runtime.cpu_load.unwrap_or_default()).pressed() {
-                    state.ui.dsp_open = true;
+                    state.dsp_open = true;
                 }
                 row.spacer(vec2(10.0, 0.0));
                 let mut tempo = state.doc.meta.tempo_bpm;
                 let tempo_response =
                     notwig_ui::widgets::drag_value(row, "top.tempo", &mut tempo, 0.1);
                 if tempo_response.dragged() {
-                    state.ui.emit(UiIntent::SetTempo(tempo));
+                    state.emit(UiIntent::SetTempo(tempo));
                 }
                 row.spacer(vec2(25.0, 0.0));
                 let mut numerator = f64::from(state.doc.meta.time_sig_num);
                 let numerator_response =
                     notwig_ui::widgets::drag_value(row, "top.numerator", &mut numerator, 0.05);
                 if numerator_response.dragged() {
-                    state.ui.emit(UiIntent::SetTimeSignature {
+                    state.emit(UiIntent::SetTimeSignature {
                         numerator: (numerator.round() as u8).clamp(1, 32),
                         denominator: state.doc.meta.time_sig_den,
                     });
@@ -233,7 +219,6 @@ impl CoreTopBar {
                     .position(|value| *value == state.doc.meta.time_sig_den)
                     .unwrap_or(2);
                 let (mut denominator_index, mut denominator_open) = state
-                    .ui
                     .combo_states
                     .get("top.denominator")
                     .copied()
@@ -247,12 +232,12 @@ impl CoreTopBar {
                     32.0,
                 );
                 if denominator_index != denominator_initial {
-                    state.ui.emit(UiIntent::SetTimeSignature {
+                    state.emit(UiIntent::SetTimeSignature {
                         numerator: state.doc.meta.time_sig_num,
                         denominator: denominator_values[denominator_index.min(5)],
                     });
                 }
-                state.ui.combo_states.insert(
+                state.combo_states.insert(
                     "top.denominator".to_owned(),
                     (denominator_index, denominator_open),
                 );
@@ -283,9 +268,9 @@ impl CoreTopBar {
         bar.set_min_size(size);
         ui.add(bar);
 
-        if state.ui.top_file_open {
+        if state.top_file_open {
             if ui.input().key_escape {
-                state.ui.top_file_open = false;
+                state.top_file_open = false;
             } else {
                 file_menu(ui, state, file_response.rect);
             }

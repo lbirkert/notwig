@@ -1,5 +1,7 @@
 use egui::{Key, Modifiers};
 
+use teilbar::prelude::UiInput;
+
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
 )]
@@ -35,12 +37,12 @@ impl KeyChord {
     }
 
     #[must_use]
-    pub fn is_pressed(self, input: &egui::InputState) -> bool {
-        input.key_pressed(self.key)
-            && input.modifiers.command == self.command
-            && (input.modifiers.ctrl && !input.modifiers.command) == self.ctrl
-            && input.modifiers.alt == self.alt
-            && input.modifiers.shift == self.shift
+    pub fn is_pressed(self, input: &UiInput) -> bool {
+        input.pressed_keys.contains(&self.key)
+            && input.command == self.command
+            && (input.ctrl && !input.command) == self.ctrl
+            && input.alt == self.alt
+            && input.shift == self.shift
     }
 
     #[must_use]

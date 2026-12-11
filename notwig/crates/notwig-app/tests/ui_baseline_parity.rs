@@ -12,7 +12,7 @@
 use egui::{RawInput, Rect, pos2, vec2};
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_ext_core::{AppStateEp, AppUiState, HostUiContext, RuntimeView, block_on};
+use notwig_ext_core::{AppStateEp, AppUiState, RuntimeView, block_on};
 use teilbar_ui::{UiBuilder, UiHost};
 
 struct Image {
@@ -145,12 +145,11 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
     )
     .unwrap();
     let runtime = RuntimeView::default();
-    let state = AppUiState::default();
-    let host = HostUiContext::default();
-    host.set_frame(doc.clone(), runtime.clone(), ctx.clone());
+    let mut state = AppUiState::default();
+    state.doc = doc.clone();
+    state.runtime = runtime.clone();
     let ext_runtime = teilbar::Runtime::builder(teilbar::RuntimeConfig::default())
         .add_internal(notwig_ext_core::PACK, notwig_ext_core::build)
-        .with_state(host)
         .build()
         .expect("runtime");
     let cx = ext_runtime.context();
@@ -311,12 +310,11 @@ fn capture_current_triangles() {
     )
     .unwrap();
     let runtime = RuntimeView::default();
-    let state = AppUiState::default();
-    let host = HostUiContext::default();
-    host.set_frame(doc.clone(), runtime.clone(), ctx.clone());
+    let mut state = AppUiState::default();
+    state.doc = doc.clone();
+    state.runtime = runtime.clone();
     let ext_runtime = teilbar::Runtime::builder(teilbar::RuntimeConfig::default())
         .add_internal(notwig_ext_core::PACK, notwig_ext_core::build)
-        .with_state(host)
         .build()
         .unwrap();
     let cx = ext_runtime.context();
