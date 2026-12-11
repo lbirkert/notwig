@@ -18,7 +18,7 @@ use crate::engine_process::{EngineClient, EngineEvent};
 use eframe::egui;
 use notwig_core::protocol::CommandPayload;
 use notwig_core::{AssetId, DeviceId, TimeMus};
-use notwig_shell::{AppUiState, DropAudioTarget, RecentProjectView, RuntimeView, UiIntent};
+use notwig_ext_core::{AppUiState, DropAudioTarget, RecentProjectView, RuntimeView, UiIntent};
 
 #[cfg(target_arch = "wasm32")]
 use crate::web::storage::{ProjectHandle, StorageEvent};
@@ -60,7 +60,7 @@ pub fn run(initial: Option<PathBuf>) -> Result<(), String> {
         "Notwig",
         options,
         Box::new(move |cc| {
-            notwig_shell::configure(&cc.egui_ctx);
+            notwig_ext_core::configure(&cc.egui_ctx);
             Ok(Box::new(NotwigApp::new(initial)))
         }),
     )
@@ -113,7 +113,7 @@ pub struct NotwigApp {
     #[cfg(target_arch = "wasm32")]
     audio: Option<AudioService>,
     audio_settings: crate::audio::AudioSettings,
-    audio_options: Vec<notwig_shell::AudioDriverView>,
+    audio_options: Vec<notwig_ext_core::AudioDriverView>,
     recording: Option<ActiveRecording>,
     fallback_playhead: f64,
     meter_smoother: MeterSmoother,
@@ -337,7 +337,7 @@ impl NotwigApp {
     }
 
     pub fn configure(&mut self, ctx: &egui::Context) {
-        notwig_shell::configure(ctx);
+        notwig_ext_core::configure(ctx);
     }
 
     pub fn enable_audio(&mut self) {
@@ -347,11 +347,11 @@ impl NotwigApp {
 
     fn extension_info_view(
         info: &notwig_ext_core::ExtensionInfo,
-    ) -> notwig_shell::ExtensionInfoView {
+    ) -> notwig_ext_core::ExtensionInfoView {
         use notwig_ext_core::ExtensionStatus;
-        use notwig_shell::ExtensionStatusView;
+        use notwig_ext_core::ExtensionStatusView;
 
-        notwig_shell::ExtensionInfoView {
+        notwig_ext_core::ExtensionInfoView {
             id: info.id.clone(),
             name: info.name.clone(),
             vendor: info.vendor.clone(),
@@ -374,8 +374,8 @@ impl NotwigApp {
 
     fn extension_index_view(
         entry: &notwig_ext_core::ExtensionIndexEntry,
-    ) -> notwig_shell::ExtensionIndexEntryView {
-        notwig_shell::ExtensionIndexEntryView {
+    ) -> notwig_ext_core::ExtensionIndexEntryView {
+        notwig_ext_core::ExtensionIndexEntryView {
             id: entry.id.clone(),
             name: entry.name.clone(),
             vendor: entry.vendor.clone(),
@@ -383,7 +383,7 @@ impl NotwigApp {
             urls: entry
                 .urls
                 .iter()
-                .map(|url| notwig_shell::ExtensionIndexUrlView {
+                .map(|url| notwig_ext_core::ExtensionIndexUrlView {
                     url: url.url.clone(),
                     hash: url.hash.clone(),
                     size: url.size,
@@ -393,7 +393,7 @@ impl NotwigApp {
             devices: entry
                 .devices
                 .iter()
-                .map(|device| notwig_shell::ExtensionIndexDeviceView {
+                .map(|device| notwig_ext_core::ExtensionIndexDeviceView {
                     name: device.name.clone(),
                     type_id: device.type_id.clone(),
                 })
@@ -437,7 +437,7 @@ impl NotwigApp {
         let project_picker =
             self.web_picker
                 .as_ref()
-                .map(|picker| notwig_shell::ProjectPickerView {
+                .map(|picker| notwig_ext_core::ProjectPickerView {
                     epoch: picker.epoch,
                     action: picker.action,
                     projects: picker.projects.clone(),
@@ -503,7 +503,7 @@ impl NotwigApp {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn recovery_view(&self) -> Option<notwig_shell::RecoveryView> {
+    fn recovery_view(&self) -> Option<notwig_ext_core::RecoveryView> {
         if !self.workspace.recovery_offered {
             return None;
         }
@@ -511,13 +511,13 @@ impl NotwigApp {
             .workspace
             .recovery_candidates
             .iter()
-            .map(|candidate| notwig_shell::RecoveryCandidateView {
+            .map(|candidate| notwig_ext_core::RecoveryCandidateView {
                 bundle: candidate.bundle.clone(),
                 project_name: candidate.project_name.clone(),
                 autosave_count: candidate.autosave_count,
             })
             .collect();
-        Some(notwig_shell::RecoveryView {
+        Some(notwig_ext_core::RecoveryView {
             project_name: self.workspace.doc.meta.name.clone(),
             bundle: self.workspace.bundle.clone(),
             error: self.recovery_error.clone(),
@@ -833,7 +833,7 @@ impl eframe::App for NotwigApp {
             let ui = &mut self.ui;
             let doc = &self.workspace.doc;
             ui.prepare_frame(ctx, doc, &runtime);
-            let mut state = notwig_shell::CoreUiState {
+            let mut state = notwig_ext_core::CoreUiState {
                 ui,
                 doc,
                 runtime: &runtime,
@@ -846,7 +846,7 @@ impl eframe::App for NotwigApp {
                     // Teilbar's host installs its own default assets at the start
                     // of `show`; reinstall Notwig's fonts (including Lucide)
                     // before any pane is built.
-                    notwig_shell::update_ui_assets(ctx.pixels_per_point());
+                    notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
                     let cx = notwig_ext_core::current_cx()
                         .expect("root extension requires a frame context");
                     match notwig_ext_core::block_on(
@@ -864,7 +864,7 @@ impl eframe::App for NotwigApp {
         for action in actions {
             if let Some(command_id) = action.id.strip_prefix("command:") {
                 let context =
-                    notwig_shell::command_context(&self.ui, &self.workspace.doc, &runtime);
+                    notwig_ext_core::command_context(&self.ui, &self.workspace.doc, &runtime);
                 intents.push(UiIntent::RunExtensionCommand {
                     command_id: command_id.to_owned(),
                     context,

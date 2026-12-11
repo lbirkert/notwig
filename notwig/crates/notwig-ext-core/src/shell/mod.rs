@@ -17,7 +17,7 @@ pub mod format;
 pub mod intent;
 pub mod regions;
 pub mod runtime;
-pub mod state;
+
 pub mod ui_state;
 pub mod waveform;
 pub mod widgets;
@@ -50,18 +50,21 @@ pub fn open_device_browser(
     ui.open_device_browser(track_id, chain_id, index);
 }
 
+pub use crate::arranger::BuilderArrangerRegion;
 pub use crate::arranger::edit::{clamp_node_shift, paste_target};
-pub use crate::arranger::region::BuilderArrangerRegion;
-pub use crate::audio_editor::region::{AUDIO_SUB_EDITOR_LEAF_PREFIX, BuilderAudioEditorRegion};
+pub use crate::audio_editor::{AUDIO_SUB_EDITOR_LEAF_PREFIX, BuilderAudioEditorRegion};
 pub use crate::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
 pub use crate::automation::AutomationEditorState;
-pub use crate::automation::region::BuilderAutomationEditorRegion;
+pub use crate::automation_editor::BuilderAutomationEditorRegion;
 pub use crate::chrome::{AppUiState, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH};
-pub use crate::device_editor::region::{BuilderDeviceEditorRegion, DEVICE_PANEL_LEAF_PREFIX};
-pub use crate::info::region::BuilderSidebarRegion;
+pub use crate::device_editor::{BuilderDeviceEditorRegion, DEVICE_PANEL_LEAF_PREFIX};
+pub use crate::midi_editor::BuilderMidiEditorRegion;
 pub use crate::midi_editor::MidiEditorState;
-pub use crate::midi_editor::region::BuilderMidiEditorRegion;
 pub use crate::settings::SettingsCategory;
+pub use crate::sidebar::BuilderSidebarRegion;
+pub use crate::state::{
+    EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
+};
 pub use commands::{CommandRegistry, KeyChord, ShortcutCommand, Shortcuts};
 pub use format::{format_db, format_param};
 pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};
@@ -73,9 +76,6 @@ pub use runtime::{
     ExtensionStatusView, MAX_AUDIO_BLOCK_SIZE, MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY,
     MeterValues, PluginEntry, ProjectPickerAction, ProjectPickerView, RecentProjectView,
     RecordingTakeView, RecoveryCandidateView, RecoveryView, RuntimeView,
-};
-pub use state::{
-    EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
 };
 pub use ui_state::CoreUiState;
 

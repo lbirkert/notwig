@@ -25,7 +25,7 @@ pub struct AudioSettings {
     #[serde(default = "default_low_latency_monitoring")]
     pub low_latency_monitoring: bool,
     #[serde(default)]
-    pub channels: Vec<notwig_shell::AudioChannelConfig>,
+    pub channels: Vec<notwig_ext_core::AudioChannelConfig>,
     #[serde(default)]
     pub master_output: Option<String>,
 }
@@ -59,18 +59,18 @@ pub(crate) fn default_driver_name() -> String {
 }
 
 pub fn settings_view(
-    drivers: Vec<notwig_shell::AudioDriverView>,
+    drivers: Vec<notwig_ext_core::AudioDriverView>,
     settings: &AudioSettings,
     error: Option<String>,
-) -> notwig_shell::AudioSettingsView {
+) -> notwig_ext_core::AudioSettingsView {
     let warning = if settings.device == SYSTEM_OUT_DEVICE_ID {
         Some(SYSTEM_OUT_WARNING.to_string())
     } else {
         None
     };
-    notwig_shell::AudioSettingsView {
+    notwig_ext_core::AudioSettingsView {
         drivers,
-        current: notwig_shell::AudioSettingsValue {
+        current: notwig_ext_core::AudioSettingsValue {
             driver: settings.driver.clone(),
             device: settings.device.clone(),
             sample_rate: settings
@@ -123,7 +123,7 @@ pub(super) fn supported_sample_rates(device: &cpal::Device) -> Vec<u32> {
     rates.into_iter().collect()
 }
 
-pub(super) fn system_out_device(host: &cpal::Host) -> notwig_shell::AudioDeviceView {
+pub(super) fn system_out_device(host: &cpal::Host) -> notwig_ext_core::AudioDeviceView {
     let (output_channels, sample_rates) = host.default_output_device().map_or_else(
         || (2, COMMON_SAMPLE_RATES.to_vec()),
         |device| {
@@ -139,7 +139,7 @@ pub(super) fn system_out_device(host: &cpal::Host) -> notwig_shell::AudioDeviceV
     let input_channels = host
         .default_input_device()
         .map_or(0, |device| input_channel_count(&device));
-    notwig_shell::AudioDeviceView {
+    notwig_ext_core::AudioDeviceView {
         id: SYSTEM_OUT_DEVICE_ID.to_string(),
         label: SYSTEM_OUT_LABEL.to_string(),
         input_channels,
@@ -265,7 +265,7 @@ pub(super) fn output_route(
     };
     let Some(channel) = settings.channels.iter().find(|channel| {
         channel.id == id
-            && channel.direction == notwig_shell::AudioChannelDirection::Output
+            && channel.direction == notwig_ext_core::AudioChannelDirection::Output
             && channel.driver == settings.driver
             && channel.device == settings.device
     }) else {

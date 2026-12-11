@@ -1,7 +1,7 @@
 //! Side-by-side egui and `UiBuilder` showcase.
 
 use eframe::egui;
-use notwig_shell::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
+use notwig_ext_core::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use notwig_ui::Renderer;
 use notwig_ui::widgets;
 use teilbar_ui;
@@ -309,7 +309,7 @@ pub fn show_builder(
     renderer: &Renderer,
     state: &mut BuilderState,
 ) {
-    notwig_shell::update_ui_assets(ctx.pixels_per_point());
+    notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
     // The builder lives in local coordinates; translate screen pointer input
     // before hit-testing so windows can span the full showcase window.
     let mut input = UiHost::input(ctx);
@@ -324,7 +324,7 @@ pub fn show_builder(
         egui::Rect::from_min_size(egui::Pos2::ZERO, rect.size()),
         input,
     );
-    let theme = notwig_shell::Theme::default();
+    let theme = notwig_ext_core::Theme::default();
     let body = UiTextStyle {
         font: UiFont::proportional(12.5),
         color: theme.text,

@@ -28,7 +28,7 @@ impl AudioEditorBottomPanel for CoreAudioEditorBottomPanel {
         let drawn = crate::core_ui_state::<crate::shell::CoreUiState<'_>, _>(|state| {
             let ui = slot.take().expect("ui already taken");
             Some(Ok(
-                crate::audio_editor::region::BuilderAudioEditorRegion.draw(state, ui)
+                crate::audio_editor::CoreAudioEditor::default().draw_region(state, ui)
             ))
         });
         drawn

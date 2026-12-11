@@ -91,12 +91,12 @@ impl AudioService {
             channels: config.channels,
             block_size: settings.block_size,
             error: None,
-            dsp: notwig_shell::DspAnalysisView {
+            dsp: notwig_ext_core::DspAnalysisView {
                 sample_rate: config.sample_rate,
                 block_size: settings.block_size,
                 deadline_ms,
                 history: Vec::with_capacity(DSP_HISTORY),
-                ..notwig_shell::DspAnalysisView::default()
+                ..notwig_ext_core::DspAnalysisView::default()
             },
             load_ms_history: Vec::with_capacity(DSP_HISTORY),
             jitter_history: Vec::with_capacity(DSP_HISTORY),
@@ -241,7 +241,7 @@ impl AudioService {
         self.input_hub.take_error()
     }
 
-    pub fn available_input_options() -> Vec<notwig_shell::AudioInputView> {
+    pub fn available_input_options() -> Vec<notwig_ext_core::AudioInputView> {
         available_input_options()
     }
 
@@ -250,7 +250,7 @@ impl AudioService {
         crate::audio_input::prepare_input_options();
     }
 
-    pub fn available_options() -> Vec<notwig_shell::AudioDriverView> {
+    pub fn available_options() -> Vec<notwig_ext_core::AudioDriverView> {
         let mut drivers = Vec::new();
         for host_id in cpal::available_hosts() {
             let Ok(host) = cpal::host_from_id(host_id) else {
@@ -263,7 +263,7 @@ impl AudioService {
                         continue;
                     };
                     let name = description.name().to_string();
-                    device_views.push(notwig_shell::AudioDeviceView {
+                    device_views.push(notwig_ext_core::AudioDeviceView {
                         id: name.clone(),
                         label: name,
                         input_channels: input_channel_count(&device),
@@ -278,7 +278,7 @@ impl AudioService {
             } else {
                 host_id.name().to_string()
             };
-            drivers.push(notwig_shell::AudioDriverView {
+            drivers.push(notwig_ext_core::AudioDriverView {
                 id: host_id.name().to_string(),
                 label,
                 devices: device_views,
@@ -289,10 +289,10 @@ impl AudioService {
             // Some browsers do not expose the WebAudio host until an
             // AudioContext exists, but the host itself still works. Keep a
             // synthetic entry so the settings page can open the driver.
-            drivers.push(notwig_shell::AudioDriverView {
+            drivers.push(notwig_ext_core::AudioDriverView {
                 id: "WebAudio".into(),
                 label: "Web Audio".into(),
-                devices: vec![notwig_shell::AudioDeviceView {
+                devices: vec![notwig_ext_core::AudioDeviceView {
                     id: "Default Device".into(),
                     label: "Default Output".into(),
                     input_channels: 2,

@@ -9,7 +9,7 @@ use notwig_core::DeviceKind;
 use notwig_engine::plugins::{
     PluginCache, PluginDescriptor, PluginError, PluginHost, PluginMetadata, PluginProbe,
 };
-use notwig_shell::PluginEntry;
+use notwig_ext_core::PluginEntry;
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 

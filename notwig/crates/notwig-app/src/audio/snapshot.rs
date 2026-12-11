@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use notwig_core::{DeviceId, RtEvent, TrackId};
 use notwig_engine::Engine;
 use notwig_ext_core::DeviceMeterSnapshot;
-use notwig_shell::MeterValues;
+use notwig_ext_core::MeterValues;
 
 use crate::clock::Instant;
 
@@ -45,7 +45,7 @@ pub struct AudioSnapshot {
     /// should reopen it so settings and device metadata stay in sync.
     #[serde(default)]
     pub device_changed: bool,
-    pub dsp: notwig_shell::DspAnalysisView,
+    pub dsp: notwig_ext_core::DspAnalysisView,
     pub(crate) load_ms_history: Vec<f32>,
     pub(crate) jitter_history: Vec<f32>,
 }

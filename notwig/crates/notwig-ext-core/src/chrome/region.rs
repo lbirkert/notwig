@@ -109,9 +109,9 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     let notes = state.ui.state.notifications.clone();
     for (index, note) in notes.iter().enumerate() {
         let color = match note.kind {
-            crate::shell::state::NotificationKind::Info => theme.text_muted,
-            crate::shell::state::NotificationKind::Warning => theme.accent,
-            crate::shell::state::NotificationKind::Error => UiColor::rgb(240, 120, 110),
+            crate::state::NotificationKind::Info => theme.text_muted,
+            crate::state::NotificationKind::Warning => theme.accent,
+            crate::state::NotificationKind::Error => UiColor::rgb(240, 120, 110),
         };
         let has_bar = note.progress.is_some() || note.indeterminate;
         let height = if has_bar { 56.0 } else { 40.0 };

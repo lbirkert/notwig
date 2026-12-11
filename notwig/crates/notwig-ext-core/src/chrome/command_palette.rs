@@ -7,7 +7,7 @@ use notwig_ext_core::{
 use crate::shell::commands::ShortcutCommand;
 use crate::shell::intent::UiIntent;
 use crate::shell::runtime::RuntimeView;
-use crate::shell::state::OpenedEditor;
+use crate::state::OpenedEditor;
 
 use super::AppUiState;
 

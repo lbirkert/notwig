@@ -1,6 +1,6 @@
 use egui::Context;
 use egui::emath::vec2;
-use notwig_shell::ui_layout::{Length, Padding, PlacedKind, SizePolicy, UiNode};
+use notwig_ext_core::ui_layout::{Length, Padding, PlacedKind, SizePolicy, UiNode};
 use notwig_ui::Renderer;
 
 fn renderer() -> Renderer {
@@ -51,7 +51,7 @@ fn scroll_keeps_content_larger_than_viewport() {
         UiNode::spacer(vec2(10.0, 50.0)),
     ])
     .with_gap(0.0);
-    let root = UiNode::scroll(notwig_shell::ui_layout::Axis::Vertical, content)
+    let root = UiNode::scroll(notwig_ext_core::ui_layout::Axis::Vertical, content)
         .with_size(SizePolicy::fixed(vec2(100.0, 60.0)));
     let scene = renderer().layout(&root, vec2(100.0, 60.0));
     let PlacedKind::Scroll { content_size, .. } = scene.root.kind else {

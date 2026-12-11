@@ -12,9 +12,9 @@ use super::region::{
 };
 use super::region::{settings_category_label, settings_nav_item};
 use crate::shell::intent::UiIntent;
-use crate::shell::state::OpenedEditor;
 use crate::shell::ui_state::CoreUiState;
 use crate::shell::widgets::icons::Icon;
+use crate::state::OpenedEditor;
 
 fn icon_style(theme: Theme, selected: bool) -> UiTextStyle {
     UiTextStyle {

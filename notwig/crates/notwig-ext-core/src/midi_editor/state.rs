@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use notwig_core::edit::{Selection, TimeSelection};
 use notwig_core::{ClipId, Norm01, NoteEntity, NoteId, RangeMus, TimeMus, TrackId};
 
-use crate::shell::state::{SelectionGroup, Viewport};
 use crate::shell::widgets::beats_to_time;
+use crate::state::{SelectionGroup, Viewport};
 
 use super::model::Pitch;
 

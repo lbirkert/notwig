@@ -7,8 +7,8 @@ use notwig_core::{ProjectDoc, TrackId};
 use crate::shell::drop_target::DragPreview;
 use crate::shell::intent::{DropAudioTarget, UiIntent};
 use crate::shell::runtime::RuntimeView;
-use crate::shell::state::NotificationKind;
 use crate::shell::widgets::beats_to_time;
+use crate::state::NotificationKind;
 
 use super::AppUiState;
 
@@ -24,8 +24,8 @@ impl AppUiState {
         }
         let clip = doc.arranger.clips.get(&state.clip_id)?;
         let ppb = state.viewport.pixels_per_beat.clamp(
-            crate::shell::state::Viewport::MIN_PPB,
-            crate::shell::state::Viewport::MAX_PPB,
+            crate::state::Viewport::MIN_PPB,
+            crate::state::Viewport::MAX_PPB,
         );
         let snap = self.state.snap;
         let absolute = snap.snap(

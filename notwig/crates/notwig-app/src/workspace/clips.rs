@@ -4,7 +4,7 @@ use notwig_core::ids::Clip as ClipMarker;
 use notwig_core::protocol::CommandPayload;
 use notwig_core::sequencer::MidiClipData;
 use notwig_core::{AssetId, ClipId, ClipPayload, Db, Id, TrackId};
-use notwig_shell::Clipboard;
+use notwig_ext_core::Clipboard;
 use uuid::Uuid;
 
 use super::{DocumentEdit, UndoPolicy, Workspace};

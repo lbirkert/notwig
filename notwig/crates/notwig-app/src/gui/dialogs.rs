@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 
 use notwig_core::TimeMus;
-use notwig_shell::NotificationKind;
+use notwig_ext_core::NotificationKind;
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::platform::save_file;
@@ -22,7 +22,7 @@ pub(super) enum DialogAction {
     Render {
         start: TimeMus,
         end: TimeMus,
-        options: notwig_shell::ExportOptions,
+        options: notwig_ext_core::ExportOptions,
     },
     ImportAudio,
     ImportExtensionZip,

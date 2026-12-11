@@ -2,8 +2,8 @@
 
 use egui::{Rect, pos2, vec2};
 use notwig_ext_core::teilbar_ext::ExtensionPoint;
+use notwig_ext_core::ui_layout::{PlacedKind, PlacedNode};
 use notwig_ext_core::{PACK, TopBarEp, block_on};
-use notwig_shell::ui_layout::{PlacedKind, PlacedNode};
 use teilbar::{Runtime, RuntimeConfig};
 use teilbar_ui::{UiBuilder, UiInput};
 
@@ -28,7 +28,7 @@ fn chrome_pane_point_draws_host_content() {
     use notwig_core::ids::{DeviceChain, Track};
     use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
     use notwig_ext_core::with_core_ui_state_ptr;
-    use notwig_shell::{AppUiState, CoreUiState, RuntimeView};
+    use notwig_ext_core::{AppUiState, CoreUiState, RuntimeView};
     use uuid::Uuid;
 
     fn id<T>(n: u128) -> Id<T> {
@@ -129,8 +129,8 @@ fn core_pack_defines_and_implements_every_pane_point() {
 fn host_point_can_read_the_host_core_ui_state() {
     use notwig_core::ids::{DeviceChain, Track};
     use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
+    use notwig_ext_core::{AppUiState, CoreUiState, RuntimeView};
     use notwig_ext_core::{SidebarEp, core_ui_state, with_core_ui_state_ptr};
-    use notwig_shell::{AppUiState, CoreUiState, RuntimeView};
     use uuid::Uuid;
 
     fn id<T>(n: u128) -> Id<T> {

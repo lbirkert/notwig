@@ -181,9 +181,9 @@ fn reference_at(
 }
 
 fn builder_at(ctx: &egui::Context, input: UiInput, build: impl FnOnce(&mut UiBuilder)) -> Image {
-    notwig_shell::update_ui_assets(ctx.pixels_per_point());
+    notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
     let mut ui = UiBuilder::new(screen(), input);
-    let mut column = ui.column(0.0, notwig_shell::ui_layout::Padding::ZERO);
+    let mut column = ui.column(0.0, notwig_ext_core::ui_layout::Padding::ZERO);
     build(&mut column);
     column.set_min_size(screen().size());
     ui.add(column);
@@ -208,9 +208,9 @@ fn builder_at(ctx: &egui::Context, input: UiInput, build: impl FnOnce(&mut UiBui
 }
 
 fn builder(ctx: &egui::Context, build: impl FnOnce(&mut UiBuilder)) -> Image {
-    notwig_shell::update_ui_assets(ctx.pixels_per_point());
+    notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
     let mut ui = UiBuilder::new(screen(), UiInput::default());
-    let mut column = ui.column(0.0, notwig_shell::ui_layout::Padding::ZERO);
+    let mut column = ui.column(0.0, notwig_ext_core::ui_layout::Padding::ZERO);
     build(&mut column);
     column.set_min_size(screen().size());
     ui.add(column);
@@ -250,7 +250,7 @@ fn difference(left: &Image, right: &Image) -> (usize, usize) {
 #[test]
 fn button_hover_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let pointer = pos2(20.0, 10.0);
     let reference = reference_at(
@@ -281,7 +281,7 @@ fn button_hover_pixels_match_egui() {
 #[test]
 fn button_pressed_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let pointer = pos2(20.0, 10.0);
     let press = egui::Event::PointerButton {
@@ -320,7 +320,7 @@ fn button_pressed_pixels_match_egui() {
 #[test]
 fn button_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference(&ctx, |ui| {
         ui.button("Click me");
@@ -338,7 +338,7 @@ fn button_pixels_match_egui() {
 #[test]
 fn label_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference(&ctx, |ui| {
         ui.label("Hello, Notwig");
@@ -356,7 +356,7 @@ fn label_pixels_match_egui() {
 #[test]
 fn checkbox_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference(&ctx, |ui| {
         ui.checkbox(&mut true.clone(), "Checkbox");
@@ -374,7 +374,7 @@ fn checkbox_pixels_match_egui() {
 #[test]
 fn radio_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference(&ctx, |ui| {
         ui.radio(false, "Choice");
@@ -392,7 +392,7 @@ fn radio_pixels_match_egui() {
 #[test]
 fn progress_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference(&ctx, |ui| {
         ui.add(egui::ProgressBar::new(0.5).desired_width(220.0));
@@ -410,7 +410,7 @@ fn progress_pixels_match_egui() {
 #[test]
 fn selectable_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference(&ctx, |ui| {
         ui.selectable_label(true, "Selected");
@@ -428,7 +428,7 @@ fn selectable_pixels_match_egui() {
 #[test]
 fn slider_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference(&ctx, |ui| {
         ui.add(egui::Slider::new(&mut 0.5_f32, 0.0..=1.0).show_value(false));
@@ -446,7 +446,7 @@ fn slider_pixels_match_egui() {
 #[test]
 fn spinner_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference(&ctx, |ui| {
         ui.spinner();
@@ -464,7 +464,7 @@ fn spinner_pixels_match_egui() {
 #[test]
 fn vertical_slider_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference(&ctx, |ui| {
         ui.add(egui::Slider::new(&mut 0.5_f32, 0.0..=1.0).vertical());
@@ -486,7 +486,7 @@ fn vertical_slider_pixels_match_egui() {
 fn showcase_screenshot_stays_close_to_egui() {
     use notwig_app::ui_showcase::{BuilderState, EguiState, show_builder, show_egui};
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(480.0, 900.0));
     let mut egui_state = EguiState::default();
@@ -539,7 +539,7 @@ fn showcase_screenshot_stays_close_to_egui() {
 #[test]
 fn wrapped_paragraph_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let text = "This is a longer paragraph used to verify wrapping. It should remain inside its column, break across multiple lines when the pane is narrow, and not overlap the controls that follow it.";
     let reference = reference(&ctx, |ui| {
@@ -558,7 +558,7 @@ fn wrapped_paragraph_pixels_match_egui() {
 #[test]
 fn multiline_text_edit_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let text = "first line\nsecond line";
     let reference = reference(&ctx, |ui| {
@@ -589,7 +589,7 @@ fn multiline_text_edit_pixels_match_egui() {
 #[test]
 fn group_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference(&ctx, |ui| {
         ui.group(|ui| {
@@ -611,7 +611,7 @@ fn group_pixels_match_egui() {
 #[test]
 fn hyperlink_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference(&ctx, |ui| {
         ui.hyperlink("Link");
@@ -629,7 +629,7 @@ fn hyperlink_pixels_match_egui() {
 #[test]
 fn grid_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference(&ctx, |ui| {
         egui::Grid::new("pixels.grid")
@@ -662,7 +662,7 @@ fn grid_pixels_match_egui() {
 #[test]
 fn hovered_button_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference_at(
         &ctx,
@@ -692,7 +692,7 @@ fn hovered_button_pixels_match_egui() {
 #[test]
 fn pressed_button_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference_at(
         &ctx,
@@ -730,7 +730,7 @@ fn pressed_button_pixels_match_egui() {
 #[test]
 fn hovered_checkbox_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference_at(
         &ctx,
@@ -765,7 +765,7 @@ fn hovered_checkbox_pixels_match_egui() {
 #[test]
 fn hovered_radio_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference_at(
         &ctx,
@@ -795,7 +795,7 @@ fn hovered_radio_pixels_match_egui() {
 #[test]
 fn hovered_text_edit_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let hovered_reference = reference_at(
         &ctx,
@@ -837,7 +837,7 @@ fn hovered_text_edit_pixels_match_egui() {
 #[test]
 fn hovered_slider_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference_at(
         &ctx,
@@ -867,7 +867,7 @@ fn hovered_slider_pixels_match_egui() {
 #[test]
 fn singleline_text_edit_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference(&ctx, |ui| {
         let mut text = "Text".to_string();
@@ -887,7 +887,7 @@ fn singleline_text_edit_pixels_match_egui() {
 #[test]
 fn hovered_vertical_slider_pixels_match_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let reference = reference_at(
         &ctx,
@@ -927,7 +927,7 @@ fn grid_primitive_matches_egui_baseline() {
     use teilbar_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 200.0));
     let output = ctx.run(
         RawInput {
@@ -973,7 +973,7 @@ fn scrollbar_primitive_matches_egui_baseline() {
     use teilbar_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 14.0));
     let output = ctx.run(
         RawInput {
@@ -1020,7 +1020,7 @@ fn panel_fill_primitive_matches_egui_baseline() {
     use teilbar_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 200.0));
     let output = ctx.run(
         RawInput {
@@ -1067,7 +1067,7 @@ fn ruler_primitive_matches_egui_baseline() {
     use teilbar_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 38.0));
     let output = ctx.run(
         RawInput {
@@ -1112,7 +1112,7 @@ fn ruler_primitive_matches_egui_baseline() {
 fn debug_combo_arrow_triangles() {
     use notwig_app::ui_showcase::{show_combo_builder, show_combo_egui};
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 80.0));
     let out = ctx.run(
         RawInput {
@@ -1176,7 +1176,7 @@ fn combo_box_matches_egui_baseline() {
     use teilbar_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 80.0));
     let output = ctx.run(
         RawInput {
@@ -1225,7 +1225,7 @@ fn combo_box_matches_egui_baseline() {
 #[test]
 fn combo_box_click_selects_option_like_egui() {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 160.0));
     let pointer = pos2(30.0, 12.0);
     let press = egui::Event::PointerButton {

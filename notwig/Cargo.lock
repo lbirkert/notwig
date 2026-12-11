@@ -2655,7 +2655,6 @@ dependencies = [
  "notwig-engine",
  "notwig-ext-core",
  "notwig-project",
- "notwig-shell",
  "notwig-ui",
  "postcard",
  "rfd",
@@ -2761,21 +2760,6 @@ dependencies = [
  "thiserror 2.0.21",
  "uuid",
  "zip",
-]
-
-[[package]]
-name = "notwig-shell"
-version = "0.1.0"
-dependencies = [
- "egui",
- "image",
- "notwig-core",
- "notwig-ext-core",
- "notwig-ui",
- "serde",
- "teilbar-ui",
- "thiserror 2.0.21",
- "uuid",
 ]
 
 [[package]]

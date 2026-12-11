@@ -5,7 +5,7 @@ use crate::shell::Clipboard;
 use crate::shell::commands::ShortcutCommand;
 use crate::shell::intent::UiIntent;
 use crate::shell::runtime::RuntimeView;
-use crate::shell::state::{EditFocus, OpenedEditor};
+use crate::state::{EditFocus, OpenedEditor};
 
 use super::AppUiState;
 

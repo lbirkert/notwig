@@ -12,7 +12,7 @@
 use egui::{RawInput, Rect, pos2, vec2};
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_shell::{AppUiState, CoreUiState, RuntimeView};
+use notwig_ext_core::{AppUiState, CoreUiState, RuntimeView};
 use teilbar_ui::{UiBuilder, UiHost};
 
 struct Image {
@@ -126,7 +126,7 @@ fn id<T>(n: u128) -> Id<T> {
 
 fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8> {
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     // epaint installs configured fonts on the first frame.
     let _ = ctx.run(RawInput::default(), |_| {});
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(width, height));
@@ -153,7 +153,7 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
             ..Default::default()
         },
         |ctx| {
-            notwig_shell::update_ui_assets(ctx.pixels_per_point());
+            notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
             let input = UiHost::input(ctx);
             let builder = UiBuilder::new(rect, input);
             let mut core_state = CoreUiState {
@@ -301,7 +301,7 @@ fn capture_current_triangles() {
     const W: f32 = 480.0;
     const H: f32 = 300.0;
     let ctx = egui::Context::default();
-    notwig_shell::configure(&ctx);
+    notwig_ext_core::configure(&ctx);
     let _ = ctx.run(RawInput::default(), |_| {});
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(W, H));
     let doc = ProjectDoc::new_template(
@@ -331,7 +331,7 @@ fn capture_current_triangles() {
             ..Default::default()
         },
         |ctx| {
-            notwig_shell::update_ui_assets(ctx.pixels_per_point());
+            notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
             let builder = UiBuilder::new(rect, UiHost::input(ctx));
             let mut core = CoreUiState {
                 ui: &mut state,

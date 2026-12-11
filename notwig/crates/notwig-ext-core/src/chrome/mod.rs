@@ -12,8 +12,8 @@ use crate::shell::commands::{CommandRegistry, Shortcuts};
 use crate::shell::drop_target::DragPreview;
 use crate::shell::intent::UiIntent;
 use crate::shell::runtime::RuntimeView;
-use crate::shell::state::{EditFocus, OpenedEditor, UiState};
 use crate::shell::theme;
+use crate::state::{EditFocus, OpenedEditor, UiState};
 
 pub(crate) mod chrome_drawers;
 mod command_palette;
@@ -589,8 +589,8 @@ impl AppUiState {
         let width = (self.timeline_width - self.arranger_header_width).max(1.0);
         self.state.viewport.start = notwig_core::TimeMus::zero();
         self.state.viewport.pixels_per_beat = (width / end as f32).clamp(
-            crate::shell::state::Viewport::MIN_PPB,
-            crate::shell::state::Viewport::MAX_PPB,
+            crate::state::Viewport::MIN_PPB,
+            crate::state::Viewport::MAX_PPB,
         );
     }
 

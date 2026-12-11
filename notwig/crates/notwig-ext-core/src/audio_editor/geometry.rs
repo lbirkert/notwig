@@ -5,8 +5,8 @@ use notwig_core::sequencer::{AudioClipData, AudioSlice};
 use notwig_core::{RangeMus, SliceId, TempoMap, TimeMus};
 
 use crate::shell::AppUiState;
-use crate::shell::state::SelectionGroup;
 use crate::shell::timeline::interaction::{snapped_start, trim_range};
+use crate::state::SelectionGroup;
 
 use super::model::{ClipLane, SliceModel, SliceSelection, emit_slices, lower_slice_plan};
 use super::state::{ClipEdge, ClipEdgeDrag, ClipEditorState, SliceDrag, SliceDragMode};

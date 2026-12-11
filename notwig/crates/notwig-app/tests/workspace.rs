@@ -2406,16 +2406,16 @@ fn device_bypass_does_not_request_an_engine_rebuild() {
 
 #[derive(Default)]
 struct TestClipboardProvider {
-    data: std::sync::Mutex<notwig_shell::Clipboard>,
+    data: std::sync::Mutex<notwig_ext_core::Clipboard>,
     text: std::sync::Mutex<Option<String>>,
 }
 
 impl notwig_ext_core::ClipboardProvider for TestClipboardProvider {
-    fn get(&self) -> notwig_shell::Clipboard {
+    fn get(&self) -> notwig_ext_core::Clipboard {
         self.data.lock().unwrap().clone()
     }
 
-    fn set(&self, clipboard: notwig_shell::Clipboard) {
+    fn set(&self, clipboard: notwig_ext_core::Clipboard) {
         *self.data.lock().unwrap() = clipboard;
     }
 
@@ -2432,11 +2432,11 @@ impl notwig_ext_core::ClipboardProvider for TestClipboardProvider {
 fn clipboard_provider_can_be_replaced() {
     let mut workspace = Workspace::new_empty().unwrap();
     workspace.set_clipboard_provider(Box::new(TestClipboardProvider::default()));
-    workspace.set_clipboard(notwig_shell::Clipboard::Curve(vec![
+    workspace.set_clipboard(notwig_ext_core::Clipboard::Curve(vec![
         notwig_core::CurvePoint::new(notwig_core::TimeMus::zero(), 0.5),
     ]));
     assert!(matches!(
         workspace.clipboard(),
-        notwig_shell::Clipboard::Curve(points) if points.len() == 1
+        notwig_ext_core::Clipboard::Curve(points) if points.len() == 1
     ));
 }

@@ -70,6 +70,8 @@ pub mod dsp_load;
 pub mod extension_bottom_panel;
 pub mod extensions;
 pub mod shell;
+pub use shell::*;
+pub mod state;
 
 pub mod info;
 
@@ -169,6 +171,7 @@ pub mod prelude {
 /// Builds the core extension pack from each domain module's `load` method.
 pub fn build(pack: &mut ExtensionPack) {
     commands::load(pack);
+    state::load(pack);
     app::load(pack);
     sidebar::load(pack);
     arranger::load(pack);

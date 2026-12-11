@@ -13,7 +13,7 @@ use notwig_core::{
 };
 use notwig_engine::EngineControl;
 use notwig_engine::plugins::{PluginDescriptor, PluginState};
-use notwig_shell::{PluginEntry, WaveformCache};
+use notwig_ext_core::{PluginEntry, WaveformCache};
 use uuid::Uuid;
 
 #[cfg(not(target_arch = "wasm32"))]

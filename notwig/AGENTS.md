@@ -135,6 +135,36 @@ This is the composition model. Do not reintroduce the old indirection.
    optional `load` third. An extension crate's `lib.rs` is wiring only; put
    `load`/`unload`/`reload` last.
 
+### 2.1 How to structure a UI extension precisely
+
+- One file per extension: the trait, the point and the `Core*` implementation
+  live together, in this order. The `draw` method is where the UI is built.
+- **The reader of `draw` must see the UI add-on directly.** Do not hide it
+  behind a trait object, a "drawer" registry, or a region abstraction. The only
+  indirection allowed is a *reusable* helper (e.g. waveform painting, a
+  reusable button) shared by several extensions.
+- Compose child extensions only through their points:
+  `cx.extension(ChildEp).draw(child)`. Never construct, store or call another
+  extension's concrete implementation or `Arc<dyn ...>` object.
+- Use `ui_scope!(ui.row(...), { ... })` and `ui_scope!(ui.column(...), { ... })`
+  for nested UI definitions. Do not hand-roll `let mut child = ui.row(...);
+  ...; ui.add(child)` chains.
+- It is fine to split a large `draw` into private helper methods on the same
+  extension struct in a separate `impl CoreX { ... }` block. Helpers must stay
+  on the extension instance and only build UI for that extension.
+- No `guest_egui`, no `PanelInput`/`PanelFrame`/panel-action helpers. Panels are
+  not a concept: `UiBuilder` is the drawing API and already provides input,
+  style, fonts and painting. Extensions draw into it directly.
+- Do not add shared state merely to pass data to a sub-extension. State is used
+  only when the drawing contract genuinely needs host-owned data that cannot
+  be passed as an argument; access it inline with the scoped-state bridge, not
+  through an extra helper.
+- Async trait methods may contain plain synchronous code. Never add fake
+  awaits such as `::core::future::ready(()).await`.
+- Start extension files with `use teilbar::prelude::*;`. The context type is
+  `ExtensionContext` and the macros (`teilbar_ext_trait`, `teilbar_ext_point`)
+  are imported from the prelude.
+
 ## 3. UI correctness checklist (regressions already seen)
 
 - No black gaps between panes: top bar → body → status, sidebar → arranger,

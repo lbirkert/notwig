@@ -2,7 +2,7 @@
 use egui::RawInput;
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_shell::{AppUiState, CoreUiState, RuntimeView};
+use notwig_ext_core::{AppUiState, CoreUiState, RuntimeView};
 use teilbar_ui::{UiBuilder, UiHost, advance_focus};
 use uuid::Uuid;
 
@@ -114,7 +114,7 @@ fn press_captures_active_and_focus_then_release_clears_active() {
     assert_eq!(host.state().active_id, None);
 }
 
-use notwig_shell::ui_layout::{Padding, PlacedKind, PlacedNode};
+use notwig_ext_core::ui_layout::{Padding, PlacedKind, PlacedNode};
 use notwig_ui::Renderer;
 
 fn find_label(node: &PlacedNode, text: &str) -> Option<egui::Rect> {
@@ -133,9 +133,9 @@ fn find_label(node: &PlacedNode, text: &str) -> Option<egui::Rect> {
 #[test]
 fn long_labels_wrap_to_the_available_width() {
     let context = egui::Context::default();
-    notwig_shell::configure(&context);
+    notwig_ext_core::configure(&context);
     let _ = context.run(RawInput::default(), |_| {});
-    notwig_shell::update_ui_assets(context.pixels_per_point());
+    notwig_ext_core::update_ui_assets(context.pixels_per_point());
     let renderer = Renderer::new(context);
     let text = "This is a long paragraph that must wrap across several lines without overlapping the controls below it.";
     let mut builder = UiBuilder::new(

@@ -1,5 +1,5 @@
 use egui::Rect;
-use notwig_shell::ui_layout::UiColor;
+use notwig_ext_core::ui_layout::UiColor;
 use notwig_ui::Renderer;
 use teilbar_ui::{UiBuilder, UiInput, UiShape};
 
