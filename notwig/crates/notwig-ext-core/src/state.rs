@@ -53,10 +53,6 @@ impl UiState {
     }
 }
 
-/// Typed application state shared with extensions.
-#[derive(Debug, Default)]
-pub struct AppStateValues(std::sync::Mutex<AppStateData>);
-
 /// Cloneable typed snapshot of the application state.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct AppStateData {
@@ -71,17 +67,6 @@ pub struct AppStateData {
     pub automation_editor: bool,
 }
 
-impl AppStateValues {
-    pub fn snapshot(&self) -> AppStateData {
-        self.0.lock().map_or_default(|state| state.clone())
-    }
-    pub fn update(&self, state: AppStateData) {
-        if let Ok(mut current) = self.0.lock() {
-            *current = state;
-        }
-    }
-}
-
 /// Extension point for reading and updating application state.
 #[teilbar::prelude::teilbar_ext_trait]
 pub trait AppStateExtension {
@@ -92,19 +77,19 @@ pub trait AppStateExtension {
 #[teilbar::prelude::teilbar_ext_point(crate::PACK, AppStateExtension, count = 1)]
 pub struct AppStateEp;
 
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CoreAppState;
+#[derive(Debug, Clone, Default)]
+pub struct CoreAppState {
+    data: std::sync::Arc<std::sync::Mutex<AppStateData>>,
+}
 
 impl AppStateExtension for CoreAppState {
-    async fn get(&self, cx: &ExtensionContext) -> Result<AppStateData, ExtensionError> {
-        Ok(cx
-            .state::<AppStateValues>()
-            .map_or_default(|v| v.snapshot()))
+    async fn get(&self, _cx: &ExtensionContext) -> Result<AppStateData, ExtensionError> {
+        Ok(self.data.lock().map_or_default(|state| state.clone()))
     }
 
-    async fn set(&self, cx: &ExtensionContext, state: AppStateData) -> Result<(), ExtensionError> {
-        if let Some(values) = cx.state::<AppStateValues>() {
-            values.update(state);
+    async fn set(&self, _cx: &ExtensionContext, state: AppStateData) -> Result<(), ExtensionError> {
+        if let Ok(mut current) = self.data.lock() {
+            *current = state;
         }
         Ok(())
     }
