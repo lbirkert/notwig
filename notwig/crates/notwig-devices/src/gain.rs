@@ -1,6 +1,6 @@
 use egui::{Align2, FontId, Sense, Vec2};
 use notwig_core::dsp::{DeviceSpec, DeviceUiSpec, ParamSpec, Unit};
-use notwig_core::{DeviceKind, ParamId, ParamValue, SchemaVersion};
+use notwig_core::{DeviceKind, ParamId, SchemaVersion};
 use notwig_ext_core::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
 use notwig_ui::components::{knob, label, section};
 use notwig_ui::palette;

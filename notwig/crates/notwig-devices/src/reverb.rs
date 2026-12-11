@@ -7,7 +7,7 @@ use notwig_core::dsp::{
     ContainerRouting, ContainerSpec, DeviceSpec, DeviceUiSpec, ParamSpec, Port, PortDir,
     SignalType, Unit,
 };
-use notwig_core::{DeviceKind, ParamId, ParamValue, SchemaVersion};
+use notwig_core::{DeviceKind, ParamId, SchemaVersion};
 use notwig_ext_core::{DeviceExtension, DeviceMeterSnapshot, egui, panel_frame};
 use notwig_ui::components::{draw_stereo_meter_with_peak, dropdown, section};
 use notwig_ui::palette;
