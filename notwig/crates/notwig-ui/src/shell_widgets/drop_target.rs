@@ -16,7 +16,7 @@ pub struct DragPreview {
     pub analyzing: bool,
 }
 
-pub(crate) fn resolve_drop_target(
+pub fn resolve_drop_target(
     doc: &ProjectDoc,
     rows: &BTreeMap<TrackId, Rect>,
     pointer_y: f32,

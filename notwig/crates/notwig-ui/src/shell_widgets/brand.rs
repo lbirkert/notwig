@@ -3,7 +3,7 @@ use egui::{ColorImage, Context, TextureHandle, TextureOptions};
 const DARK_PNG: &[u8] = include_bytes!("../../../../brand/notwig-dark.png");
 const LIGHT_PNG: &[u8] = include_bytes!("../../../../brand/notwig-light.png");
 
-pub(crate) fn icon(ctx: &Context, dark_mode: bool) -> TextureHandle {
+pub fn icon(ctx: &Context, dark_mode: bool) -> TextureHandle {
     let id = egui::Id::new("notwig-brand-icon").with(dark_mode);
     if let Some(texture) = ctx.data(|data| data.get_temp::<TextureHandle>(id)) {
         return texture;

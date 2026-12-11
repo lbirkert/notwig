@@ -204,7 +204,7 @@ fn install_fonts(ctx: &egui::Context) {
 
 /// Builds host font/theme assets for the guest `UiBuilder` layout engine.
 #[must_use]
-pub(crate) fn ui_assets(version: u64, pixels_per_point: f32) -> crate::UiAssets {
+pub fn ui_assets(version: u64, pixels_per_point: f32) -> crate::UiAssets {
     use teilbar_ui::{UiAssets, UiFontAsset, UiFontFamilyAsset};
 
     let fonts = FONT_SOURCES
