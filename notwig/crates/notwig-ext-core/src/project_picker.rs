@@ -25,8 +25,9 @@ impl ProjectPicker for CoreProjectPicker {
     async fn draw(
         &self,
         _cx: &ExtensionContext,
-        ui: UiBuilder,
+        mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
+        crate::chrome::chrome_drawers::ProjectPickerDrawer::draw(&mut ui);
         Ok(ui)
     }
 }

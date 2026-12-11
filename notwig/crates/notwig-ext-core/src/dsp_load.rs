@@ -25,8 +25,9 @@ impl DspLoad for CoreDspLoad {
     async fn draw(
         &self,
         _cx: &ExtensionContext,
-        ui: UiBuilder,
+        mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
+        crate::chrome::chrome_drawers::DspLoadDrawer::draw(&mut ui);
         Ok(ui)
     }
 }

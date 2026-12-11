@@ -25,8 +25,11 @@ impl Recovery for CoreRecovery {
     async fn draw(
         &self,
         _cx: &ExtensionContext,
-        ui: UiBuilder,
+        mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
+        crate::core_ui_state::<crate::shell::CoreUiState<'_>, _>(|state| {
+            crate::chrome::region::recovery_window(&mut ui, state);
+        });
         Ok(ui)
     }
 }
