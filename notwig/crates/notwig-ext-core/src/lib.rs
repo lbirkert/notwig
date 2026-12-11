@@ -71,6 +71,7 @@ pub mod drag_drop;
 pub mod drawers;
 pub mod help_drawer;
 pub mod selection;
+pub mod shortcuts;
 
 pub mod dsp_load;
 pub mod extension_bottom_panel;

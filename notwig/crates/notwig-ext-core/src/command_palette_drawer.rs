@@ -141,8 +141,7 @@ impl AppUiState {
         let mut run_extension = None;
         let commands: Vec<_> = self
             .commands
-            .sorted()
-            .into_iter()
+            .iter()
             .filter(|command| matches_query(&state.query, command))
             .cloned()
             .collect();

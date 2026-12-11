@@ -175,7 +175,7 @@ pub struct AppUiState {
     pub audio_draft: crate::shell::runtime::AudioSettingsValue,
     pub(crate) shortcuts: Shortcuts,
     pub(crate) commands: Vec<notwig_ext_core::CommandDescriptor>,
-    pub(crate) command_palette: Option<command_palette::CommandPaletteState>,
+    pub(crate) command_palette: Option<crate::command_palette_drawer::CommandPaletteState>,
     pub(crate) pending_builtin_command: Option<crate::shell::commands::ShortcutCommand>,
     pub(crate) shortcut_editor: crate::shell::commands::ShortcutEditorState,
     pub dsp_open: bool,
@@ -659,7 +659,7 @@ impl AppUiState {
             .copied()
     }
 
-    fn track_at(&self, y: f32) -> Option<TrackId> {
+    pub(crate) fn track_at(&self, y: f32) -> Option<TrackId> {
         self.last_track_rows
             .iter()
             .chain(self.track_rows.iter())
@@ -667,7 +667,7 @@ impl AppUiState {
             .map(|(track, _)| *track)
     }
 
-    fn zoom_to_fit(&mut self, doc: &ProjectDoc) {
+    pub(crate) fn zoom_to_fit(&mut self, doc: &ProjectDoc) {
         let end = doc
             .arranger
             .clips
