@@ -24,7 +24,9 @@ impl AudioEditorBottomPanel for CoreAudioEditorBottomPanel {
         _cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        Ok(ui)
+        crate::draw_with_core_state(ui, |state, ui| {
+            Ok(crate::audio_editor::region::BuilderAudioEditorRegion.draw(state, ui))
+        })
     }
 }
 
