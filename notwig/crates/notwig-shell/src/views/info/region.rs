@@ -87,7 +87,7 @@ fn content(ui: &mut UiBuilder, state: &mut CoreUiState<'_>, theme: Theme) {
 }
 
 fn track_content(
-    mut ui: &mut UiBuilder,
+    ui: &mut UiBuilder,
     state: &mut CoreUiState<'_>,
     theme: Theme,
     track_id: notwig_core::TrackId,
@@ -258,7 +258,7 @@ fn track_content(
         .copied()
         .unwrap_or((monitor_initial, false));
     let _ = teilbar_ui::widgets::combo_box_sized(
-        &mut ui,
+        ui,
         "info.track.monitor",
         &mut monitor_index,
         &mut monitor_open,
@@ -327,7 +327,7 @@ fn track_content(
             .copied()
             .unwrap_or((input_initial, false));
         let _ = teilbar_ui::widgets::combo_box_sized(
-            &mut ui,
+            ui,
             "info.track.input",
             &mut input_index,
             &mut input_open,
