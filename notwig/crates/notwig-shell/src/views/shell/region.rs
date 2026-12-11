@@ -1381,7 +1381,7 @@ impl WindowsRegion for RealWindows {
         recovery_window(ui, state);
         device_browser_window(ui, state);
         let screen = state.ctx.screen_rect();
-        draw_window(
+        let closed = draw_window_closable(
             ui,
             state,
             "notifications",
@@ -1418,7 +1418,10 @@ impl WindowsRegion for RealWindows {
                 }
             },
         );
-        draw_window(
+        if closed {
+            state.ui.show_notifications = false;
+        }
+        let closed = draw_window_closable(
             ui,
             state,
             "help",
@@ -1510,7 +1513,10 @@ impl WindowsRegion for RealWindows {
                 }
             },
         );
-        draw_window(
+        if closed {
+            state.ui.show_help = false;
+        }
+        let closed = draw_window_closable(
             ui,
             state,
             "dsp",
@@ -1629,7 +1635,10 @@ impl WindowsRegion for RealWindows {
                 }
             },
         );
-        draw_window(
+        if closed {
+            state.ui.dsp_open = false;
+        }
+        let closed = draw_window_closable(
             ui,
             state,
             "render",
@@ -1817,6 +1826,9 @@ impl WindowsRegion for RealWindows {
                 ui.add(actions);
             },
         );
+        if closed {
+            state.ui.render_open = false;
+        }
         let settings_closed = draw_window_closable(
             ui,
             state,
