@@ -24,10 +24,27 @@ pub struct CoreWindows;
 impl Windows for CoreWindows {
     async fn draw(
         &self,
-        _cx: &::teilbar_ext::ExtensionContext,
-        mut ui: ::teilbar_ui::UiBuilder,
+        cx: &::teilbar_ext::ExtensionContext,
+        ui: ::teilbar_ui::UiBuilder,
     ) -> Result<::teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
-        crate::drawers::WindowsDrawer::draw(&mut ui);
+        let mut ui = ui;
+        ui = cx.extension(crate::recovery::RecoveryEp).draw(ui).await?;
+        ui = cx
+            .extension(crate::device_browser::DeviceBrowserEp)
+            .draw(ui)
+            .await?;
+        ui = cx
+            .extension(crate::notifications::NotificationsEp)
+            .draw(ui)
+            .await?;
+        ui = cx.extension(crate::help::HelpEp).draw(ui).await?;
+        ui = cx.extension(crate::dsp_load::DspLoadEp).draw(ui).await?;
+        ui = cx.extension(crate::render::RenderEp).draw(ui).await?;
+        ui = cx.extension(crate::settings::SettingsEp).draw(ui).await?;
+        ui = cx
+            .extension(crate::project_picker::ProjectPickerEp)
+            .draw(ui)
+            .await?;
         Ok(ui)
     }
 }

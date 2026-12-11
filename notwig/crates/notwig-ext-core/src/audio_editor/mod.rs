@@ -3,7 +3,7 @@
 //! The extension draws the audio editor directly.
 
 use crate::PACK;
-use crate::shell::ui_state::CoreUiState;
+use crate::state::ui_state::CoreUiState;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ClipPayload;
 use notwig_ui::Theme;
@@ -33,6 +33,23 @@ pub struct AudioEditorEp;
 pub struct CoreAudioEditor;
 
 impl AudioEditor for CoreAudioEditor {
+    async fn draw(
+        &self,
+        _cx: &ExtensionContext,
+        ui: UiBuilder,
+    ) -> Result<UiBuilder, ExtensionError> {
+        let mut slot = Some(ui);
+        let drawn = crate::core_ui_state::<crate::shell::CoreUiState<'_>, _>(|state| {
+            let ui = slot.take().expect("ui already taken");
+            Some(Ok(self.draw_region(state, ui)))
+        });
+        drawn
+            .flatten()
+            .unwrap_or_else(|| Ok(slot.take().expect("ui was not taken")))
+    }
+}
+
+impl crate::audio_editor_bottom_panel::AudioEditorBottomPanel for CoreAudioEditor {
     async fn draw(
         &self,
         _cx: &ExtensionContext,
@@ -347,6 +364,7 @@ pub(crate) mod state;
 pub use model::ClipLane;
 pub use state::{AudioSubEditor, ClipEditorState};
 
+#[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreAudioEditor {
     pub(crate) fn draw_region(&self, state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
         let Some(mut editor) = state.ui.clip_editor.take() else {

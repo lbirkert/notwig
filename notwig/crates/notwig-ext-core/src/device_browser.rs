@@ -5,10 +5,10 @@
 
 use crate::PACK;
 use crate::shell::intent::UiIntent;
-use crate::shell::ui_state::CoreUiState;
+use crate::state::ui_state::CoreUiState;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
-use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
+use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
 use teilbar::prelude::*;
 
 /// Draws the device browser.

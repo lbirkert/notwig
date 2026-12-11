@@ -5,7 +5,7 @@
 
 use teilbar_ui::UiBuilder;
 
-use crate::shell::ui_state::CoreUiState;
+use crate::state::ui_state::CoreUiState;
 
 /// Draws the application shell into `ui`.
 pub trait ShellRegion: Send + Sync {

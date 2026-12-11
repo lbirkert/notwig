@@ -4,10 +4,12 @@ use teilbar::prelude::*;
 use notwig_ui::shell_widgets::SnapSettings;
 
 mod notifications;
+pub mod ui_state;
 mod viewport;
 
 pub use notifications::{Notification, NotificationKind};
 pub use notwig_core::selection::{ArrangerSelection as Selection, SelectionGroup, TimeSelection};
+pub use ui_state::CoreUiState;
 pub use viewport::Viewport;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -84,7 +86,11 @@ pub struct CoreAppState {
 
 impl AppStateExtension for CoreAppState {
     async fn get(&self, _cx: &ExtensionContext) -> Result<AppStateData, ExtensionError> {
-        Ok(self.data.lock().map_or_default(|state| state.clone()))
+        Ok(self
+            .data
+            .lock()
+            .map(|state| state.clone())
+            .unwrap_or_default())
     }
 
     async fn set(&self, _cx: &ExtensionContext, state: AppStateData) -> Result<(), ExtensionError> {
@@ -442,7 +448,7 @@ impl AppUiState {
     /// Replaces the extension command catalog and adds missing default
     /// bindings. Built-in commands remain authoritative.
     pub fn set_extension_commands(&mut self, commands: Vec<notwig_ext_core::CommandDescriptor>) {
-        self.commands = commands.clone();
+        self.commands.clone_from(&commands);
         self.shortcuts.add_defaults(&commands);
     }
 

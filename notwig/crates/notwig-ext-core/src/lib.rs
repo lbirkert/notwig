@@ -68,7 +68,7 @@ pub mod device_browser;
 pub mod device_editor;
 pub mod device_panel;
 pub mod drag_drop;
-pub mod drawers;
+pub mod draw_helpers;
 pub mod help_drawer;
 pub mod selection;
 pub mod shortcuts;
@@ -128,8 +128,8 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
 pub use app::{
     APP_BAR_HEIGHT, AUDIO_EDITOR_HEIGHT, AUTOMATION_EDITOR_HEIGHT, App, AppEp, CoreApp,
     DEVICE_EDITOR_HEIGHT, EXTENSION_PANEL_HEIGHT, MIDI_EDITOR_HEIGHT, SHELL_BOTTOM_HEIGHT,
-    SHELL_TOP_HEIGHT, SIDEBAR_WIDTH, STATUS_BAR_HEIGHT, TOP_BAR_HEIGHT, TOP_GAP_HEIGHT,
-    settings_category_label, settings_nav_item,
+    SHELL_TOP_HEIGHT, SIDEBAR_WIDTH, STATUS_BAR_HEIGHT, TOP_BAR_HEIGHT, settings_category_label,
+    settings_nav_item,
 };
 pub use app_bar::{AppBar, AppBarEp, CoreAppBar};
 pub use arranger::{Arranger, ArrangerEp, CoreArranger};

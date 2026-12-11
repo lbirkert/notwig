@@ -1,7 +1,7 @@
 //! Arranger region extension definition.
 
 use crate::shell::intent::UiIntent;
-use crate::shell::ui_state::CoreUiState;
+use crate::state::ui_state::CoreUiState;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
 use notwig_ui::shell_widgets::icons::Icon;
@@ -65,7 +65,7 @@ impl Arranger for CoreArranger {
 /// Registers the arranger point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(ArrangerEp);
-    pack.adds(ArrangerEp, || CoreArranger::default());
+    pack.adds(ArrangerEp, CoreArranger::default);
 }
 
 pub(crate) mod edit;
@@ -320,18 +320,18 @@ impl CoreArranger {
                 color: theme.text,
             },
         );
-        let mut add_row = header_bar.row(4.0, Padding::same(3.0));
-        let add_response = add_row.button_with_id("arranger.add.track", "+ Add track");
-        if add_response.pressed() {
-            *self
-                .add_menu
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Pos2::new(
-                area.left() + add_response.rect.left(),
-                area.top() + add_response.rect.bottom() + 2.0,
-            ));
-        }
-        header_bar.add(add_row);
+        ui_scope!(header_bar.row(4.0, Padding::same(3.0)), {
+            let add_response = header_bar.button_with_id("arranger.add.track", "+ Add track");
+            if add_response.pressed() {
+                *self
+                    .add_menu
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Pos2::new(
+                    area.left() + add_response.rect.left(),
+                    area.top() + add_response.rect.bottom() + 2.0,
+                ));
+            }
+        });
         canvas.overlay(
             header_bar,
             Rect::from_min_size(
@@ -691,36 +691,36 @@ impl CoreArranger {
                 });
             }
             let meter_size = vec2(12.0, 12.0);
-            let mut meter = strip.stack(Padding::ZERO);
-            meter.paint_rect_filled(
-                Rect::from_min_size(Pos2::ZERO, meter_size),
-                theme.extreme_bg,
-                2.0,
-            );
-            let levels = state
-                .runtime
-                .meters
-                .get(track_id)
-                .copied()
-                .unwrap_or_default();
-            for (channel, peak) in [levels.peak_l, levels.peak_r].into_iter().enumerate() {
-                let ratio = peak.clamp(0.0, 1.0);
-                let height = ratio * (meter_size.y - 2.0);
-                meter.paint_rect_filled(
-                    Rect::from_min_max(
-                        Pos2::new(2.0 + channel as f32 * 4.0, meter_size.y - 1.0 - height),
-                        Pos2::new(4.0 + channel as f32 * 4.0, meter_size.y - 1.0),
-                    ),
-                    if peak >= 1.0 {
-                        theme.playhead
-                    } else {
-                        theme.accent
-                    },
-                    1.0,
+            ui_scope!(strip.stack(Padding::ZERO), {
+                strip.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, meter_size),
+                    theme.extreme_bg,
+                    2.0,
                 );
-            }
-            meter.set_min_size(meter_size);
-            strip.add(meter);
+                let levels = state
+                    .runtime
+                    .meters
+                    .get(track_id)
+                    .copied()
+                    .unwrap_or_default();
+                for (channel, peak) in [levels.peak_l, levels.peak_r].into_iter().enumerate() {
+                    let ratio = peak.clamp(0.0, 1.0);
+                    let height = ratio * (meter_size.y - 2.0);
+                    strip.paint_rect_filled(
+                        Rect::from_min_max(
+                            Pos2::new(2.0 + channel as f32 * 4.0, meter_size.y - 1.0 - height),
+                            Pos2::new(4.0 + channel as f32 * 4.0, meter_size.y - 1.0),
+                        ),
+                        if peak >= 1.0 {
+                            theme.playhead
+                        } else {
+                            theme.accent
+                        },
+                        1.0,
+                    );
+                }
+                strip.set_min_size(meter_size);
+            });
             content.add(strip);
             header.add(content);
             let header_response = canvas.overlay_with_response(
@@ -912,20 +912,7 @@ impl CoreArranger {
                             .button_double_clicked(egui::PointerButton::Primary)
                     });
                 if clip_double_clicked {
-                    match &clip.payload {
-                        notwig_core::ClipPayload::Audio(_) => {
-                            state.ui.clip_editor =
-                                Some(crate::audio_editor::ClipEditorState::new(clip.id));
-                            state.ui.currently_opened =
-                                Some(crate::state::OpenedEditor::ClipEditor);
-                        }
-                        notwig_core::ClipPayload::Midi(_) => {
-                            state.ui.midi_editor =
-                                Some(crate::midi_editor::MidiEditorState::new(clip.id));
-                            state.ui.currently_opened =
-                                Some(crate::state::OpenedEditor::MidiEditor);
-                        }
-                    }
+                    state.ui.open_editor_for_clip(state.doc, clip.id);
                 }
                 let secondary = state
                     .ctx

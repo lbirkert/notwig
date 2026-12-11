@@ -1,6 +1,6 @@
 //! Left sidebar region extension definition.
 
-use crate::shell::ui_state::CoreUiState;
+use crate::state::ui_state::CoreUiState;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
@@ -81,45 +81,46 @@ pub fn load(pack: &mut ExtensionPack) {
     pack.adds(SidebarEp, || CoreSidebar);
 }
 
+#[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreSidebar {
     pub(crate) fn draw_region(&self, state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
         let theme = Theme::default();
         let width = ui.available_size().x.max(1.0);
         let height = ui.available_size().y.max(1.0);
         let size = vec2(width, height);
-        let mut panel = ui.stack(Padding::ZERO);
-        panel.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, size),
-            theme.panel_light,
-            0.0,
-        );
-        // Baseline pane border: 1px top and right edge.
-        let border = UiColor::rgb(60, 60, 60);
-        panel.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, vec2(width, 1.0)),
-            border,
-            0.0,
-        );
-        panel.paint_rect_filled(
-            Rect::from_min_size(Pos2::new(width - 1.0, 0.0), vec2(1.0, height)),
-            border,
-            0.0,
-        );
-        let mut scroll = state.ui.sidebar_scroll;
-        notwig_ui::widgets::scroll_area(
-            &mut panel,
-            "sidebar.scroll",
-            &mut scroll,
-            (height - 16.0).max(1.0),
-            |list| {
-                let mut column = list.column(6.0, Padding::same(8.0));
-                content(&mut column, state, theme);
-                list.add(column);
-            },
-        );
-        state.ui.sidebar_scroll = scroll;
-        panel.set_min_size(size);
-        ui.add(panel);
+        ui_scope!(ui.stack(Padding::ZERO), {
+            ui.paint_rect_filled(
+                Rect::from_min_size(Pos2::ZERO, size),
+                theme.panel_light,
+                0.0,
+            );
+            // Baseline pane border: 1px top and right edge.
+            let border = UiColor::rgb(60, 60, 60);
+            ui.paint_rect_filled(
+                Rect::from_min_size(Pos2::ZERO, vec2(width, 1.0)),
+                border,
+                0.0,
+            );
+            ui.paint_rect_filled(
+                Rect::from_min_size(Pos2::new(width - 1.0, 0.0), vec2(1.0, height)),
+                border,
+                0.0,
+            );
+            let mut scroll = state.ui.sidebar_scroll;
+            notwig_ui::widgets::scroll_area(
+                ui,
+                "sidebar.scroll",
+                &mut scroll,
+                (height - 16.0).max(1.0),
+                |list| {
+                    ui_scope!(list.column(6.0, Padding::same(8.0)), {
+                        content(list, state, theme);
+                    });
+                },
+            );
+            state.ui.sidebar_scroll = scroll;
+            ui.set_min_size(size);
+        });
         ui
     }
 }
@@ -216,41 +217,41 @@ fn track_content(
         ui.add(list);
         ui.separator();
     }
-    let mut heading_row = ui.row(6.0, Padding::ZERO);
-    heading_row.label_with_style(track.name.clone(), heading(theme));
-    heading_row.spacer(vec2(120.0, 0.0));
-    let mut power = heading_row.stack(Padding::ZERO);
-    power.label_centered(
-        crate::shell::Icon::Power.glyph().to_string(),
-        UiTextStyle {
-            font: UiFont {
-                family: UiFontFamily::Name("Lucide".into()),
-                size: 14.0,
+    ui_scope!(ui.row(6.0, Padding::ZERO), {
+        ui.label_with_style(track.name.clone(), heading(theme));
+        ui.spacer(vec2(120.0, 0.0));
+        let mut power = ui.stack(Padding::ZERO);
+        power.label_centered(
+            crate::shell::Icon::Power.glyph().to_string(),
+            UiTextStyle {
+                font: UiFont {
+                    family: UiFontFamily::Name("Lucide".into()),
+                    size: 14.0,
+                },
+                color: theme.text_muted,
             },
-            color: theme.text_muted,
-        },
-        vec2(24.0, 24.0),
-    );
-    power.set_min_size(vec2(24.0, 24.0));
-    let power_response = heading_row.add_with_response(power, "info.track.power");
-    if power_response.pressed() {
-        state
-            .ui
-            .emit(crate::shell::intent::UiIntent::SetTrackActive {
-                track_id,
-                active: !track.active,
-            });
-    }
-    notwig_ui::widgets::tooltip(
-        &mut heading_row,
-        &power_response,
-        if track.active {
-            "Deactivate track"
-        } else {
-            "Activate track"
-        },
-    );
-    ui.add(heading_row);
+            vec2(24.0, 24.0),
+        );
+        power.set_min_size(vec2(24.0, 24.0));
+        let power_response = ui.add_with_response(power, "info.track.power");
+        if power_response.pressed() {
+            state
+                .ui
+                .emit(crate::shell::intent::UiIntent::SetTrackActive {
+                    track_id,
+                    active: !track.active,
+                });
+        }
+        notwig_ui::widgets::tooltip(
+            ui,
+            &power_response,
+            if track.active {
+                "Deactivate track"
+            } else {
+                "Activate track"
+            },
+        );
+    });
     let kind_label = match track.kind {
         notwig_core::TrackKind::Audio => "AUDIO TRACK",
         notwig_core::TrackKind::Instrument => "INSTRUMENT TRACK",
@@ -289,63 +290,63 @@ fn track_content(
             .ui
             .emit(crate::shell::intent::UiIntent::SetTrackComment { track_id, comment });
     }
-    let mut arm_row = ui.row(4.0, Padding::ZERO);
-    let mut arm_chip = arm_row.stack(Padding::ZERO);
-    let arm_size = vec2(22.0, 18.0);
-    arm_chip.paint_rect_filled(
-        Rect::from_min_size(Pos2::ZERO, arm_size),
-        if track.record_armed {
-            theme.playhead
-        } else {
-            theme.panel
-        },
-        3.0,
-    );
-    arm_chip.paint_rect_stroke(
-        Rect::from_min_size(Pos2::ZERO, arm_size),
-        theme.grid,
-        1.0,
-        3.0,
-    );
-    arm_chip.label_centered(
-        "R",
-        UiTextStyle {
-            font: UiFont::proportional(10.0),
-            color: if track.record_armed {
-                theme.panel
+    ui_scope!(ui.row(4.0, Padding::ZERO), {
+        let mut arm_chip = ui.stack(Padding::ZERO);
+        let arm_size = vec2(22.0, 18.0);
+        arm_chip.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, arm_size),
+            if track.record_armed {
+                theme.playhead
             } else {
-                theme.text
+                theme.panel
             },
-        },
-        arm_size,
-    );
-    arm_chip.set_min_size(arm_size);
-    let arm_response = arm_row.add_with_response(arm_chip, "info.track.armed");
-    if arm_response.pressed() {
-        state
-            .ui
-            .emit(crate::shell::intent::UiIntent::SetTrackRecordArm {
-                track_id,
-                armed: !track.record_armed,
-            });
-    }
-    notwig_ui::widgets::tooltip(
-        &mut arm_row,
-        &arm_response,
-        if track.record_armed {
-            "Disarm track"
-        } else {
-            "Record arm track"
-        },
-    );
-    arm_row.label_with_style(
-        "Record arm",
-        UiTextStyle {
-            font: UiFont::proportional(10.0),
-            color: theme.text_muted,
-        },
-    );
-    ui.add(arm_row);
+            3.0,
+        );
+        arm_chip.paint_rect_stroke(
+            Rect::from_min_size(Pos2::ZERO, arm_size),
+            theme.grid,
+            1.0,
+            3.0,
+        );
+        arm_chip.label_centered(
+            "R",
+            UiTextStyle {
+                font: UiFont::proportional(10.0),
+                color: if track.record_armed {
+                    theme.panel
+                } else {
+                    theme.text
+                },
+            },
+            arm_size,
+        );
+        arm_chip.set_min_size(arm_size);
+        let arm_response = ui.add_with_response(arm_chip, "info.track.armed");
+        if arm_response.pressed() {
+            state
+                .ui
+                .emit(crate::shell::intent::UiIntent::SetTrackRecordArm {
+                    track_id,
+                    armed: !track.record_armed,
+                });
+        }
+        notwig_ui::widgets::tooltip(
+            ui,
+            &arm_response,
+            if track.record_armed {
+                "Disarm track"
+            } else {
+                "Record arm track"
+            },
+        );
+        ui.label_with_style(
+            "Record arm",
+            UiTextStyle {
+                font: UiFont::proportional(10.0),
+                color: theme.text_muted,
+            },
+        );
+    });
     let monitor_modes = [
         notwig_core::MonitorMode::Disabled,
         notwig_core::MonitorMode::Enabled,
@@ -536,17 +537,17 @@ fn track_content(
     }
     fader.label_with_style(format!("{volume:.1} dB"), muted(theme));
     mixer.add(fader);
-    let mut scale = mixer.column(0.0, Padding::ZERO);
-    for label in ["0", "6", "12", "18", "24", "30", "36", "48", "∞"] {
-        scale.label_with_style(
-            label,
-            UiTextStyle {
-                font: UiFont::proportional(8.0),
-                color: theme.text_muted,
-            },
-        );
-    }
-    mixer.add(scale);
+    ui_scope!(mixer.column(0.0, Padding::ZERO), {
+        for label in ["0", "6", "12", "18", "24", "30", "36", "48", "∞"] {
+            mixer.label_with_style(
+                label,
+                UiTextStyle {
+                    font: UiFont::proportional(8.0),
+                    color: theme.text_muted,
+                },
+            );
+        }
+    });
 
     let meter_size = vec2(16.0, 110.0);
     let mut meters = mixer.stack(Padding::ZERO);
@@ -580,131 +581,127 @@ fn track_content(
     meters.set_min_size(meter_size);
     mixer.add(meters);
 
-    let mut controls = mixer.column(4.0, Padding::ZERO);
-    let mut pan = track.mixer.pan.0;
-    let pan_response = notwig_ui::widgets::pan_slider(&mut controls, "info.pan", &mut pan, 110.0);
-    if pan_response.dragged() || pan_response.pressed() {
-        state
-            .ui
-            .emit(crate::shell::intent::UiIntent::SetTrackMixer {
-                track_id,
-                volume_db: None,
-                pan: Some(notwig_core::Pan(pan)),
-                mute: None,
-                solo: None,
-            });
-    }
-    controls.label_with_style(format!("Pan {pan:.2}"), muted(theme));
+    ui_scope!(mixer.column(4.0, Padding::ZERO), {
+        let mut pan = track.mixer.pan.0;
+        let pan_response = notwig_ui::widgets::pan_slider(mixer, "info.pan", &mut pan, 110.0);
+        if pan_response.dragged() || pan_response.pressed() {
+            state
+                .ui
+                .emit(crate::shell::intent::UiIntent::SetTrackMixer {
+                    track_id,
+                    volume_db: None,
+                    pan: Some(notwig_core::Pan(pan)),
+                    mute: None,
+                    solo: None,
+                });
+        }
+        mixer.label_with_style(format!("Pan {pan:.2}"), muted(theme));
 
-    let mut toggles = controls.row(4.0, Padding::ZERO);
-    let mut mute = track.mixer.mute;
-    let mut solo = track.mixer.solo;
-    let mut mute_clicked = false;
-    let mut solo_clicked = false;
-    for (id, label, active, color) in [
-        ("info.mute", "M", mute, theme.playhead),
-        ("info.solo", "S", solo, theme.accent),
-    ] {
-        let mut chip = toggles.stack(Padding::ZERO);
-        let chip_size = vec2(22.0, 18.0);
-        chip.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, chip_size),
-            if active { color } else { theme.panel },
-            3.0,
-        );
-        chip.paint_rect_stroke(
-            Rect::from_min_size(Pos2::ZERO, chip_size),
-            theme.grid,
-            1.0,
-            3.0,
-        );
-        chip.label_centered(
-            label,
-            UiTextStyle {
-                font: UiFont::proportional(10.0),
-                color: if active { theme.panel } else { theme.text },
-            },
-            chip_size,
-        );
-        chip.set_min_size(chip_size);
-        if toggles.add_with_response(chip, id).pressed() {
-            if id == "info.mute" {
-                mute_clicked = true;
-            } else {
-                solo_clicked = true;
+        let mut toggles = mixer.row(4.0, Padding::ZERO);
+        let mut mute = track.mixer.mute;
+        let mut solo = track.mixer.solo;
+        let mut mute_clicked = false;
+        let mut solo_clicked = false;
+        for (id, label, active, color) in [
+            ("info.mute", "M", mute, theme.playhead),
+            ("info.solo", "S", solo, theme.accent),
+        ] {
+            let mut chip = toggles.stack(Padding::ZERO);
+            let chip_size = vec2(22.0, 18.0);
+            chip.paint_rect_filled(
+                Rect::from_min_size(Pos2::ZERO, chip_size),
+                if active { color } else { theme.panel },
+                3.0,
+            );
+            chip.paint_rect_stroke(
+                Rect::from_min_size(Pos2::ZERO, chip_size),
+                theme.grid,
+                1.0,
+                3.0,
+            );
+            chip.label_centered(
+                label,
+                UiTextStyle {
+                    font: UiFont::proportional(10.0),
+                    color: if active { theme.panel } else { theme.text },
+                },
+                chip_size,
+            );
+            chip.set_min_size(chip_size);
+            if toggles.add_with_response(chip, id).pressed() {
+                if id == "info.mute" {
+                    mute_clicked = true;
+                } else {
+                    solo_clicked = true;
+                }
             }
         }
-    }
-    controls.add(toggles);
-    if mute_clicked {
-        mute = !mute;
-        state
-            .ui
-            .emit(crate::shell::intent::UiIntent::SetTrackMixer {
-                track_id,
-                volume_db: None,
-                pan: None,
-                mute: Some(mute),
-                solo: None,
-            });
-    }
-    if solo_clicked {
-        solo = !solo;
-        state
-            .ui
-            .emit(crate::shell::intent::UiIntent::SetTrackMixer {
-                track_id,
-                volume_db: None,
-                pan: None,
-                mute: None,
-                solo: Some(solo),
-            });
-    }
-    let peak = meter.peak_l.max(meter.peak_r).max(0.0);
-    let peak_db = if peak > 1e-6 {
-        20.0 * peak.log10()
-    } else {
-        f32::NEG_INFINITY
-    };
-    let peak_text = if peak_db.is_finite() {
-        format!("Peak {peak_db:.1} dB")
-    } else {
-        "Peak -∞ dB".into()
-    };
-    let mut peak_chip = controls.stack(Padding::ZERO);
-    peak_chip.label_with_style(
-        peak_text,
-        UiTextStyle {
-            font: UiFont::proportional(10.0),
-            color: if peak >= 1.0 {
-                theme.playhead
-            } else {
-                theme.text_muted
-            },
-        },
-    );
-    peak_chip.set_min_size(vec2(110.0, 16.0));
-    let peak_response = controls.add_with_response(peak_chip, "info.peak.reset");
-    if peak_response.pressed() {
-        state
-            .ui
-            .emit(crate::shell::intent::UiIntent::ResetTrackMeters { track_id });
-    }
-    notwig_ui::widgets::tooltip(
-        &mut controls,
-        &peak_response,
-        "Peak since reset (click to reset)",
-    );
-    if peak >= 1.0 {
-        controls.label_with_style(
-            "CLIP",
+        mixer.add(toggles);
+        if mute_clicked {
+            mute = !mute;
+            state
+                .ui
+                .emit(crate::shell::intent::UiIntent::SetTrackMixer {
+                    track_id,
+                    volume_db: None,
+                    pan: None,
+                    mute: Some(mute),
+                    solo: None,
+                });
+        }
+        if solo_clicked {
+            solo = !solo;
+            state
+                .ui
+                .emit(crate::shell::intent::UiIntent::SetTrackMixer {
+                    track_id,
+                    volume_db: None,
+                    pan: None,
+                    mute: None,
+                    solo: Some(solo),
+                });
+        }
+        let peak = meter.peak_l.max(meter.peak_r).max(0.0);
+        let peak_db = if peak > 1e-6 {
+            20.0 * peak.log10()
+        } else {
+            f32::NEG_INFINITY
+        };
+        let peak_text = if peak_db.is_finite() {
+            format!("Peak {peak_db:.1} dB")
+        } else {
+            "Peak -∞ dB".into()
+        };
+        let mut peak_chip = mixer.stack(Padding::ZERO);
+        peak_chip.label_with_style(
+            peak_text,
             UiTextStyle {
                 font: UiFont::proportional(10.0),
-                color: theme.playhead,
+                color: if peak >= 1.0 {
+                    theme.playhead
+                } else {
+                    theme.text_muted
+                },
             },
         );
-    }
-    mixer.add(controls);
+        peak_chip.set_min_size(vec2(110.0, 16.0));
+        let peak_response = mixer.add_with_response(peak_chip, "info.peak.reset");
+        if peak_response.pressed() {
+            state
+                .ui
+                .emit(crate::shell::intent::UiIntent::ResetTrackMeters { track_id });
+        }
+        notwig_ui::widgets::tooltip(mixer, &peak_response, "Peak since reset (click to reset)");
+        if peak >= 1.0 {
+            mixer.label_with_style(
+                "CLIP",
+                UiTextStyle {
+                    font: UiFont::proportional(10.0),
+                    color: theme.playhead,
+                },
+            );
+        }
+    });
     ui.add(mixer);
     ui.separator();
     let mut comment = track.comment.clone();
@@ -978,94 +975,97 @@ fn device_content(
             });
         }
         ui.add(eq_controls);
-        let mut rows = ui.column(4.0, Padding::ZERO);
-        for pair in [[0usize, 1], [2, 3]] {
-            let mut row = rows.row(4.0, Padding::ZERO);
-            for band in pair {
-                let enabled = match device
-                    .param_values
-                    .get(&notwig_core::dsp::stock::band_param(band, 0))
-                {
-                    Some(notwig_core::ParamValue::Bool(value)) => *value,
-                    _ => false,
-                };
-                let type_index = match device
-                    .param_values
-                    .get(&notwig_core::dsp::stock::band_param(band, 1))
-                {
-                    Some(notwig_core::ParamValue::EnumIndex(value)) => *value,
-                    Some(notwig_core::ParamValue::I64(value)) => *value as u32,
-                    _ => 0,
-                };
-                let value_of = |offset| {
-                    device
-                        .param_values
-                        .get(&notwig_core::dsp::stock::band_param(band, offset))
-                        .and_then(notwig_core::ParamValue::as_f64)
-                        .unwrap_or(0.0)
-                };
-                let freq = value_of(2);
-                let gain = value_of(3);
-                let q = value_of(4);
-                let mut card = row.stack(Padding::same(3.0));
-                let size = vec2(112.0, 52.0);
-                let selected = state
-                    .ui
-                    .last_touched_param
-                    .get(&device_id)
-                    .is_some_and(|param| *param == notwig_core::dsp::stock::band_param(band, 0));
-                card.paint_rect(
-                    Rect::from_min_size(Pos2::ZERO, size),
-                    Some(if selected {
-                        theme.accent_dim
-                    } else {
-                        theme.panel
-                    }),
-                    Some((if selected { theme.accent } else { theme.grid }, 1.0)),
-                    4.0,
-                );
-                card.label_with_style(
-                    format!(
-                        "B{} · T{} · {}",
-                        band + 1,
-                        type_index,
-                        if enabled { "ON" } else { "OFF" }
-                    ),
-                    UiTextStyle {
-                        font: UiFont::proportional(9.0),
-                        color: if enabled {
-                            theme.text
-                        } else {
-                            theme.text_muted
-                        },
-                    },
-                );
-                card.label_with_style(
-                    format!(
-                        "{} · {} · Q {q:.2}",
-                        crate::shell::format_param(notwig_core::dsp::Unit::Hertz, freq),
-                        crate::shell::format_param(notwig_core::dsp::Unit::Decibels, gain)
-                    ),
-                    UiTextStyle {
-                        font: UiFont::proportional(8.0),
-                        color: theme.text_muted,
-                    },
-                );
-                card.set_min_size(size);
-                let response = row.add_with_response(card, format!("info.eq.band.{band}"));
-                if response.pressed() {
-                    let param = notwig_core::dsp::stock::band_param(band, 0);
-                    state.ui.last_touched_param.insert(device_id, param);
-                    state.ui.emit(crate::shell::intent::UiIntent::SetParam {
-                        device_id,
-                        param_id: param,
-                        value: notwig_core::ParamValue::Bool(!enabled),
-                    });
-                }
+        ui_scope!(ui.column(4.0, Padding::ZERO), {
+            for pair in [[0usize, 1], [2, 3]] {
+                ui_scope!(ui.row(4.0, Padding::ZERO), {
+                    for band in pair {
+                        let enabled = match device
+                            .param_values
+                            .get(&notwig_core::dsp::stock::band_param(band, 0))
+                        {
+                            Some(notwig_core::ParamValue::Bool(value)) => *value,
+                            _ => false,
+                        };
+                        let type_index = match device
+                            .param_values
+                            .get(&notwig_core::dsp::stock::band_param(band, 1))
+                        {
+                            Some(notwig_core::ParamValue::EnumIndex(value)) => *value,
+                            Some(notwig_core::ParamValue::I64(value)) => *value as u32,
+                            _ => 0,
+                        };
+                        let value_of = |offset| {
+                            device
+                                .param_values
+                                .get(&notwig_core::dsp::stock::band_param(band, offset))
+                                .and_then(notwig_core::ParamValue::as_f64)
+                                .unwrap_or(0.0)
+                        };
+                        let freq = value_of(2);
+                        let gain = value_of(3);
+                        let q = value_of(4);
+                        let mut card = ui.stack(Padding::same(3.0));
+                        let size = vec2(112.0, 52.0);
+                        let selected =
+                            state
+                                .ui
+                                .last_touched_param
+                                .get(&device_id)
+                                .is_some_and(|param| {
+                                    *param == notwig_core::dsp::stock::band_param(band, 0)
+                                });
+                        card.paint_rect(
+                            Rect::from_min_size(Pos2::ZERO, size),
+                            Some(if selected {
+                                theme.accent_dim
+                            } else {
+                                theme.panel
+                            }),
+                            Some((if selected { theme.accent } else { theme.grid }, 1.0)),
+                            4.0,
+                        );
+                        card.label_with_style(
+                            format!(
+                                "B{} · T{} · {}",
+                                band + 1,
+                                type_index,
+                                if enabled { "ON" } else { "OFF" }
+                            ),
+                            UiTextStyle {
+                                font: UiFont::proportional(9.0),
+                                color: if enabled {
+                                    theme.text
+                                } else {
+                                    theme.text_muted
+                                },
+                            },
+                        );
+                        card.label_with_style(
+                            format!(
+                                "{} · {} · Q {q:.2}",
+                                crate::shell::format_param(notwig_core::dsp::Unit::Hertz, freq),
+                                crate::shell::format_param(notwig_core::dsp::Unit::Decibels, gain)
+                            ),
+                            UiTextStyle {
+                                font: UiFont::proportional(8.0),
+                                color: theme.text_muted,
+                            },
+                        );
+                        card.set_min_size(size);
+                        let response = ui.add_with_response(card, format!("info.eq.band.{band}"));
+                        if response.pressed() {
+                            let param = notwig_core::dsp::stock::band_param(band, 0);
+                            state.ui.last_touched_param.insert(device_id, param);
+                            state.ui.emit(crate::shell::intent::UiIntent::SetParam {
+                                device_id,
+                                param_id: param,
+                                value: notwig_core::ParamValue::Bool(!enabled),
+                            });
+                        }
+                    }
+                });
             }
-            rows.add(row);
-        }
-        ui.add(rows);
+        });
 
         let mut spectrum = ui.row(4.0, Padding::ZERO);
         if spectrum
@@ -1083,91 +1083,91 @@ fn device_content(
         }
         ui.add(spectrum);
         if state.ui.analyzer_open {
-            let mut taps = ui.row(4.0, Padding::ZERO);
-            if taps
-                .button_with_id(
-                    "info.eq.pre",
-                    if state.ui.analyzer_pre {
-                        "> Pre"
-                    } else {
-                        "Pre"
-                    },
-                )
-                .pressed()
-            {
-                state.ui.analyzer_pre = !state.ui.analyzer_pre;
-            }
-            if taps
-                .button_with_id(
-                    "info.eq.post",
-                    if state.ui.analyzer_post {
-                        "> Post"
-                    } else {
-                        "Post"
-                    },
-                )
-                .pressed()
-            {
-                state.ui.analyzer_post = !state.ui.analyzer_post;
-            }
-            ui.add(taps);
-            let mut settings = ui.row(4.0, Padding::ZERO);
-            let resolution_labels = ["Low", "Medium", "High"];
-            let (mut resolution, mut resolution_open) = state
-                .ui
-                .combo_states
-                .get("info.analyzer.resolution")
-                .copied()
-                .unwrap_or((state.ui.analyzer_resolution.min(2), false));
-            settings.label_with_style("Resolution", muted(theme));
-            let _ = teilbar_ui::widgets::combo_box_sized(
-                &mut settings,
-                "info.analyzer.resolution",
-                &mut resolution,
-                &mut resolution_open,
-                &resolution_labels,
-                72.0,
-            );
-            if resolution != state.ui.analyzer_resolution.min(2) {
-                state.ui.analyzer_resolution = resolution;
-            }
-            state.ui.combo_states.insert(
-                "info.analyzer.resolution".to_owned(),
-                (resolution, resolution_open),
-            );
-            let speed_labels = ["Slow", "Medium", "Fast"];
-            let (mut speed, mut speed_open) = state
-                .ui
-                .combo_states
-                .get("info.analyzer.speed")
-                .copied()
-                .unwrap_or((state.ui.analyzer_speed.min(2), false));
-            settings.label_with_style("Speed", muted(theme));
-            let _ = teilbar_ui::widgets::combo_box_sized(
-                &mut settings,
-                "info.analyzer.speed",
-                &mut speed,
-                &mut speed_open,
-                &speed_labels,
-                72.0,
-            );
-            if speed != state.ui.analyzer_speed.min(2) {
-                state.ui.analyzer_speed = speed;
-            }
-            state
-                .ui
-                .combo_states
-                .insert("info.analyzer.speed".to_owned(), (speed, speed_open));
-            if settings
-                .button_with_id(
-                    "info.eq.tilt",
-                    format!("Tilt {:.1}", state.ui.analyzer_tilt),
-                )
-                .pressed()
-            {
-                state.ui.analyzer_tilt = (state.ui.analyzer_tilt * -1.5).clamp(-12.0, 12.0);
-            }
-            ui.add(settings);
+            ui_scope!(ui.row(4.0, Padding::ZERO), {
+                if ui
+                    .button_with_id(
+                        "info.eq.pre",
+                        if state.ui.analyzer_pre {
+                            "> Pre"
+                        } else {
+                            "Pre"
+                        },
+                    )
+                    .pressed()
+                {
+                    state.ui.analyzer_pre = !state.ui.analyzer_pre;
+                }
+                if ui
+                    .button_with_id(
+                        "info.eq.post",
+                        if state.ui.analyzer_post {
+                            "> Post"
+                        } else {
+                            "Post"
+                        },
+                    )
+                    .pressed()
+                {
+                    state.ui.analyzer_post = !state.ui.analyzer_post;
+                }
+            });
+            ui_scope!(ui.row(4.0, Padding::ZERO), {
+                let resolution_labels = ["Low", "Medium", "High"];
+                let (mut resolution, mut resolution_open) = state
+                    .ui
+                    .combo_states
+                    .get("info.analyzer.resolution")
+                    .copied()
+                    .unwrap_or((state.ui.analyzer_resolution.min(2), false));
+                ui.label_with_style("Resolution", muted(theme));
+                let _ = teilbar_ui::widgets::combo_box_sized(
+                    ui,
+                    "info.analyzer.resolution",
+                    &mut resolution,
+                    &mut resolution_open,
+                    &resolution_labels,
+                    72.0,
+                );
+                if resolution != state.ui.analyzer_resolution.min(2) {
+                    state.ui.analyzer_resolution = resolution;
+                }
+                state.ui.combo_states.insert(
+                    "info.analyzer.resolution".to_owned(),
+                    (resolution, resolution_open),
+                );
+                let speed_labels = ["Slow", "Medium", "Fast"];
+                let (mut speed, mut speed_open) = state
+                    .ui
+                    .combo_states
+                    .get("info.analyzer.speed")
+                    .copied()
+                    .unwrap_or((state.ui.analyzer_speed.min(2), false));
+                ui.label_with_style("Speed", muted(theme));
+                let _ = teilbar_ui::widgets::combo_box_sized(
+                    ui,
+                    "info.analyzer.speed",
+                    &mut speed,
+                    &mut speed_open,
+                    &speed_labels,
+                    72.0,
+                );
+                if speed != state.ui.analyzer_speed.min(2) {
+                    state.ui.analyzer_speed = speed;
+                }
+                state
+                    .ui
+                    .combo_states
+                    .insert("info.analyzer.speed".to_owned(), (speed, speed_open));
+                if ui
+                    .button_with_id(
+                        "info.eq.tilt",
+                        format!("Tilt {:.1}", state.ui.analyzer_tilt),
+                    )
+                    .pressed()
+                {
+                    state.ui.analyzer_tilt = (state.ui.analyzer_tilt * -1.5).clamp(-12.0, 12.0);
+                }
+            });
             ui.label_with_style(
                 format!(
                     "Range {:.0}…{:.0} dB",
@@ -1179,32 +1179,32 @@ fn device_content(
     } else {
         ui.separator();
         ui.label_with_style("Parameters", muted(theme));
-        let mut list = ui.column(2.0, Padding::ZERO);
-        for param in spec.params.iter().take(12) {
-            let value = device
-                .param_values
-                .get(&param.id)
-                .and_then(notwig_core::ParamValue::as_f64)
-                .unwrap_or_else(|| param.default.as_f64().unwrap_or_default());
-            let mut row = list.row(4.0, Padding::ZERO);
-            row.label_with_style(
-                param.name.clone(),
-                UiTextStyle {
-                    font: UiFont::proportional(10.0),
-                    color: theme.text,
-                },
-            );
-            row.spacer(vec2(28.0, 0.0));
-            row.label_with_style(
-                crate::shell::format_param(param.unit, value),
-                UiTextStyle {
-                    font: UiFont::proportional(10.0),
-                    color: theme.text_muted,
-                },
-            );
-            list.add(row);
-        }
-        ui.add(list);
+        ui_scope!(ui.column(2.0, Padding::ZERO), {
+            for param in spec.params.iter().take(12) {
+                let value = device
+                    .param_values
+                    .get(&param.id)
+                    .and_then(notwig_core::ParamValue::as_f64)
+                    .unwrap_or_else(|| param.default.as_f64().unwrap_or_default());
+                ui_scope!(ui.row(4.0, Padding::ZERO), {
+                    ui.label_with_style(
+                        param.name.clone(),
+                        UiTextStyle {
+                            font: UiFont::proportional(10.0),
+                            color: theme.text,
+                        },
+                    );
+                    ui.spacer(vec2(28.0, 0.0));
+                    ui.label_with_style(
+                        crate::shell::format_param(param.unit, value),
+                        UiTextStyle {
+                            font: UiFont::proportional(10.0),
+                            color: theme.text_muted,
+                        },
+                    );
+                });
+            }
+        });
     }
 }
 
@@ -1415,24 +1415,21 @@ fn clip_content(
         ui.label_with_style(format!("{} note(s)", midi.notes.len()), muted(theme));
     }
     ui.separator();
-    let mut actions = ui.row(6.0, Padding::ZERO);
-    if actions
-        .button_with_id("info.clip.duplicate", "Duplicate")
-        .pressed()
-    {
-        state
-            .ui
-            .emit(crate::shell::intent::UiIntent::DuplicateClip { clip_id });
-    }
-    if actions
-        .button_with_id("info.clip.delete", "Delete")
-        .pressed()
-    {
-        state
-            .ui
-            .emit(crate::shell::intent::UiIntent::DeleteClip(clip_id));
-    }
-    ui.add(actions);
+    ui_scope!(ui.row(6.0, Padding::ZERO), {
+        if ui
+            .button_with_id("info.clip.duplicate", "Duplicate")
+            .pressed()
+        {
+            state
+                .ui
+                .emit(crate::shell::intent::UiIntent::DuplicateClip { clip_id });
+        }
+        if ui.button_with_id("info.clip.delete", "Delete").pressed() {
+            state
+                .ui
+                .emit(crate::shell::intent::UiIntent::DeleteClip(clip_id));
+        }
+    });
 }
 
 fn time_content(

@@ -1,58 +1,26 @@
-use crate::shell::{AppUiState, intent::UiIntent, ui_state::CoreUiState};
+use crate::shell::{AppUiState, intent::UiIntent};
+use crate::state::ui_state::CoreUiState;
 use egui::emath::{Pos2, Rect, Vec2, vec2};
-use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use teilbar::prelude::*;
 
 // Builder-based shell region helpers inlined into the root extension.
 
 pub const APP_BAR_HEIGHT: f32 = 28.0;
-pub const TOP_BAR_HEIGHT: f32 = 28.0;
-pub const TOP_GAP_HEIGHT: f32 = 10.0;
+pub const TOP_BAR_HEIGHT: f32 = 34.0;
 pub const STATUS_BAR_HEIGHT: f32 = 40.0;
-pub const AUDIO_EDITOR_HEIGHT: f32 = 420.0;
-pub const MIDI_EDITOR_HEIGHT: f32 = 440.0;
-pub const AUTOMATION_EDITOR_HEIGHT: f32 = 300.0;
-pub const DEVICE_EDITOR_HEIGHT: f32 = 260.0;
+pub const AUDIO_EDITOR_HEIGHT: f32 = 200.0;
+pub const MIDI_EDITOR_HEIGHT: f32 = 200.0;
+pub const AUTOMATION_EDITOR_HEIGHT: f32 = 200.0;
+pub const DEVICE_EDITOR_HEIGHT: f32 = 240.0;
 pub const EXTENSION_PANEL_HEIGHT: f32 = 300.0;
 
 /// Width of the builder sidebar.
 pub const SIDEBAR_WIDTH: f32 = 250.0;
 /// Height of the builder chrome above the body.
-pub const SHELL_TOP_HEIGHT: f32 = APP_BAR_HEIGHT + TOP_BAR_HEIGHT + TOP_GAP_HEIGHT;
+pub const SHELL_TOP_HEIGHT: f32 = APP_BAR_HEIGHT + TOP_BAR_HEIGHT;
 /// Height of the builder chrome below the body.
 pub const SHELL_BOTTOM_HEIGHT: f32 = STATUS_BAR_HEIGHT;
-
-/// Calls a pane point directly with the frame context, falling back when there
-/// is no runtime or the point fails.
-pub(crate) fn draw_point<F>(
-    cx: &notwig_ext_core::ExtensionContext,
-    ui: UiBuilder,
-    point: impl FnOnce(&notwig_ext_core::ExtensionContext, UiBuilder) -> F,
-    fallback: impl FnOnce() -> UiBuilder,
-) -> UiBuilder
-where
-    F: std::future::Future<Output = Result<UiBuilder, ExtensionError>>,
-{
-    notwig_ext_core::block_on(point(cx, ui)).unwrap_or_else(|_| fallback())
-}
-
-/// Shell region that draws the builder chrome and hosts the legacy body leaf.
-/// Adds a child produced by another extension point.
-///
-/// Extensions are only ever reached through their trait handles, never through
-/// a concrete implementation type.
-pub(crate) fn add_point<F>(
-    cx: &notwig_ext_core::ExtensionContext,
-    ui: &mut UiBuilder,
-    point: impl FnOnce(&notwig_ext_core::ExtensionContext, UiBuilder) -> F,
-) where
-    F: std::future::Future<Output = Result<UiBuilder, ExtensionError>>,
-{
-    if let Ok(child) = notwig_ext_core::block_on(point(cx, ui.child())) {
-        ui.add(child);
-    }
-}
 
 #[allow(dead_code)]
 pub(crate) fn _keep_notwig_ui_type(_: &AppUiState) {}
@@ -114,83 +82,87 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
         let rect = anchored_rect(screen, vec2(300.0, height), OverlayAnchor::RightTop, offset);
         offset += height + 6.0;
         let mut panel = panel_child(ui, rect, theme.panel_light, color);
-        let mut column = panel.column(4.0, Padding::symmetric(10.0, 8.0));
-        let mut row = column.row(8.0, Padding::ZERO);
-        row.label_with_style(
-            note.message.clone(),
-            UiTextStyle {
-                font: UiFont::proportional(12.0),
-                color,
-            },
-        );
-        if row
-            .button_with_id(format!("notification.{index}.dismiss"), "x")
-            .pressed()
-        {
-            state.ui.state.remove_notification(index);
-        }
-        column.add(row);
-        if has_bar {
-            let bar_size = vec2(278.0, 4.0);
-            let mut bar = column.stack(Padding::ZERO);
-            bar.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, bar_size), theme.grid, 2.0);
-            if note.indeterminate {
-                let time = state.ctx.input(|input| input.time) as f32;
-                let travel = bar_size.x - 56.0;
-                let x = (time * 0.12).fract() * travel;
-                bar.paint_rect_filled(
-                    Rect::from_min_size(Pos2::new(x, 0.0), vec2(56.0, 4.0)),
-                    theme.accent,
-                    2.0,
+        ui_scope!(panel.column(4.0, Padding::symmetric(10.0, 8.0)), {
+            ui_scope!(panel.row(8.0, Padding::ZERO), {
+                panel.label_with_style(
+                    note.message.clone(),
+                    UiTextStyle {
+                        font: UiFont::proportional(12.0),
+                        color,
+                    },
                 );
-            } else if let Some(progress) = note.progress {
-                bar.paint_rect_filled(
-                    Rect::from_min_size(
-                        Pos2::ZERO,
-                        vec2(bar_size.x * progress.clamp(0.0, 1.0), 4.0),
-                    ),
-                    theme.accent,
-                    2.0,
-                );
+                if panel
+                    .button_with_id(format!("notification.{index}.dismiss"), "x")
+                    .pressed()
+                {
+                    state.ui.state.remove_notification(index);
+                }
+            });
+            if has_bar {
+                let bar_size = vec2(278.0, 4.0);
+                ui_scope!(panel.stack(Padding::ZERO), {
+                    panel.paint_rect_filled(
+                        Rect::from_min_size(Pos2::ZERO, bar_size),
+                        theme.grid,
+                        2.0,
+                    );
+                    if note.indeterminate {
+                        let time = state.ctx.input(|input| input.time) as f32;
+                        let travel = bar_size.x - 56.0;
+                        let x = (time * 0.12).fract() * travel;
+                        panel.paint_rect_filled(
+                            Rect::from_min_size(Pos2::new(x, 0.0), vec2(56.0, 4.0)),
+                            theme.accent,
+                            2.0,
+                        );
+                    } else if let Some(progress) = note.progress {
+                        panel.paint_rect_filled(
+                            Rect::from_min_size(
+                                Pos2::ZERO,
+                                vec2(bar_size.x * progress.clamp(0.0, 1.0), 4.0),
+                            ),
+                            theme.accent,
+                            2.0,
+                        );
+                    }
+                });
+                state.ctx.request_repaint();
             }
-            column.add(bar);
-            state.ctx.request_repaint();
-        }
-        panel.add(column);
+        });
         ui.overlay(panel, rect);
     }
 
     if let Some(progress) = state.ui.render_progress {
         let rect = anchored_rect(screen, vec2(260.0, 84.0), OverlayAnchor::RightTop, 12.0);
         let mut panel = panel_child(ui, rect, theme.panel_light, theme.grid_strong);
-        let mut column = panel.column(6.0, Padding::same(10.0));
-        column.label_with_style(
-            format!(
-                "Rendering mixdown · {:.0}%",
-                progress.clamp(0.0, 1.0) * 100.0
-            ),
-            UiTextStyle {
-                font: UiFont::proportional(13.0),
-                color: theme.text,
-            },
-        );
-        let mut bar = column.stack(Padding::ZERO);
-        let bar_size = vec2(240.0, 8.0);
-        bar.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, bar_size), theme.grid, 4.0);
-        bar.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, vec2(240.0 * progress.clamp(0.0, 1.0), 8.0)),
-            theme.accent,
-            4.0,
-        );
-        bar.set_min_size(bar_size);
-        column.add(bar);
-        if column
-            .button_with_id("overlay.cancel-render", "Cancel")
-            .pressed()
-        {
-            state.ui.emit(UiIntent::CancelRender);
-        }
-        panel.add(column);
+        ui_scope!(panel.column(6.0, Padding::same(10.0)), {
+            panel.label_with_style(
+                format!(
+                    "Rendering mixdown · {:.0}%",
+                    progress.clamp(0.0, 1.0) * 100.0
+                ),
+                UiTextStyle {
+                    font: UiFont::proportional(13.0),
+                    color: theme.text,
+                },
+            );
+            ui_scope!(panel.stack(Padding::ZERO), {
+                let bar_size = vec2(240.0, 8.0);
+                panel.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, bar_size), theme.grid, 4.0);
+                panel.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, vec2(240.0 * progress.clamp(0.0, 1.0), 8.0)),
+                    theme.accent,
+                    4.0,
+                );
+                panel.set_min_size(bar_size);
+            });
+            if panel
+                .button_with_id("overlay.cancel-render", "Cancel")
+                .pressed()
+            {
+                state.ui.emit(UiIntent::CancelRender);
+            }
+        });
         ui.overlay(panel, rect);
     }
 
@@ -202,21 +174,21 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
             UiColor::rgb(58, 26, 28),
             UiColor::rgb(240, 120, 110),
         );
-        let mut row = panel.row(10.0, Padding::symmetric(14.0, 10.0));
-        row.label_with_style(
-            "The audio engine crashed. Playback is stopped to protect the app.",
-            UiTextStyle {
-                font: UiFont::proportional(12.0),
-                color: UiColor::rgb(255, 200, 195),
-            },
-        );
-        if row
-            .button_with_id("overlay.restart-engine", "Restart engine")
-            .pressed()
-        {
-            state.ui.emit(UiIntent::RestartAudioEngine);
-        }
-        panel.add(row);
+        ui_scope!(panel.row(10.0, Padding::symmetric(14.0, 10.0)), {
+            panel.label_with_style(
+                "The audio engine crashed. Playback is stopped to protect the app.",
+                UiTextStyle {
+                    font: UiFont::proportional(12.0),
+                    color: UiColor::rgb(255, 200, 195),
+                },
+            );
+            if panel
+                .button_with_id("overlay.restart-engine", "Restart engine")
+                .pressed()
+            {
+                state.ui.emit(UiIntent::RestartAudioEngine);
+            }
+        });
         ui.overlay(panel, rect);
     }
 
@@ -228,40 +200,40 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
             UiColor::rgb(58, 48, 24),
             UiColor::rgb(238, 196, 96),
         );
-        let mut column = panel.column(4.0, Padding::symmetric(14.0, 10.0));
-        column.label_with_style(
-            state
-                .runtime
-                .audio_device_lost_message
-                .as_deref()
-                .unwrap_or("The audio output device is unavailable."),
-            UiTextStyle {
-                font: UiFont::proportional(12.0),
-                color: UiColor::rgb(255, 232, 178),
-            },
-        );
-        column.label_with_style(
+        ui_scope!(panel.column(4.0, Padding::symmetric(14.0, 10.0)), {
+            panel.label_with_style(
+                state
+                    .runtime
+                    .audio_device_lost_message
+                    .as_deref()
+                    .unwrap_or("The audio output device is unavailable."),
+                UiTextStyle {
+                    font: UiFont::proportional(12.0),
+                    color: UiColor::rgb(255, 232, 178),
+                },
+            );
+            panel.label_with_style(
             "Playback is paused. Reconnect the device or choose another output in Audio Settings.",
             UiTextStyle {
                 font: UiFont::proportional(11.0),
                 color: UiColor::rgb(238, 196, 96),
             },
         );
-        let mut row = column.row(8.0, Padding::ZERO);
-        if row
-            .button_with_id("overlay.retry-audio", "Retry now")
-            .pressed()
-        {
-            state.ui.emit(UiIntent::RestartAudioEngine);
-        }
-        if row
-            .button_with_id("overlay.audio-settings", "Audio settings")
-            .pressed()
-        {
-            state.ui.open_settings(state.runtime);
-        }
-        column.add(row);
-        panel.add(column);
+            ui_scope!(panel.row(8.0, Padding::ZERO), {
+                if panel
+                    .button_with_id("overlay.retry-audio", "Retry now")
+                    .pressed()
+                {
+                    state.ui.emit(UiIntent::RestartAudioEngine);
+                }
+                if panel
+                    .button_with_id("overlay.audio-settings", "Audio settings")
+                    .pressed()
+                {
+                    state.ui.open_settings(state.runtime);
+                }
+            });
+        });
         ui.overlay(panel, rect);
     }
 }

@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use crate::PACK;
 use crate::shell::intent::UiIntent;
-use crate::shell::ui_state::CoreUiState;
+use crate::state::ui_state::CoreUiState;
 use teilbar::prelude::*;
 
 use crate::midi_editor::geometry::{
@@ -62,7 +62,7 @@ impl MidiEditor for CoreMidiEditor {
 /// Registers the midi editor point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(MidiEditorEp);
-    pack.adds(MidiEditorEp, || CoreMidiEditor::default());
+    pack.adds(MidiEditorEp, CoreMidiEditor::default);
 }
 
 pub(crate) mod geometry;
@@ -91,37 +91,37 @@ impl CoreMidiEditor {
         let height = ui.available_size().y.max(1.0);
         let size = vec2(width, height);
         let origin = ui.min_rect().min;
-        let mut panel = ui.stack(Padding::ZERO);
-        panel.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, size),
-            theme.panel_light,
-            0.0,
-        );
-        let mut column = panel.column(6.0, Padding::same(10.0));
-        column.label_with_style(
-            clip.name.clone().unwrap_or_else(|| "MIDI Clip".into()),
-            UiTextStyle {
-                font: UiFont::proportional(15.0),
-                color: theme.text,
-            },
-        );
-        column.label_with_style(
-            format!(
-                "{:?} · {:.2}–{:.2} beats · {} note(s) · {} selected",
-                clip.kind,
-                clip.range.start.as_f64(),
-                clip.range.end.as_f64(),
-                midi.notes.len(),
-                editor.selected_ids().len()
-            ),
-            UiTextStyle {
-                font: UiFont::proportional(11.0),
-                color: theme.text_muted,
-            },
-        );
-        panel.add(column);
-        panel.set_min_size(size);
-        ui.add(panel);
+        ui_scope!(ui.stack(Padding::ZERO), {
+            ui.paint_rect_filled(
+                Rect::from_min_size(Pos2::ZERO, size),
+                theme.panel_light,
+                0.0,
+            );
+            ui_scope!(ui.column(6.0, Padding::same(10.0)), {
+                ui.label_with_style(
+                    clip.name.clone().unwrap_or_else(|| "MIDI Clip".into()),
+                    UiTextStyle {
+                        font: UiFont::proportional(15.0),
+                        color: theme.text,
+                    },
+                );
+                ui.label_with_style(
+                    format!(
+                        "{:?} · {:.2}–{:.2} beats · {} note(s) · {} selected",
+                        clip.kind,
+                        clip.range.start.as_f64(),
+                        clip.range.end.as_f64(),
+                        midi.notes.len(),
+                        editor.selected_ids().len()
+                    ),
+                    UiTextStyle {
+                        font: UiFont::proportional(11.0),
+                        color: theme.text_muted,
+                    },
+                );
+            });
+            ui.set_min_size(size);
+        });
 
         let note_area = Rect::from_min_size(
             Pos2::new(origin.x + 10.0, origin.y + 64.0),
@@ -821,11 +821,7 @@ impl CoreMidiEditor {
 
 /// MIDI-editor bottom panel drawn with `UiBuilder`.
 #[derive(Clone, Default)]
-pub struct BuilderMidiEditorRegion {
-    velocity_drag: std::sync::Arc<std::sync::Mutex<Option<VelocityDrag>>>,
-    last_click: std::sync::Arc<std::sync::Mutex<Option<(f64, Pos2)>>>,
-    marquee: std::sync::Arc<std::sync::Mutex<Option<Pos2>>>,
-}
+pub struct BuilderMidiEditorRegion;
 
 #[derive(Debug, Clone, Copy)]
 struct VelocityDrag {

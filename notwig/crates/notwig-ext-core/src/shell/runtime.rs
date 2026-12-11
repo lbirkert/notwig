@@ -7,7 +7,7 @@ use notwig_ext_core::DeviceMeterSnapshot;
 use notwig_ext_core::extensions::target::{is_supported, is_wasm};
 
 use crate::shell::clipboard::Clipboard;
-use crate::shell::waveform::{AudioWaveform, WaveformCache};
+use notwig_ui::waveform::{AudioWaveform, WaveformCache};
 
 pub const MAX_AUDIO_BLOCK_SIZE: u32 = 8192;
 pub const MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY: u32 = 2048;

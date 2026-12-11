@@ -4,8 +4,8 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::shell::intent::UiIntent;
-use crate::shell::ui_state::CoreUiState;
 use crate::state::OpenedEditor;
+use crate::state::ui_state::CoreUiState;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ParamValue;
 use notwig_core::dsp::ParamKind;
@@ -62,6 +62,7 @@ pub(crate) mod renderer;
 
 pub(crate) use browser::DeviceBrowserState;
 
+#[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreDeviceEditor {
     pub(crate) fn draw_region(&self, state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
         if state.ui.currently_opened != Some(OpenedEditor::DeviceEditor) {
@@ -114,49 +115,49 @@ impl CoreDeviceEditor {
                     color: theme.text_muted,
                 },
             );
-            let mut flags = column.row(8.0, Padding::ZERO);
-            let mut bypass = device.bypass;
-            if notwig_ui::widgets::checkbox(&mut flags, "device.bypass", "Bypass", &mut bypass)
-                .pressed()
-            {
-                state.ui.emit(UiIntent::SetDeviceBypass {
-                    device_id: device.id,
-                    bypass,
-                });
-            }
-            let mut active = device.active;
-            if notwig_ui::widgets::checkbox(&mut flags, "device.active", "Active", &mut active)
-                .pressed()
-            {
-                state.ui.emit(UiIntent::SetDevicesActive {
-                    device_ids: vec![device.id],
-                    active,
-                });
-            }
-            column.add(flags);
+            ui_scope!(column.row(8.0, Padding::ZERO), {
+                let mut bypass = device.bypass;
+                if notwig_ui::widgets::checkbox(column, "device.bypass", "Bypass", &mut bypass)
+                    .pressed()
+                {
+                    state.ui.emit(UiIntent::SetDeviceBypass {
+                        device_id: device.id,
+                        bypass,
+                    });
+                }
+                let mut active = device.active;
+                if notwig_ui::widgets::checkbox(column, "device.active", "Active", &mut active)
+                    .pressed()
+                {
+                    state.ui.emit(UiIntent::SetDevicesActive {
+                        device_ids: vec![device.id],
+                        active,
+                    });
+                }
+            });
             if state
                 .runtime
                 .plugins
                 .iter()
                 .any(|plugin| plugin.type_id == device.type_id)
             {
-                let mut actions = column.row(8.0, Padding::ZERO);
-                if actions
-                    .button_with_id("device.open-plugin", "Open plugin window")
-                    .pressed()
-                {
-                    state.ui.emit(UiIntent::OpenPluginWindow {
-                        device_id: device.id,
-                    });
-                }
-                actions.label_with_style(
-                    "Plugin",
-                    UiTextStyle {
-                        font: UiFont::proportional(10.0),
-                        color: theme.text_muted,
-                    },
-                );
-                column.add(actions);
+                ui_scope!(column.row(8.0, Padding::ZERO), {
+                    if column
+                        .button_with_id("device.open-plugin", "Open plugin window")
+                        .pressed()
+                    {
+                        state.ui.emit(UiIntent::OpenPluginWindow {
+                            device_id: device.id,
+                        });
+                    }
+                    column.label_with_style(
+                        "Plugin",
+                        UiTextStyle {
+                            font: UiFont::proportional(10.0),
+                            color: theme.text_muted,
+                        },
+                    );
+                });
             }
             if let Some(track) = &track
                 && let Some(chain) = state.doc.chains.get(&track.main_chain)
@@ -251,30 +252,30 @@ impl CoreDeviceEditor {
                     }
                 }
                 if let Some(index) = chain.devices.iter().position(|id| *id == device.id) {
-                    let mut reorder = column.row(4.0, Padding::ZERO);
-                    if index > 0
-                        && reorder
-                            .button_with_id("device.chain.move-left", "◀")
-                            .pressed()
-                    {
-                        state.ui.emit(UiIntent::MoveDevice {
-                            device_id: device.id,
-                            to_chain: track.main_chain,
-                            index: index - 1,
-                        });
-                    }
-                    if index + 1 < chain.devices.len()
-                        && reorder
-                            .button_with_id("device.chain.move-right", "▶")
-                            .pressed()
-                    {
-                        state.ui.emit(UiIntent::MoveDevice {
-                            device_id: device.id,
-                            to_chain: track.main_chain,
-                            index: index + 1,
-                        });
-                    }
-                    column.add(reorder);
+                    ui_scope!(column.row(4.0, Padding::ZERO), {
+                        if index > 0
+                            && column
+                                .button_with_id("device.chain.move-left", "◀")
+                                .pressed()
+                        {
+                            state.ui.emit(UiIntent::MoveDevice {
+                                device_id: device.id,
+                                to_chain: track.main_chain,
+                                index: index - 1,
+                            });
+                        }
+                        if index + 1 < chain.devices.len()
+                            && column
+                                .button_with_id("device.chain.move-right", "▶")
+                                .pressed()
+                        {
+                            state.ui.emit(UiIntent::MoveDevice {
+                                device_id: device.id,
+                                to_chain: track.main_chain,
+                                index: index + 1,
+                            });
+                        }
+                    });
                 }
             }
 

@@ -1,4 +1,5 @@
 use crate::shell::runtime::RuntimeView;
+use teilbar_ui::ui_scope;
 
 use crate::shell::AppUiState;
 
@@ -83,49 +84,49 @@ impl AppUiState {
 
         let devices = self.devices_for(view).to_vec();
         if !devices.is_empty() {
-            let mut rows = ui.column(2.0, Padding::ZERO);
-            for device in &devices {
-                let selected = device.id == self.audio_draft.device;
-                let label = if selected {
-                    format!(
-                        "> {} · {}-in, {}-out",
-                        device.label, device.input_channels, device.output_channels
-                    )
-                } else {
-                    format!(
-                        "{} · {}-in, {}-out",
-                        device.label, device.input_channels, device.output_channels
-                    )
-                };
-                if rows
-                    .button_with_id(format!("settings.audio.device.{}", device.id), label)
-                    .pressed()
-                {
-                    self.audio_draft.device.clone_from(&device.id);
+            ui_scope!(ui.column(2.0, Padding::ZERO), {
+                for device in &devices {
+                    let selected = device.id == self.audio_draft.device;
+                    let label = if selected {
+                        format!(
+                            "> {} · {}-in, {}-out",
+                            device.label, device.input_channels, device.output_channels
+                        )
+                    } else {
+                        format!(
+                            "{} · {}-in, {}-out",
+                            device.label, device.input_channels, device.output_channels
+                        )
+                    };
+                    if ui
+                        .button_with_id(format!("settings.audio.device.{}", device.id), label)
+                        .pressed()
+                    {
+                        self.audio_draft.device.clone_from(&device.id);
+                    }
                 }
-            }
-            ui.add(rows);
+            });
         }
 
         let rates = self.sample_rates_for(view);
         if !rates.is_empty() {
             ui.label_with_style("Sample rate", section());
-            let mut rows = ui.row(4.0, Padding::ZERO);
-            if rows
-                .button_with_id("settings.audio.rate.auto", "Automatic")
-                .pressed()
-            {
-                self.audio_draft.sample_rate = "auto".into();
-            }
-            for rate in rates {
-                if rows
-                    .button_with_id(format!("settings.audio.rate.{rate}"), format!("{rate}"))
+            ui_scope!(ui.row(4.0, Padding::ZERO), {
+                if ui
+                    .button_with_id("settings.audio.rate.auto", "Automatic")
                     .pressed()
                 {
-                    self.audio_draft.sample_rate = rate.to_string();
+                    self.audio_draft.sample_rate = "auto".into();
                 }
-            }
-            ui.add(rows);
+                for rate in rates {
+                    if ui
+                        .button_with_id(format!("settings.audio.rate.{rate}"), format!("{rate}"))
+                        .pressed()
+                    {
+                        self.audio_draft.sample_rate = rate.to_string();
+                    }
+                }
+            });
         }
 
         let mut low_latency = self.audio_draft.low_latency_monitoring;
@@ -197,62 +198,62 @@ impl AppUiState {
         let mut channels = self.audio_draft.channels.clone();
         let mut remove_channel = None;
         for (index, channel) in channels.iter_mut().enumerate() {
-            let mut row = ui.row(6.0, Padding::ZERO);
-            row.label_with_style(
-                format!(
-                    "{} · {} · {}",
-                    channel.direction.label(),
-                    channel.format.label(),
-                    channel.driver
-                ),
-                section(),
-            );
-            let mut name = channel.name.clone();
-            notwig_ui::widgets::text_edit_sized(
-                &mut row,
-                format!("settings.audio.channel.{index}.name"),
-                &mut name,
-                120.0,
-                false,
-            );
-            channel.name = name;
-            let formats = [
-                crate::shell::runtime::AudioChannelFormat::Mono,
-                crate::shell::runtime::AudioChannelFormat::Stereo,
-            ];
-            let format_labels = ["Mono", "Stereo"];
-            let format_labels_ref: Vec<&str> = format_labels.to_vec();
-            let format_initial = formats
-                .iter()
-                .position(|format| *format == channel.format)
-                .unwrap_or(0);
-            let (mut format_index, mut format_open) = self
-                .combo_states
-                .get(&format!("settings.audio.channel.{index}.format"))
-                .copied()
-                .unwrap_or((format_initial, false));
-            teilbar_ui::widgets::combo_box_sized(
-                &mut row,
-                format!("settings.audio.channel.{index}.format"),
-                &mut format_index,
-                &mut format_open,
-                &format_labels_ref,
-                72.0,
-            );
-            if format_index != format_initial {
-                channel.format = formats[format_index.min(1)];
-            }
-            self.combo_states.insert(
-                format!("settings.audio.channel.{index}.format"),
-                (format_index, format_open),
-            );
-            if row
-                .button_with_id(format!("settings.audio.channel.{index}.remove"), "×")
-                .pressed()
-            {
-                remove_channel = Some(index);
-            }
-            ui.add(row);
+            ui_scope!(ui.row(6.0, Padding::ZERO), {
+                ui.label_with_style(
+                    format!(
+                        "{} · {} · {}",
+                        channel.direction.label(),
+                        channel.format.label(),
+                        channel.driver
+                    ),
+                    section(),
+                );
+                let mut name = channel.name.clone();
+                notwig_ui::widgets::text_edit_sized(
+                    ui,
+                    format!("settings.audio.channel.{index}.name"),
+                    &mut name,
+                    120.0,
+                    false,
+                );
+                channel.name = name;
+                let formats = [
+                    crate::shell::runtime::AudioChannelFormat::Mono,
+                    crate::shell::runtime::AudioChannelFormat::Stereo,
+                ];
+                let format_labels = ["Mono", "Stereo"];
+                let format_labels_ref: Vec<&str> = format_labels.to_vec();
+                let format_initial = formats
+                    .iter()
+                    .position(|format| *format == channel.format)
+                    .unwrap_or(0);
+                let (mut format_index, mut format_open) = self
+                    .combo_states
+                    .get(&format!("settings.audio.channel.{index}.format"))
+                    .copied()
+                    .unwrap_or((format_initial, false));
+                teilbar_ui::widgets::combo_box_sized(
+                    ui,
+                    format!("settings.audio.channel.{index}.format"),
+                    &mut format_index,
+                    &mut format_open,
+                    &format_labels_ref,
+                    72.0,
+                );
+                if format_index != format_initial {
+                    channel.format = formats[format_index.min(1)];
+                }
+                self.combo_states.insert(
+                    format!("settings.audio.channel.{index}.format"),
+                    (format_index, format_open),
+                );
+                if ui
+                    .button_with_id(format!("settings.audio.channel.{index}.remove"), "×")
+                    .pressed()
+                {
+                    remove_channel = Some(index);
+                }
+            });
         }
         if let Some(index) = remove_channel {
             channels.remove(index);
@@ -334,40 +335,37 @@ impl AppUiState {
             ui.add(master);
         }
 
-        let mut actions = ui.row(8.0, Padding::ZERO);
-        if actions
-            .button_with_id("settings.audio.apply", "Apply")
-            .pressed()
-        {
-            let sample_rate = self.audio_draft.sample_rate.parse::<u32>().ok();
-            let driver = if self.audio_draft.driver.is_empty() {
-                current.driver.clone()
-            } else {
-                self.audio_draft.driver.clone()
-            };
-            let device = if self.audio_draft.device.is_empty() {
-                current.device.clone()
-            } else {
-                self.audio_draft.device.clone()
-            };
-            self.emit(crate::shell::intent::UiIntent::ApplyAudioSettings {
-                driver,
-                device,
-                sample_rate,
-                block_size: self.audio_draft.block_size,
-                low_latency_block_size: self.audio_draft.low_latency_block_size,
-                low_latency_monitoring: self.audio_draft.low_latency_monitoring,
-                channels: self.audio_draft.channels.clone(),
-                master_output: self.audio_draft.master_output.clone(),
-            });
-        }
-        if actions
-            .button_with_id("settings.audio.revert", "Revert")
-            .pressed()
-        {
-            self.audio_draft = current.clone();
-        }
-        ui.add(actions);
+        ui_scope!(ui.row(8.0, Padding::ZERO), {
+            if ui.button_with_id("settings.audio.apply", "Apply").pressed() {
+                let sample_rate = self.audio_draft.sample_rate.parse::<u32>().ok();
+                let driver = if self.audio_draft.driver.is_empty() {
+                    current.driver.clone()
+                } else {
+                    self.audio_draft.driver.clone()
+                };
+                let device = if self.audio_draft.device.is_empty() {
+                    current.device.clone()
+                } else {
+                    self.audio_draft.device.clone()
+                };
+                self.emit(crate::shell::intent::UiIntent::ApplyAudioSettings {
+                    driver,
+                    device,
+                    sample_rate,
+                    block_size: self.audio_draft.block_size,
+                    low_latency_block_size: self.audio_draft.low_latency_block_size,
+                    low_latency_monitoring: self.audio_draft.low_latency_monitoring,
+                    channels: self.audio_draft.channels.clone(),
+                    master_output: self.audio_draft.master_output.clone(),
+                });
+            }
+            if ui
+                .button_with_id("settings.audio.revert", "Revert")
+                .pressed()
+            {
+                self.audio_draft = current.clone();
+            }
+        });
 
         if let Some(error) = &view.error {
             ui.label_with_style(

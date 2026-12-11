@@ -11,12 +11,14 @@ pub mod area;
 pub mod components;
 pub mod extension_ui;
 pub mod fine_drag;
+pub mod format;
 pub mod line_editor;
 pub mod palette;
 pub mod shell_widgets;
 pub mod timeline_grid;
 pub mod ui_builder;
 pub mod ui_layout;
+pub mod waveform;
 pub mod widgets;
 
 /// The style Notwig uses for guest-built trees.

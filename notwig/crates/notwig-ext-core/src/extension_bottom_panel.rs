@@ -25,34 +25,39 @@ impl ExtensionBottomPanel for CoreExtensionBottomPanel {
     async fn draw(
         &self,
         _cx: &ExtensionContext,
-        mut ui: UiBuilder,
+        ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
+        let mut ui = ui;
+        let size = ui.available_size();
         crate::core_ui_state::<crate::shell::CoreUiState<'_>, _>(|state| {
-            let Some(_panel_id) = state.ui.extension_bottom_panel.clone() else {
+            let Some(panel_id) = state.ui.extension_bottom_panel.clone() else {
                 return;
             };
             let theme = crate::shell::Theme::default();
-            let width = ui.available_size().x;
-            let height = state.ui.extension_panel_height.max(120.0);
-            let mut panel = ui.child_sized(egui::vec2(width, height));
-            let mut column = panel.column(4.0, crate::shell::Padding::same(6.0));
-            let mut header = column.row(8.0, crate::shell::Padding::ZERO);
-            header.label_with_style(
-                "Extension Panel",
-                crate::shell::UiTextStyle {
-                    font: crate::shell::UiFont::proportional(13.0),
-                    color: theme.text,
-                },
-            );
-            if header
-                .button_with_id("extension_bottom_panel.close", "Close")
-                .pressed()
-            {
-                state.ui.close_extension_bottom_panel();
-            }
-            column.add(header);
-            panel.add(column);
-            ui.add(panel);
+            ui_scope!(ui.column(4.0, crate::shell::Padding::same(6.0)), {
+                ui_scope!(ui.row(8.0, crate::shell::Padding::ZERO), {
+                    ui.label_with_style(
+                        "Extension Panel",
+                        crate::shell::UiTextStyle {
+                            font: crate::shell::UiFont::proportional(13.0),
+                            color: theme.text,
+                        },
+                    );
+                    if ui
+                        .button_with_id("extension_bottom_panel.close", "Close")
+                        .pressed()
+                    {
+                        state.ui.close_extension_bottom_panel();
+                    }
+                });
+                ui.guest_egui(
+                    format!(
+                        "{}{panel_id}",
+                        crate::shell::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX
+                    ),
+                    egui::vec2(size.x - 12.0, (size.y - 44.0).max(1.0)),
+                );
+            });
         });
         Ok(ui)
     }

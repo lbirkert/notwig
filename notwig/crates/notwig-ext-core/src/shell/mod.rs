@@ -12,14 +12,10 @@ pub use notwig_ui::components::*;
 pub use notwig_ui::*;
 
 pub mod commands;
-pub mod format;
 
 pub mod intent;
 pub mod regions;
 pub mod runtime;
-
-pub mod ui_state;
-pub mod waveform;
 
 pub use notwig_core::curve_selection;
 pub use notwig_core::{
@@ -61,13 +57,14 @@ pub use crate::midi_editor::MidiEditorState;
 pub use crate::settings::SettingsCategory;
 pub use crate::sidebar::BuilderSidebarRegion;
 pub use crate::state::AppUiState;
+pub use crate::state::ui_state::CoreUiState;
 pub use crate::state::{
     EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
 };
 pub use crate::{SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH};
 pub use commands::{CommandRegistry, KeyChord, ShortcutCommand, Shortcuts};
-pub use format::{format_db, format_param};
 pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};
+pub use notwig_ui::format::{format_db, format_param};
 pub use regions::ShellRegion;
 pub use runtime::{
     AudioChannelConfig, AudioChannelDirection, AudioChannelFormat, AudioDeviceView,
@@ -77,13 +74,12 @@ pub use runtime::{
     MeterValues, PluginEntry, ProjectPickerAction, ProjectPickerView, RecentProjectView,
     RecordingTakeView, RecoveryCandidateView, RecoveryView, RuntimeView,
 };
-pub use ui_state::CoreUiState;
 
 pub const EXTENSION_BOTTOM_PANEL_LEAF_PREFIX: &str = "notwig.core.extension_bottom_panel:";
 pub use notwig_ui::shell_widgets::drop_target::DragPreview;
 pub use notwig_ui::shell_widgets::format_beats;
 pub use notwig_ui::shell_widgets::icons::Icon;
-pub use waveform::{AudioWaveform, WaveformCache};
+pub use notwig_ui::waveform::{AudioWaveform, WaveformCache};
 
 pub(crate) use notwig_ui::shell_widgets::{drop_target, theme, timeline};
 
@@ -107,7 +103,7 @@ pub mod test_api {
     pub use crate::shell::fine_drag::test_api as fine_drag;
     pub use crate::shell::line_editor::test_api as line_editor;
     pub use crate::shell::test_api as shell;
-    pub use crate::shell::waveform::test_api as waveform;
     pub use notwig_ui::shell_widgets::drop_target::test_api as drop_target;
     pub use notwig_ui::shell_widgets::test_api as widgets;
+    pub use notwig_ui::waveform::test_api as waveform;
 }

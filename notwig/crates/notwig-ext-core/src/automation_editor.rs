@@ -4,7 +4,7 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::automation::state::AutomationDrag;
-use crate::shell::ui_state::CoreUiState;
+use crate::state::ui_state::CoreUiState;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::CurvePoint;
 use notwig_ui::Theme;
@@ -55,6 +55,7 @@ pub fn load(pack: &mut ExtensionPack) {
     pack.adds(AutomationEditorEp, || CoreAutomationEditor);
 }
 
+#[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreAutomationEditor {
     pub(crate) fn draw_region(&self, state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
         let Some(mut editor) = state.ui.automation_editor.take() else {
