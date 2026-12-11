@@ -1,7 +1,6 @@
 //! Root application shell extension definition.
 
 use crate::PACK;
-use crate::block_on;
 use egui::emath::{Pos2, Rect, Vec2, vec2};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
@@ -32,15 +31,23 @@ impl App for CoreApp {
         cx: &ExtensionContext,
         root: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut state = block_on(cx.extension(notwig_ext_core::AppStateEp).get())?;
+        let mut state = cx.extension(notwig_ext_core::AppStateEp).get().await?;
         let mut root = root;
         {
             let mut ui = root.column(0.0, Padding::ZERO);
             let available = ui.available_size();
-            if let Ok(child) = block_on(cx.extension(notwig_ext_core::AppBarEp).draw(ui.child())) {
+            if let Ok(child) = cx
+                .extension(notwig_ext_core::AppBarEp)
+                .draw(ui.child())
+                .await
+            {
                 ui.add(child);
             }
-            if let Ok(child) = block_on(cx.extension(notwig_ext_core::TopBarEp).draw(ui.child())) {
+            if let Ok(child) = cx
+                .extension(notwig_ext_core::TopBarEp)
+                .draw(ui.child())
+                .await
+            {
                 ui.add(child);
             }
             // The top bar row overshoots its visual 28px rect by 12px of padding;
@@ -64,14 +71,16 @@ impl App for CoreApp {
                 ui_scope!(ui.row(0.0, Padding::ZERO), {
                     let sidebar_width = state.sidebar_width.clamp(160.0, 520.0);
                     let sidebar_ui = ui.child_sized(vec2(sidebar_width, body_height));
-                    let sidebar_ui =
-                        block_on(cx.extension(notwig_ext_core::SidebarEp).draw(sidebar_ui))
-                            .unwrap_or_else(|_| {
-                                ui.child_at(egui::Rect::from_min_size(
-                                    egui::Pos2::ZERO,
-                                    vec2(crate::SIDEBAR_WIDTH, body_height),
-                                ))
-                            });
+                    let sidebar_ui = cx
+                        .extension(notwig_ext_core::SidebarEp)
+                        .draw(sidebar_ui)
+                        .await
+                        .unwrap_or_else(|_| {
+                            ui.child_at(egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                vec2(crate::SIDEBAR_WIDTH, body_height),
+                            ))
+                        });
                     ui.add(sidebar_ui);
                     let mut divider = ui.child_sized(vec2(6.0, body_height));
                     let divider_response = notwig_ui::widgets::resize_handle_axis(
@@ -182,15 +191,16 @@ impl App for CoreApp {
                             .max(0.0);
                         if arranger_height > 40.0 {
                             let arranger_ui = ui.child_sized(vec2(main_width, arranger_height));
-                            let arranger_ui = block_on(
-                                cx.extension(notwig_ext_core::ArrangerEp).draw(arranger_ui),
-                            )
-                            .unwrap_or_else(|_| {
-                                ui.child_at(egui::Rect::from_min_size(
-                                    egui::Pos2::ZERO,
-                                    vec2(main_width, arranger_height),
-                                ))
-                            });
+                            let arranger_ui = cx
+                                .extension(notwig_ext_core::ArrangerEp)
+                                .draw(arranger_ui)
+                                .await
+                                .unwrap_or_else(|_| {
+                                    ui.child_at(egui::Rect::from_min_size(
+                                        egui::Pos2::ZERO,
+                                        vec2(main_width, arranger_height),
+                                    ))
+                                });
                             ui.add(arranger_ui);
                         }
                         if editor_height > 0.0 {

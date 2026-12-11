@@ -161,6 +161,9 @@ This is the composition model. Do not reintroduce the old indirection.
   through an extra helper.
 - Async trait methods may contain plain synchronous code. Never add fake
   awaits such as `::core::future::ready(()).await`.
+- **STRICT: no `block_on` anywhere in extension code.** Always call other
+  extensions with `.await` inside async methods. `block_on` deadlocks external
+/WASM extensions; it is only for the host runtime outside extension methods.
 - Start extension files with `use teilbar::prelude::*;`. The context type is
   `ExtensionContext` and the macros (`teilbar_ext_trait`, `teilbar_ext_point`)
   are imported from the prelude.

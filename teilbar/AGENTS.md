@@ -158,6 +158,8 @@ do not add fake awaits such as `::core::future::ready(()).await`.
 - Use state only when the drawing contract needs host-owned data that cannot be
   an argument. Access scoped state inline; do not add a helper just to pass it.
 - Async trait methods may be fully synchronous; no fake `ready(())` awaits.
+- STRICT: never use `block_on` inside extension code. Use `.await`; `block_on`
+  deadlocks external/WASM extensions.
 - Import `teilbar::prelude::*`; it provides `ExtensionContext`,
   `ExtensionError`, `UiBuilder`, and the extension macros.
 

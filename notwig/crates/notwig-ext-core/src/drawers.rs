@@ -6,14 +6,11 @@ use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 use teilbar_ui::UiBuilder;
 
+use crate::recovery_window;
 use crate::shell::intent::UiIntent;
 use crate::shell::ui_state::CoreUiState;
 use crate::shell::widgets::icons::Icon;
 use crate::state::OpenedEditor;
-use crate::{
-    APP_BAR_HEIGHT, TOP_BAR_HEIGHT, device_browser_window, draw_window, draw_window_closable,
-    recovery_window,
-};
 use crate::{settings_category_label, settings_nav_item};
 
 fn icon_style(theme: Theme, selected: bool) -> UiTextStyle {
@@ -699,7 +696,7 @@ impl WindowsDrawer {
     pub(crate) fn draw(ui: &mut UiBuilder) {
         core_ui_state::<CoreUiState<'_>, _>(|state| {
             recovery_window(ui, state);
-            device_browser_window(ui, state);
+            crate::device_browser::draw_device_browser(ui, state);
             NotificationsDrawer::draw(ui);
             HelpDrawer::draw(ui);
             DspLoadDrawer::draw(ui);
