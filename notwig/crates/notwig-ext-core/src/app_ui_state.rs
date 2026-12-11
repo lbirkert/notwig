@@ -15,7 +15,6 @@ use crate::shell::runtime::RuntimeView;
 use crate::shell::theme;
 use crate::state::{EditFocus, OpenedEditor, UiState};
 
-pub(crate) mod chrome_drawers;
 mod command_palette;
 mod drag_drop;
 mod help;
