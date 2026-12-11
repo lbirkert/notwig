@@ -138,11 +138,8 @@ impl CoreArranger {
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .take()
             {
-                let end = snap_beat(
-                    state,
-                    beat.max(start + notwig_core::TimeMus::new(1, 16)),
-                    ui.input().alt,
-                );
+                let end = snap_beat(state, beat, ui.input().alt)
+                    .max(start + notwig_core::TimeMus::new(1, 16));
                 if let Ok(range) = notwig_core::RangeMus::new(start.min(end), start.max(end)) {
                     state.emit(UiIntent::SetLoopRange(range));
                 }
@@ -2196,11 +2193,14 @@ fn snap_beat(
     beat: notwig_core::TimeMus,
     bypass: bool,
 ) -> notwig_core::TimeMus {
+    if !state.state.snap.enabled || bypass {
+        return beat;
+    }
     let step = state.state.snap.step(
         state.state.viewport.pixels_per_beat,
         state.doc.meta.bar_length(),
     );
-    notwig_core::snap_time(beat, step, bypass)
+    notwig_core::snap_time(beat, step, false)
 }
 
 fn draw_grid(
