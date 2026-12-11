@@ -70,8 +70,8 @@ impl CoreArranger {
     pub(crate) fn draw_region(&self, state: &mut AppStateData, ui: UiBuilder) -> UiBuilder {
         let mut ui = ui;
         let size = ui.available_size();
-        let command_modifier = ui.input().command || ui.input().command;
-        let shift_modifier = ui.input().shift || ui.input().shift;
+        let command_modifier = ui.input().command || ui.input().ctrl;
+        let shift_modifier = ui.input().shift;
         let additive_modifier = command_modifier || shift_modifier;
         let origin = ui.min_rect().min;
         let area = Rect::from_min_size(origin, size);
@@ -97,6 +97,8 @@ impl CoreArranger {
 
         let lane_left = area.left() + header_width;
         let lane_width = (size.x - header_width).max(1.0);
+        state.timeline_left = lane_left;
+        state.arranger_rect = area;
         let body_top = area.top() + RULER_HEIGHT;
         let body_height = (size.y - RULER_HEIGHT - SCROLLBAR_HEIGHT).max(0.0);
         draw_grid(
@@ -117,7 +119,8 @@ impl CoreArranger {
                 && pointer.x >= lane_left
                 && ui.input().pointer_pressed
             {
-                let beat = beat.max(notwig_core::TimeMus::zero());
+                let bypass = ui.input().alt;
+                let beat = snap_beat(state, beat.max(notwig_core::TimeMus::zero()), bypass);
                 let shift = ui.input().shift;
                 if shift {
                     *self
@@ -135,7 +138,11 @@ impl CoreArranger {
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .take()
             {
-                let end = beat.max(start + notwig_core::TimeMus::new(1, 16));
+                let end = snap_beat(
+                    state,
+                    beat.max(start + notwig_core::TimeMus::new(1, 16)),
+                    ui.input().alt,
+                );
                 if let Ok(range) = notwig_core::RangeMus::new(start.min(end), start.max(end)) {
                     state.emit(UiIntent::SetLoopRange(range));
                 }
@@ -384,16 +391,78 @@ impl CoreArranger {
             );
             ruler.overlay(label, label_rect);
         }
+        canvas.overlay(
+            ruler,
+            Rect::from_min_size(Pos2::new(header_width, 0.0), vec2(lane_width, RULER_HEIGHT)),
+        );
+        if let Some(time) = &state.state.selection.time {
+            let x1 = state
+                .state
+                .viewport
+                .beat_to_x(time.range.start, lane_left)
+                .clamp(lane_left, lane_left + lane_width);
+            let x2 = state
+                .state
+                .viewport
+                .beat_to_x(time.range.end, lane_left)
+                .clamp(lane_left, lane_left + lane_width);
+            if x2 > x1 {
+                let rect = Rect::from_min_max(
+                    Pos2::new(x1, area.top()),
+                    Pos2::new(x2, area.top() + RULER_HEIGHT),
+                );
+                let mut fill = canvas.child_at(rect);
+                fill.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, rect.size()),
+                    UiColor::rgba(255, 210, 120, 34),
+                    0.0,
+                );
+                canvas.overlay(fill, rect);
+            }
+        }
+        if let Some(range) = state.doc.transport.loop_range
+            && state.doc.transport.loop_enabled
+        {
+            let x1 = state
+                .state
+                .viewport
+                .beat_to_x(range.start, lane_left)
+                .clamp(lane_left, lane_left + lane_width);
+            let x2 = state
+                .state
+                .viewport
+                .beat_to_x(range.end, lane_left)
+                .clamp(lane_left, lane_left + lane_width);
+            if x2 > x1 {
+                let rect = Rect::from_min_max(
+                    Pos2::new(x1, area.top() + 14.0),
+                    Pos2::new(x2.max(x1 + 1.0), area.top() + RULER_HEIGHT - 14.0),
+                );
+                let mut marker = canvas.child_at(rect);
+                marker.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, rect.size()),
+                    UiColor::rgb(66, 69, 77),
+                    2.0,
+                );
+                marker.paint_rect_stroke(
+                    Rect::from_min_size(Pos2::ZERO, rect.size()),
+                    UiColor::rgb(255, 255, 255),
+                    1.0,
+                    2.0,
+                );
+                canvas.overlay(marker, rect);
+            }
+        }
         let play_start_x = state
             .state
             .viewport
-            .beat_to_x(state.runtime.play_start, lane_left)
-            - lane_left;
-        if play_start_x >= 0.0 && play_start_x <= lane_width {
-            let mut marker = ruler.child_at(Rect::from_min_size(
-                Pos2::new(play_start_x - 4.0, RULER_HEIGHT - 14.0),
+            .beat_to_x(state.runtime.play_start, lane_left);
+        if play_start_x >= lane_left && play_start_x <= lane_left + lane_width {
+            let marker_rect = Rect::from_min_size(
+                Pos2::new(play_start_x - 4.0, area.top() + RULER_HEIGHT - 14.0),
                 vec2(10.0, 12.0),
-            ));
+            );
+            let mut marker = canvas.child_at(marker_rect);
             marker.label_with_style(
                 "▶",
                 UiTextStyle {
@@ -401,18 +470,8 @@ impl CoreArranger {
                     color: theme.accent,
                 },
             );
-            ruler.overlay(
-                marker,
-                Rect::from_min_size(
-                    Pos2::new(play_start_x - 4.0, RULER_HEIGHT - 14.0),
-                    vec2(10.0, 12.0),
-                ),
-            );
+            canvas.overlay(marker, marker_rect);
         }
-        canvas.overlay(
-            ruler,
-            Rect::from_min_size(Pos2::new(header_width, 0.0), vec2(lane_width, RULER_HEIGHT)),
-        );
 
         let mut row_y = body_top - scroll_y;
         for (index, (track_id, depth)) in tracks.iter().enumerate() {
@@ -899,8 +958,16 @@ impl CoreArranger {
                         .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((clip.id, pos));
                 }
                 if pointer_released && pressed_here && resize.is_none() {
-                    let delta_beats = f64::from(drag_delta.x)
+                    let mut delta_beats = f64::from(drag_delta.x)
                         / f64::from(state.state.viewport.pixels_per_beat.max(0.001));
+                    let bypass = ui.input().shift || ui.input().alt;
+                    if !bypass {
+                        let target = crate::shell::beats_to_time(
+                            (clip.range.start.as_f64() + delta_beats).max(0.0),
+                        );
+                        let snapped = snap_beat(state, target, false);
+                        delta_beats = snapped.as_f64() - clip.range.start.as_f64();
+                    }
                     let target_track = pointer
                         .and_then(|pos| {
                             state
@@ -957,7 +1024,12 @@ impl CoreArranger {
                 && let Some(pos) = pointer
                 && lane_rect.contains(pos)
             {
-                let beat = state.state.viewport.x_to_beat(pos.x, lane_left);
+                let bypass = ui.input().shift || ui.input().alt;
+                let beat = snap_beat(
+                    state,
+                    state.state.viewport.x_to_beat(pos.x, lane_left),
+                    bypass,
+                );
                 let clip_here = state
                     .doc
                     .arranger
@@ -974,7 +1046,12 @@ impl CoreArranger {
                 && let Some(pos) = pointer
                 && lane_rect.contains(pos)
             {
-                let current = state.state.viewport.x_to_beat(pos.x, lane_left);
+                let bypass = ui.input().shift || ui.input().alt;
+                let current = snap_beat(
+                    state,
+                    state.state.viewport.x_to_beat(pos.x, lane_left),
+                    bypass,
+                );
                 let from = state
                     .state
                     .viewport
@@ -1000,13 +1077,46 @@ impl CoreArranger {
                 }
             }
             if pointer_released && let Some((id, start)) = time_drag.take() {
-                let current = pointer.map_or(start, |pos| {
-                    state.state.viewport.x_to_beat(pos.x, lane_left)
-                });
+                let bypass = ui.input().shift || ui.input().alt;
+                let current = snap_beat(
+                    state,
+                    pointer.map_or(start, |pos| {
+                        state.state.viewport.x_to_beat(pos.x, lane_left)
+                    }),
+                    bypass,
+                );
                 if let Ok(range) =
                     notwig_core::RangeMus::new(start.min(current), start.max(current))
                 {
                     state.state.selection.select_time(range, &[id]);
+                }
+            }
+            if time_drag.is_none()
+                && let Some(time) = &state.state.selection.time
+                && time.contains_track(*track_id)
+            {
+                let from = state
+                    .state
+                    .viewport
+                    .beat_to_x(time.range.start, lane_left)
+                    .clamp(lane_left, lane_left + lane_width);
+                let to = state
+                    .state
+                    .viewport
+                    .beat_to_x(time.range.end, lane_left)
+                    .clamp(lane_left, lane_left + lane_width);
+                if to > from {
+                    let rect = Rect::from_min_max(
+                        Pos2::new(from, y + 1.0),
+                        Pos2::new(to, y + ROW_HEIGHT - 1.0),
+                    );
+                    let mut selection = canvas.child_at(rect);
+                    selection.paint_rect_filled(
+                        Rect::from_min_size(Pos2::ZERO, rect.size()),
+                        UiColor::rgba(255, 210, 120, 34),
+                        0.0,
+                    );
+                    canvas.overlay(selection, rect);
                 }
             }
 
@@ -1778,7 +1888,9 @@ impl CoreArranger {
                 let beat = pointer.map_or(active.end, |pos| {
                     state.state.viewport.x_to_beat(pos.x, lane_left)
                 });
-                let end = beat.max(active.start + notwig_core::TimeMus::new(1, 16));
+                let bypass = ui.input().shift || ui.input().alt;
+                let end = snap_beat(state, beat, bypass)
+                    .max(active.start + notwig_core::TimeMus::new(1, 16));
                 if let Ok(range) = notwig_core::RangeMus::new(active.start, end) {
                     state.emit(UiIntent::EditClipRange {
                         clip_id: active.clip_id,
@@ -1955,6 +2067,18 @@ fn beat_grid_step(pixels_per_beat: f32) -> f64 {
     } else {
         0.0
     }
+}
+
+fn snap_beat(
+    state: &AppStateData,
+    beat: notwig_core::TimeMus,
+    bypass: bool,
+) -> notwig_core::TimeMus {
+    let step = state.state.snap.step(
+        state.state.viewport.pixels_per_beat,
+        state.doc.meta.bar_length(),
+    );
+    notwig_core::snap_time(beat, step, bypass)
 }
 
 fn draw_grid(
