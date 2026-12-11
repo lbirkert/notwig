@@ -1,245 +1,206 @@
 # AGENTS.md
 
+These instructions apply to the `notwig/` workspace in the
+[Notwig monorepo](../README.md). The repository-root [`AGENTS.md`](../AGENTS.md)
+defines monorepo-wide rules. This file is the authority for Notwig code, UI
+parity work, and the extension architecture.
+
 ## Project gist
 
-Notwig is an open-source, feature-light digital audio workstation built around a
-small number of carefully designed, extensible features. It is not a Bitwig
-clone or a feature-parity project; Bitwig is a reference for interaction and
-workflow ideas. The project is in the implementation phase, not the planning
-phase.
+Notwig is an open-source, feature-light DAW built around a small number of
+carefully designed, extensible features. It is in the implementation phase.
 
 - **Priorities:** extensibility, simplicity, few high-quality features, stable
   and correct real-time DSP.
-- **Stack:** Rust, Cargo workspace, `egui` + `wgpu`, CPAL, `truce-rack` for
-  VST3/VST2/CLAP/LV2/AU plugin hosting.
-- **Platform:** macOS first; Linux (X11/Wayland) and Windows 11 are supported
-  for the native app and VST3/CLAP/VST2 plugins. Platform-specific code sits
-  behind adapters. AppImage is the Linux distribution format.
-- **Implemented today:** project bundles, autosave/recovery with a startup
-  recovery modal, undo/redo, tracks, Arranger, MIDI/audio clips, audio clip
-  event editing, a MIDI editor, device chains with stock EQ/Tool/Chain,
-  VST3/VST2/CLAP/LV2/AU hosting, WASM and native extension devices, commands,
-  audio sub-editors, bottom panels, and panels with ordered target selection,
-  typed in-process extension points with bitcode RPC, a supervised native
-  audio-engine process with
-  plugin DSP and editor hosting, an extension explorer with index/ZIP installs
-  and hash-verified downloads, render mixdown, linear audio recording with
-  per-track input and monitoring, persisted audio settings, customizable
-  keyboard shortcuts, and DSP load analysis.
-- **Not implemented yet:** MIDI recording, loop/punch recording, take lanes,
-  monitoring modes, automation write/touch/latch modes and automation clips,
-  package-side typed extension RPC,
-  general extension drawing hooks, Clip Launcher/scenes, comping, warping,
-  tempo/time-signature automation, modulation/macros runtime, stock
-  instruments, native Wayland editor embedding, Linux/Windows editor PNG
-  capture, collaboration, and out-of-process plugin hosting.
+- **Stack:** Rust, Cargo workspace, `egui`/`wgpu` for the host renderer,
+  `teilbar` + `teilbar-ui` (`UiBuilder`) for extension-authored UI, CPAL, and
+  `effekt` for VST3/VST2/CLAP/LV2/AU hosting.
+- **Platform:** macOS first; Linux and Windows 11 are supported for the native
+  app and plugins. Platform-specific code sits behind adapters.
+- **State flow:** canonical state lives in `ProjectDoc`. Views read
+  `RuntimeView`/`ProjectDoc` and emit `UiIntent`; they never mutate the document
+  directly. Behaviour belongs in `Workspace` or the app layer.
+- **Dependency direction:** `notwig-core` must stay free of I/O, UI, plugin
+  loading, and real-time execution. Notwig may depend on Effekt; Effekt and
+  Teilbar must not depend on Notwig.
+- Read [`docs/03_development/00_architecture.md`](docs/03_development/00_architecture.md)
+  and the relevant crate `README.md` before changing code.
 
-## Where to start
+## 1. UI parity: non-negotiable rules
 
-Read the stable documentation first. It is an mdBook under `docs/`, ordered by
-audience with `<number>_` prefixes:
+The goal is **exact** visual and functional parity with the pre-rewrite egui
+application. Work pane by pane until every measured diff is zero.
 
-- [`docs/00_introduction.md`](docs/00_introduction.md) — what Notwig is and the
-  documentation paths.
-- [`docs/01_users/`](docs/01_users/) — user guide for the application.
-- [`docs/02_extensions/`](docs/02_extensions/) — extension package, device, panel,
-  and distribution docs.
-- [`docs/03_development/00_architecture.md`](docs/03_development/00_architecture.md)
-  — layers, state flow, threading, real-time rules, and invariants.
-- [`docs/03_development/01_code_structure.md`](docs/03_development/01_code_structure.md)
-  — crate/module map, extension recipes, and structural hotspots.
-- [`docs/03_development/03_editing.md`](docs/03_development/03_editing.md) —
-  shared editing algebra and adapter contracts. Read before changing arranger or
-  clip editor operations.
-- [`docs/03_development/04_editing_testing.md`](docs/03_development/04_editing_testing.md)
-  — testing strategy for editing behavior.
-- [`docs/03_development/06_roadmap.md`](docs/03_development/06_roadmap.md) —
-  current features, candidate next milestones, and deferred scope.
+1. **UiBuilder only.** All chrome and pane drawing must use `UiBuilder`
+   primitives. `guest_egui` is forbidden in chrome panes and in any pane whose
+   parity is being measured. Do not introduce it as a "temporary" workaround.
+   Every measured experiment must be UiBuilder-only.
+2. **Start with egui builtins.** Clickable, hover, pressed, selected and focus
+   behaviour of every widget must match egui. Add comparison tests that drive
+   identical pointer input through egui's widget and the `UiBuilder` equivalent
+   and assert the same result and appearance (`crates/notwig-app/tests/ui_pixels.rs`).
+3. **Analyse rects and layout, not just colours.** For each pane determine its
+   exact rect, padding, spacing, borders and text geometry. Use the headless
+   vertex/triangle dumps and per-panel diagnostics to find differences.
+4. **Keep reusable components in `notwig-ui`.** Generic egui-equivalent widgets
+   belong in `teilbar-ui`. Panes must use those shared primitives rather than
+   reimplementing layout or interaction math.
+5. **Use Teilbar APIs directly.** Import from `teilbar` / `teilbar-ui` /
+   `teilbar-ext` directly; do not rely on re-exported `UiBuilder` aliases.
+6. **Comboboxes must stay comboboxes.** Where the original application used a
+   `ComboBox`, the port must use `combo_box` / `combo_box_sized` — never a row
+   of buttons, a cycling button, or a hand-rolled popup. This applies to every
+   selector (time signature, track input, monitor mode, analyzer resolution and
+   speed, snap level, EQ band and type, render format and bit depth, audio
+   channel format and master output, and any future selector). Give each a
+   persistent open/selection state (`AppUiState::combo_states`) and emit the
+   same intents on selection. Popups must show hover feedback and option rows
+   that match egui.
+7. **Measure before keeping a change.** The evidence loop is:
+   `report_per_panel_pixel_differences`, `report_topbar_control_differences`,
+   the triangle dump, `ui_pixels`, and PPM/PNG comparisons. Keep only changes
+   that are net improvements. Record a measured regression and revert it
+   instead of stacking hacks.
+8. **Strict full-frame parity tests stay `#[ignore]` until every per-panel
+   count is zero.** Do not unignore them early and do not claim parity while
+   any count is non-zero.
+9. **Known traps to avoid repeating:**
+   - The top bar's row flows taller than its visual rect; the shell rewinds the
+     cursor so the gap and body land on baseline rows. Do not "fix" this with
+     fixed sizes or spacer sweeps.
+   - The sidebar/arranger/status/app-bar borders are 1px `(60, 60, 60)` strokes
+     at their exact pane edges; missing borders become black gaps.
+   - Colour swatches wrap (`horizontal_wrapped`); a single row shifts the
+     arranger.
+   - Popups/windows need their close button (`window_with_close`), including
+     render, DSP, notifications and help.
+   - macOS reserves a 78px leading strip so the app-bar project card and brand
+     do not collide with native window buttons.
+   - Missing-glyph spam comes from replacing epaint's fallback fonts in the
+     `UiBuilder` measurement context. Merge host fonts as trailing fallbacks;
+     never clear `FontDefinitions::families` outright.
 
-Each crate has a `README.md` with its exact purpose, owned concerns, module map,
-and boundaries. Start there when working inside a crate.
+## 2. Extension architecture: non-negotiable rules
 
-## Code style
+This is the composition model. Do not reintroduce the old indirection.
 
-### File organization
+1. **Every extension draws its own content directly in its `draw` method.**
+   A `Core*` implementation must contain the drawing code (or call a shared
+   drawing helper directly). Fetching a `PaneDrawers` object from shared state
+   and delegating to it is **strictly not allowed**. `PaneDrawers`,
+   `region_drawer!`, and the `Core*` "fetch a drawer and call it" shims must be
+   removed, not preserved as a compatibility layer.
+2. **Call extensions using their traits directly.** The `pane_point!` macro in
+   `views/shell/region.rs` must be removed. Call the trait on the extension
+   returned by the context (for example
+   `cx.extension(ArrangerEp).draw(cx, ui)` via `block_on`), or call the host's
+   region trait directly. No macro-based dispatch for pane points.
+3. **Use the prelude.** Add `use teilbar::prelude::*;` in extension and host
+   modules. The prelude must contain all common Teilbar types and macros,
+   including the vendored `teilbar-ui` crate when the `ui` feature is enabled.
+   Keep the flat, ad-hoc re-export lists in sync with it. When adding a new
+   shared type or macro, add it to the prelude rather than repeating imports.
+4. **Name the context type `ExtensionContext`, not `Cx`.** Rename `Cx` across
+   Teilbar and Notwig. The proc macro in
+   `teilbar-ext-macros/src/trait_macro.rs` currently recognises the context by
+   the last path segment `Cx` and explicitly rejects `ExtensionContext`; update
+   `context_kind` and the generated dispatch signatures in the same change so
+   the renamed type is accepted. Do not leave both names in use.
+5. **`::core::future::ready(()).await;` is a no-op await.** It exists only to
+   satisfy the `#[teilbar_ext_trait]` rewriting of `async fn` into
+   `fn -> impl Future`; it yields an already-completed future and does no work.
+   Do not treat it as a yield point, a scheduling hint, or a bug. Remove it only
+   when the macro no longer needs an await in the body.
+6. **Extension points are identified by pack + interface name.** Never write
+   an explicit `id = "..."` on `#[teilbar_ext_point]`; the macro derives the id
+   from the pack id and point name. Keep core registrations under the fixed
+   pack id `notwig.core`.
+7. **Manifest/module order:** extension traits first, extension points second,
+   optional `load` third. An extension crate's `lib.rs` is wiring only; put
+   `load`/`unload`/`reload` last.
+8. **Shared state is the bridge.** `Cx::state<T>()` and `SharedState` are how
+   host state is exposed to extensions; `CoreUiState` must remain accessible
+   through that bridge where the drawing contract needs it. Do not replace it
+   with global statics or thread-local shortcuts.
 
-1. **One primary responsibility per file.** A file may contain closely related
-   helpers, but it should not mix unrelated concerns just because they are
-   convenient to keep together. If a file serves several distinct ideas, split
-   it by concept.
-2. **Split large files at seams, not at line counts.** File size is a signal,
-   not a target. When a file becomes hard to navigate, identify the independent
-   sub-systems inside it (state, interaction, rendering, I/O, lowering) and
-   extract modules with clear interfaces. Do not split mechanically into
-   arbitrary fragments.
-3. **Extract shared behavior when duplication is real.** If the same logic is
-   needed in more than one place, create a shared abstraction unless the
-   duplication is deliberate and cheaper to maintain. Prefer a small, deep
-   interface that hides details over a heavily parameterized helper that makes
-   every call site harder to read.
-4. **Default to narrow visibility.** Keep local helpers private. Use
-   `pub(crate)` for code that is shared across a crate. Use `pub` only for an
-   intentionally designed API: cohesive, documented, hard to misuse, and stable
-   enough that other crates can depend on it. Do not make an implementation
-   detail public just because another module needs it.
-5. **Tests belong in the tests folder. Sources in src.**
+## 3. UI correctness checklist (regressions already seen)
 
-### Extension authoring conventions
+- No black gaps between panes: top bar → body → status, sidebar → arranger,
+  and below the footer. Verify with exact pixel dumps, not by eye.
+- Pane borders are present at their exact 1px rows/columns.
+- Colour swatches use the baseline 30-colour palette plus the "inherit"
+  swatch, and wrap instead of overflowing into one row.
+- Every window that the original closed with an X uses `window_with_close`.
+- On macOS the project card and brand are shifted right of the native window
+  buttons.
+- No missing-glyph warnings in the console (`RUST_LOG=warn`), and text metrics
+  remain identical to the host's fonts.
+- When changing a selector, check that it is still a combobox and that its
+  popup, hover and selection behaviour match egui.
 
-- Extension-point constants use the `EP_` prefix. `EP` means **extension
-  point**. Built-in ids are path-shaped and typed, for example
-  `EP_NOTWIG_DEVICES`, `EP_COMMANDS`,
-  `EP_NOTWIG_AUDIO_EDITOR_SUB_EDITOR`, `EP_NOTWIG_BOTTOM_PANEL`, and
-  `EP_NOTWIG_CLIPBOARD`. Do not introduce legacy aliases.
-- Implementations opt in with `#[derive(ExtensionCall)]` plus
-  `#[extension_call(TraitName)]`. `extension.register_extension::<T>(EP_...)`
-  constructs and registers `T::default()`; `extension
-  .register_extension_instance(EP_..., instance)` registers an explicit
-  instance. Both cover devices, commands, audio sub-editors, bottom panels, and
-  callable typed interfaces. Device DSP still runs on the dedicated real-time
-  ABI. Metadata belongs on the implementation trait (`CommandExtension::descriptor`,
-  `AudioSubEditorExtension::descriptor`), not in registration overloads.
-- Callable interfaces use `#[notwig_ext_trait(id = "...", version = N)]`.
-  Methods take `&self` plus `&ExtensionContext<'_>`, avoid generics/lifetimes,
-  and return `Result<T, ExtensionError>` with owned bitcode-serializable
-  values. The context is the only supported path for calling other points.
-  The derive stores callable instances as `Box<dyn ExtensionCall>`;
-  `ExtensionCall::process` receives the context, method id, and payload. The
-  trait macro also generates `ExtensionHandle` for the interface trait object
-  with `type Handle` set to the generated handle.
-  `ExtensionContext::get_extension_handle` creates handles for single-provider
-  points when the context has a scheduler. Raw request dispatch lives on
-  `ExtensionCall`.
-- Built-in, in-code extensions are owned by the fixed extension id
-  `notwig.core` with display name `Notwig Core`. Core registrations cannot be
-  uninstalled and use the same extension-point ids as package extensions.
-- `EP_NOTWIG_BOTTOM_PANEL` is one extension point with many implementations.
-  Package and core implementations are distinguished by stable ids;
-  the shell keeps at most one panel open and selects it by id. Commands open one
-  with `CommandUiRequest::OpenBottomPanel`.
-- `EP_NOTWIG_CLIPBOARD` is a single-provider point. `ClipboardProvider` is the
-  host contract; the core implementation is replaceable without changing
-  editor call sites.
-- Host/core implementations register in `CoreExtensionRegistry`. Use
-  `get_extensions` for many-points and `get_extension` for single-points; the
-  latter deliberately panics on zero or multiple active implementations.
-- An extension crate's `lib.rs` is wiring only: module declarations,
-  re-exports, imports needed by the lifecycle functions, and the lifecycle
-  entrypoints. Implementations, helpers, and tests live in other files. Keep
-  `load`, `unload`, and any explicit `reload` hook as the final items in
-  `lib.rs`. Host reload currently runs unload then load.
+## 4. Code style and ownership
 
-### Architecture and ownership
-
-- Follow the dependency direction in [`docs/03_development/01_code_structure.md`](docs/03_development/01_code_structure.md).
-  Lower layers must not depend on higher layers.
-- Keep `notwig-core` free of I/O, UI, plugin loading, and real-time execution.
-- Keep canonical project state in `ProjectDoc`. UI code emits `UiIntent`; it
-  does not mutate the document directly.
-- Keep reusable domain/DSP logic out of `notwig-app`. The app composes, wires,
-  and applies policy.
-- Use the shared editing algebra for arranger and editor operations. Do not add
+- One primary responsibility per file; split at subsystem seams, not arbitrary
+  line counts. Tests live in `crates/*/tests/`, sources in `src/`.
+- Default to narrow visibility: private helpers, `pub(crate)` for crate-internal
+  sharing, `pub` only for a designed, documented, stable API.
+- Extract shared behaviour when duplication is real; prefer a small deep
+  interface over a heavily parameterized helper.
+- Prefer pure functions and explicit state transitions. IDs are caller-supplied;
+  domain code does not allocate IDs or use randomness. Use ordered collections
+  when iteration order affects behaviour, persistence or tests.
+- Return typed errors at boundaries; panic only on internal invariant
+  violations. The audio callback must not allocate, block, do I/O, load
+  plugins, compile DSP, or run unbounded work. Never hold locks during heavy
+  work.
+- Use the shared editing algebra for arranger and editor operations; do not add
   a second copy of copy/cut/paste/duplicate/trim logic.
-- Shared boundary types belong in the lowest crate that needs them.
+- Comments explain non-obvious reasons and invariants, not the code itself.
 
-### State, data, and determinism
+## 5. Tests and verification
 
-- Prefer pure functions and explicit state transitions over hidden global state.
-- IDs are caller-supplied. Domain code does not allocate IDs or use randomness.
-- Use ordered collections whenever iteration order affects behavior,
-  persistence, or tests.
-- Name values by domain meaning: musical time vs audio time, clip vs event,
-  track vs chain vs device. Avoid ambiguous unitless names.
-- Keep persisted data versioned and canonically encoded.
+Run the standard checks from `notwig/` after code changes:
 
-### Errors and real-time safety
+```sh
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
 
-- Return typed errors at boundaries (`CoreError`, `ProjectError`,
-  `EngineError`, `PluginError`, ...).
-- Do not panic on recoverable user/input/file/plugin failures. Panics are for
-  internal invariant violations only.
-- The audio callback path must not allocate, block, perform file or plugin I/O,
-  load plugins, compile DSP, or run unbounded work. Report runtime problems via
-  `RtEvent`/status rather than unwinding across the callback.
-- Do not hold locks while doing heavy work. Build engines and load plugins off
-  the UI/audio threads.
+For UI parity specifically, also run:
 
-### UI code
+```sh
+cargo test -p notwig-app --test ui_pixels
+cargo test -p notwig-app --test ui_baseline_parity report_per_panel_pixel_differences -- --nocapture
+cargo test -p notwig-app --test ui_baseline_parity report_topbar_control_differences -- --nocapture
+cargo test -p notwig-app --test ui_baseline_parity capture_current_triangles -- --nocapture
+```
 
-- Reuse `widgets/`, `timeline/`, and `form.rs` helpers instead of copying layout,
-  snapping, or interaction math.
-- Views read `RuntimeView`/`ProjectDoc`; they emit intents. Behavior belongs in
-  `Workspace` or the app layer.
-- Keep view state ephemeral. Do not stash canonical project state in `NotwigUi`.
-- Add a headless `egui` render test when adding a panel, window, or interaction.
+`notwig_ui::test_api` is test-only. Add headless `egui::Context`/`RawInput`
+tests when adding a panel, window, widget or interaction. For docs-only changes
+verify links and run `mdbook build`.
 
-### Tests and verification
+## 6. Working style
 
-- Put integration tests in `crates/*/tests/`, not in `src/`.
-- Test the lowest useful layer first. Use property tests for algebra and
-  deterministic math; use workspace tests for command/lowering/undo flows.
-- UI tests use a headless `egui::Context` and `RawInput`. `notwig_ui::test_api`
-  is test-only.
-- Run the standard checks after code changes:
+- Move quickly and be efficient. Prefer a clear architectural fix over a long
+  series of pixel micro-tweaks; measure, keep net improvements, and revert
+  regressions immediately.
+- Do not repeat experiments that were already measured and reverted. Consult
+  git history and the diagnostics before trying a similar change.
+- Show evidence before claiming success: command output, test results, or the
+  relevant file contents. Never claim full parity until the strict tests pass
+  unignored and every per-panel count is zero.
+- Keep user-owned work out of commits. Files such as this one, documentation
+  pages, core dumps and other pre-existing local modifications are not part of
+  a parity change unless the user explicitly includes them.
+- Commit only when the user asks. Inspect `git status`, `git diff` and recent
+  history first; stage only intended files and write a concise message.
 
-  ```sh
-  cargo fmt --all
-  cargo clippy --workspace --all-targets -- -D warnings
-  cargo test --workspace
-  ```
+## 7. Documentation
 
-- For documentation-only changes, verify links and referenced paths and run
-  `mdbook build`; run code checks if any code or examples changed.
-
-### Dependencies and documentation
-
-- Check existing workspace libraries and patterns before adding a dependency.
-- Review licenses, platform support, and real-time implications before adopting
-  a new crate. Keep plugin-format-specific types behind adapters.
-- Update the relevant crate README or docs page when behavior, boundaries, or
-  public APIs change.
-- Write comments for non-obvious reasons and invariants, not for restating what
-  the code already says.
-
-### Documentation
-
-- Documentation is part of the change, not a follow-up. Update it in the same
-  patch that alters user-visible behavior, an extension API, a crate boundary,
-  a persisted format, or an architectural invariant.
-- Keep the three audience sections intact: `01_users`, `02_extensions`, and
-  `03_development`. Put user instructions in the user guide, author-facing API
-  guidance in the extension guide, and design rationale in development docs.
-- Keep technical pages current with the code. If the code and a development page
-  disagree, fix the page (or the code) before merging. These pages lock the
-  design in place.
-- `docs/03_development` must document every major design specific: state
-  machines, protocols, lifecycle ordering, threading and real-time contracts,
-  coordinate systems, persistence and recovery rules, and boundary invariants.
-  A design that exists only in code is undocumented and incomplete.
-- Use `<number>_` prefixes for page files and register every page in
-  [`docs/SUMMARY.md`](docs/SUMMARY.md). Keep links relative to the page.
-- For documentation-only changes, verify links and referenced paths, and run
-  `mdbook build`. Run code checks when examples or code snippets change.
-
-## Todo workflow
-
-Before starting any task with more than one step, write a precise TODO list with
-the todo tool. Each item should be an atomic, verifiable action ("add
-`CommandPayload::X` and apply it", "add the popup and render test"), not a vague
-area ("do UI").
-
-- Update statuses as you go; do not batch completions at the end.
-- Mark an item completed only after its verification has actually happened
-  (tests, checks, link validation, or a deliberate manual review).
-- Add new items discovered during implementation instead of silently expanding
-  scope.
-- If blocked, keep the item `in_progress` and record the concrete blocker.
-- Include verification/commit steps in the list when they are part of the task.
-- For a genuinely single-step task, skip the list and just do the work.
-
-## Git
-
-- Commit only when the user explicitly asks for a commit.
-- Before committing, inspect `git status`, `git diff`, and recent history; stage
-  only the intended files and never commit secrets.
-- Write a concise message that matches the repository style.
+Documentation is part of the change, not a follow-up. Update crate READMEs and
+`docs/03_development` pages in the same patch that changes user-visible
+behaviour, an extension API, a crate boundary, a persisted format, or an
+architectural invariant. Keep the audience sections `01_users`, `02_extensions`
+and `03_development` intact, use `<number>_` prefixes, and register pages in
+`docs/SUMMARY.md`.
