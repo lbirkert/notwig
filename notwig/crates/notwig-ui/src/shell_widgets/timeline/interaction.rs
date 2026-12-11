@@ -6,12 +6,7 @@ use notwig_core::edit::Edge;
 use notwig_core::{RangeMus, TimeMus};
 
 #[must_use]
-pub(crate) fn snapped_start(
-    absolute_anchor: TimeMus,
-    delta: f64,
-    grid: TimeMus,
-    bypass: bool,
-) -> TimeMus {
+pub fn snapped_start(absolute_anchor: TimeMus, delta: f64, grid: TimeMus, bypass: bool) -> TimeMus {
     if bypass {
         return absolute_anchor + crate::shell_widgets::beats_to_time(delta);
     }
@@ -31,7 +26,7 @@ pub(crate) fn snapped_shift(
 }
 
 #[must_use]
-pub(crate) fn trim_range(
+pub fn trim_range(
     origin: RangeMus,
     edge: Edge,
     delta: f64,

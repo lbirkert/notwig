@@ -227,50 +227,48 @@ impl App for CoreApp {
                             ui.add(handle);
                             let editor_ui = if automation_open {
                                 let editor_ui = ui.child_sized(vec2(main_width, editor_height));
-                                block_on(
-                                    cx.extension(notwig_ext_core::AutomationEditorEp)
-                                        .draw(editor_ui),
-                                )
-                                .unwrap_or_else(|_| {
-                                    ui.child_at(egui::Rect::from_min_size(
-                                        egui::Pos2::ZERO,
-                                        vec2(main_width, editor_height),
-                                    ))
-                                })
+                                cx.extension(notwig_ext_core::AutomationEditorEp)
+                                    .draw(editor_ui)
+                                    .await
+                                    .unwrap_or_else(|_| {
+                                        ui.child_at(egui::Rect::from_min_size(
+                                            egui::Pos2::ZERO,
+                                            vec2(main_width, editor_height),
+                                        ))
+                                    })
                             } else if device_open {
                                 let editor_ui = ui.child_sized(vec2(main_width, editor_height));
-                                block_on(
-                                    cx.extension(notwig_ext_core::DeviceEditorEp)
-                                        .draw(editor_ui),
-                                )
-                                .unwrap_or_else(|_| {
-                                    ui.child_at(egui::Rect::from_min_size(
-                                        egui::Pos2::ZERO,
-                                        vec2(main_width, editor_height),
-                                    ))
-                                })
+                                cx.extension(notwig_ext_core::DeviceEditorEp)
+                                    .draw(editor_ui)
+                                    .await
+                                    .unwrap_or_else(|_| {
+                                        ui.child_at(egui::Rect::from_min_size(
+                                            egui::Pos2::ZERO,
+                                            vec2(main_width, editor_height),
+                                        ))
+                                    })
                             } else if audio_open {
                                 let editor_ui = ui.child_sized(vec2(main_width, editor_height));
-                                block_on(
-                                    cx.extension(notwig_ext_core::AudioEditorEp).draw(editor_ui),
-                                )
-                                .unwrap_or_else(|_| {
-                                    ui.child_at(egui::Rect::from_min_size(
-                                        egui::Pos2::ZERO,
-                                        vec2(main_width, editor_height),
-                                    ))
-                                })
+                                cx.extension(notwig_ext_core::AudioEditorEp)
+                                    .draw(editor_ui)
+                                    .await
+                                    .unwrap_or_else(|_| {
+                                        ui.child_at(egui::Rect::from_min_size(
+                                            egui::Pos2::ZERO,
+                                            vec2(main_width, editor_height),
+                                        ))
+                                    })
                             } else if midi_open {
                                 let editor_ui = ui.child_sized(vec2(main_width, editor_height));
-                                block_on(
-                                    cx.extension(notwig_ext_core::MidiEditorEp).draw(editor_ui),
-                                )
-                                .unwrap_or_else(|_| {
-                                    ui.child_at(egui::Rect::from_min_size(
-                                        egui::Pos2::ZERO,
-                                        vec2(main_width, editor_height),
-                                    ))
-                                })
+                                cx.extension(notwig_ext_core::MidiEditorEp)
+                                    .draw(editor_ui)
+                                    .await
+                                    .unwrap_or_else(|_| {
+                                        ui.child_at(egui::Rect::from_min_size(
+                                            egui::Pos2::ZERO,
+                                            vec2(main_width, editor_height),
+                                        ))
+                                    })
                             } else {
                                 ui.child_at(egui::Rect::from_min_size(
                                     egui::Pos2::ZERO,
@@ -302,30 +300,32 @@ impl App for CoreApp {
                         }
                         if extension_panel.is_some() {
                             let panel_ui = ui.child_sized(vec2(main_width, extension_height));
-                            let panel_ui = block_on(
-                                cx.extension(notwig_ext_core::ExtensionBottomPanelEp)
-                                    .draw(panel_ui),
-                            )
-                            .unwrap_or_else(|_| {
-                                ui.child_at(egui::Rect::from_min_size(
-                                    egui::Pos2::ZERO,
-                                    vec2(main_width, extension_height),
-                                ))
-                            });
+                            let panel_ui = cx
+                                .extension(notwig_ext_core::ExtensionBottomPanelEp)
+                                .draw(panel_ui)
+                                .await
+                                .unwrap_or_else(|_| {
+                                    ui.child_at(egui::Rect::from_min_size(
+                                        egui::Pos2::ZERO,
+                                        vec2(main_width, extension_height),
+                                    ))
+                                });
                             ui.add(panel_ui);
                         }
                     });
                 });
             } else {
                 let arranger_ui = ui.child_sized(vec2(available.x, body_height));
-                let arranger_ui =
-                    block_on(cx.extension(notwig_ext_core::ArrangerEp).draw(arranger_ui))
-                        .unwrap_or_else(|_| {
-                            ui.child_at(egui::Rect::from_min_size(
-                                egui::Pos2::ZERO,
-                                vec2(available.x, body_height),
-                            ))
-                        });
+                let arranger_ui = cx
+                    .extension(notwig_ext_core::ArrangerEp)
+                    .draw(arranger_ui)
+                    .await
+                    .unwrap_or_else(|_| {
+                        ui.child_at(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            vec2(available.x, body_height),
+                        ))
+                    });
                 ui.add(arranger_ui);
             }
             // The body panes overflow their allocated rect by a few pixels in
@@ -335,17 +335,25 @@ impl App for CoreApp {
             let body_clip = ui.clip_rect();
             ui.translate_layout(vec2(0.0, -body_overflow));
             ui.set_clip_rect(body_clip);
-            if let Ok(child) = block_on(cx.extension(notwig_ext_core::StatusBarEp).draw(ui.child()))
+            if let Ok(child) = cx
+                .extension(notwig_ext_core::StatusBarEp)
+                .draw(ui.child())
+                .await
             {
                 ui.add(child);
             }
-            if let Ok(child) = block_on(
-                cx.extension(notwig_ext_core::CommandPaletteEp)
-                    .draw(ui.child()),
-            ) {
+            if let Ok(child) = cx
+                .extension(notwig_ext_core::CommandPaletteEp)
+                .draw(ui.child())
+                .await
+            {
                 ui.add(child);
             }
-            if let Ok(child) = block_on(cx.extension(notwig_ext_core::WindowsEp).draw(ui.child())) {
+            if let Ok(child) = cx
+                .extension(notwig_ext_core::WindowsEp)
+                .draw(ui.child())
+                .await
+            {
                 ui.add(child);
             }
             root.add(ui);

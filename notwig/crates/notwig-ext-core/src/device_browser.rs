@@ -76,7 +76,6 @@ fn browser_row(
         } else {
             theme.panel
         }),
-        Some((theme.grid, 1.0)),
         3.0,
     );
     item.label_centered(

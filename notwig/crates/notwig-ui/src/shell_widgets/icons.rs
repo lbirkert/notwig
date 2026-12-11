@@ -43,7 +43,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    pub(crate) fn glyph(self) -> char {
+    pub fn glyph(self) -> char {
         match self {
             Self::Play => '\u{e13c}',                    // play
             Self::Pause => '\u{e12e}',                   // pause
