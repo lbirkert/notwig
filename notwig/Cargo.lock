@@ -2730,6 +2730,7 @@ version = "0.1.0"
 dependencies = [
  "bitcode",
  "egui",
+ "image",
  "notwig-core",
  "notwig-ui",
  "postcard",
@@ -2739,6 +2740,7 @@ dependencies = [
  "teilbar-ext",
  "teilbar-ui",
  "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]

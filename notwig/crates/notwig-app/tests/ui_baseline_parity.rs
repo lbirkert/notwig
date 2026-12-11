@@ -168,7 +168,7 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
                 ctx,
             };
             let runtime = teilbar::Runtime::builder(teilbar::RuntimeConfig::default())
-                .add_internal(notwig_ext_core::PACK, notwig_shell::build_core_pack)
+                .add_internal(notwig_ext_core::PACK, notwig_ext_core::build)
                 .build()
                 .expect("runtime");
             let cx = runtime.context();
@@ -328,7 +328,7 @@ fn capture_current_triangles() {
     let app = AppExtension::default();
     let renderer = notwig_ui::Renderer::new(ctx.clone());
     let ext_runtime = teilbar::Runtime::builder(teilbar::RuntimeConfig::default())
-        .add_internal(notwig_ext_core::PACK, notwig_shell::build_core_pack)
+        .add_internal(notwig_ext_core::PACK, notwig_ext_core::build)
         .build()
         .unwrap();
     let output = ctx.run(

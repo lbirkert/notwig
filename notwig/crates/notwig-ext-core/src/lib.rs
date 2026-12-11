@@ -64,6 +64,7 @@ pub mod device_panel;
 pub mod dsp_load;
 pub mod extension_bottom_panel;
 pub mod extensions;
+pub mod shell;
 pub use extensions::{extension_audio, extension_bottom, extension_command, extension_target};
 pub mod frame;
 pub mod help;
@@ -104,36 +105,38 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
     author: "notwig",
 };
 
-pub use app::{App, AppEp};
-pub use app_bar::{AppBar, AppBarEp};
-pub use arranger::{Arranger, ArrangerEp};
-pub use audio_editor::{AudioEditor, AudioEditorEp};
+pub use app::{App, AppEp, CoreApp, CoreShell};
+pub use app_bar::{AppBar, AppBarEp, CoreAppBar};
+pub use arranger::{Arranger, ArrangerEp, CoreArranger};
+pub use audio_editor::{AudioEditor, AudioEditorEp, CoreAudioEditor};
 pub use audio_editor_bottom_panel::{AudioEditorBottomPanel, AudioEditorBottomPanelEp};
 pub use audio_sub_editor::{AudioSubEditor, AudioSubEditorEp};
-pub use automation_editor::{AutomationEditor, AutomationEditorEp};
+pub use automation_editor::{AutomationEditor, AutomationEditorEp, CoreAutomationEditor};
 pub use bottom_panel::{BottomPanel, BottomPanelEp};
-pub use command_palette::{CommandPalette, CommandPaletteEp};
+pub use command_palette::{CommandPalette, CommandPaletteEp, CoreCommandPalette};
 pub use commands::{Command, CommandsEp};
 pub use device_browser::{DeviceBrowser, DeviceBrowserEp};
-pub use device_editor::{DeviceEditor, DeviceEditorEp};
+pub use device_editor::{CoreDeviceEditor, DeviceEditor, DeviceEditorEp};
 pub use device_panel::{DevicePanel, DevicePanelEp};
 pub use dsp_load::{DspLoad, DspLoadEp};
-pub use extension_bottom_panel::{ExtensionBottomPanel, ExtensionBottomPanelEp};
+pub use extension_bottom_panel::{
+    CoreExtensionBottomPanel, ExtensionBottomPanel, ExtensionBottomPanelEp,
+};
 pub use frame::{
-    CoreUiStateKey, core_ui_state, current_cx, with_core_ui_state, with_core_ui_state_ptr,
-    with_current_cx,
+    CoreUiStateKey, core_ui_state, current_cx, draw_with_core_state, with_core_ui_state,
+    with_core_ui_state_ptr, with_current_cx,
 };
 pub use help::{Help, HelpEp};
-pub use midi_editor::{MidiEditor, MidiEditorEp};
+pub use midi_editor::{CoreMidiEditor, MidiEditor, MidiEditorEp};
 pub use notifications::{Notifications, NotificationsEp};
 pub use project_picker::{ProjectPicker, ProjectPickerEp};
 pub use recovery::{Recovery, RecoveryEp};
 pub use render::{Render, RenderEp};
 pub use settings::{Settings, SettingsEp};
-pub use sidebar::{Sidebar, SidebarEp};
-pub use status_bar::{StatusBar, StatusBarEp};
-pub use top_bar::{TopBar, TopBarEp};
-pub use windows::{Windows, WindowsEp};
+pub use sidebar::{CoreSidebar, Sidebar, SidebarEp};
+pub use status_bar::{CoreStatusBar, StatusBar, StatusBarEp};
+pub use top_bar::{CoreTopBar, TopBar, TopBarEp};
+pub use windows::{CoreWindows, Windows, WindowsEp};
 
 /// Common Notwig and Teilbar types for extension authors and host code.
 ///

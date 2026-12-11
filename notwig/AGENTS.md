@@ -84,41 +84,47 @@ application. Work pane by pane until every measured diff is zero.
 
 This is the composition model. Do not reintroduce the old indirection.
 
-1. **Extensions are implemented sanely.** An extension's `draw` method owns its
-   drawing: it either draws the content itself or calls a shared drawing helper
-   directly. It does not look up a callback object in shared state and delegate
-   to that. The host registers its own implementations for pane points; the
-   extension contract crate only defines traits and points.
-2. **No `PaneDrawer` state.** `PaneDrawers`, `region_drawer!`, and every
-   "fetch a drawer and call it" `Core*` shim are removed. Host state is read
-   only where the drawing contract genuinely needs it (currently the scoped
-   `CoreUiState` bridge). Do not add another state registry to replace
+1. **One singleton root extension.** `CoreShell` implements `App` and is the
+   only implementation of `AppEp`. It composes the whole application by calling
+   every other extension point recursively. The host calls only
+   `cx.extension(AppEp).draw(builder)`; `notwig-shell` is a facade of re-exports
+   and contains no extension calls or layout logic.
+2. **Extensions are implemented sanely.** Keep `CoreArranger`, `CoreSidebar`,
+   `CoreAppBar` and every other `Core*` implementation in `notwig-ext-core`.
+   Their `draw` methods own the drawing: they call the pane's drawing code
+   directly. `notwig-ext-core` owns that drawing code as well, so the
+   dependency direction stays one-way. Do not look up a callback object in
+   shared state and delegate to it.
+3. **No `PaneDrawer` state.** `PaneDrawers`, `region_drawer!`, and every
+   "fetch a drawer and call it" shim are removed. Host state is read only where
+   the drawing contract genuinely needs it (the scoped `CoreUiState` bridge,
+   via `draw_with_core_state`). Do not add another state registry to replace
    `PaneDrawers`.
-3. **No custom macros for problems that do not persist.** Delete `pane_point!`
+4. **No custom macros for problems that do not persist.** Delete `pane_point!`
    in `views/shell/region.rs` and `region_drawer!` in `pane_drawers.rs`. Call
    extensions using their traits directly (for example
    `block_on(cx.extension(ArrangerEp).draw(ui))`). Do not add a new macro to
    replace either one.
-4. **Preludes for Teilbar and Notwig.** `teilbar::prelude` and the general
+5. **Preludes for Teilbar and Notwig.** `teilbar::prelude` and the general
    `notwig` prelude re-export the most important types, traits, and macros.
    Prefer `use teilbar::prelude::*;` and the Notwig prelude over long flat
    import lists; keep the preludes updated when shared types are added.
-5. **Name the context type `ExtensionContext`, not `Cx`.** Rename `Cx` across
+6. **Name the context type `ExtensionContext`, not `Cx`.** Rename `Cx` across
    Teilbar and Notwig. The proc macro in
    `teilbar-ext-macros/src/trait_macro.rs` currently recognises the context by
    the last path segment `Cx` and explicitly rejects `ExtensionContext`; update
    `context_kind` and the generated dispatch signatures in the same change so
    the renamed type is accepted. Do not leave both names in use.
-6. **`::core::future::ready(()).await;` is a no-op await.** It exists only to
+7. **`::core::future::ready(()).await;` is a no-op await.** It exists only to
    satisfy the `#[teilbar_ext_trait]` rewriting of `async fn` into
    `fn -> impl Future`; it yields an already-completed future and does no work.
    Do not treat it as a yield point, a scheduling hint, or a bug. Remove it only
    when the macro no longer needs an await in the body.
-7. **Extension points are identified by pack + interface name.** Never write
+8. **Extension points are identified by pack + interface name.** Never write
    an explicit `id = "..."` on `#[teilbar_ext_point]`; the macro derives the id
    from the pack id and point name. Keep core registrations under the fixed
    pack id `notwig.core`.
-8. **Manifest/module order:** extension traits first, extension points second,
+9. **Manifest/module order:** extension traits first, extension points second,
    optional `load` third. An extension crate's `lib.rs` is wiring only; put
    `load`/`unload`/`reload` last.
 

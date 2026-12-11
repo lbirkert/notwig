@@ -17,6 +17,8 @@ thiserror.workspace = true
 bitcode.workspace = true
 postcard.workspace = true
 egui.workspace = true
+image.workspace = true
+uuid = { workspace = true, features = ["v4"] }
 
 [lints]
 workspace = true

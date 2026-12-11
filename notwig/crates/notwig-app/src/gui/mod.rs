@@ -821,7 +821,6 @@ impl eframe::App for NotwigApp {
             self.ui.registry.register(spec.clone());
         }
         self.ui.apply_selection(&self.workspace.selection);
-        let app_extension = notwig_shell::AppExtension::default();
         let mut ui_host = teilbar_ui::UiHost::new(ctx.clone());
         let cx = if let Some(runtime) = self.extensions.runtime() {
             runtime.context()
@@ -848,7 +847,11 @@ impl eframe::App for NotwigApp {
                     // of `show`; reinstall Notwig's fonts (including Lucide)
                     // before any pane is built.
                     notwig_shell::update_ui_assets(ctx.pixels_per_point());
-                    match notwig_ext_core::block_on(app_extension.draw_with(&mut state, builder)) {
+                    let cx = notwig_ext_core::current_cx()
+                        .expect("root extension requires a frame context");
+                    match notwig_ext_core::block_on(
+                        cx.extension(notwig_ext_core::AppEp).draw(builder),
+                    ) {
                         Ok(builder) => builder,
                         Err(_) => teilbar_ui::UiBuilder::new(rect, teilbar_ui::UiInput::default()),
                     }

@@ -18,22 +18,58 @@ fn labels(node: &PlacedNode, out: &mut Vec<String>) {
 
 fn runtime() -> Runtime {
     Runtime::builder(RuntimeConfig::default())
-        .add_internal(PACK, notwig_shell::build_core_pack)
+        .add_internal(PACK, notwig_ext_core::build)
         .build()
         .expect("runtime")
 }
 
 #[test]
 fn chrome_pane_point_draws_host_content() {
+    use notwig_core::ids::{DeviceChain, Track};
+    use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
+    use notwig_ext_core::with_core_ui_state_ptr;
+    use notwig_shell::{AppUiState, CoreUiState, RuntimeView};
+    use uuid::Uuid;
+
+    fn id<T>(n: u128) -> Id<T> {
+        Id::from_uuid(Uuid::from_u128(n))
+    }
+
+    let doc = ProjectDoc::new_template(
+        Meta {
+            name: "Chrome".to_owned(),
+            created_utc: 0,
+            modified_utc: 0,
+            sample_rate: SampleRate::DEFAULT,
+            tempo_bpm: 120.0,
+            time_sig_num: 4,
+            time_sig_den: 4,
+        },
+        id::<Track>(1),
+        id::<DeviceChain>(100),
+    )
+    .unwrap();
+    let mut ui_state = AppUiState::default();
+    let runtime_view = RuntimeView::default();
+    let ctx = egui::Context::default();
+    let mut state = CoreUiState {
+        ui: &mut ui_state,
+        doc: &doc,
+        runtime: &runtime_view,
+        ctx: &ctx,
+    };
     let runtime = runtime();
     let cx = runtime.context();
-    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 40.0));
-    let renderer = notwig_ui::Renderer::new(egui::Context::default());
-    let top = block_on(
-        cx.extension(TopBarEp)
-            .draw(UiBuilder::new(rect, UiInput::default())),
-    )
-    .expect("top bar draw");
+    let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(480.0, 300.0));
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
+    let state_ptr = (&raw mut state).cast::<()>();
+    let top = with_core_ui_state_ptr(state_ptr, || {
+        block_on(
+            cx.extension(TopBarEp)
+                .draw(UiBuilder::new(rect, UiInput::default())),
+        )
+        .expect("top bar draw")
+    });
     let scene = renderer.layout(&top.finish(), rect.size());
     let mut found = Vec::new();
     labels(&scene.root, &mut found);
@@ -139,7 +175,7 @@ fn host_point_can_read_the_host_core_ui_state() {
         .expect("sidebar draw")
     });
 
-    let renderer = notwig_ui::Renderer::new(ctx);
+    let renderer = notwig_ui::Renderer::new(ctx.clone());
     let scene = renderer.layout(&builder.finish(), rect.size());
     let mut found = Vec::new();
     labels(&scene.root, &mut found);
