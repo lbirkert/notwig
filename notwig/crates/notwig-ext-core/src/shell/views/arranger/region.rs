@@ -9,7 +9,6 @@ use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 use crate::shell::Icon;
 use crate::shell::intent::UiIntent;
 use crate::shell::ui_state::CoreUiState;
-use notwig_ext_core::{ExtensionError, Task};
 use teilbar_ui::UiBuilder;
 
 const SCROLLBAR_HEIGHT: f32 = 14.0;

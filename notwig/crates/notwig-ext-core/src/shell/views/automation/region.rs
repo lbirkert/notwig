@@ -7,7 +7,6 @@ use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
 
 use super::state::AutomationDrag;
 use crate::shell::ui_state::CoreUiState;
-use notwig_ext_core::{ExtensionError, Task};
 use teilbar_ui::UiBuilder;
 
 const POINT_HIT_RADIUS: f32 = 9.0;

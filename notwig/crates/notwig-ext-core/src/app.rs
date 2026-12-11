@@ -1,7 +1,6 @@
 //! Root application shell extension definition.
 
 use crate::PACK;
-use crate::shell::regions::ShellRegion;
 use teilbar::prelude::*;
 
 /// Draws the app shell through a guest-owned `UiBuilder`.

@@ -3,7 +3,6 @@
 use crate::shell::ui_state::CoreUiState;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ClipPayload;
-use notwig_ext_core::{ExtensionError, Task};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use teilbar_ui::UiBuilder;

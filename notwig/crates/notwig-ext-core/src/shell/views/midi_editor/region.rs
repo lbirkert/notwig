@@ -9,7 +9,6 @@ use uuid::Uuid;
 
 use crate::shell::intent::UiIntent;
 use crate::shell::ui_state::CoreUiState;
-use notwig_ext_core::{ExtensionError, Task};
 use teilbar_ui::UiBuilder;
 
 use super::geometry::{ROW_HEIGHT, TOP_PITCH, absolute_offset, clamp_pitch_scroll, y_for_pitch};

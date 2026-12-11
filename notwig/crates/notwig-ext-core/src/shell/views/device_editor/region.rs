@@ -9,7 +9,6 @@ use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use crate::shell::intent::UiIntent;
 use crate::shell::state::OpenedEditor;
 use crate::shell::ui_state::CoreUiState;
-use notwig_ext_core::{ExtensionError, Task};
 use teilbar_ui::UiBuilder;
 
 /// Guest-leaf key prefix for a device-owned panel.

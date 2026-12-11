@@ -1,9 +1,7 @@
 //! Builder-based shell region.
 
-use std::sync::Arc;
-
 use egui::emath::{Pos2, Rect, Vec2, vec2};
-use notwig_ext_core::{ExtensionError, Task};
+use notwig_ext_core::ExtensionError;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use teilbar_ui::UiBuilder;

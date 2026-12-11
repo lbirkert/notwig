@@ -3,7 +3,6 @@
 //! This is not an extension point. It exists so hosts and tests can replace
 //! the composed shell; the shell itself draws by calling extension points.
 
-use notwig_ext_core::ExtensionError;
 use teilbar_ui::UiBuilder;
 
 use crate::shell::ui_state::CoreUiState;

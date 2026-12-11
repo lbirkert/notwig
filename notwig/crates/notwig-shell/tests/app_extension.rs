@@ -8,7 +8,7 @@ use notwig_core::tracks::TrackKind;
 use notwig_core::{
     AssetEntry, AssetKind, Db, Id, Meta, ProjectDoc, RangeMus, SampleRate, SliceId, TimeMus, apply,
 };
-use notwig_ext_core::{ExtensionError, Task, block_on};
+use notwig_ext_core::block_on;
 use notwig_shell::{
     AppExtension, AppUiState, AudioSubEditor, AutomationEditorState, BuilderArrangerRegion,
     BuilderAudioEditorRegion, BuilderAutomationEditorRegion, BuilderDeviceEditorRegion,
@@ -47,6 +47,7 @@ impl ShellRegion for Shell {
 #[allow(dead_code)]
 struct Arranger;
 
+#[allow(dead_code, clippy::unused_self)]
 impl Arranger {
     fn draw(&self, _state: &mut CoreUiState<'_>, mut ui: UiBuilder) -> UiBuilder {
         ui.label("Arranger");
@@ -218,8 +219,7 @@ fn core_app_without_regions_draws_the_builder_shell() {
 
 #[test]
 fn builder_shell_does_not_emit_a_legacy_body_leaf() {
-    let app =
-        AppExtension::with_shell(Arc::new(BuilderShellRegion::default()) as Arc<dyn ShellRegion>);
+    let app = AppExtension::with_shell(Arc::new(BuilderShellRegion) as Arc<dyn ShellRegion>);
     let mut ui_state = AppUiState::default();
     let doc = doc();
     let runtime = RuntimeView::default();

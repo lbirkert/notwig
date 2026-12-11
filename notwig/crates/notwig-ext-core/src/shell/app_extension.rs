@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use notwig_ext_core::{ExtensionError, Task};
+
 use teilbar_ui::UiBuilder;
 
 use crate::shell::regions::ShellRegion;
@@ -29,11 +30,11 @@ impl AppExtension {
         state: &mut CoreUiState<'_>,
         ui: UiBuilder,
     ) -> Task<Result<UiBuilder, ExtensionError>> {
-        let shell = self.shell.clone().unwrap_or_else(|| self.shell());
+        let shell = self.shell.clone().unwrap_or_else(|| Self::shell());
         Task::ready(Ok(shell.draw(state, ui.child())))
     }
 
-    fn shell(&self) -> Arc<dyn ShellRegion> {
+    fn shell() -> Arc<dyn ShellRegion> {
         Arc::new(BuilderShellRegion)
     }
 }

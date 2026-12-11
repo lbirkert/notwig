@@ -3,7 +3,7 @@ use std::sync::Arc;
 use egui::RawInput;
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_ext_core::{ExtensionError, Task, block_on};
+use notwig_ext_core::block_on;
 use notwig_shell::{AppUiState, CoreUiState, RuntimeView, ShellRegion};
 use teilbar_ui::{UiBuilder, UiHost, advance_focus};
 use uuid::Uuid;
