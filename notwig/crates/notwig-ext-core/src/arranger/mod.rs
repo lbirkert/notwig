@@ -1591,48 +1591,73 @@ impl CoreArranger {
             }
         }
 
-        if let Some(preview) = state.drag_preview.clone()
-            && let crate::shell::intent::DropAudioTarget::Track(track_id) = preview.target
-            && let Some(row) = state.track_rows.get(&track_id)
-        {
-            let start = state
-                .state
-                .viewport
-                .beat_to_x(preview.at, lane_left)
-                .max(lane_left);
-            let end = state
-                .state
-                .viewport
-                .beat_to_x(preview.at + preview.duration, lane_left)
-                .min(lane_left + lane_width);
-            if end > start {
-                let rect = Rect::from_min_max(
-                    Pos2::new(start, row.top()),
-                    Pos2::new(end, row.top() + ROW_HEIGHT),
-                );
-                let mut ghost = canvas.child_at(rect);
-                ghost.paint_rect_filled(
-                    Rect::from_min_size(Pos2::ZERO, rect.size()),
-                    UiColor::rgba(126, 170, 96, 70),
-                    2.0,
-                );
-                ghost.paint_rect_stroke(
-                    Rect::from_min_size(Pos2::ZERO, rect.size()),
-                    theme.accent,
-                    1.0,
-                    2.0,
-                );
-                ghost.label_with_style(
-                    preview
-                        .path
-                        .file_name()
-                        .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
-                    UiTextStyle {
-                        font: UiFont::proportional(10.0),
-                        color: theme.text,
-                    },
-                );
-                canvas.overlay(ghost, rect);
+        if let Some(preview) = state.drag_preview.clone() {
+            let ghost_row = match preview.target {
+                crate::shell::intent::DropAudioTarget::Track(track_id) => state
+                    .track_rows
+                    .get(&track_id)
+                    .map(|row| (row.top(), ROW_HEIGHT)),
+                crate::shell::intent::DropAudioTarget::NewTrack { index } => {
+                    let order = state.doc.track_order.depth_first();
+                    let line_y = order
+                        .get(index)
+                        .and_then(|id| state.track_rows.get(id))
+                        .map(Rect::top)
+                        .or_else(|| state.track_rows.values().map(Rect::bottom).reduce(f32::max))
+                        .unwrap_or(body_top);
+                    let line = Rect::from_min_size(
+                        Pos2::new(area.left(), line_y - 1.0),
+                        vec2(area.width(), 2.0),
+                    );
+                    let mut line_ui = canvas.child_at(line);
+                    line_ui.paint_rect_filled(
+                        Rect::from_min_size(Pos2::ZERO, line.size()),
+                        theme.accent,
+                        1.0,
+                    );
+                    canvas.overlay(line_ui, line);
+                    Some((line_y + 4.0, ROW_HEIGHT - 8.0))
+                }
+                crate::shell::intent::DropAudioTarget::ClipEditor { .. } => None,
+            };
+            if let Some((top, height)) = ghost_row {
+                let start = state
+                    .state
+                    .viewport
+                    .beat_to_x(preview.at, lane_left)
+                    .max(lane_left);
+                let end = state
+                    .state
+                    .viewport
+                    .beat_to_x(preview.at + preview.duration, lane_left)
+                    .min(lane_left + lane_width);
+                if end > start {
+                    let rect =
+                        Rect::from_min_max(Pos2::new(start, top), Pos2::new(end, top + height));
+                    let mut ghost = canvas.child_at(rect);
+                    ghost.paint_rect_filled(
+                        Rect::from_min_size(Pos2::ZERO, rect.size()),
+                        UiColor::rgba(126, 170, 96, 70),
+                        2.0,
+                    );
+                    ghost.paint_rect_stroke(
+                        Rect::from_min_size(Pos2::ZERO, rect.size()),
+                        theme.accent,
+                        1.0,
+                        2.0,
+                    );
+                    ghost.label_with_style(
+                        preview
+                            .path
+                            .file_name()
+                            .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
+                        UiTextStyle {
+                            font: UiFont::proportional(10.0),
+                            color: theme.text,
+                        },
+                    );
+                    canvas.overlay(ghost, rect);
+                }
             }
         }
 
