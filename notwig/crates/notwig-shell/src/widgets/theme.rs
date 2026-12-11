@@ -207,32 +207,18 @@ fn install_fonts(ctx: &egui::Context) {
 pub(crate) fn ui_assets(version: u64, pixels_per_point: f32) -> notwig_ui::UiAssets {
     use teilbar_ui::{UiAssets, UiFontAsset, UiFontFamilyAsset};
 
-    // Include egui's default fonts so named families can fall back for
-    // glyphs absent from Geist/Lucide; without them epaint logs a missing
-    // replacement-character warning and renders an empty glyph.
-    let definitions = egui::FontDefinitions::default();
-    let mut fonts: Vec<UiFontAsset> = definitions
-        .font_data
+    let fonts = FONT_SOURCES
         .iter()
         .map(|(name, data)| UiFontAsset {
-            name: name.clone(),
-            data: data.font.as_ref().to_vec(),
-            index: data.index,
+            name: (*name).to_owned(),
+            data: data.to_vec(),
+            index: 0,
         })
         .collect();
-    fonts.extend(FONT_SOURCES.iter().map(|(name, data)| UiFontAsset {
-        name: (*name).to_owned(),
-        data: data.to_vec(),
-        index: 0,
-    }));
     let mut families = vec![
         UiFontFamilyAsset {
             name: "Proportional".into(),
-            fonts: vec![
-                "geist_regular".into(),
-                "lucide".into(),
-                "Ubuntu-Light".into(),
-            ],
+            fonts: vec!["geist_regular".into(), "lucide".into()],
         },
         UiFontFamilyAsset {
             name: "Monospace".into(),
@@ -240,23 +226,17 @@ pub(crate) fn ui_assets(version: u64, pixels_per_point: f32) -> notwig_ui::UiAss
                 "geist_mono_regular".into(),
                 "geist_mono_medium".into(),
                 "lucide".into(),
-                "Ubuntu-Mono".into(),
             ],
         },
         UiFontFamilyAsset {
             name: "Lucide".into(),
-            fonts: vec!["lucide".into(), "Ubuntu-Light".into()],
+            fonts: vec!["lucide".into()],
         },
     ];
     for (key, name) in GEIST_FAMILIES {
         families.push(UiFontFamilyAsset {
             name: name.into(),
-            fonts: vec![
-                key.into(),
-                "geist_regular".into(),
-                "lucide".into(),
-                "Ubuntu-Light".into(),
-            ],
+            fonts: vec![key.into(), "geist_regular".into(), "lucide".into()],
         });
     }
     UiAssets {
