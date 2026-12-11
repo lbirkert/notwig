@@ -1006,7 +1006,7 @@ fn device_content(
                 .combo_states
                 .get("info.analyzer.resolution")
                 .copied()
-                .unwrap_or((state.ui.analyzer_resolution.min(2) as usize, false));
+                .unwrap_or((state.ui.analyzer_resolution.min(2), false));
             settings.label_with_style("Resolution", muted(theme));
             let _ = teilbar_ui::widgets::combo_box_sized(
                 &mut settings,
@@ -1016,7 +1016,7 @@ fn device_content(
                 &resolution_labels,
                 72.0,
             );
-            if resolution != state.ui.analyzer_resolution.min(2) as usize {
+            if resolution != state.ui.analyzer_resolution.min(2) {
                 state.ui.analyzer_resolution = resolution;
             }
             state.ui.combo_states.insert(
@@ -1029,7 +1029,7 @@ fn device_content(
                 .combo_states
                 .get("info.analyzer.speed")
                 .copied()
-                .unwrap_or((state.ui.analyzer_speed.min(2) as usize, false));
+                .unwrap_or((state.ui.analyzer_speed.min(2), false));
             settings.label_with_style("Speed", muted(theme));
             let _ = teilbar_ui::widgets::combo_box_sized(
                 &mut settings,
@@ -1039,7 +1039,7 @@ fn device_content(
                 &speed_labels,
                 72.0,
             );
-            if speed != state.ui.analyzer_speed.min(2) as usize {
+            if speed != state.ui.analyzer_speed.min(2) {
                 state.ui.analyzer_speed = speed;
             }
             state
