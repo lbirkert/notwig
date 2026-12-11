@@ -182,6 +182,7 @@ pub struct AppStateData {
     /// Draft URL in the extension index manager.
     pub extension_index_input: String,
     pub(crate) help_scroll: egui::Vec2,
+    pub(crate) debug_scroll: egui::Vec2,
     /// Persisted height of the active bottom editor panel.
     pub editor_panel_height: f32,
     pub extension_panel_height: f32,
@@ -207,7 +208,7 @@ pub struct AppStateData {
     /// Absolute change in frame duration from the previous frame.
     pub frame_jitter_ms: f32,
     #[serde(skip)]
-    last_frame_time: Option<f64>,
+    last_frame_instant: Option<std::time::Instant>,
     #[serde(skip)]
     last_frame_dt: Option<f64>,
     pub(crate) top_file_open: bool,
@@ -303,6 +304,7 @@ impl Default for AppStateData {
             settings_scroll: egui::Vec2::ZERO,
             extension_index_input: String::new(),
             help_scroll: egui::Vec2::ZERO,
+            debug_scroll: egui::Vec2::ZERO,
             editor_panel_height: 0.0,
             extension_panel_height: 0.0,
             extension_filter: 0,
@@ -320,7 +322,7 @@ impl Default for AppStateData {
             fps: 0.0,
             frame_time_ms: 0.0,
             frame_jitter_ms: 0.0,
-            last_frame_time: None,
+            last_frame_instant: None,
             last_frame_dt: None,
             top_file_open: false,
             initialized: false,
@@ -424,9 +426,9 @@ impl AppStateData {
         if input.pressed_keys.contains(&egui::Key::F1) {
             self.debug_viewer_open = !self.debug_viewer_open;
         }
-        let now = input.time;
-        if let Some(previous) = self.last_frame_time {
-            let dt = now - previous;
+        let now = std::time::Instant::now();
+        if let Some(previous) = self.last_frame_instant {
+            let dt = now.duration_since(previous).as_secs_f64();
             if dt > 0.0 && dt < 1.0 {
                 self.fps = 1.0 / dt as f32;
                 self.frame_time_ms = (dt * 1000.0) as f32;
@@ -436,7 +438,7 @@ impl AppStateData {
                 self.last_frame_dt = Some(dt);
             }
         }
-        self.last_frame_time = Some(now);
+        self.last_frame_instant = Some(now);
         if let Some(pos) = input.pointer_pos {
             self.last_pointer = Some(pos);
         }

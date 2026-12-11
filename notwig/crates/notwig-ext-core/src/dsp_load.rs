@@ -51,7 +51,7 @@ impl CoreDspLoad {
     fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
         let theme = Theme::default();
         let screen = ui.clip_rect();
-        draw_window(
+        let closed = draw_window(
             ui,
             state,
             "dsp",
@@ -162,10 +162,10 @@ impl CoreDspLoad {
                         });
                     }
                 });
-                if ui.button_with_id("dsp.close", "Close").pressed() {
-                    state.dsp_open = false;
-                }
             },
         );
+        if closed {
+            state.dsp_open = false;
+        }
     }
 }

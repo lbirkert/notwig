@@ -182,7 +182,7 @@ impl App for CoreApp {
                 let trace_entries = trace
                     .as_ref()
                     .map_or_else(Vec::new, |trace| trace.entries());
-                crate::app::layout::debug_viewer(root, &overlay_state, &trace_entries);
+                crate::app::layout::debug_viewer(root, &mut overlay_state, &trace_entries);
                 cx.extension(crate::AppStateEp).set(overlay_state).await?;
                 let window_ui = root.child_at(root.clip_rect());
                 if let Ok(child) = cx

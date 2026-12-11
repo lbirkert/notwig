@@ -36,6 +36,15 @@ impl Renderer {
         }
     }
 
+    /// Returns whether a host texture is already registered under `key`.
+    #[must_use]
+    pub fn has_texture(&self, key: &str) -> bool {
+        self.textures
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains_key(key)
+    }
+
     /// Uploads a host texture under a stable key.
     pub fn register_texture(&self, key: impl Into<String>, image: egui::ColorImage) {
         let key = key.into();

@@ -10,9 +10,10 @@ use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ParamValue;
 use notwig_core::dsp::ParamKind;
 use notwig_ui::Theme;
-use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
+use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
 use teilbar_ui::UiBuilder;
 pub const DEVICE_PANEL_LEAF_PREFIX: &str = "notwig.core.device_panel:";
+const DEVICE_PANEL_HEIGHT: f32 = 240.0;
 
 use crate::PACK;
 
@@ -66,19 +67,18 @@ impl CoreDeviceEditor {
         }
         let theme = Theme::default();
         let width = ui.available_size().x.max(1.0);
-        let height = ui.available_size().y.max(1.0);
-        let size = vec2(width, height);
+        let size = vec2(width, DEVICE_PANEL_HEIGHT);
         let mut panel = ui.stack(Padding::ZERO);
         panel.set_surface(notwig_ui::SurfaceStyle {
-            fill: Some(UiColor::rgb(0, 0, 0)),
+            fill: Some(theme.panel_light),
             ..Default::default()
         });
         panel.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, size),
-            UiColor::rgb(0, 0, 0),
+            theme.panel_light,
             0.0,
         );
-        let mut column = panel.column(6.0, Padding::symmetric(6.0, 4.0));
+        let mut column = panel.column(6.0, Padding::same(10.0));
         column.label_with_style(
             "Device Editor",
             UiTextStyle {
@@ -110,172 +110,26 @@ impl CoreDeviceEditor {
                     color: theme.text_muted,
                 },
             );
-            ui_scope!(column.row(8.0, Padding::ZERO), {
-                let mut bypass = device.bypass;
-                if notwig_ui::widgets::checkbox(column, "device.bypass", "Bypass", &mut bypass)
-                    .pressed()
-                {
-                    state.emit(UiIntent::SetDeviceBypass {
-                        device_id: device.id,
-                        bypass,
-                    });
-                }
-                let mut active = device.active;
-                if notwig_ui::widgets::checkbox(column, "device.active", "Active", &mut active)
-                    .pressed()
-                {
-                    state.emit(UiIntent::SetDevicesActive {
-                        device_ids: vec![device.id],
-                        active,
-                    });
-                }
-            });
-            if state
-                .runtime
-                .plugins
-                .iter()
-                .any(|plugin| plugin.type_id == device.type_id)
-            {
-                ui_scope!(column.row(8.0, Padding::ZERO), {
-                    if column
-                        .button_with_id("device.open-plugin", "Open plugin window")
-                        .pressed()
-                    {
-                        state.emit(UiIntent::OpenPluginWindow {
-                            device_id: device.id,
-                        });
-                    }
-                    column.label_with_style(
-                        "Plugin",
-                        UiTextStyle {
-                            font: UiFont::proportional(10.0),
-                            color: theme.text_muted,
-                        },
-                    );
-                });
-            }
             if let Some(track) = &track
                 && let Some(chain) = state.doc.chains.get(&track.main_chain).cloned()
             {
                 let mut row = column.row(4.0, Padding::ZERO);
-                let mut cards = Vec::with_capacity(chain.devices.len());
-                for (index, id) in chain.devices.iter().enumerate() {
+                for id in &chain.devices {
                     let Some(item) = state.doc.devices.get(id) else {
                         continue;
                     };
                     let name = item.name.clone().unwrap_or_else(|| item.type_id.clone());
-                    let response = row.button_with_id(format!("device.chain.{id}"), name);
-                    if response.pressed() {
-                        state.emit(UiIntent::SelectDevice(*id));
-                    }
-                    cards.push((*id, response.rect));
                     if row
-                        .button_with_id(format!("device.chain.insert.{}", index + 1), "+")
+                        .button_with_id(format!("device.chain.{id}"), name)
                         .pressed()
                     {
-                        state.open_device_browser(track.id, track.main_chain, index + 1);
+                        state.emit(UiIntent::SelectDevice(*id));
                     }
-                }
-                if row.button_with_id("device.chain.insert.end", "+").pressed() {
-                    state.open_device_browser(track.id, track.main_chain, chain.devices.len());
                 }
                 column.add(row);
-
-                let pointer = ui.input().pointer_pos;
-                let pressed = ui.input().pointer_pressed;
-                let released = ui.input().pointer_released;
-                let down = ui.input().pointer_down;
-                if pressed
-                    && let Some(pointer) = pointer
-                    && let Some((drag_id, _)) =
-                        cards.iter().find(|(_, rect)| rect.contains(pointer))
-                    && let Some(origin) = chain.devices.iter().position(|id| id == drag_id)
-                {
-                    state.device_drag = Some(crate::state::DeviceDragState {
-                        device_id: *drag_id,
-                        chain_id: track.main_chain,
-                        origin,
-                        target: origin,
-                        cards: cards.clone(),
-                    });
-                }
-                if let Some(mut drag) = state.device_drag.take() {
-                    if down && let Some(pointer) = pointer {
-                        let mut target = 0;
-                        for (index, (_, rect)) in drag.cards.iter().enumerate() {
-                            if pointer.x > rect.center().x {
-                                target = index + 1;
-                            }
-                        }
-                        drag.target = target;
-                    }
-                    let target_x = drag
-                        .cards
-                        .get(drag.target)
-                        .map(|(_, rect)| rect.left())
-                        .or_else(|| drag.cards.last().map(|(_, rect)| rect.right()))
-                        .unwrap_or(0.0);
-                    let line = drag.cards.first().map_or(
-                        Rect::from_min_size(Pos2::new(target_x, 0.0), vec2(2.0, 24.0)),
-                        |(_, rect)| {
-                            Rect::from_min_size(
-                                Pos2::new(target_x - 1.0, rect.top()),
-                                vec2(2.0, rect.height()),
-                            )
-                        },
-                    );
-                    column.paint_rect_at(Pos2::ZERO, line, Some(theme.accent), None, 1.0);
-                    if released {
-                        let mut insert = drag.target;
-                        if drag.target > drag.origin {
-                            insert = insert.saturating_sub(1);
-                        }
-                        insert = insert.min(chain.devices.len().saturating_sub(1));
-                        if insert != drag.origin {
-                            state.emit(UiIntent::MoveDevice {
-                                device_id: drag.device_id,
-                                to_chain: drag.chain_id,
-                                index: insert,
-                            });
-                        }
-                    } else {
-                        state.device_drag = Some(drag);
-                    }
-                }
-                if let Some(index) = chain.devices.iter().position(|id| *id == device.id) {
-                    ui_scope!(column.row(4.0, Padding::ZERO), {
-                        if index > 0
-                            && column
-                                .button_with_id("device.chain.move-left", "◀")
-                                .pressed()
-                        {
-                            state.emit(UiIntent::MoveDevice {
-                                device_id: device.id,
-                                to_chain: track.main_chain,
-                                index: index - 1,
-                            });
-                        }
-                        if index + 1 < chain.devices.len()
-                            && column
-                                .button_with_id("device.chain.move-right", "▶")
-                                .pressed()
-                        {
-                            state.emit(UiIntent::MoveDevice {
-                                device_id: device.id,
-                                to_chain: track.main_chain,
-                                index: index + 1,
-                            });
-                        }
-                    });
-                }
             }
 
             let spec = state.registry.resolve_latest(&device.type_id).cloned();
-            let is_plugin = state
-                .runtime
-                .plugins
-                .iter()
-                .any(|plugin| plugin.type_id == device.type_id);
             let extension_panel = matches!(
                 crate::device_editor::renderer::device_renderer(spec.as_ref()),
                 crate::device_editor::renderer::DeviceRendererKind::Extension(_)
@@ -284,114 +138,14 @@ impl CoreDeviceEditor {
                 let size = vec2(300.0, 70.0);
                 let mut eq = column.stack(Padding::ZERO);
                 eq.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.panel, 0.0);
-                eq.paint_line(
-                    vec![
-                        Pos2::new(0.0, size.y * 0.5),
-                        Pos2::new(size.x, size.y * 0.5),
-                    ],
-                    theme.grid,
-                    1.0,
-                    size,
-                );
-                let sample_rate = f64::from(state.doc.meta.sample_rate.0.max(1));
-                let param_values = device
-                    .param_values
-                    .iter()
-                    .map(|(id, value)| (*id, value.clone()))
-                    .collect::<std::collections::BTreeMap<_, _>>();
-                let points = (0..=64)
+                let points = (0..=32)
                     .map(|index| {
-                        let t = index as f32 / 64.0;
-                        let frequency = 20.0 * (20_000.0_f64 / 20.0).powf(f64::from(t));
-                        let magnitude = notwig_core::dsp::eq_magnitude_response(
-                            &param_values,
-                            sample_rate,
-                            frequency,
-                        );
-                        let db = 20.0 * magnitude.max(1e-9).log10();
-                        let y = size.y * 0.5 - (db / 24.0) as f32 * size.y * 0.5;
-                        Pos2::new(t * size.x, y.clamp(0.0, size.y))
+                        let t = index as f32 / 32.0;
+                        let gain = ((t - 0.5) * std::f32::consts::PI * 2.0).sin() * 12.0;
+                        Pos2::new(t * size.x, size.y * 0.5 - gain)
                     })
                     .collect();
                 eq.paint_line(points, theme.accent, 1.5, size);
-                let value_of = |band: usize, offset| {
-                    device
-                        .param_values
-                        .get(&notwig_core::dsp::stock::band_param(band, offset))
-                        .and_then(ParamValue::as_f64)
-                        .unwrap_or(0.0)
-                };
-                for band in 0..4 {
-                    let enabled = matches!(
-                        device
-                            .param_values
-                            .get(&notwig_core::dsp::stock::band_param(band, 0)),
-                        Some(ParamValue::Bool(true))
-                    );
-                    if !enabled {
-                        continue;
-                    }
-                    let frequency = value_of(band, 2).clamp(20.0, 20_000.0);
-                    let gain = value_of(band, 3).clamp(-24.0, 24.0);
-                    let t = (frequency / 20.0).ln() / (20_000.0_f64 / 20.0).ln();
-                    let x = (t as f32 * size.x).clamp(5.0, size.x - 5.0);
-                    let y = (size.y * 0.5 - (gain / 24.0) as f32 * size.y * 0.5)
-                        .clamp(5.0, size.y - 5.0);
-                    let handle_rect = Rect::from_center_size(Pos2::new(x, y), vec2(10.0, 10.0));
-                    let selected = state
-                        .last_touched_param
-                        .get(&device.id)
-                        .is_some_and(|param| {
-                            *param == notwig_core::dsp::stock::band_param(band, 2)
-                                || *param == notwig_core::dsp::stock::band_param(band, 3)
-                        });
-                    let mut handle = eq.child_at(handle_rect);
-                    handle.paint_circle(
-                        Pos2::new(5.0, 5.0),
-                        4.5,
-                        Some(if selected {
-                            theme.selection
-                        } else {
-                            theme.accent
-                        }),
-                        Some((theme.panel, 1.0)),
-                        handle_rect.size(),
-                    );
-                    let response = eq.overlay_with_response(
-                        handle,
-                        handle_rect,
-                        format!("device.eq.band.{band}"),
-                    );
-                    if response.hovered() || response.dragged() {
-                        eq.set_cursor_icon(crate::shell::UiCursor::PointingHand);
-                    }
-                    if response.pressed() {
-                        state
-                            .last_touched_param
-                            .insert(device.id, notwig_core::dsp::stock::band_param(band, 2));
-                    }
-                    if response.dragged() {
-                        let delta = response.drag_delta();
-                        let next_frequency = (frequency * 2.0_f64.powf(f64::from(delta.x) / 48.0))
-                            .clamp(20.0, 20_000.0);
-                        let next_gain = (gain - f64::from(delta.y) * 0.4).clamp(-24.0, 24.0);
-                        state.emit(UiIntent::SetParam {
-                            device_id: device.id,
-                            param_id: notwig_core::dsp::stock::band_param(band, 2),
-                            value: ParamValue::F64(next_frequency),
-                        });
-                        state.emit(UiIntent::SetParam {
-                            device_id: device.id,
-                            param_id: notwig_core::dsp::stock::band_param(band, 3),
-                            value: ParamValue::F64(next_gain),
-                        });
-                    }
-                    notwig_ui::widgets::tooltip(
-                        &mut eq,
-                        &response,
-                        &format!("Band {} · {frequency:.0} Hz · {gain:+.1} dB", band + 1),
-                    );
-                }
                 column.add(eq);
                 column.label_with_style(
                     "EQ response",
@@ -402,118 +156,51 @@ impl CoreDeviceEditor {
                 );
             }
             if let Some(spec) = spec {
-                if is_plugin {
-                    let mut search = column.row(4.0, Padding::ZERO);
-                    notwig_ui::widgets::text_edit_hint(
-                        &mut search,
-                        "device.param.search",
-                        &mut state.device_param_search,
-                        "Search parameters",
-                    );
-                    if !state.device_param_search.is_empty()
-                        && search
-                            .button_with_id("device.param.search.clear", "×")
-                            .pressed()
-                    {
-                        state.device_param_search.clear();
-                    }
-                    column.add(search);
-                }
-                let needle = state.device_param_search.to_lowercase();
-                let mut offset = vec2(0.0, state.device_param_scroll);
-                notwig_ui::widgets::scroll_area(
-                    &mut column,
-                    "device.param.scroll",
-                    &mut offset,
-                    140.0,
-                    |area| {
-                        let mut params = area.column(4.0, Padding::ZERO);
-                        for param in spec
-                            .params
-                            .iter()
-                            .filter(|param| {
-                                needle.is_empty() || param.name.to_lowercase().contains(&needle)
-                            })
-                            .take(24)
-                        {
-                            let value = device
-                                .param_values
-                                .get(&param.id)
-                                .cloned()
-                                .unwrap_or_else(|| param.default.clone());
-                            match param.kind {
-                                ParamKind::Continuous => {
-                                    let mut slider_value = value.as_f64().unwrap_or(0.0) as f32;
-                                    let response = notwig_ui::widgets::slider(
-                                        &mut params,
-                                        format!("device.param.{}", param.id),
-                                        &mut slider_value,
-                                        param.range.min as f32,
-                                        param.range.max as f32,
-                                        180.0,
-                                    );
-                                    if response.dragged() || response.pressed() {
-                                        state.emit(UiIntent::SetParam {
-                                            device_id: device.id,
-                                            param_id: param.id,
-                                            value: ParamValue::F64(f64::from(slider_value)),
-                                        });
-                                    }
-                                    params.label_with_style(
-                                        format!(
-                                            "{} · {}",
-                                            param.name,
-                                            crate::shell::format_param(
-                                                param.unit,
-                                                f64::from(slider_value)
-                                            )
-                                        ),
-                                        UiTextStyle {
-                                            font: UiFont::proportional(11.0),
-                                            color: theme.text_muted,
-                                        },
-                                    );
-                                }
-                                ParamKind::Bool => {
-                                    let mut enabled = matches!(value, ParamValue::Bool(true));
-                                    if notwig_ui::widgets::checkbox(
-                                        &mut params,
-                                        format!("device.param.{}", param.id),
-                                        &param.name,
-                                        &mut enabled,
-                                    )
-                                    .pressed()
-                                    {
-                                        state.emit(UiIntent::SetParam {
-                                            device_id: device.id,
-                                            param_id: param.id,
-                                            value: ParamValue::Bool(enabled),
-                                        });
-                                    }
-                                }
-                                ParamKind::Enum | ParamKind::Discrete => {
-                                    let current = value.as_f64().unwrap_or(0.0) as u32;
-                                    let count = param.range.enum_values.unwrap_or(1).max(1);
-                                    if params
-                                        .button_with_id(
-                                            format!("device.param.{}", param.id),
-                                            format!("{} · {}", param.name, current),
-                                        )
-                                        .pressed()
-                                    {
-                                        state.emit(UiIntent::SetParam {
-                                            device_id: device.id,
-                                            param_id: param.id,
-                                            value: ParamValue::EnumIndex((current + 1) % count),
-                                        });
-                                    }
-                                }
+                let mut params = column.column(4.0, Padding::ZERO);
+                for param in spec.params.iter().take(8) {
+                    let value = device
+                        .param_values
+                        .get(&param.id)
+                        .cloned()
+                        .unwrap_or_else(|| param.default.clone());
+                    match param.kind {
+                        ParamKind::Continuous => {
+                            let mut slider_value = value.as_f64().unwrap_or(0.0) as f32;
+                            let response = notwig_ui::widgets::slider(
+                                &mut params,
+                                format!("device.param.{}", param.id),
+                                &mut slider_value,
+                                param.range.min as f32,
+                                param.range.max as f32,
+                                180.0,
+                            );
+                            if response.dragged() || response.pressed() {
+                                state.emit(UiIntent::SetParam {
+                                    device_id: device.id,
+                                    param_id: param.id,
+                                    value: ParamValue::F64(f64::from(slider_value)),
+                                });
                             }
+                            params.label_with_style(
+                                param.name.clone(),
+                                UiTextStyle {
+                                    font: UiFont::proportional(11.0),
+                                    color: theme.text_muted,
+                                },
+                            );
                         }
-                        area.add(params);
-                    },
-                );
-                state.device_param_scroll = offset.y;
+                        _ => {
+                            params.label_with_style(
+                                format!("{}: {value:?}", param.name),
+                                UiTextStyle {
+                                    font: UiFont::proportional(11.0),
+                                    color: theme.text_muted,
+                                },
+                            );
+                        }
+                    }
+                }
+                column.add(params);
             }
             if extension_panel {
                 column.label_with_style(
@@ -523,10 +210,14 @@ impl CoreDeviceEditor {
                         color: theme.text_muted,
                     },
                 );
+                column.guest_egui(
+                    format!("{}{}", DEVICE_PANEL_LEAF_PREFIX, device.id),
+                    vec2(300.0, 120.0),
+                );
             }
         } else {
             column.label_with_style(
-                "Select an Arrangement Lane to edit.",
+                "No device selected. Choose a device in the arranger.",
                 UiTextStyle {
                     font: UiFont::proportional(12.0),
                     color: theme.text_muted,

@@ -65,7 +65,7 @@ impl CoreProjectPicker {
             crate::shell::runtime::ProjectPickerAction::SaveAs => "Save As",
         };
         let projects = picker.projects.clone();
-        draw_window(
+        let closed = draw_window(
             ui,
             state,
             "project-picker",
@@ -206,5 +206,8 @@ impl CoreProjectPicker {
                 }
             },
         );
+        if closed {
+            state.emit(UiIntent::CancelProjectPicker);
+        }
     }
 }

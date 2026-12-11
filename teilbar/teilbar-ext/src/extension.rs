@@ -89,8 +89,8 @@ impl Extension {
 
     /// Registers one typed implementation on `point`.
     ///
-    /// The implementation id is generated from the implementation type and a
-    /// monotonically increasing counter. Registering the same type twice
+    /// The implementation id is generated from the point id and a
+    /// monotonically increasing counter. Registering the same point twice
     /// therefore creates two distinct targets.
     pub fn register_extension<P, I>(
         &mut self,
@@ -454,7 +454,7 @@ impl Extension {
         instance: Box<dyn ErasedExtensionInstance>,
     ) {
         let index = self.next_implementation.fetch_add(1, Ordering::Relaxed) + 1;
-        let id = format!("erased#{index}");
+        let id = format!("{point_id}#{index}");
         self.typed_extensions
             .entry(point_id)
             .or_default()

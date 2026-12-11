@@ -234,7 +234,7 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut AppStateData) {
 
 pub(crate) fn debug_viewer(
     ui: &mut UiBuilder,
-    state: &AppStateData,
+    state: &mut AppStateData,
     trace: &[crate::teilbar_ext::ExtensionCallEntry],
 ) {
     if !state.debug_viewer_open {
@@ -242,11 +242,8 @@ pub(crate) fn debug_viewer(
     }
     let theme = notwig_ui::Theme::default();
     let screen = ui.clip_rect();
-    let visible = trace.len().min(12);
-    let size = vec2(
-        360.0,
-        (112.0 + visible as f32 * 14.0).min((screen.height() - 24.0).max(120.0)),
-    );
+    let size = vec2(420.0, (screen.height() - 24.0).clamp(180.0, 640.0));
+    let list_height = (size.y - 108.0).max(80.0);
     let rect = Rect::from_min_size(
         Pos2::new(screen.right() - size.x - 12.0, screen.top() + 12.0),
         size,
@@ -285,31 +282,42 @@ pub(crate) fn debug_viewer(
                 },
             },
         );
-        for entry in trace.iter().take(visible) {
-            let indent = "  ".repeat(entry.depth);
-            let target = entry
-                .target
-                .rsplit("::")
-                .next()
-                .unwrap_or(entry.target.as_str());
-            let duration = entry.duration_us.map_or_else(
-                || "-".to_owned(),
-                |us| {
-                    if us < 1_000 {
-                        format!("{us} us")
-                    } else {
-                        format!("{:.2} ms", us as f64 / 1_000.0)
-                    }
-                },
-            );
-            panel.label_with_style(
-                format!("{indent}{:<22} {target:<12} {duration}", entry.method),
-                UiTextStyle {
-                    font: UiFont::monospace(10.0),
-                    color: theme.text_muted,
-                },
-            );
-        }
+        let mut scroll = state.debug_scroll;
+        notwig_ui::widgets::scroll_area(
+            panel,
+            "debug.viewer.scroll",
+            &mut scroll,
+            list_height,
+            |list| {
+                for entry in trace {
+                    let indent = "  ".repeat(entry.depth);
+                    let target = entry
+                        .target
+                        .split('#')
+                        .next()
+                        .unwrap_or(entry.target.as_str());
+                    let call_id = format!("{target}.{}", entry.method);
+                    let duration = entry.duration_us.map_or_else(
+                        || "-".to_owned(),
+                        |us| {
+                            if us < 1_000 {
+                                format!("{us} us")
+                            } else {
+                                format!("{:.2} ms", us as f64 / 1_000.0)
+                            }
+                        },
+                    );
+                    list.label_with_style(
+                        format!("{indent}{call_id}  {duration}"),
+                        UiTextStyle {
+                            font: UiFont::monospace(10.0),
+                            color: theme.text_muted,
+                        },
+                    );
+                }
+            },
+        );
+        state.debug_scroll = scroll;
         panel.label_with_style(
             "F1 to close",
             UiTextStyle {

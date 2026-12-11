@@ -41,6 +41,7 @@ pub struct CoreArranger {
     add_menu: Arc<Mutex<Option<Pos2>>>,
     pan_drag: Arc<Mutex<Option<(notwig_core::TimeMus, Pos2)>>>,
     loop_drag: Arc<Mutex<Option<notwig_core::TimeMus>>>,
+    loop_edit: Arc<Mutex<Option<LoopEdit>>>,
     header_resize: Arc<Mutex<Option<f32>>>,
     track_drag: Arc<Mutex<Option<TrackDrag>>>,
 }
@@ -112,9 +113,30 @@ impl CoreArranger {
         );
 
         let pointer = ui.input().pointer_pos;
+        let pointer_inside_loop = pointer.is_some_and(|pointer| {
+            state.doc.transport.loop_enabled
+                && state.doc.transport.loop_range.is_some_and(|range| {
+                    let x1 = state
+                        .state
+                        .viewport
+                        .beat_to_x(range.start, lane_left)
+                        .clamp(lane_left, lane_left + lane_width);
+                    let x2 = state
+                        .state
+                        .viewport
+                        .beat_to_x(range.end, lane_left)
+                        .clamp(lane_left, lane_left + lane_width);
+                    Rect::from_min_max(
+                        Pos2::new(x1 - 6.0, area.top() + 10.0),
+                        Pos2::new(x2.max(x1 + 1.0) + 6.0, area.top() + RULER_HEIGHT - 10.0),
+                    )
+                    .contains(pointer)
+                })
+        });
         if let Some(pointer) = pointer {
             let beat = state.state.viewport.x_to_beat(pointer.x, lane_left);
-            if pointer.y >= area.top()
+            if !pointer_inside_loop
+                && pointer.y >= area.top()
                 && pointer.y < body_top
                 && pointer.x >= lane_left
                 && ui.input().pointer_pressed
@@ -415,6 +437,19 @@ impl CoreArranger {
                     0.0,
                 );
                 canvas.overlay(fill, rect);
+                for x in [x1, x2] {
+                    let marker = Rect::from_min_max(
+                        Pos2::new(x - 0.75, area.top()),
+                        Pos2::new(x + 0.75, area.top() + RULER_HEIGHT),
+                    );
+                    let mut marker_line = canvas.child_at(marker);
+                    marker_line.paint_rect_filled(
+                        Rect::from_min_size(Pos2::ZERO, marker.size()),
+                        UiColor::rgb(255, 255, 255),
+                        0.0,
+                    );
+                    canvas.overlay(marker_line, marker);
+                }
             }
         }
         if let Some(range) = state.doc.transport.loop_range
@@ -455,17 +490,17 @@ impl CoreArranger {
             .viewport
             .beat_to_x(state.runtime.play_start, lane_left);
         if play_start_x >= lane_left && play_start_x <= lane_left + lane_width {
-            let marker_rect = Rect::from_min_size(
-                Pos2::new(play_start_x - 4.0, area.top() + RULER_HEIGHT - 14.0),
-                vec2(10.0, 12.0),
-            );
+            let marker_rect =
+                Rect::from_min_size(Pos2::new(play_start_x, area.top() + 2.0), vec2(10.0, 12.0));
             let mut marker = canvas.child_at(marker_rect);
-            marker.label_with_style(
-                "▶",
-                UiTextStyle {
-                    font: UiFont::proportional(8.0),
-                    color: theme.accent,
-                },
+            marker.paint_polygon(
+                vec![
+                    Pos2::new(0.0, 0.0),
+                    Pos2::new(0.0, 10.0),
+                    Pos2::new(9.0, 5.0),
+                ],
+                theme.accent,
+                marker_rect.size(),
             );
             canvas.overlay(marker, marker_rect);
         }
@@ -1130,10 +1165,23 @@ impl CoreArranger {
                     let mut selection = canvas.child_at(rect);
                     selection.paint_rect_filled(
                         Rect::from_min_size(Pos2::ZERO, rect.size()),
-                        UiColor::rgba(120, 160, 255, 44),
+                        UiColor::rgba(255, 210, 120, 34),
                         0.0,
                     );
                     canvas.overlay(selection, rect);
+                    for x in [from, to] {
+                        let marker = Rect::from_min_max(
+                            Pos2::new(x - 0.75, area.top()),
+                            Pos2::new(x + 0.75, body_top),
+                        );
+                        let mut marker_line = canvas.child_at(marker);
+                        marker_line.paint_rect_filled(
+                            Rect::from_min_size(Pos2::ZERO, marker.size()),
+                            UiColor::rgb(255, 255, 255),
+                            0.0,
+                        );
+                        canvas.overlay(marker_line, marker);
+                    }
                 }
             }
             if pointer_released && let Some((id, start)) = time_drag.take() {
@@ -1176,6 +1224,16 @@ impl CoreArranger {
                         UiColor::rgba(255, 210, 120, 34),
                         0.0,
                     );
+                    for x in [from, to] {
+                        selection.paint_rect_filled(
+                            Rect::from_min_size(
+                                Pos2::new(x - from - 0.75, 0.0),
+                                vec2(1.5, rect.height()),
+                            ),
+                            UiColor::rgb(255, 255, 255),
+                            0.0,
+                        );
+                    }
                     canvas.overlay(selection, rect);
                 }
             }
@@ -1923,6 +1981,152 @@ impl CoreArranger {
             }
         }
 
+        if let Some(origin) = state.doc.transport.loop_range
+            && state.doc.transport.loop_enabled
+        {
+            let mut preview = origin;
+            let mut edit = self
+                .loop_edit
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if edit.is_none()
+                && pointer_pressed
+                && let Some(pos) = pointer
+            {
+                let loop_left = state
+                    .state
+                    .viewport
+                    .beat_to_x(origin.start, lane_left)
+                    .clamp(lane_left, lane_left + lane_width);
+                let loop_right = state
+                    .state
+                    .viewport
+                    .beat_to_x(origin.end, lane_left)
+                    .clamp(lane_left, lane_left + lane_width);
+                let hit_rect = Rect::from_min_max(
+                    Pos2::new(loop_left - 6.0, area.top() + 10.0),
+                    Pos2::new(
+                        loop_right.max(loop_left + 1.0) + 6.0,
+                        area.top() + RULER_HEIGHT - 10.0,
+                    ),
+                );
+                if hit_rect.contains(pos) {
+                    let edge = 10.0;
+                    let mode = if (pos.x - loop_left).abs() <= edge {
+                        LoopEditMode::Start
+                    } else if (pos.x - loop_right).abs() <= edge {
+                        LoopEditMode::End
+                    } else {
+                        LoopEditMode::Body
+                    };
+                    *edit = Some(LoopEdit {
+                        mode,
+                        origin,
+                        start_pointer: pos,
+                    });
+                }
+            }
+            if let Some(active) = *edit {
+                if let Some(pos) = pointer {
+                    let minimum = notwig_core::TimeMus::new(1, 16);
+                    preview = match active.mode {
+                        LoopEditMode::Body => {
+                            let delta = f64::from(pos.x - active.start_pointer.x)
+                                / f64::from(state.state.viewport.pixels_per_beat.max(0.001));
+                            let start = snap_beat(
+                                state,
+                                crate::shell::beats_to_time(
+                                    (active.origin.start.as_f64() + delta).max(0.0),
+                                ),
+                                ui.input().alt,
+                            );
+                            notwig_core::RangeMus::new(start, start + active.origin.length())
+                                .unwrap_or(active.origin)
+                        }
+                        LoopEditMode::Start => {
+                            let beat = snap_beat(
+                                state,
+                                state
+                                    .state
+                                    .viewport
+                                    .x_to_beat(pos.x, lane_left)
+                                    .max(notwig_core::TimeMus::zero()),
+                                ui.input().alt,
+                            );
+                            notwig_core::RangeMus::new(
+                                beat.min(active.origin.end - minimum),
+                                active.origin.end,
+                            )
+                            .unwrap_or(active.origin)
+                        }
+                        LoopEditMode::End => {
+                            let beat = snap_beat(
+                                state,
+                                state
+                                    .state
+                                    .viewport
+                                    .x_to_beat(pos.x, lane_left)
+                                    .max(notwig_core::TimeMus::zero()),
+                                ui.input().alt,
+                            );
+                            notwig_core::RangeMus::new(
+                                active.origin.start,
+                                beat.max(active.origin.start + minimum),
+                            )
+                            .unwrap_or(active.origin)
+                        }
+                    };
+                }
+                if pointer_released {
+                    state.emit(UiIntent::SetLoopRange(preview));
+                    *edit = None;
+                }
+            }
+            let start = state
+                .state
+                .viewport
+                .beat_to_x(preview.start, lane_left)
+                .max(lane_left);
+            let end = state
+                .state
+                .viewport
+                .beat_to_x(preview.end, lane_left)
+                .min(lane_left + lane_width);
+            if end > start {
+                let rect = Rect::from_min_max(
+                    Pos2::new(start, area.top() + 14.0),
+                    Pos2::new(end.max(start + 1.0), area.top() + RULER_HEIGHT - 14.0),
+                );
+                let mut loop_ui = canvas.child_at(rect);
+                loop_ui.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, rect.size()),
+                    UiColor::rgb(66, 69, 77),
+                    2.0,
+                );
+                loop_ui.paint_rect_stroke(
+                    Rect::from_min_size(Pos2::ZERO, rect.size()),
+                    UiColor::rgb(255, 255, 255),
+                    1.0,
+                    2.0,
+                );
+                if let Some(active) = *edit {
+                    let edge_x = match active.mode {
+                        LoopEditMode::Start => 0.0,
+                        LoopEditMode::End => rect.width(),
+                        LoopEditMode::Body => -1.0,
+                    };
+                    if edge_x >= 0.0 {
+                        let loop_grip = Rect::from_min_size(
+                            Pos2::new(edge_x - 1.0, 2.0),
+                            vec2(2.0, (rect.height() - 4.0).max(2.0)),
+                        );
+                        loop_ui.paint_rect_filled(loop_grip, UiColor::rgb(255, 255, 255), 1.0);
+                    }
+                }
+                canvas.overlay(loop_ui, rect);
+            }
+        }
+
         if let Some(range) = state.doc.transport.loop_range
             && state.doc.transport.loop_enabled
         {
@@ -1953,8 +2157,7 @@ impl CoreArranger {
             .state
             .viewport
             .beat_to_x(state.runtime.playhead, lane_left);
-        if state.runtime.playing && playhead_x >= lane_left && playhead_x <= lane_left + lane_width
-        {
+        if playhead_x >= lane_left && playhead_x <= lane_left + lane_width {
             let rect = Rect::from_min_max(
                 Pos2::new(playhead_x - 1.0, body_top),
                 Pos2::new(playhead_x + 1.0, area.bottom()),
@@ -2031,6 +2234,20 @@ impl CoreArranger {
 }
 
 #[derive(Debug, Clone, Copy)]
+struct LoopEdit {
+    mode: LoopEditMode,
+    origin: notwig_core::RangeMus,
+    start_pointer: Pos2,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum LoopEditMode {
+    Start,
+    End,
+    Body,
+}
+
+#[derive(Debug)]
 struct TrackDrag {
     track_id: notwig_core::TrackId,
     start: Pos2,

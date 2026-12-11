@@ -51,7 +51,7 @@ impl CoreHelp {
     fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
         let theme = Theme::default();
         let screen = ui.clip_rect();
-        draw_window(
+        let closed = draw_window(
             ui,
             state,
             "help",
@@ -141,10 +141,10 @@ impl CoreHelp {
                     }
                 });
                 state.help_scroll = help_scroll;
-                if ui.button_with_id("help.close", "Close").pressed() {
-                    state.show_help = false;
-                }
             },
         );
+        if closed {
+            state.show_help = false;
+        }
     }
 }

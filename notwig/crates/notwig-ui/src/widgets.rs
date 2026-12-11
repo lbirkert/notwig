@@ -1713,14 +1713,16 @@ pub fn scrollbar(
 }
 
 /// Draws a movable window overlay. The caller owns the screen rect.
+///
+/// Returns `true` when the built-in close button was pressed this frame.
 pub fn window(
     ui: &mut ::teilbar_ui::UiBuilder,
     id: impl Into<String>,
     rect: &mut Rect,
     title: &str,
     build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
-) {
-    let _ = window_impl(ui, id, rect, title, false, build);
+) -> bool {
+    window_impl(ui, id, rect, title, build)
 }
 
 /// Draws a window with a title-bar close action.
@@ -1733,7 +1735,7 @@ pub fn window_with_close(
     title: &str,
     build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) -> bool {
-    window_impl(ui, id, rect, title, true, build)
+    window(ui, id, rect, title, build)
 }
 
 fn window_impl(
@@ -1741,7 +1743,6 @@ fn window_impl(
     id: impl Into<String>,
     rect: &mut Rect,
     title: &str,
-    closable: bool,
     build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
 ) -> bool {
     let theme = Theme::default();
@@ -1753,10 +1754,21 @@ fn window_impl(
         enabled: true,
         selected: None,
     });
+    let collapsed = ui
+        .input()
+        .window_states
+        .get(&id)
+        .is_some_and(|state| state.collapsed);
     let origin = rect.min;
     let size = rect.size();
+    let title_height_guess = ui.style().body.font.size + 9.0;
+    let visual_size = if collapsed {
+        vec2(size.x, title_height_guess + 2.0)
+    } else {
+        size
+    };
     let mut panel = ui.child_at(*rect);
-    let background = Rect::from_min_size(Pos2::ZERO, size);
+    let background = Rect::from_min_size(Pos2::ZERO, visual_size);
     panel.paint_rect(
         background,
         Some(theme.panel_light),
@@ -1777,34 +1789,63 @@ fn window_impl(
         *rect = rect.translate(response.drag_delta());
     }
     let title_height = response.rect.height();
-    let mut closed = false;
-    if closable {
-        let close_rect = Rect::from_min_size(
-            Pos2::new(origin.x + size.x - 28.0, origin.y + 6.0),
-            vec2(18.0, 18.0),
-        );
-        let mut close = panel.child_at(close_rect);
-        close.paint_rect(
-            Rect::from_min_size(Pos2::ZERO, close_rect.size()),
-            Some(theme.panel),
-            Some((theme.grid, 1.0)),
-            3.0,
-        );
-        close.label_centered(
-            "×",
-            UiTextStyle {
-                font: UiFont::proportional(12.0),
-                color: theme.text,
-            },
-            close_rect.size(),
-        );
-        close.set_min_size(close_rect.size());
-        if panel
-            .overlay_with_response(close, close_rect, format!("{id}.close"))
-            .pressed()
-        {
-            closed = true;
+    let button_y = origin.y + ((title_height - 18.0) * 0.5).max(2.0);
+    let close_rect = Rect::from_min_size(
+        Pos2::new(origin.x + size.x - 26.0, button_y),
+        vec2(18.0, 18.0),
+    );
+    let collapse_rect = Rect::from_min_size(
+        Pos2::new(origin.x + size.x - 48.0, button_y),
+        vec2(18.0, 18.0),
+    );
+    let mut collapsed_now = collapsed;
+    let mut collapse = panel.child_at(collapse_rect);
+    collapse.paint_rect(
+        Rect::from_min_size(Pos2::ZERO, collapse_rect.size()),
+        Some(theme.panel),
+        Some((theme.grid, 1.0)),
+        3.0,
+    );
+    collapse.label_centered(
+        if collapsed { "+" } else { "-" },
+        UiTextStyle {
+            font: UiFont::monospace(12.0),
+            color: theme.text,
+        },
+        collapse_rect.size(),
+    );
+    collapse.set_min_size(collapse_rect.size());
+    if panel
+        .overlay_with_response(collapse, collapse_rect, format!("{id}.collapse"))
+        .pressed()
+    {
+        collapsed_now = !collapsed;
+        if let Some(state) = ui.input_mut().window_states.get_mut(&id) {
+            state.collapsed = collapsed_now;
         }
+    }
+    let mut closed = false;
+    let mut close = panel.child_at(close_rect);
+    close.paint_rect(
+        Rect::from_min_size(Pos2::ZERO, close_rect.size()),
+        Some(theme.panel),
+        Some((theme.grid, 1.0)),
+        3.0,
+    );
+    close.label_centered(
+        "×",
+        UiTextStyle {
+            font: UiFont::proportional(12.0),
+            color: theme.text,
+        },
+        close_rect.size(),
+    );
+    close.set_min_size(close_rect.size());
+    if panel
+        .overlay_with_response(close, close_rect, format!("{id}.close"))
+        .pressed()
+    {
+        closed = true;
     }
     let header = Rect::from_min_size(
         Pos2::new(1.0, 1.0),
@@ -1827,40 +1868,45 @@ fn window_impl(
         },
         vec2(size.x, 1.0),
     );
-    let mut content = layout.column(4.0, Padding::symmetric(8.0, 4.0));
-    build(&mut content);
-    layout.add(content);
-    panel.add(layout);
-    let handle_size = vec2(14.0, 14.0);
-    let handle_rect = Rect::from_min_size(
-        Pos2::new(
-            (size.x - handle_size.x).max(0.0),
-            (size.y - handle_size.y).max(0.0),
-        ),
-        handle_size,
-    );
-    let mut handle = panel.child_at(handle_rect);
-    handle.paint_line(
-        vec![Pos2::new(4.0, 13.0), Pos2::new(13.0, 4.0)],
-        theme.grid_strong,
-        1.5,
-        handle_size,
-    );
-    handle.paint_line(
-        vec![Pos2::new(8.0, 13.0), Pos2::new(13.0, 8.0)],
-        theme.grid_strong,
-        1.5,
-        handle_size,
-    );
-    handle.set_min_size(handle_size);
-    let resize = panel.overlay_with_response(handle, handle_rect, format!("{id}.resize"));
-    if resize.dragged() {
-        *rect = Rect::from_min_size(
-            rect.min,
-            (rect.size() + resize.drag_delta()).max(vec2(240.0, 150.0)),
+    if collapsed_now {
+        panel.add(layout);
+    } else {
+        let mut content = layout.column(4.0, Padding::symmetric(8.0, 4.0));
+        build(&mut content);
+        layout.add(content);
+        panel.add(layout);
+        let handle_size = vec2(14.0, 14.0);
+        let handle_rect = Rect::from_min_size(
+            Pos2::new(
+                (size.x - handle_size.x).max(0.0),
+                (size.y - handle_size.y).max(0.0),
+            ),
+            handle_size,
         );
+        let mut handle = panel.child_at(handle_rect);
+        handle.paint_line(
+            vec![Pos2::new(4.0, 13.0), Pos2::new(13.0, 4.0)],
+            theme.grid_strong,
+            1.5,
+            handle_size,
+        );
+        handle.paint_line(
+            vec![Pos2::new(8.0, 13.0), Pos2::new(13.0, 8.0)],
+            theme.grid_strong,
+            1.5,
+            handle_size,
+        );
+        handle.set_min_size(handle_size);
+        let resize = panel.overlay_with_response(handle, handle_rect, format!("{id}.resize"));
+        if resize.dragged() {
+            *rect = Rect::from_min_size(
+                rect.min,
+                (rect.size() + resize.drag_delta()).max(vec2(240.0, 150.0)),
+            );
+        }
     }
-    panel.set_min_size(size);
-    ui.overlay_with_layer(panel, *rect, UiLayer::Window);
+    panel.set_min_size(visual_size);
+    let window_rect = Rect::from_min_size(rect.min, if collapsed_now { visual_size } else { size });
+    ui.overlay_with_layer(panel, window_rect, UiLayer::Window);
     closed
 }

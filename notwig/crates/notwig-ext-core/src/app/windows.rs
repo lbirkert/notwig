@@ -13,15 +13,16 @@ pub fn draw_window(
     default_rect: egui::Rect,
     open: bool,
     build: impl FnOnce(&mut UiBuilder, &mut AppStateData),
-) {
+) -> bool {
     if !open {
-        return;
+        return false;
     }
     let mut rect = *state.window_rects.get(key).unwrap_or(&default_rect);
-    notwig_ui::widgets::window(ui, format!("window.{key}"), &mut rect, title, |ui| {
+    let closed = notwig_ui::widgets::window(ui, format!("window.{key}"), &mut rect, title, |ui| {
         build(ui, state);
     });
     state.window_rects.insert(key.to_owned(), rect);
+    closed
 }
 
 pub fn draw_window_closable(

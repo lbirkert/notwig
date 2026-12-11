@@ -52,7 +52,7 @@ impl CoreNotifications {
     fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
         let theme = Theme::default();
         let screen = ui.clip_rect();
-        draw_window(
+        let closed = draw_window(
             ui,
             state,
             "notifications",
@@ -84,10 +84,10 @@ impl CoreNotifications {
                 if ui.button_with_id("notifications.clear", "Clear").pressed() {
                     state.emit(UiIntent::ClearNotifications);
                 }
-                if ui.button_with_id("notifications.close", "Close").pressed() {
-                    state.show_notifications = false;
-                }
             },
         );
+        if closed {
+            state.show_notifications = false;
+        }
     }
 }

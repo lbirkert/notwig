@@ -5,8 +5,8 @@ use egui::{Context, Id, LayerId, Order, Rect};
 use crate::ui_builder::UiFileDrag;
 use crate::ui_layout::Scene;
 use crate::{
-    PointerButton, Renderer, TextState, UiAction, UiBuilder, UiCursor, UiInput, default_assets,
-    update_assets,
+    PointerButton, Renderer, TextState, UiAction, UiBuilder, UiCursor, UiInput, WindowState,
+    default_assets, update_assets,
 };
 
 /// Persistent state owned by the host across UI frames.
@@ -20,6 +20,8 @@ pub struct UiHostState {
     pub text_states: std::collections::BTreeMap<String, TextState>,
     /// Measured content height of scroll areas.
     pub scroll_metrics: std::collections::BTreeMap<String, f32>,
+    /// Persistent window chrome state.
+    pub window_states: std::collections::BTreeMap<String, WindowState>,
     /// Interactive widget ids in build order from the previous frame.
     pub focus_order: Vec<String>,
     /// Click replayed when press and release arrive in the same input snapshot.
@@ -64,6 +66,17 @@ impl UiHost {
     /// Returns mutable host state.
     pub fn state_mut(&mut self) -> &mut UiHostState {
         &mut self.state
+    }
+
+    /// Returns whether a host texture is already registered under `key`.
+    #[must_use]
+    pub fn has_texture(&self, key: &str) -> bool {
+        self.renderer.has_texture(key)
+    }
+
+    /// Uploads a host texture used by [`UiBuilder::paint_image`].
+    pub fn register_texture(&self, key: impl Into<String>, image: egui::ColorImage) {
+        self.renderer.register_texture(key, image);
     }
 
     /// Captures the current egui input as one builder input snapshot.
@@ -164,6 +177,7 @@ impl UiHost {
             key_select_all: key_pressed_command(input, egui::Key::A),
             text_states: std::collections::BTreeMap::new(),
             scroll_metrics: std::collections::BTreeMap::new(),
+            window_states: std::collections::BTreeMap::new(),
             drag_payload: None,
             clipboard_paste: input.events.iter().find_map(|event| match event {
                 egui::Event::Paste(text) => Some(text.clone()),
@@ -231,6 +245,7 @@ impl UiHost {
             previous_focus_id,
             text_states: self.state.text_states.clone(),
             scroll_metrics: self.state.scroll_metrics.clone(),
+            window_states: self.state.window_states.clone(),
             ..input
         };
         let builder = UiBuilder::new(rect, input);
@@ -245,6 +260,9 @@ impl UiHost {
         self.state
             .scroll_metrics
             .clone_from(&builder.input().scroll_metrics);
+        self.state
+            .window_states
+            .clone_from(&builder.input().window_states);
         self.state.focus_order = builder.focusables().to_vec();
         let (pressed, released) =
             context.input(|input| (input.pointer.any_pressed(), input.pointer.any_released()));

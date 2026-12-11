@@ -62,7 +62,7 @@ impl CoreSettings {
     fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
         let theme = Theme::default();
         let screen = ui.clip_rect();
-        draw_window_closable(
+        let closed = draw_window_closable(
             ui,
             state,
             "settings",
@@ -575,10 +575,10 @@ impl CoreSettings {
                 );
                 state.settings_scroll = settings_scroll;
                 ui.add(row);
-                if ui.button_with_id("settings.close", "Close").pressed() {
-                    state.settings_open = false;
-                }
             },
         );
+        if closed {
+            state.settings_open = false;
+        }
     }
 }

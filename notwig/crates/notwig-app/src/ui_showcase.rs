@@ -72,6 +72,7 @@ pub struct BuilderState {
     focus_id: Option<String>,
     text_states: std::collections::BTreeMap<String, teilbar_ui::TextState>,
     scroll_metrics: std::collections::BTreeMap<String, f32>,
+    window_states: std::collections::BTreeMap<String, teilbar_ui::WindowState>,
 }
 
 impl BuilderState {
@@ -111,6 +112,7 @@ impl Default for BuilderState {
             focus_id: None,
             text_states: std::collections::BTreeMap::new(),
             scroll_metrics: std::collections::BTreeMap::new(),
+            window_states: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -320,6 +322,7 @@ pub fn show_builder(
     input.focus_id.clone_from(&state.focus_id);
     input.text_states.clone_from(&state.text_states);
     input.scroll_metrics.clone_from(&state.scroll_metrics);
+    input.window_states.clone_from(&state.window_states);
     let mut builder = UiBuilder::new(
         egui::Rect::from_min_size(egui::Pos2::ZERO, rect.size()),
         input,
@@ -547,6 +550,9 @@ pub fn show_builder(
     state
         .scroll_metrics
         .clone_from(&builder.input().scroll_metrics);
+    state
+        .window_states
+        .clone_from(&builder.input().window_states);
     let scene = renderer.layout(&builder.finish(), rect.size());
 
     let (pressed, released) =

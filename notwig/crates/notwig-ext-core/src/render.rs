@@ -52,7 +52,7 @@ impl CoreRender {
     fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
         let theme = Theme::default();
         let screen = ui.clip_rect();
-        draw_window(
+        let closed = draw_window(
             ui,
             state,
             "render",
@@ -264,11 +264,11 @@ impl CoreRender {
                     {
                         state.emit(UiIntent::CancelRender);
                     }
-                    if ui.button_with_id("render.close", "Close").pressed() {
-                        state.render_open = false;
-                    }
                 });
             },
         );
+        if closed {
+            state.render_open = false;
+        }
     }
 }

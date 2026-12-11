@@ -26,8 +26,8 @@ pub use style::SurfaceStyle;
 pub use ui_builder::{
     PointerButton, Response, Sense, TextState, TextWrapMode, Theme, UiAction, UiAssets, UiBuilder,
     UiCursor, UiFileDrag, UiFontAsset, UiFontFamilyAsset, UiInput, UiPainter, UiStyle, Widget,
-    WidgetInfo, WidgetType, default_assets, default_style, layout_scene, set_default_style,
-    update_assets,
+    WidgetInfo, WidgetType, WindowState, default_assets, default_style, layout_scene,
+    set_default_style, update_assets,
 };
 
 /// Builds a child container, runs a block against it, then adds it to the
@@ -81,8 +81,8 @@ pub mod prelude {
         Padding, PointerButton, Response, Scene, Sense, SurfaceStyle, TextState, TextWrapMode,
         Theme, UiAction, UiAssets, UiBuilder, UiColor, UiCursor, UiFont, UiFontAsset,
         UiFontFamilyAsset, UiInput, UiPainter, UiShape, UiStyle, UiTextStyle, Widget, WidgetInfo,
-        WidgetType, default_assets, default_style, layout_scene, set_default_style, ui_scope,
-        update_assets,
+        WidgetType, WindowState, default_assets, default_style, layout_scene, set_default_style,
+        ui_scope, update_assets,
     };
 
     #[cfg(feature = "widgets")]

@@ -52,7 +52,8 @@ pub fn run(initial: Option<PathBuf>) -> Result<(), String> {
             // native macOS traffic lights available for window control.
             .with_title_shown(false)
             .with_titlebar_shown(false)
-            .with_fullsize_content_view(true),
+            .with_fullsize_content_view(true)
+            .with_drag_and_drop(true),
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
@@ -837,6 +838,14 @@ impl eframe::App for NotwigApp {
                 .set(self.ui.clone()),
         );
         let mut ui_host = teilbar_ui::UiHost::new(ctx.clone());
+        for (key, dark_mode) in [
+            (notwig_ui::shell_widgets::brand::DARK_TEXTURE, true),
+            (notwig_ui::shell_widgets::brand::LIGHT_TEXTURE, false),
+        ] {
+            if !ui_host.has_texture(key) {
+                ui_host.register_texture(key, notwig_ui::shell_widgets::brand::image(dark_mode));
+            }
+        }
         let frame = {
             let rect = ctx.screen_rect();
             ui_host.show(ctx, rect, |builder| {

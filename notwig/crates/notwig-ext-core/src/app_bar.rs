@@ -149,18 +149,17 @@ impl CoreAppBar {
                     color: color32(crate::shell::theme::TEXT_PRIMARY),
                 };
                 let title_width = ui.measure_text("NOTWIG", &title_style, f32::INFINITY).x;
-                let mark_width = 14.0;
+                let mark_width = 14.0 * notwig_ui::shell_widgets::brand::aspect_ratio(true);
                 let centered_start = width * 0.5 - (mark_width + 6.0 + title_width) * 0.5;
                 let gap = (centered_start - 10.0 - card_width).max(0.0);
                 ui.spacer(vec2(gap, 0.0));
                 ui_scope!(ui.stack(Padding::new(0.0, 0.0, 2.0, 0.0)), {
-                    let mark = vec2(14.0, 14.0);
-                    ui.paint_rect_filled(
+                    let mark = vec2(mark_width, 14.0);
+                    ui.paint_image(
                         Rect::from_min_size(Pos2::ZERO, mark),
+                        notwig_ui::shell_widgets::brand::DARK_TEXTURE,
                         UiColor::rgb(255, 255, 255),
-                        3.0,
                     );
-                    // The baseline mark is a solid square with no glyph.
                     ui.set_min_size(mark);
                 });
                 ui.label_with_style("NOTWIG", title_style);

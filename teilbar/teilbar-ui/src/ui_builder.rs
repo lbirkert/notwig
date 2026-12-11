@@ -416,6 +416,13 @@ pub struct UiFileDrag {
     pub bytes: Option<Arc<[u8]>>,
 }
 
+/// Persistent decoration state for one window.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WindowState {
+    /// Whether the window body is collapsed.
+    pub collapsed: bool,
+}
+
 /// Host-provided input snapshot for one UI frame.
 ///
 /// The host creates this from its platform input and stores it on the root
@@ -508,6 +515,9 @@ pub struct UiInput {
     pub text_states: BTreeMap<String, TextState>,
     /// Measured content height of scroll areas, keyed by widget id.
     pub scroll_metrics: BTreeMap<String, f32>,
+    /// Persistent window chrome state, keyed by window id.
+    #[serde(default)]
+    pub window_states: BTreeMap<String, WindowState>,
     /// Serialized payload currently being dragged, if any.
     #[serde(default)]
     pub drag_payload: Option<Vec<u8>>,
