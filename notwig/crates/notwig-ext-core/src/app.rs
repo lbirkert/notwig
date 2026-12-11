@@ -129,14 +129,11 @@ impl App for CoreApp {
                     }
                     let main_width = (available.x - sidebar_width - 6.0).max(1.0);
                     ui_scope!(ui.column(0.0, Padding::ZERO), {
-                        let device_open = state.currently_opened
-                            == Some(crate::state::OpenedEditor::DeviceEditor);
-                        let automation_open = state.currently_opened
-                            == Some(crate::state::OpenedEditor::AutomationEditor)
-                            && state.automation_editor.is_some();
-                        let audio_open = state.clip_editor.is_some() && !device_open;
-                        let midi_open = state.midi_editor.is_some() && !audio_open && !device_open;
-                        let extension_panel = state.extension_bottom_panel.clone();
+                        let device_open = state.opened_editor == 0;
+                        let automation_open = state.opened_editor == 3 && state.automation_editor;
+                        let audio_open = state.clip_editor && !device_open;
+                        let midi_open = state.midi_editor && !audio_open && !device_open;
+                        let extension_panel = state.extension_panel.clone();
                         let stored_extension_height = if state.extension_panel_height > 0.0 {
                             state.extension_panel_height
                         } else {
