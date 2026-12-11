@@ -376,52 +376,52 @@ impl CoreAudioEditor {
         let height = ui.available_size().y.max(1.0);
         let size = vec2(width, height);
         let origin = ui.min_rect().min;
-        let mut panel = ui.stack(Padding::ZERO);
-        panel.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, size),
-            theme.panel_light,
-            0.0,
-        );
-        let mut column = panel.column(6.0, Padding::same(10.0));
-        column.label_with_style(
-            clip.name.clone().unwrap_or_else(|| "Audio Clip".into()),
-            UiTextStyle {
-                font: UiFont::proportional(15.0),
-                color: theme.text,
-            },
-        );
-        column.label_with_style(
-            format!(
-                "{:?} · {:.2}–{:.2} beats · {} slice(s)",
-                clip.kind,
-                clip.range.start.as_f64(),
-                clip.range.end.as_f64(),
-                audio.slices.len()
-            ),
-            UiTextStyle {
-                font: UiFont::proportional(11.0),
-                color: theme.text_muted,
-            },
-        );
-        let mut surfaces = column.row(4.0, Padding::ZERO);
-        for surface in AudioSubEditor::ALL {
-            let selected = editor.sub_editor == surface;
-            let label = if selected {
-                format!("> {}", surface.label())
-            } else {
-                surface.label().to_owned()
-            };
-            if surfaces
-                .button_with_id(format!("audio.sub_editor.{}", surface.label()), label)
-                .pressed()
-            {
-                editor.sub_editor = surface;
-            }
-        }
-        column.add(surfaces);
-        panel.add(column);
-        panel.set_min_size(size);
-        ui.add(panel);
+        ui_scope!(ui.stack(Padding::ZERO), {
+            ui.paint_rect_filled(
+                Rect::from_min_size(Pos2::ZERO, size),
+                theme.panel_light,
+                0.0,
+            );
+            ui_scope!(ui.column(6.0, Padding::same(10.0)), {
+                ui.label_with_style(
+                    clip.name.clone().unwrap_or_else(|| "Audio Clip".into()),
+                    UiTextStyle {
+                        font: UiFont::proportional(15.0),
+                        color: theme.text,
+                    },
+                );
+                ui.label_with_style(
+                    format!(
+                        "{:?} · {:.2}–{:.2} beats · {} slice(s)",
+                        clip.kind,
+                        clip.range.start.as_f64(),
+                        clip.range.end.as_f64(),
+                        audio.slices.len()
+                    ),
+                    UiTextStyle {
+                        font: UiFont::proportional(11.0),
+                        color: theme.text_muted,
+                    },
+                );
+                ui_scope!(ui.row(4.0, Padding::ZERO), {
+                    for surface in AudioSubEditor::ALL {
+                        let selected = editor.sub_editor == surface;
+                        let label = if selected {
+                            format!("> {}", surface.label())
+                        } else {
+                            surface.label().to_owned()
+                        };
+                        if ui
+                            .button_with_id(format!("audio.sub_editor.{}", surface.label()), label)
+                            .pressed()
+                        {
+                            editor.sub_editor = surface;
+                        }
+                    }
+                });
+            });
+            ui.set_min_size(size);
+        });
 
         let wave_height = (height - 64.0 - 56.0).max(60.0);
         let wave_rect = Rect::from_min_size(
@@ -1075,44 +1075,51 @@ impl CoreAudioEditor {
             vec2(wave_rect.width(), 16.0),
         );
         let mut controls = ui.child_at(controls_rect);
-        let mut row = controls.row(6.0, Padding::ZERO);
-        let mut snap_enabled = state.state.snap.enabled;
-        let _ =
-            notwig_ui::widgets::checkbox(&mut row, "audio.snap.enabled", "Snap", &mut snap_enabled);
-        state.state.snap.enabled = snap_enabled;
-        let snap_label = notwig_ext_core::snap_step_label(grid, bar_length);
-        if row.button_with_id("audio.snap.level", snap_label).pressed() {
-            let snap = &mut state.state.snap;
-            if snap.adaptive {
-                snap.adaptive = false;
-                snap.level = notwig_ext_core::SNAP_LEVELS[0];
-            } else if let Some(index) = notwig_ext_core::SNAP_LEVELS
-                .iter()
-                .position(|level| *level == snap.level)
+        ui_scope!(controls.row(6.0, Padding::ZERO), {
+            let mut snap_enabled = state.state.snap.enabled;
+            let _ = notwig_ui::widgets::checkbox(
+                controls,
+                "audio.snap.enabled",
+                "Snap",
+                &mut snap_enabled,
+            );
+            state.state.snap.enabled = snap_enabled;
+            let snap_label = notwig_ext_core::snap_step_label(grid, bar_length);
+            if controls
+                .button_with_id("audio.snap.level", snap_label)
+                .pressed()
             {
-                if index + 1 < notwig_ext_core::SNAP_LEVELS.len() {
-                    snap.level = notwig_ext_core::SNAP_LEVELS[index + 1];
+                let snap = &mut state.state.snap;
+                if snap.adaptive {
+                    snap.adaptive = false;
+                    snap.level = notwig_ext_core::SNAP_LEVELS[0];
+                } else if let Some(index) = notwig_ext_core::SNAP_LEVELS
+                    .iter()
+                    .position(|level| *level == snap.level)
+                {
+                    if index + 1 < notwig_ext_core::SNAP_LEVELS.len() {
+                        snap.level = notwig_ext_core::SNAP_LEVELS[index + 1];
+                    } else {
+                        snap.adaptive = true;
+                    }
                 } else {
                     snap.adaptive = true;
                 }
-            } else {
-                snap.adaptive = true;
             }
-        }
-        if row.button_with_id("audio.scroll.left", "◀").pressed() {
-            editor.viewport.start = (editor.viewport.start - bar_length).max(clip.range.start);
-        }
-        if row.button_with_id("audio.scroll.right", "▶").pressed() {
-            editor.viewport.start = (editor.viewport.start + bar_length).min(clip.range.end);
-        }
-        row.label_with_style(
-            format!("{:.1}", view_start.as_f64()),
-            UiTextStyle {
-                font: UiFont::proportional(10.0),
-                color: theme.text_muted,
-            },
-        );
-        controls.add(row);
+            if controls.button_with_id("audio.scroll.left", "◀").pressed() {
+                editor.viewport.start = (editor.viewport.start - bar_length).max(clip.range.start);
+            }
+            if controls.button_with_id("audio.scroll.right", "▶").pressed() {
+                editor.viewport.start = (editor.viewport.start + bar_length).min(clip.range.end);
+            }
+            controls.label_with_style(
+                format!("{:.1}", view_start.as_f64()),
+                UiTextStyle {
+                    font: UiFont::proportional(10.0),
+                    color: theme.text_muted,
+                },
+            );
+        });
         ui.overlay(controls, controls_rect);
 
         ui.overlay(wave, wave_rect);

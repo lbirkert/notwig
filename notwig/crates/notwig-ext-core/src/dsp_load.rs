@@ -69,46 +69,46 @@ impl CoreDspLoad {
                 let dsp = &state.runtime.dsp;
                 let chart_width = ui.available_size().x.max(200.0);
                 let chart_height = (ui.available_size().y - 210.0).clamp(120.0, 260.0);
-                let mut chart = ui.stack(Padding::ZERO);
-                chart.paint_rect_filled(
-                    Rect::from_min_size(Pos2::ZERO, vec2(chart_width, chart_height)),
-                    UiColor::rgb(7, 8, 11),
-                    2.0,
-                );
-                for percent in [25.0_f32, 50.0, 75.0, 100.0] {
-                    let y = chart_height - chart_height * percent / 100.0;
-                    chart.paint_line(
-                        vec![Pos2::new(0.0, y), Pos2::new(chart_width, y)],
-                        UiColor::rgb(20, 22, 28),
-                        1.0,
-                        vec2(chart_width, chart_height),
+                ui_scope!(ui.stack(Padding::ZERO), {
+                    ui.paint_rect_filled(
+                        Rect::from_min_size(Pos2::ZERO, vec2(chart_width, chart_height)),
+                        UiColor::rgb(7, 8, 11),
+                        2.0,
                     );
-                }
-                let count = dsp.history.len().min(200);
-                if count > 0 {
-                    let slot = chart_width / 200.0;
-                    let bar_width = (slot * 0.72).max(1.0);
-                    let start = dsp.history.len() - count;
-                    for (index, value) in dsp.history[start..].iter().enumerate() {
-                        let right = chart_width
-                            - (count - 1 - index) as f32 * slot
-                            - (slot - bar_width) * 0.5;
-                        let height = chart_height * (value / 100.0).clamp(0.0, 1.0);
-                        if height < 0.5 {
-                            continue;
-                        }
-                        chart.paint_rect_filled(
-                            Rect::from_min_max(
-                                Pos2::new(right - bar_width, chart_height - height),
-                                Pos2::new(right, chart_height - 1.0),
-                            ),
-                            UiColor::rgb(80, 145, 230),
-                            0.0,
+                    for percent in [25.0_f32, 50.0, 75.0, 100.0] {
+                        let y = chart_height - chart_height * percent / 100.0;
+                        ui.paint_line(
+                            vec![Pos2::new(0.0, y), Pos2::new(chart_width, y)],
+                            UiColor::rgb(20, 22, 28),
+                            1.0,
+                            vec2(chart_width, chart_height),
                         );
                     }
-                }
-                chart.set_min_size(vec2(chart_width, chart_height));
-                ui.add(chart);
+                    let count = dsp.history.len().min(200);
+                    if count > 0 {
+                        let slot = chart_width / 200.0;
+                        let bar_width = (slot * 0.72).max(1.0);
+                        let start = dsp.history.len() - count;
+                        for (index, value) in dsp.history[start..].iter().enumerate() {
+                            let right = chart_width
+                                - (count - 1 - index) as f32 * slot
+                                - (slot - bar_width) * 0.5;
+                            let height = chart_height * (value / 100.0).clamp(0.0, 1.0);
+                            if height < 0.5 {
+                                continue;
+                            }
+                            ui.paint_rect_filled(
+                                Rect::from_min_max(
+                                    Pos2::new(right - bar_width, chart_height - height),
+                                    Pos2::new(right, chart_height - 1.0),
+                                ),
+                                UiColor::rgb(80, 145, 230),
+                                0.0,
+                            );
+                        }
+                    }
+                    ui.set_min_size(vec2(chart_width, chart_height));
+                });
                 ui.separator();
                 let info_rows = [
                     ("Block", format!("{} samples", dsp.block_size)),

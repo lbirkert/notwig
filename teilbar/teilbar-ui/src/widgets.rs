@@ -2,7 +2,7 @@
 
 use egui::emath::{Pos2, Rect, Vec2, vec2};
 
-use crate::ui_layout::{Padding, UiColor, UiFont, UiNode, UiTextStyle};
+use crate::ui_layout::{Padding, UiColor, UiFont, UiLayer, UiNode, UiTextStyle};
 use crate::{Response, TextState, UiBuilder, WidgetInfo, WidgetType};
 
 fn egui_color(color: egui::Color32) -> UiColor {
@@ -1994,7 +1994,7 @@ pub fn tooltip(ui: &mut UiBuilder, response: &Response, text: &str) {
     content.label_with_style(text, style);
     tip.add(content);
     tip.set_min_size(rect.size());
-    ui.overlay(tip, rect);
+    ui.overlay_with_layer(tip, rect, UiLayer::Tooltip);
 }
 
 /// Places content at an explicit rectangle, like an egui area.
@@ -2371,7 +2371,7 @@ fn window_impl(
         );
     }
     panel.set_min_size(size);
-    ui.overlay(panel, *rect);
+    ui.overlay_with_layer(panel, *rect, UiLayer::Window);
     closed
 }
 

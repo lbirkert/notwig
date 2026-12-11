@@ -65,7 +65,13 @@ application. Work pane by pane until every measured diff is zero.
 8. **Strict full-frame parity tests stay `#[ignore]` until every per-panel
    count is zero.** Do not unignore them early and do not claim parity while
    any count is non-zero.
-9. **Known traps to avoid repeating:**
+9. **Use `ui_scope!` for every child builder.** Whenever code constructs a child
+   builder (`ui.row`, `ui.column`, `ui.stack`, `ui.child`, `ui.child_at`, and
+   similar), then fills it and adds it, wrap it in `ui_scope!` so the child
+   borrow and the add cannot drift apart. The only exception is when a builder
+   is passed directly to an extension point. Do not leave a `let mut child =
+   ui.column(...)` followed by separate drawing and `ui.add(child)` calls.
+10. **Known traps to avoid repeating:**
    - The top bar's row flows taller than its visual rect; the shell rewinds the
      cursor so the gap and body land on baseline rows. Do not "fix" this with
      fixed sizes or spacer sweeps.

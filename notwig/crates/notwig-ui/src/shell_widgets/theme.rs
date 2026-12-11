@@ -215,28 +215,53 @@ pub fn ui_assets(version: u64, pixels_per_point: f32) -> crate::UiAssets {
             index: 0,
         })
         .collect();
+    let defaults = FontDefinitions::default();
+    let default_proportional = defaults
+        .families
+        .get(&FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
+    let default_monospace = defaults
+        .families
+        .get(&FontFamily::Monospace)
+        .cloned()
+        .unwrap_or_default();
+    let mut fallbacks: Vec<String> = default_proportional
+        .iter()
+        .chain(default_monospace.iter())
+        .cloned()
+        .collect();
+    fallbacks.dedup();
+    let with_fallbacks = |mut names: Vec<String>| {
+        for font in &fallbacks {
+            if !names.contains(font) {
+                names.push(font.clone());
+            }
+        }
+        names
+    };
     let mut families = vec![
         UiFontFamilyAsset {
             name: "Proportional".into(),
-            fonts: vec!["geist_regular".into(), "lucide".into()],
+            fonts: with_fallbacks(vec!["geist_regular".into(), "lucide".into()]),
         },
         UiFontFamilyAsset {
             name: "Monospace".into(),
-            fonts: vec![
+            fonts: with_fallbacks(vec![
                 "geist_mono_regular".into(),
                 "geist_mono_medium".into(),
                 "lucide".into(),
-            ],
+            ]),
         },
         UiFontFamilyAsset {
             name: "Lucide".into(),
-            fonts: vec!["lucide".into()],
+            fonts: with_fallbacks(vec!["lucide".into()]),
         },
     ];
     for (key, name) in GEIST_FAMILIES {
         families.push(UiFontFamilyAsset {
             name: name.into(),
-            fonts: vec![key.into(), "geist_regular".into(), "lucide".into()],
+            fonts: with_fallbacks(vec![key.into(), "geist_regular".into(), "lucide".into()]),
         });
     }
     UiAssets {

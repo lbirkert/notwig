@@ -83,8 +83,6 @@ impl CoreTopBar {
         );
         file.set_min_size(file_size);
         let file_response = row.add_with_response(file, "top.file");
-        let label_rect =
-            Rect::from_min_size(file_response.rect.min + vec2(0.0, 12.0), vec2(64.0, 10.0));
         let mut file_label = row.stack(Padding::ZERO);
         file_label.label_centered(
             "FILE",
@@ -95,9 +93,9 @@ impl CoreTopBar {
                 },
                 color: UiColor::WHITE,
             },
-            label_rect.size(),
+            file_response.rect.size(),
         );
-        row.overlay(file_label, label_rect);
+        row.overlay(file_label, file_response.rect);
         if file_response.pressed() {
             state.top_file_open = !state.top_file_open;
         }

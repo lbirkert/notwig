@@ -1899,7 +1899,17 @@ impl UiBuilder {
     }
 
     /// Adds an overlay child painted above the normal flow at `rect`.
-    pub fn overlay(&mut self, mut child: Self, rect: Rect) {
+    pub fn overlay(&mut self, child: Self, rect: Rect) {
+        self.overlay_with_layer(child, rect, crate::ui_layout::UiLayer::Overlay);
+    }
+
+    /// Adds an overlay in an explicit paint layer at `rect`.
+    pub fn overlay_with_layer(
+        &mut self,
+        mut child: Self,
+        rect: Rect,
+        layer: crate::ui_layout::UiLayer,
+    ) {
         self.actions.append(&mut child.actions);
         self.focusables.append(&mut child.focusables);
         self.widget_infos.append(&mut child.widget_infos);
@@ -1916,7 +1926,8 @@ impl UiBuilder {
         if let Some(focus) = child.focus_request.take() {
             self.focus_request = Some(focus);
         }
-        self.overlays.push(UiNode::overlay(rect, child.finish()));
+        self.overlays
+            .push(UiNode::overlay_with_layer(rect, child.finish(), layer));
     }
 
     /// Adds an overlay child and returns its interaction response.
@@ -3247,11 +3258,16 @@ impl UiBuilder {
         let node = if self.overlays.is_empty() && paint_nodes.is_empty() {
             flow
         } else {
-            let mut children = Vec::with_capacity(paint_nodes.len() + self.overlays.len() + 1);
+            let mut overlays = self.overlays;
+            overlays.sort_by_key(|node| match &node.kind {
+                UiKind::Overlay { layer, .. } => *layer,
+                _ => crate::ui_layout::UiLayer::Overlay,
+            });
+            let mut children = Vec::with_capacity(paint_nodes.len() + overlays.len() + 1);
             // Decorative paint nodes sit behind the flow layout and never consume space.
             children.extend(paint_nodes);
             children.push(flow);
-            children.extend(self.overlays);
+            children.extend(overlays);
             UiNode::stack(children)
         };
         (node.with_size(SizePolicy::fixed(size)), size)

@@ -190,24 +190,24 @@ fn track_content(
             format!("{} tracks selected", selected_tracks.len()),
             muted(theme),
         );
-        let mut list = ui.column(2.0, Padding::ZERO);
-        for id in selected_tracks {
-            let Some(other) = state.doc.tracks.get(&id) else {
-                continue;
-            };
-            let label = if id == track_id {
-                format!("> {}", other.name)
-            } else {
-                other.name.clone()
-            };
-            if list
-                .button_with_id(format!("info.track.select.{id}"), label)
-                .pressed()
-            {
-                state.emit(crate::shell::intent::UiIntent::SelectTrack(id));
+        ui_scope!(ui.column(2.0, Padding::ZERO), {
+            for id in selected_tracks {
+                let Some(other) = state.doc.tracks.get(&id) else {
+                    continue;
+                };
+                let label = if id == track_id {
+                    format!("> {}", other.name)
+                } else {
+                    other.name.clone()
+                };
+                if ui
+                    .button_with_id(format!("info.track.select.{id}"), label)
+                    .pressed()
+                {
+                    state.emit(crate::shell::intent::UiIntent::SelectTrack(id));
+                }
             }
-        }
-        ui.add(list);
+        });
         ui.separator();
     }
     ui_scope!(ui.row(6.0, Padding::ZERO), {
@@ -433,64 +433,64 @@ fn track_content(
             .combo_states
             .insert("info.track.input".to_owned(), (input_index, input_open));
     }
-    let mut colors = ui.horizontal_wrapped(2.0, Padding::ZERO);
-    for (index, color) in TRACK_COLORS.into_iter().enumerate() {
-        let ui_color = UiColor::rgb(color[0], color[1], color[2]);
-        let shown = track.color.is_some_and(|current| {
-            current.r == color[0] && current.g == color[1] && current.b == color[2]
-        });
-        let mut swatch = colors.stack(Padding::ZERO);
-        let size = vec2(18.0, 16.0);
-        swatch.paint_rect(
-            Rect::from_min_size(Pos2::ZERO, size),
-            Some(ui_color),
-            if shown {
+    ui_scope!(ui.horizontal_wrapped(2.0, Padding::ZERO), {
+        for (index, color) in TRACK_COLORS.into_iter().enumerate() {
+            let ui_color = UiColor::rgb(color[0], color[1], color[2]);
+            let shown = track.color.is_some_and(|current| {
+                current.r == color[0] && current.g == color[1] && current.b == color[2]
+            });
+            let mut swatch = ui.stack(Padding::ZERO);
+            let size = vec2(18.0, 16.0);
+            swatch.paint_rect(
+                Rect::from_min_size(Pos2::ZERO, size),
+                Some(ui_color),
+                if shown {
+                    Some((UiColor::rgb(255, 255, 255), 2.0))
+                } else {
+                    None
+                },
+                2.0,
+            );
+            swatch.set_min_size(size);
+            if ui
+                .add_with_response(swatch, format!("info.track.color.{index}"))
+                .pressed()
+            {
+                let selected = notwig_ext_core::Color {
+                    r: color[0],
+                    g: color[1],
+                    b: color[2],
+                    a: 255,
+                };
+                state.emit(crate::shell::intent::UiIntent::SetTrackColor {
+                    track_id,
+                    color: Some(selected),
+                });
+            }
+        }
+        let inherit_shown = track.color.is_none();
+        let mut inherit = ui.stack(Padding::ZERO);
+        inherit.paint_rect(
+            Rect::from_min_size(Pos2::ZERO, vec2(18.0, 16.0)),
+            Some(UiColor::rgb(22, 24, 29)),
+            if inherit_shown {
                 Some((UiColor::rgb(255, 255, 255), 2.0))
             } else {
                 None
             },
             2.0,
         );
-        swatch.set_min_size(size);
-        if colors
-            .add_with_response(swatch, format!("info.track.color.{index}"))
+        inherit.set_min_size(vec2(18.0, 16.0));
+        if ui
+            .add_with_response(inherit, "info.track.color.clear")
             .pressed()
         {
-            let selected = notwig_ext_core::Color {
-                r: color[0],
-                g: color[1],
-                b: color[2],
-                a: 255,
-            };
             state.emit(crate::shell::intent::UiIntent::SetTrackColor {
                 track_id,
-                color: Some(selected),
+                color: None,
             });
         }
-    }
-    let inherit_shown = track.color.is_none();
-    let mut inherit = colors.stack(Padding::ZERO);
-    inherit.paint_rect(
-        Rect::from_min_size(Pos2::ZERO, vec2(18.0, 16.0)),
-        Some(UiColor::rgb(22, 24, 29)),
-        if inherit_shown {
-            Some((UiColor::rgb(255, 255, 255), 2.0))
-        } else {
-            None
-        },
-        2.0,
-    );
-    inherit.set_min_size(vec2(18.0, 16.0));
-    if colors
-        .add_with_response(inherit, "info.track.color.clear")
-        .pressed()
-    {
-        state.emit(crate::shell::intent::UiIntent::SetTrackColor {
-            track_id,
-            color: None,
-        });
-    }
-    ui.add(colors);
+    });
     ui.separator();
     ui.label_with_style("Mixer", muted(theme));
     let mut mixer = ui.row(8.0, Padding::ZERO);
@@ -689,70 +689,70 @@ fn track_content(
             }
         }
         let additive = ui.input().command || ui.input().shift;
-        let mut list = ui.column(2.0, Padding::ZERO);
-        for device_id in chain.devices.clone() {
-            let Some(device) = state.doc.devices.get(&device_id) else {
-                continue;
-            };
-            let name = device
-                .name
-                .clone()
-                .unwrap_or_else(|| device.type_id.clone());
-            let selected = state.state.selection.devices.contains(&device_id);
-            let mut row = list.stack(Padding::symmetric(4.0, 2.0));
-            let row_width = 200.0;
-            row.paint_rect_filled(
-                Rect::from_min_size(Pos2::ZERO, vec2(row_width, 20.0)),
-                if selected {
-                    theme.accent_dim
-                } else {
-                    theme.panel
-                },
-                2.0,
-            );
-            row.label_with_style(
-                format!(
-                    "{} {name}",
-                    if device.active && !device.bypass {
-                        "●"
+        ui_scope!(ui.column(2.0, Padding::ZERO), {
+            for device_id in chain.devices.clone() {
+                let Some(device) = state.doc.devices.get(&device_id) else {
+                    continue;
+                };
+                let name = device
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| device.type_id.clone());
+                let selected = state.state.selection.devices.contains(&device_id);
+                let mut row = ui.stack(Padding::symmetric(4.0, 2.0));
+                let row_width = 200.0;
+                row.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, vec2(row_width, 20.0)),
+                    if selected {
+                        theme.accent_dim
                     } else {
-                        "○"
-                    }
-                ),
-                UiTextStyle {
-                    font: UiFont::proportional(11.0),
-                    color: if device.active && !device.bypass {
-                        theme.text
-                    } else {
-                        theme.text_muted
+                        theme.panel
                     },
-                },
-            );
-            row.label_with_style(
-                if !device.active {
-                    "DEACT"
-                } else if device.bypass {
-                    "BYP"
-                } else {
-                    ""
-                },
-                UiTextStyle {
-                    font: UiFont::proportional(9.0),
-                    color: theme.text_muted,
-                },
-            );
-            row.set_min_size(vec2(row_width, 20.0));
-            if list
-                .add_with_response(row, format!("info.device.select.{device_id}"))
-                .pressed()
-            {
-                state
-                    .state
-                    .selection
-                    .select_device(device_id, track_id, additive);
+                    2.0,
+                );
+                row.label_with_style(
+                    format!(
+                        "{} {name}",
+                        if device.active && !device.bypass {
+                            "●"
+                        } else {
+                            "○"
+                        }
+                    ),
+                    UiTextStyle {
+                        font: UiFont::proportional(11.0),
+                        color: if device.active && !device.bypass {
+                            theme.text
+                        } else {
+                            theme.text_muted
+                        },
+                    },
+                );
+                row.label_with_style(
+                    if !device.active {
+                        "DEACT"
+                    } else if device.bypass {
+                        "BYP"
+                    } else {
+                        ""
+                    },
+                    UiTextStyle {
+                        font: UiFont::proportional(9.0),
+                        color: theme.text_muted,
+                    },
+                );
+                row.set_min_size(vec2(row_width, 20.0));
+                if ui
+                    .add_with_response(row, format!("info.device.select.{device_id}"))
+                    .pressed()
+                {
+                    state
+                        .state
+                        .selection
+                        .select_device(device_id, track_id, additive);
+                }
             }
-        }
-        ui.add(list);
+        });
         if latency_samples > 0 {
             let seconds =
                 f64::from(latency_samples) / f64::from(state.doc.meta.sample_rate.0.max(1));
@@ -788,28 +788,28 @@ fn device_content(
             format!("{} devices selected", selected_devices.len()),
             muted(theme),
         );
-        let mut list = ui.column(2.0, Padding::ZERO);
-        for id in selected_devices {
-            let Some(other) = state.doc.devices.get(&id) else {
-                continue;
-            };
-            let name = other.name.clone().unwrap_or_else(|| other.type_id.clone());
-            let label = if id == device_id {
-                format!("> {name}")
-            } else {
-                name
-            };
-            let additive = list.input().command || list.input().shift;
-            if list
-                .button_with_id(format!("info.device.primary.{id}"), label)
-                .pressed()
-            {
-                if let Some(track) = state.state.selection.primary_track() {
-                    state.state.selection.select_device(id, track, additive);
+        ui_scope!(ui.column(2.0, Padding::ZERO), {
+            for id in selected_devices {
+                let Some(other) = state.doc.devices.get(&id) else {
+                    continue;
+                };
+                let name = other.name.clone().unwrap_or_else(|| other.type_id.clone());
+                let label = if id == device_id {
+                    format!("> {name}")
+                } else {
+                    name
+                };
+                let additive = ui.input().command || ui.input().shift;
+                if ui
+                    .button_with_id(format!("info.device.primary.{id}"), label)
+                    .pressed()
+                {
+                    if let Some(track) = state.state.selection.primary_track() {
+                        state.state.selection.select_device(id, track, additive);
+                    }
                 }
             }
-        }
-        ui.add(list);
+        });
         ui.separator();
     }
     ui.label_with_style(
@@ -838,47 +838,47 @@ fn device_content(
             },
         },
     );
-    let mut flags = ui.row(4.0, Padding::ZERO);
-    for (id, label, active) in [
-        ("info.device.active", "ON", device.active),
-        ("info.device.bypass", "BYP", device.bypass),
-    ] {
-        let mut chip = flags.stack(Padding::ZERO);
-        let size = vec2(34.0, 18.0);
-        chip.paint_rect(
-            Rect::from_min_size(Pos2::ZERO, size),
-            Some(if active {
-                theme.accent_dim
-            } else {
-                theme.panel
-            }),
-            Some((theme.grid, 1.0)),
-            3.0,
-        );
-        chip.label_centered(
-            label,
-            UiTextStyle {
-                font: UiFont::proportional(9.0),
-                color: if active { theme.text } else { theme.text_muted },
-            },
-            size,
-        );
-        chip.set_min_size(size);
-        if flags.add_with_response(chip, id).pressed() {
-            if id == "info.device.active" {
-                state.emit(crate::shell::intent::UiIntent::SetDevicesActive {
-                    device_ids: vec![device_id],
-                    active: !device.active,
-                });
-            } else {
-                state.emit(crate::shell::intent::UiIntent::SetDeviceBypass {
-                    device_id,
-                    bypass: !device.bypass,
-                });
+    ui_scope!(ui.row(4.0, Padding::ZERO), {
+        for (id, label, active) in [
+            ("info.device.active", "ON", device.active),
+            ("info.device.bypass", "BYP", device.bypass),
+        ] {
+            let mut chip = ui.stack(Padding::ZERO);
+            let size = vec2(34.0, 18.0);
+            chip.paint_rect(
+                Rect::from_min_size(Pos2::ZERO, size),
+                Some(if active {
+                    theme.accent_dim
+                } else {
+                    theme.panel
+                }),
+                Some((theme.grid, 1.0)),
+                3.0,
+            );
+            chip.label_centered(
+                label,
+                UiTextStyle {
+                    font: UiFont::proportional(9.0),
+                    color: if active { theme.text } else { theme.text_muted },
+                },
+                size,
+            );
+            chip.set_min_size(size);
+            if ui.add_with_response(chip, id).pressed() {
+                if id == "info.device.active" {
+                    state.emit(crate::shell::intent::UiIntent::SetDevicesActive {
+                        device_ids: vec![device_id],
+                        active: !device.active,
+                    });
+                } else {
+                    state.emit(crate::shell::intent::UiIntent::SetDeviceBypass {
+                        device_id,
+                        bypass: !device.bypass,
+                    });
+                }
             }
         }
-    }
-    ui.add(flags);
+    });
 
     let Some(spec) = state.registry.resolve_latest(&device.type_id).cloned() else {
         return;
@@ -886,49 +886,49 @@ fn device_content(
     if device.type_id == notwig_core::dsp::stock::EQ_TYPE_ID {
         ui.separator();
         ui.label_with_style("EQ bands", muted(theme));
-        let mut eq_controls = ui.row(6.0, Padding::ZERO);
-        let band_labels = ["1", "2", "3", "4"];
-        let (mut band_index, mut band_open) = state
-            .combo_states
-            .get("info.eq.band")
-            .copied()
-            .unwrap_or((0, false));
-        let _ = teilbar_ui::widgets::combo_box_sized(
-            &mut eq_controls,
-            "info.eq.band",
-            &mut band_index,
-            &mut band_open,
-            &band_labels,
-            42.0,
-        );
-        state
-            .combo_states
-            .insert("info.eq.band".to_owned(), (band_index, band_open));
-        let type_labels = ["Bell", "Low Shelf", "High Shelf", "High Pass", "Low Pass"];
-        let type_param = notwig_core::dsp::stock::band_param(band_index, 1);
-        let type_index = match device.param_values.get(&type_param) {
-            Some(notwig_core::ParamValue::EnumIndex(value)) => *value as usize,
-            Some(notwig_core::ParamValue::I64(value)) => *value as usize,
-            _ => 0,
-        };
-        let mut type_value = type_index.min(type_labels.len() - 1);
-        let mut type_open = false;
-        let _ = teilbar_ui::widgets::combo_box_sized(
-            &mut eq_controls,
-            format!("info.eq.type.{}", device.id),
-            &mut type_value,
-            &mut type_open,
-            &type_labels,
-            92.0,
-        );
-        if type_value != type_index {
-            state.emit(crate::shell::intent::UiIntent::SetParam {
-                device_id: device.id,
-                param_id: type_param,
-                value: notwig_core::ParamValue::EnumIndex(type_value as u32),
-            });
-        }
-        ui.add(eq_controls);
+        ui_scope!(ui.row(6.0, Padding::ZERO), {
+            let band_labels = ["1", "2", "3", "4"];
+            let (mut band_index, mut band_open) = state
+                .combo_states
+                .get("info.eq.band")
+                .copied()
+                .unwrap_or((0, false));
+            let _ = teilbar_ui::widgets::combo_box_sized(
+                ui,
+                "info.eq.band",
+                &mut band_index,
+                &mut band_open,
+                &band_labels,
+                42.0,
+            );
+            state
+                .combo_states
+                .insert("info.eq.band".to_owned(), (band_index, band_open));
+            let type_labels = ["Bell", "Low Shelf", "High Shelf", "High Pass", "Low Pass"];
+            let type_param = notwig_core::dsp::stock::band_param(band_index, 1);
+            let type_index = match device.param_values.get(&type_param) {
+                Some(notwig_core::ParamValue::EnumIndex(value)) => *value as usize,
+                Some(notwig_core::ParamValue::I64(value)) => *value as usize,
+                _ => 0,
+            };
+            let mut type_value = type_index.min(type_labels.len() - 1);
+            let mut type_open = false;
+            let _ = teilbar_ui::widgets::combo_box_sized(
+                ui,
+                format!("info.eq.type.{}", device.id),
+                &mut type_value,
+                &mut type_open,
+                &type_labels,
+                92.0,
+            );
+            if type_value != type_index {
+                state.emit(crate::shell::intent::UiIntent::SetParam {
+                    device_id: device.id,
+                    param_id: type_param,
+                    value: notwig_core::ParamValue::EnumIndex(type_value as u32),
+                });
+            }
+        });
         ui_scope!(ui.column(4.0, Padding::ZERO), {
             for pair in [[0usize, 1], [2, 3]] {
                 ui_scope!(ui.row(4.0, Padding::ZERO), {
@@ -1020,21 +1020,21 @@ fn device_content(
             }
         });
 
-        let mut spectrum = ui.row(4.0, Padding::ZERO);
-        if spectrum
-            .button_with_id(
-                "info.eq.spectrum",
-                if state.analyzer_open {
-                    "Spectrum Analyzer ▾"
-                } else {
-                    "Spectrum Analyzer ▸"
-                },
-            )
-            .pressed()
-        {
-            state.analyzer_open = !state.analyzer_open;
-        }
-        ui.add(spectrum);
+        ui_scope!(ui.row(4.0, Padding::ZERO), {
+            if ui
+                .button_with_id(
+                    "info.eq.spectrum",
+                    if state.analyzer_open {
+                        "Spectrum Analyzer ▾"
+                    } else {
+                        "Spectrum Analyzer ▸"
+                    },
+                )
+                .pressed()
+            {
+                state.analyzer_open = !state.analyzer_open;
+            }
+        });
         if state.analyzer_open {
             ui_scope!(ui.row(4.0, Padding::ZERO), {
                 if ui
@@ -1268,63 +1268,63 @@ fn clip_content(
         muted(theme),
     );
 
-    let mut colors = ui.horizontal_wrapped(2.0, Padding::ZERO);
-    for (index, color) in TRACK_COLORS.into_iter().enumerate() {
-        let ui_color = UiColor::rgb(color[0], color[1], color[2]);
-        let shown = clip.color.is_some_and(|current| {
-            current.r == color[0] && current.g == color[1] && current.b == color[2]
-        });
-        let mut swatch = colors.stack(Padding::ZERO);
-        let size = vec2(18.0, 16.0);
-        swatch.paint_rect(
-            Rect::from_min_size(Pos2::ZERO, size),
-            Some(ui_color),
-            if shown {
+    ui_scope!(ui.horizontal_wrapped(2.0, Padding::ZERO), {
+        for (index, color) in TRACK_COLORS.into_iter().enumerate() {
+            let ui_color = UiColor::rgb(color[0], color[1], color[2]);
+            let shown = clip.color.is_some_and(|current| {
+                current.r == color[0] && current.g == color[1] && current.b == color[2]
+            });
+            let mut swatch = ui.stack(Padding::ZERO);
+            let size = vec2(18.0, 16.0);
+            swatch.paint_rect(
+                Rect::from_min_size(Pos2::ZERO, size),
+                Some(ui_color),
+                if shown {
+                    Some((UiColor::rgb(255, 255, 255), 2.0))
+                } else {
+                    None
+                },
+                2.0,
+            );
+            swatch.set_min_size(size);
+            if ui
+                .add_with_response(swatch, format!("info.clip.color.{index}"))
+                .pressed()
+            {
+                state.emit(crate::shell::intent::UiIntent::SetClipColor {
+                    clip_id,
+                    color: Some(notwig_ext_core::Color {
+                        r: color[0],
+                        g: color[1],
+                        b: color[2],
+                        a: 255,
+                    }),
+                });
+            }
+        }
+        let inherit_shown = clip.color.is_none();
+        let mut inherit = ui.stack(Padding::ZERO);
+        inherit.paint_rect(
+            Rect::from_min_size(Pos2::ZERO, vec2(18.0, 16.0)),
+            Some(UiColor::rgb(22, 24, 29)),
+            if inherit_shown {
                 Some((UiColor::rgb(255, 255, 255), 2.0))
             } else {
                 None
             },
             2.0,
         );
-        swatch.set_min_size(size);
-        if colors
-            .add_with_response(swatch, format!("info.clip.color.{index}"))
+        inherit.set_min_size(vec2(18.0, 16.0));
+        if ui
+            .add_with_response(inherit, "info.clip.color.clear")
             .pressed()
         {
             state.emit(crate::shell::intent::UiIntent::SetClipColor {
                 clip_id,
-                color: Some(notwig_ext_core::Color {
-                    r: color[0],
-                    g: color[1],
-                    b: color[2],
-                    a: 255,
-                }),
+                color: None,
             });
         }
-    }
-    let inherit_shown = clip.color.is_none();
-    let mut inherit = colors.stack(Padding::ZERO);
-    inherit.paint_rect(
-        Rect::from_min_size(Pos2::ZERO, vec2(18.0, 16.0)),
-        Some(UiColor::rgb(22, 24, 29)),
-        if inherit_shown {
-            Some((UiColor::rgb(255, 255, 255), 2.0))
-        } else {
-            None
-        },
-        2.0,
-    );
-    inherit.set_min_size(vec2(18.0, 16.0));
-    if colors
-        .add_with_response(inherit, "info.clip.color.clear")
-        .pressed()
-    {
-        state.emit(crate::shell::intent::UiIntent::SetClipColor {
-            clip_id,
-            color: None,
-        });
-    }
-    ui.add(colors);
+    });
 
     if let notwig_core::ClipPayload::Audio(audio) = &clip.payload {
         let mut gain = audio.gain_db.0;

@@ -236,58 +236,58 @@ pub(crate) fn draw_device_browser(ui: &mut UiBuilder, state: &mut AppStateData) 
         }
         let mut scroll = vec2(0.0, browser.scroll);
         notwig_ui::widgets::scroll_area(ui, "device.browser.scroll", &mut scroll, 280.0, |area| {
-            let mut rows = area.column(2.0, Padding::ZERO);
-            let mut index = 0usize;
-            for (label, entries) in &sections {
-                if entries.is_empty() {
-                    continue;
+            ui_scope!(area.column(2.0, Padding::ZERO), {
+                let mut index = 0usize;
+                for (label, entries) in &sections {
+                    if entries.is_empty() {
+                        continue;
+                    }
+                    area.label_with_style(
+                        *label,
+                        UiTextStyle {
+                            font: UiFont::proportional(10.0),
+                            color: theme.text_muted,
+                        },
+                    );
+                    for choice in entries {
+                        let selected = index == browser.selected;
+                        index += 1;
+                        let tag = match choice.category {
+                            BrowserCategory::Stock => "",
+                            BrowserCategory::Extension => "EXT",
+                            BrowserCategory::Plugin => "PLUGIN",
+                        };
+                        let prefix = if selected { "> " } else { "  " };
+                        let label = if tag.is_empty() {
+                            format!("{prefix}{}", choice.name)
+                        } else {
+                            format!("{prefix}{}  ·  {tag}", choice.name)
+                        };
+                        if browser_row(
+                            area,
+                            format!("device.browser.{}", choice.type_id),
+                            &label,
+                            selected,
+                            theme,
+                        )
+                        .pressed()
+                        {
+                            chosen = Some((*choice).clone());
+                        }
+                    }
                 }
-                rows.label_with_style(
-                    *label,
+                area.label_with_style(
+                    if all.is_empty() {
+                        "No devices match the search."
+                    } else {
+                        ""
+                    },
                     UiTextStyle {
                         font: UiFont::proportional(10.0),
                         color: theme.text_muted,
                     },
                 );
-                for choice in entries {
-                    let selected = index == browser.selected;
-                    index += 1;
-                    let tag = match choice.category {
-                        BrowserCategory::Stock => "",
-                        BrowserCategory::Extension => "EXT",
-                        BrowserCategory::Plugin => "PLUGIN",
-                    };
-                    let prefix = if selected { "> " } else { "  " };
-                    let label = if tag.is_empty() {
-                        format!("{prefix}{}", choice.name)
-                    } else {
-                        format!("{prefix}{}  ·  {tag}", choice.name)
-                    };
-                    if browser_row(
-                        &mut rows,
-                        format!("device.browser.{}", choice.type_id),
-                        &label,
-                        selected,
-                        theme,
-                    )
-                    .pressed()
-                    {
-                        chosen = Some((*choice).clone());
-                    }
-                }
-            }
-            rows.label_with_style(
-                if all.is_empty() {
-                    "No devices match the search."
-                } else {
-                    ""
-                },
-                UiTextStyle {
-                    font: UiFont::proportional(10.0),
-                    color: theme.text_muted,
-                },
-            );
-            area.add(rows);
+            });
         });
         browser.scroll = scroll.y;
         if ui

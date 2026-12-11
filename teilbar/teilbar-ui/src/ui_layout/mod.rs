@@ -14,8 +14,8 @@ pub use layout::{Direction, Layout, Region};
 pub use placer::Placer;
 pub use tree::{
     Axis, ButtonAppearance, LabelAlign, Length, Padding, PlacedKind, PlacedNode, Scene, SizePolicy,
-    TextEditAppearance, TextMeasurer, UiColor, UiFont, UiFontFamily, UiKind, UiNode, UiShape,
-    UiTextStyle,
+    TextEditAppearance, TextMeasurer, UiColor, UiFont, UiFontFamily, UiKind, UiLayer, UiNode,
+    UiShape, UiTextStyle,
 };
 
 use emath::{Pos2, Rect, Vec2, vec2};

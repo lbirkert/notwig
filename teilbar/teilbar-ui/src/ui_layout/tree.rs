@@ -469,8 +469,22 @@ pub enum UiKind {
     },
     Overlay {
         rect: Rect,
+        #[serde(default)]
+        layer: UiLayer,
         child: Box<UiNode>,
     },
+}
+
+/// Paints overlays in a stable back-to-front order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum UiLayer {
+    /// Menus, popups, and other transient panels.
+    #[default]
+    Overlay,
+    /// Floating windows and drawers.
+    Window,
+    /// Tooltips are always painted above every other overlay.
+    Tooltip,
 }
 
 impl UiNode {
@@ -749,9 +763,15 @@ impl UiNode {
 
     #[must_use]
     pub fn overlay(rect: Rect, child: UiNode) -> Self {
+        Self::overlay_with_layer(rect, child, UiLayer::Overlay)
+    }
+
+    #[must_use]
+    pub fn overlay_with_layer(rect: Rect, child: UiNode, layer: UiLayer) -> Self {
         Self {
             kind: UiKind::Overlay {
                 rect,
+                layer,
                 child: Box::new(child),
             },
             size: SizePolicy::fixed(Vec2::ZERO),
@@ -1366,7 +1386,7 @@ impl UiNode {
                 },
                 children: Vec::new(),
             },
-            UiKind::Overlay { rect, child } => {
+            UiKind::Overlay { rect, child, .. } => {
                 let child = child.place(measurer, *rect, clip_rect);
                 PlacedNode {
                     rect: *rect,

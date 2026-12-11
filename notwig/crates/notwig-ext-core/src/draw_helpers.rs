@@ -61,10 +61,13 @@ pub(crate) fn icon_button_sized(
     }
     stack.set_min_size(size);
     let response = ui.add_with_response(stack, id);
-    let label_rect = Rect::from_min_size(response.rect.min + vec2(0.0, 6.0), size);
     let mut label = ui.stack(Padding::ZERO);
-    label.label_centered(icon.glyph().to_string(), icon_style(theme, selected), size);
-    ui.overlay(label, label_rect);
+    label.label_centered(
+        icon.glyph().to_string(),
+        icon_style(theme, selected),
+        response.rect.size(),
+    );
+    ui.overlay(label, response.rect);
     if response.hovered() && !selected {
         ui.paint_rect_at(
             Pos2::ZERO,
