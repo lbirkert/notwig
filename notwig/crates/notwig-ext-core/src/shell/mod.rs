@@ -50,7 +50,6 @@ pub fn open_device_browser(
     ui.open_device_browser(track_id, chain_id, index);
 }
 
-pub use crate::app_ui_state::AppUiState;
 pub use crate::arranger::BuilderArrangerRegion;
 pub use crate::arranger::edit::{clamp_node_shift, paste_target};
 pub use crate::audio_editor::{AUDIO_SUB_EDITOR_LEAF_PREFIX, BuilderAudioEditorRegion};
@@ -63,6 +62,7 @@ pub use crate::midi_editor::MidiEditorState;
 pub use crate::settings::SettingsCategory;
 pub use crate::shell_region::{SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH};
 pub use crate::sidebar::BuilderSidebarRegion;
+pub use crate::state::AppUiState;
 pub use crate::state::{
     EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
 };

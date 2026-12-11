@@ -2,8 +2,8 @@
 
 use notwig_core::ProjectDoc;
 
-pub use crate::app_ui_state::AppUiState;
 use crate::shell::runtime::RuntimeView;
+pub use crate::state::AppUiState;
 
 /// Borrowed application state for one core-extension frame.
 pub struct CoreUiState<'a> {
