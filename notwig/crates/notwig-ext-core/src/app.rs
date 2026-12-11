@@ -351,15 +351,15 @@ pub fn load(pack: &mut ExtensionPack) {
 }
 // Builder-based shell region helpers inlined into the root extension.
 
-pub(crate) const APP_BAR_HEIGHT: f32 = 28.0;
-pub(crate) const TOP_BAR_HEIGHT: f32 = 28.0;
-pub(crate) const TOP_GAP_HEIGHT: f32 = 10.0;
-pub(crate) const STATUS_BAR_HEIGHT: f32 = 40.0;
-pub(crate) const AUDIO_EDITOR_HEIGHT: f32 = 420.0;
-pub(crate) const MIDI_EDITOR_HEIGHT: f32 = 440.0;
-pub(crate) const AUTOMATION_EDITOR_HEIGHT: f32 = 300.0;
-pub(crate) const DEVICE_EDITOR_HEIGHT: f32 = 260.0;
-pub(crate) const EXTENSION_PANEL_HEIGHT: f32 = 300.0;
+pub const APP_BAR_HEIGHT: f32 = 28.0;
+pub const TOP_BAR_HEIGHT: f32 = 28.0;
+pub const TOP_GAP_HEIGHT: f32 = 10.0;
+pub const STATUS_BAR_HEIGHT: f32 = 40.0;
+pub const AUDIO_EDITOR_HEIGHT: f32 = 420.0;
+pub const MIDI_EDITOR_HEIGHT: f32 = 440.0;
+pub const AUTOMATION_EDITOR_HEIGHT: f32 = 300.0;
+pub const DEVICE_EDITOR_HEIGHT: f32 = 260.0;
+pub const EXTENSION_PANEL_HEIGHT: f32 = 300.0;
 
 /// Width of the builder sidebar.
 pub const SIDEBAR_WIDTH: f32 = 250.0;
