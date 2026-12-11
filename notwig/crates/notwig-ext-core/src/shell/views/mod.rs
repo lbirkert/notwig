@@ -1,9 +1,0 @@
-pub(crate) mod arranger;
-pub(crate) mod audio_editor;
-pub(crate) mod automation;
-pub(crate) mod bottom_panel;
-pub(crate) mod device_editor;
-pub(crate) mod info;
-pub(crate) mod midi_editor;
-pub(crate) mod settings;
-pub(crate) mod shell;

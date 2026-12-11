@@ -1,6 +1,8 @@
 //! Arranger region extension definition.
 
 use crate::PACK;
+
+pub(crate) mod region;
 use teilbar::prelude::*;
 
 /// Draws the arranger through a guest-owned `UiBuilder`.
@@ -26,7 +28,7 @@ impl Arranger for CoreArranger {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         crate::draw_with_core_state(ui, |state, ui| {
-            Ok(crate::shell::BuilderArrangerRegion::default().draw(state, ui))
+            Ok(region::BuilderArrangerRegion::default().draw(state, ui))
         })
     }
 }
@@ -36,3 +38,5 @@ pub fn load(pack: &mut ExtensionPack) {
     pack.defines(ArrangerEp);
     pack.adds(ArrangerEp, || CoreArranger);
 }
+
+pub(crate) mod edit;

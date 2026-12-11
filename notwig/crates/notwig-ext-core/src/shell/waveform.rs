@@ -630,4 +630,4 @@ pub mod test_api {
     }
 }
 
-pub use crate::shell::views::audio_editor::panel::fill_waveform_columns;
+pub use crate::audio_editor::panel::fill_waveform_columns;

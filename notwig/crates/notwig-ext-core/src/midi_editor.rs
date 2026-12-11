@@ -4,6 +4,8 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
+
+pub(crate) mod region;
 use teilbar::prelude::*;
 
 /// Draws the MIDI editor.
@@ -29,7 +31,7 @@ impl MidiEditor for CoreMidiEditor {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         crate::draw_with_core_state(ui, |state, ui| {
-            Ok(crate::shell::BuilderMidiEditorRegion::default().draw(state, ui))
+            Ok(region::BuilderMidiEditorRegion::default().draw(state, ui))
         })
     }
 }
@@ -39,3 +41,10 @@ pub fn load(pack: &mut ExtensionPack) {
     pack.defines(MidiEditorEp);
     pack.adds(MidiEditorEp, || CoreMidiEditor);
 }
+
+pub(crate) mod geometry;
+pub(crate) mod model;
+pub(crate) mod panel;
+pub(crate) mod state;
+
+pub use state::MidiEditorState;

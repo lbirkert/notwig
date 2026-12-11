@@ -54,7 +54,7 @@ impl ExtensionBottomPanel for CoreExtensionBottomPanel {
             column.guest_egui(
                 format!(
                     "{}{panel_id}",
-                    crate::shell::views::bottom_panel::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX
+                    crate::bottom_panel_view::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX
                 ),
                 egui::vec2(width - 12.0, (height - 44.0).max(1.0)),
             );

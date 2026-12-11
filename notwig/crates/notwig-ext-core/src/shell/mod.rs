@@ -20,7 +20,6 @@ pub mod regions;
 pub mod runtime;
 pub mod state;
 pub mod ui_state;
-pub mod views;
 pub mod waveform;
 pub mod widgets;
 
@@ -90,6 +89,21 @@ pub fn open_device_browser(
     ui.open_device_browser(track_id, chain_id, index);
 }
 
+pub use crate::arranger::edit::{clamp_node_shift, paste_target};
+pub use crate::arranger::region::BuilderArrangerRegion;
+pub use crate::audio_editor::region::{AUDIO_SUB_EDITOR_LEAF_PREFIX, BuilderAudioEditorRegion};
+pub use crate::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
+pub use crate::automation::AutomationEditorState;
+pub use crate::automation::region::BuilderAutomationEditorRegion;
+pub use crate::bottom_panel_view::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX;
+pub use crate::chrome::{
+    AppUiState, BuilderShellRegion, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH,
+};
+pub use crate::device_editor::region::{BuilderDeviceEditorRegion, DEVICE_PANEL_LEAF_PREFIX};
+pub use crate::info::region::BuilderSidebarRegion;
+pub use crate::midi_editor::MidiEditorState;
+pub use crate::midi_editor::region::BuilderMidiEditorRegion;
+pub use crate::settings::SettingsCategory;
 pub use commands::{CommandRegistry, KeyChord, ShortcutCommand, Shortcuts};
 pub use format::{format_db, format_param};
 pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};
@@ -106,27 +120,11 @@ pub use state::{
     EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
 };
 pub use ui_state::CoreUiState;
-pub use views::arranger::edit::{clamp_node_shift, paste_target};
-pub use views::arranger::region::BuilderArrangerRegion;
-pub use views::audio_editor::region::{AUDIO_SUB_EDITOR_LEAF_PREFIX, BuilderAudioEditorRegion};
-pub use views::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
-pub use views::automation::AutomationEditorState;
-pub use views::automation::region::BuilderAutomationEditorRegion;
-pub use views::bottom_panel::EXTENSION_BOTTOM_PANEL_LEAF_PREFIX;
-pub use views::device_editor::region::{BuilderDeviceEditorRegion, DEVICE_PANEL_LEAF_PREFIX};
-pub use views::info::region::BuilderSidebarRegion;
-pub use views::midi_editor::MidiEditorState;
-pub use views::midi_editor::region::BuilderMidiEditorRegion;
-pub use views::settings::SettingsCategory;
-pub use views::shell::{
-    AppUiState, BuilderShellRegion, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH,
-};
 pub use waveform::{AudioWaveform, WaveformCache};
 pub use widgets::drop_target::DragPreview;
 pub use widgets::format_beats;
 pub use widgets::icons::Icon;
 
-pub(crate) use views::{settings, shell};
 pub(crate) use widgets::{drop_target, theme, timeline};
 
 /// Installs the shared theme and fonts before the first frame is painted.
@@ -143,9 +141,9 @@ pub fn update_ui_assets(pixels_per_point: f32) {
 
 #[doc(hidden)]
 pub mod test_api {
+    pub use crate::chrome::test_api as shell;
     pub use crate::shell::fine_drag::test_api as fine_drag;
     pub use crate::shell::line_editor::test_api as line_editor;
-    pub use crate::shell::views::shell::test_api as shell;
     pub use crate::shell::waveform::test_api as waveform;
     pub use crate::shell::widgets::drop_target::test_api as drop_target;
     pub use crate::shell::widgets::test_api as widgets;

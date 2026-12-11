@@ -1,6 +1,7 @@
 //! Root application shell extension definition.
 
 use crate::PACK;
+
 use teilbar::prelude::*;
 
 /// Draws the app shell through a guest-owned `UiBuilder`.
@@ -26,7 +27,7 @@ impl App for CoreApp {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         crate::draw_with_core_state(ui, |state, ui| {
-            Ok(crate::shell::views::shell::draw_shell(cx, state, ui))
+            Ok(crate::chrome::region::draw_shell(cx, state, ui))
         })
     }
 }

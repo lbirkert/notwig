@@ -56,6 +56,7 @@ pub mod audio_editor_bottom_panel;
 pub mod audio_sub_editor;
 pub mod automation_editor;
 pub mod bottom_panel;
+pub(crate) mod bottom_panel_view;
 pub mod clipboard;
 pub mod command_palette;
 pub mod commands;
@@ -68,6 +69,14 @@ pub mod dsp_load;
 pub mod extension_bottom_panel;
 pub mod extensions;
 pub mod shell;
+
+pub mod info;
+
+pub mod chrome;
+
+pub mod automation;
+
+pub(crate) use chrome::chrome_drawers;
 pub use extensions::target;
 pub mod frame;
 pub mod help;

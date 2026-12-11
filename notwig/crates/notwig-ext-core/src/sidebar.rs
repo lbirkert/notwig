@@ -1,6 +1,7 @@
 //! Left sidebar region extension definition.
 
 use crate::PACK;
+
 use teilbar::prelude::*;
 
 /// Draws the sidebar through a guest-owned `UiBuilder`.
@@ -26,7 +27,7 @@ impl Sidebar for CoreSidebar {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         crate::draw_with_core_state(ui, |state, ui| {
-            Ok(crate::shell::BuilderSidebarRegion.draw(state, ui))
+            Ok(crate::info::region::BuilderSidebarRegion.draw(state, ui))
         })
     }
 }

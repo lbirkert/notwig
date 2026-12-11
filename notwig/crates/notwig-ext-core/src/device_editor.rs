@@ -4,6 +4,8 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
+
+pub(crate) mod region;
 use teilbar::prelude::*;
 
 /// Draws the device editor.
@@ -29,7 +31,7 @@ impl DeviceEditor for CoreDeviceEditor {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         crate::draw_with_core_state(ui, |state, ui| {
-            Ok(crate::shell::BuilderDeviceEditorRegion.draw(state, ui))
+            Ok(region::BuilderDeviceEditorRegion.draw(state, ui))
         })
     }
 }
@@ -39,3 +41,11 @@ pub fn load(pack: &mut ExtensionPack) {
     pack.defines(DeviceEditorEp);
     pack.adds(DeviceEditorEp, || CoreDeviceEditor);
 }
+
+pub(crate) mod browser;
+pub(crate) mod extension;
+pub(crate) mod panel_render;
+pub(crate) mod renderer;
+
+pub(crate) use browser::DeviceBrowserState;
+pub(crate) use extension::theme_snapshot;

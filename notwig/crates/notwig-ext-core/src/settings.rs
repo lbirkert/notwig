@@ -36,3 +36,13 @@ pub fn load(pack: &mut ExtensionPack) {
     pack.defines(SettingsEp);
     pack.adds(SettingsEp, || CoreSettings);
 }
+
+pub(crate) mod audio;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SettingsCategory {
+    Shortcuts,
+    Extensions,
+    #[default]
+    Audio,
+}

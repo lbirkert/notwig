@@ -4,6 +4,8 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
+
+pub(crate) mod region;
 use teilbar::prelude::*;
 
 /// Draws the audio editor.
@@ -29,7 +31,7 @@ impl AudioEditor for CoreAudioEditor {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         crate::draw_with_core_state(ui, |state, ui| {
-            Ok(crate::shell::BuilderAudioEditorRegion.draw(state, ui))
+            Ok(region::BuilderAudioEditorRegion.draw(state, ui))
         })
     }
 }
@@ -323,3 +325,11 @@ pub trait AudioSubEditorHost {
         context: &AudioSubEditorContext,
     ) -> Option<AudioSubEditorFrame>;
 }
+
+pub(crate) mod geometry;
+pub(crate) mod model;
+pub(crate) mod panel;
+pub(crate) mod state;
+
+pub use model::ClipLane;
+pub use state::{AudioSubEditor, ClipEditorState};

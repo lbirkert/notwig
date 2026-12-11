@@ -6,9 +6,9 @@ use notwig_ext_core::{ExtensionError, Task};
 
 use teilbar_ui::UiBuilder;
 
+use crate::chrome::BuilderShellRegion;
 use crate::shell::regions::ShellRegion;
 use crate::shell::ui_state::CoreUiState;
-use crate::shell::views::shell::BuilderShellRegion;
 
 /// Composes the shell region. All other extensions are reached through their
 /// extension points, never through concrete implementation types.
