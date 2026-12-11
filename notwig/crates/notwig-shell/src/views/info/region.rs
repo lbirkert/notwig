@@ -9,6 +9,39 @@ use crate::ui_state::CoreUiState;
 use notwig_ext_core::{ExtensionError, Task};
 use teilbar_ui::UiBuilder;
 
+const TRACK_COLORS: [[u8; 3]; 30] = [
+    [86, 86, 88],
+    [120, 121, 124],
+    [164, 166, 170],
+    [96, 128, 194],
+    [116, 96, 176],
+    [176, 108, 72],
+    [184, 152, 88],
+    [92, 164, 112],
+    [214, 95, 91],
+    [192, 74, 154],
+    [224, 123, 64],
+    [232, 168, 62],
+    [212, 210, 86],
+    [143, 203, 96],
+    [86, 190, 146],
+    [68, 188, 202],
+    [82, 156, 226],
+    [103, 124, 228],
+    [143, 106, 226],
+    [195, 100, 220],
+    [250, 129, 140],
+    [246, 146, 88],
+    [244, 190, 89],
+    [218, 222, 88],
+    [162, 214, 96],
+    [90, 204, 112],
+    [77, 200, 160],
+    [68, 198, 209],
+    [81, 166, 232],
+    [125, 139, 238],
+];
+
 /// Sidebar region drawn with `UiBuilder`.
 #[derive(Clone, Copy, Default)]
 pub struct BuilderSidebarRegion;
@@ -371,30 +404,22 @@ fn track_content(
             .insert("info.track.input".to_owned(), (input_index, input_open));
     }
     let mut colors = ui.row(2.0, Padding::ZERO);
-    for (index, color) in [
-        (198, 158, 66),
-        (104, 140, 116),
-        (90, 140, 200),
-        (180, 110, 170),
-        (200, 110, 90),
-        (150, 150, 160),
-        (120, 180, 190),
-        (210, 170, 90),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let ui_color = UiColor::rgb(color.0, color.1, color.2);
+    for (index, color) in TRACK_COLORS.into_iter().enumerate() {
+        let ui_color = UiColor::rgb(color[0], color[1], color[2]);
         let shown = track.color.is_some_and(|current| {
-            current.r == color.0 && current.g == color.1 && current.b == color.2
+            current.r == color[0] && current.g == color[1] && current.b == color[2]
         });
         let mut swatch = colors.stack(Padding::ZERO);
-        let size = vec2(18.0, 18.0);
+        let size = vec2(18.0, 16.0);
         swatch.paint_rect(
             Rect::from_min_size(Pos2::ZERO, size),
             Some(ui_color),
-            Some((if shown { theme.selection } else { theme.grid }, 1.0)),
-            3.0,
+            if shown {
+                Some((UiColor::rgb(255, 255, 255), 2.0))
+            } else {
+                None
+            },
+            2.0,
         );
         swatch.set_min_size(size);
         if colors
@@ -402,9 +427,9 @@ fn track_content(
             .pressed()
         {
             let selected = notwig_ext_core::Color {
-                r: color.0,
-                g: color.1,
-                b: color.2,
+                r: color[0],
+                g: color[1],
+                b: color[2],
                 a: 255,
             };
             state.ui.emit(crate::intent::UiIntent::SetTrackColor {
@@ -413,8 +438,21 @@ fn track_content(
             });
         }
     }
+    let inherit_shown = track.color.is_none();
+    let mut inherit = colors.stack(Padding::ZERO);
+    inherit.paint_rect(
+        Rect::from_min_size(Pos2::ZERO, vec2(18.0, 16.0)),
+        Some(UiColor::rgb(22, 24, 29)),
+        if inherit_shown {
+            Some((UiColor::rgb(255, 255, 255), 2.0))
+        } else {
+            None
+        },
+        2.0,
+    );
+    inherit.set_min_size(vec2(18.0, 16.0));
     if colors
-        .button_with_id("info.track.color.clear", "×")
+        .add_with_response(inherit, "info.track.color.clear")
         .pressed()
     {
         state.ui.emit(crate::intent::UiIntent::SetTrackColor {
@@ -1150,30 +1188,22 @@ fn clip_content(
     );
 
     let mut colors = ui.row(2.0, Padding::ZERO);
-    for (index, color) in [
-        (198, 158, 66),
-        (104, 140, 116),
-        (90, 140, 200),
-        (180, 110, 170),
-        (200, 110, 90),
-        (150, 150, 160),
-        (120, 180, 190),
-        (210, 170, 90),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let ui_color = UiColor::rgb(color.0, color.1, color.2);
+    for (index, color) in TRACK_COLORS.into_iter().enumerate() {
+        let ui_color = UiColor::rgb(color[0], color[1], color[2]);
         let shown = clip.color.is_some_and(|current| {
-            current.r == color.0 && current.g == color.1 && current.b == color.2
+            current.r == color[0] && current.g == color[1] && current.b == color[2]
         });
         let mut swatch = colors.stack(Padding::ZERO);
-        let size = vec2(18.0, 18.0);
+        let size = vec2(18.0, 16.0);
         swatch.paint_rect(
             Rect::from_min_size(Pos2::ZERO, size),
             Some(ui_color),
-            Some((if shown { theme.selection } else { theme.grid }, 1.0)),
-            3.0,
+            if shown {
+                Some((UiColor::rgb(255, 255, 255), 2.0))
+            } else {
+                None
+            },
+            2.0,
         );
         swatch.set_min_size(size);
         if colors
@@ -1183,16 +1213,29 @@ fn clip_content(
             state.ui.emit(crate::intent::UiIntent::SetClipColor {
                 clip_id,
                 color: Some(notwig_ext_core::Color {
-                    r: color.0,
-                    g: color.1,
-                    b: color.2,
+                    r: color[0],
+                    g: color[1],
+                    b: color[2],
                     a: 255,
                 }),
             });
         }
     }
+    let inherit_shown = clip.color.is_none();
+    let mut inherit = colors.stack(Padding::ZERO);
+    inherit.paint_rect(
+        Rect::from_min_size(Pos2::ZERO, vec2(18.0, 16.0)),
+        Some(UiColor::rgb(22, 24, 29)),
+        if inherit_shown {
+            Some((UiColor::rgb(255, 255, 255), 2.0))
+        } else {
+            None
+        },
+        2.0,
+    );
+    inherit.set_min_size(vec2(18.0, 16.0));
     if colors
-        .button_with_id("info.clip.color.clear", "×")
+        .add_with_response(inherit, "info.clip.color.clear")
         .pressed()
     {
         state.ui.emit(crate::intent::UiIntent::SetClipColor {
