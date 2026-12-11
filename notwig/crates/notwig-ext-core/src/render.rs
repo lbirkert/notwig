@@ -4,20 +4,17 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use teilbar_ext::ExtensionPack;
+use teilbar::prelude::*;
 
 /// Draws the render window.
-#[teilbar_ext::teilbar_ext_trait]
+#[teilbar_ext_trait]
 pub trait Render {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
+    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
+    -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the render window. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, Render, count = 1)]
+#[teilbar_ext_point(PACK, Render, count = 1)]
 pub struct RenderEp;
 
 /// Default host implementation of the render window.
@@ -27,9 +24,9 @@ pub struct CoreRender;
 impl Render for CoreRender {
     async fn draw(
         &self,
-        _cx: &::teilbar_ext::Cx,
-        ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        _cx: &ExtensionContext,
+        ui: UiBuilder,
+    ) -> Result<UiBuilder, ExtensionError> {
         ::core::future::ready(()).await;
         Ok(ui)
     }

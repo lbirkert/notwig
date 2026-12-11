@@ -58,7 +58,7 @@ pub use registration::{
     ExtensionPointDescriptor, PackRegistrations, REGISTRATION_MANIFEST_VERSION,
     TypedInterfaceDescriptor,
 };
-pub use registry::{CoreExtensionRegistry, ExtensionContext, RegistryError};
+pub use registry::{CoreExtensionRegistry, RegistryContext, RegistryError};
 pub use rpc::{
     ErasedExtensionInstance, ExtensionError, RegistrationError, RemoteTarget, RpcTransport,
     SharedRpcTransport,
@@ -71,7 +71,8 @@ pub use state::SharedState;
 pub use status::{PackInfo, PackSettings, PackStatus};
 pub use target::{self as targets, is_native, is_supported, is_wasm};
 pub use task::{
-    Cx, LocalRuntimeCalls, RuntimeApi, RuntimeCallRequest, RuntimeCalls, Task, TaskPoll, block_on,
+    ExtensionContext, LocalRuntimeCalls, RuntimeApi, RuntimeCallRequest, RuntimeCalls, Task,
+    TaskPoll, block_on,
 };
 
 #[cfg(feature = "macros")]
@@ -100,8 +101,8 @@ pub use crate::ui::{
 /// Prelude for extension authors.
 pub mod prelude {
     pub use crate::{
-        Cx, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint, SharedState, Task,
-        UnloadContext,
+        ExtensionContext, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint,
+        SharedState, Task, UnloadContext,
     };
     #[cfg(feature = "macros")]
     pub use teilbar_ext_macros::{teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait};

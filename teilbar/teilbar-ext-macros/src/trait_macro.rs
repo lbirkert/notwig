@@ -132,7 +132,7 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                 // Object-safe shadow. Its blanket impl is legal because this
                 // trait is local to the contract crate.
                 let dispatch_args: Vec<_> = if context.is_some() {
-                    let mut args = vec![quote!(__teilbar_cx: ::teilbar_ext::Cx)];
+                    let mut args = vec![quote!(__teilbar_cx: ::teilbar_ext::ExtensionContext)];
                     args.extend(wire_args.iter().map(|(name, ty)| quote!(#name: #ty)));
                     args
                 } else {
@@ -335,7 +335,7 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
             fn process(
                 &self,
-                _context: &::teilbar_ext::ExtensionContext<'_>,
+                _context: &::teilbar_ext::RegistryContext<'_>,
                 payload: &[u8],
             ) -> ::core::result::Result<Vec<u8>, ::teilbar_ext::ExtensionError> {
                 let request: #request_ident =
@@ -350,7 +350,7 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
             fn process_task(
                 &self,
-                _context: &::teilbar_ext::ExtensionContext<'_>,
+                _context: &::teilbar_ext::RegistryContext<'_>,
                 payload: &[u8],
             ) -> ::teilbar_ext::Task<
                 ::core::result::Result<Vec<u8>, ::teilbar_ext::ExtensionError>,
@@ -442,7 +442,7 @@ fn parse_method(method: &TraitItemFn) -> syn::Result<Method> {
             Some(ContextKind::Extension) => {
                 return Err(syn::Error::new_spanned(
                     ty,
-                    "async methods must inject Cx, not ExtensionContext",
+                    "async methods must inject ExtensionContext, not RegistryContext",
                 ));
             }
             Some(ContextKind::Task) => {
@@ -494,8 +494,8 @@ fn context_kind(ty: &Type) -> Option<ContextKind> {
     };
     let segment = path.path.segments.last()?;
     match segment.ident.to_string().as_str() {
-        "Cx" => Some(ContextKind::Task),
-        "ExtensionContext" => Some(ContextKind::Extension),
+        "ExtensionContext" => Some(ContextKind::Task),
+        "RegistryContext" => Some(ContextKind::Extension),
         _ => None,
     }
 }

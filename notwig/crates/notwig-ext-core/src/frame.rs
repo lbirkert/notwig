@@ -8,15 +8,15 @@
 
 use std::cell::RefCell;
 
-use teilbar_ext::Cx;
+use teilbar_ext::ExtensionContext;
 use teilbar_ext::ExtensionError;
 
 thread_local! {
-    static CURRENT_CX: RefCell<Option<Cx>> = const { RefCell::new(None) };
+    static CURRENT_CX: RefCell<Option<ExtensionContext>> = const { RefCell::new(None) };
 }
 
 /// Runs `draw` with `cx` installed as the current frame context.
-pub fn with_current_cx<R>(cx: Cx, draw: impl FnOnce() -> R) -> R {
+pub fn with_current_cx<R>(cx: ExtensionContext, draw: impl FnOnce() -> R) -> R {
     CURRENT_CX.with(|slot| {
         let previous = slot.borrow_mut().replace(cx);
         let result = draw();
@@ -27,7 +27,7 @@ pub fn with_current_cx<R>(cx: Cx, draw: impl FnOnce() -> R) -> R {
 
 /// Returns the context installed for the current frame, if any.
 #[must_use]
-pub fn current_cx() -> Option<Cx> {
+pub fn current_cx() -> Option<ExtensionContext> {
     CURRENT_CX.with(|slot| slot.borrow().clone())
 }
 

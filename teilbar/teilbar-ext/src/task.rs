@@ -130,7 +130,7 @@ pub trait RuntimeCalls: Send + Sync {
 
 /// Host calls for a purely in-process runtime.
 ///
-/// Local targets are resolved by [`Cx`] and dispatched directly. Any call that
+/// Local targets are resolved by [`ExtensionContext`] and dispatched directly. Any call that
 /// reaches the host fallback is reported as an error.
 #[derive(Debug, Clone, Default)]
 pub struct LocalRuntimeCalls {
@@ -188,14 +188,14 @@ impl RuntimeCalls for LocalRuntimeCalls {
 
 /// Per-task handle exposed to async extension implementations.
 #[derive(Clone)]
-pub struct Cx {
+pub struct ExtensionContext {
     task_id: u64,
     calls: Arc<dyn RuntimeCalls>,
     local: Option<Weak<Extension>>,
     generation: u64,
 }
 
-impl Cx {
+impl ExtensionContext {
     /// Creates a task context for one host call chain.
     #[must_use]
     pub fn new(task_id: u64, calls: Arc<dyn RuntimeCalls>, generation: u64) -> Self {

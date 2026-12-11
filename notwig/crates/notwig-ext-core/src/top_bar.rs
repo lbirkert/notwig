@@ -4,20 +4,17 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use teilbar_ext::ExtensionPack;
+use teilbar::prelude::*;
 
 /// Draws the top toolbar.
-#[teilbar_ext::teilbar_ext_trait]
+#[teilbar_ext_trait]
 pub trait TopBar {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
+    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
+    -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the top toolbar. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, TopBar, count = 1)]
+#[teilbar_ext_point(PACK, TopBar, count = 1)]
 pub struct TopBarEp;
 
 /// Core implementation: draws the top bar directly.
@@ -27,9 +24,9 @@ pub struct CoreTopBar;
 impl TopBar for CoreTopBar {
     async fn draw(
         &self,
-        _cx: &::teilbar_ext::Cx,
-        mut ui: ::teilbar_ui::UiBuilder,
-    ) -> Result<::teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        _cx: &ExtensionContext,
+        mut ui: UiBuilder,
+    ) -> Result<UiBuilder, ExtensionError> {
         ::core::future::ready(()).await;
         crate::shell::views::shell::chrome_drawers::TopBarDrawer::draw(&mut ui);
         Ok(ui)

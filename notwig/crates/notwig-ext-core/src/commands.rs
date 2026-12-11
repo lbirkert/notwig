@@ -2,25 +2,22 @@
 
 use crate::PACK;
 use crate::extensions::{CommandContext, CommandDescriptor, CommandEffect};
-use teilbar_ext::ExtensionPack;
+use teilbar::prelude::*;
 
 /// Commands contributed by extensions and by the built-in catalog.
-#[teilbar_ext::teilbar_ext_trait]
+#[teilbar_ext_trait]
 pub trait Command {
-    async fn descriptor(
-        &self,
-        cx: &::teilbar_ext::Cx,
-    ) -> Result<CommandDescriptor, ::teilbar_ext::ExtensionError>;
+    async fn descriptor(&self, cx: &ExtensionContext) -> Result<CommandDescriptor, ExtensionError>;
 
     async fn execute(
         &self,
-        cx: &::teilbar_ext::Cx,
+        cx: &ExtensionContext,
         context: CommandContext,
-    ) -> Result<CommandEffect, ::teilbar_ext::ExtensionError>;
+    ) -> Result<CommandEffect, ExtensionError>;
 }
 
 /// Stable host point id for commands.
-#[teilbar_ext::teilbar_ext_point(PACK, Command, count = 0..)]
+#[teilbar_ext_point(PACK, Command, count = 0..)]
 pub struct CommandsEp;
 
 /// Registers the commands point.

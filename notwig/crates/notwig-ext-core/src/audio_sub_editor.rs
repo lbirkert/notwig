@@ -1,31 +1,28 @@
 //! Audio sub-editor extension definition.
 
 use crate::PACK;
-use teilbar_ext::ExtensionPack;
+use teilbar::prelude::*;
 
 /// Extension-drawn audio sub-editor with a validated panel frame.
-#[teilbar_ext::teilbar_ext_trait]
+#[teilbar_ext_trait]
 pub trait AudioSubEditor {
     async fn descriptor(
         &self,
-        cx: &::teilbar_ext::Cx,
+        cx: &ExtensionContext,
     ) -> Result<
         notwig_ext_core::extensions::extension_audio::AudioSubEditorDescriptor,
-        ::teilbar_ext::ExtensionError,
+        ExtensionError,
     >;
 
     async fn draw(
         &self,
-        cx: &::teilbar_ext::Cx,
+        cx: &ExtensionContext,
         context: notwig_ext_core::extensions::extension_audio::AudioSubEditorContext,
-    ) -> Result<
-        notwig_ext_core::extensions::extension_audio::AudioSubEditorFrame,
-        ::teilbar_ext::ExtensionError,
-    >;
+    ) -> Result<notwig_ext_core::extensions::extension_audio::AudioSubEditorFrame, ExtensionError>;
 }
 
 /// Stable host point id for audio sub-editors.
-#[teilbar_ext::teilbar_ext_point(
+#[teilbar_ext_point(
     PACK,
     AudioSubEditor,
     count = 0..

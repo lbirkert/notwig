@@ -1,20 +1,17 @@
 //! Bottom region of the audio editor extension definition.
 
 use crate::PACK;
-use teilbar_ext::ExtensionPack;
+use teilbar::prelude::*;
 
 /// Draws the audio editor bottom panel through a guest-owned `UiBuilder`.
-#[teilbar_ext::teilbar_ext_trait]
+#[teilbar_ext_trait]
 pub trait AudioEditorBottomPanel {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
+    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
+    -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Stable host point id for the audio editor bottom panel.
-#[teilbar_ext::teilbar_ext_point(PACK, AudioEditorBottomPanel, count = 1)]
+#[teilbar_ext_point(PACK, AudioEditorBottomPanel, count = 1)]
 pub struct AudioEditorBottomPanelEp;
 
 /// Default host implementation of the audio editor bottom panel.
@@ -24,9 +21,9 @@ pub struct CoreAudioEditorBottomPanel;
 impl AudioEditorBottomPanel for CoreAudioEditorBottomPanel {
     async fn draw(
         &self,
-        _cx: &::teilbar_ext::Cx,
-        ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        _cx: &ExtensionContext,
+        ui: UiBuilder,
+    ) -> Result<UiBuilder, ExtensionError> {
         ::core::future::ready(()).await;
         Ok(ui)
     }

@@ -5,20 +5,17 @@
 
 use crate::PACK;
 use crate::shell::regions::AudioEditorBottomPanelRegion;
-use teilbar_ext::ExtensionPack;
+use teilbar::prelude::*;
 
 /// Draws the audio editor.
-#[teilbar_ext::teilbar_ext_trait]
+#[teilbar_ext_trait]
 pub trait AudioEditor {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
+    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
+    -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the audio editor. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, AudioEditor, count = 1)]
+#[teilbar_ext_point(PACK, AudioEditor, count = 1)]
 pub struct AudioEditorEp;
 
 /// Core implementation: draws the audio editor directly with
@@ -29,9 +26,9 @@ pub struct CoreAudioEditor;
 impl AudioEditor for CoreAudioEditor {
     async fn draw(
         &self,
-        _cx: &::teilbar_ext::Cx,
-        ui: ::teilbar_ui::UiBuilder,
-    ) -> Result<::teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        _cx: &ExtensionContext,
+        ui: UiBuilder,
+    ) -> Result<UiBuilder, ExtensionError> {
         ::core::future::ready(()).await;
         crate::draw_with_core_state(ui, |state, ui| {
             crate::block_on(crate::shell::BuilderAudioEditorRegion.draw(state, ui))

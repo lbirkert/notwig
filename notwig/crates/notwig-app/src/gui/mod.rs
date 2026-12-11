@@ -827,7 +827,7 @@ impl eframe::App for NotwigApp {
         } else {
             let table = notwig_ext_core::SharedState::default();
             let calls = notwig_ext_core::LocalRuntimeCalls::with_state(table);
-            notwig_ext_core::Cx::new(0, std::sync::Arc::new(calls), 1)
+            notwig_ext_core::ExtensionContext::new(0, std::sync::Arc::new(calls), 1)
         };
         let frame = notwig_ext_core::with_current_cx(cx, || {
             let ui = &mut self.ui;

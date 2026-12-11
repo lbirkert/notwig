@@ -70,3 +70,22 @@ pub use ui_layout::{Padding, Scene, UiColor, UiFont, UiShape, UiTextStyle};
 pub use host::{UiHost, UiHostFrame, UiHostState, advance_focus, ui_cursor};
 #[cfg(feature = "paint")]
 pub use paint::{Renderer, Theme as PaintTheme};
+
+/// Common UI types, styles and layout helpers.
+///
+/// Re-exported by `teilbar::prelude` when the umbrella crate's `ui` feature is
+/// enabled, so extension authors only need one import.
+pub mod prelude {
+    pub use crate::{
+        Padding, PointerButton, Response, Scene, Sense, SurfaceStyle, TextState, TextWrapMode,
+        Theme, UiAction, UiAssets, UiBuilder, UiColor, UiCursor, UiFont, UiFontAsset,
+        UiFontFamilyAsset, UiInput, UiPainter, UiShape, UiStyle, UiTextStyle, Widget, WidgetInfo,
+        WidgetType, default_assets, default_style, layout_scene, set_default_style, ui_scope,
+        update_assets,
+    };
+
+    #[cfg(feature = "widgets")]
+    pub use crate::widgets::combo_box;
+    #[cfg(feature = "paint")]
+    pub use crate::{UiHost, UiHostFrame, UiHostState};
+}

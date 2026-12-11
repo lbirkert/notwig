@@ -105,16 +105,16 @@ This is the composition model. Do not reintroduce the old indirection.
    extensions using their traits directly (for example
    `block_on(cx.extension(ArrangerEp).draw(ui))`). Do not add a new macro to
    replace either one.
-5. **Preludes for Teilbar and Notwig.** `teilbar::prelude` and the general
-   `notwig` prelude re-export the most important types, traits, and macros.
-   Prefer `use teilbar::prelude::*;` and the Notwig prelude over long flat
-   import lists; keep the preludes updated when shared types are added.
-6. **Name the context type `ExtensionContext`, not `Cx`.** Rename `Cx` across
-   Teilbar and Notwig. The proc macro in
-   `teilbar-ext-macros/src/trait_macro.rs` currently recognises the context by
-   the last path segment `Cx` and explicitly rejects `ExtensionContext`; update
-   `context_kind` and the generated dispatch signatures in the same change so
-   the renamed type is accepted. Do not leave both names in use.
+5. **Preludes for Teilbar and Notwig.** `teilbar::prelude` includes
+   `teilbar_ext::prelude::*` and `teilbar_ui::prelude::*` (when the umbrella
+   crate's `ui` feature is enabled), re-exporting macros, `ExtensionContext`,
+   `ExtensionError` and `UiBuilder`. `notwig_ext_core::prelude` builds on it.
+   Every extension module starts with `use teilbar::prelude::*;` instead of
+   flat import lists.
+6. **The context type is `ExtensionContext`.** The former `Cx` was renamed
+   across Teilbar and Notwig; the proc macro recognises `ExtensionContext` as
+   the task context. The older registry view is called `RegistryContext`. Do
+   not reintroduce `Cx`.
 7. **`::core::future::ready(()).await;` is a no-op await.** It exists only to
    satisfy the `#[teilbar_ext_trait]` rewriting of `async fn` into
    `fn -> impl Future`; it yields an already-completed future and does no work.

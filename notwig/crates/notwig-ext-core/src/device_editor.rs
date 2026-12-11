@@ -5,20 +5,17 @@
 
 use crate::PACK;
 use crate::shell::regions::DeviceEditorRegion;
-use teilbar_ext::ExtensionPack;
+use teilbar::prelude::*;
 
 /// Draws the device editor.
-#[teilbar_ext::teilbar_ext_trait]
+#[teilbar_ext_trait]
 pub trait DeviceEditor {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
+    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
+    -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the device editor. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, DeviceEditor, count = 1)]
+#[teilbar_ext_point(PACK, DeviceEditor, count = 1)]
 pub struct DeviceEditorEp;
 
 /// Core implementation: draws the device editor directly with
@@ -29,9 +26,9 @@ pub struct CoreDeviceEditor;
 impl DeviceEditor for CoreDeviceEditor {
     async fn draw(
         &self,
-        _cx: &::teilbar_ext::Cx,
-        ui: ::teilbar_ui::UiBuilder,
-    ) -> Result<::teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        _cx: &ExtensionContext,
+        ui: UiBuilder,
+    ) -> Result<UiBuilder, ExtensionError> {
         ::core::future::ready(()).await;
         crate::draw_with_core_state(ui, |state, ui| {
             crate::block_on(crate::shell::BuilderDeviceEditorRegion.draw(state, ui))

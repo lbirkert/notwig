@@ -5,20 +5,17 @@
 
 use crate::PACK;
 use crate::shell::regions::AutomationEditorRegion;
-use teilbar_ext::ExtensionPack;
+use teilbar::prelude::*;
 
 /// Draws the automation editor.
-#[teilbar_ext::teilbar_ext_trait]
+#[teilbar_ext_trait]
 pub trait AutomationEditor {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
+    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
+    -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the automation editor. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, AutomationEditor, count = 1)]
+#[teilbar_ext_point(PACK, AutomationEditor, count = 1)]
 pub struct AutomationEditorEp;
 
 /// Core implementation: draws the automation editor directly with
@@ -29,9 +26,9 @@ pub struct CoreAutomationEditor;
 impl AutomationEditor for CoreAutomationEditor {
     async fn draw(
         &self,
-        _cx: &::teilbar_ext::Cx,
-        ui: ::teilbar_ui::UiBuilder,
-    ) -> Result<::teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        _cx: &ExtensionContext,
+        ui: UiBuilder,
+    ) -> Result<UiBuilder, ExtensionError> {
         ::core::future::ready(()).await;
         crate::draw_with_core_state(ui, |state, ui| {
             crate::block_on(crate::shell::BuilderAutomationEditorRegion.draw(state, ui))

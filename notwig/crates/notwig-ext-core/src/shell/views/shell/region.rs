@@ -38,7 +38,7 @@ pub const SHELL_BOTTOM_HEIGHT: f32 = STATUS_BAR_HEIGHT;
 /// is no runtime or the point fails.
 fn draw_point<F>(
     ui: UiBuilder,
-    point: impl FnOnce(&notwig_ext_core::Cx, UiBuilder) -> F,
+    point: impl FnOnce(&notwig_ext_core::ExtensionContext, UiBuilder) -> F,
     fallback: impl FnOnce() -> UiBuilder,
 ) -> UiBuilder
 where
@@ -1216,7 +1216,7 @@ impl AppBarRegion for CoreAppBar {
         ui: &mut UiBuilder,
     ) -> Task<Result<(), ExtensionError>> {
         let cx = notwig_ext_core::current_cx().unwrap_or_else(|| {
-            notwig_ext_core::Cx::new(
+            notwig_ext_core::ExtensionContext::new(
                 0,
                 std::sync::Arc::new(notwig_ext_core::LocalRuntimeCalls::default()),
                 1,
@@ -1241,7 +1241,7 @@ impl TopBarRegion for CoreTopBar {
         ui: &mut UiBuilder,
     ) -> Task<Result<(), ExtensionError>> {
         let cx = notwig_ext_core::current_cx().unwrap_or_else(|| {
-            notwig_ext_core::Cx::new(
+            notwig_ext_core::ExtensionContext::new(
                 0,
                 std::sync::Arc::new(notwig_ext_core::LocalRuntimeCalls::default()),
                 1,
@@ -1266,7 +1266,7 @@ impl StatusBarRegion for CoreStatusBar {
         ui: &mut UiBuilder,
     ) -> Task<Result<(), ExtensionError>> {
         let cx = notwig_ext_core::current_cx().unwrap_or_else(|| {
-            notwig_ext_core::Cx::new(
+            notwig_ext_core::ExtensionContext::new(
                 0,
                 std::sync::Arc::new(notwig_ext_core::LocalRuntimeCalls::default()),
                 1,
@@ -1291,7 +1291,7 @@ impl CommandPaletteRegion for CoreCommandPalette {
         ui: &mut UiBuilder,
     ) -> Task<Result<(), ExtensionError>> {
         let cx = notwig_ext_core::current_cx().unwrap_or_else(|| {
-            notwig_ext_core::Cx::new(
+            notwig_ext_core::ExtensionContext::new(
                 0,
                 std::sync::Arc::new(notwig_ext_core::LocalRuntimeCalls::default()),
                 1,
@@ -1319,7 +1319,7 @@ impl WindowsRegion for CoreWindows {
         ui: &mut UiBuilder,
     ) -> Task<Result<(), ExtensionError>> {
         let cx = notwig_ext_core::current_cx().unwrap_or_else(|| {
-            notwig_ext_core::Cx::new(
+            notwig_ext_core::ExtensionContext::new(
                 0,
                 std::sync::Arc::new(notwig_ext_core::LocalRuntimeCalls::default()),
                 1,

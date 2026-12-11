@@ -4,20 +4,17 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use teilbar_ext::ExtensionPack;
+use teilbar::prelude::*;
 
 /// Draws the project picker.
-#[teilbar_ext::teilbar_ext_trait]
+#[teilbar_ext_trait]
 pub trait ProjectPicker {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
+    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
+    -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the project picker. At most one implementation; none means use the host default.
-#[teilbar_ext::teilbar_ext_point(PACK, ProjectPicker, count = 1)]
+#[teilbar_ext_point(PACK, ProjectPicker, count = 1)]
 pub struct ProjectPickerEp;
 
 /// Default host implementation of the project picker.
@@ -27,9 +24,9 @@ pub struct CoreProjectPicker;
 impl ProjectPicker for CoreProjectPicker {
     async fn draw(
         &self,
-        _cx: &::teilbar_ext::Cx,
-        ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        _cx: &ExtensionContext,
+        ui: UiBuilder,
+    ) -> Result<UiBuilder, ExtensionError> {
         ::core::future::ready(()).await;
         Ok(ui)
     }

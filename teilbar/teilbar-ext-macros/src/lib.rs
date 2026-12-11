@@ -56,7 +56,7 @@ pub fn teilbar_ext_point(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// pub trait Echo {
 ///     async fn echo(
 ///         &self,
-///         cx: &teilbar_ext::Cx,
+///         cx: &teilbar_ext::ExtensionContext,
 ///         value: String,
 ///     ) -> Result<String, teilbar_ext::ExtensionError>;
 /// }
@@ -64,7 +64,7 @@ pub fn teilbar_ext_point(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// impl Echo for Echoer {
 ///     async fn echo(
 ///         &self,
-///         cx: &teilbar_ext::Cx,
+///         cx: &teilbar_ext::ExtensionContext,
 ///         value: String,
 ///     ) -> Result<String, teilbar_ext::ExtensionError> {
 ///         Ok(value)

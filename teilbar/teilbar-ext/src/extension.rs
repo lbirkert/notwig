@@ -8,13 +8,13 @@ use std::task::{Context, Poll, Waker};
 use crate::abi::{pack_ptr_len, packed_pointer};
 use crate::extension_point::ExtensionPoint;
 use crate::registration::{ExtensionPointDescriptor, PackRegistrations, TypedInterfaceDescriptor};
-use crate::registry::ExtensionContext;
+use crate::registry::RegistryContext;
 use crate::rpc::{
     ErasedExtensionInstance, ExtensionError, RegistrationError, RemoteTarget, RpcTransport,
     SharedRpcTransport,
 };
 use crate::runtime::{RuntimeRequest, RuntimeResponse};
-use crate::task::{Cx, RuntimeCalls, TaskPoll};
+use crate::task::{ExtensionContext, RuntimeCalls, TaskPoll};
 
 /// Extension runtime shared by the generated ABI exports.
 pub struct Extension {
@@ -79,8 +79,12 @@ impl Extension {
     /// Creates a root context that dispatches local implementations directly
     /// and falls back to `calls` for remote targets.
     #[must_use]
-    pub fn root_cx(self: &Arc<Self>, calls: Arc<dyn RuntimeCalls>, generation: u64) -> Cx {
-        Cx::with_local(0, calls, Arc::downgrade(self), generation)
+    pub fn root_cx(
+        self: &Arc<Self>,
+        calls: Arc<dyn RuntimeCalls>,
+        generation: u64,
+    ) -> ExtensionContext {
+        ExtensionContext::with_local(0, calls, Arc::downgrade(self), generation)
     }
 
     /// Registers one typed implementation on `point`.
@@ -249,13 +253,13 @@ impl Extension {
         };
         let context = match self.local_transport(0, request.target.generation) {
             Some(transport) => {
-                ExtensionContext::with_transport(transport, request.target.generation)
+                RegistryContext::with_transport(transport, request.target.generation)
             }
             None => match self.transport.get().cloned() {
                 Some(transport) => {
-                    ExtensionContext::with_transport(transport, request.target.generation)
+                    RegistryContext::with_transport(transport, request.target.generation)
                 }
-                None => ExtensionContext::empty(request.target.generation),
+                None => RegistryContext::empty(request.target.generation),
             },
         };
         RuntimeResponse::from(call.process(&context, &request.payload))
@@ -263,10 +267,14 @@ impl Extension {
 
     /// Dispatches one queued request with a task context attached.
     ///
-    /// Implementations whose methods call other points need a `Cx` in the
+    /// Implementations whose methods call other points need a `ExtensionContext` in the
     /// context; this is the internal fast path used by a host root context.
     #[must_use]
-    pub fn invoke_with_task(&self, request: &RuntimeRequest, cx: crate::Cx) -> RuntimeResponse {
+    pub fn invoke_with_task(
+        &self,
+        request: &RuntimeRequest,
+        cx: crate::ExtensionContext,
+    ) -> RuntimeResponse {
         let Some(call) = self.find_local(&request.target, request.trait_hash, request.abi_version)
         else {
             return RuntimeResponse::Err(ExtensionError::new(format!(
@@ -275,13 +283,13 @@ impl Extension {
             )));
         };
         let context = match self.local_transport(cx.task_id(), request.target.generation) {
-            Some(transport) => crate::registry::ExtensionContext::with_transport(
+            Some(transport) => crate::registry::RegistryContext::with_transport(
                 transport,
                 request.target.generation,
             )
             .with_task(cx),
             None => {
-                crate::registry::ExtensionContext::empty(request.target.generation).with_task(cx)
+                crate::registry::RegistryContext::empty(request.target.generation).with_task(cx)
             }
         };
         RuntimeResponse::from(call.process(&context, &request.payload))
@@ -309,13 +317,18 @@ impl Extension {
         let context = match self.host_calls.get().cloned() {
             Some(calls) => {
                 let cx = match self.self_weak.get().cloned() {
-                    Some(local) => Cx::with_local(task_id, calls, local, request.target.generation),
-                    None => Cx::new(task_id, calls, request.target.generation),
+                    Some(local) => ExtensionContext::with_local(
+                        task_id,
+                        calls,
+                        local,
+                        request.target.generation,
+                    ),
+                    None => ExtensionContext::new(task_id, calls, request.target.generation),
                 };
-                ExtensionContext::with_transport(cx.transport(), request.target.generation)
+                RegistryContext::with_transport(cx.transport(), request.target.generation)
                     .with_task(cx)
             }
-            None => ExtensionContext::empty(request.target.generation),
+            None => RegistryContext::empty(request.target.generation),
         };
         let future = call.process_task(&context, &request.payload);
         let task = self.next_task.fetch_add(1, Ordering::Relaxed) + 1;
@@ -598,7 +611,7 @@ impl RpcTransport for LocalTransport {
         if let Some(extension) = self.local.upgrade()
             && let Some(instance) = extension.find_local(target, trait_hash, abi_version)
         {
-            let context = ExtensionContext::with_transport(self.nested(), self.generation);
+            let context = RegistryContext::with_transport(self.nested(), self.generation);
             return instance.process(&context, payload);
         }
         self.remote()
@@ -616,14 +629,14 @@ impl RpcTransport for LocalTransport {
         if let Some(extension) = self.local.upgrade()
             && let Some(instance) = extension.find_local(target, trait_hash, abi_version)
         {
-            let cx = Cx::with_local(
+            let cx = ExtensionContext::with_local(
                 self.task_id,
                 Arc::clone(&self.calls),
                 self.local.clone(),
                 self.generation,
             );
             let context =
-                ExtensionContext::with_transport(self.nested(), self.generation).with_task(cx);
+                RegistryContext::with_transport(self.nested(), self.generation).with_task(cx);
             return instance.process_task(&context, payload);
         }
         self.remote()

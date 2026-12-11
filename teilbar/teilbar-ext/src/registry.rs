@@ -199,14 +199,14 @@ impl CoreExtensionRegistry {
 ///
 /// It is a borrowed view of the active host registry and can resolve other
 /// extension points without retaining registry locks.
-pub struct ExtensionContext<'a> {
+pub struct RegistryContext<'a> {
     registry: Option<&'a CoreExtensionRegistry>,
     transport: Option<crate::SharedRpcTransport>,
     generation: u64,
-    task: Option<crate::Cx>,
+    task: Option<crate::ExtensionContext>,
 }
 
-impl<'a> ExtensionContext<'a> {
+impl<'a> RegistryContext<'a> {
     /// Creates a context over one registry snapshot.
     #[must_use]
     pub fn new(registry: &'a CoreExtensionRegistry) -> Self {
@@ -263,14 +263,14 @@ impl<'a> ExtensionContext<'a> {
 
     /// Attaches the current task context.
     #[must_use]
-    pub fn with_task(mut self, task: crate::Cx) -> Self {
+    pub fn with_task(mut self, task: crate::ExtensionContext) -> Self {
         self.task = Some(task);
         self
     }
 
     /// Returns the current task context, when one is attached.
     #[must_use]
-    pub fn task_cx(&self) -> Option<crate::Cx> {
+    pub fn task_cx(&self) -> Option<crate::ExtensionContext> {
         self.task.clone()
     }
 
@@ -284,7 +284,7 @@ impl<'a> ExtensionContext<'a> {
         let transport = self
             .transport
             .clone()
-            .expect("ExtensionContext has no scheduler");
+            .expect("RegistryContext has no scheduler");
         let _ = point;
         P::create_handle(
             transport,
@@ -308,7 +308,7 @@ impl<'a> ExtensionContext<'a> {
     #[must_use]
     pub fn get_extension<P: ExtensionPoint, T: ?Sized + 'static>(&self, point: P) -> Arc<T> {
         self.registry
-            .expect("ExtensionContext has no registry")
+            .expect("RegistryContext has no registry")
             .get_extension(point)
     }
 

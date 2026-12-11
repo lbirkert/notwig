@@ -2,25 +2,25 @@
 
 use crate::PACK;
 use crate::extensions::{BottomPanelContext, BottomPanelDescriptor, BottomPanelFrame};
-use teilbar_ext::ExtensionPack;
+use teilbar::prelude::*;
 
 /// Extension-drawn bottom panel with a validated panel frame.
-#[teilbar_ext::teilbar_ext_trait]
+#[teilbar_ext_trait]
 pub trait BottomPanel {
     async fn descriptor(
         &self,
-        cx: &::teilbar_ext::Cx,
-    ) -> Result<BottomPanelDescriptor, ::teilbar_ext::ExtensionError>;
+        cx: &ExtensionContext,
+    ) -> Result<BottomPanelDescriptor, ExtensionError>;
 
     async fn draw(
         &self,
-        cx: &::teilbar_ext::Cx,
+        cx: &ExtensionContext,
         context: BottomPanelContext,
-    ) -> Result<BottomPanelFrame, ::teilbar_ext::ExtensionError>;
+    ) -> Result<BottomPanelFrame, ExtensionError>;
 }
 
 /// Stable host point id for bottom panels.
-#[teilbar_ext::teilbar_ext_point(PACK, BottomPanel, count = 0..)]
+#[teilbar_ext_point(PACK, BottomPanel, count = 0..)]
 pub struct BottomPanelEp;
 
 /// Registers the bottom panel point.

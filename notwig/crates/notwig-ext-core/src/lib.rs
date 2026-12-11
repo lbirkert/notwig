@@ -41,8 +41,8 @@ pub use serde;
 pub use serde_json;
 
 pub use teilbar_ext::{
-    Cx, ExtensionError, ExtensionPack, ExtensionPackConfig, LocalRuntimeCalls, SharedState, Task,
-    TaskPoll, block_on,
+    ExtensionContext, ExtensionError, ExtensionPack, ExtensionPackConfig, LocalRuntimeCalls,
+    SharedState, Task, TaskPoll, block_on,
 };
 
 pub mod app;

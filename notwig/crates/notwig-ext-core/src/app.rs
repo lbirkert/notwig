@@ -2,20 +2,17 @@
 
 use crate::PACK;
 use crate::shell::regions::ShellRegion;
-use teilbar_ext::ExtensionPack;
+use teilbar::prelude::*;
 
 /// Draws the app shell through a guest-owned `UiBuilder`.
-#[teilbar_ext::teilbar_ext_trait]
+#[teilbar_ext_trait]
 pub trait App {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
+    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
+    -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Stable host point id for the app shell.
-#[teilbar_ext::teilbar_ext_point(PACK, App, count = 1)]
+#[teilbar_ext_point(PACK, App, count = 1)]
 pub struct AppEp;
 
 /// The single root extension. It composes the whole application by calling
@@ -29,9 +26,9 @@ pub type CoreApp = CoreShell;
 impl App for CoreShell {
     async fn draw(
         &self,
-        cx: &::teilbar_ext::Cx,
-        ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        cx: &ExtensionContext,
+        ui: UiBuilder,
+    ) -> Result<UiBuilder, ExtensionError> {
         ::core::future::ready(()).await;
         let _ = cx;
         crate::draw_with_core_state(ui, |state, ui| {

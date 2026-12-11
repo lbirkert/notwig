@@ -4,13 +4,16 @@ use notwig_ext_core::extension_command::{CommandContext, CommandDescriptor, Comm
 use notwig_ext_core::{
     AppEp, AudioEditorBottomPanelEp, AudioSubEditorEp, BottomPanelEp, Command, CommandsEp, PACK,
 };
-use teilbar::teilbar_ext::{Cx, ExtensionError, ExtensionPoint};
+use teilbar::teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPoint};
 use teilbar::{Runtime, RuntimeConfig};
 
 struct Ping;
 
 impl Command for Ping {
-    async fn descriptor(&self, _cx: &Cx) -> Result<CommandDescriptor, ExtensionError> {
+    async fn descriptor(
+        &self,
+        _cx: &ExtensionContext,
+    ) -> Result<CommandDescriptor, ExtensionError> {
         Ok(CommandDescriptor {
             id: "Ping".into(),
             title: "Ping".into(),
@@ -24,7 +27,7 @@ impl Command for Ping {
 
     async fn execute(
         &self,
-        _cx: &Cx,
+        _cx: &ExtensionContext,
         _context: CommandContext,
     ) -> Result<CommandEffect, ExtensionError> {
         Ok(CommandEffect::None)

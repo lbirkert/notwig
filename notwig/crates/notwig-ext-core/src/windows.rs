@@ -8,7 +8,7 @@ use ::teilbar_ext::ExtensionPack;
 pub trait Windows {
     async fn draw(
         &self,
-        cx: &::teilbar_ext::Cx,
+        cx: &::teilbar_ext::ExtensionContext,
         ui: ::teilbar_ui::UiBuilder,
     ) -> Result<::teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
 }
@@ -24,7 +24,7 @@ pub struct CoreWindows;
 impl Windows for CoreWindows {
     async fn draw(
         &self,
-        _cx: &::teilbar_ext::Cx,
+        _cx: &::teilbar_ext::ExtensionContext,
         mut ui: ::teilbar_ui::UiBuilder,
     ) -> Result<::teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
         ::core::future::ready(()).await;

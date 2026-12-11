@@ -49,10 +49,12 @@ pub use scheduler::ExtensionKey;
 pub mod prelude {
     pub use teilbar_ext::prelude::*;
 
-    pub use crate::ExtensionError;
+    pub use crate::ExtensionError as HostExtensionError;
     pub use crate::scheduler::ExtensionKey;
     #[cfg(feature = "ui")]
     pub use crate::teilbar_ui;
+    #[cfg(feature = "ui")]
+    pub use crate::teilbar_ui::prelude::*;
     #[cfg(feature = "native")]
     pub use crate::{ExtensionInfo, Runtime, RuntimeBuilder, RuntimeConfig};
 }

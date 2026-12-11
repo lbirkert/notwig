@@ -1,25 +1,22 @@
 //! Device panel extension definition.
 
 use crate::PACK;
-use teilbar_ext::ExtensionPack;
+use teilbar::prelude::*;
 
 /// Extension-drawn device panel keyed by device type id.
-#[teilbar_ext::teilbar_ext_trait]
+#[teilbar_ext_trait]
 pub trait DevicePanel {
-    async fn descriptor(
-        &self,
-        cx: &::teilbar_ext::Cx,
-    ) -> Result<String, ::teilbar_ext::ExtensionError>;
+    async fn descriptor(&self, cx: &ExtensionContext) -> Result<String, ExtensionError>;
 
     async fn draw(
         &self,
-        cx: &::teilbar_ext::Cx,
+        cx: &ExtensionContext,
         context: crate::extensions::DeviceDrawContext,
-    ) -> Result<notwig_ext_core::PanelFrame, ::teilbar_ext::ExtensionError>;
+    ) -> Result<notwig_ext_core::PanelFrame, ExtensionError>;
 }
 
 /// Host point id for device panels.
-#[teilbar_ext::teilbar_ext_point(PACK, DevicePanel, count = 0..)]
+#[teilbar_ext_point(PACK, DevicePanel, count = 0..)]
 pub struct DevicePanelEp;
 
 /// Registers the device panel point.

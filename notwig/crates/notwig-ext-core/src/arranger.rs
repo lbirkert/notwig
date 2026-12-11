@@ -2,20 +2,17 @@
 
 use crate::PACK;
 use crate::shell::regions::ArrangerRegion;
-use teilbar_ext::ExtensionPack;
+use teilbar::prelude::*;
 
 /// Draws the arranger through a guest-owned `UiBuilder`.
-#[teilbar_ext::teilbar_ext_trait]
+#[teilbar_ext_trait]
 pub trait Arranger {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError>;
+    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
+    -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Stable host point id for the arranger.
-#[teilbar_ext::teilbar_ext_point(PACK, Arranger, count = 1)]
+#[teilbar_ext_point(PACK, Arranger, count = 1)]
 pub struct ArrangerEp;
 
 /// Core implementation: draws the arranger directly with
@@ -26,9 +23,9 @@ pub struct CoreArranger;
 impl Arranger for CoreArranger {
     async fn draw(
         &self,
-        _cx: &::teilbar_ext::Cx,
-        ui: ::teilbar_ui::UiBuilder,
-    ) -> Result<::teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
+        _cx: &ExtensionContext,
+        ui: UiBuilder,
+    ) -> Result<UiBuilder, ExtensionError> {
         ::core::future::ready(()).await;
         crate::draw_with_core_state(ui, |state, ui| {
             crate::block_on(crate::shell::BuilderArrangerRegion::default().draw(state, ui))

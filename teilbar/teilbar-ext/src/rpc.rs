@@ -108,14 +108,14 @@ pub trait ErasedExtensionInstance: Send + Sync {
     /// Processes one bitcode-encoded method request.
     fn process(
         &self,
-        context: &crate::ExtensionContext<'_>,
+        context: &crate::RegistryContext<'_>,
         payload: &[u8],
     ) -> Result<Vec<u8>, ExtensionError>;
 
     /// Processes one request as a task.
     fn process_task(
         &self,
-        context: &crate::ExtensionContext<'_>,
+        context: &crate::RegistryContext<'_>,
         payload: &[u8],
     ) -> crate::Task<Result<Vec<u8>, ExtensionError>> {
         crate::Task::ready(self.process(context, payload))
