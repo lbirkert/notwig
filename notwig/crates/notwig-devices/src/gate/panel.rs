@@ -118,27 +118,27 @@ pub(super) fn draw(device: &mut GateDevice, ui: &mut egui::Ui, meter: DeviceMete
         if let Some(norm) = changes[0] {
             device.threshold_db = threshold_db(norm);
             device.update_threshold();
-            panel_frame::set_param_normalized(ui, threshold_id(), norm);
+            panel_frame::set_param_normalized(ui, threshold_id().to_string(), norm);
         }
         if let Some(norm) = changes[1] {
             device.attack_seconds = attack_seconds(norm);
             device.update_timing();
-            panel_frame::set_param_normalized(ui, attack_id(), norm);
+            panel_frame::set_param_normalized(ui, attack_id().to_string(), norm);
         }
         if let Some(norm) = changes[2] {
             device.hold_seconds = hold_seconds(norm);
             device.update_timing();
-            panel_frame::set_param_normalized(ui, hold_id(), norm);
+            panel_frame::set_param_normalized(ui, hold_id().to_string(), norm);
         }
         if let Some(norm) = changes[3] {
             device.release_seconds = release_seconds(norm);
             device.update_timing();
-            panel_frame::set_param_normalized(ui, release_id(), norm);
+            panel_frame::set_param_normalized(ui, release_id().to_string(), norm);
         }
         if let Some(norm) = changes[4] {
             device.range_db = range_db(norm);
             device.update_range();
-            panel_frame::set_param_normalized(ui, range_id(), norm);
+            panel_frame::set_param_normalized(ui, range_id().to_string(), norm);
         }
     });
 

@@ -256,11 +256,7 @@ impl DeviceExtension for ChorusDevice {
             &MODE_OPTIONS,
         ) {
             self.mode = ChorusMode::from_index(index as u32);
-            panel_frame::set_param_value(
-                ui,
-                mode_id(),
-                notwig_core::ParamValue::EnumIndex(index as u32),
-            );
+            panel_frame::set_param_value(ui, mode_id().to_string(), f64::from(index as u32));
         }
 
         let graph_height = (ui.available_height() - 62.0).clamp(30.0, 56.0);
@@ -285,7 +281,7 @@ impl DeviceExtension for ChorusDevice {
                 knob_height,
             ) {
                 self.rate_hz = rate_hz(norm);
-                panel_frame::set_param_normalized(ui, rate_id(), norm);
+                panel_frame::set_param_normalized(ui, rate_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -299,7 +295,7 @@ impl DeviceExtension for ChorusDevice {
                 knob_height,
             ) {
                 self.depth = f64::from(norm).clamp(0.0, 1.0);
-                panel_frame::set_param_normalized(ui, depth_id(), norm);
+                panel_frame::set_param_normalized(ui, depth_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -313,7 +309,7 @@ impl DeviceExtension for ChorusDevice {
                 knob_height,
             ) {
                 self.feedback = feedback_value(norm);
-                panel_frame::set_param_normalized(ui, feedback_id(), norm);
+                panel_frame::set_param_normalized(ui, feedback_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -327,7 +323,7 @@ impl DeviceExtension for ChorusDevice {
                 knob_height,
             ) {
                 self.delay_ms = delay_ms(norm);
-                panel_frame::set_param_normalized(ui, delay_id(), norm);
+                panel_frame::set_param_normalized(ui, delay_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -341,7 +337,7 @@ impl DeviceExtension for ChorusDevice {
                 knob_height,
             ) {
                 self.width = f64::from(norm).clamp(0.0, 1.0);
-                panel_frame::set_param_normalized(ui, width_id(), norm);
+                panel_frame::set_param_normalized(ui, width_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -356,7 +352,7 @@ impl DeviceExtension for ChorusDevice {
             ) {
                 self.mix = f64::from(norm).clamp(0.0, 1.0);
                 self.update_mix();
-                panel_frame::set_param_normalized(ui, mix_id(), norm);
+                panel_frame::set_param_normalized(ui, mix_id().to_string(), norm);
             }
         });
 

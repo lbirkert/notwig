@@ -349,7 +349,7 @@ impl DeviceExtension for CompressorDevice {
                 knob_height,
             ) {
                 self.threshold_db = threshold_db(norm);
-                panel_frame::set_param_normalized(ui, threshold_id(), norm);
+                panel_frame::set_param_normalized(ui, threshold_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -363,7 +363,7 @@ impl DeviceExtension for CompressorDevice {
                 knob_height,
             ) {
                 self.ratio = ratio_value(norm);
-                panel_frame::set_param_normalized(ui, ratio_id(), norm);
+                panel_frame::set_param_normalized(ui, ratio_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -378,7 +378,7 @@ impl DeviceExtension for CompressorDevice {
             ) {
                 self.attack_seconds = attack_seconds(norm);
                 self.update_timing();
-                panel_frame::set_param_normalized(ui, attack_id(), norm);
+                panel_frame::set_param_normalized(ui, attack_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -393,7 +393,7 @@ impl DeviceExtension for CompressorDevice {
             ) {
                 self.release_seconds = release_seconds(norm);
                 self.update_timing();
-                panel_frame::set_param_normalized(ui, release_id(), norm);
+                panel_frame::set_param_normalized(ui, release_id().to_string(), norm);
             }
         });
 
@@ -410,7 +410,7 @@ impl DeviceExtension for CompressorDevice {
                 knob_height,
             ) {
                 self.knee_db = knee_db(norm);
-                panel_frame::set_param_normalized(ui, knee_id(), norm);
+                panel_frame::set_param_normalized(ui, knee_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -425,7 +425,7 @@ impl DeviceExtension for CompressorDevice {
             ) {
                 self.makeup_db = makeup_db(norm);
                 self.update_makeup();
-                panel_frame::set_param_normalized(ui, makeup_id(), norm);
+                panel_frame::set_param_normalized(ui, makeup_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -440,7 +440,7 @@ impl DeviceExtension for CompressorDevice {
             ) {
                 self.mix = f64::from(norm).clamp(0.0, 1.0);
                 self.update_mix();
-                panel_frame::set_param_normalized(ui, mix_id(), norm);
+                panel_frame::set_param_normalized(ui, mix_id().to_string(), norm);
             }
         });
 

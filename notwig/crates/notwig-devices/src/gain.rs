@@ -86,7 +86,7 @@ impl DeviceExtension for GainDevice {
             let gain_db = MIN_GAIN_DB + f64::from(norm) * (MAX_GAIN_DB - MIN_GAIN_DB);
             self.gain_db = gain_db;
             self.gain = 10.0_f32.powf((gain_db / 20.0) as f32);
-            panel_frame::set_param_value(ui, gain_id(), ParamValue::F64(gain_db));
+            panel_frame::set_param_value(ui, gain_id().to_string(), gain_db);
         }
         ui.painter().with_clip_rect(rect).text(
             egui::pos2(rect.center().x, rect.bottom() + 8.0),

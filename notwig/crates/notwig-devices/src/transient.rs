@@ -253,7 +253,7 @@ impl DeviceExtension for TransientDevice {
             );
             if let Some(index) = response {
                 self.mode = DetectorMode::from_index(index as u32);
-                panel_frame::set_param_value(ui, mode_id(), ParamValue::EnumIndex(index as u32));
+                panel_frame::set_param_value(ui, mode_id().to_string(), f64::from(index as u32));
             }
             let (meter_rect, _) =
                 ui.allocate_exact_size(Vec2::new((width - 110.0).max(20.0), 20.0), Sense::hover());
@@ -295,7 +295,7 @@ impl DeviceExtension for TransientDevice {
             ) {
                 self.attack_gain_db = gain_db(norm);
                 self.update_gains();
-                panel_frame::set_param_normalized(ui, attack_gain_id(), norm);
+                panel_frame::set_param_normalized(ui, attack_gain_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -310,7 +310,7 @@ impl DeviceExtension for TransientDevice {
             ) {
                 self.attack_time_seconds = attack_time_seconds(norm);
                 self.update_timing();
-                panel_frame::set_param_normalized(ui, attack_time_id(), norm);
+                panel_frame::set_param_normalized(ui, attack_time_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -325,7 +325,7 @@ impl DeviceExtension for TransientDevice {
             ) {
                 self.sustain_gain_db = gain_db(norm);
                 self.update_gains();
-                panel_frame::set_param_normalized(ui, sustain_gain_id(), norm);
+                panel_frame::set_param_normalized(ui, sustain_gain_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -340,7 +340,7 @@ impl DeviceExtension for TransientDevice {
             ) {
                 self.sustain_time_seconds = sustain_time_seconds(norm);
                 self.update_timing();
-                panel_frame::set_param_normalized(ui, sustain_time_id(), norm);
+                panel_frame::set_param_normalized(ui, sustain_time_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -355,7 +355,7 @@ impl DeviceExtension for TransientDevice {
             ) {
                 self.mix = f64::from(norm).clamp(0.0, 1.0);
                 self.update_mix();
-                panel_frame::set_param_normalized(ui, mix_id(), norm);
+                panel_frame::set_param_normalized(ui, mix_id().to_string(), norm);
             }
         });
 

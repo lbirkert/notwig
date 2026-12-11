@@ -115,25 +115,33 @@ impl AppUiState {
         for action in actions {
             match action {
                 PanelAction::SetParamNormalized { param_id, norm } => {
-                    let Some(param) = spec.params.iter().find(|param| param.id == *param_id) else {
+                    let Ok(id) = param_id.parse::<notwig_core::ParamId>() else {
+                        continue;
+                    };
+                    let Some(param) = spec.params.iter().find(|param| param.id == id) else {
                         continue;
                     };
                     self.emit(crate::shell::intent::UiIntent::SetParam {
                         device_id: device.id,
-                        param_id: *param_id,
+                        param_id: id,
                         value: param.value_from_norm(Norm01::clamped(*norm)),
                     });
                 }
                 PanelAction::SetParamValue { param_id, value } => {
-                    let Some(param) = spec.params.iter().find(|param| param.id == *param_id) else {
+                    let Ok(id) = param_id.parse::<notwig_core::ParamId>() else {
                         continue;
                     };
-                    let Some(value) = validated_param_value(param, value) else {
+                    let Some(param) = spec.params.iter().find(|param| param.id == id) else {
+                        continue;
+                    };
+                    let Some(value) =
+                        validated_param_value(param, &notwig_core::ParamValue::F64(*value))
+                    else {
                         continue;
                     };
                     self.emit(crate::shell::intent::UiIntent::SetParam {
                         device_id: device.id,
-                        param_id: *param_id,
+                        param_id: id,
                         value,
                     });
                 }

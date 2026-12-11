@@ -196,7 +196,7 @@ impl DeviceExtension for LimiterDevice {
                 self.threshold_db =
                     MIN_THRESHOLD_DB + f64::from(norm) * (MAX_THRESHOLD_DB - MIN_THRESHOLD_DB);
                 self.update_threshold();
-                panel_frame::set_param_normalized(ui, threshold_id(), norm);
+                panel_frame::set_param_normalized(ui, threshold_id().to_string(), norm);
             }
             knob_label(ui, threshold_rect, "Threshold");
 
@@ -214,7 +214,7 @@ impl DeviceExtension for LimiterDevice {
                 self.release_seconds = MIN_RELEASE_SECONDS
                     + f64::from(norm) * (MAX_RELEASE_SECONDS - MIN_RELEASE_SECONDS);
                 self.update_release();
-                panel_frame::set_param_normalized(ui, release_id(), norm);
+                panel_frame::set_param_normalized(ui, release_id().to_string(), norm);
             }
             knob_label(ui, release_rect, "Release");
         });

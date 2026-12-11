@@ -12,7 +12,7 @@
 extern crate self as notwig_ext_api;
 extern crate self as notwig_ext_core;
 
-pub use device_panel::{DeviceDrawContext, PanelAction, ThemeSnapshot};
+pub use device_panel::DeviceDrawContext;
 pub use notwig_core;
 pub use notwig_core::AudioWaveformColumn;
 pub use notwig_core::{AudioSubEditorSelectionActions, AudioWaveformPreview, CurveTarget};
@@ -22,6 +22,8 @@ pub use notwig_core::{
 };
 pub use notwig_ui;
 pub use teilbar_ext;
+pub use teilbar_ui::panel as panel_frame;
+pub use teilbar_ui::panel::ThemeSnapshot;
 
 pub use extensions::{
     AUDIO_SUB_EDITOR_POINT, AudioSubEditorClip, AudioSubEditorContext, AudioSubEditorDescriptor,
@@ -85,7 +87,6 @@ pub mod legacy_device;
 pub mod manifest;
 pub mod midi_editor;
 pub mod notifications;
-pub mod panel_frame;
 pub mod project_picker;
 pub mod recovery;
 pub mod render;
@@ -101,14 +102,14 @@ pub use config::{CONFIG_VERSION, DEFAULT_INDEX_URL, ExtensionConfig};
 pub use device::{
     DeviceExtension, decode_device_spec, encode_device_spec, encode_note_events, param_id_for,
 };
-pub use device_panel::panel_frame::{
+pub use index::{ExtensionIndexDevice, ExtensionIndexEntry, ExtensionIndexUrl};
+pub use legacy_device::LegacyDeviceAdapter;
+pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};
+pub use teilbar_ui::panel::{
     MAX_PANEL_FRAME_BYTES, PanelEvent, PanelFrame, PanelImage, PanelInput, PanelMesh,
     PanelModifiers, PanelPointerButton, PanelPrimitive, PanelTextureDelta, PanelTextureOptions,
     PanelVertex,
 };
-pub use index::{ExtensionIndexDevice, ExtensionIndexEntry, ExtensionIndexUrl};
-pub use legacy_device::LegacyDeviceAdapter;
-pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};
 
 /// Core owner identity. Core registrations use the same point ids as packages.
 pub const PACK: ExtensionPackConfig = ExtensionPackConfig {

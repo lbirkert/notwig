@@ -278,7 +278,7 @@ impl DeviceExtension for DelayDevice {
                 knob_height,
             ) {
                 self.time_left = time_seconds(norm);
-                panel_frame::set_param_normalized(ui, time_left_id(), norm);
+                panel_frame::set_param_normalized(ui, time_left_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -292,7 +292,7 @@ impl DeviceExtension for DelayDevice {
                 knob_height,
             ) {
                 self.time_right = time_seconds(norm);
-                panel_frame::set_param_normalized(ui, time_right_id(), norm);
+                panel_frame::set_param_normalized(ui, time_right_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -307,7 +307,7 @@ impl DeviceExtension for DelayDevice {
             ) {
                 self.feedback = f64::from(norm).clamp(0.0, 0.95);
                 self.update_feedback();
-                panel_frame::set_param_normalized(ui, feedback_id(), norm);
+                panel_frame::set_param_normalized(ui, feedback_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -321,7 +321,7 @@ impl DeviceExtension for DelayDevice {
                 knob_height,
             ) {
                 self.crossfeed = f64::from(norm).clamp(0.0, 1.0);
-                panel_frame::set_param_normalized(ui, crossfeed_id(), norm);
+                panel_frame::set_param_normalized(ui, crossfeed_id().to_string(), norm);
             }
         });
 
@@ -339,7 +339,7 @@ impl DeviceExtension for DelayDevice {
             ) {
                 self.damping = f64::from(norm).clamp(0.0, 1.0);
                 self.update_damping();
-                panel_frame::set_param_normalized(ui, damping_id(), norm);
+                panel_frame::set_param_normalized(ui, damping_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -353,7 +353,7 @@ impl DeviceExtension for DelayDevice {
                 knob_height,
             ) {
                 self.ducking = f64::from(norm).clamp(0.0, 1.0);
-                panel_frame::set_param_normalized(ui, ducking_id(), norm);
+                panel_frame::set_param_normalized(ui, ducking_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -367,7 +367,7 @@ impl DeviceExtension for DelayDevice {
                 knob_height,
             ) {
                 self.width = f64::from(norm).clamp(0.0, 1.0);
-                panel_frame::set_param_normalized(ui, width_id(), norm);
+                panel_frame::set_param_normalized(ui, width_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -382,7 +382,7 @@ impl DeviceExtension for DelayDevice {
             ) {
                 self.mix = f64::from(norm).clamp(0.0, 1.0);
                 self.update_mix();
-                panel_frame::set_param_normalized(ui, mix_id(), norm);
+                panel_frame::set_param_normalized(ui, mix_id().to_string(), norm);
             }
         });
 

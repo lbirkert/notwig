@@ -26,7 +26,7 @@ pub(super) fn draw(device: &mut SynthDevice, ui: &mut egui::Ui, _meter: DeviceMe
         &OSCILLATOR_OPTIONS,
     ) {
         device.oscillator = OscillatorMode::from_index(index as u32);
-        panel_frame::set_param_value(ui, oscillator_id(), ParamValue::EnumIndex(index as u32));
+        panel_frame::set_param_value(ui, oscillator_id().to_string(), f64::from(index as u32));
     }
 
     ui.add_space(4.0);
@@ -70,19 +70,19 @@ pub(super) fn draw(device: &mut SynthDevice, ui: &mut egui::Ui, _meter: DeviceMe
 
         if let Some(norm) = changes[0] {
             device.attack_seconds = attack_seconds(norm);
-            panel_frame::set_param_normalized(ui, attack_id(), norm);
+            panel_frame::set_param_normalized(ui, attack_id().to_string(), norm);
         }
         if let Some(norm) = changes[1] {
             device.decay_seconds = decay_seconds(norm);
-            panel_frame::set_param_normalized(ui, decay_id(), norm);
+            panel_frame::set_param_normalized(ui, decay_id().to_string(), norm);
         }
         if let Some(norm) = changes[2] {
             device.sustain = f64::from(norm);
-            panel_frame::set_param_normalized(ui, sustain_id(), norm);
+            panel_frame::set_param_normalized(ui, sustain_id().to_string(), norm);
         }
         if let Some(norm) = changes[3] {
             device.release_seconds = release_seconds(norm);
-            panel_frame::set_param_normalized(ui, release_id(), norm);
+            panel_frame::set_param_normalized(ui, release_id().to_string(), norm);
         }
     });
 

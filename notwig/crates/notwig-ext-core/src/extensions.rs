@@ -16,6 +16,7 @@ pub use crate::commands::{
     MAX_COMMAND_CONTEXT_SLICES, MAX_COMMAND_DESCRIPTION_BYTES, MAX_COMMAND_EDITS, WhenError,
     evaluate_when, validate_when,
 };
+pub use crate::device_panel::DevicePanelHost;
 pub use crate::device_panel::context::*;
 pub use crate::device_panel::cursor::*;
 pub use crate::device_panel::panel::*;

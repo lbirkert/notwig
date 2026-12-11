@@ -253,7 +253,7 @@ impl DeviceExtension for ClipperDevice {
             ) {
                 self.drive = drive_db(norm);
                 self.update_drive();
-                panel_frame::set_param_normalized(ui, drive_id(), norm);
+                panel_frame::set_param_normalized(ui, drive_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -267,7 +267,7 @@ impl DeviceExtension for ClipperDevice {
                 knob_height,
             ) {
                 self.knee = f64::from(norm).clamp(0.0, 1.0);
-                panel_frame::set_param_normalized(ui, knee_id(), norm);
+                panel_frame::set_param_normalized(ui, knee_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -281,7 +281,7 @@ impl DeviceExtension for ClipperDevice {
                 knob_height,
             ) {
                 self.tilt = tilt_value(norm);
-                panel_frame::set_param_normalized(ui, tilt_id(), norm);
+                panel_frame::set_param_normalized(ui, tilt_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -296,7 +296,7 @@ impl DeviceExtension for ClipperDevice {
             ) {
                 self.output_db = output_db(norm);
                 self.update_output();
-                panel_frame::set_param_normalized(ui, output_id(), norm);
+                panel_frame::set_param_normalized(ui, output_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -311,7 +311,7 @@ impl DeviceExtension for ClipperDevice {
             ) {
                 self.mix = f64::from(norm).clamp(0.0, 1.0);
                 self.update_mix();
-                panel_frame::set_param_normalized(ui, mix_id(), norm);
+                panel_frame::set_param_normalized(ui, mix_id().to_string(), norm);
             }
         });
 

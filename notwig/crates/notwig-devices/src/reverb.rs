@@ -456,7 +456,7 @@ impl DeviceExtension for ReverbDevice {
             self.reverb_type = ReverbType::from_index(index as u32);
             self.apply_type_lengths();
             self.reset_buffers();
-            panel_frame::set_param_value(ui, reverb_type_id(), ParamValue::EnumIndex(index as u32));
+            panel_frame::set_param_value(ui, reverb_type_id().to_string(), f64::from(index as u32));
         }
 
         let width = ui.available_width();
@@ -503,7 +503,7 @@ impl DeviceExtension for ReverbDevice {
                 knob_height,
             ) {
                 self.size = f64::from(norm).clamp(0.0, 1.0);
-                panel_frame::set_param_normalized(ui, size_id(), norm);
+                panel_frame::set_param_normalized(ui, size_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -517,7 +517,7 @@ impl DeviceExtension for ReverbDevice {
                 knob_height,
             ) {
                 self.damping = f64::from(norm).clamp(0.0, 1.0);
-                panel_frame::set_param_normalized(ui, damping_id(), norm);
+                panel_frame::set_param_normalized(ui, damping_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -531,7 +531,7 @@ impl DeviceExtension for ReverbDevice {
                 knob_height,
             ) {
                 self.predelay_seconds = f64::from(norm) * MAX_PREDELAY_SECONDS;
-                panel_frame::set_param_normalized(ui, predelay_id(), norm);
+                panel_frame::set_param_normalized(ui, predelay_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -545,7 +545,7 @@ impl DeviceExtension for ReverbDevice {
                 knob_height,
             ) {
                 self.width = f64::from(norm).clamp(0.0, 1.0);
-                panel_frame::set_param_normalized(ui, width_id(), norm);
+                panel_frame::set_param_normalized(ui, width_id().to_string(), norm);
             }
             ui.add_space(gap);
             if let Some(norm) = knob_cell(
@@ -559,7 +559,7 @@ impl DeviceExtension for ReverbDevice {
                 knob_height,
             ) {
                 self.mix = f64::from(norm).clamp(0.0, 1.0);
-                panel_frame::set_param_normalized(ui, mix_id(), norm);
+                panel_frame::set_param_normalized(ui, mix_id().to_string(), norm);
             }
         });
 
