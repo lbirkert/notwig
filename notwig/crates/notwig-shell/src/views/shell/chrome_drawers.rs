@@ -31,7 +31,16 @@ fn icon_style(theme: Theme, selected: bool) -> UiTextStyle {
 }
 
 fn icon_button(ui: &mut UiBuilder, id: &str, icon: Icon, selected: bool) -> notwig_ui::Response {
-    icon_button_sized(ui, id, icon, selected, vec2(30.0, 24.0))
+    icon_button_sized(ui, id, icon, selected, vec2(30.0, 24.0), false)
+}
+
+fn top_icon_button(
+    ui: &mut UiBuilder,
+    id: &str,
+    icon: Icon,
+    selected: bool,
+) -> notwig_ui::Response {
+    icon_button_sized(ui, id, icon, selected, vec2(30.0, 24.0), true)
 }
 
 fn icon_button_sized(
@@ -40,9 +49,13 @@ fn icon_button_sized(
     icon: Icon,
     selected: bool,
     size: Vec2,
+    filled: bool,
 ) -> notwig_ui::Response {
     let theme = Theme::default();
     let mut stack = ui.stack(Padding::ZERO);
+    if filled {
+        stack.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.panel, 2.0);
+    }
     stack.paint_rect_stroke(Rect::from_min_size(Pos2::ZERO, size), theme.grid, 1.0, 2.0);
     if selected {
         stack.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.accent_dim, 3.0);
@@ -57,7 +70,11 @@ fn icon_button_sized(
         ui.paint_rect_at(
             Pos2::ZERO,
             response.rect,
-            Some(theme.panel_light),
+            Some(if filled {
+                theme.grid_strong
+            } else {
+                theme.panel_light
+            }),
             None,
             3.0,
         );
@@ -231,7 +248,7 @@ impl PaneDrawer for AppBarDrawer {
             let card_size = vec2(card_width, 18.0);
             project.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, card_size),
-                color32(crate::theme::PANEL_LIGHT),
+                color32(crate::theme::APP_BAR_CARD),
                 3.0,
             );
             project.paint_rect_stroke(
@@ -288,7 +305,7 @@ impl PaneDrawer for AppBarDrawer {
             );
             bar.paint_rect_filled(
                 Rect::from_min_size(Pos2::new(0.0, size.y - 1.0), vec2(width, 1.0)),
-                color32(crate::theme::GRID_STRONG),
+                UiColor::rgb(60, 60, 60),
                 0.0,
             );
             bar.add(row);
@@ -311,7 +328,7 @@ impl PaneDrawer for TopBarDrawer {
             bar.set_clip_rect(Rect::from_min_size(Pos2::ZERO, size));
             bar.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, size),
-                color32(crate::theme::PANEL),
+                color32(crate::theme::PANEL_LIGHT),
                 0.0,
             );
             let mut row = bar.row(4.0, Padding::symmetric(8.0, 2.0));
@@ -353,7 +370,7 @@ impl PaneDrawer for TopBarDrawer {
             row.spacer(vec2(16.0, 0.0));
 
             let playing = state.runtime.playing;
-            let play = icon_button(
+            let play = top_icon_button(
                 &mut row,
                 "top.play",
                 if playing { Icon::Pause } else { Icon::Play },
@@ -373,14 +390,14 @@ impl PaneDrawer for TopBarDrawer {
                     UiIntent::Play
                 });
             }
-            let stop = icon_button(&mut row, "top.stop", Icon::Stop, false);
+            let stop = top_icon_button(&mut row, "top.stop", Icon::Stop, false);
             if stop.hovered() {
                 notwig_ui::widgets::tooltip(&mut row, &stop, "Stop");
             }
             if stop.pressed() {
                 state.ui.emit(UiIntent::Stop);
             }
-            let record = icon_button(
+            let record = top_icon_button(
                 &mut row,
                 "top.record",
                 Icon::Record,
@@ -413,7 +430,7 @@ impl PaneDrawer for TopBarDrawer {
             if loop_button.pressed() {
                 state.ui.emit(UiIntent::ToggleLoop);
             }
-            let metronome = icon_button(
+            let metronome = top_icon_button(
                 &mut row,
                 "top.metronome",
                 Icon::Metronome,
@@ -566,6 +583,7 @@ impl PaneDrawer for StatusBarDrawer {
                 Icon::Info,
                 state.ui.show_info,
                 vec2(24.0, 24.0),
+                false,
             );
             if info.hovered() {
                 notwig_ui::widgets::tooltip(&mut row, &info, "Show or hide the info panel");
@@ -581,6 +599,7 @@ impl PaneDrawer for StatusBarDrawer {
                 Icon::Sliders,
                 device_open,
                 vec2(24.0, 24.0),
+                false,
             );
             if device.hovered() {
                 notwig_ui::widgets::tooltip(&mut row, &device, "Show or hide the device editor");
@@ -598,6 +617,7 @@ impl PaneDrawer for StatusBarDrawer {
                 Icon::Clip,
                 clip_open,
                 vec2(24.0, 24.0),
+                false,
             );
             if clip.hovered() {
                 notwig_ui::widgets::tooltip(&mut row, &clip, "Show or hide the clip editor");
