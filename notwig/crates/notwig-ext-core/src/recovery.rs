@@ -28,7 +28,7 @@ impl Recovery for CoreRecovery {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         crate::core_ui_state::<crate::shell::CoreUiState<'_>, _>(|state| {
-            crate::shell_region::recovery_window(&mut ui, state);
+            crate::recovery_window(&mut ui, state);
         });
         Ok(ui)
     }

@@ -9,12 +9,12 @@ use teilbar_ui::UiBuilder;
 use crate::shell::intent::UiIntent;
 use crate::shell::ui_state::CoreUiState;
 use crate::shell::widgets::icons::Icon;
-use crate::shell_region::{
+use crate::state::OpenedEditor;
+use crate::{
     APP_BAR_HEIGHT, TOP_BAR_HEIGHT, device_browser_window, draw_window, draw_window_closable,
     recovery_window,
 };
-use crate::shell_region::{settings_category_label, settings_nav_item};
-use crate::state::OpenedEditor;
+use crate::{settings_category_label, settings_nav_item};
 
 fn icon_style(theme: Theme, selected: bool) -> UiTextStyle {
     UiTextStyle {

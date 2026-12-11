@@ -60,12 +60,12 @@ pub use crate::device_editor::{BuilderDeviceEditorRegion, DEVICE_PANEL_LEAF_PREF
 pub use crate::midi_editor::BuilderMidiEditorRegion;
 pub use crate::midi_editor::MidiEditorState;
 pub use crate::settings::SettingsCategory;
-pub use crate::shell_region::{SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH};
 pub use crate::sidebar::BuilderSidebarRegion;
 pub use crate::state::AppUiState;
 pub use crate::state::{
     EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
 };
+pub use crate::{SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH};
 pub use commands::{CommandRegistry, KeyChord, ShortcutCommand, Shortcuts};
 pub use format::{format_db, format_param};
 pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};

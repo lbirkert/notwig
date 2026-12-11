@@ -77,7 +77,6 @@ pub mod dsp_load;
 pub mod extension_bottom_panel;
 pub mod extensions;
 pub mod shell;
-pub mod shell_region;
 pub mod splash;
 pub use shell::*;
 pub use state::{AppStateData, AppStateEp, AppStateExtension, CoreAppState};

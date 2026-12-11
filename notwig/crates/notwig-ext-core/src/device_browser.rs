@@ -28,7 +28,7 @@ impl DeviceBrowser for CoreDeviceBrowser {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         crate::core_ui_state::<crate::shell::CoreUiState<'_>, _>(|state| {
-            crate::shell_region::device_browser_window(&mut ui, state);
+            crate::device_browser_window(&mut ui, state);
         });
         Ok(ui)
     }
