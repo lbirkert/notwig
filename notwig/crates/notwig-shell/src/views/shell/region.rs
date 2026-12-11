@@ -1664,27 +1664,46 @@ impl WindowsRegion for RealWindows {
                         color: theme.text,
                     },
                 );
+                let format_values = [
+                    ExportFormat::Wav,
+                    ExportFormat::Aiff,
+                    ExportFormat::Flac,
+                    ExportFormat::Mp3,
+                    ExportFormat::Ogg,
+                ];
+                let format_labels = ["WAV", "AIFF", "FLAC", "MP3", "OGG Vorbis"];
+                let format_initial = format_values
+                    .iter()
+                    .position(|format| *format == state.ui.render_options.format)
+                    .unwrap_or(0);
+                let (mut format_index, mut format_open) = state
+                    .ui
+                    .combo_states
+                    .get("render.format")
+                    .copied()
+                    .unwrap_or((format_initial, false));
                 let mut formats = ui.row(6.0, Padding::ZERO);
-                for (format, label) in [
-                    (ExportFormat::Wav, "WAV"),
-                    (ExportFormat::Aiff, "AIFF"),
-                    (ExportFormat::Flac, "FLAC"),
-                    (ExportFormat::Mp3, "MP3"),
-                    (ExportFormat::Ogg, "OGG"),
-                ] {
-                    if formats
-                        .button_with_id(format!("render.format.{label}"), label)
-                        .pressed()
+                let _ = teilbar_ui::widgets::combo_box_sized(
+                    &mut formats,
+                    "render.format",
+                    &mut format_index,
+                    &mut format_open,
+                    &format_labels,
+                    160.0,
+                );
+                ui.add(formats);
+                if format_index != format_initial {
+                    state.ui.render_options.format = format_values[format_index.min(4)];
+                    if state.ui.render_options.format == ExportFormat::Flac
+                        && state.ui.render_options.bit_depth == ExportBitDepth::Float32
                     {
-                        state.ui.render_options.format = format;
-                        if format == ExportFormat::Flac
-                            && state.ui.render_options.bit_depth == ExportBitDepth::Float32
-                        {
-                            state.ui.render_options.bit_depth = ExportBitDepth::Int24;
-                        }
+                        state.ui.render_options.bit_depth = ExportBitDepth::Int24;
                     }
                 }
-                ui.add(formats);
+                state
+                    .ui
+                    .combo_states
+                    .insert("render.format".to_owned(), (format_index, format_open));
                 let depths: &[(ExportBitDepth, &str)] = match state.ui.render_options.format {
                     ExportFormat::Wav | ExportFormat::Aiff => &[
                         (ExportBitDepth::Int16, "16-bit"),
@@ -1698,16 +1717,35 @@ impl WindowsRegion for RealWindows {
                     ExportFormat::Mp3 | ExportFormat::Ogg => &[],
                 };
                 if !depths.is_empty() {
+                    let depth_labels: Vec<&str> = depths.iter().map(|(_, label)| *label).collect();
+                    let depth_initial = depths
+                        .iter()
+                        .position(|(depth, _)| *depth == state.ui.render_options.bit_depth)
+                        .unwrap_or(0);
+                    let (mut depth_index, mut depth_open) = state
+                        .ui
+                        .combo_states
+                        .get("render.depth")
+                        .copied()
+                        .unwrap_or((depth_initial, false));
                     let mut depth_row = ui.row(6.0, Padding::ZERO);
-                    for (depth, label) in depths {
-                        if depth_row
-                            .button_with_id(format!("render.depth.{label}"), *label)
-                            .pressed()
-                        {
-                            state.ui.render_options.bit_depth = *depth;
-                        }
-                    }
+                    let _ = teilbar_ui::widgets::combo_box_sized(
+                        &mut depth_row,
+                        "render.depth",
+                        &mut depth_index,
+                        &mut depth_open,
+                        &depth_labels,
+                        140.0,
+                    );
                     ui.add(depth_row);
+                    if depth_index != depth_initial {
+                        state.ui.render_options.bit_depth =
+                            depths[depth_index.min(depths.len() - 1)].0;
+                    }
+                    state
+                        .ui
+                        .combo_states
+                        .insert("render.depth".to_owned(), (depth_index, depth_open));
                 }
                 for (id, label, value) in [
                     (

@@ -1350,33 +1350,36 @@ impl ArrangerRegion for BuilderArrangerRegion {
         if snap_response.pressed() {
             state.ui.state.snap.enabled = !state.ui.state.snap.enabled;
         }
-        let snap_step = notwig_ext_core::snap_step_label(
-            state.ui.state.snap.step(ppb, state.doc.meta.bar_length()),
-            state.doc.meta.bar_length(),
-        );
+        let levels = notwig_ext_core::SNAP_LEVELS;
+        let level_labels: Vec<String> = levels.iter().map(|level| level.label()).collect();
+        let level_refs: Vec<&str> = level_labels.iter().map(String::as_str).collect();
+        let level_initial = levels
+            .iter()
+            .position(|level| *level == state.ui.state.snap.level)
+            .unwrap_or(0);
+        let (mut level_index, mut level_open) = state
+            .ui
+            .combo_states
+            .get("arranger.snap.level")
+            .copied()
+            .unwrap_or((level_initial, false));
         let mut grid = canvas.child_at(grid_rect);
-        grid.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, grid_rect.size()),
-            theme.panel_light,
-            3.0,
+        let _ = teilbar_ui::widgets::combo_box_sized(
+            &mut grid,
+            "arranger.snap.level",
+            &mut level_index,
+            &mut level_open,
+            &level_refs,
+            grid_rect.width(),
         );
-        grid.label_centered(
-            snap_step,
-            UiTextStyle {
-                font: UiFont::monospace(10.0),
-                color: theme.text,
-            },
-            grid_rect.size(),
-        );
-        let grid_response = canvas.add_with_response(grid, "arranger.grid");
-        if grid_response.pressed() {
-            let levels = notwig_ext_core::SNAP_LEVELS;
-            let current = levels
-                .iter()
-                .position(|level| *level == state.ui.state.snap.level)
-                .unwrap_or(0);
-            state.ui.state.snap.level = levels[(current + 1) % levels.len()];
+        canvas.overlay(grid, grid_rect);
+        if level_index != level_initial {
+            state.ui.state.snap.level = levels[level_index.min(levels.len() - 1)];
         }
+        state
+            .ui
+            .combo_states
+            .insert("arranger.snap.level".to_owned(), (level_index, level_open));
 
         let pending_drag = {
             self.track_drag

@@ -866,6 +866,51 @@ fn device_content(
     if device.type_id == notwig_core::dsp::stock::EQ_TYPE_ID {
         ui.separator();
         ui.label_with_style("EQ bands", muted(theme));
+        let mut eq_controls = ui.row(6.0, Padding::ZERO);
+        let band_labels = ["1", "2", "3", "4"];
+        let (mut band_index, mut band_open) = state
+            .ui
+            .combo_states
+            .get("info.eq.band")
+            .copied()
+            .unwrap_or((0, false));
+        let _ = teilbar_ui::widgets::combo_box_sized(
+            &mut eq_controls,
+            "info.eq.band",
+            &mut band_index,
+            &mut band_open,
+            &band_labels,
+            42.0,
+        );
+        state
+            .ui
+            .combo_states
+            .insert("info.eq.band".to_owned(), (band_index, band_open));
+        let type_labels = ["Bell", "Low Shelf", "High Shelf", "High Pass", "Low Pass"];
+        let type_param = notwig_core::dsp::stock::band_param(band_index, 1);
+        let type_index = match device.param_values.get(&type_param) {
+            Some(notwig_core::ParamValue::EnumIndex(value)) => *value as usize,
+            Some(notwig_core::ParamValue::I64(value)) => *value as usize,
+            _ => 0,
+        };
+        let mut type_value = type_index.min(type_labels.len() - 1);
+        let mut type_open = false;
+        let _ = teilbar_ui::widgets::combo_box_sized(
+            &mut eq_controls,
+            format!("info.eq.type.{}", device.id),
+            &mut type_value,
+            &mut type_open,
+            &type_labels,
+            92.0,
+        );
+        if type_value != type_index {
+            state.ui.emit(crate::intent::UiIntent::SetParam {
+                device_id: device.id,
+                param_id: type_param,
+                value: notwig_core::ParamValue::EnumIndex(type_value as u32),
+            });
+        }
+        ui.add(eq_controls);
         let mut rows = ui.column(4.0, Padding::ZERO);
         for pair in [[0usize, 1], [2, 3]] {
             let mut row = rows.row(4.0, Padding::ZERO);

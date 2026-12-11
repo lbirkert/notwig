@@ -216,22 +216,36 @@ impl AppUiState {
                 false,
             );
             channel.name = name;
-            if row
-                .button_with_id(
-                    format!("settings.audio.channel.{index}.format"),
-                    channel.format.label(),
-                )
-                .pressed()
-            {
-                channel.format = match channel.format {
-                    crate::runtime::AudioChannelFormat::Mono => {
-                        crate::runtime::AudioChannelFormat::Stereo
-                    }
-                    crate::runtime::AudioChannelFormat::Stereo => {
-                        crate::runtime::AudioChannelFormat::Mono
-                    }
-                };
+            let formats = [
+                crate::runtime::AudioChannelFormat::Mono,
+                crate::runtime::AudioChannelFormat::Stereo,
+            ];
+            let format_labels = ["Mono", "Stereo"];
+            let format_labels_ref: Vec<&str> = format_labels.to_vec();
+            let format_initial = formats
+                .iter()
+                .position(|format| *format == channel.format)
+                .unwrap_or(0);
+            let (mut format_index, mut format_open) = self
+                .combo_states
+                .get(&format!("settings.audio.channel.{index}.format"))
+                .copied()
+                .unwrap_or((format_initial, false));
+            teilbar_ui::widgets::combo_box_sized(
+                &mut row,
+                format!("settings.audio.channel.{index}.format"),
+                &mut format_index,
+                &mut format_open,
+                &format_labels_ref,
+                72.0,
+            );
+            if format_index != format_initial {
+                channel.format = formats[format_index.min(1)];
             }
+            self.combo_states.insert(
+                format!("settings.audio.channel.{index}.format"),
+                (format_index, format_open),
+            );
             if row
                 .button_with_id(format!("settings.audio.channel.{index}.remove"), "×")
                 .pressed()
@@ -278,23 +292,45 @@ impl AppUiState {
         ui.add(add);
         if !devices.is_empty() {
             let mut master = ui.row(4.0, Padding::ZERO);
-            if master
-                .button_with_id("settings.audio.master.default", "System default output")
-                .pressed()
-            {
-                self.audio_draft.master_output = None;
+            let mut master_options = vec!["System default output".to_owned()];
+            master_options.extend(
+                devices
+                    .iter()
+                    .map(|device| format!("Master: {}", device.label)),
+            );
+            let master_refs: Vec<&str> = master_options.iter().map(String::as_str).collect();
+            let master_initial = self
+                .audio_draft
+                .master_output
+                .as_ref()
+                .and_then(|id| devices.iter().position(|device| device.id == *id))
+                .map_or(0, |index| index + 1);
+            let (mut master_index, mut master_open) = self
+                .combo_states
+                .get("settings.audio.master")
+                .copied()
+                .unwrap_or((master_initial, false));
+            teilbar_ui::widgets::combo_box_sized(
+                &mut master,
+                "settings.audio.master",
+                &mut master_index,
+                &mut master_open,
+                &master_refs,
+                220.0,
+            );
+            if master_index != master_initial {
+                self.audio_draft.master_output = if master_index == 0 {
+                    None
+                } else {
+                    devices
+                        .get(master_index - 1)
+                        .map(|device| device.id.clone())
+                };
             }
-            for device in &devices {
-                if master
-                    .button_with_id(
-                        format!("settings.audio.master.{}", device.id),
-                        format!("Master: {}", device.label),
-                    )
-                    .pressed()
-                {
-                    self.audio_draft.master_output = Some(device.id.clone());
-                }
-            }
+            self.combo_states.insert(
+                "settings.audio.master".to_owned(),
+                (master_index, master_open),
+            );
             ui.add(master);
         }
 
