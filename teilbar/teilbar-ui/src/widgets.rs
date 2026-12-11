@@ -1369,7 +1369,12 @@ pub fn select(
         for (index, option) in options.iter().enumerate() {
             let mut row = list.stack(Padding::symmetric(6.0, 2.0));
             let row_size = vec2(row_width, 20.0);
-            if index == *value {
+            let row_rect = Rect::from_min_size(list.next_widget_position(), row_size);
+            let hovered = list
+                .input()
+                .pointer_pos
+                .is_some_and(|pointer| row_rect.contains(pointer));
+            if hovered || index == *value {
                 row.paint_rect_filled(
                     Rect::from_min_size(Pos2::ZERO, row_size),
                     selection_fill,
@@ -1470,7 +1475,12 @@ pub fn select_sized(
         for (index, option) in options.iter().enumerate() {
             let mut row = list.stack(Padding::symmetric(6.0, 2.0));
             let row_size = vec2(row_width, 20.0);
-            if index == *value {
+            let row_rect = Rect::from_min_size(list.next_widget_position(), row_size);
+            let hovered = list
+                .input()
+                .pointer_pos
+                .is_some_and(|pointer| row_rect.contains(pointer));
+            if hovered || index == *value {
                 row.paint_rect_filled(
                     Rect::from_min_size(Pos2::ZERO, row_size),
                     selection_fill,
