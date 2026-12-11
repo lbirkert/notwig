@@ -43,7 +43,7 @@ impl AppUiState {
             with_opacity(theme::TEXT_PRIMARY, content_opacity),
         );
 
-        let brand = crate::shell::widgets::brand::icon(ctx, true);
+        let brand = notwig_ui::shell_widgets::brand::icon(ctx, true);
         let brand_size = brand.size_vec2();
         let logo_height = title.size().y * 0.72;
         let logo_width = logo_height * (brand_size.x / brand_size.y.max(1.0));

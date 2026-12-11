@@ -2768,6 +2768,7 @@ version = "0.1.0"
 dependencies = [
  "egui",
  "emath",
+ "image",
  "notwig-core",
  "serde",
  "teilbar-ui",

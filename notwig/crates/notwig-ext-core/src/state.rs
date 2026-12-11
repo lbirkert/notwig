@@ -1,7 +1,7 @@
 use notwig_core::TrackId;
 use teilbar::prelude::*;
 
-use crate::shell::widgets::SnapSettings;
+use notwig_ui::shell_widgets::SnapSettings;
 
 mod notifications;
 mod viewport;

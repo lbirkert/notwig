@@ -6,6 +6,8 @@ pub mod clipboard;
 pub mod curve;
 pub mod curve_selection;
 pub mod domain;
+pub mod drop_target;
+pub use drop_target::DropAudioTarget;
 pub mod extension_audio_view;
 pub use extension_audio_view::*;
 pub mod dsp;

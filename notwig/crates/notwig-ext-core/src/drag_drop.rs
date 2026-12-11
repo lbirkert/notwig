@@ -7,8 +7,8 @@ use notwig_core::{ProjectDoc, TrackId};
 use crate::shell::drop_target::DragPreview;
 use crate::shell::intent::{DropAudioTarget, UiIntent};
 use crate::shell::runtime::RuntimeView;
-use crate::shell::widgets::beats_to_time;
 use crate::state::NotificationKind;
+use notwig_ui::shell_widgets::beats_to_time;
 
 use super::AppUiState;
 

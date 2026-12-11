@@ -1,10 +1,10 @@
 //! Arranger region extension definition.
 
-use crate::shell::Icon;
 use crate::shell::intent::UiIntent;
 use crate::shell::ui_state::CoreUiState;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
+use notwig_ui::shell_widgets::icons::Icon;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 use std::sync::{Arc, Mutex};
 use teilbar_ui::UiBuilder;

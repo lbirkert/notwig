@@ -6,12 +6,13 @@ use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 use teilbar_ui::UiBuilder;
 
-use crate::recovery_window;
+use crate::app::recovery_window;
+use crate::app::{APP_BAR_HEIGHT, TOP_BAR_HEIGHT, draw_window, draw_window_closable};
 use crate::shell::intent::UiIntent;
 use crate::shell::ui_state::CoreUiState;
-use crate::shell::widgets::icons::Icon;
 use crate::state::OpenedEditor;
 use crate::{settings_category_label, settings_nav_item};
+use notwig_ui::shell_widgets::icons::Icon;
 
 fn icon_style(theme: Theme, selected: bool) -> UiTextStyle {
     UiTextStyle {
@@ -1620,12 +1621,12 @@ impl RenderDrawer {
                     ui.label_with_style(
                         format!(
                             "{} → {}",
-                            crate::shell::widgets::format_beats(
+                            notwig_ui::shell_widgets::format_beats(
                                 state.ui.render_start,
                                 bar_length,
                                 beat_length
                             ),
-                            crate::shell::widgets::format_beats(
+                            notwig_ui::shell_widgets::format_beats(
                                 state.ui.render_end,
                                 bar_length,
                                 beat_length

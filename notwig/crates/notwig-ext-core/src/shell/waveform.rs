@@ -501,7 +501,7 @@ fn draw_sample_graph(
             ));
         }
     }
-    crate::shell::widgets::area::fill_polyline_area(painter, &points, center, WAVEFORM);
+    notwig_ui::shell_widgets::area::fill_polyline_area(painter, &points, center, WAVEFORM);
 }
 
 pub(crate) fn waveform_region(

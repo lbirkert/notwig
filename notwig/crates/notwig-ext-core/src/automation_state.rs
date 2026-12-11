@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use notwig_core::{AutomationLaneId, Curve, CurvePoint, RangeMus};
 
-use crate::shell::widgets::line_editor::LineEditorState;
+use notwig_ui::shell_widgets::line_editor::LineEditorState;
 use crate::state::Viewport;
 
 /// In-progress point drag with frozen value/time mapping.

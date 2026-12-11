@@ -1467,7 +1467,7 @@ fn time_content(
 }
 
 fn format_beats(time: notwig_core::TimeMus, doc: &notwig_core::ProjectDoc) -> String {
-    crate::shell::widgets::format_beats(time, doc.meta.bar_length(), doc.meta.beat_length())
+    notwig_ui::shell_widgets::format_beats(time, doc.meta.bar_length(), doc.meta.beat_length())
 }
 
 fn inspect_range(range: notwig_core::RangeMus) -> String {

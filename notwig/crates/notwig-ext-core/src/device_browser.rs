@@ -4,6 +4,11 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
+use crate::shell::intent::UiIntent;
+use crate::shell::ui_state::CoreUiState;
+use egui::emath::{Pos2, Rect, vec2};
+use notwig_ui::Theme;
+use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use teilbar::prelude::*;
 
 /// Draws the device browser.
@@ -39,6 +44,57 @@ pub fn load(pack: &mut ExtensionPack) {
     pack.defines(DeviceBrowserEp);
     pack.adds(DeviceBrowserEp, || CoreDeviceBrowser);
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BrowserCategory {
+    Stock,
+    Extension,
+    Plugin,
+}
+
+#[derive(Clone)]
+struct BrowserChoice {
+    name: String,
+    type_id: String,
+    version: notwig_core::SchemaVersion,
+    kind: notwig_core::DeviceKind,
+    category: BrowserCategory,
+}
+
+fn browser_row(
+    ui: &mut UiBuilder,
+    id: String,
+    label: &str,
+    selected: bool,
+    theme: Theme,
+) -> Response {
+    let mut item = ui.stack(Padding::ZERO);
+    let size = vec2(220.0, 24.0);
+    item.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, size),
+        Some(if selected {
+            theme.grid_strong
+        } else {
+            theme.panel
+        }),
+        Some((theme.grid, 1.0)),
+        3.0,
+    );
+    item.label_centered(
+        label.to_owned(),
+        UiTextStyle {
+            font: UiFont::proportional(12.0),
+            color: if selected {
+                theme.text
+            } else {
+                theme.text_muted
+            },
+        },
+        size,
+    );
+    item.set_min_size(size);
+    ui.add_with_response(item, id)
+}
+
 pub(crate) fn draw_device_browser(ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
     let Some(mut browser) = state.ui.device_browser.take() else {
         return;

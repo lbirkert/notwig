@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use notwig_core::{ProjectDoc, TimeMus, TrackId, TrackKind};
 
-use crate::shell::intent::DropAudioTarget;
+use notwig_core::DropAudioTarget;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DragPreview {

@@ -20,7 +20,6 @@ pub mod runtime;
 
 pub mod ui_state;
 pub mod waveform;
-pub mod widgets;
 
 pub use notwig_core::curve_selection;
 pub use notwig_core::{
@@ -81,23 +80,26 @@ pub use runtime::{
 pub use ui_state::CoreUiState;
 
 pub const EXTENSION_BOTTOM_PANEL_LEAF_PREFIX: &str = "notwig.core.extension_bottom_panel:";
+pub use notwig_ui::shell_widgets::drop_target::DragPreview;
+pub use notwig_ui::shell_widgets::format_beats;
+pub use notwig_ui::shell_widgets::icons::Icon;
 pub use waveform::{AudioWaveform, WaveformCache};
-pub use widgets::drop_target::DragPreview;
-pub use widgets::format_beats;
-pub use widgets::icons::Icon;
 
-pub(crate) use widgets::{drop_target, theme, timeline};
+pub(crate) use notwig_ui::shell_widgets::{drop_target, theme, timeline};
 
 /// Installs the shared theme and fonts before the first frame is painted.
 pub fn configure(ctx: &egui::Context) {
-    widgets::theme::apply(ctx);
+    notwig_ui::shell_widgets::theme::apply(ctx);
     notwig_ui::configure_style((*ctx.style()).clone());
 }
 
 /// Synchronises the guest `UiBuilder` layout engine with the host font metrics.
 pub fn update_ui_assets(pixels_per_point: f32) {
     let version = ((pixels_per_point.max(0.0) * 1000.0).round() as u64).max(1);
-    teilbar_ui::update_assets(widgets::theme::ui_assets(version, pixels_per_point));
+    teilbar_ui::update_assets(notwig_ui::shell_widgets::theme::ui_assets(
+        version,
+        pixels_per_point,
+    ));
 }
 
 #[doc(hidden)]
@@ -106,6 +108,6 @@ pub mod test_api {
     pub use crate::shell::line_editor::test_api as line_editor;
     pub use crate::shell::test_api as shell;
     pub use crate::shell::waveform::test_api as waveform;
-    pub use crate::shell::widgets::drop_target::test_api as drop_target;
-    pub use crate::shell::widgets::test_api as widgets;
+    pub use notwig_ui::shell_widgets::drop_target::test_api as drop_target;
+    pub use notwig_ui::shell_widgets::test_api as widgets;
 }

@@ -4,7 +4,7 @@ use egui::{
     Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle,
 };
 
-pub use crate::shell::palette::*;
+pub use crate::palette::*;
 
 const GEIST_FAMILIES: [(&str, &str); 5] = [
     ("geist_regular", "Geist"),
@@ -111,33 +111,33 @@ pub fn apply(ctx: &egui::Context) {
 const FONT_SOURCES: &[(&str, &[u8])] = &[
     (
         "geist_regular",
-        include_bytes!("../../../assets/fonts/Geist-Regular.ttf"),
+        include_bytes!("../../assets/fonts/Geist-Regular.ttf"),
     ),
     (
         "geist_medium",
-        include_bytes!("../../../assets/fonts/Geist-Medium.ttf"),
+        include_bytes!("../../assets/fonts/Geist-Medium.ttf"),
     ),
     (
         "geist_semibold",
-        include_bytes!("../../../assets/fonts/Geist-SemiBold.ttf"),
+        include_bytes!("../../assets/fonts/Geist-SemiBold.ttf"),
     ),
     (
         "geist_bold",
-        include_bytes!("../../../assets/fonts/Geist-Bold.ttf"),
+        include_bytes!("../../assets/fonts/Geist-Bold.ttf"),
     ),
     (
         "geist_black",
-        include_bytes!("../../../assets/fonts/Geist-Black.ttf"),
+        include_bytes!("../../assets/fonts/Geist-Black.ttf"),
     ),
     (
         "geist_mono_regular",
-        include_bytes!("../../../assets/fonts/GeistMono-Regular.ttf"),
+        include_bytes!("../../assets/fonts/GeistMono-Regular.ttf"),
     ),
     (
         "geist_mono_medium",
-        include_bytes!("../../../assets/fonts/GeistMono-Medium.ttf"),
+        include_bytes!("../../assets/fonts/GeistMono-Medium.ttf"),
     ),
-    ("lucide", include_bytes!("../../../assets/fonts/lucide.ttf")),
+    ("lucide", include_bytes!("../../assets/fonts/lucide.ttf")),
 ];
 
 fn install_fonts(ctx: &egui::Context) {
@@ -204,7 +204,7 @@ fn install_fonts(ctx: &egui::Context) {
 
 /// Builds host font/theme assets for the guest `UiBuilder` layout engine.
 #[must_use]
-pub(crate) fn ui_assets(version: u64, pixels_per_point: f32) -> notwig_ui::UiAssets {
+pub(crate) fn ui_assets(version: u64, pixels_per_point: f32) -> crate::UiAssets {
     use teilbar_ui::{UiAssets, UiFontAsset, UiFontFamilyAsset};
 
     let fonts = FONT_SOURCES
@@ -242,7 +242,7 @@ pub(crate) fn ui_assets(version: u64, pixels_per_point: f32) -> notwig_ui::UiAss
     UiAssets {
         version,
         pixels_per_point,
-        theme: notwig_ui::Theme::default(),
+        theme: crate::Theme::default(),
         fonts,
         families,
     }

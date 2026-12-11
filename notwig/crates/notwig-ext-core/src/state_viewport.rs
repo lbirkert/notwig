@@ -1,6 +1,6 @@
 use notwig_core::TimeMus;
 
-use crate::shell::widgets::beats_to_time;
+use notwig_ui::shell_widgets::beats_to_time;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Viewport {

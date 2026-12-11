@@ -13,11 +13,11 @@ pub(crate) fn snapped_start(
     bypass: bool,
 ) -> TimeMus {
     if bypass {
-        return absolute_anchor + crate::shell::widgets::beats_to_time(delta);
+        return absolute_anchor + crate::shell_widgets::beats_to_time(delta);
     }
     let grid = grid.as_f64().max(f64::EPSILON);
     let beats = (absolute_anchor.as_f64() + delta) / grid;
-    crate::shell::widgets::beats_to_time(beats.round() * grid)
+    crate::shell_widgets::beats_to_time(beats.round() * grid)
 }
 
 #[must_use]

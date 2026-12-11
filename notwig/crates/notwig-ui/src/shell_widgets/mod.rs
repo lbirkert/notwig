@@ -4,10 +4,11 @@ pub(crate) mod icons;
 pub(crate) mod theme;
 pub(crate) mod timeline;
 
-pub use crate::shell::{
+pub(crate) use crate::{area, line_editor, timeline_grid};
+pub(crate) use notwig_core::beats_to_time;
+pub use notwig_core::{
     SNAP_LEVELS, SnapLevel, SnapSettings, adaptive_step, snap_step_label, snap_time,
 };
-pub(crate) use crate::shell::{area, beats_to_time, line_editor, timeline_grid};
 
 use notwig_core::TimeMus;
 

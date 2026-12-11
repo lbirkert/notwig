@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use notwig_core::edit::Selection;
 use notwig_core::{ClipId, RangeMus, SliceId, TimeMus};
 
-use crate::shell::widgets::line_editor::LineEditorState;
 use crate::state::{SelectionGroup, Viewport};
+use notwig_ui::shell_widgets::line_editor::LineEditorState;
 
 use super::model::ClipLane;
 
