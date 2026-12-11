@@ -40,3 +40,19 @@ pub use compiled::ExtensionInfo;
 #[cfg(feature = "native")]
 pub use runtime::{Runtime, RuntimeBuilder, RuntimeConfig};
 pub use scheduler::ExtensionKey;
+
+/// Common types, traits and macros for extension authors and hosts.
+///
+/// This is the single import to reach for in Teilbar code. It re-exports the
+/// extension prelude (including the vendored `teilbar-ui` types when the `ui`
+/// feature is enabled) plus the host runtime types.
+pub mod prelude {
+    pub use teilbar_ext::prelude::*;
+
+    pub use crate::ExtensionError;
+    pub use crate::scheduler::ExtensionKey;
+    #[cfg(feature = "ui")]
+    pub use crate::teilbar_ui;
+    #[cfg(feature = "native")]
+    pub use crate::{ExtensionInfo, Runtime, RuntimeBuilder, RuntimeConfig};
+}

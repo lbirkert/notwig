@@ -14,8 +14,10 @@ pub use notwig_ui::*;
 pub mod app_extension;
 pub mod commands;
 pub mod format;
+mod host_extensions;
+
+pub use crate::host_extensions::build as build_core_pack;
 pub mod intent;
-mod pane_drawers;
 pub mod regions;
 pub mod runtime;
 pub mod state;

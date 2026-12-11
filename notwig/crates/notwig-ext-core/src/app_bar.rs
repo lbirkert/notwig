@@ -17,29 +17,7 @@ pub trait AppBar {
 #[teilbar_ext::teilbar_ext_point(PACK, AppBar, count = 1)]
 pub struct AppBarEp;
 
-/// Default application bar, drawn from the host's published frame snapshot.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CoreAppBar;
-
-impl AppBar for CoreAppBar {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        mut ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
-        let drawer = cx
-            .state::<crate::PaneDrawers>()
-            .and_then(|drawers| drawers.app_bar.clone());
-        ::core::future::ready(()).await;
-        if let Some(drawer) = drawer {
-            drawer.draw(&mut ui);
-        }
-        Ok(ui)
-    }
-}
-
-/// Registers the application bar point and its default implementation.
+/// Registers the app bar point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(AppBarEp);
-    pack.adds(AppBarEp, || CoreAppBar);
 }

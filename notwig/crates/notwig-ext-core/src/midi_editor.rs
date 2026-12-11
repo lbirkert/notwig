@@ -20,32 +20,7 @@ pub trait MidiEditor {
 #[teilbar_ext::teilbar_ext_point(PACK, MidiEditor, count = 1)]
 pub struct MidiEditorEp;
 
-/// Default host implementation of the MIDI editor.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CoreMidiEditor;
-
-impl MidiEditor for CoreMidiEditor {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        mut ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
-        let drawer = cx
-            .state::<crate::PaneDrawers>()
-            .and_then(|drawers| drawers.midi_editor.clone());
-        ::core::future::ready(()).await;
-        Ok(match drawer {
-            Some(drawer) => {
-                drawer.draw(&mut ui);
-                ui
-            }
-            None => ui,
-        })
-    }
-}
-
-/// Registers the MIDI editor point.
+/// Registers the midi editor point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(MidiEditorEp);
-    pack.adds(MidiEditorEp, || CoreMidiEditor);
 }

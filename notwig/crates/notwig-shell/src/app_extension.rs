@@ -2,13 +2,9 @@
 
 use std::sync::Arc;
 
-use notwig_ext_core::{ExtensionError, PaneDrawers, Task};
+use notwig_ext_core::{ExtensionError, Task};
 use teilbar_ui::UiBuilder;
 
-use crate::pane_drawers::{
-    ArrangerDrawer, AudioEditorDrawer, AutomationEditorDrawer, DeviceEditorDrawer,
-    ExtensionPanelDrawer, MidiDrawer, SidebarDrawer,
-};
 use crate::regions::{
     AppBarRegion, ArrangerRegion, AudioEditorBottomPanelRegion, AutomationEditorRegion,
     CommandPaletteRegion, DeviceEditorRegion, MidiEditorBottomPanelRegion, ShellRegion,
@@ -21,9 +17,6 @@ use crate::views::automation::region::BuilderAutomationEditorRegion;
 use crate::views::device_editor::region::BuilderDeviceEditorRegion;
 use crate::views::info::region::BuilderSidebarRegion;
 use crate::views::midi_editor::region::BuilderMidiEditorRegion;
-use crate::views::shell::chrome_drawers::{
-    AppBarDrawer, CommandPaletteDrawer, StatusBarDrawer, TopBarDrawer, WindowsDrawer,
-};
 use crate::views::shell::{
     BuilderShellRegion, CoreAppBar, CoreCommandPalette, CoreStatusBar, CoreTopBar, RealWindows,
 };
@@ -64,32 +57,6 @@ impl AppExtension {
         Self {
             shell: Some(shell),
             ..Self::default()
-        }
-    }
-
-    /// Returns host drawers that let each pane point run the real host drawing.
-    #[must_use]
-    pub fn pane_drawers(&self) -> PaneDrawers {
-        let sidebar = Arc::new(BuilderSidebarRegion) as Arc<dyn SidebarRegion>;
-        let arranger = Arc::new(BuilderArrangerRegion::default()) as Arc<dyn ArrangerRegion>;
-        let audio = Arc::new(BuilderAudioEditorRegion) as Arc<dyn AudioEditorBottomPanelRegion>;
-        let midi =
-            Arc::new(BuilderMidiEditorRegion::default()) as Arc<dyn MidiEditorBottomPanelRegion>;
-        let device = Arc::new(BuilderDeviceEditorRegion) as Arc<dyn DeviceEditorRegion>;
-        let automation = Arc::new(BuilderAutomationEditorRegion) as Arc<dyn AutomationEditorRegion>;
-        PaneDrawers {
-            sidebar: Some(Arc::new(SidebarDrawer::new(sidebar))),
-            arranger: Some(Arc::new(ArrangerDrawer::new(arranger))),
-            audio_editor: Some(Arc::new(AudioEditorDrawer::new(audio))),
-            midi_editor: Some(Arc::new(MidiDrawer::new(midi))),
-            device_editor: Some(Arc::new(DeviceEditorDrawer::new(device))),
-            automation_editor: Some(Arc::new(AutomationEditorDrawer::new(automation))),
-            windows: Some(Arc::new(WindowsDrawer)),
-            extension_bottom_panel: Some(Arc::new(ExtensionPanelDrawer)),
-            app_bar: Some(Arc::new(AppBarDrawer)),
-            top_bar: Some(Arc::new(TopBarDrawer)),
-            status_bar: Some(Arc::new(StatusBarDrawer)),
-            command_palette: Some(Arc::new(CommandPaletteDrawer)),
         }
     }
 

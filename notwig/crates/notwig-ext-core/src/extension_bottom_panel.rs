@@ -20,32 +20,7 @@ pub trait ExtensionBottomPanel {
 #[teilbar_ext::teilbar_ext_point(PACK, ExtensionBottomPanel, count = 1)]
 pub struct ExtensionBottomPanelEp;
 
-/// Default host implementation of the extension bottom panel.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CoreExtensionBottomPanel;
-
-impl ExtensionBottomPanel for CoreExtensionBottomPanel {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        mut ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
-        let drawer = cx
-            .state::<crate::PaneDrawers>()
-            .and_then(|drawers| drawers.extension_bottom_panel.clone());
-        ::core::future::ready(()).await;
-        Ok(match drawer {
-            Some(drawer) => {
-                drawer.draw(&mut ui);
-                ui
-            }
-            None => ui,
-        })
-    }
-}
-
 /// Registers the extension bottom panel point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(ExtensionBottomPanelEp);
-    pack.adds(ExtensionBottomPanelEp, || CoreExtensionBottomPanel);
 }

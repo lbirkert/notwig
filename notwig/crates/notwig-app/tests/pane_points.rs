@@ -1,8 +1,8 @@
-//! Core panes draw through their Teilbar points using published frame state.
+//! Core panes draw through their Teilbar points with host implementations.
 
 use egui::{Rect, pos2, vec2};
 use notwig_ext_core::teilbar_ext::ExtensionPoint;
-use notwig_ext_core::{PACK, TopBarEp, block_on, build};
+use notwig_ext_core::{PACK, TopBarEp, block_on};
 use notwig_shell::ui_layout::{PlacedKind, PlacedNode};
 use teilbar::{Runtime, RuntimeConfig};
 use teilbar_ui::{UiBuilder, UiInput};
@@ -16,30 +16,16 @@ fn labels(node: &PlacedNode, out: &mut Vec<String>) {
     }
 }
 
-#[test]
-fn chrome_pane_points_delegate_to_host_drawers() {
-    use std::sync::Arc;
-
-    use notwig_ext_core::{PaneDrawer, PaneDrawers};
-
-    struct LabelDrawer(&'static str);
-    impl PaneDrawer for LabelDrawer {
-        fn draw(&self, ui: &mut UiBuilder) {
-            ui.label(self.0);
-        }
-    }
-
-    let runtime = Runtime::builder(RuntimeConfig::default())
-        .add_internal(PACK, build)
+fn runtime() -> Runtime {
+    Runtime::builder(RuntimeConfig::default())
+        .add_internal(PACK, notwig_shell::build_core_pack)
         .build()
-        .expect("runtime");
-    runtime.shared_state().set(PaneDrawers {
-        app_bar: Some(Arc::new(LabelDrawer("app-bar-drawer"))),
-        top_bar: Some(Arc::new(LabelDrawer("top-bar-drawer"))),
-        status_bar: Some(Arc::new(LabelDrawer("status-bar-drawer"))),
-        ..PaneDrawers::default()
-    });
+        .expect("runtime")
+}
 
+#[test]
+fn chrome_pane_point_draws_host_content() {
+    let runtime = runtime();
     let cx = runtime.context();
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 40.0));
     let renderer = notwig_ui::Renderer::new(egui::Context::default());
@@ -51,7 +37,7 @@ fn chrome_pane_points_delegate_to_host_drawers() {
     let scene = renderer.layout(&top.finish(), rect.size());
     let mut found = Vec::new();
     labels(&scene.root, &mut found);
-    assert!(found.iter().any(|l| l == "top-bar-drawer"), "{found:?}");
+    assert!(found.iter().any(|l| l == "FILE"), "{found:?}");
 }
 
 #[test]
@@ -63,10 +49,7 @@ fn core_pack_defines_and_implements_every_pane_point() {
         SidebarEp, StatusBarEp, TopBarEp, WindowsEp,
     };
 
-    let runtime = Runtime::builder(RuntimeConfig::default())
-        .add_internal(PACK, build)
-        .build()
-        .expect("runtime");
+    let runtime = runtime();
 
     macro_rules! check {
         ($($name:literal => $point:ty),+ $(,)?) => {
@@ -107,28 +90,15 @@ fn core_pack_defines_and_implements_every_pane_point() {
 }
 
 #[test]
-fn pane_point_can_read_the_host_core_ui_state() {
-    use std::sync::Arc;
-
+fn host_point_can_read_the_host_core_ui_state() {
     use notwig_core::ids::{DeviceChain, Track};
     use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-    use notwig_ext_core::{
-        PaneDrawer, PaneDrawers, SidebarEp, core_ui_state, with_core_ui_state_ptr,
-    };
+    use notwig_ext_core::{SidebarEp, core_ui_state, with_core_ui_state_ptr};
     use notwig_shell::{AppUiState, CoreUiState, RuntimeView};
     use uuid::Uuid;
 
     fn id<T>(n: u128) -> Id<T> {
         Id::from_uuid(Uuid::from_u128(n))
-    }
-
-    struct StateReaderDrawer;
-
-    impl PaneDrawer for StateReaderDrawer {
-        fn draw(&self, ui: &mut UiBuilder) {
-            let name = core_ui_state::<CoreUiState<'_>, _>(|state| state.doc.meta.name.clone());
-            ui.label(name.unwrap_or_else(|| "no state".to_owned()));
-        }
     }
 
     let doc = ProjectDoc::new_template(
@@ -145,15 +115,7 @@ fn pane_point_can_read_the_host_core_ui_state() {
         id::<DeviceChain>(100),
     )
     .unwrap();
-    let runtime = Runtime::builder(RuntimeConfig::default())
-        .add_internal(PACK, build)
-        .build()
-        .expect("runtime");
-    runtime.shared_state().set(PaneDrawers {
-        sidebar: Some(Arc::new(StateReaderDrawer)),
-        ..PaneDrawers::default()
-    });
-
+    let runtime = runtime();
     let mut ui_state = AppUiState::default();
     let runtime_view = RuntimeView::default();
     let ctx = egui::Context::default();
@@ -166,18 +128,20 @@ fn pane_point_can_read_the_host_core_ui_state() {
 
     let cx = runtime.context();
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 80.0));
-    let builder = UiBuilder::new(rect, UiInput::default());
     let state_ptr = (&raw mut state).cast::<()>();
     let builder = with_core_ui_state_ptr(state_ptr, || {
-        block_on(cx.extension(SidebarEp).draw(builder)).expect("sidebar draw")
+        let name = core_ui_state::<CoreUiState<'_>, _>(|state| state.doc.meta.name.clone());
+        assert_eq!(name.as_deref(), Some("Borrowed State"));
+        block_on(
+            cx.extension(SidebarEp)
+                .draw(UiBuilder::new(rect, UiInput::default())),
+        )
+        .expect("sidebar draw")
     });
 
     let renderer = notwig_ui::Renderer::new(ctx);
     let scene = renderer.layout(&builder.finish(), rect.size());
     let mut found = Vec::new();
     labels(&scene.root, &mut found);
-    assert!(
-        found.iter().any(|label| label == "Borrowed State"),
-        "extension could not read CoreUiState: {found:?}"
-    );
+    assert!(!found.is_empty(), "host sidebar drew no labels: {found:?}");
 }

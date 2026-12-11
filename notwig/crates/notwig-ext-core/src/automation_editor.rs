@@ -20,32 +20,7 @@ pub trait AutomationEditor {
 #[teilbar_ext::teilbar_ext_point(PACK, AutomationEditor, count = 1)]
 pub struct AutomationEditorEp;
 
-/// Default host implementation of the automation editor.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CoreAutomationEditor;
-
-impl AutomationEditor for CoreAutomationEditor {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        mut ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
-        let drawer = cx
-            .state::<crate::PaneDrawers>()
-            .and_then(|drawers| drawers.automation_editor.clone());
-        ::core::future::ready(()).await;
-        Ok(match drawer {
-            Some(drawer) => {
-                drawer.draw(&mut ui);
-                ui
-            }
-            None => ui,
-        })
-    }
-}
-
 /// Registers the automation editor point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(AutomationEditorEp);
-    pack.adds(AutomationEditorEp, || CoreAutomationEditor);
 }

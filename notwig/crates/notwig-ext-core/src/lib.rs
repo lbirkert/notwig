@@ -120,8 +120,8 @@ pub use device_panel::{DevicePanel, DevicePanelEp};
 pub use dsp_load::{DspLoad, DspLoadEp};
 pub use extension_bottom_panel::{ExtensionBottomPanel, ExtensionBottomPanelEp};
 pub use frame::{
-    CoreUiStateKey, PaneDrawer, PaneDrawers, UiFrameState, core_ui_state, current_cx,
-    with_core_ui_state, with_core_ui_state_ptr, with_current_cx,
+    CoreUiStateKey, core_ui_state, current_cx, with_core_ui_state, with_core_ui_state_ptr,
+    with_current_cx,
 };
 pub use help::{Help, HelpEp};
 pub use midi_editor::{MidiEditor, MidiEditorEp};
@@ -134,6 +134,22 @@ pub use sidebar::{Sidebar, SidebarEp};
 pub use status_bar::{StatusBar, StatusBarEp};
 pub use top_bar::{TopBar, TopBarEp};
 pub use windows::{Windows, WindowsEp};
+
+/// Common Notwig and Teilbar types for extension authors and host code.
+///
+/// Import this instead of repeating long flat re-export lists. It builds on
+/// the Teilbar extension prelude and adds Notwig's domain contracts.
+pub mod prelude {
+    pub use teilbar_ext::prelude::*;
+
+    pub use crate::frame::{
+        core_ui_state, current_cx, with_core_ui_state, with_core_ui_state_ptr, with_current_cx,
+    };
+    pub use crate::{
+        CORE_EXTENSION_ID, CORE_EXTENSION_NAME, ExtensionError, ExtensionPack, PACK, SharedState,
+        Task, block_on, notwig_core, notwig_ui, palette,
+    };
+}
 
 /// Builds the core extension pack from each domain module's `load` method.
 pub fn build(pack: &mut ExtensionPack) {

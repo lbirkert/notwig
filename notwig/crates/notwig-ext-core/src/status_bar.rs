@@ -20,29 +20,7 @@ pub trait StatusBar {
 #[teilbar_ext::teilbar_ext_point(PACK, StatusBar, count = 1)]
 pub struct StatusBarEp;
 
-/// Default host implementation of the status bar.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CoreStatusBar;
-
-impl StatusBar for CoreStatusBar {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        mut ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
-        let drawer = cx
-            .state::<crate::PaneDrawers>()
-            .and_then(|drawers| drawers.status_bar.clone());
-        ::core::future::ready(()).await;
-        if let Some(drawer) = drawer {
-            drawer.draw(&mut ui);
-        }
-        Ok(ui)
-    }
-}
-
 /// Registers the status bar point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(StatusBarEp);
-    pack.adds(StatusBarEp, || CoreStatusBar);
 }

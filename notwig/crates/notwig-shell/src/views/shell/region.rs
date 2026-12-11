@@ -34,18 +34,20 @@ pub const SHELL_TOP_HEIGHT: f32 = APP_BAR_HEIGHT + TOP_BAR_HEIGHT + TOP_GAP_HEIG
 /// Height of the builder chrome below the body.
 pub const SHELL_BOTTOM_HEIGHT: f32 = STATUS_BAR_HEIGHT;
 
-/// Whether the frame published host drawers for pane points.
-pub(crate) fn pane_point_available() -> bool {
-    notwig_ext_core::current_cx()
-        .and_then(|cx| cx.state::<notwig_ext_core::PaneDrawers>())
-        .is_some()
-}
-
-macro_rules! pane_point {
-    ($ui:expr, $point:expr) => {{
-        let cx = notwig_ext_core::current_cx().expect("pane point requires a frame context");
-        notwig_ext_core::block_on(cx.extension($point).draw($ui))
-    }};
+/// Calls a pane point directly with the frame context, falling back when there
+/// is no runtime or the point fails.
+fn draw_point<F>(
+    ui: UiBuilder,
+    point: impl FnOnce(&notwig_ext_core::Cx, UiBuilder) -> F,
+    fallback: impl FnOnce() -> UiBuilder,
+) -> UiBuilder
+where
+    F: std::future::Future<Output = Result<UiBuilder, ExtensionError>>,
+{
+    match notwig_ext_core::current_cx() {
+        Some(cx) => notwig_ext_core::block_on(point(&cx, ui)).unwrap_or_else(|_| fallback()),
+        None => fallback(),
+    }
 }
 
 /// Shell region that draws the builder chrome and hosts the legacy body leaf.
@@ -168,22 +170,16 @@ impl ShellRegion for BuilderShellRegion {
             let mut row = ui.row(0.0, Padding::ZERO);
             let sidebar_width = state.ui.sidebar_width.clamp(160.0, 520.0);
             let sidebar_ui = row.child_sized(vec2(sidebar_width, body_height));
-            let sidebar_ui = if pane_point_available() {
-                pane_point!(sidebar_ui, notwig_ext_core::SidebarEp).unwrap_or_else(|_| {
+            let sidebar_ui = draw_point(
+                sidebar_ui,
+                |cx, ui| cx.extension(notwig_ext_core::SidebarEp).draw(ui),
+                || {
                     row.child_at(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
                         vec2(SIDEBAR_WIDTH, body_height),
                     ))
-                })
-            } else {
-                match notwig_ext_core::block_on(sidebar.draw(state, sidebar_ui)) {
-                    Ok(sidebar_ui) => sidebar_ui,
-                    Err(_error) => row.child_at(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        vec2(SIDEBAR_WIDTH, body_height),
-                    )),
-                }
-            };
+                },
+            );
             row.add(sidebar_ui);
             let mut divider = row.child_sized(vec2(6.0, body_height));
             let divider_response = notwig_ui::widgets::resize_handle_axis(
@@ -294,22 +290,16 @@ impl ShellRegion for BuilderShellRegion {
                 && arranger_height > 40.0
             {
                 let arranger_ui = main.child_sized(vec2(main_width, arranger_height));
-                let arranger_ui = if pane_point_available() {
-                    pane_point!(arranger_ui, notwig_ext_core::ArrangerEp).unwrap_or_else(|_| {
+                let arranger_ui = draw_point(
+                    arranger_ui,
+                    |cx, ui| cx.extension(notwig_ext_core::ArrangerEp).draw(ui),
+                    || {
                         main.child_at(egui::Rect::from_min_size(
                             egui::Pos2::ZERO,
                             vec2(main_width, arranger_height),
                         ))
-                    })
-                } else {
-                    match notwig_ext_core::block_on(arranger.draw(state, arranger_ui)) {
-                        Ok(arranger_ui) => arranger_ui,
-                        Err(_error) => main.child_at(egui::Rect::from_min_size(
-                            egui::Pos2::ZERO,
-                            vec2(main_width, arranger_height),
-                        )),
-                    }
-                };
+                    },
+                );
                 main.add(arranger_ui);
             }
             if editor_height > 0.0 {
@@ -331,88 +321,58 @@ impl ShellRegion for BuilderShellRegion {
                     && automation_open
                 {
                     let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                    if pane_point_available() {
-                        pane_point!(editor_ui, notwig_ext_core::AutomationEditorEp).unwrap_or_else(
-                            |_| {
-                                main.child_at(egui::Rect::from_min_size(
-                                    egui::Pos2::ZERO,
-                                    vec2(main_width, editor_height),
-                                ))
-                            },
-                        )
-                    } else {
-                        match notwig_ext_core::block_on(automation_editor.draw(state, editor_ui)) {
-                            Ok(editor_ui) => editor_ui,
-                            Err(_error) => main.child_at(egui::Rect::from_min_size(
-                                egui::Pos2::ZERO,
-                                vec2(main_width, editor_height),
-                            )),
-                        }
-                    }
-                } else if let Some(device_editor) = self.device_editor.clone()
-                    && device_open
-                {
-                    let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                    if pane_point_available() {
-                        pane_point!(editor_ui, notwig_ext_core::DeviceEditorEp).unwrap_or_else(
-                            |_| {
-                                main.child_at(egui::Rect::from_min_size(
-                                    egui::Pos2::ZERO,
-                                    vec2(main_width, editor_height),
-                                ))
-                            },
-                        )
-                    } else {
-                        match notwig_ext_core::block_on(device_editor.draw(state, editor_ui)) {
-                            Ok(editor_ui) => editor_ui,
-                            Err(_error) => main.child_at(egui::Rect::from_min_size(
-                                egui::Pos2::ZERO,
-                                vec2(main_width, editor_height),
-                            )),
-                        }
-                    }
-                } else if let Some(audio_editor) = self.audio_editor.clone()
-                    && audio_open
-                {
-                    let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                    if pane_point_available() {
-                        pane_point!(editor_ui, notwig_ext_core::AudioEditorEp).unwrap_or_else(
-                            |_| {
-                                main.child_at(egui::Rect::from_min_size(
-                                    egui::Pos2::ZERO,
-                                    vec2(main_width, editor_height),
-                                ))
-                            },
-                        )
-                    } else {
-                        match notwig_ext_core::block_on(audio_editor.draw(state, editor_ui)) {
-                            Ok(editor_ui) => editor_ui,
-                            Err(_error) => main.child_at(egui::Rect::from_min_size(
-                                egui::Pos2::ZERO,
-                                vec2(main_width, editor_height),
-                            )),
-                        }
-                    }
-                } else if let Some(midi_editor) = self.midi_editor.clone()
-                    && midi_open
-                {
-                    let editor_ui = main.child_sized(vec2(main_width, editor_height));
-                    if pane_point_available() {
-                        pane_point!(editor_ui, notwig_ext_core::MidiEditorEp).unwrap_or_else(|_| {
+                    draw_point(
+                        editor_ui,
+                        |cx, ui| cx.extension(notwig_ext_core::AutomationEditorEp).draw(ui),
+                        || {
                             main.child_at(egui::Rect::from_min_size(
                                 egui::Pos2::ZERO,
                                 vec2(main_width, editor_height),
                             ))
-                        })
-                    } else {
-                        match notwig_ext_core::block_on(midi_editor.draw(state, editor_ui)) {
-                            Ok(editor_ui) => editor_ui,
-                            Err(_error) => main.child_at(egui::Rect::from_min_size(
+                        },
+                    )
+                } else if let Some(device_editor) = self.device_editor.clone()
+                    && device_open
+                {
+                    let editor_ui = main.child_sized(vec2(main_width, editor_height));
+                    draw_point(
+                        editor_ui,
+                        |cx, ui| cx.extension(notwig_ext_core::DeviceEditorEp).draw(ui),
+                        || {
+                            main.child_at(egui::Rect::from_min_size(
                                 egui::Pos2::ZERO,
                                 vec2(main_width, editor_height),
-                            )),
-                        }
-                    }
+                            ))
+                        },
+                    )
+                } else if let Some(audio_editor) = self.audio_editor.clone()
+                    && audio_open
+                {
+                    let editor_ui = main.child_sized(vec2(main_width, editor_height));
+                    draw_point(
+                        editor_ui,
+                        |cx, ui| cx.extension(notwig_ext_core::AudioEditorEp).draw(ui),
+                        || {
+                            main.child_at(egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                vec2(main_width, editor_height),
+                            ))
+                        },
+                    )
+                } else if let Some(midi_editor) = self.midi_editor.clone()
+                    && midi_open
+                {
+                    let editor_ui = main.child_sized(vec2(main_width, editor_height));
+                    draw_point(
+                        editor_ui,
+                        |cx, ui| cx.extension(notwig_ext_core::MidiEditorEp).draw(ui),
+                        || {
+                            main.child_at(egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                vec2(main_width, editor_height),
+                            ))
+                        },
+                    )
                 } else {
                     main.child_at(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
@@ -437,12 +397,22 @@ impl ShellRegion for BuilderShellRegion {
                 notwig_ui::widgets::tooltip(&mut handle, &handle_response, "Drag down to close");
                 main.add(handle);
             }
-            if pane_point_available() && extension_panel.is_some() {
+            if extension_panel.is_some() {
                 let panel_ui = main.child_sized(vec2(main_width, extension_height));
-                if let Ok(panel_ui) = pane_point!(panel_ui, notwig_ext_core::ExtensionBottomPanelEp)
-                {
-                    main.add(panel_ui);
-                }
+                let panel_ui = draw_point(
+                    panel_ui,
+                    |cx, ui| {
+                        cx.extension(notwig_ext_core::ExtensionBottomPanelEp)
+                            .draw(ui)
+                    },
+                    || {
+                        main.child_at(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            vec2(main_width, extension_height),
+                        ))
+                    },
+                );
+                main.add(panel_ui);
             } else if let Some(panel_id) = extension_panel {
                 let theme = Theme::default();
                 let mut panel = main.child_sized(vec2(main_width, extension_height));
@@ -476,22 +446,16 @@ impl ShellRegion for BuilderShellRegion {
             ui.add(row);
         } else if let Some(arranger) = self.arranger.clone() {
             let arranger_ui = ui.child_sized(vec2(available.x, body_height));
-            let arranger_ui = if pane_point_available() {
-                pane_point!(arranger_ui, notwig_ext_core::ArrangerEp).unwrap_or_else(|_| {
+            let arranger_ui = draw_point(
+                arranger_ui,
+                |cx, ui| cx.extension(notwig_ext_core::ArrangerEp).draw(ui),
+                || {
                     ui.child_at(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
                         vec2(available.x, body_height),
                     ))
-                })
-            } else {
-                match notwig_ext_core::block_on(arranger.draw(state, arranger_ui)) {
-                    Ok(arranger_ui) => arranger_ui,
-                    Err(_error) => ui.child_at(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        vec2(available.x, body_height),
-                    )),
-                }
-            };
+                },
+            );
             ui.add(arranger_ui);
         }
         // The body panes overflow their allocated rect by a few pixels in

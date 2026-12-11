@@ -20,29 +20,7 @@ pub trait TopBar {
 #[teilbar_ext::teilbar_ext_point(PACK, TopBar, count = 1)]
 pub struct TopBarEp;
 
-/// Default host implementation of the top toolbar.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CoreTopBar;
-
-impl TopBar for CoreTopBar {
-    async fn draw(
-        &self,
-        cx: &::teilbar_ext::Cx,
-        mut ui: teilbar_ui::UiBuilder,
-    ) -> Result<teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
-        let drawer = cx
-            .state::<crate::PaneDrawers>()
-            .and_then(|drawers| drawers.top_bar.clone());
-        ::core::future::ready(()).await;
-        if let Some(drawer) = drawer {
-            drawer.draw(&mut ui);
-        }
-        Ok(ui)
-    }
-}
-
-/// Registers the top toolbar point.
+/// Registers the top bar point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(TopBarEp);
-    pack.adds(TopBarEp, || CoreTopBar);
 }

@@ -1,9 +1,10 @@
 //! Frame-scoped context for core pane extensions.
 //!
-//! The host publishes an [`UiFrameState`] snapshot into the runtime's
-//! [`SharedState`] and installs the current [`Cx`] for the frame. Pane
-//! implementations read both through `Cx::state` and `current_cx`, so their
-//! drawing goes through their extension point instead of a host callback.
+//! Frame-scoped host state for extensions.
+//!
+//! Extensions may install a borrowed `CoreUiState` for the duration of a draw
+//! and read it through [`core_ui_state`]. Use this only when the drawing
+//! contract genuinely needs host state.
 
 use std::cell::RefCell;
 
@@ -30,57 +31,9 @@ pub fn current_cx() -> Option<Cx> {
     CURRENT_CX.with(|slot| slot.borrow().clone())
 }
 
-/// Serialized snapshot of the host state a core pane may need to draw.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct UiFrameState {
-    /// Project name shown in the app bar.
-    pub project_name: String,
-    /// Project tempo.
-    pub tempo_bpm: f32,
-    /// Whether transport is running.
-    pub playing: bool,
-    /// Playhead position in beats.
-    pub playhead_beats: f64,
-    /// Current CPU load percentage, when available.
-    pub cpu_load: Option<f32>,
-    /// Current status line.
-    pub status: Option<String>,
-    /// Readout of the running audio engine.
-    pub engine_readout: String,
-    /// Whether the sidebar is shown.
-    pub show_info: bool,
-    /// Whether the command palette is open.
-    pub show_command_palette: bool,
-}
-
 /// Marker key for the host's borrowed UI frame state.
 #[derive(Debug, Clone, Copy)]
 pub struct CoreUiStateKey;
-
-/// Draws one pane using host state that cannot cross the ABI boundary.
-///
-/// Implementations are published by the host in [`PaneDrawers`] and invoked by
-/// the default pane extensions through their Teilbar points.
-pub trait PaneDrawer: Send + Sync {
-    fn draw(&self, ui: &mut teilbar_ui::UiBuilder);
-}
-
-/// Registered host drawers, keyed by pane.
-#[derive(Clone, Default)]
-pub struct PaneDrawers {
-    pub sidebar: Option<std::sync::Arc<dyn PaneDrawer>>,
-    pub arranger: Option<std::sync::Arc<dyn PaneDrawer>>,
-    pub audio_editor: Option<std::sync::Arc<dyn PaneDrawer>>,
-    pub midi_editor: Option<std::sync::Arc<dyn PaneDrawer>>,
-    pub device_editor: Option<std::sync::Arc<dyn PaneDrawer>>,
-    pub automation_editor: Option<std::sync::Arc<dyn PaneDrawer>>,
-    pub windows: Option<std::sync::Arc<dyn PaneDrawer>>,
-    pub extension_bottom_panel: Option<std::sync::Arc<dyn PaneDrawer>>,
-    pub app_bar: Option<std::sync::Arc<dyn PaneDrawer>>,
-    pub top_bar: Option<std::sync::Arc<dyn PaneDrawer>>,
-    pub status_bar: Option<std::sync::Arc<dyn PaneDrawer>>,
-    pub command_palette: Option<std::sync::Arc<dyn PaneDrawer>>,
-}
 
 /// Installs a borrowed host state pointer for the duration of `draw`.
 ///

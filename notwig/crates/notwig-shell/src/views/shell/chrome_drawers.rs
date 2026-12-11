@@ -1,7 +1,7 @@
 //! Exact host drawing for the shell chrome panes, invoked through extension points.
 
 use egui::emath::{Pos2, Rect, Vec2, vec2};
-use notwig_ext_core::{PaneDrawer, core_ui_state};
+use notwig_ext_core::core_ui_state;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 use teilbar_ui::UiBuilder;
@@ -228,8 +228,8 @@ fn project_display_name(doc: &notwig_core::ProjectDoc, runtime: &crate::RuntimeV
 /// Exact drawing for the appbar pane.
 pub(crate) struct AppBarDrawer;
 
-impl PaneDrawer for AppBarDrawer {
-    fn draw(&self, ui: &mut UiBuilder) {
+impl AppBarDrawer {
+    pub(crate) fn draw(&self, ui: &mut UiBuilder) {
         core_ui_state::<CoreUiState<'_>, _>(|state| {
             let width = ui.available_size().x;
 
@@ -361,8 +361,8 @@ impl PaneDrawer for AppBarDrawer {
 /// Exact drawing for the topbar pane.
 pub(crate) struct TopBarDrawer;
 
-impl PaneDrawer for TopBarDrawer {
-    fn draw(&self, ui: &mut UiBuilder) {
+impl TopBarDrawer {
+    pub(crate) fn draw(&self, ui: &mut UiBuilder) {
         core_ui_state::<CoreUiState<'_>, _>(|state| {
             let width = ui.available_size().x;
 
@@ -600,8 +600,8 @@ impl PaneDrawer for TopBarDrawer {
 /// Exact drawing for the statusbar pane.
 pub(crate) struct StatusBarDrawer;
 
-impl PaneDrawer for StatusBarDrawer {
-    fn draw(&self, ui: &mut UiBuilder) {
+impl StatusBarDrawer {
+    pub(crate) fn draw(&self, ui: &mut UiBuilder) {
         core_ui_state::<CoreUiState<'_>, _>(|state| {
             let width = ui.available_size().x;
 
@@ -692,8 +692,8 @@ impl PaneDrawer for StatusBarDrawer {
 /// Exact drawing for the windows pane.
 pub(crate) struct WindowsDrawer;
 
-impl PaneDrawer for WindowsDrawer {
-    fn draw(&self, ui: &mut UiBuilder) {
+impl WindowsDrawer {
+    pub(crate) fn draw(&self, ui: &mut UiBuilder) {
         core_ui_state::<CoreUiState<'_>, _>(|state| {
             let theme = Theme::default();
             recovery_window(ui, state);
@@ -1883,8 +1883,8 @@ impl PaneDrawer for WindowsDrawer {
 /// Exact drawing for the commandpalette pane.
 pub(crate) struct CommandPaletteDrawer;
 
-impl PaneDrawer for CommandPaletteDrawer {
-    fn draw(&self, ui: &mut UiBuilder) {
+impl CommandPaletteDrawer {
+    pub(crate) fn draw(&self, ui: &mut UiBuilder) {
         core_ui_state::<CoreUiState<'_>, _>(|state| {
             state
                 .ui
