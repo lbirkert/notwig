@@ -487,7 +487,7 @@ impl PaneDrawer for TopBarDrawer {
             }
 
             let left_used = 8.0 + 64.0 + 4.0 + 5.0 * 30.0 + 8.0;
-            let engine_gap = (width * 0.5 - 190.0 - left_used).max(8.0);
+            let engine_gap = (width * 0.5 - 226.0 - left_used).max(8.0);
             row.spacer(vec2(engine_gap, 0.0));
             let mut engine = row.stack(Padding::ZERO);
             let engine_size = vec2(400.0, 30.0);
@@ -559,26 +559,26 @@ impl PaneDrawer for TopBarDrawer {
                 "top.denominator".to_owned(),
                 (denominator_index, denominator_open),
             );
-            if width > 800.0 {
-                engine_row.label_with_style(
-                    crate::format_beats(
-                        state.runtime.playhead,
-                        state.doc.meta.bar_length(),
-                        state.doc.meta.beat_length(),
-                    ),
-                    UiTextStyle {
-                        font: UiFont::monospace(11.0),
-                        color: blue(),
-                    },
-                );
-                engine_row.label_with_style(
-                    position_text(state.runtime.playhead, state.doc.meta.tempo_bpm),
-                    UiTextStyle {
-                        font: UiFont::monospace(11.0),
-                        color: blue(),
-                    },
-                );
-            }
+            vertical_separator(&mut engine_row, 16.0);
+            let mut readouts = engine_row.column(0.0, Padding::ZERO);
+            let readout_style = UiTextStyle {
+                font: UiFont::monospace(11.0),
+                color: blue(),
+            };
+            readouts.label_with_style(
+                crate::format_beats(
+                    state.runtime.playhead,
+                    state.doc.meta.bar_length(),
+                    state.doc.meta.beat_length(),
+                ),
+                readout_style.clone(),
+            );
+            readouts.label_with_style(
+                position_text(state.runtime.playhead, state.doc.meta.tempo_bpm),
+                readout_style,
+            );
+            engine_row.add(readouts);
+            vertical_separator(&mut engine_row, 16.0);
             engine.add(engine_row);
             engine.set_min_size(engine_size);
             row.add(engine);
