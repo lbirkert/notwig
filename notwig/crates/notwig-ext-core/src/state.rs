@@ -97,5 +97,5 @@ impl AppStateExtension for CoreAppState {
 
 pub fn load(pack: &mut ::teilbar::prelude::ExtensionPack) {
     pack.defines(AppStateEp);
-    pack.adds(AppStateEp, || CoreAppState);
+    pack.adds(AppStateEp, CoreAppState::default);
 }
