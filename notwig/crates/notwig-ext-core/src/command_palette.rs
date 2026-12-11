@@ -27,7 +27,7 @@ impl CommandPalette for CoreCommandPalette {
         _cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        crate::chrome_drawers::CommandPaletteDrawer::draw(&mut ui);
+        crate::drawers::CommandPaletteDrawer::draw(&mut ui);
         Ok(ui)
     }
 }

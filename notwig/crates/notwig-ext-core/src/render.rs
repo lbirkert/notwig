@@ -27,7 +27,7 @@ impl Render for CoreRender {
         _cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        crate::chrome::chrome_drawers::RenderDrawer::draw(&mut ui);
+        crate::drawers::RenderDrawer::draw(&mut ui);
         Ok(ui)
     }
 }

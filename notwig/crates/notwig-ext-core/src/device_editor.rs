@@ -199,7 +199,7 @@ impl CoreDeviceEditor {
                         cards.iter().find(|(_, rect)| rect.contains(pointer))
                     && let Some(origin) = chain.devices.iter().position(|id| id == drag_id)
                 {
-                    state.ui.device_drag = Some(crate::chrome::DeviceDragState {
+                    state.ui.device_drag = Some(crate::DeviceDragState {
                         device_id: *drag_id,
                         chain_id: track.main_chain,
                         origin,

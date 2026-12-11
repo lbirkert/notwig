@@ -27,7 +27,7 @@ impl DspLoad for CoreDspLoad {
         _cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        crate::chrome::chrome_drawers::DspLoadDrawer::draw(&mut ui);
+        crate::drawers::DspLoadDrawer::draw(&mut ui);
         Ok(ui)
     }
 }

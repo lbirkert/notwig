@@ -24,7 +24,7 @@ impl AppBar for CoreAppBar {
         _cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        crate::chrome_drawers::AppBarDrawer::draw(&mut ui);
+        crate::drawers::AppBarDrawer::draw(&mut ui);
         Ok(ui)
     }
 }

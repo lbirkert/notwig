@@ -50,17 +50,18 @@ pub fn open_device_browser(
     ui.open_device_browser(track_id, chain_id, index);
 }
 
+pub use crate::app_ui_state::AppUiState;
 pub use crate::arranger::BuilderArrangerRegion;
 pub use crate::arranger::edit::{clamp_node_shift, paste_target};
 pub use crate::audio_editor::{AUDIO_SUB_EDITOR_LEAF_PREFIX, BuilderAudioEditorRegion};
 pub use crate::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
 pub use crate::automation::AutomationEditorState;
 pub use crate::automation_editor::BuilderAutomationEditorRegion;
-pub use crate::chrome::{AppUiState, SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH};
 pub use crate::device_editor::{BuilderDeviceEditorRegion, DEVICE_PANEL_LEAF_PREFIX};
 pub use crate::midi_editor::BuilderMidiEditorRegion;
 pub use crate::midi_editor::MidiEditorState;
 pub use crate::settings::SettingsCategory;
+pub use crate::shell_region::{SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH};
 pub use crate::sidebar::BuilderSidebarRegion;
 pub use crate::state::{
     EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
@@ -101,9 +102,9 @@ pub fn update_ui_assets(pixels_per_point: f32) {
 
 #[doc(hidden)]
 pub mod test_api {
-    pub use crate::chrome::test_api as shell;
     pub use crate::shell::fine_drag::test_api as fine_drag;
     pub use crate::shell::line_editor::test_api as line_editor;
+    pub use crate::shell::test_api as shell;
     pub use crate::shell::waveform::test_api as waveform;
     pub use crate::shell::widgets::drop_target::test_api as drop_target;
     pub use crate::shell::widgets::test_api as widgets;

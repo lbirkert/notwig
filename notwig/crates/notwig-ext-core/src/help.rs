@@ -27,7 +27,7 @@ impl Help for CoreHelp {
         _cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        crate::chrome::chrome_drawers::HelpDrawer::draw(&mut ui);
+        crate::drawers::HelpDrawer::draw(&mut ui);
         Ok(ui)
     }
 }

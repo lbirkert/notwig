@@ -27,7 +27,7 @@ impl Windows for CoreWindows {
         _cx: &::teilbar_ext::ExtensionContext,
         mut ui: ::teilbar_ui::UiBuilder,
     ) -> Result<::teilbar_ui::UiBuilder, ::teilbar_ext::ExtensionError> {
-        crate::chrome_drawers::WindowsDrawer::draw(&mut ui);
+        crate::drawers::WindowsDrawer::draw(&mut ui);
         Ok(ui)
     }
 }

@@ -27,7 +27,7 @@ impl Notifications for CoreNotifications {
         _cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        crate::chrome::chrome_drawers::NotificationsDrawer::draw(&mut ui);
+        crate::drawers::NotificationsDrawer::draw(&mut ui);
         Ok(ui)
     }
 }

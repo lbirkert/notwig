@@ -46,26 +46,26 @@ impl App for CoreApp {
             // The top bar row overshoots its visual 28px rect by 12px of padding;
             // rewind the cursor so the gap and body land on baseline rows.
             let overshoot = (ui.min_rect().bottom()
-                - crate::chrome::region::APP_BAR_HEIGHT
-                - crate::chrome::region::TOP_BAR_HEIGHT)
+                - crate::shell_region::APP_BAR_HEIGHT
+                - crate::shell_region::TOP_BAR_HEIGHT)
                 .max(0.0);
             let chrome_clip = ui.clip_rect();
             ui.translate_layout(vec2(0.0, -overshoot));
             ui.set_clip_rect(chrome_clip);
-            let mut gap = ui.child_sized(vec2(available.x, crate::chrome::region::TOP_GAP_HEIGHT));
-            gap.set_min_size(vec2(available.x, crate::chrome::region::TOP_GAP_HEIGHT));
+            let mut gap = ui.child_sized(vec2(available.x, crate::shell_region::TOP_GAP_HEIGHT));
+            gap.set_min_size(vec2(available.x, crate::shell_region::TOP_GAP_HEIGHT));
             gap.paint_rect_filled(
                 Rect::from_min_size(
                     Pos2::ZERO,
-                    vec2(available.x, crate::chrome::region::TOP_GAP_HEIGHT),
+                    vec2(available.x, crate::shell_region::TOP_GAP_HEIGHT),
                 ),
                 UiColor::rgba(0, 0, 0, 255),
                 0.0,
             );
             ui.add(gap);
             let body_height = (available.y
-                - crate::chrome::region::SHELL_TOP_HEIGHT
-                - crate::chrome::region::STATUS_BAR_HEIGHT)
+                - crate::shell_region::SHELL_TOP_HEIGHT
+                - crate::shell_region::STATUS_BAR_HEIGHT)
                 .max(0.0);
             if state.show_info {
                 ui_scope!(ui.row(0.0, Padding::ZERO), {
@@ -76,7 +76,7 @@ impl App for CoreApp {
                             .unwrap_or_else(|_| {
                                 ui.child_at(egui::Rect::from_min_size(
                                     egui::Pos2::ZERO,
-                                    vec2(crate::chrome::region::SIDEBAR_WIDTH, body_height),
+                                    vec2(crate::shell_region::SIDEBAR_WIDTH, body_height),
                                 ))
                             });
                     ui.add(sidebar_ui);
@@ -137,7 +137,7 @@ impl App for CoreApp {
                         let stored_extension_height = if state.extension_panel_height > 0.0 {
                             state.extension_panel_height
                         } else {
-                            crate::chrome::region::EXTENSION_PANEL_HEIGHT
+                            crate::shell_region::EXTENSION_PANEL_HEIGHT
                         };
                         let extension_height = if extension_panel.is_some() {
                             stored_extension_height.clamp(100.0, (body_height - 240.0).max(100.0))
@@ -151,13 +151,13 @@ impl App for CoreApp {
                         }
                         let editor_open = device_open || automation_open || audio_open || midi_open;
                         let preferred_height = if device_open {
-                            crate::chrome::region::DEVICE_EDITOR_HEIGHT
+                            crate::shell_region::DEVICE_EDITOR_HEIGHT
                         } else if automation_open {
-                            crate::chrome::region::AUTOMATION_EDITOR_HEIGHT
+                            crate::shell_region::AUTOMATION_EDITOR_HEIGHT
                         } else if midi_open {
-                            crate::chrome::region::MIDI_EDITOR_HEIGHT
+                            crate::shell_region::MIDI_EDITOR_HEIGHT
                         } else {
-                            crate::chrome::region::AUDIO_EDITOR_HEIGHT
+                            crate::shell_region::AUDIO_EDITOR_HEIGHT
                         };
                         let stored_height = if state.editor_panel_height > 0.0 {
                             state.editor_panel_height
@@ -328,7 +328,7 @@ impl App for CoreApp {
             // The body panes overflow their allocated rect by a few pixels in
             // flow; rewind so the status bar begins on the baseline row.
             let body_overflow =
-                (ui.min_rect().bottom() - crate::chrome::region::SHELL_TOP_HEIGHT - body_height)
+                (ui.min_rect().bottom() - crate::shell_region::SHELL_TOP_HEIGHT - body_height)
                     .max(0.0);
             let body_clip = ui.clip_rect();
             ui.translate_layout(vec2(0.0, -body_overflow));

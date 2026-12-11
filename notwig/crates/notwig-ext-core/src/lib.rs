@@ -66,21 +66,20 @@ pub mod device;
 pub mod device_browser;
 pub mod device_editor;
 pub mod device_panel;
+pub mod drawers;
 pub mod dsp_load;
 pub mod extension_bottom_panel;
 pub mod extensions;
 pub mod shell;
+pub mod shell_region;
 pub use shell::*;
 pub use state::{AppStateData, AppStateEp, AppStateExtension, CoreAppState};
 pub mod state;
 
 pub mod info;
 
-pub mod chrome;
-
 pub mod automation;
 
-pub(crate) use chrome::chrome_drawers;
 pub use extensions::target;
 pub mod frame;
 pub mod help;

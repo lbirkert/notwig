@@ -6,14 +6,14 @@ use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 use teilbar_ui::UiBuilder;
 
-use super::region::{
-    APP_BAR_HEIGHT, TOP_BAR_HEIGHT, device_browser_window, draw_window, draw_window_closable,
-    recovery_window,
-};
-use super::region::{settings_category_label, settings_nav_item};
 use crate::shell::intent::UiIntent;
 use crate::shell::ui_state::CoreUiState;
 use crate::shell::widgets::icons::Icon;
+use crate::shell_region::{
+    APP_BAR_HEIGHT, TOP_BAR_HEIGHT, device_browser_window, draw_window, draw_window_closable,
+    recovery_window,
+};
+use crate::shell_region::{settings_category_label, settings_nav_item};
 use crate::state::OpenedEditor;
 
 fn icon_style(theme: Theme, selected: bool) -> UiTextStyle {

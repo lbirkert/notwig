@@ -27,7 +27,7 @@ impl Settings for CoreSettings {
         _cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        crate::chrome::chrome_drawers::SettingsDrawer::draw(&mut ui);
+        crate::drawers::SettingsDrawer::draw(&mut ui);
         Ok(ui)
     }
 }

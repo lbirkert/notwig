@@ -2,7 +2,7 @@
 
 use notwig_core::ProjectDoc;
 
-use crate::chrome::AppUiState;
+pub use crate::app_ui_state::AppUiState;
 use crate::shell::runtime::RuntimeView;
 
 /// Borrowed application state for one core-extension frame.
