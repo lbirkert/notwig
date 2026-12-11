@@ -35,7 +35,7 @@ eframe = { version = "0.32", default-features = false, features = [
   "wayland",
   "wgpu",
 ] }
-egui = "0.32"
+egui = { version = "0.32", features = ["serde"] }
 cpal = { version = "0.18", features = ["wasm-bindgen"] }
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 mouse_position = "0.1"

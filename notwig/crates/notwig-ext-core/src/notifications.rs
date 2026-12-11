@@ -8,7 +8,6 @@ use crate::app::draw_window;
 use crate::shell::intent::UiIntent;
 use crate::state::ui_state::CoreUiState;
 use egui::emath::vec2;
-use notwig_ext_core::core_ui_state;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{UiFont, UiTextStyle};
 use teilbar::prelude::*;
@@ -32,11 +31,13 @@ pub struct CoreNotifications;
 impl Notifications for CoreNotifications {
     async fn draw(
         &self,
-        _cx: &ExtensionContext,
+        cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        self.draw_pane(&mut ui);
-        Ok(ui)
+        Ok(crate::with_app_state!(cx, |state| {
+            self.draw_pane(&mut ui, state);
+            Ok(ui)
+        }))
     }
 }
 
@@ -48,47 +49,45 @@ pub fn load(pack: &mut ExtensionPack) {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreNotifications {
-    fn draw_pane(&self, ui: &mut UiBuilder) {
-        core_ui_state::<CoreUiState<'_>, _>(|state| {
-            let theme = Theme::default();
-            let screen = state.ctx.screen_rect();
-            draw_window(
-                ui,
-                state,
-                "notifications",
-                "Notifications",
-                egui::Rect::from_min_size(
-                    egui::pos2(screen.center().x - 180.0, screen.top() + 120.0),
-                    vec2(360.0, 220.0),
-                ),
-                state.ui.show_notifications,
-                |ui, state| {
-                    if state.ui.state.notifications.is_empty() {
-                        ui.label_with_style(
-                            "No notifications.",
-                            UiTextStyle {
-                                font: UiFont::proportional(12.0),
-                                color: theme.text_muted,
-                            },
-                        );
-                    }
-                    for note in &state.ui.state.notifications {
-                        ui.label_with_style(
-                            note.message.clone(),
-                            UiTextStyle {
-                                font: UiFont::proportional(12.0),
-                                color: theme.text,
-                            },
-                        );
-                    }
-                    if ui.button_with_id("notifications.clear", "Clear").pressed() {
-                        state.ui.emit(UiIntent::ClearNotifications);
-                    }
-                    if ui.button_with_id("notifications.close", "Close").pressed() {
-                        state.ui.show_notifications = false;
-                    }
-                },
-            );
-        });
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+        let theme = Theme::default();
+        let screen = state.ctx.screen_rect();
+        draw_window(
+            ui,
+            state,
+            "notifications",
+            "Notifications",
+            egui::Rect::from_min_size(
+                egui::pos2(screen.center().x - 180.0, screen.top() + 120.0),
+                vec2(360.0, 220.0),
+            ),
+            state.ui.show_notifications,
+            |ui, state| {
+                if state.ui.state.notifications.is_empty() {
+                    ui.label_with_style(
+                        "No notifications.",
+                        UiTextStyle {
+                            font: UiFont::proportional(12.0),
+                            color: theme.text_muted,
+                        },
+                    );
+                }
+                for note in &state.ui.state.notifications {
+                    ui.label_with_style(
+                        note.message.clone(),
+                        UiTextStyle {
+                            font: UiFont::proportional(12.0),
+                            color: theme.text,
+                        },
+                    );
+                }
+                if ui.button_with_id("notifications.clear", "Clear").pressed() {
+                    state.ui.emit(UiIntent::ClearNotifications);
+                }
+                if ui.button_with_id("notifications.close", "Close").pressed() {
+                    state.ui.show_notifications = false;
+                }
+            },
+        );
     }
 }

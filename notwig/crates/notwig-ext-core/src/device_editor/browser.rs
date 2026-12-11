@@ -4,7 +4,7 @@ use notwig_core::{DeviceChainId, TrackId};
 
 use crate::shell::AppUiState;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DeviceBrowserState {
     pub track_id: TrackId,
     pub chain_id: DeviceChainId,

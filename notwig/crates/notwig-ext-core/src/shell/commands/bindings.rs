@@ -5,7 +5,7 @@ use notwig_ext_core::CommandDescriptor;
 
 use super::{COMMANDS, KeyChord, ShortcutCommand};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Shortcuts {
     bindings: BTreeMap<String, Vec<KeyChord>>,
     dirty: bool,

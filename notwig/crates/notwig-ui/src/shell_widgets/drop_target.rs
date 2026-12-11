@@ -7,7 +7,7 @@ use notwig_core::{ProjectDoc, TimeMus, TrackId, TrackKind};
 
 use notwig_core::DropAudioTarget;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DragPreview {
     pub path: PathBuf,
     pub target: DropAudioTarget,

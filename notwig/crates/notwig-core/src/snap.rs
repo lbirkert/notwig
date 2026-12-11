@@ -5,7 +5,9 @@ use crate::time::beats_to_time;
 /// Note-value relative to a whole note (e.g. `1/16` is a sixteenth note).
 ///
 /// `TimeMus` counts quarter notes, so a whole note is four beats.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct SnapLevel {
     numerator: u32,
     denominator: u32,
@@ -85,7 +87,7 @@ const ADAPTIVE_MIN_PIXELS: f32 = 40.0;
 const MAX_BAR_MULTIPLIER: i64 = 1024;
 
 /// Global snap configuration shared by every timeline editor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SnapSettings {
     /// Whether snapping is enabled for every editor.
     pub enabled: bool,

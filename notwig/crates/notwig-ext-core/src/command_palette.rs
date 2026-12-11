@@ -5,7 +5,6 @@
 
 use crate::PACK;
 use crate::state::ui_state::CoreUiState;
-use notwig_ext_core::core_ui_state;
 use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
 
@@ -27,11 +26,13 @@ pub struct CoreCommandPalette;
 impl CommandPalette for CoreCommandPalette {
     async fn draw(
         &self,
-        _cx: &ExtensionContext,
+        cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        self.draw_pane(&mut ui);
-        Ok(ui)
+        Ok(crate::with_app_state!(cx, |state| {
+            self.draw_pane(&mut ui, state);
+            Ok(ui)
+        }))
     }
 }
 
@@ -43,11 +44,9 @@ pub fn load(pack: &mut ExtensionPack) {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreCommandPalette {
-    fn draw_pane(&self, ui: &mut UiBuilder) {
-        core_ui_state::<CoreUiState<'_>, _>(|state| {
-            state
-                .ui
-                .command_palette_builder(ui, state.ctx, state.doc, state.runtime);
-        });
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut CoreUiState<'_>) {
+        state
+            .ui
+            .command_palette_builder(ui, state.ctx, state.doc, state.runtime);
     }
 }

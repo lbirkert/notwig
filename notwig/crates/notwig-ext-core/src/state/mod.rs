@@ -12,7 +12,7 @@ pub use notwig_core::selection::{ArrangerSelection as Selection, SelectionGroup,
 pub use ui_state::CoreUiState;
 pub use viewport::Viewport;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EditFocus {
     #[default]
     Timeline,
@@ -21,7 +21,7 @@ pub enum EditFocus {
     AutomationEditor,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum OpenedEditor {
     DeviceEditor,
     ClipEditor,
@@ -29,7 +29,7 @@ pub enum OpenedEditor {
     AutomationEditor,
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UiState {
     pub selection: Selection,
     pub viewport: Viewport,
@@ -55,20 +55,6 @@ impl UiState {
     }
 }
 
-/// Cloneable typed snapshot of the application state.
-#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
-pub struct AppStateData {
-    pub show_info: bool,
-    pub sidebar_width: f32,
-    pub extension_panel: Option<String>,
-    pub extension_panel_height: f32,
-    pub editor_panel_height: f32,
-    pub opened_editor: u8,
-    pub clip_editor: bool,
-    pub midi_editor: bool,
-    pub automation_editor: bool,
-}
-
 /// Extension point for reading and updating application state.
 #[teilbar::prelude::teilbar_ext_trait]
 pub trait AppStateExtension {
@@ -79,7 +65,7 @@ pub trait AppStateExtension {
 #[teilbar::prelude::teilbar_ext_point(crate::PACK, AppStateExtension, count = 1)]
 pub struct AppStateEp;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct CoreAppState {
     data: std::sync::Arc<std::sync::Mutex<AppStateData>>,
 }
@@ -127,7 +113,7 @@ use crate::shell::theme;
 /// `AppExtension::draw`, and regions read or mutate this container while
 /// building their `UiBuilder` trees.
 /// In-progress device drag in the device-editor chain.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct DeviceDragState {
     pub(crate) device_id: notwig_core::DeviceId,
     pub(crate) chain_id: notwig_core::DeviceChainId,
@@ -136,15 +122,15 @@ pub(crate) struct DeviceDragState {
     pub(crate) cards: Vec<(notwig_core::DeviceId, Rect)>,
 }
 
-pub struct AppUiState {
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub struct AppStateData {
     pub state: UiState,
     pub intents: Vec<UiIntent>,
     pub registry: DeviceRegistry,
-    pub(crate) device_panel_host: Option<Box<dyn notwig_ext_core::DevicePanelHost>>,
-    pub(crate) audio_sub_editor_host: Option<Box<dyn notwig_ext_core::AudioSubEditorHost>>,
-    pub(crate) bottom_panel_host: Option<Box<dyn notwig_ext_core::BottomPanelHost>>,
     pub(crate) extension_bottom_panel: Option<String>,
+    #[serde(skip)]
     pub(crate) extension_panel_textures: BTreeMap<String, BTreeMap<u64, egui::TextureHandle>>,
+    #[serde(skip)]
     pub(crate) last_extension_frames: BTreeMap<String, notwig_ext_core::PanelFrame>,
     pub(crate) extension_panel_keyboard: bool,
     pub(crate) extension_audio_sub_editors: Vec<notwig_ext_core::AudioSubEditorDescriptor>,
@@ -219,15 +205,15 @@ pub struct AppUiState {
     pub window_rects: BTreeMap<String, egui::Rect>,
 }
 
-impl Default for AppUiState {
+/// Backwards-compatible name for the full application UI state.
+pub type AppUiState = AppStateData;
+
+impl Default for AppStateData {
     fn default() -> Self {
         Self {
             state: UiState::default(),
             intents: Vec::new(),
             registry: notwig_core::dsp::stock_registry(),
-            device_panel_host: None,
-            audio_sub_editor_host: None,
-            bottom_panel_host: None,
             extension_bottom_panel: None,
             extension_panel_textures: BTreeMap::new(),
             last_extension_frames: BTreeMap::new(),
@@ -302,36 +288,11 @@ impl Default for AppUiState {
     }
 }
 
-impl AppUiState {
+impl AppStateData {
     /// Returns whether the command palette is currently open.
     #[must_use]
     pub fn command_palette_open(&self) -> bool {
         self.command_palette.is_some()
-    }
-
-    pub fn set_device_panel_host(
-        &mut self,
-        host: Option<Box<dyn notwig_ext_core::DevicePanelHost>>,
-    ) {
-        self.device_panel_host = host;
-        self.last_extension_frames.clear();
-        self.extension_panel_textures.clear();
-    }
-
-    pub fn set_audio_sub_editor_host(
-        &mut self,
-        host: Option<Box<dyn notwig_ext_core::AudioSubEditorHost>>,
-    ) {
-        self.audio_sub_editor_host = host;
-        self.extension_panel_textures.clear();
-    }
-
-    pub fn set_bottom_panel_host(
-        &mut self,
-        host: Option<Box<dyn notwig_ext_core::BottomPanelHost>>,
-    ) {
-        self.bottom_panel_host = host;
-        self.extension_panel_textures.clear();
     }
 
     pub(crate) fn open_settings(&mut self, runtime: &RuntimeView) {
@@ -756,20 +717,6 @@ pub mod test_api {
         editors: Vec<notwig_ext_core::AudioSubEditorDescriptor>,
     ) {
         ui.set_extension_audio_sub_editors(editors);
-    }
-
-    pub fn set_audio_sub_editor_host(
-        ui: &mut AppUiState,
-        host: Option<Box<dyn notwig_ext_core::AudioSubEditorHost>>,
-    ) {
-        ui.set_audio_sub_editor_host(host);
-    }
-
-    pub fn set_bottom_panel_host(
-        ui: &mut AppUiState,
-        host: Option<Box<dyn notwig_ext_core::BottomPanelHost>>,
-    ) {
-        ui.set_bottom_panel_host(host);
     }
 
     pub fn open_command_palette(ui: &mut AppUiState) {

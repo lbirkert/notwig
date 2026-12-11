@@ -29,13 +29,13 @@ pub struct CoreDeviceBrowser;
 impl DeviceBrowser for CoreDeviceBrowser {
     async fn draw(
         &self,
-        _cx: &ExtensionContext,
+        cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        crate::core_ui_state::<crate::shell::CoreUiState<'_>, _>(|state| {
+        Ok(crate::with_app_state!(cx, |state| {
             draw_device_browser(&mut ui, state);
-        });
-        Ok(ui)
+            Ok(ui)
+        }))
     }
 }
 

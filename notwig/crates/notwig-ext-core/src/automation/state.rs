@@ -8,7 +8,7 @@ use crate::state::Viewport;
 use notwig_ui::shell_widgets::line_editor::LineEditorState;
 
 /// In-progress point drag with frozen value/time mapping.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct AutomationDrag {
     pub(crate) last: egui::Pos2,
     pub(crate) min_time: f64,
@@ -18,7 +18,7 @@ pub(crate) struct AutomationDrag {
 }
 
 /// Persistent editor state for one whole-lane automation curve.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct AutomationEditorState {
     pub lane_id: AutomationLaneId,
     pub viewport: Viewport,

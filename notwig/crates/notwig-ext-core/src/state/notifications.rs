@@ -1,6 +1,6 @@
 use super::UiState;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum NotificationKind {
     Info,
     Warning,
@@ -15,7 +15,7 @@ const MAX_NOTIFICATIONS: usize = 64;
 /// Transient notifications expire after [`UiState::NOTIFICATION_TTL_SECONDS`]
 /// once [`UiState::expire_notifications`] is called. Persistent notifications
 /// (renders, imports, ...) stay until explicitly removed or completed.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Notification {
     pub kind: NotificationKind,
     pub message: String,

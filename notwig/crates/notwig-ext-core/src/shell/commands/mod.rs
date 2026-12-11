@@ -10,7 +10,7 @@ pub use catalog::{COMMANDS, CommandCategory, ShortcutCommand};
 pub use chord::KeyChord;
 pub use registry::CommandRegistry;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct ShortcutEditorState {
     pub(crate) capture: Option<String>,
     pub(crate) filter: String,

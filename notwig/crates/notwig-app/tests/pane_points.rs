@@ -19,6 +19,7 @@ fn labels(node: &PlacedNode, out: &mut Vec<String>) {
 fn runtime() -> Runtime {
     Runtime::builder(RuntimeConfig::default())
         .add_internal(PACK, notwig_ext_core::build)
+        .with_state(notwig_ext_core::HostUiContext::default())
         .build()
         .expect("runtime")
 }
@@ -27,8 +28,7 @@ fn runtime() -> Runtime {
 fn chrome_pane_point_draws_host_content() {
     use notwig_core::ids::{DeviceChain, Track};
     use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-    use notwig_ext_core::with_core_ui_state_ptr;
-    use notwig_ext_core::{AppUiState, CoreUiState, RuntimeView};
+    use notwig_ext_core::{AppStateEp, AppUiState, HostUiContext, RuntimeView};
     use uuid::Uuid;
 
     fn id<T>(n: u128) -> Id<T> {
@@ -49,27 +49,25 @@ fn chrome_pane_point_draws_host_content() {
         id::<DeviceChain>(100),
     )
     .unwrap();
-    let mut ui_state = AppUiState::default();
+    let ui_state = AppUiState::default();
     let runtime_view = RuntimeView::default();
     let ctx = egui::Context::default();
-    let mut state = CoreUiState {
-        ui: &mut ui_state,
-        doc: &doc,
-        runtime: &runtime_view,
-        ctx: &ctx,
-    };
-    let runtime = runtime();
+    let host = notwig_ext_core::HostUiContext::default();
+    host.set_frame(doc.clone(), runtime_view.clone(), ctx.clone());
+    let runtime = Runtime::builder(RuntimeConfig::default())
+        .add_internal(PACK, notwig_ext_core::build)
+        .with_state(host)
+        .build()
+        .expect("runtime");
     let cx = runtime.context();
+    block_on(cx.extension(AppStateEp).set(ui_state)).expect("seed state");
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(480.0, 300.0));
     let renderer = notwig_ui::Renderer::new(ctx.clone());
-    let state_ptr = (&raw mut state).cast::<()>();
-    let top = with_core_ui_state_ptr(state_ptr, || {
-        block_on(
-            cx.extension(TopBarEp)
-                .draw(UiBuilder::new(rect, UiInput::default())),
-        )
-        .expect("top bar draw")
-    });
+    let top = block_on(
+        cx.extension(TopBarEp)
+            .draw(UiBuilder::new(rect, UiInput::default())),
+    )
+    .expect("top bar draw");
     let scene = renderer.layout(&top.finish(), rect.size());
     let mut found = Vec::new();
     labels(&scene.root, &mut found);
@@ -129,8 +127,8 @@ fn core_pack_defines_and_implements_every_pane_point() {
 fn host_point_can_read_the_host_core_ui_state() {
     use notwig_core::ids::{DeviceChain, Track};
     use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-    use notwig_ext_core::{AppUiState, CoreUiState, RuntimeView};
-    use notwig_ext_core::{SidebarEp, core_ui_state, with_core_ui_state_ptr};
+    use notwig_ext_core::SidebarEp;
+    use notwig_ext_core::{AppStateEp, AppUiState, HostUiContext, RuntimeView};
     use uuid::Uuid;
 
     fn id<T>(n: u128) -> Id<T> {
@@ -151,29 +149,25 @@ fn host_point_can_read_the_host_core_ui_state() {
         id::<DeviceChain>(100),
     )
     .unwrap();
-    let runtime = runtime();
-    let mut ui_state = AppUiState::default();
+    let ui_state = AppUiState::default();
     let runtime_view = RuntimeView::default();
     let ctx = egui::Context::default();
-    let mut state = CoreUiState {
-        ui: &mut ui_state,
-        doc: &doc,
-        runtime: &runtime_view,
-        ctx: &ctx,
-    };
-
+    let host = HostUiContext::default();
+    host.set_frame(doc.clone(), runtime_view.clone(), ctx.clone());
+    let runtime = Runtime::builder(RuntimeConfig::default())
+        .add_internal(PACK, notwig_ext_core::build)
+        .with_state(host)
+        .build()
+        .expect("runtime");
     let cx = runtime.context();
+    block_on(cx.extension(AppStateEp).set(ui_state)).expect("seed state");
+
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 80.0));
-    let state_ptr = (&raw mut state).cast::<()>();
-    let builder = with_core_ui_state_ptr(state_ptr, || {
-        let name = core_ui_state::<CoreUiState<'_>, _>(|state| state.doc.meta.name.clone());
-        assert_eq!(name.as_deref(), Some("Borrowed State"));
-        block_on(
-            cx.extension(SidebarEp)
-                .draw(UiBuilder::new(rect, UiInput::default())),
-        )
-        .expect("sidebar draw")
-    });
+    let builder = block_on(
+        cx.extension(SidebarEp)
+            .draw(UiBuilder::new(rect, UiInput::default())),
+    )
+    .expect("sidebar draw");
 
     let renderer = notwig_ui::Renderer::new(ctx.clone());
     let scene = renderer.layout(&builder.finish(), rect.size());

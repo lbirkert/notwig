@@ -2,7 +2,7 @@
 
 /// Tracks one drag axis and switches between coarse and fine offsets without
 /// losing the motion that happened before Shift was pressed.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct FineDrag {
     started: bool,
     shift: bool,

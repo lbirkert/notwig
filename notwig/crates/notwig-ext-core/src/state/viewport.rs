@@ -2,7 +2,7 @@ use notwig_core::TimeMus;
 
 use notwig_ui::shell_widgets::beats_to_time;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Viewport {
     pub start: TimeMus,
     pub pixels_per_beat: f32,

@@ -24,13 +24,13 @@ pub struct CoreRecovery;
 impl Recovery for CoreRecovery {
     async fn draw(
         &self,
-        _cx: &ExtensionContext,
+        cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        crate::core_ui_state::<crate::shell::CoreUiState<'_>, _>(|state| {
+        Ok(crate::with_app_state!(cx, |state| {
             crate::app::recovery_window(&mut ui, state);
-        });
-        Ok(ui)
+            Ok(ui)
+        }))
     }
 }
 

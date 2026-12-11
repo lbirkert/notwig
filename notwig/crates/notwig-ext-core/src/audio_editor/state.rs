@@ -11,7 +11,7 @@ use notwig_ui::shell_widgets::line_editor::LineEditorState;
 use super::model::ClipLane;
 
 /// Active audio editor surface.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AudioSubEditor {
     /// Editable audio events on the clip timeline.
     #[default]
@@ -52,7 +52,7 @@ impl AudioSubEditor {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ClipEditorState {
     pub clip_id: ClipId,
     pub viewport: Viewport,
@@ -74,7 +74,7 @@ pub struct ClipEditorState {
 }
 
 #[doc(hidden)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SliceDragMode {
     Move,
     TrimStart,
@@ -82,7 +82,7 @@ pub enum SliceDragMode {
 }
 
 #[doc(hidden)]
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct SliceDrag {
     pub(crate) slice_id: SliceId,
     pub(crate) mode: SliceDragMode,
@@ -94,7 +94,7 @@ pub struct SliceDrag {
 }
 
 /// In-progress gain-curve point drag with frozen mapping.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct CurveDrag {
     pub(crate) last: egui::Pos2,
     pub(crate) time_span: f64,
@@ -102,21 +102,21 @@ pub(crate) struct CurveDrag {
 }
 
 #[doc(hidden)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ClipEdge {
     Start,
     End,
 }
 
 #[doc(hidden)]
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct ClipEdgeDrag {
     pub(crate) edge: ClipEdge,
     pub(crate) start_pointer: egui::Pos2,
     pub(crate) origin: RangeMus,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct BarDrag {
     pub(crate) start_pointer: egui::Pos2,
     pub(crate) origin: RangeMus,

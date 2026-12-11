@@ -24,14 +24,14 @@ pub struct CoreExtensionBottomPanel;
 impl ExtensionBottomPanel for CoreExtensionBottomPanel {
     async fn draw(
         &self,
-        _cx: &ExtensionContext,
+        cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let mut ui = ui;
         let size = ui.available_size();
-        crate::core_ui_state::<crate::shell::CoreUiState<'_>, _>(|state| {
+        Ok(crate::with_app_state!(cx, |state| {
             let Some(panel_id) = state.ui.extension_bottom_panel.clone() else {
-                return;
+                return Ok(ui);
             };
             let theme = crate::shell::Theme::default();
             ui_scope!(ui.column(4.0, crate::shell::Padding::same(6.0)), {
@@ -58,8 +58,8 @@ impl ExtensionBottomPanel for CoreExtensionBottomPanel {
                     egui::vec2(size.x - 12.0, (size.y - 44.0).max(1.0)),
                 );
             });
-        });
-        Ok(ui)
+            Ok(ui)
+        }))
     }
 }
 

@@ -29,7 +29,7 @@ pub trait Arranger {
 pub struct ArrangerEp;
 
 /// Core implementation: draws the arranger directly with
-/// the frame's scoped `CoreUiState`.
+/// the application state fetched through `AppStateEp`.
 #[derive(Debug, Clone, Default)]
 pub struct CoreArranger {
     press_origin: Arc<Mutex<Option<Pos2>>>,
@@ -48,17 +48,12 @@ pub struct CoreArranger {
 impl Arranger for CoreArranger {
     async fn draw(
         &self,
-        _cx: &ExtensionContext,
+        cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut slot = Some(ui);
-        let drawn = crate::core_ui_state::<crate::shell::CoreUiState<'_>, _>(|state| {
-            let ui = slot.take().expect("ui already taken");
-            Some(Ok(self.draw_region(state, ui)))
-        });
-        drawn
-            .flatten()
-            .unwrap_or_else(|| Ok(slot.take().expect("ui was not taken")))
+        Ok(crate::with_app_state!(cx, |state| {
+            Ok(self.draw_region(state, ui))
+        }))
     }
 }
 

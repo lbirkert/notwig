@@ -102,7 +102,7 @@ pub struct AudioClipData {
     pub slices_enabled: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AudioSlice {
     pub id: crate::ids::SliceId,
     pub start: TimeMus,

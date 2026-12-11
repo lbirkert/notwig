@@ -25,7 +25,9 @@ pub fn min_clip_span() -> TimeMus {
 pub trait EditKey: Copy + Ord + std::hash::Hash + Debug + 'static {}
 impl<T: Copy + Ord + std::hash::Hash + Debug + 'static> EditKey for T {}
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum EditorKind {
     Arranger,
     AudioClip,
@@ -33,7 +35,9 @@ pub enum EditorKind {
     Automation,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum ObjectKind {
     ClipMidi,
     ClipAudio,
@@ -144,7 +148,7 @@ impl std::fmt::Display for EditError {
 
 impl std::error::Error for EditError {}
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SelectionMode {
     Objects,
     Time,
@@ -252,7 +256,7 @@ pub struct Fragment<L, C> {
     pub content: C,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Extract<L, C> {
     pub domain: EditorKind,
     pub mode: SelectionMode,
@@ -261,7 +265,7 @@ pub struct Extract<L, C> {
     pub fragments: Vec<Extracted<L, C>>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Extracted<L, C> {
     pub lane: L,
     pub offset: TimeMus,

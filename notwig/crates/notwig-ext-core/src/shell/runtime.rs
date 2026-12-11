@@ -165,7 +165,7 @@ impl AudioChannelConfig {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct AudioSettingsValue {
     pub driver: String,
     pub device: String,

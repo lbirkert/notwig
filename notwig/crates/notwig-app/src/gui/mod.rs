@@ -821,43 +821,44 @@ impl eframe::App for NotwigApp {
             self.ui.registry.register(spec.clone());
         }
         self.ui.apply_selection(&self.workspace.selection);
-        let mut ui_host = teilbar_ui::UiHost::new(ctx.clone());
         let cx = if let Some(runtime) = self.extensions.runtime() {
             runtime.context()
         } else {
             let table = notwig_ext_core::SharedState::default();
+            table.set(notwig_ext_core::HostUiContext::default());
             let calls = notwig_ext_core::LocalRuntimeCalls::with_state(table);
             notwig_ext_core::ExtensionContext::new(0, std::sync::Arc::new(calls), 1)
         };
-        let frame = notwig_ext_core::with_current_cx(cx, || {
-            let ui = &mut self.ui;
-            let doc = &self.workspace.doc;
-            ui.prepare_frame(ctx, doc, &runtime);
-            let mut state = notwig_ext_core::CoreUiState {
-                ui,
-                doc,
-                runtime: &runtime,
-                ctx,
-            };
+        let host_ui = cx
+            .state::<notwig_ext_core::HostUiContext>()
+            .map(|host| (*host).clone())
+            .unwrap_or_default();
+        host_ui.set_frame(self.workspace.doc.clone(), runtime.clone(), ctx.clone());
+        self.ui.prepare_frame(ctx, &self.workspace.doc, &runtime);
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppStateEp)
+                .set(self.ui.clone()),
+        );
+        let mut ui_host = teilbar_ui::UiHost::new(ctx.clone());
+        let frame = {
             let rect = ctx.screen_rect();
-            let state_ptr = (&raw mut state).cast::<()>();
-            notwig_ext_core::with_core_ui_state_ptr(state_ptr, || {
-                ui_host.show(ctx, rect, |builder| {
-                    // Teilbar's host installs its own default assets at the start
-                    // of `show`; reinstall Notwig's fonts (including Lucide)
-                    // before any pane is built.
-                    notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
-                    let cx = notwig_ext_core::current_cx()
-                        .expect("root extension requires a frame context");
-                    match notwig_ext_core::block_on(
-                        cx.extension(notwig_ext_core::AppEp).draw(builder),
-                    ) {
-                        Ok(builder) => builder,
-                        Err(_) => teilbar_ui::UiBuilder::new(rect, teilbar_ui::UiInput::default()),
-                    }
-                })
+            ui_host.show(ctx, rect, |builder| {
+                // Teilbar's host installs its own default assets at the start
+                // of `show`; reinstall Notwig's fonts (including Lucide)
+                // before any pane is built.
+                notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
+                match notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppEp).draw(builder))
+                {
+                    Ok(builder) => builder,
+                    Err(_) => teilbar_ui::UiBuilder::new(rect, teilbar_ui::UiInput::default()),
+                }
             })
-        });
+        };
+        if let Ok(state) =
+            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppStateEp).get())
+        {
+            self.ui = state;
+        }
         let actions = frame.actions;
         let mut intents = std::mem::take(&mut self.ui.intents);
         let _ = frame.leaves;

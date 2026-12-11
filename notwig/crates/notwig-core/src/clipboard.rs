@@ -5,11 +5,13 @@ use crate::sequencer::AudioSlice;
 use crate::{CurvePoint, TrackId};
 
 /// Lane identity used by the audio clip editor's edit algebra.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct ClipLane;
 
 /// Clipboard payload shared by host views and extension clipboard providers.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Clipboard {
     /// No clipboard contents.
     #[default]

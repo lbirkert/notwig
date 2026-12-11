@@ -6,7 +6,7 @@ use notwig_ui::ui_layout::Padding;
 use teilbar::prelude::*;
 use ui_scope;
 
-use crate::state::ui_state::CoreUiState;
+use crate::state::OpenedEditor;
 
 /// Draws the app shell through a guest-owned `UiBuilder`.
 #[teilbar_ext_trait]
@@ -30,17 +30,21 @@ impl App for CoreApp {
         cx: &ExtensionContext,
         root: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let (opened_editor, clip_editor, midi_editor, automation_editor, extension_panel) =
-            crate::core_ui_state::<CoreUiState<'_>, _>(|state| {
-                (
-                    state.ui.currently_opened,
-                    state.ui.clip_editor.is_some(),
-                    state.ui.midi_editor.is_some(),
-                    state.ui.automation_editor.is_some(),
-                    state.ui.extension_bottom_panel.clone(),
-                )
-            })
-            .unwrap_or((None, false, false, false, None));
+        let (opened_editor, clip_editor, midi_editor, automation_editor, extension_panel): (
+            Option<OpenedEditor>,
+            bool,
+            bool,
+            bool,
+            Option<String>,
+        ) = crate::with_app_state_read!(cx, |state| {
+            Ok((
+                state.ui.currently_opened,
+                state.ui.clip_editor.is_some(),
+                state.ui.midi_editor.is_some(),
+                state.ui.automation_editor.is_some(),
+                state.ui.extension_bottom_panel.clone(),
+            ))
+        });
 
         let mut root = root;
         {
@@ -182,8 +186,9 @@ impl App for CoreApp {
                 {
                     root.add(child);
                 }
-                let _ = crate::core_ui_state::<CoreUiState<'_>, _>(|state| {
+                crate::with_app_state!(cx, |state| {
                     crate::app::layout::overlays(root, state);
+                    Ok(())
                 });
                 if let Ok(child) = cx
                     .extension(notwig_ext_core::WindowsEp)

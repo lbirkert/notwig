@@ -10,7 +10,7 @@ use notwig_ui::shell_widgets::beats_to_time;
 
 use super::model::Pitch;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MidiEditorState {
     pub clip_id: ClipId,
     pub viewport: Viewport,
@@ -29,19 +29,19 @@ pub struct MidiEditorState {
     pub(crate) initialized: bool,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct NoteClipboard {
     pub(crate) notes: Vec<NoteEntity>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum NoteDragMode {
     Move,
     ResizeStart,
     ResizeEnd,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(crate) struct NoteOrigin {
     pub(crate) id: NoteId,
     pub(crate) start: TimeMus,
@@ -49,7 +49,7 @@ pub(crate) struct NoteOrigin {
     pub(crate) pitch: u8,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct NoteDrag {
     pub(crate) note_id: NoteId,
     pub(crate) mode: NoteDragMode,
@@ -59,13 +59,13 @@ pub(crate) struct NoteDrag {
     pub(crate) origins: Vec<NoteOrigin>,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(crate) struct VelocityDrag {
     pub(crate) note_id: NoteId,
     pub(crate) origin_velocity: f32,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(crate) struct MarqueeDrag {
     pub(crate) origin_pointer: egui::Pos2,
     pub(crate) current_pointer: egui::Pos2,

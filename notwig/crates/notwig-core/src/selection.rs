@@ -11,7 +11,7 @@ use crate::sequencer::ClipPayload;
 use crate::time::RangeMus;
 
 /// An ordered selection group with a primary item.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SelectionGroup<T: Ord> {
     items: BTreeSet<T>,
     primary: Option<T>,
@@ -90,7 +90,7 @@ impl<T: Ord + Copy> SelectionGroup<T> {
 }
 
 /// A time range and the tracks it applies to.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TimeSelection {
     pub range: RangeMus,
     pub tracks: SelectionGroup<TrackId>,
@@ -103,7 +103,7 @@ impl TimeSelection {
 }
 
 /// Arranger and device selection.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ArrangerSelection {
     pub tracks: SelectionGroup<TrackId>,
     pub clips: SelectionGroup<ClipId>,

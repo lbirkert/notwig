@@ -51,7 +51,7 @@ impl Default for LineEditorConfig {
 }
 
 /// Persistent selection and gesture state for a line editor.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct LineEditorState {
     drag: Option<PointDrag>,
     segment: Option<SegmentDrag>,
@@ -75,7 +75,7 @@ impl LineEditorState {
 }
 
 /// Result of one line-editor frame.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub struct LineEditorResponse {
     /// The curve changed this frame.
     pub changed: bool,
@@ -85,7 +85,7 @@ pub struct LineEditorResponse {
     pub selection_changed: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 struct PointDrag {
     origin_pointer: Pos2,
     origin_curve: Curve,
@@ -98,7 +98,7 @@ struct PointDrag {
     changed: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 struct SegmentDrag {
     origin_pointer: Pos2,
     origin_curve: Curve,
@@ -108,13 +108,13 @@ struct SegmentDrag {
     changed: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum SegmentMode {
     Curvature,
     Move,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct MarqueeDrag {
     origin: Pos2,
     current: Pos2,

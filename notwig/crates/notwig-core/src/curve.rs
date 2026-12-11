@@ -15,7 +15,7 @@ pub const MIN_CURVATURE: f64 = -2.0;
 pub const MAX_CURVATURE: f64 = 2.0;
 
 /// One curve point.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CurvePoint {
     /// Time of the point.
     pub time: TimeMus,

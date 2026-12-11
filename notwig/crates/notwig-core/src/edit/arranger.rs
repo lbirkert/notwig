@@ -11,7 +11,7 @@ use crate::sequencer::{
 use crate::time::{Color, RangeMus, TimeMus};
 use crate::tracks::TrackKind;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ClipContent {
     pub kind: ClipKind,
     pub payload: ClipPayload,

@@ -7,7 +7,7 @@ use notwig_core::{
 };
 use notwig_ext_core::CommandContext;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum ExportFormat {
     #[default]
     Wav,
@@ -30,7 +30,7 @@ impl ExportFormat {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum ExportBitDepth {
     Int16,
     Int24,
@@ -38,7 +38,7 @@ pub enum ExportBitDepth {
     Float32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct ExportOptions {
     pub format: ExportFormat,
     pub bit_depth: ExportBitDepth,
@@ -47,7 +47,7 @@ pub struct ExportOptions {
     pub stems: bool,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum UiIntent {
     Play,
     Pause,

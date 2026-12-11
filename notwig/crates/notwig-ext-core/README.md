@@ -44,9 +44,10 @@ Shared drawing helpers live in `notwig-ui` (`area`, `timeline_grid`,
 This crate contains only extension traits, their points, registration helpers,
 and extension-boundary glue (ABI, manifests, panel frames).
 
-## Frame state
+## Application state
 
-The host publishes an `UiFrameState` snapshot into the runtime's `SharedState`
-each frame and installs the current `Cx` with `with_current_cx`. Pane extensions
-read it via `Cx::state::<UiFrameState>()`, which is how a pane can draw real
-content without receiving a borrowed `CoreUiState` through the ABI.
+The host publishes `HostUiContext` (document, runtime view, and egui context)
+through the runtime's `SharedState`. Pane extensions fetch the complete
+`AppStateData` with `AppStateEp` get/set and use `with_app_state!` to build a
+`CoreUiState` view for drawing. State is never passed through thread-local or
+raw-pointer frame scopes.

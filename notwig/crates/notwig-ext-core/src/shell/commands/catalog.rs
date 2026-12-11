@@ -3,7 +3,9 @@ use notwig_ext_core::CommandDescriptor;
 
 use super::KeyChord;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum ShortcutCommand {
     Quit,
     NewProject,

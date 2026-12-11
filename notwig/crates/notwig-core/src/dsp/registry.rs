@@ -4,7 +4,7 @@ use crate::SchemaVersion;
 
 use super::devices::DeviceSpec;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct DeviceRegistry {
     specs: BTreeMap<String, Vec<DeviceSpec>>,
 }

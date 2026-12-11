@@ -11,7 +11,7 @@ use crate::state::OpenedEditor;
 
 use super::AppUiState;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct CommandPaletteState {
     query: String,
     selected: usize,
