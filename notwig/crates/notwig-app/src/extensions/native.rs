@@ -7,7 +7,7 @@ use std::sync::mpsc;
 use super::device::TeilbarDeviceFactory;
 use super::panel::build_runtime as build_panel_runtime;
 use notwig_core::dsp::{DeviceFactory, DeviceSpec};
-use notwig_ext_core::CommandsEp;
+use notwig_ext_core::CommandKey;
 use notwig_ext_core::{
     AudioSubEditorDescriptor, CommandContext, CommandDescriptor, CommandEffect, ExtensionConfig,
     ExtensionIndexEntry, ExtensionInfo,
@@ -227,7 +227,7 @@ impl ExtensionManager {
             return Vec::new();
         };
         let cx = runtime.context();
-        let Ok(handles) = cx.extensions(CommandsEp) else {
+        let Ok(handles) = cx.extensions::<CommandKey<'_>>() else {
             return Vec::new();
         };
         handles
@@ -241,7 +241,7 @@ impl ExtensionManager {
             return Vec::new();
         };
         let cx = runtime.context();
-        let Ok(handles) = cx.extensions(notwig_ext_core::AudioSubEditorEp) else {
+        let Ok(handles) = cx.extensions_of(notwig_ext_core::AudioSubEditorEp) else {
             return Vec::new();
         };
         handles
@@ -261,7 +261,7 @@ impl ExtensionManager {
             .ok_or_else(|| "Extension host is not loaded.".to_owned())?;
         let cx = runtime.context();
         let handles = cx
-            .extensions(CommandsEp)
+            .extensions::<CommandKey<'_>>()
             .map_err(|error| error.to_string())?;
         for handle in handles {
             let descriptor = runtime

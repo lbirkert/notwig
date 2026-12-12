@@ -2,7 +2,7 @@
 
 use notwig_ext_core::commands::{CommandContext, CommandDescriptor, CommandEffect};
 use notwig_ext_core::{
-    AppEp, AudioEditorBottomPanelEp, AudioSubEditorEp, BottomPanelEp, Command, CommandsEp, PACK,
+    AppEp, AudioEditorBottomPanelEp, AudioSubEditorEp, BottomPanelEp, Command, CommandKey, PACK,
 };
 use teilbar::teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPoint};
 use teilbar::{Runtime, RuntimeConfig};
@@ -35,8 +35,14 @@ impl Command for Ping {
 }
 
 #[test]
-fn command_point_keeps_its_host_id_and_is_callable() {
-    assert_eq!(CommandsEp::id(), "notwig.core.commands_ep");
+fn command_key_is_addressable_and_enumerable() {
+    assert_eq!(
+        <CommandKey<'static> as ExtensionPoint>::target_id(&CommandKey("test.ping")),
+        teilbar::teilbar_ext::extension_key_target(
+            "test.ping",
+            <CommandKey<'static> as ExtensionPoint>::HASH
+        )
+    );
     assert_eq!(AppEp::id(), "notwig.core.app_ep");
     assert_eq!(BottomPanelEp::id(), "notwig.core.bottom_panel_ep");
     assert_eq!(AudioSubEditorEp::id(), "notwig.core.audio_sub_editor_ep");
@@ -47,13 +53,12 @@ fn command_point_keeps_its_host_id_and_is_callable() {
 
     let runtime = Runtime::builder(RuntimeConfig::default())
         .add_internal(PACK, |pack| {
-            pack.defines(CommandsEp);
-            pack.adds(CommandsEp, || Ping);
+            pack.adds(CommandKey("test.ping"), || Ping);
         })
         .build()
         .expect("runtime");
     let cx = runtime.context();
-    let command = cx.extension(CommandsEp);
+    let command = cx.extension(CommandKey("test.ping"));
 
     let descriptor = runtime.block_on(command.descriptor()).expect("descriptor");
     assert_eq!(descriptor.id, "Ping");
@@ -62,4 +67,9 @@ fn command_point_keeps_its_host_id_and_is_callable() {
         .block_on(command.execute(CommandContext::default()))
         .expect("execute");
     assert_eq!(effect, CommandEffect::None);
+
+    let commands = cx
+        .extensions::<CommandKey<'_>>()
+        .expect("command key family");
+    assert_eq!(commands.len(), 1);
 }

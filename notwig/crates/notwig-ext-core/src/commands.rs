@@ -1,6 +1,5 @@
 //! Commands extension definition.
 
-use crate::PACK;
 use teilbar::prelude::*;
 
 /// Commands contributed by extensions and by the built-in catalog.
@@ -15,14 +14,15 @@ pub trait Command {
     ) -> Result<CommandEffect, ExtensionError>;
 }
 
-/// Stable host point id for commands.
-#[teilbar_ext_point(PACK, Command, count = 0..)]
-pub struct CommandsEp;
+/// Stable key selector for one command extension.
+///
+/// The key string is the command id, so commands no longer need a command
+/// registry or a fixed point count.
+#[teilbar_ext_key(Command)]
+pub struct CommandKey<'a>(&'a str);
 
-/// Registers the commands point.
-pub fn load(pack: &mut ExtensionPack) {
-    pack.defines(CommandsEp);
-}
+/// Registers the command key family.
+pub fn load(_pack: &mut ExtensionPack) {}
 
 use notwig_core::sequencer::{AudioSlice, NoteEntity};
 use notwig_core::{

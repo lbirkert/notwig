@@ -151,7 +151,7 @@ pub use audio_sub_editor::{AudioSubEditor, AudioSubEditorEp};
 pub use automation_editor::{AutomationEditor, AutomationEditorEp, CoreAutomationEditor};
 pub use bottom_panel::{BottomPanel, BottomPanelEp};
 pub use command_palette::{CommandPalette, CommandPaletteEp, CoreCommandPalette};
-pub use commands::{Command, CommandsEp};
+pub use commands::{Command, CommandKey};
 pub use device_browser::{DeviceBrowser, DeviceBrowserEp};
 pub use device_editor::{CoreDeviceEditor, DeviceEditor, DeviceEditorEp};
 pub use device_panel::{DevicePanel, DevicePanelEp};
