@@ -311,6 +311,12 @@ impl RuntimeBuilder {
                     .entry((typed.point.clone(), typed.hash, typed.abi_version))
                     .or_default()
                     .push(RemoteTarget::new(typed.implementation_id.clone(), 1));
+                for family in &typed.families {
+                    targets
+                        .entry((family.clone(), typed.hash, typed.abi_version))
+                        .or_default()
+                        .push(RemoteTarget::new(typed.implementation_id.clone(), 1));
+                }
             }
         }
 

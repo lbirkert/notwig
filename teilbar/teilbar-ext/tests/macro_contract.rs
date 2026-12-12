@@ -67,7 +67,7 @@ fn counter_ids_allow_the_same_type_twice() {
         std::sync::Arc::new(teilbar_ext::LocalRuntimeCalls::default()),
         1,
     );
-    let handles = cx.extensions(ManyEchoPoint).expect("two targets");
+    let handles = cx.extensions_of(ManyEchoPoint).expect("two targets");
     assert_eq!(handles.len(), 2);
     for handle in handles {
         assert_eq!(

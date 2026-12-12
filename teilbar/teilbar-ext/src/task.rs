@@ -468,30 +468,46 @@ impl ExtensionContext {
         self.trace.clone()
     }
 
-    /// Resolves the single active implementation of a typed point.
+    /// Resolves the single active implementation selected by `point` or key.
     #[must_use]
     pub fn extension<P: ExtensionPoint>(&self, point: P) -> P::Handle {
         let transport = self.transport();
         let target = transport
-            .targets(&P::id(), P::HASH, P::ABI_VERSION)
+            .targets(&point.target_id(), P::HASH, P::ABI_VERSION)
             .ok()
             .and_then(|mut targets| targets.drain(..).next())
-            .unwrap_or_else(|| RemoteTarget::new(P::id(), self.generation));
+            .unwrap_or_else(|| RemoteTarget::new(point.target_id(), self.generation));
         let _ = point;
         P::create_handle(transport, target)
     }
 
-    /// Resolves every active implementation of a typed point.
-    pub fn extensions<P: ExtensionPoint>(
+    /// Resolves every active implementation of a legacy extension point.
+    pub fn extensions_of<P: ExtensionPoint>(
         &self,
         point: P,
     ) -> Result<Vec<P::Handle>, ExtensionError> {
         let transport = self.transport();
-        let targets = transport.targets(&P::id(), P::HASH, P::ABI_VERSION)?;
+        let targets = transport.targets(&point.target_id(), P::HASH, P::ABI_VERSION)?;
         let _ = point;
         Ok(targets
             .into_iter()
             .map(|target| P::create_handle(transport.clone(), target))
+            .collect())
+    }
+
+    /// Resolves every implementation of a key family, ordered by key hash.
+    pub fn extensions<K: ExtensionPoint>(&self) -> Result<Vec<K::Handle>, ExtensionError> {
+        let Some(all_target_id) = K::all_target_id() else {
+            return Err(ExtensionError::new(format!(
+                "{} is not an extension key",
+                K::id()
+            )));
+        };
+        let transport = self.transport();
+        let targets = transport.targets(&all_target_id, K::HASH, K::ABI_VERSION)?;
+        Ok(targets
+            .into_iter()
+            .map(|target| K::create_handle(transport.clone(), target))
             .collect())
     }
 

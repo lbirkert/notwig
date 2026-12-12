@@ -36,7 +36,7 @@ impl App for DemoApp {
             .status
             .with_min_size(egui::vec2(ui.max_rect().width(), 0.0));
         ui_scope!(ui.styled_row(status_style), {
-            for status in cx.extensions(StatusEp)? {
+            for status in cx.extensions_of(StatusEp)? {
                 let text = status.text().await?;
                 ui.label_with_style(text, style.muted.clone());
             }

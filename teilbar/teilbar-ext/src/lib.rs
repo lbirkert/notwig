@@ -46,7 +46,7 @@ pub use device::{
     with_device,
 };
 pub use extension::Extension;
-pub use extension_point::ExtensionPoint;
+pub use extension_point::{ExtensionPoint, extension_key_hash, extension_key_target};
 pub use lifecycle::{ExtensionPack, UnloadContext};
 pub use manifest::{
     CURRENT_MANIFEST_VERSION, ManifestError, PackEntryPoint, PackInclude, PackManifest,
@@ -76,7 +76,9 @@ pub use task::{
 };
 
 #[cfg(feature = "macros")]
-pub use teilbar_ext_macros::{teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait};
+pub use teilbar_ext_macros::{
+    teilbar_ext_key, teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
+};
 
 #[cfg(feature = "ui")]
 pub use crate::ui::{
@@ -105,7 +107,9 @@ pub mod prelude {
         ExtensionPackConfig, ExtensionPlatform, ExtensionPoint, SharedState, Task, UnloadContext,
     };
     #[cfg(feature = "macros")]
-    pub use teilbar_ext_macros::{teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait};
+    pub use teilbar_ext_macros::{
+        teilbar_ext_key, teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
+    };
     #[cfg(feature = "ui")]
     pub use teilbar_ui::{
         PointerButton, Response, Sense, SurfaceStyle, TextWrapMode, Theme, UiAction, UiAssets,

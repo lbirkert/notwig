@@ -20,6 +20,7 @@ use crate::task::{ExtensionContext, RuntimeCalls, TaskPoll};
 pub struct Extension {
     extension_points: BTreeMap<String, ExtensionPointDescriptor>,
     typed_extensions: BTreeMap<String, BTreeMap<String, Box<dyn ErasedExtensionInstance>>>,
+    key_families: BTreeMap<String, BTreeSet<String>>,
     registration_error: Option<String>,
     transport: OnceLock<SharedRpcTransport>,
     last_registration_bytes: Mutex<Vec<u8>>,
@@ -47,6 +48,7 @@ impl Extension {
         Self {
             extension_points: BTreeMap::new(),
             typed_extensions: BTreeMap::new(),
+            key_families: BTreeMap::new(),
             registration_error: None,
             transport: OnceLock::new(),
             last_registration_bytes: Mutex::new(Vec::new()),
@@ -113,7 +115,7 @@ impl Extension {
     /// the id is already registered on the point.
     pub fn register_extension_with_id<P, I>(
         &mut self,
-        _point: P,
+        point: P,
         implementation_id: impl Into<String>,
         instance: I,
     ) -> Result<(), RegistrationError>
@@ -123,16 +125,35 @@ impl Extension {
         P::Instance<I>: ErasedExtensionInstance + 'static,
     {
         let implementation_id = implementation_id.into();
-        let entries = self.typed_extensions.entry(P::id()).or_default();
+        let point_id = point.target_id();
+        let entries = self.typed_extensions.entry(point_id.clone()).or_default();
+        if P::all_target_id().is_some() && !entries.is_empty() {
+            return Err(RegistrationError::new(format!(
+                "duplicate extension key on {point_id}"
+            )));
+        }
         if entries.contains_key(&implementation_id) {
             return Err(RegistrationError::new(format!(
-                "duplicate implementation id `{implementation_id}` on point {}",
-                P::id()
+                "duplicate implementation id `{implementation_id}` on point {point_id}"
             )));
         }
         let instance: P::Instance<I> = instance.into();
         entries.insert(implementation_id, Box::new(instance));
+        if let Some(family) = P::all_target_id() {
+            self.key_families
+                .entry(family)
+                .or_default()
+                .insert(point_id);
+        }
         Ok(())
+    }
+
+    /// Records that `point_id` belongs to the key family `family`.
+    pub(crate) fn register_key_family(&mut self, family: String, point_id: String) {
+        self.key_families
+            .entry(family)
+            .or_default()
+            .insert(point_id);
     }
 
     fn record_registration_error(&mut self, message: impl Into<String>) {
@@ -167,9 +188,22 @@ impl Extension {
     /// Returns typed interface descriptors registered during load.
     #[must_use]
     pub fn typed_registrations(&self) -> Vec<TypedInterfaceDescriptor> {
+        let mut families_by_point: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+        for (family, members) in &self.key_families {
+            for member in members {
+                families_by_point
+                    .entry(member.as_str())
+                    .or_default()
+                    .push(family.clone());
+            }
+        }
         self.typed_extensions
             .iter()
             .flat_map(|(point, calls)| {
+                let families = families_by_point
+                    .get(point.as_str())
+                    .cloned()
+                    .unwrap_or_default();
                 calls
                     .iter()
                     .map(move |(implementation_id, call)| TypedInterfaceDescriptor {
@@ -177,6 +211,7 @@ impl Extension {
                         implementation_id: implementation_id.clone(),
                         hash: call.hash(),
                         abi_version: call.abi_version(),
+                        families: families.clone(),
                     })
             })
             .collect()
@@ -221,6 +256,15 @@ impl Extension {
         trait_hash: u64,
         abi_version: u32,
     ) -> Vec<RemoteTarget> {
+        if let Some(members) = self.key_families.get(point_id) {
+            return members
+                .iter()
+                .flat_map(|member| self.typed_extensions.get(member).into_iter())
+                .flat_map(|calls| calls.iter())
+                .filter(|(_, call)| call.hash() == trait_hash && call.abi_version() == abi_version)
+                .map(|(implementation_id, _)| RemoteTarget::new(implementation_id.clone(), 1))
+                .collect();
+        }
         self.typed_extensions
             .get(point_id)
             .into_iter()

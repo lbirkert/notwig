@@ -209,7 +209,7 @@ For example, the application can retrieve all registered commands and invoke the
 ```rust
 let cx = extension.root_cx(Arc::new(LocalHostCalls), 1);
 
-for command in cx.extensions(EP_COMMANDS) {
+for command in cx.extensions::<CommandKey<'_>>()? {
     command.execute().await;
 }
 ```

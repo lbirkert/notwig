@@ -9,10 +9,12 @@
 use proc_macro::TokenStream;
 
 mod expand;
+mod key_macro;
 mod point_macro;
 mod trait_macro;
 
 use expand::expand_pack;
+use key_macro::expand as expand_key;
 use point_macro::expand as expand_point;
 
 /// Declares one extension pack.
@@ -47,6 +49,22 @@ pub fn teilbar_ext_pack(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn teilbar_ext_point(attr: TokenStream, item: TokenStream) -> TokenStream {
     expand_point(attr, item)
+}
+
+/// Declares one extension key backed by a generated marker struct.
+///
+/// ```ignore
+/// #[teilbar_ext_key(Command)]
+/// pub struct CommandKey<'a>(&'a str);
+/// ```
+///
+/// Keys identify individual extension instances. The key hash replaces the
+/// point id and count used by legacy extension points, so several extensions
+/// of the same interface can coexist without cardinality errors. Bulk lookups
+/// are ordered by key hash.
+#[proc_macro_attribute]
+pub fn teilbar_ext_key(attr: TokenStream, item: TokenStream) -> TokenStream {
+    expand_key(attr, item)
 }
 
 /// Generates the wire protocol and dispatch machinery for an extension trait.

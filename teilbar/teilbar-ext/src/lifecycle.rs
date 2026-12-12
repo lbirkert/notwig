@@ -101,6 +101,7 @@ pub struct ExtensionPack {
     extension: Extension,
     points: BTreeMap<String, ExtensionPointDescriptor>,
     factories: Vec<(String, ErasedFactory)>,
+    key_families: BTreeMap<String, BTreeSet<String>>,
     devices: Vec<(String, DeviceFactory)>,
     cleanups: Vec<Cleanup>,
 }
@@ -113,6 +114,7 @@ impl ExtensionPack {
             extension: Extension::new(),
             points: BTreeMap::new(),
             factories: Vec::new(),
+            key_families: BTreeMap::new(),
             devices: Vec::new(),
             cleanups: Vec::new(),
         }
@@ -120,16 +122,21 @@ impl ExtensionPack {
 
     /// Defines an extension point owned by this pack.
     pub fn defines<P: ExtensionPoint>(&mut self, point: P) {
-        let descriptor = ExtensionPointDescriptor {
-            id: P::id(),
-            hash: Some(P::HASH),
-            abi_version: Some(P::ABI_VERSION),
-            min_count: P::MIN_COUNT,
-            max_count: P::MAX_COUNT,
-        };
-        let _ = point;
-        self.extension.register_point_descriptor(descriptor.clone());
-        self.points.insert(descriptor.id.clone(), descriptor);
+        let mut ids = vec![point.target_id()];
+        if let Some(family) = P::all_target_id() {
+            ids.push(family);
+        }
+        for id in ids {
+            let descriptor = ExtensionPointDescriptor {
+                id,
+                hash: Some(P::HASH),
+                abi_version: Some(P::ABI_VERSION),
+                min_count: P::MIN_COUNT,
+                max_count: P::MAX_COUNT,
+            };
+            self.extension.register_point_descriptor(descriptor.clone());
+            self.points.insert(descriptor.id.clone(), descriptor);
+        }
     }
 
     /// Adds one implementation of `point` using `factory`.
@@ -140,27 +147,40 @@ impl ExtensionPack {
         I: Into<P::Instance<I>>,
         P::Instance<I>: ErasedExtensionInstance + 'static,
     {
-        let id = P::id();
-        self.extension.record_add(id.clone());
+        let id = point.target_id();
+        let declared_id = P::all_target_id().unwrap_or_else(|| id.clone());
+        if P::all_target_id().is_some() && !self.points.contains_key(&declared_id) {
+            self.defines(point);
+        }
+        if let Some(family) = P::all_target_id() {
+            self.key_families
+                .entry(family)
+                .or_default()
+                .insert(id.clone());
+        }
+        self.extension.record_add(declared_id);
         let boxed: ErasedFactory = Box::new(move || {
             let instance: P::Instance<I> = factory().into();
             vec![(id, Box::new(instance) as Box<dyn ErasedExtensionInstance>)]
         });
         let _ = point;
-        self.factories.push((P::id(), boxed));
+        self.factories
+            .push((P::all_target_id().unwrap_or_default(), boxed));
     }
 
     /// Clears every implementation contributed by other packs on `point`.
     pub fn clears<P: ExtensionPoint>(&mut self, point: P) {
         let _ = point;
-        self.extension.record_replace(P::id());
+        self.extension
+            .record_replace(P::all_target_id().unwrap_or_else(|| point.target_id()));
     }
 
     /// Declares that `point` must be available for this pack to load.
     pub fn requires<P: ExtensionPoint>(&mut self, point: P) {
+        let id = P::all_target_id().unwrap_or_else(|| point.target_id());
         let _ = point;
-        self.extension.record_required(P::id());
-        self.extension.record_dependency(P::id());
+        self.extension.record_required(id.clone());
+        self.extension.record_dependency(id);
     }
 
     /// Clears `point` and contributes the implementation from `factory`.
@@ -230,6 +250,11 @@ impl ExtensionPack {
     /// Applies all recorded factories to the runtime. Called by the load phase.
     #[doc(hidden)]
     pub fn apply(&mut self) {
+        for (family, members) in std::mem::take(&mut self.key_families) {
+            for member in members {
+                self.extension.register_key_family(family.clone(), member);
+            }
+        }
         let factories = std::mem::take(&mut self.factories);
         for (_, factory) in factories {
             for (point_id, instance) in factory() {
