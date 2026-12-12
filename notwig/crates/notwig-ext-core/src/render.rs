@@ -34,9 +34,12 @@ impl Render for CoreRender {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let doc = cx.extension(crate::AppDocumentEp).get().await?;
+        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut state = crate::state::AppStateData::with_slices(doc, runtime, ui_state);
         self.draw_pane(&mut ui, &mut state);
-        cx.extension(crate::AppStateEp).set(state).await?;
+        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
         Ok(ui)
     }
 }
@@ -154,18 +157,11 @@ impl CoreRender {
                         .combo_states
                         .insert("render.depth".to_owned(), (depth_index, depth_open));
                 }
+                let options = &mut state.render_options;
                 for (id, label, value) in [
-                    ("render.dither", "Dither", &mut state.render_options.dither),
-                    (
-                        "render.normalize",
-                        "Normalize",
-                        &mut state.render_options.normalize,
-                    ),
-                    (
-                        "render.stems",
-                        "Export stems",
-                        &mut state.render_options.stems,
-                    ),
+                    ("render.dither", "Dither", &mut options.dither),
+                    ("render.normalize", "Normalize", &mut options.normalize),
+                    ("render.stems", "Export stems", &mut options.stems),
                 ] {
                     notwig_ui::widgets::checkbox(ui, id, label, value);
                 }
@@ -249,13 +245,15 @@ impl CoreRender {
                             .button_with_id("render.start-mixdown", "Render…")
                             .pressed()
                     {
+                        let start = state.render_start;
                         let end = state
                             .render_end
-                            .max(state.render_start + notwig_core::TimeMus::new(1, 16));
+                            .max(start + notwig_core::TimeMus::new(1, 16));
+                        let options = state.render_options;
                         state.emit(UiIntent::RenderMixdownRange {
-                            start: state.render_start,
+                            start,
                             end,
-                            options: state.render_options,
+                            options,
                         });
                     }
                     if ui

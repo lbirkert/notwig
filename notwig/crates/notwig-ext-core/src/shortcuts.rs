@@ -209,7 +209,7 @@ impl AppUiState {
             forced,
             ShortcutCommand::AudioSettings,
         ) {
-            self.open_settings();
+            self.open_settings(runtime);
         }
         if is_triggered(
             &self.shortcuts,
@@ -369,7 +369,7 @@ impl AppUiState {
             forced,
             ShortcutCommand::RenderMixdown,
         ) {
-            self.open_render();
+            self.open_render(doc);
         }
         if is_triggered(
             &self.shortcuts,
@@ -393,7 +393,7 @@ impl AppUiState {
             forced,
             ShortcutCommand::ToggleClipEditor,
         ) {
-            self.toggle_clip_editor();
+            self.toggle_clip_editor(doc);
         }
         if is_triggered(&self.shortcuts, input, forced, ShortcutCommand::Cancel)
             && !self.settings_open

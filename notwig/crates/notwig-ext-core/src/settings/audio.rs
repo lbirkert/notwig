@@ -22,10 +22,14 @@ impl AppUiState {
 }
 impl AppUiState {
     /// Builder rendition of the audio settings page.
-    pub(crate) fn audio_settings_page_builder(&mut self, ui: &mut teilbar_ui::UiBuilder) {
+    pub(crate) fn audio_settings_page_builder(
+        &mut self,
+        ui: &mut teilbar_ui::UiBuilder,
+        runtime: &crate::shell::runtime::RuntimeView,
+    ) {
         use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
 
-        let view = self.runtime.audio_settings.clone();
+        let view = runtime.audio_settings.clone();
         let current = &view.current;
         if self.audio_draft.driver.is_empty() {
             self.audio_draft.driver.clone_from(&current.driver);

@@ -55,13 +55,13 @@ impl WaveformGain<'_> {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AudioWaveform {
     audio: Arc<AudioAssetBuffer>,
     peak_levels: Arc<[PeakLevel]>,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct PeakLevel {
     bucket: u64,
     min: Vec<f32>,

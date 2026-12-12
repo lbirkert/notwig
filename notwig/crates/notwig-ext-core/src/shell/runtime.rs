@@ -20,7 +20,7 @@ pub struct MeterValues {
     pub rms_r: f32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PluginEntry {
     pub type_id: String,
     pub name: String,
@@ -72,7 +72,7 @@ impl AudioChannelFormat {
 }
 
 /// UI-owned extension lifecycle status.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ExtensionStatusView {
     Discovered,
     Loaded,
@@ -81,7 +81,7 @@ pub enum ExtensionStatusView {
 }
 
 /// UI-owned installed extension summary.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExtensionInfoView {
     pub id: String,
     pub name: String,
@@ -98,7 +98,7 @@ pub struct ExtensionInfoView {
 }
 
 /// UI-owned index download entry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExtensionIndexUrlView {
     pub url: String,
     pub hash: String,
@@ -107,14 +107,14 @@ pub struct ExtensionIndexUrlView {
 }
 
 /// UI-owned index device entry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExtensionIndexDeviceView {
     pub name: String,
     pub type_id: String,
 }
 
 /// UI-owned extension index entry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExtensionIndexEntryView {
     pub id: String,
     pub name: String,
@@ -185,7 +185,7 @@ pub struct AudioInputView {
     pub channels: u16,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct AudioDeviceView {
     pub id: String,
     pub label: String,
@@ -194,14 +194,14 @@ pub struct AudioDeviceView {
     pub sample_rates: Vec<u32>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct AudioDriverView {
     pub id: String,
     pub label: String,
     pub devices: Vec<AudioDeviceView>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct AudioSettingsView {
     pub drivers: Vec<AudioDriverView>,
     pub current: AudioSettingsValue,
@@ -209,7 +209,7 @@ pub struct AudioSettingsView {
     pub warning: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RecordingTakeView {
     pub track_id: TrackId,
     pub start: TimeMus,
@@ -248,19 +248,19 @@ impl Default for DspAnalysisView {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RecentProjectView {
     pub label: String,
     pub key: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ProjectPickerAction {
     Open,
     SaveAs,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ProjectPickerView {
     pub epoch: u64,
     pub action: ProjectPickerAction,
@@ -270,14 +270,14 @@ pub struct ProjectPickerView {
     pub suggested_name: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RecoveryCandidateView {
     pub bundle: PathBuf,
     pub project_name: String,
     pub autosave_count: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RecoveryView {
     pub project_name: String,
     pub bundle: Option<PathBuf>,
@@ -286,7 +286,7 @@ pub struct RecoveryView {
     pub selected: Option<PathBuf>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RuntimeView {
     pub playing: bool,
     pub playhead: TimeMus,

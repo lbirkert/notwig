@@ -34,7 +34,7 @@ pub trait MidiEditor {
 pub struct MidiEditorEp;
 
 /// Core implementation: draws the midi editor directly with
-/// the application state fetched through `AppStateEp`.
+/// the document, runtime and UI state slices fetched through their extension points.
 #[derive(Debug, Clone, Default)]
 pub struct CoreMidiEditor {
     velocity_drag: std::sync::Arc<std::sync::Mutex<Option<VelocityDrag>>>,
@@ -48,9 +48,12 @@ impl MidiEditor for CoreMidiEditor {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let doc = cx.extension(crate::AppDocumentEp).get().await?;
+        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut state = crate::state::AppStateData::with_slices(doc, runtime, ui_state);
         let result = self.draw_region(&mut state, ui);
-        cx.extension(crate::AppStateEp).set(state).await?;
+        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
         Ok(result)
     }
 }

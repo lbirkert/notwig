@@ -108,11 +108,16 @@ impl AppUiState {
 impl AppUiState {}
 
 impl AppUiState {
-    pub(crate) fn command_palette_builder(&mut self, ui: &mut teilbar_ui::UiBuilder) {
+    pub(crate) fn command_palette_builder(
+        &mut self,
+        ui: &mut teilbar_ui::UiBuilder,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+    ) {
         let Some(mut state) = self.command_palette.take() else {
             return;
         };
-        let context = self.command_context(&self.doc, &self.runtime);
+        let context = self.command_context(doc, runtime);
         let theme = notwig_ui::Theme::default();
         let screen = ui.clip_rect();
         let rect = egui::Rect::from_min_size(

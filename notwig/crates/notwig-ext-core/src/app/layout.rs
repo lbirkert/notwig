@@ -224,7 +224,8 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut AppStateData) {
                     .button_with_id("overlay.audio-settings", "Audio settings")
                     .pressed()
                 {
-                    state.open_settings();
+                    let runtime = state.runtime.clone();
+                    state.open_settings(&runtime);
                 }
             });
         });

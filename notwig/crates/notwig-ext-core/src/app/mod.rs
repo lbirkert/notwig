@@ -30,14 +30,16 @@ impl App for CoreApp {
     ) -> Result<UiBuilder, ExtensionError> {
         let mut root = root;
         let trace = cx.call_trace();
-        let mut app_data = cx.extension(crate::AppStateEp).get().await?;
-        app_data.prepare_frame(&mut root);
-        let opened_editor = app_data.currently_opened;
-        let clip_editor = app_data.clip_editor.is_some();
-        let midi_editor = app_data.midi_editor.is_some();
-        let automation_editor = app_data.automation_editor.is_some();
-        let extension_panel = app_data.extension_bottom_panel.clone();
-        cx.extension(crate::AppStateEp).set(app_data).await?;
+        let doc = cx.extension(crate::AppDocumentEp).get().await?;
+        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let mut ui = cx.extension(crate::AppUiStateEp).get().await?;
+        ui.prepare_frame(&mut root, &doc, &runtime);
+        let opened_editor = ui.currently_opened;
+        let clip_editor = ui.clip_editor.is_some();
+        let midi_editor = ui.midi_editor.is_some();
+        let automation_editor = ui.automation_editor.is_some();
+        let extension_panel = ui.extension_bottom_panel.clone();
+        cx.extension(crate::AppUiStateEp).set(ui).await?;
         {
             ui_scope!(root.column(0.0, Padding::ZERO), {
                 let available = root.available_size();
@@ -177,13 +179,21 @@ impl App for CoreApp {
                 {
                     root.add(child);
                 }
-                let mut overlay_state = cx.extension(crate::AppStateEp).get().await?;
+                let overlay_ui = cx.extension(crate::AppUiStateEp).get().await?;
+                let mut overlay_state = crate::state::AppStateData {
+                    doc,
+                    runtime,
+                    registry: notwig_core::dsp::DeviceRegistry::default(),
+                    ui: overlay_ui,
+                };
                 crate::app::layout::overlays(root, &mut overlay_state);
                 let trace_entries = trace
                     .as_ref()
                     .map_or_else(Vec::new, |trace| trace.entries());
                 crate::app::layout::debug_viewer(root, &mut overlay_state, &trace_entries);
-                cx.extension(crate::AppStateEp).set(overlay_state).await?;
+                cx.extension(crate::AppUiStateEp)
+                    .set(overlay_state.ui)
+                    .await?;
                 let window_ui = root.child_at(root.clip_rect());
                 if let Ok(child) = cx
                     .extension(notwig_ext_core::WindowsEp)

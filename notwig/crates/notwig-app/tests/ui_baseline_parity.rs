@@ -12,7 +12,9 @@
 use egui::{RawInput, Rect, pos2, vec2};
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_ext_core::{AppStateEp, AppUiState, RuntimeView, block_on};
+use notwig_ext_core::{
+    AppDocumentEp, AppRuntimeEp, AppUiState, AppUiStateEp, RuntimeView, block_on,
+};
 use teilbar_ui::{UiBuilder, UiHost};
 
 struct Image {
@@ -145,15 +147,15 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
     )
     .unwrap();
     let runtime = RuntimeView::default();
-    let mut state = AppUiState::default();
-    state.doc = doc.clone();
-    state.runtime = runtime.clone();
+    let state = AppUiState::default();
     let ext_runtime = teilbar::Runtime::builder(teilbar::RuntimeConfig::default())
         .add_internal(notwig_ext_core::PACK, notwig_ext_core::build)
         .build()
         .expect("runtime");
     let cx = ext_runtime.context();
-    block_on(cx.extension(AppStateEp).set(state)).expect("seed state");
+    block_on(cx.extension(AppDocumentEp).set(doc.clone())).expect("seed document");
+    block_on(cx.extension(AppRuntimeEp).set(runtime.clone())).expect("seed runtime");
+    block_on(cx.extension(AppUiStateEp).set(state)).expect("seed state");
     let renderer = notwig_ui::Renderer::new(ctx.clone());
     let output = ctx.run(
         RawInput {
@@ -310,15 +312,15 @@ fn capture_current_triangles() {
     )
     .unwrap();
     let runtime = RuntimeView::default();
-    let mut state = AppUiState::default();
-    state.doc = doc.clone();
-    state.runtime = runtime.clone();
+    let state = AppUiState::default();
     let ext_runtime = teilbar::Runtime::builder(teilbar::RuntimeConfig::default())
         .add_internal(notwig_ext_core::PACK, notwig_ext_core::build)
         .build()
         .unwrap();
     let cx = ext_runtime.context();
-    block_on(cx.extension(AppStateEp).set(state)).expect("seed state");
+    block_on(cx.extension(AppDocumentEp).set(doc.clone())).expect("seed document");
+    block_on(cx.extension(AppRuntimeEp).set(runtime.clone())).expect("seed runtime");
+    block_on(cx.extension(AppUiStateEp).set(state)).expect("seed state");
     let renderer = notwig_ui::Renderer::new(ctx.clone());
     let output = ctx.run(
         RawInput {

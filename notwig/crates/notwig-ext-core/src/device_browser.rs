@@ -32,9 +32,11 @@ impl DeviceBrowser for CoreDeviceBrowser {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let registry = cx.extension(crate::AppDeviceRegistryEp).get().await?;
+        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut state = crate::state::AppStateData::with_ui_registry(ui_state, registry);
         draw_device_browser(&mut ui, &mut state);
-        cx.extension(crate::AppStateEp).set(state).await?;
+        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
         Ok(ui)
     }
 }

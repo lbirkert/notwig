@@ -204,14 +204,16 @@ pub(crate) fn file_menu(ui: &mut UiBuilder, state: &mut AppStateData, anchor: Re
         .button_with_id("top.file.settings", "Settings")
         .pressed()
     {
-        state.open_settings();
+        let runtime = state.runtime.clone();
+        state.open_settings(&runtime);
         state.top_file_open = false;
     }
     if list
         .button_with_id("top.file.render", "Render Mixdown")
         .pressed()
     {
-        state.open_render();
+        let doc = state.doc.clone();
+        state.open_render(&doc);
         state.top_file_open = false;
     }
     ui.overlay(list, rect);

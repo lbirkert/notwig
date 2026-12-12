@@ -29,7 +29,7 @@ pub trait Arranger {
 pub struct ArrangerEp;
 
 /// Core implementation: draws the arranger directly with
-/// the application state fetched through `AppStateEp`.
+/// the document, runtime and UI state slices fetched through their extension points.
 #[derive(Debug, Clone, Default)]
 pub struct CoreArranger {
     press_origin: Arc<Mutex<Option<Pos2>>>,
@@ -52,9 +52,12 @@ impl Arranger for CoreArranger {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let doc = cx.extension(crate::AppDocumentEp).get().await?;
+        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut state = crate::state::AppStateData::with_slices(doc, runtime, ui_state);
         let result = self.draw_region(&mut state, ui);
-        cx.extension(crate::AppStateEp).set(state).await?;
+        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
         Ok(result)
     }
 }
@@ -1039,7 +1042,8 @@ impl CoreArranger {
                     && ui.input().pointer_button_double_clicked
                         == Some(notwig_ui::PointerButton::Primary);
                 if clip_double_clicked {
-                    state.open_editor_for_clip(clip.id);
+                    let doc = state.doc.clone();
+                    state.open_editor_for_clip(&doc, clip.id);
                 }
                 let secondary =
                     ui.input().pointer_button_pressed == Some(notwig_ui::PointerButton::Secondary);

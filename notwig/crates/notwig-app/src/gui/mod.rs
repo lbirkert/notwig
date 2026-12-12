@@ -109,6 +109,7 @@ pub struct NotwigApp {
     workspace: Workspace,
     startup_splash: StartupSplash,
     ui: AppUiState,
+    registry: notwig_core::dsp::DeviceRegistry,
     extensions: crate::extensions::ExtensionManager,
     #[cfg(not(target_arch = "wasm32"))]
     audio: Option<EngineClient>,
@@ -239,6 +240,7 @@ impl NotwigApp {
             workspace,
             startup_splash: StartupSplash::new(),
             ui: AppUiState::default(),
+            registry: notwig_core::dsp::stock_registry(),
             extensions,
             audio: None,
             audio_settings,
@@ -295,6 +297,7 @@ impl NotwigApp {
             workspace,
             startup_splash: StartupSplash::new(),
             ui: AppUiState::default(),
+            registry: notwig_core::dsp::stock_registry(),
             extensions: crate::extensions::ExtensionManager::load(),
             audio: None,
             audio_settings: crate::audio::AudioSettings {
@@ -817,11 +820,12 @@ impl eframe::App for NotwigApp {
             crate::web::take_drag_pointer()
                 .or_else(|| ctx.input(|input| input.pointer.latest_pos())),
         );
+        self.registry = notwig_core::dsp::stock_registry();
         for spec in self.workspace.plugin_specs() {
-            self.ui.registry.register(spec.clone());
+            self.registry.register(spec.clone());
         }
         for spec in self.workspace.extension_specs() {
-            self.ui.registry.register(spec.clone());
+            self.registry.register(spec.clone());
         }
         self.ui.apply_selection(&self.workspace.selection);
         let cx = if let Some(runtime) = self.extensions.runtime() {
@@ -831,10 +835,20 @@ impl eframe::App for NotwigApp {
             let calls = notwig_ext_core::LocalRuntimeCalls::with_state(table);
             notwig_ext_core::ExtensionContext::new(0, std::sync::Arc::new(calls), 1)
         };
-        self.ui.doc = self.workspace.doc.clone();
-        self.ui.runtime = runtime.clone();
         let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppStateEp)
+            cx.extension(notwig_ext_core::AppDocumentEp)
+                .set(self.workspace.doc.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppRuntimeEp)
+                .set(runtime.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppDeviceRegistryEp)
+                .set(self.registry.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppUiStateEp)
                 .set(self.ui.clone()),
         );
         let mut ui_host = teilbar_ui::UiHost::new(ctx.clone());
@@ -861,7 +875,7 @@ impl eframe::App for NotwigApp {
             })
         };
         if let Ok(state) =
-            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppStateEp).get())
+            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppUiStateEp).get())
         {
             self.ui = state;
         }

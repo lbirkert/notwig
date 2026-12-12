@@ -34,9 +34,10 @@ impl Notifications for CoreNotifications {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut state = crate::state::AppStateData::with_ui(ui_state);
         self.draw_pane(&mut ui, &mut state);
-        cx.extension(crate::AppStateEp).set(state).await?;
+        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
         Ok(ui)
     }
 }

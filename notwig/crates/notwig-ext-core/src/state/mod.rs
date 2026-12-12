@@ -53,41 +53,188 @@ impl UiState {
     }
 }
 
-/// Extension point for reading and updating application state.
+/// Extension point for the project document slice.
 #[teilbar::prelude::teilbar_ext_trait]
-pub trait AppStateExtension {
-    async fn get(&self, cx: &ExtensionContext) -> Result<AppStateData, ExtensionError>;
-    async fn set(&self, cx: &ExtensionContext, state: AppStateData) -> Result<(), ExtensionError>;
+pub trait AppDocumentExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<ProjectDoc, ExtensionError>;
+    async fn set(&self, cx: &ExtensionContext, doc: ProjectDoc) -> Result<(), ExtensionError>;
 }
 
-#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppStateExtension, count = 1)]
-pub struct AppStateEp;
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppDocumentExtension, count = 1)]
+pub struct AppDocumentEp;
 
-#[derive(Clone, Default)]
-pub struct CoreAppState {
-    data: std::sync::Arc<std::sync::Mutex<AppStateData>>,
+/// Extension point for the runtime projection slice.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppRuntimeExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<RuntimeView, ExtensionError>;
+    async fn set(&self, cx: &ExtensionContext, runtime: RuntimeView) -> Result<(), ExtensionError>;
 }
 
-impl AppStateExtension for CoreAppState {
-    async fn get(&self, _cx: &ExtensionContext) -> Result<AppStateData, ExtensionError> {
-        Ok(self
-            .data
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppRuntimeExtension, count = 1)]
+pub struct AppRuntimeEp;
+
+/// Extension point for the device catalog slice.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppDeviceRegistryExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<DeviceRegistry, ExtensionError>;
+    async fn set(
+        &self,
+        cx: &ExtensionContext,
+        registry: DeviceRegistry,
+    ) -> Result<(), ExtensionError>;
+}
+
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppDeviceRegistryExtension, count = 1)]
+pub struct AppDeviceRegistryEp;
+
+/// Extension point for the UI and session state slice.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppUiStateExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<AppUiState, ExtensionError>;
+    async fn set(&self, cx: &ExtensionContext, state: AppUiState) -> Result<(), ExtensionError>;
+}
+
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppUiStateExtension, count = 1)]
+pub struct AppUiStateEp;
+
+#[derive(Clone)]
+pub struct CoreAppDocumentState {
+    data: std::sync::Arc<std::sync::Mutex<ProjectDoc>>,
+}
+
+impl Default for CoreAppDocumentState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(default_project_doc())),
+        }
+    }
+}
+
+impl AppDocumentExtension for CoreAppDocumentState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<ProjectDoc, ExtensionError> {
+        self.data
             .lock()
-            .map(|state| state.clone())
-            .unwrap_or_default())
+            .map(|doc| doc.clone())
+            .map_err(|_| ExtensionError::new("application document state lock poisoned"))
     }
 
-    async fn set(&self, _cx: &ExtensionContext, state: AppStateData) -> Result<(), ExtensionError> {
-        if let Ok(mut current) = self.data.lock() {
-            *current = state;
+    async fn set(&self, _cx: &ExtensionContext, doc: ProjectDoc) -> Result<(), ExtensionError> {
+        *self
+            .data
+            .lock()
+            .map_err(|_| ExtensionError::new("application document state lock poisoned"))? = doc;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct CoreAppRuntimeState {
+    data: std::sync::Arc<std::sync::Mutex<RuntimeView>>,
+}
+
+impl Default for CoreAppRuntimeState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(RuntimeView::default())),
         }
+    }
+}
+
+impl AppRuntimeExtension for CoreAppRuntimeState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<RuntimeView, ExtensionError> {
+        self.data
+            .lock()
+            .map(|runtime| runtime.clone())
+            .map_err(|_| ExtensionError::new("application runtime state lock poisoned"))
+    }
+
+    async fn set(
+        &self,
+        _cx: &ExtensionContext,
+        runtime: RuntimeView,
+    ) -> Result<(), ExtensionError> {
+        *self
+            .data
+            .lock()
+            .map_err(|_| ExtensionError::new("application runtime state lock poisoned"))? = runtime;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct CoreAppDeviceRegistryState {
+    data: std::sync::Arc<std::sync::Mutex<DeviceRegistry>>,
+}
+
+impl Default for CoreAppDeviceRegistryState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(notwig_core::dsp::stock_registry())),
+        }
+    }
+}
+
+impl AppDeviceRegistryExtension for CoreAppDeviceRegistryState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<DeviceRegistry, ExtensionError> {
+        self.data
+            .lock()
+            .map(|registry| registry.clone())
+            .map_err(|_| ExtensionError::new("application device registry lock poisoned"))
+    }
+
+    async fn set(
+        &self,
+        _cx: &ExtensionContext,
+        registry: DeviceRegistry,
+    ) -> Result<(), ExtensionError> {
+        *self
+            .data
+            .lock()
+            .map_err(|_| ExtensionError::new("application device registry lock poisoned"))? =
+            registry;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct CoreAppUiState {
+    data: std::sync::Arc<std::sync::Mutex<AppUiState>>,
+}
+
+impl Default for CoreAppUiState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(AppUiState::default())),
+        }
+    }
+}
+
+impl AppUiStateExtension for CoreAppUiState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<AppUiState, ExtensionError> {
+        self.data
+            .lock()
+            .map(|state| state.clone())
+            .map_err(|_| ExtensionError::new("application UI state lock poisoned"))
+    }
+
+    async fn set(&self, _cx: &ExtensionContext, state: AppUiState) -> Result<(), ExtensionError> {
+        *self
+            .data
+            .lock()
+            .map_err(|_| ExtensionError::new("application UI state lock poisoned"))? = state;
         Ok(())
     }
 }
 
 pub fn load(pack: &mut ::teilbar::prelude::ExtensionPack) {
-    pack.defines(AppStateEp);
-    pack.adds(AppStateEp, CoreAppState::default);
+    pack.defines(AppDocumentEp);
+    pack.adds(AppDocumentEp, CoreAppDocumentState::default);
+    pack.defines(AppRuntimeEp);
+    pack.adds(AppRuntimeEp, CoreAppRuntimeState::default);
+    pack.defines(AppDeviceRegistryEp);
+    pack.adds(AppDeviceRegistryEp, CoreAppDeviceRegistryState::default);
+    pack.defines(AppUiStateEp);
+    pack.adds(AppUiStateEp, CoreAppUiState::default);
 }
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -120,15 +267,9 @@ pub(crate) struct DeviceDragState {
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
-pub struct AppStateData {
-    /// Canonical project document supplied by the host for this frame.
-    pub doc: ProjectDoc,
-    /// Runtime projection supplied by the host for this frame.
-    #[serde(skip)]
-    pub runtime: RuntimeView,
+pub struct AppUiState {
     pub state: UiState,
     pub intents: Vec<UiIntent>,
-    pub registry: DeviceRegistry,
     pub(crate) extension_bottom_panel: Option<String>,
     pub(crate) extension_panel_keyboard: bool,
     pub(crate) extension_audio_sub_editors: Vec<notwig_ext_core::AudioSubEditorDescriptor>,
@@ -216,8 +357,32 @@ pub struct AppStateData {
     pub window_rects: BTreeMap<String, egui::Rect>,
 }
 
-/// Backwards-compatible name for the full application UI state.
-pub type AppUiState = AppStateData;
+/// Transient aggregate assembled by the app shell from the state slices.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub struct AppStateData {
+    /// Canonical project document slice.
+    pub doc: ProjectDoc,
+    /// Runtime projection slice.
+    pub runtime: RuntimeView,
+    /// Device catalog slice.
+    pub registry: DeviceRegistry,
+    /// UI and session state slice.
+    pub ui: AppUiState,
+}
+
+impl std::ops::Deref for AppStateData {
+    type Target = AppUiState;
+
+    fn deref(&self) -> &Self::Target {
+        &self.ui
+    }
+}
+
+impl std::ops::DerefMut for AppStateData {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.ui
+    }
+}
 
 fn default_project_doc() -> ProjectDoc {
     ProjectDoc {
@@ -244,14 +409,11 @@ fn default_project_doc() -> ProjectDoc {
     }
 }
 
-impl Default for AppStateData {
+impl Default for AppUiState {
     fn default() -> Self {
         Self {
-            doc: default_project_doc(),
-            runtime: RuntimeView::default(),
             state: UiState::default(),
             intents: Vec::new(),
-            registry: notwig_core::dsp::stock_registry(),
             extension_bottom_panel: None,
             extension_panel_keyboard: false,
             extension_audio_sub_editors: Vec::new(),
@@ -331,17 +493,76 @@ impl Default for AppStateData {
     }
 }
 
+impl Default for AppStateData {
+    fn default() -> Self {
+        Self {
+            doc: default_project_doc(),
+            runtime: RuntimeView::default(),
+            registry: notwig_core::dsp::stock_registry(),
+            ui: AppUiState::default(),
+        }
+    }
+}
+
 impl AppStateData {
+    pub(crate) fn with_ui(ui: AppUiState) -> Self {
+        Self {
+            doc: default_project_doc(),
+            runtime: RuntimeView::default(),
+            registry: DeviceRegistry::default(),
+            ui,
+        }
+    }
+
+    pub(crate) fn with_ui_runtime(ui: AppUiState, runtime: RuntimeView) -> Self {
+        Self {
+            runtime,
+            ..Self::with_ui(ui)
+        }
+    }
+
+    pub(crate) fn with_ui_registry(ui: AppUiState, registry: DeviceRegistry) -> Self {
+        Self {
+            registry,
+            ..Self::with_ui(ui)
+        }
+    }
+
+    pub(crate) fn with_slices(doc: ProjectDoc, runtime: RuntimeView, ui: AppUiState) -> Self {
+        Self {
+            doc,
+            runtime,
+            registry: DeviceRegistry::default(),
+            ui,
+        }
+    }
+
+    pub(crate) fn with_full(
+        doc: ProjectDoc,
+        runtime: RuntimeView,
+        registry: DeviceRegistry,
+        ui: AppUiState,
+    ) -> Self {
+        Self {
+            doc,
+            runtime,
+            registry,
+            ui,
+        }
+    }
+}
+
+impl AppUiState {
     /// Returns whether the command palette is currently open.
     #[must_use]
     pub fn command_palette_open(&self) -> bool {
         self.command_palette.is_some()
     }
 
-    pub(crate) fn open_settings(&mut self) {
+    pub(crate) fn open_settings(&mut self, runtime: &RuntimeView) {
         self.settings_open = true;
         self.settings_category = crate::settings::SettingsCategory::Audio;
-        self.audio_draft = self.runtime.audio_settings.current.clone();
+        self.audio_draft = runtime.audio_settings.current.clone();
         self.shortcut_editor.capture = None;
         self.shortcut_editor.filter.clear();
     }
@@ -377,11 +598,10 @@ impl AppStateData {
     }
 
     /// Opens the render dialog and resets its range to the project extent.
-    pub fn open_render(&mut self) {
+    pub fn open_render(&mut self, doc: &ProjectDoc) {
         self.render_open = true;
         self.render_start = notwig_core::TimeMus::zero();
-        self.render_end = self
-            .doc
+        self.render_end = doc
             .arranger
             .clips
             .values()
@@ -406,11 +626,9 @@ impl AppStateData {
     /// The builder entrypoint owns all drawing, but document sanitizing,
     /// file drops, drag previews, and keyboard shortcuts must run once per
     /// frame before widgets read their state.
-    pub fn prepare_frame(&mut self, ui: &mut UiBuilder) {
+    pub fn prepare_frame(&mut self, ui: &mut UiBuilder, doc: &ProjectDoc, runtime: &RuntimeView) {
         let input = ui.input().clone();
-        let doc = self.doc.clone();
-        let runtime = self.runtime.clone();
-        let clipboard = self.prepare_inner(&input, &doc, &runtime);
+        let clipboard = self.prepare_inner(&input, doc, runtime);
         if let Some(text) = clipboard {
             ui.copy_to_clipboard(text);
         }
@@ -551,8 +769,8 @@ impl AppStateData {
         self.edit_focus = EditFocus::AutomationEditor;
     }
 
-    pub fn open_editor_for_clip(&mut self, clip_id: notwig_core::ClipId) {
-        let Some(clip) = self.doc.arranger.clips.get(&clip_id) else {
+    pub fn open_editor_for_clip(&mut self, doc: &ProjectDoc, clip_id: notwig_core::ClipId) {
+        let Some(clip) = doc.arranger.clips.get(&clip_id) else {
             return;
         };
         let track_id = clip.track_id;
@@ -608,7 +826,7 @@ impl AppStateData {
         }
     }
 
-    pub fn toggle_clip_editor(&mut self) {
+    pub fn toggle_clip_editor(&mut self, doc: &ProjectDoc) {
         if matches!(
             self.currently_opened,
             Some(OpenedEditor::ClipEditor | OpenedEditor::MidiEditor)
@@ -620,14 +838,14 @@ impl AppStateData {
             .state
             .selection
             .primary_clip()
-            .filter(|clip_id| self.doc.arranger.clips.contains_key(clip_id))
+            .filter(|clip_id| doc.arranger.clips.contains_key(clip_id))
         {
-            self.open_editor_for_clip(clip_id);
+            self.open_editor_for_clip(doc, clip_id);
             return;
         }
-        if let Some(clip_id) = self.selected_midi_clip(&self.doc) {
+        if let Some(clip_id) = self.selected_midi_clip(doc) {
             self.open_midi_editor(clip_id);
-        } else if let Some(clip_id) = self.selected_audio_clip(&self.doc) {
+        } else if let Some(clip_id) = self.selected_audio_clip(doc) {
             self.open_clip_editor(clip_id);
         } else {
             self.currently_opened = Some(OpenedEditor::ClipEditor);

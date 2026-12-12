@@ -78,7 +78,10 @@ pub mod extension_bottom_panel;
 pub mod extensions;
 pub mod shell;
 pub use shell::*;
-pub use state::{AppStateData, AppStateEp, AppStateExtension, CoreAppState};
+pub use state::{
+    AppDeviceRegistryEp, AppDocumentEp, AppRuntimeEp, AppStateData, AppUiState, AppUiStateEp,
+    CoreAppDeviceRegistryState, CoreAppDocumentState, CoreAppRuntimeState, CoreAppUiState,
+};
 pub mod state;
 
 pub mod info;

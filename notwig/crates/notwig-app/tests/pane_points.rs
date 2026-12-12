@@ -27,7 +27,7 @@ fn runtime() -> Runtime {
 fn chrome_pane_point_draws_host_content() {
     use notwig_core::ids::{DeviceChain, Track};
     use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-    use notwig_ext_core::{AppStateEp, AppUiState, RuntimeView};
+    use notwig_ext_core::{AppDocumentEp, AppRuntimeEp, AppUiState, AppUiStateEp, RuntimeView};
     use uuid::Uuid;
 
     fn id<T>(n: u128) -> Id<T> {
@@ -48,16 +48,16 @@ fn chrome_pane_point_draws_host_content() {
         id::<DeviceChain>(100),
     )
     .unwrap();
-    let mut ui_state = AppUiState::default();
-    ui_state.doc = doc.clone();
-    ui_state.runtime = RuntimeView::default();
+    let ui_state = AppUiState::default();
     let ctx = egui::Context::default();
     let runtime = Runtime::builder(RuntimeConfig::default())
         .add_internal(PACK, notwig_ext_core::build)
         .build()
         .expect("runtime");
     let cx = runtime.context();
-    block_on(cx.extension(AppStateEp).set(ui_state)).expect("seed state");
+    block_on(cx.extension(AppDocumentEp).set(doc.clone())).expect("seed document");
+    block_on(cx.extension(AppRuntimeEp).set(RuntimeView::default())).expect("seed runtime");
+    block_on(cx.extension(AppUiStateEp).set(ui_state)).expect("seed state");
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(480.0, 300.0));
     let renderer = notwig_ui::Renderer::new(ctx.clone());
     let top = block_on(
@@ -125,7 +125,7 @@ fn host_point_can_read_the_host_app_state() {
     use notwig_core::ids::{DeviceChain, Track};
     use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
     use notwig_ext_core::SidebarEp;
-    use notwig_ext_core::{AppStateEp, AppUiState, RuntimeView};
+    use notwig_ext_core::{AppDocumentEp, AppRuntimeEp, AppUiState, AppUiStateEp, RuntimeView};
     use uuid::Uuid;
 
     fn id<T>(n: u128) -> Id<T> {
@@ -146,16 +146,16 @@ fn host_point_can_read_the_host_app_state() {
         id::<DeviceChain>(100),
     )
     .unwrap();
-    let mut ui_state = AppUiState::default();
-    ui_state.doc = doc.clone();
-    ui_state.runtime = RuntimeView::default();
+    let ui_state = AppUiState::default();
     let ctx = egui::Context::default();
     let runtime = Runtime::builder(RuntimeConfig::default())
         .add_internal(PACK, notwig_ext_core::build)
         .build()
         .expect("runtime");
     let cx = runtime.context();
-    block_on(cx.extension(AppStateEp).set(ui_state)).expect("seed state");
+    block_on(cx.extension(AppDocumentEp).set(doc.clone())).expect("seed document");
+    block_on(cx.extension(AppRuntimeEp).set(RuntimeView::default())).expect("seed runtime");
+    block_on(cx.extension(AppUiStateEp).set(ui_state)).expect("seed state");
 
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 80.0));
     let builder = block_on(

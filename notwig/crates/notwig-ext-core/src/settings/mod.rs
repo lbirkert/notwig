@@ -34,9 +34,11 @@ impl Settings for CoreSettings {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut state = crate::state::AppStateData::with_ui_runtime(ui_state, runtime);
         self.draw_pane(&mut ui, &mut state);
-        cx.extension(crate::AppStateEp).set(state).await?;
+        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
         Ok(ui)
     }
 }
@@ -111,7 +113,8 @@ impl CoreSettings {
 
                         match state.settings_category {
                             crate::settings::SettingsCategory::Audio => {
-                                state.audio_settings_page_builder(&mut content);
+                                let runtime = state.runtime.clone();
+                                state.audio_settings_page_builder(&mut content, &runtime);
                             }
                             crate::settings::SettingsCategory::Shortcuts => {
                                 state.capture_shortcut(ui.input());

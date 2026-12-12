@@ -34,9 +34,12 @@ impl StatusBar for CoreStatusBar {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let doc = cx.extension(crate::AppDocumentEp).get().await?;
+        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut state = crate::state::AppStateData::with_slices(doc, runtime, ui_state);
         self.draw_pane(&mut ui, &mut state);
-        cx.extension(crate::AppStateEp).set(state).await?;
+        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
         Ok(ui)
     }
 }
@@ -114,7 +117,8 @@ impl CoreStatusBar {
                     notwig_ui::widgets::tooltip(ui, &clip, "Show or hide the clip editor");
                 }
                 if clip.pressed() {
-                    state.toggle_clip_editor();
+                    let doc = state.doc.clone();
+                    state.toggle_clip_editor(&doc);
                 }
                 vertical_separator(ui, 24.0);
                 let (action, id) = if device_open {

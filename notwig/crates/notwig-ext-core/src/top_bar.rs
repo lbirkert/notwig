@@ -34,9 +34,12 @@ impl TopBar for CoreTopBar {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut state = cx.extension(crate::AppStateEp).get().await?;
+        let doc = cx.extension(crate::AppDocumentEp).get().await?;
+        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut state = crate::state::AppStateData::with_slices(doc, runtime, ui_state);
         self.draw_pane(&mut ui, &mut state);
-        cx.extension(crate::AppStateEp).set(state).await?;
+        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
         Ok(ui)
     }
 }
@@ -197,9 +200,10 @@ impl CoreTopBar {
                 let numerator_response =
                     notwig_ui::widgets::drag_value(row, "top.numerator", &mut numerator, 0.05);
                 if numerator_response.dragged() {
+                    let denominator = state.doc.meta.time_sig_den;
                     state.emit(UiIntent::SetTimeSignature {
                         numerator: (numerator.round() as u8).clamp(1, 32),
-                        denominator: state.doc.meta.time_sig_den,
+                        denominator,
                     });
                 }
                 row.label_with_style(
@@ -230,8 +234,9 @@ impl CoreTopBar {
                     32.0,
                 );
                 if denominator_index != denominator_initial {
+                    let numerator = state.doc.meta.time_sig_num;
                     state.emit(UiIntent::SetTimeSignature {
-                        numerator: state.doc.meta.time_sig_num,
+                        numerator,
                         denominator: denominator_values[denominator_index.min(5)],
                     });
                 }

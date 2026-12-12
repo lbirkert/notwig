@@ -111,9 +111,10 @@ This is the composition model. Do not reintroduce the old indirection.
    shared state and delegate to it.
 3. **No side-channel state.** `PaneDrawers`, `region_drawer!`, and every
    "fetch a drawer and call it" shim are removed. Host state is read only where
-   the drawing contract genuinely needs it. Fetch the full `AppStateData`
-   through `AppStateEp` get/set and pass it explicitly to drawing helpers; it
-   already contains the document, runtime view and all UI substates. Never use
+   the drawing contract genuinely needs it. Fetch the slices you need through
+   `AppDocumentEp`, `AppRuntimeEp`, `AppDeviceRegistryEp` and `AppUiStateEp`,
+   and save only the slices you changed. Never fetch a monolithic app state; use
+   `AppStateData` only as the transient aggregate for drawing helpers. Never use
    `ctx.state`, thread-locals, raw-pointer scoped state, `HostUiContext`, or
    another state registry.
 4. **No macros.** Do not add macros to Notwig. This includes draw-state
@@ -173,8 +174,8 @@ This is the composition model. Do not reintroduce the old indirection.
   directly.
 - Do not add shared state merely to pass data to a sub-extension. State is used
   only when the drawing contract genuinely needs host-owned data that cannot
-  be passed as an argument; fetch `AppStateData` through `AppStateEp` and pass
-  it explicitly, never through a helper or side channel.
+  be passed as an argument; fetch only the relevant state slice through its
+  `App*Ep` and pass it explicitly, never through a helper or side channel.
 - Async trait methods may contain plain synchronous code. Never add fake
   awaits such as `::core::future::ready(()).await`.
 - **STRICT: no `block_on` anywhere in extension code.** Always call other
