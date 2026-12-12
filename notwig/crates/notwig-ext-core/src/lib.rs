@@ -79,8 +79,9 @@ pub mod extensions;
 pub mod shell;
 pub use shell::*;
 pub use state::{
-    AppDeviceRegistryEp, AppDocumentEp, AppRuntimeEp, AppStateData, AppUiState, AppUiStateEp,
+    AppDeviceRegistryEp, AppDocumentEp, AppRuntimeEp, AppUiState, AppUiStateEp, AppWaveformsEp,
     CoreAppDeviceRegistryState, CoreAppDocumentState, CoreAppRuntimeState, CoreAppUiState,
+    CoreAppWaveforms,
 };
 pub mod state;
 

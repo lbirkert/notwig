@@ -3,9 +3,11 @@
 //! The extension draws the audio editor directly.
 
 use crate::PACK;
-use crate::state::AppStateData;
+use crate::shell::runtime::RuntimeView;
+use crate::state::AppUiState;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ClipPayload;
+use notwig_core::ProjectDoc;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use teilbar::prelude::*;
@@ -40,10 +42,10 @@ impl AudioEditor for CoreAudioEditor {
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
         let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
-        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let mut state = crate::state::AppStateData::with_slices(doc, runtime, ui_state);
-        let result = self.draw_region(&mut state, ui);
-        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
+        let waveforms = cx.extension(crate::AppWaveformsEp).get().await?;
+        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let result = self.draw_region(&mut ui_state, &doc, &runtime, &waveforms, ui);
+        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(result)
     }
 }
@@ -56,10 +58,10 @@ impl crate::audio_editor_bottom_panel::AudioEditorBottomPanel for CoreAudioEdito
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
         let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
-        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let mut state = crate::state::AppStateData::with_slices(doc, runtime, ui_state);
-        let result = self.draw_region(&mut state, ui);
-        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
+        let waveforms = cx.extension(crate::AppWaveformsEp).get().await?;
+        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let result = self.draw_region(&mut ui_state, &doc, &runtime, &waveforms, ui);
+        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(result)
     }
 }
@@ -364,11 +366,18 @@ pub use state::{AudioSubEditor, ClipEditorState};
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreAudioEditor {
-    pub(crate) fn draw_region(&self, state: &mut AppStateData, mut ui: UiBuilder) -> UiBuilder {
+    pub(crate) fn draw_region(
+        &self,
+        state: &mut AppUiState,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+        waveforms: &notwig_ui::waveform::WaveformCache,
+        mut ui: UiBuilder,
+    ) -> UiBuilder {
         let Some(mut editor) = state.clip_editor.take() else {
             return ui;
         };
-        let Some(clip) = state.doc.arranger.clips.get(&editor.clip_id).cloned() else {
+        let Some(clip) = doc.arranger.clips.get(&editor.clip_id).cloned() else {
             state.clip_editor = Some(editor);
             return ui;
         };
@@ -440,12 +449,12 @@ impl CoreAudioEditor {
             theme.panel,
             0.0,
         );
-        draw_wave_columns(&mut wave, state, &audio, wave_rect, &theme);
+        draw_wave_columns(&mut wave, waveforms, &audio, wave_rect, &theme);
 
-        let map = state.doc.tempo_map();
+        let map = doc.tempo_map();
         let ppb = editor.viewport.pixels_per_beat.max(0.001);
         let snap = state.state.snap;
-        let grid = snap.step(ppb, state.doc.meta.bar_length());
+        let grid = snap.step(ppb, doc.meta.bar_length());
         let duration = (clip.range.end.as_f64() - clip.range.start.as_f64()).max(f64::EPSILON);
         editor.viewport.start = editor
             .viewport
@@ -487,7 +496,7 @@ impl CoreAudioEditor {
                 }
             }
             if command && paste && !editor.slice_clipboard.is_empty() {
-                let anchor = state.runtime.playhead.max(clip.range.start);
+                let anchor = runtime.playhead.max(clip.range.start);
                 let first = editor
                     .slice_clipboard
                     .iter()
@@ -621,8 +630,8 @@ impl CoreAudioEditor {
                         .source_end_sample
                         .saturating_sub(slice.source_start_sample)
                         + slice.silent_prefix_samples) as f32,
-                ) / f64::from(state.doc.meta.sample_rate.0.max(1));
-                let slice_beats = slice_duration * state.doc.meta.tempo_bpm / 60.0;
+                ) / f64::from(doc.meta.sample_rate.0.max(1));
+                let slice_beats = slice_duration * doc.meta.tempo_bpm / 60.0;
                 let slice_width = (slice_beats / duration).clamp(0.0, 1.0);
                 let x0 = wave_rect.width() * start as f32;
                 let x1 = (x0 + wave_rect.width() * slice_width as f32).max(x0 + 4.0);
@@ -1002,7 +1011,7 @@ impl CoreAudioEditor {
             theme.panel_light,
             0.0,
         );
-        let bar_length = state.doc.meta.bar_length();
+        let bar_length = doc.meta.bar_length();
         let bar = bar_length.as_f64().max(f64::EPSILON);
         let view_end = view_start.as_f64() + duration;
         let first_bar = (view_start.as_f64() / bar).floor() as i64;
@@ -1050,13 +1059,12 @@ impl CoreAudioEditor {
         if let Some(selection) = editor.bar_selection {
             mark(&mut ruler, selection, UiColor::rgba(120, 160, 255, 70));
         }
-        if let Some(range) = state.doc.transport.loop_range
-            && state.doc.transport.loop_enabled
+        if let Some(range) = doc.transport.loop_range
+            && doc.transport.loop_enabled
         {
             mark(&mut ruler, range, UiColor::rgba(255, 208, 122, 50));
         }
-        let playhead_x = ((state.runtime.playhead.as_f64() - view_start.as_f64()) / duration)
-            as f32
+        let playhead_x = ((runtime.playhead.as_f64() - view_start.as_f64()) / duration) as f32
             * wave_rect.width();
         if (0.0..=wave_rect.width()).contains(&playhead_x) {
             ruler.paint_line(
@@ -1139,19 +1147,26 @@ impl CoreAudioEditor {
 pub struct BuilderAudioEditorRegion;
 
 impl BuilderAudioEditorRegion {
-    pub fn draw(&self, state: &mut AppStateData, ui: UiBuilder) -> UiBuilder {
-        CoreAudioEditor.draw_region(state, ui)
+    pub fn draw(
+        &self,
+        state: &mut AppUiState,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+        waveforms: &notwig_ui::waveform::WaveformCache,
+        ui: UiBuilder,
+    ) -> UiBuilder {
+        CoreAudioEditor.draw_region(state, doc, runtime, waveforms, ui)
     }
 }
 
 fn draw_wave_columns(
     wave: &mut UiBuilder,
-    state: &AppStateData,
+    waveforms: &notwig_ui::waveform::WaveformCache,
     audio: &notwig_core::sequencer::AudioClipData,
     wave_rect: Rect,
     theme: &Theme,
 ) {
-    let Some(waveform) = state.runtime.waveforms.get(&audio.asset_id) else {
+    let Some(waveform) = waveforms.get(&audio.asset_id) else {
         return;
     };
     let frames = audio

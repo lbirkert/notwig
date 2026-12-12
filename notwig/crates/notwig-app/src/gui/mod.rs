@@ -9,7 +9,7 @@ mod render;
 
 use crate::clock::{Duration, Instant};
 use std::path::PathBuf;
-use std::sync::{Arc, mpsc};
+use std::sync::mpsc;
 
 #[cfg(target_arch = "wasm32")]
 use crate::audio::AudioService;
@@ -460,7 +460,6 @@ impl NotwigApp {
                 .workspace
                 .play_start
                 .unwrap_or(self.workspace.doc.transport.playhead),
-            waveforms: Arc::clone(&self.workspace.waveforms),
             audio_durations: self.audio_durations.clone(),
             audio_analysis_pending: self.audio_analysis_pending.clone(),
             meters,
@@ -850,6 +849,10 @@ impl eframe::App for NotwigApp {
         let _ = notwig_ext_core::block_on(
             cx.extension(notwig_ext_core::AppUiStateEp)
                 .set(self.ui.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppWaveformsEp)
+                .set((*self.workspace.waveforms).clone()),
         );
         let mut ui_host = teilbar_ui::UiHost::new(ctx.clone());
         for (key, dark_mode) in [

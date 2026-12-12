@@ -7,7 +7,9 @@ use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 use teilbar_ui::UiBuilder;
 
 use crate::shell::intent::UiIntent;
-use crate::state::AppStateData;
+use crate::shell::runtime::RuntimeView;
+use crate::state::AppUiState;
+use notwig_core::ProjectDoc;
 use notwig_ui::shell_widgets::icons::Icon;
 
 pub(crate) fn icon_style(theme: Theme, selected: bool) -> UiTextStyle {
@@ -168,7 +170,13 @@ pub(crate) fn cpu_widget(ui: &mut UiBuilder, cpu: f32) -> notwig_ui::Response {
     ui.add_with_response(child, "top.cpu")
 }
 
-pub(crate) fn file_menu(ui: &mut UiBuilder, state: &mut AppStateData, anchor: Rect) {
+pub(crate) fn file_menu(
+    ui: &mut UiBuilder,
+    state: &mut AppUiState,
+    doc: &ProjectDoc,
+    runtime: &RuntimeView,
+    anchor: Rect,
+) {
     let options = [
         ("top.file.new", "New Project", UiIntent::NewProject),
         ("top.file.open", "Open Project", UiIntent::OpenProject),
@@ -204,16 +212,14 @@ pub(crate) fn file_menu(ui: &mut UiBuilder, state: &mut AppStateData, anchor: Re
         .button_with_id("top.file.settings", "Settings")
         .pressed()
     {
-        let runtime = state.runtime.clone();
-        state.open_settings(&runtime);
+        state.open_settings(runtime);
         state.top_file_open = false;
     }
     if list
         .button_with_id("top.file.render", "Render Mixdown")
         .pressed()
     {
-        let doc = state.doc.clone();
-        state.open_render(&doc);
+        state.open_render(doc);
         state.top_file_open = false;
     }
     ui.overlay(list, rect);

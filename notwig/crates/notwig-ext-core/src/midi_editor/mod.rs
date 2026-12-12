@@ -10,7 +10,9 @@ use uuid::Uuid;
 
 use crate::PACK;
 use crate::shell::intent::UiIntent;
-use crate::state::AppStateData;
+use crate::shell::runtime::RuntimeView;
+use crate::state::AppUiState;
+use notwig_core::ProjectDoc;
 use teilbar::prelude::*;
 
 use crate::midi_editor::geometry::{
@@ -50,10 +52,9 @@ impl MidiEditor for CoreMidiEditor {
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
         let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
-        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let mut state = crate::state::AppStateData::with_slices(doc, runtime, ui_state);
-        let result = self.draw_region(&mut state, ui);
-        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
+        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let result = self.draw_region(&mut ui_state, &doc, &runtime, ui);
+        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(result)
     }
 }
@@ -72,11 +73,17 @@ pub(crate) mod state;
 pub use state::MidiEditorState;
 
 impl CoreMidiEditor {
-    pub(crate) fn draw_region(&self, state: &mut AppStateData, mut ui: UiBuilder) -> UiBuilder {
+    pub(crate) fn draw_region(
+        &self,
+        state: &mut AppUiState,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+        mut ui: UiBuilder,
+    ) -> UiBuilder {
         let Some(mut editor) = state.midi_editor.take() else {
             return ui;
         };
-        let Some(clip) = state.doc.arranger.clips.get(&editor.clip_id).cloned() else {
+        let Some(clip) = doc.arranger.clips.get(&editor.clip_id).cloned() else {
             state.midi_editor = Some(editor);
             return ui;
         };
@@ -178,7 +185,7 @@ impl CoreMidiEditor {
 
         let ppb = editor.viewport.pixels_per_beat.max(0.001);
         let snap = state.state.snap;
-        let grid = snap.step(ppb, state.doc.meta.bar_length());
+        let grid = snap.step(ppb, doc.meta.bar_length());
         let content_offset = absolute_offset(clip.range.start, midi.content_start);
         let pointer = ui.input().pointer_pos;
         let press_origin = ui.input().pointer_press_origin;
@@ -217,7 +224,7 @@ impl CoreMidiEditor {
             }
         }
         if command && paste && !editor.clipboard.notes.is_empty() {
-            let anchor = state.runtime.playhead.max(clip.range.start);
+            let anchor = runtime.playhead.max(clip.range.start);
             let first = editor
                 .clipboard
                 .notes
@@ -557,7 +564,7 @@ impl CoreMidiEditor {
         );
         let view_start = editor.viewport.start.as_f64();
         let visible_beats = f64::from(note_area.width()) / f64::from(ppb);
-        let bar = state.doc.meta.bar_length().as_f64().max(f64::EPSILON);
+        let bar = doc.meta.bar_length().as_f64().max(f64::EPSILON);
         let first_bar = (view_start / bar).floor() as i64;
         let last_bar = ((view_start + visible_beats) / bar).ceil() as i64;
         for index in first_bar..=last_bar {
@@ -603,13 +610,13 @@ impl CoreMidiEditor {
         if let Some(selection) = editor.time_selection {
             mark(&mut ruler, selection, UiColor::rgba(120, 160, 255, 70));
         }
-        if let Some(range) = state.doc.transport.loop_range
-            && state.doc.transport.loop_enabled
+        if let Some(range) = doc.transport.loop_range
+            && doc.transport.loop_enabled
         {
             mark(&mut ruler, range, UiColor::rgba(255, 208, 122, 50));
         }
-        if state.runtime.playing {
-            let x = ((state.runtime.playhead.as_f64() - view_start) as f32 * ppb)
+        if runtime.playing {
+            let x = ((runtime.playhead.as_f64() - view_start) as f32 * ppb)
                 .clamp(0.0, ruler_rect.width());
             ruler.paint_line(
                 vec![Pos2::new(x, 0.0), Pos2::new(x, 16.0)],
@@ -646,7 +653,7 @@ impl CoreMidiEditor {
             snap_enabled = !snap_enabled;
             state.state.snap.enabled = snap_enabled;
         }
-        let snap_label = notwig_ext_core::snap_step_label(grid, state.doc.meta.bar_length());
+        let snap_label = notwig_ext_core::snap_step_label(grid, doc.meta.bar_length());
         if ruler_chip(
             &mut ruler,
             &mut chip_x,
@@ -682,8 +689,8 @@ impl CoreMidiEditor {
             "midi.scroll.left",
             theme,
         ) {
-            editor.viewport.start = (editor.viewport.start - state.doc.meta.bar_length())
-                .max(notwig_core::TimeMus::zero());
+            editor.viewport.start =
+                (editor.viewport.start - doc.meta.bar_length()).max(notwig_core::TimeMus::zero());
         }
         if ruler_chip(
             &mut ruler,
@@ -694,7 +701,7 @@ impl CoreMidiEditor {
             "midi.scroll.right",
             theme,
         ) {
-            editor.viewport.start = editor.viewport.start + state.doc.meta.bar_length();
+            editor.viewport.start = editor.viewport.start + doc.meta.bar_length();
         }
         ui.overlay(ruler, ruler_rect);
 

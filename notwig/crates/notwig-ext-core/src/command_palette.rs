@@ -4,7 +4,9 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use crate::state::AppStateData;
+use crate::shell::runtime::RuntimeView;
+use crate::state::AppUiState;
+use notwig_core::ProjectDoc;
 use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
 
@@ -31,10 +33,9 @@ impl CommandPalette for CoreCommandPalette {
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
         let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
-        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let mut state = crate::state::AppStateData::with_slices(doc, runtime, ui_state);
-        self.draw_pane(&mut ui, &mut state);
-        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
+        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        self.draw_pane(&mut ui, &mut ui_state, &doc, &runtime);
+        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
 }
@@ -47,9 +48,13 @@ pub fn load(pack: &mut ExtensionPack) {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreCommandPalette {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
-        let doc = state.doc.clone();
-        let runtime = state.runtime.clone();
-        state.command_palette_builder(ui, &doc, &runtime);
+    fn draw_pane(
+        &self,
+        ui: &mut UiBuilder,
+        state: &mut AppUiState,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+    ) {
+        state.command_palette_builder(ui, doc, runtime);
     }
 }

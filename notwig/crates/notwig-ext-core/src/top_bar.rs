@@ -6,8 +6,10 @@
 use crate::PACK;
 use crate::app::TOP_BAR_HEIGHT;
 use crate::shell::intent::UiIntent;
-use crate::state::AppStateData;
+use crate::shell::runtime::RuntimeView;
+use crate::state::AppUiState;
 use egui::emath::{Pos2, Rect, vec2};
+use notwig_core::ProjectDoc;
 use notwig_ui::shell_widgets::icons::Icon;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 use teilbar::prelude::*;
@@ -36,10 +38,9 @@ impl TopBar for CoreTopBar {
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
         let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
-        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let mut state = crate::state::AppStateData::with_slices(doc, runtime, ui_state);
-        self.draw_pane(&mut ui, &mut state);
-        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
+        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        self.draw_pane(&mut ui, &mut ui_state, &doc, &runtime);
+        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
 }
@@ -57,7 +58,13 @@ use crate::draw_helpers::{
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreTopBar {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
+    fn draw_pane(
+        &self,
+        ui: &mut UiBuilder,
+        state: &mut AppUiState,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+    ) {
         let width = ui.available_size().x;
 
         let size = vec2(width, TOP_BAR_HEIGHT);
@@ -104,7 +111,7 @@ impl CoreTopBar {
         }
         row.spacer(vec2(16.0, 0.0));
 
-        let playing = state.doc.transport.playing || state.runtime.playing;
+        let playing = doc.transport.playing || runtime.playing;
         let play = top_icon_button(
             &mut row,
             "top.play",
@@ -132,7 +139,7 @@ impl CoreTopBar {
             &mut row,
             "top.record",
             Icon::Record,
-            state.doc.transport.recording,
+            doc.transport.recording,
         );
         if record.hovered() {
             notwig_ui::widgets::tooltip(&mut row, &record, "Record");
@@ -140,7 +147,7 @@ impl CoreTopBar {
         if record.pressed() {
             state.emit(UiIntent::ToggleRecord);
         }
-        if state.doc.transport.recording {
+        if doc.transport.recording {
             row.paint_rect_at(
                 Pos2::ZERO,
                 record.rect,
@@ -149,12 +156,7 @@ impl CoreTopBar {
                 3.0,
             );
         }
-        let loop_button = icon_button(
-            &mut row,
-            "top.loop",
-            Icon::Loop,
-            state.doc.transport.loop_enabled,
-        );
+        let loop_button = icon_button(&mut row, "top.loop", Icon::Loop, doc.transport.loop_enabled);
         if loop_button.hovered() {
             notwig_ui::widgets::tooltip(&mut row, &loop_button, "Loop");
         }
@@ -165,7 +167,7 @@ impl CoreTopBar {
             &mut row,
             "top.metronome",
             Icon::Metronome,
-            state.doc.transport.metronome_enabled,
+            doc.transport.metronome_enabled,
         );
         if metronome.hovered() {
             notwig_ui::widgets::tooltip(&mut row, &metronome, "Metronome");
@@ -185,22 +187,22 @@ impl CoreTopBar {
                 4.0,
             );
             ui_scope!(row.row(6.0, Padding::symmetric(8.0, 2.0)), {
-                if cpu_widget(row, state.runtime.cpu_load.unwrap_or_default()).pressed() {
+                if cpu_widget(row, runtime.cpu_load.unwrap_or_default()).pressed() {
                     state.dsp_open = true;
                 }
                 row.spacer(vec2(10.0, 0.0));
-                let mut tempo = state.doc.meta.tempo_bpm;
+                let mut tempo = doc.meta.tempo_bpm;
                 let tempo_response =
                     notwig_ui::widgets::drag_value(row, "top.tempo", &mut tempo, 0.1);
                 if tempo_response.dragged() {
                     state.emit(UiIntent::SetTempo(tempo));
                 }
                 row.spacer(vec2(25.0, 0.0));
-                let mut numerator = f64::from(state.doc.meta.time_sig_num);
+                let mut numerator = f64::from(doc.meta.time_sig_num);
                 let numerator_response =
                     notwig_ui::widgets::drag_value(row, "top.numerator", &mut numerator, 0.05);
                 if numerator_response.dragged() {
-                    let denominator = state.doc.meta.time_sig_den;
+                    let denominator = doc.meta.time_sig_den;
                     state.emit(UiIntent::SetTimeSignature {
                         numerator: (numerator.round() as u8).clamp(1, 32),
                         denominator,
@@ -218,7 +220,7 @@ impl CoreTopBar {
                 let denominator_labels = ["1", "2", "4", "8", "16", "32"];
                 let denominator_initial = denominator_values
                     .iter()
-                    .position(|value| *value == state.doc.meta.time_sig_den)
+                    .position(|value| *value == doc.meta.time_sig_den)
                     .unwrap_or(2);
                 let (mut denominator_index, mut denominator_open) = state
                     .combo_states
@@ -234,7 +236,7 @@ impl CoreTopBar {
                     32.0,
                 );
                 if denominator_index != denominator_initial {
-                    let numerator = state.doc.meta.time_sig_num;
+                    let numerator = doc.meta.time_sig_num;
                     state.emit(UiIntent::SetTimeSignature {
                         numerator,
                         denominator: denominator_values[denominator_index.min(5)],
@@ -252,14 +254,14 @@ impl CoreTopBar {
                     };
                     row.label_with_style(
                         crate::shell::format_beats(
-                            state.runtime.playhead,
-                            state.doc.meta.bar_length(),
-                            state.doc.meta.beat_length(),
+                            runtime.playhead,
+                            doc.meta.bar_length(),
+                            doc.meta.beat_length(),
                         ),
                         readout_style.clone(),
                     );
                     row.label_with_style(
-                        position_text(state.runtime.playhead, state.doc.meta.tempo_bpm),
+                        position_text(runtime.playhead, doc.meta.tempo_bpm),
                         readout_style,
                     );
                 });
@@ -275,7 +277,7 @@ impl CoreTopBar {
             if ui.input().key_escape {
                 state.top_file_open = false;
             } else {
-                file_menu(ui, state, file_response.rect);
+                file_menu(ui, state, doc, runtime, file_response.rect);
             }
         }
     }

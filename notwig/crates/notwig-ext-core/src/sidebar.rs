@@ -1,7 +1,10 @@
 //! Left sidebar region extension definition.
 
-use crate::state::AppStateData;
+use crate::shell::runtime::RuntimeView;
+use crate::state::AppUiState;
 use egui::emath::{Pos2, Rect, vec2};
+use notwig_core::ProjectDoc;
+use notwig_core::dsp::DeviceRegistry;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 use teilbar_ui::UiBuilder;
@@ -67,10 +70,9 @@ impl Sidebar for CoreSidebar {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
         let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
         let registry = cx.extension(crate::AppDeviceRegistryEp).get().await?;
-        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let mut state = crate::state::AppStateData::with_full(doc, runtime, registry, ui_state);
-        let result = self.draw_region(&mut state, ui);
-        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
+        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let result = self.draw_region(&mut ui_state, &doc, &runtime, &registry, ui);
+        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(result)
     }
 }
@@ -83,7 +85,14 @@ pub fn load(pack: &mut ExtensionPack) {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreSidebar {
-    pub(crate) fn draw_region(&self, state: &mut AppStateData, mut ui: UiBuilder) -> UiBuilder {
+    pub(crate) fn draw_region(
+        &self,
+        state: &mut AppUiState,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+        registry: &DeviceRegistry,
+        mut ui: UiBuilder,
+    ) -> UiBuilder {
         let theme = Theme::default();
         let width = ui.available_size().x.max(1.0);
         let height = ui.available_size().y.max(1.0);
@@ -114,7 +123,7 @@ impl CoreSidebar {
                 (height - 16.0).max(1.0),
                 |list| {
                     ui_scope!(list.column(6.0, Padding::same(8.0)), {
-                        content(list, state, theme);
+                        content(list, state, doc, runtime, registry, theme);
                     });
                 },
             );
@@ -130,8 +139,15 @@ impl CoreSidebar {
 pub struct BuilderSidebarRegion;
 
 impl BuilderSidebarRegion {
-    pub fn draw(&self, state: &mut AppStateData, ui: UiBuilder) -> UiBuilder {
-        CoreSidebar.draw_region(state, ui)
+    pub fn draw(
+        &self,
+        state: &mut AppUiState,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+        registry: &DeviceRegistry,
+        ui: UiBuilder,
+    ) -> UiBuilder {
+        CoreSidebar.draw_region(state, doc, runtime, registry, ui)
     }
 }
 
@@ -149,22 +165,29 @@ fn muted(theme: Theme) -> UiTextStyle {
     }
 }
 
-fn content(ui: &mut UiBuilder, state: &mut AppStateData, theme: Theme) {
+fn content(
+    ui: &mut UiBuilder,
+    state: &mut AppUiState,
+    doc: &ProjectDoc,
+    runtime: &RuntimeView,
+    registry: &DeviceRegistry,
+    theme: Theme,
+) {
     let selection = state.state.selection.clone();
     if let Some(device_id) = selection.devices.primary() {
-        device_content(ui, state, theme, device_id);
+        device_content(ui, state, doc, registry, theme, device_id);
         return;
     }
     if let Some(clip_id) = selection.clips.primary() {
-        clip_content(ui, state, theme, clip_id);
+        clip_content(ui, state, doc, theme, clip_id);
         return;
     }
     if let Some(time) = &selection.time {
-        time_content(ui, state, theme, time);
+        time_content(ui, doc, theme, time);
         return;
     }
     if let Some(track_id) = selection.tracks.primary() {
-        track_content(ui, state, theme, track_id);
+        track_content(ui, state, doc, runtime, registry, theme, track_id);
         return;
     }
     ui.label_with_style(
@@ -175,11 +198,14 @@ fn content(ui: &mut UiBuilder, state: &mut AppStateData, theme: Theme) {
 
 fn track_content(
     ui: &mut UiBuilder,
-    state: &mut AppStateData,
+    state: &mut AppUiState,
+    doc: &ProjectDoc,
+    runtime: &RuntimeView,
+    registry: &DeviceRegistry,
     theme: Theme,
     track_id: notwig_core::TrackId,
 ) {
-    let Some(track) = state.doc.tracks.get(&track_id).cloned() else {
+    let Some(track) = doc.tracks.get(&track_id).cloned() else {
         return;
     };
     let selected_tracks = state
@@ -196,7 +222,7 @@ fn track_content(
         );
         ui_scope!(ui.column(2.0, Padding::ZERO), {
             for id in selected_tracks {
-                let Some(other) = state.doc.tracks.get(&id) else {
+                let Some(other) = doc.tracks.get(&id) else {
                     continue;
                 };
                 let label = if id == track_id {
@@ -369,8 +395,7 @@ fn track_content(
         "info.track.monitor".to_owned(),
         (monitor_index, monitor_open),
     );
-    let input_channels = state
-        .runtime
+    let input_channels = runtime
         .audio_settings
         .current
         .channels
@@ -532,12 +557,7 @@ fn track_content(
         theme.extreme_bg,
         2.0,
     );
-    let meter = state
-        .runtime
-        .meters
-        .get(&track_id)
-        .copied()
-        .unwrap_or_default();
+    let meter = runtime.meters.get(&track_id).copied().unwrap_or_default();
     for (channel, peak) in [meter.peak_l, meter.peak_r].into_iter().enumerate() {
         let ratio = peak.clamp(0.0, 1.0);
         let height = ratio * (meter_size.y - 4.0);
@@ -677,7 +697,7 @@ fn track_content(
     if comment != track.comment {
         state.emit(crate::shell::intent::UiIntent::SetTrackComment { track_id, comment });
     }
-    if let Some(chain) = state.doc.chains.get(&track.main_chain).cloned() {
+    if let Some(chain) = doc.chains.get(&track.main_chain).cloned() {
         ui.separator();
         ui.label_with_style("Devices", muted(theme));
         if chain.devices.is_empty() {
@@ -685,17 +705,17 @@ fn track_content(
         }
         let mut latency_samples = 0u32;
         for device_id in &chain.devices {
-            let Some(device) = state.doc.devices.get(device_id) else {
+            let Some(device) = doc.devices.get(device_id) else {
                 continue;
             };
-            if let Some(spec) = state.registry.resolve_latest(&device.type_id) {
+            if let Some(spec) = registry.resolve_latest(&device.type_id) {
                 latency_samples = latency_samples.saturating_add(spec.latency_samples);
             }
         }
         let additive = ui.input().command || ui.input().shift;
         ui_scope!(ui.column(2.0, Padding::ZERO), {
             for device_id in chain.devices.clone() {
-                let Some(device) = state.doc.devices.get(&device_id) else {
+                let Some(device) = doc.devices.get(&device_id) else {
                     continue;
                 };
                 let name = device
@@ -758,8 +778,7 @@ fn track_content(
             }
         });
         if latency_samples > 0 {
-            let seconds =
-                f64::from(latency_samples) / f64::from(state.doc.meta.sample_rate.0.max(1));
+            let seconds = f64::from(latency_samples) / f64::from(doc.meta.sample_rate.0.max(1));
             ui.label_with_style(
                 format!(
                     "Chain latency {latency_samples} samples · {:.2} ms",
@@ -773,11 +792,13 @@ fn track_content(
 
 fn device_content(
     ui: &mut UiBuilder,
-    state: &mut AppStateData,
+    state: &mut AppUiState,
+    doc: &ProjectDoc,
+    registry: &DeviceRegistry,
     theme: Theme,
     device_id: notwig_core::DeviceId,
 ) {
-    let Some(device) = state.doc.devices.get(&device_id).cloned() else {
+    let Some(device) = doc.devices.get(&device_id).cloned() else {
         return;
     };
     let selected_devices = state
@@ -794,7 +815,7 @@ fn device_content(
         );
         ui_scope!(ui.column(2.0, Padding::ZERO), {
             for id in selected_devices {
-                let Some(other) = state.doc.devices.get(&id) else {
+                let Some(other) = doc.devices.get(&id) else {
                     continue;
                 };
                 let name = other.name.clone().unwrap_or_else(|| other.type_id.clone());
@@ -884,7 +905,7 @@ fn device_content(
         }
     });
 
-    let Some(spec) = state.registry.resolve_latest(&device.type_id).cloned() else {
+    let Some(spec) = registry.resolve_latest(&device.type_id).cloned() else {
         return;
     };
     if device.type_id == notwig_core::dsp::stock::EQ_TYPE_ID {
@@ -1157,11 +1178,12 @@ fn device_content(
 
 fn clip_content(
     ui: &mut UiBuilder,
-    state: &mut AppStateData,
+    state: &mut AppUiState,
+    doc: &ProjectDoc,
     theme: Theme,
     clip_id: notwig_core::ClipId,
 ) {
-    let Some(clip) = state.doc.arranger.clips.get(&clip_id).cloned() else {
+    let Some(clip) = doc.arranger.clips.get(&clip_id).cloned() else {
         return;
     };
     let selected = state.state.selection.clips.len();
@@ -1265,9 +1287,9 @@ fn clip_content(
     ui.label_with_style(
         format!(
             "Start {} · End {} · Length {}",
-            format_beats(clip.range.start, &state.doc),
-            format_beats(clip.range.end, &state.doc),
-            format_beats(clip.range.length(), &state.doc)
+            format_beats(clip.range.start, doc),
+            format_beats(clip.range.end, doc),
+            format_beats(clip.range.length(), doc)
         ),
         muted(theme),
     );
@@ -1341,7 +1363,7 @@ fn clip_content(
             });
         }
         ui.label_with_style(format!("Gain {gain:.1} dB"), muted(theme));
-        let rate = f64::from(state.doc.meta.sample_rate.0.max(1));
+        let rate = f64::from(doc.meta.sample_rate.0.max(1));
         let source_seconds = (audio
             .source_end_sample
             .saturating_sub(audio.source_start_sample)) as f64
@@ -1375,27 +1397,27 @@ fn clip_content(
 
 fn time_content(
     ui: &mut UiBuilder,
-    state: &mut AppStateData,
+    doc: &ProjectDoc,
     theme: Theme,
     time: &notwig_core::selection::TimeSelection,
 ) {
     ui.label_with_style("Time Selection", heading(theme));
     ui.label_with_style(
-        format!("Start {}", format_beats(time.range.start, &state.doc)),
+        format!("Start {}", format_beats(time.range.start, doc)),
         muted(theme),
     );
     ui.label_with_style(
-        format!("End {}", format_beats(time.range.end, &state.doc)),
+        format!("End {}", format_beats(time.range.end, doc)),
         muted(theme),
     );
     ui.label_with_style(
-        format!("Length {}", format_beats(time.range.length(), &state.doc)),
+        format!("Length {}", format_beats(time.range.length(), doc)),
         muted(theme),
     );
     ui.separator();
     ui.label_with_style(format!("{} lane(s)", time.tracks.len()), muted(theme));
     for id in time.tracks.iter() {
-        if let Some(track) = state.doc.tracks.get(id) {
+        if let Some(track) = doc.tracks.get(id) {
             ui.label_with_style(
                 format!("{} · {}", track.name, track.kind.name()),
                 muted(theme),

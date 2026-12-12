@@ -6,8 +6,9 @@
 use crate::PACK;
 use crate::app::draw_window;
 use crate::shell::intent::UiIntent;
-use crate::state::AppStateData;
+use crate::state::AppUiState;
 use egui::emath::vec2;
+use notwig_core::ProjectDoc;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
 use teilbar::prelude::*;
@@ -35,11 +36,9 @@ impl Render for CoreRender {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
-        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let mut state = crate::state::AppStateData::with_slices(doc, runtime, ui_state);
-        self.draw_pane(&mut ui, &mut state);
-        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
+        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        self.draw_pane(&mut ui, &mut ui_state, &doc);
+        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
 }
@@ -52,7 +51,7 @@ pub fn load(pack: &mut ExtensionPack) {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreRender {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppUiState, doc: &ProjectDoc) {
         let theme = Theme::default();
         let screen = ui.clip_rect();
         let closed = draw_window(
@@ -209,8 +208,8 @@ impl CoreRender {
                     state.render_start = notwig_ext_core::beats_to_time(start);
                     state.render_end = notwig_ext_core::beats_to_time(end);
                 }
-                let bar_length = state.doc.meta.bar_length();
-                let beat_length = state.doc.meta.beat_length();
+                let bar_length = doc.meta.bar_length();
+                let beat_length = doc.meta.beat_length();
                 ui.label_with_style(
                     format!(
                         "{} → {}",
@@ -230,7 +229,7 @@ impl CoreRender {
                         color: theme.text_muted,
                     },
                 );
-                if let Some(range) = state.doc.transport.loop_range
+                if let Some(range) = doc.transport.loop_range
                     && ui
                         .button_with_id("render.copy-loop", "Copy loop range")
                         .pressed()

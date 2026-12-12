@@ -5,7 +5,7 @@
 
 use crate::PACK;
 use crate::app::draw_window;
-use crate::state::AppStateData;
+use crate::state::AppUiState;
 use egui::emath::vec2;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{UiFont, UiTextStyle};
@@ -33,10 +33,9 @@ impl Help for CoreHelp {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let mut state = crate::state::AppStateData::with_ui(ui_state);
-        self.draw_pane(&mut ui, &mut state);
-        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
+        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        self.draw_pane(&mut ui, &mut ui_state);
+        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
 }
@@ -49,7 +48,7 @@ pub fn load(pack: &mut ExtensionPack) {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreHelp {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppUiState) {
         let theme = Theme::default();
         let screen = ui.clip_rect();
         let closed = draw_window(

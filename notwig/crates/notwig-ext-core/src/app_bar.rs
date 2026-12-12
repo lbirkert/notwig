@@ -3,8 +3,10 @@
 use crate::PACK;
 use crate::app::APP_BAR_HEIGHT;
 use crate::shell::intent::UiIntent;
-use crate::state::AppStateData;
+use crate::shell::runtime::RuntimeView;
+use crate::state::AppUiState;
 use egui::emath::{Pos2, Rect, vec2};
+use notwig_core::ProjectDoc;
 use notwig_ui::shell_widgets::icons::Icon;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 use teilbar::prelude::*;
@@ -33,10 +35,9 @@ impl AppBar for CoreAppBar {
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
         let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
-        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let mut state = crate::state::AppStateData::with_slices(doc, runtime, ui_state);
-        self.draw_pane(&mut ui, &mut state, cx.platform());
-        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
+        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        self.draw_pane(&mut ui, &mut ui_state, &doc, &runtime, cx.platform());
+        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
 }
@@ -51,7 +52,14 @@ use crate::draw_helpers::{color32, project_display_name};
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreAppBar {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData, platform: ExtensionPlatform) {
+    fn draw_pane(
+        &self,
+        ui: &mut UiBuilder,
+        state: &mut AppUiState,
+        doc: &ProjectDoc,
+        runtime: &RuntimeView,
+        platform: ExtensionPlatform,
+    ) {
         let width = ui.available_size().x;
 
         let size = vec2(width, APP_BAR_HEIGHT);
@@ -66,8 +74,8 @@ impl CoreAppBar {
                 if platform.is_macos() {
                     ui.spacer(vec2(68.0, 0.0));
                 }
-                let name = project_display_name(&state.doc, &state.runtime);
-                let dirty = if state.runtime.dirty { "*" } else { "" };
+                let name = project_display_name(doc, runtime);
+                let dirty = if runtime.dirty { "*" } else { "" };
                 let label = format!("{name}{dirty}");
                 let text_style = UiTextStyle {
                     font: UiFont::proportional(11.0),
@@ -99,8 +107,7 @@ impl CoreAppBar {
                 project.set_min_size(card_size);
                 let project_response = ui.add_with_response(project, "app.project");
                 if project_response.hovered() {
-                    let path = state
-                        .runtime
+                    let path = runtime
                         .bundle_path
                         .as_ref()
                         .map_or_else(|| name.clone(), |path| path.display().to_string());

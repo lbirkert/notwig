@@ -1,5 +1,6 @@
 use crate::shell::intent::UiIntent;
-use crate::state::AppStateData;
+use crate::shell::runtime::RuntimeView;
+use crate::state::AppUiState;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
@@ -7,12 +8,12 @@ use teilbar::prelude::*;
 
 pub fn draw_window(
     ui: &mut UiBuilder,
-    state: &mut AppStateData,
+    state: &mut AppUiState,
     key: &str,
     title: &str,
     default_rect: egui::Rect,
     open: bool,
-    build: impl FnOnce(&mut UiBuilder, &mut AppStateData),
+    build: impl FnOnce(&mut UiBuilder, &mut AppUiState),
 ) -> bool {
     if !open {
         return false;
@@ -27,12 +28,12 @@ pub fn draw_window(
 
 pub fn draw_window_closable(
     ui: &mut UiBuilder,
-    state: &mut AppStateData,
+    state: &mut AppUiState,
     key: &str,
     title: &str,
     default_rect: egui::Rect,
     open: bool,
-    build: impl FnOnce(&mut UiBuilder, &mut AppStateData),
+    build: impl FnOnce(&mut UiBuilder, &mut AppUiState),
 ) -> bool {
     if !open {
         return false;
@@ -104,8 +105,8 @@ pub fn settings_category_label(category: crate::settings::SettingsCategory) -> &
     }
 }
 
-pub fn recovery_window(ui: &mut UiBuilder, state: &mut AppStateData) {
-    let Some(recovery) = state.runtime.recovery.clone() else {
+pub fn recovery_window(ui: &mut UiBuilder, state: &mut AppUiState, runtime: &RuntimeView) {
+    let Some(recovery) = runtime.recovery.clone() else {
         return;
     };
     let theme = Theme::default();

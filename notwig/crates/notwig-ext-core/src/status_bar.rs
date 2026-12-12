@@ -4,9 +4,10 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use crate::state::AppStateData;
+use crate::state::AppUiState;
 use crate::state::OpenedEditor;
 use egui::emath::{Pos2, Rect, vec2};
+use notwig_core::ProjectDoc;
 use notwig_ui::Theme;
 use notwig_ui::shell_widgets::icons::Icon;
 use notwig_ui::ui_layout::{Padding, UiColor};
@@ -35,11 +36,9 @@ impl StatusBar for CoreStatusBar {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
-        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let mut state = crate::state::AppStateData::with_slices(doc, runtime, ui_state);
-        self.draw_pane(&mut ui, &mut state);
-        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
+        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        self.draw_pane(&mut ui, &mut ui_state, &doc);
+        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
 }
@@ -54,7 +53,7 @@ use crate::draw_helpers::{action_button, icon_button_sized, vertical_separator};
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreStatusBar {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppUiState, doc: &ProjectDoc) {
         let width = ui.available_size().x;
 
         let theme = Theme::default();
@@ -117,8 +116,7 @@ impl CoreStatusBar {
                     notwig_ui::widgets::tooltip(ui, &clip, "Show or hide the clip editor");
                 }
                 if clip.pressed() {
-                    let doc = state.doc.clone();
-                    state.toggle_clip_editor(&doc);
+                    state.toggle_clip_editor(doc);
                 }
                 vertical_separator(ui, 24.0);
                 let (action, id) = if device_open {

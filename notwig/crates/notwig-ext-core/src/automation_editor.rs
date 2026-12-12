@@ -4,9 +4,9 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::automation::state::AutomationDrag;
-use crate::state::AppStateData;
+use crate::state::AppUiState;
 use egui::emath::{Pos2, Rect, vec2};
-use notwig_core::CurvePoint;
+use notwig_core::{CurvePoint, ProjectDoc};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
 use teilbar_ui::UiBuilder;
@@ -39,14 +39,9 @@ impl AutomationEditor for CoreAutomationEditor {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let mut state = crate::state::AppStateData::with_slices(
-            doc,
-            crate::shell::runtime::RuntimeView::default(),
-            ui_state,
-        );
-        let result = self.draw_region(&mut state, ui);
-        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
+        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let result = self.draw_region(&mut ui_state, &doc, ui);
+        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(result)
     }
 }
@@ -59,7 +54,12 @@ pub fn load(pack: &mut ExtensionPack) {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreAutomationEditor {
-    pub(crate) fn draw_region(&self, state: &mut AppStateData, mut ui: UiBuilder) -> UiBuilder {
+    pub(crate) fn draw_region(
+        &self,
+        state: &mut AppUiState,
+        doc: &ProjectDoc,
+        mut ui: UiBuilder,
+    ) -> UiBuilder {
         let Some(mut editor) = state.automation_editor.take() else {
             return ui;
         };
@@ -247,7 +247,7 @@ impl CoreAutomationEditor {
                 let delta_value = f64::from(i32::from(up) - i32::from(down)) * value_span * 0.01;
                 if (delta_time != 0 || delta_value != 0.0) && !editor.selected.is_empty() {
                     let ppb = state.state.viewport.pixels_per_beat.max(0.001);
-                    let grid = state.state.snap.step(ppb, state.doc.meta.bar_length());
+                    let grid = state.state.snap.step(ppb, doc.meta.bar_length());
                     let step = if delta_time < 0 {
                         notwig_core::TimeMus::zero() - grid
                     } else {
@@ -286,8 +286,8 @@ impl CoreAutomationEditor {
 pub struct BuilderAutomationEditorRegion;
 
 impl BuilderAutomationEditorRegion {
-    pub fn draw(&self, state: &mut AppStateData, ui: UiBuilder) -> UiBuilder {
-        CoreAutomationEditor.draw_region(state, ui)
+    pub fn draw(&self, state: &mut AppUiState, doc: &ProjectDoc, ui: UiBuilder) -> UiBuilder {
+        CoreAutomationEditor.draw_region(state, doc, ui)
     }
 }
 

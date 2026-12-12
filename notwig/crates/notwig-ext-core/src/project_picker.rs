@@ -6,7 +6,8 @@
 use crate::PACK;
 use crate::app::draw_window;
 use crate::shell::intent::UiIntent;
-use crate::state::AppStateData;
+use crate::shell::runtime::RuntimeView;
+use crate::state::AppUiState;
 use egui::emath::vec2;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
@@ -35,10 +36,9 @@ impl ProjectPicker for CoreProjectPicker {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
-        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let mut state = crate::state::AppStateData::with_ui_runtime(ui_state, runtime);
-        self.draw_pane(&mut ui, &mut state);
-        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
+        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        self.draw_pane(&mut ui, &mut ui_state, &runtime);
+        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
 }
@@ -51,10 +51,10 @@ pub fn load(pack: &mut ExtensionPack) {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreProjectPicker {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppStateData) {
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppUiState, runtime: &RuntimeView) {
         let theme = Theme::default();
         let screen = ui.clip_rect();
-        let Some(picker) = state.runtime.project_picker.clone() else {
+        let Some(picker) = runtime.project_picker.clone() else {
             return;
         };
         if picker.epoch != state.project_picker_epoch {

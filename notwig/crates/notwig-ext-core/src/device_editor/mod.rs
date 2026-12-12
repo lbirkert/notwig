@@ -4,11 +4,12 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::shell::intent::UiIntent;
-use crate::state::AppStateData;
+use crate::state::AppUiState;
 use crate::state::OpenedEditor;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ParamValue;
-use notwig_core::dsp::ParamKind;
+use notwig_core::ProjectDoc;
+use notwig_core::dsp::{DeviceRegistry, ParamKind};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
 use teilbar_ui::UiBuilder;
@@ -42,12 +43,10 @@ impl DeviceEditor for CoreDeviceEditor {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
         let registry = cx.extension(crate::AppDeviceRegistryEp).get().await?;
-        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let mut state = crate::state::AppStateData::with_full(doc, runtime, registry, ui_state);
-        let result = self.draw_region(&mut state, ui);
-        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
+        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let result = self.draw_region(&mut ui_state, &doc, &registry, ui);
+        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(result)
     }
 }
@@ -65,7 +64,13 @@ pub(crate) use browser::DeviceBrowserState;
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreDeviceEditor {
-    pub(crate) fn draw_region(&self, state: &mut AppStateData, mut ui: UiBuilder) -> UiBuilder {
+    pub(crate) fn draw_region(
+        &self,
+        state: &mut AppUiState,
+        doc: &ProjectDoc,
+        registry: &DeviceRegistry,
+        mut ui: UiBuilder,
+    ) -> UiBuilder {
         if state.currently_opened != Some(OpenedEditor::DeviceEditor) {
             return ui;
         }
@@ -92,12 +97,12 @@ impl CoreDeviceEditor {
         );
 
         let device_id = state.state.selection.primary_device();
-        let device = device_id.and_then(|id| state.doc.devices.get(&id).cloned());
+        let device = device_id.and_then(|id| doc.devices.get(&id).cloned());
         let track = state
             .state
             .selection
             .primary_track()
-            .and_then(|id| state.doc.tracks.get(&id).cloned());
+            .and_then(|id| doc.tracks.get(&id).cloned());
 
         if let Some(device) = &device {
             column.label_with_style(
@@ -115,11 +120,11 @@ impl CoreDeviceEditor {
                 },
             );
             if let Some(track) = &track
-                && let Some(chain) = state.doc.chains.get(&track.main_chain).cloned()
+                && let Some(chain) = doc.chains.get(&track.main_chain).cloned()
             {
                 let mut row = column.row(4.0, Padding::ZERO);
                 for id in &chain.devices {
-                    let Some(item) = state.doc.devices.get(id) else {
+                    let Some(item) = doc.devices.get(id) else {
                         continue;
                     };
                     let name = item.name.clone().unwrap_or_else(|| item.type_id.clone());
@@ -133,7 +138,7 @@ impl CoreDeviceEditor {
                 column.add(row);
             }
 
-            let spec = state.registry.resolve_latest(&device.type_id).cloned();
+            let spec = registry.resolve_latest(&device.type_id).cloned();
             let extension_panel = matches!(
                 crate::device_editor::renderer::device_renderer(spec.as_ref()),
                 crate::device_editor::renderer::DeviceRendererKind::Extension(_)
@@ -240,7 +245,13 @@ impl CoreDeviceEditor {
 pub struct BuilderDeviceEditorRegion;
 
 impl BuilderDeviceEditorRegion {
-    pub fn draw(&self, state: &mut AppStateData, ui: UiBuilder) -> UiBuilder {
-        CoreDeviceEditor.draw_region(state, ui)
+    pub fn draw(
+        &self,
+        state: &mut AppUiState,
+        doc: &ProjectDoc,
+        registry: &DeviceRegistry,
+        ui: UiBuilder,
+    ) -> UiBuilder {
+        CoreDeviceEditor.draw_region(state, doc, registry, ui)
     }
 }

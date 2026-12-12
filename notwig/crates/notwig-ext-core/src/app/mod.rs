@@ -179,21 +179,13 @@ impl App for CoreApp {
                 {
                     root.add(child);
                 }
-                let overlay_ui = cx.extension(crate::AppUiStateEp).get().await?;
-                let mut overlay_state = crate::state::AppStateData {
-                    doc,
-                    runtime,
-                    registry: notwig_core::dsp::DeviceRegistry::default(),
-                    ui: overlay_ui,
-                };
-                crate::app::layout::overlays(root, &mut overlay_state);
+                let mut overlay_ui = cx.extension(crate::AppUiStateEp).get().await?;
+                crate::app::layout::overlays(root, &mut overlay_ui, &runtime);
                 let trace_entries = trace
                     .as_ref()
                     .map_or_else(Vec::new, |trace| trace.entries());
-                crate::app::layout::debug_viewer(root, &mut overlay_state, &trace_entries);
-                cx.extension(crate::AppUiStateEp)
-                    .set(overlay_state.ui)
-                    .await?;
+                crate::app::layout::debug_viewer(root, &mut overlay_ui, &trace_entries);
+                cx.extension(crate::AppUiStateEp).set(overlay_ui).await?;
                 let window_ui = root.child_at(root.clip_rect());
                 if let Ok(child) = cx
                     .extension(notwig_ext_core::WindowsEp)

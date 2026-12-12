@@ -5,8 +5,10 @@
 
 use crate::PACK;
 use crate::shell::intent::UiIntent;
-use crate::state::AppStateData;
+use crate::shell::runtime::RuntimeView;
+use crate::state::AppUiState;
 use egui::emath::{Pos2, Rect, vec2};
+use notwig_core::dsp::DeviceRegistry;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
 use teilbar::prelude::*;
@@ -33,10 +35,10 @@ impl DeviceBrowser for CoreDeviceBrowser {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let registry = cx.extension(crate::AppDeviceRegistryEp).get().await?;
-        let ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let mut state = crate::state::AppStateData::with_ui_registry(ui_state, registry);
-        draw_device_browser(&mut ui, &mut state);
-        cx.extension(crate::AppUiStateEp).set(state.ui).await?;
+        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        draw_device_browser(&mut ui, &mut ui_state, &registry, &runtime);
+        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
 }
@@ -97,7 +99,12 @@ fn browser_row(
     ui.add_with_response(item, id)
 }
 
-pub(crate) fn draw_device_browser(ui: &mut UiBuilder, state: &mut AppStateData) {
+pub(crate) fn draw_device_browser(
+    ui: &mut UiBuilder,
+    state: &mut AppUiState,
+    registry: &DeviceRegistry,
+    runtime: &RuntimeView,
+) {
     let Some(mut browser) = state.device_browser.take() else {
         return;
     };
@@ -127,8 +134,7 @@ pub(crate) fn draw_device_browser(ui: &mut UiBuilder, state: &mut AppStateData) 
         category: BrowserCategory::Stock,
     })
     .collect::<Vec<_>>();
-    let extensions = state
-        .registry
+    let extensions = registry
         .iter()
         .filter(|spec| {
             spec.type_id != notwig_core::dsp::stock::TOOL_TYPE_ID
@@ -143,8 +149,7 @@ pub(crate) fn draw_device_browser(ui: &mut UiBuilder, state: &mut AppStateData) 
             category: BrowserCategory::Extension,
         })
         .collect::<Vec<_>>();
-    let plugins = state
-        .runtime
+    let plugins = runtime
         .plugins
         .iter()
         .map(|plugin| BrowserChoice {

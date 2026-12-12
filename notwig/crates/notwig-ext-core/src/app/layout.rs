@@ -1,5 +1,6 @@
 use crate::shell::intent::UiIntent;
-use crate::state::AppStateData;
+use crate::shell::runtime::RuntimeView;
+use crate::state::AppUiState;
 use egui::emath::{Pos2, Rect, Vec2, vec2};
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use teilbar::prelude::*;
@@ -54,7 +55,7 @@ pub(crate) fn anchored_rect(
     Rect::from_min_size(Pos2::new(x, screen.top() + offset_y), size)
 }
 
-pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut AppStateData) {
+pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut AppUiState, runtime: &RuntimeView) {
     let theme = notwig_ui::Theme::default();
     let screen = ui.clip_rect();
     let time = ui.input().time;
@@ -160,7 +161,7 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut AppStateData) {
         ui.overlay(panel, rect);
     }
 
-    if state.runtime.engine_crashed {
+    if runtime.engine_crashed {
         let rect = anchored_rect(screen, vec2(600.0, 44.0), OverlayAnchor::CenterTop, 54.0);
         let mut panel = panel_child(
             ui,
@@ -186,7 +187,7 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut AppStateData) {
         ui.overlay(panel, rect);
     }
 
-    if state.runtime.audio_device_lost {
+    if runtime.audio_device_lost {
         let rect = anchored_rect(screen, vec2(640.0, 92.0), OverlayAnchor::CenterTop, 54.0);
         let mut panel = panel_child(
             ui,
@@ -196,8 +197,7 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut AppStateData) {
         );
         ui_scope!(panel.column(4.0, Padding::symmetric(14.0, 10.0)), {
             panel.label_with_style(
-                state
-                    .runtime
+                runtime
                     .audio_device_lost_message
                     .as_deref()
                     .unwrap_or("The audio output device is unavailable."),
@@ -224,8 +224,7 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut AppStateData) {
                     .button_with_id("overlay.audio-settings", "Audio settings")
                     .pressed()
                 {
-                    let runtime = state.runtime.clone();
-                    state.open_settings(&runtime);
+                    state.open_settings(runtime);
                 }
             });
         });
@@ -235,7 +234,7 @@ pub(crate) fn overlays(ui: &mut UiBuilder, state: &mut AppStateData) {
 
 pub(crate) fn debug_viewer(
     ui: &mut UiBuilder,
-    state: &mut AppStateData,
+    state: &mut AppUiState,
     trace: &[crate::teilbar_ext::ExtensionCallEntry],
 ) {
     if !state.debug_viewer_open {

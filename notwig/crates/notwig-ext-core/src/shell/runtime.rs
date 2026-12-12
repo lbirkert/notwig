@@ -2,12 +2,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use notwig_core::{AssetId, DeviceId, DeviceKind, TimeMus, TrackId};
+use notwig_core::{DeviceId, DeviceKind, TimeMus, TrackId};
 use notwig_ext_core::DeviceMeterSnapshot;
 use notwig_ext_core::extensions::target::{is_supported, is_wasm};
 
 use crate::shell::clipboard::Clipboard;
-use notwig_ui::waveform::{AudioWaveform, WaveformCache};
+use notwig_ui::waveform::AudioWaveform;
 
 pub const MAX_AUDIO_BLOCK_SIZE: u32 = 8192;
 pub const MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY: u32 = 2048;
@@ -293,7 +293,6 @@ pub struct RuntimeView {
     pub play_start: TimeMus,
     pub meters: BTreeMap<TrackId, MeterValues>,
     pub device_meters: BTreeMap<DeviceId, DeviceMeterSnapshot>,
-    pub waveforms: Arc<WaveformCache>,
     pub audio_durations: BTreeMap<PathBuf, Option<f64>>,
     pub audio_analysis_pending: BTreeSet<PathBuf>,
     pub xruns: u64,
@@ -333,7 +332,6 @@ impl Default for RuntimeView {
             play_start: TimeMus::zero(),
             meters: BTreeMap::new(),
             device_meters: BTreeMap::new(),
-            waveforms: Arc::default(),
             audio_durations: BTreeMap::new(),
             audio_analysis_pending: BTreeSet::new(),
             xruns: 0,
@@ -364,12 +362,6 @@ impl Default for RuntimeView {
             project_picker: None,
             recovery: None,
         }
-    }
-}
-
-impl RuntimeView {
-    pub fn insert_waveform(&mut self, asset_id: AssetId, waveform: AudioWaveform) {
-        Arc::make_mut(&mut self.waveforms).insert(asset_id, waveform);
     }
 }
 

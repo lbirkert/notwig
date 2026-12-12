@@ -46,9 +46,12 @@ and extension-boundary glue (ABI, manifests, panel frames).
 
 ## Application state
 
-The host seeds the complete `AppStateData` (all UI substates plus the project
-document and runtime view) through `AppStateEp`. Extensions fetch it with
-`AppStateEp` get/set and pass `&mut AppStateData` explicitly to drawing helpers.
+The host seeds state through four slice extension points: `AppDocumentEp`
+(`ProjectDoc`), `AppRuntimeEp` (`RuntimeView`), `AppDeviceRegistryEp`
+(`DeviceRegistry`), and `AppUiStateEp` (`AppUiState`, all UI substates).
+Waveform caches are a separate slice served by `AppWaveformsEp`. Extensions
+fetch only the slices they need, pass explicit slice references to drawing
+helpers, and save only the slices they changed.
 `UiBuilder` supplies the input snapshot, style and clip rectangle. State is
 never passed through thread-local, raw-pointer, `ctx.state`, or scoped frame
 bridges.

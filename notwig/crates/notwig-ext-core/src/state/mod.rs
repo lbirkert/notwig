@@ -97,6 +97,20 @@ pub trait AppUiStateExtension {
 #[teilbar::prelude::teilbar_ext_point(crate::PACK, AppUiStateExtension, count = 1)]
 pub struct AppUiStateEp;
 
+/// Extension point for the derived waveform cache slice.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppWaveformsExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<WaveformCache, ExtensionError>;
+    async fn set(
+        &self,
+        cx: &ExtensionContext,
+        waveforms: WaveformCache,
+    ) -> Result<(), ExtensionError>;
+}
+
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppWaveformsExtension, count = 1)]
+pub struct AppWaveformsEp;
+
 #[derive(Clone)]
 pub struct CoreAppDocumentState {
     data: std::sync::Arc<std::sync::Mutex<ProjectDoc>>,
@@ -226,6 +240,41 @@ impl AppUiStateExtension for CoreAppUiState {
     }
 }
 
+#[derive(Clone)]
+pub struct CoreAppWaveforms {
+    data: std::sync::Arc<std::sync::Mutex<WaveformCache>>,
+}
+
+impl Default for CoreAppWaveforms {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(WaveformCache::default())),
+        }
+    }
+}
+
+impl AppWaveformsExtension for CoreAppWaveforms {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<WaveformCache, ExtensionError> {
+        self.data
+            .lock()
+            .map(|waveforms| waveforms.clone())
+            .map_err(|_| ExtensionError::new("application waveform cache lock poisoned"))
+    }
+
+    async fn set(
+        &self,
+        _cx: &ExtensionContext,
+        waveforms: WaveformCache,
+    ) -> Result<(), ExtensionError> {
+        *self
+            .data
+            .lock()
+            .map_err(|_| ExtensionError::new("application waveform cache lock poisoned"))? =
+            waveforms;
+        Ok(())
+    }
+}
+
 pub fn load(pack: &mut ::teilbar::prelude::ExtensionPack) {
     pack.defines(AppDocumentEp);
     pack.adds(AppDocumentEp, CoreAppDocumentState::default);
@@ -235,6 +284,8 @@ pub fn load(pack: &mut ::teilbar::prelude::ExtensionPack) {
     pack.adds(AppDeviceRegistryEp, CoreAppDeviceRegistryState::default);
     pack.defines(AppUiStateEp);
     pack.adds(AppUiStateEp, CoreAppUiState::default);
+    pack.defines(AppWaveformsEp);
+    pack.adds(AppWaveformsEp, CoreAppWaveforms::default);
 }
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -250,6 +301,7 @@ use crate::shell::commands::Shortcuts;
 use crate::shell::drop_target::DragPreview;
 use crate::shell::intent::UiIntent;
 use crate::shell::runtime::RuntimeView;
+use notwig_ui::waveform::WaveformCache;
 
 /// Host-owned UI state shared by the extension regions.
 ///
@@ -357,33 +409,6 @@ pub struct AppUiState {
     pub window_rects: BTreeMap<String, egui::Rect>,
 }
 
-/// Transient aggregate assembled by the app shell from the state slices.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
-pub struct AppStateData {
-    /// Canonical project document slice.
-    pub doc: ProjectDoc,
-    /// Runtime projection slice.
-    pub runtime: RuntimeView,
-    /// Device catalog slice.
-    pub registry: DeviceRegistry,
-    /// UI and session state slice.
-    pub ui: AppUiState,
-}
-
-impl std::ops::Deref for AppStateData {
-    type Target = AppUiState;
-
-    fn deref(&self) -> &Self::Target {
-        &self.ui
-    }
-}
-
-impl std::ops::DerefMut for AppStateData {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.ui
-    }
-}
-
 fn default_project_doc() -> ProjectDoc {
     ProjectDoc {
         schema: notwig_core::SCHEMA_VERSION,
@@ -489,65 +514,6 @@ impl Default for AppUiState {
             top_file_open: false,
             initialized: false,
             window_rects: BTreeMap::new(),
-        }
-    }
-}
-
-impl Default for AppStateData {
-    fn default() -> Self {
-        Self {
-            doc: default_project_doc(),
-            runtime: RuntimeView::default(),
-            registry: notwig_core::dsp::stock_registry(),
-            ui: AppUiState::default(),
-        }
-    }
-}
-
-impl AppStateData {
-    pub(crate) fn with_ui(ui: AppUiState) -> Self {
-        Self {
-            doc: default_project_doc(),
-            runtime: RuntimeView::default(),
-            registry: DeviceRegistry::default(),
-            ui,
-        }
-    }
-
-    pub(crate) fn with_ui_runtime(ui: AppUiState, runtime: RuntimeView) -> Self {
-        Self {
-            runtime,
-            ..Self::with_ui(ui)
-        }
-    }
-
-    pub(crate) fn with_ui_registry(ui: AppUiState, registry: DeviceRegistry) -> Self {
-        Self {
-            registry,
-            ..Self::with_ui(ui)
-        }
-    }
-
-    pub(crate) fn with_slices(doc: ProjectDoc, runtime: RuntimeView, ui: AppUiState) -> Self {
-        Self {
-            doc,
-            runtime,
-            registry: DeviceRegistry::default(),
-            ui,
-        }
-    }
-
-    pub(crate) fn with_full(
-        doc: ProjectDoc,
-        runtime: RuntimeView,
-        registry: DeviceRegistry,
-        ui: AppUiState,
-    ) -> Self {
-        Self {
-            doc,
-            runtime,
-            registry,
-            ui,
         }
     }
 }
