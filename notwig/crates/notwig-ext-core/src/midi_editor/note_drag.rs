@@ -1,9 +1,9 @@
 use notwig_core::edit;
 use notwig_core::{MidiClipData, NoteId, RangeMus, TimeMus};
 
-use super::super::geometry::{ROW_HEIGHT, clamp_pitch_shift, clamp_time_shift, snapped_shift};
-use super::super::model::{MidiModel, Pitch, apply_note_lowered, lower_note_plan};
-use super::super::state::{MidiEditorState, NoteDrag, NoteDragMode};
+use super::geometry::{ROW_HEIGHT, clamp_pitch_shift, clamp_time_shift, snapped_shift};
+use super::model::{MidiModel, Pitch, apply_note_lowered, lower_note_plan};
+use super::state::{MidiEditorState, NoteDrag, NoteDragMode};
 use crate::shell::AppUiState;
 
 #[allow(clippy::too_many_arguments)]

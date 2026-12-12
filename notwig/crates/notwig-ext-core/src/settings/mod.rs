@@ -5,12 +5,12 @@
 
 use crate::PACK;
 use crate::app::draw_window_closable;
-use crate::shell::runtime::RuntimeView;
-use crate::state::AppUiState;
+use crate::state::{AppUiState, AudioSettingsView, ExtensionIndexView, ExtensionsView};
 use crate::{settings_category_label, settings_nav_item};
 use egui::emath::vec2;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
+use std::sync::{Arc, Mutex};
 use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
 
@@ -26,8 +26,10 @@ pub trait Settings {
 pub struct SettingsEp;
 
 /// Default host implementation of the settings window.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CoreSettings;
+#[derive(Debug, Clone, Default)]
+pub struct CoreSettings {
+    scroll: Arc<Mutex<egui::Vec2>>,
+}
 
 impl Settings for CoreSettings {
     async fn draw(
@@ -35,9 +37,17 @@ impl Settings for CoreSettings {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let audio_settings = cx.extension(crate::AppAudioSettingsEp).get().await?;
+        let extensions = cx.extension(crate::AppExtensionsEp).get().await?;
+        let extension_index = cx.extension(crate::AppExtensionIndexEp).get().await?;
         let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        self.draw_pane(&mut ui, &mut ui_state, &runtime);
+        self.draw_pane(
+            &mut ui,
+            &mut ui_state,
+            &audio_settings,
+            &extensions,
+            &extension_index,
+        );
         cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
@@ -46,7 +56,7 @@ impl Settings for CoreSettings {
 /// Registers the settings window point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(SettingsEp);
-    pack.adds(SettingsEp, || CoreSettings);
+    pack.adds(SettingsEp, CoreSettings::default);
 }
 
 pub(crate) mod audio;
@@ -61,7 +71,14 @@ pub enum SettingsCategory {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreSettings {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppUiState, runtime: &RuntimeView) {
+    fn draw_pane(
+        &self,
+        ui: &mut UiBuilder,
+        state: &mut AppUiState,
+        audio_settings: &AudioSettingsView,
+        extensions: &ExtensionsView,
+        extension_index: &ExtensionIndexView,
+    ) {
         let theme = Theme::default();
         let screen = ui.clip_rect();
         let closed = draw_window_closable(
@@ -102,7 +119,7 @@ impl CoreSettings {
                 }
                 nav.set_min_size(vec2(236.0, 0.0));
                 row.add(nav);
-                let mut settings_scroll = state.settings_scroll;
+                let mut settings_scroll = *self.scroll.lock().unwrap();
                 notwig_ui::widgets::scroll_area(
                     &mut row,
                     "settings.content",
@@ -113,7 +130,7 @@ impl CoreSettings {
 
                         match state.settings_category {
                             crate::settings::SettingsCategory::Audio => {
-                                state.audio_settings_page_builder(&mut content, runtime);
+                                state.audio_settings_page_builder(&mut content, audio_settings);
                             }
                             crate::settings::SettingsCategory::Shortcuts => {
                                 state.capture_shortcut(ui.input());
@@ -137,7 +154,7 @@ impl CoreSettings {
                                 let mut begin_capture = None;
                                 let mut cancel_capture = false;
                                 let mut remove = None;
-                                let mut scroll = state.settings_scroll;
+                                let mut scroll = *self.scroll.lock().unwrap();
                                 notwig_ui::widgets::scroll_area(
                                     &mut content,
                                     "settings.shortcuts.list",
@@ -225,7 +242,7 @@ impl CoreSettings {
                                         }
                                     },
                                 );
-                                state.settings_scroll = scroll;
+                                *self.scroll.lock().unwrap() = scroll;
                                 content.separator();
                                 ui_scope!(content.row(8.0, Padding::ZERO), {
                                     if content
@@ -259,7 +276,7 @@ impl CoreSettings {
                                         color: theme.text,
                                     },
                                 );
-                                if runtime.extensions.is_empty() {
+                                if extensions.extensions.is_empty() {
                                     content.label_with_style(
                                         "No extensions installed.",
                                         UiTextStyle {
@@ -304,7 +321,7 @@ impl CoreSettings {
                                         color: theme.text_muted,
                                     },
                                 );
-                                let indexes = runtime.extension_indexes.clone();
+                                let indexes = extension_index.indexes.clone();
                                 let mut remove_index = None;
                                 for (index, url) in indexes.iter().enumerate() {
                                     ui_scope!(content.row(6.0, Padding::ZERO), {
@@ -356,7 +373,7 @@ impl CoreSettings {
                                         refresh_index = true;
                                     }
                                 });
-                                for error in &runtime.extension_index_errors {
+                                for error in &extension_index.errors {
                                     content.label_with_style(
                                         error.clone(),
                                         UiTextStyle {
@@ -391,7 +408,7 @@ impl CoreSettings {
                                     );
                                 }
                                 content.separator();
-                                if runtime.extension_index_loading {
+                                if extension_index.loading {
                                     content.label_with_style(
                                         "Loading extension index…",
                                         UiTextStyle {
@@ -400,7 +417,7 @@ impl CoreSettings {
                                         },
                                     );
                                 }
-                                if let Some(error) = &runtime.extensions_error {
+                                if let Some(error) = &extensions.extensions_error {
                                     content.label_with_style(
                                         error.clone(),
                                         UiTextStyle {
@@ -409,7 +426,7 @@ impl CoreSettings {
                                         },
                                     );
                                 }
-                                if runtime.extensions.is_empty() {
+                                if extensions.extensions.is_empty() {
                                     content.label_with_style(
                                         "No extensions installed.",
                                         UiTextStyle {
@@ -418,24 +435,24 @@ impl CoreSettings {
                                         },
                                     );
                                 }
-                                let available_count = runtime
+                                let available_count = extensions
                                     .extensions
                                     .iter()
                                     .filter(|extension| {
                                         matches!(
                                             extension.status,
-                                            crate::shell::runtime::ExtensionStatusView::Discovered
+                                            crate::state::ExtensionStatusView::Discovered
                                         )
                                     })
                                     .count();
-                                let installed_count = runtime
+                                let installed_count = extensions
                                     .extensions
                                     .iter()
                                     .filter(|extension| extension.installed_hash.is_some())
                                     .count();
                                 let mut filters = content.row(6.0, Padding::ZERO);
                                 for (index, label, count) in [
-                                    (0u8, "All", runtime.extensions.len()),
+                                    (0u8, "All", extensions.extensions.len()),
                                     (1, "Available", available_count),
                                     (2, "Installed", installed_count),
                                 ] {
@@ -456,20 +473,20 @@ impl CoreSettings {
                                 }
                                 content.add(filters);
                                 let filter = state.extension_filter;
-                                let extensions: Vec<_> = runtime
+                                let filtered: Vec<_> = extensions
                                     .extensions
                                     .iter()
                                     .filter(|extension| match filter {
                                         1 => matches!(
                                             extension.status,
-                                            crate::shell::runtime::ExtensionStatusView::Discovered
+                                            crate::state::ExtensionStatusView::Discovered
                                         ),
                                         2 => extension.installed_hash.is_some(),
                                         _ => true,
                                     })
                                     .cloned()
                                     .collect();
-                                for extension in extensions {
+                                for extension in filtered {
                                     content.label_with_style(
                                         format!(
                                             "{} · {} · v{} · {} device(s) · {:?}",
@@ -572,7 +589,7 @@ impl CoreSettings {
                         area.add(content);
                     },
                 );
-                state.settings_scroll = settings_scroll;
+                *self.scroll.lock().unwrap() = settings_scroll;
                 ui.add(row);
             },
         );

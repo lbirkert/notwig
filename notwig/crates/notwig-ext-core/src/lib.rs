@@ -69,7 +69,6 @@ pub mod device_editor;
 pub mod device_panel;
 pub mod drag_drop;
 pub mod draw_helpers;
-pub mod help_drawer;
 pub mod selection;
 pub mod shortcuts;
 
@@ -79,15 +78,26 @@ pub mod extensions;
 pub mod shell;
 pub use shell::*;
 pub use state::{
-    AppDeviceRegistryEp, AppDocumentEp, AppRuntimeEp, AppUiState, AppUiStateEp, AppWaveformsEp,
-    CoreAppDeviceRegistryState, CoreAppDocumentState, CoreAppRuntimeState, CoreAppUiState,
-    CoreAppWaveforms,
+    AppAudioFilesEp, AppAudioSettingsEp, AppClipboardEp, AppDeviceRegistryEp, AppDocumentEp,
+    AppDspEp, AppEngineEp, AppExtensionIconsEp, AppExtensionIndexEp, AppExtensionsEp, AppMetersEp,
+    AppProjectEp, AppRecordingTakesEp, AppTransportEp, AppUiState, AppUiStateEp, AppWaveformsEp,
+    AutomationEditorState, CoreAppAudioFilesState, CoreAppAudioSettingsState,
+    CoreAppClipboardState, CoreAppDeviceRegistryState, CoreAppDocumentState, CoreAppDspState,
+    CoreAppEngineState, CoreAppExtensionIconsState, CoreAppExtensionIndexState,
+    CoreAppExtensionsState, CoreAppMetersState, CoreAppProjectState, CoreAppRecordingTakesState,
+    CoreAppTransportState, CoreAppUiState, CoreAppWaveforms,
 };
 pub mod state;
-
-pub mod info;
-
-pub mod automation;
+pub use state::{
+    AudioChannelConfig, AudioChannelDirection, AudioChannelFormat, AudioDeviceView,
+    AudioDriverView, AudioFilesView, AudioInputView, AudioSettingsValue, AudioSettingsView,
+    DspAnalysisView, EngineView, ExtensionIconsView, ExtensionIndexDeviceView,
+    ExtensionIndexEntryView, ExtensionIndexUrlView, ExtensionIndexView, ExtensionInfoView,
+    ExtensionStatusView, ExtensionsView, MAX_AUDIO_BLOCK_SIZE,
+    MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY, MeterValues, MetersView, PluginEntry,
+    ProjectPickerAction, ProjectPickerView, ProjectRuntimeView, RecentProjectView,
+    RecordingTakeView, RecordingTakesView, RecoveryCandidateView, RecoveryView, TransportView,
+};
 
 pub use extensions::target;
 pub mod help;

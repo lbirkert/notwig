@@ -1,4 +1,5 @@
 //! Core panes draw through their Teilbar points with host implementations.
+#![allow(clippy::default_trait_access)]
 
 use egui::{Rect, pos2, vec2};
 use notwig_ext_core::teilbar_ext::ExtensionPoint;
@@ -23,11 +24,101 @@ fn runtime() -> Runtime {
         .expect("runtime")
 }
 
+fn seed_runtime_slices(cx: &notwig_ext_core::ExtensionContext) {
+    let seed = |name: &str, result: Result<(), notwig_ext_core::ExtensionError>| {
+        result.unwrap_or_else(|error| panic!("seed {name}: {error}"));
+    };
+    seed(
+        "transport",
+        block_on(
+            cx.extension(notwig_ext_core::AppTransportEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "meters",
+        block_on(
+            cx.extension(notwig_ext_core::AppMetersEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "audio files",
+        block_on(
+            cx.extension(notwig_ext_core::AppAudioFilesEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "audio settings",
+        block_on(
+            cx.extension(notwig_ext_core::AppAudioSettingsEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "engine",
+        block_on(
+            cx.extension(notwig_ext_core::AppEngineEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "dsp",
+        block_on(
+            cx.extension(notwig_ext_core::AppDspEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "project",
+        block_on(
+            cx.extension(notwig_ext_core::AppProjectEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "recording takes",
+        block_on(
+            cx.extension(notwig_ext_core::AppRecordingTakesEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "clipboard",
+        block_on(
+            cx.extension(notwig_ext_core::AppClipboardEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "extensions",
+        block_on(
+            cx.extension(notwig_ext_core::AppExtensionsEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "extension icons",
+        block_on(
+            cx.extension(notwig_ext_core::AppExtensionIconsEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "extension index",
+        block_on(
+            cx.extension(notwig_ext_core::AppExtensionIndexEp)
+                .set(Default::default()),
+        ),
+    );
+}
+
 #[test]
 fn chrome_pane_point_draws_host_content() {
     use notwig_core::ids::{DeviceChain, Track};
     use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-    use notwig_ext_core::{AppDocumentEp, AppRuntimeEp, AppUiState, AppUiStateEp, RuntimeView};
+    use notwig_ext_core::{AppDocumentEp, AppUiState, AppUiStateEp};
     use uuid::Uuid;
 
     fn id<T>(n: u128) -> Id<T> {
@@ -56,7 +147,7 @@ fn chrome_pane_point_draws_host_content() {
         .expect("runtime");
     let cx = runtime.context();
     block_on(cx.extension(AppDocumentEp).set(doc.clone())).expect("seed document");
-    block_on(cx.extension(AppRuntimeEp).set(RuntimeView::default())).expect("seed runtime");
+    seed_runtime_slices(&cx);
     block_on(cx.extension(AppUiStateEp).set(ui_state)).expect("seed state");
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(480.0, 300.0));
     let renderer = notwig_ui::Renderer::new(ctx.clone());
@@ -125,7 +216,7 @@ fn host_point_can_read_the_host_app_state() {
     use notwig_core::ids::{DeviceChain, Track};
     use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
     use notwig_ext_core::SidebarEp;
-    use notwig_ext_core::{AppDocumentEp, AppRuntimeEp, AppUiState, AppUiStateEp, RuntimeView};
+    use notwig_ext_core::{AppDocumentEp, AppUiState, AppUiStateEp};
     use uuid::Uuid;
 
     fn id<T>(n: u128) -> Id<T> {
@@ -154,7 +245,7 @@ fn host_point_can_read_the_host_app_state() {
         .expect("runtime");
     let cx = runtime.context();
     block_on(cx.extension(AppDocumentEp).set(doc.clone())).expect("seed document");
-    block_on(cx.extension(AppRuntimeEp).set(RuntimeView::default())).expect("seed runtime");
+    seed_runtime_slices(&cx);
     block_on(cx.extension(AppUiStateEp).set(ui_state)).expect("seed state");
 
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 80.0));

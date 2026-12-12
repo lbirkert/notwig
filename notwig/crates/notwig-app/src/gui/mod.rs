@@ -18,7 +18,11 @@ use crate::engine_process::{EngineClient, EngineEvent};
 use eframe::egui;
 use notwig_core::protocol::CommandPayload;
 use notwig_core::{AssetId, DeviceId, TimeMus};
-use notwig_ext_core::{AppUiState, DropAudioTarget, RecentProjectView, RuntimeView, UiIntent};
+use notwig_ext_core::{
+    AppUiState, AudioFilesView, AudioSettingsView, DropAudioTarget, DspAnalysisView, EngineView,
+    ExtensionIconsView, ExtensionIndexView, ExtensionsView, MetersView, ProjectRuntimeView,
+    RecentProjectView, RecordingTakesView, TransportView, UiIntent,
+};
 
 #[cfg(target_arch = "wasm32")]
 use crate::web::storage::{ProjectHandle, StorageEvent};
@@ -162,6 +166,21 @@ pub struct NotwigApp {
     web_picker: Option<WebProjectPicker>,
     #[cfg(target_arch = "wasm32")]
     web_picker_epoch: u64,
+}
+
+struct RuntimeSlices {
+    transport: TransportView,
+    meters: MetersView,
+    audio_files: AudioFilesView,
+    audio_settings: AudioSettingsView,
+    engine: EngineView,
+    dsp: DspAnalysisView,
+    project: ProjectRuntimeView,
+    recording_takes: RecordingTakesView,
+    clipboard: notwig_ext_core::Clipboard,
+    extensions: ExtensionsView,
+    extension_icons: ExtensionIconsView,
+    extension_index: ExtensionIndexView,
 }
 
 impl NotwigApp {
@@ -409,7 +428,7 @@ impl NotwigApp {
         }
     }
 
-    fn runtime_view(&self, snapshot: &crate::audio::AudioSnapshot) -> RuntimeView {
+    fn runtime_slices(&self, snapshot: &crate::audio::AudioSnapshot) -> RuntimeSlices {
         let fallback_time = f64_to_time(self.fallback_playhead);
         let playhead = if let Some(render_playhead) = self.render_playhead {
             render_playhead
@@ -453,57 +472,75 @@ impl NotwigApp {
                 });
         #[cfg(not(target_arch = "wasm32"))]
         let project_picker = None;
-        RuntimeView {
-            playing: self.render_playhead.is_some() || self.workspace.doc.transport.playing,
-            playhead,
-            play_start: self
-                .workspace
-                .play_start
-                .unwrap_or(self.workspace.doc.transport.playhead),
-            audio_durations: self.audio_durations.clone(),
-            audio_analysis_pending: self.audio_analysis_pending.clone(),
-            meters,
-            device_meters,
-            xruns: snapshot.xruns,
-            cpu_load: snapshot.cpu_load,
-            status,
-            engine_crashed: snapshot.crashed,
-            engine_stopped: self.engine_stopped,
-            audio_device_lost: self.audio_device_lost,
-            audio_device_lost_message: self.audio_device_lost_message.clone(),
-            plugins: self.workspace.plugins.clone(),
-            bundle_path: self.workspace.bundle.clone(),
-            dirty: self.workspace.dirty,
-            saving: false,
+        RuntimeSlices {
+            transport: TransportView {
+                playing: self.render_playhead.is_some() || self.workspace.doc.transport.playing,
+                playhead,
+                play_start: self
+                    .workspace
+                    .play_start
+                    .unwrap_or(self.workspace.doc.transport.playhead),
+            },
+            meters: MetersView {
+                meters,
+                device_meters,
+            },
+            audio_files: AudioFilesView {
+                audio_durations: self.audio_durations.clone(),
+                audio_analysis_pending: self.audio_analysis_pending.clone(),
+            },
             audio_settings,
-            recording_takes,
+            engine: EngineView {
+                xruns: snapshot.xruns,
+                cpu_load: snapshot.cpu_load,
+                status,
+                engine_crashed: snapshot.crashed,
+                engine_stopped: self.engine_stopped,
+                audio_device_lost: self.audio_device_lost,
+                audio_device_lost_message: self.audio_device_lost_message.clone(),
+            },
             dsp: snapshot.dsp.clone(),
+            project: ProjectRuntimeView {
+                plugins: self.workspace.plugins.clone(),
+                bundle_path: self.workspace.bundle.clone(),
+                dirty: self.workspace.dirty,
+                saving: false,
+                recent_projects: self.recent_projects.clone(),
+                project_picker,
+                #[cfg(not(target_arch = "wasm32"))]
+                recovery: self.recovery_view(),
+                #[cfg(target_arch = "wasm32")]
+                recovery: None,
+            },
+            recording_takes: RecordingTakesView {
+                takes: recording_takes,
+            },
             clipboard: self.workspace.clipboard().clone(),
-            extensions: self
-                .extensions
-                .infos()
-                .iter()
-                .map(Self::extension_info_view)
-                .collect(),
-            extensions_error: self.extensions.error().map(str::to_owned),
-            extension_errors: self.extensions.errors(),
-            extension_icons: self.extensions.icons(),
-            extension_indexes: self.extensions.indexes(),
-            extension_index: self
-                .extensions
-                .index_entries()
-                .iter()
-                .map(Self::extension_index_view)
-                .collect(),
-            extension_index_errors: self.extensions.index_errors(),
-            extension_index_loading: self.extensions.index_loading(),
-            extension_index_loaded: self.extensions.index_loaded(),
-            recent_projects: self.recent_projects.clone(),
-            project_picker,
-            #[cfg(not(target_arch = "wasm32"))]
-            recovery: self.recovery_view(),
-            #[cfg(target_arch = "wasm32")]
-            recovery: None,
+            extensions: ExtensionsView {
+                extensions: self
+                    .extensions
+                    .infos()
+                    .iter()
+                    .map(Self::extension_info_view)
+                    .collect(),
+                extensions_error: self.extensions.error().map(str::to_owned),
+                extension_errors: self.extensions.errors(),
+            },
+            extension_icons: ExtensionIconsView {
+                icons: self.extensions.icons(),
+            },
+            extension_index: ExtensionIndexView {
+                indexes: self.extensions.indexes(),
+                entries: self
+                    .extensions
+                    .index_entries()
+                    .iter()
+                    .map(Self::extension_index_view)
+                    .collect(),
+                errors: self.extensions.index_errors(),
+                loading: self.extensions.index_loading(),
+                loaded: self.extensions.index_loaded(),
+            },
         }
     }
 
@@ -811,7 +848,7 @@ impl eframe::App for NotwigApp {
             &snapshot.meters_for_display(self.workspace.doc.transport.playing),
             Instant::now(),
         );
-        let runtime = self.runtime_view(&snapshot);
+        let slices = self.runtime_slices(&snapshot);
         #[cfg(not(target_arch = "wasm32"))]
         self.ui.set_platform_pointer(platform_pointer(ctx));
         #[cfg(target_arch = "wasm32")]
@@ -839,8 +876,52 @@ impl eframe::App for NotwigApp {
                 .set(self.workspace.doc.clone()),
         );
         let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppRuntimeEp)
-                .set(runtime.clone()),
+            cx.extension(notwig_ext_core::AppTransportEp)
+                .set(slices.transport),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppMetersEp)
+                .set(slices.meters.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppAudioFilesEp)
+                .set(slices.audio_files.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppAudioSettingsEp)
+                .set(slices.audio_settings.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppEngineEp)
+                .set(slices.engine.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppDspEp)
+                .set(slices.dsp.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppProjectEp)
+                .set(slices.project.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppRecordingTakesEp)
+                .set(slices.recording_takes.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppClipboardEp)
+                .set(slices.clipboard.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppExtensionsEp)
+                .set(slices.extensions.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppExtensionIconsEp)
+                .set(slices.extension_icons.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppExtensionIndexEp)
+                .set(slices.extension_index.clone()),
         );
         let _ = notwig_ext_core::block_on(
             cx.extension(notwig_ext_core::AppDeviceRegistryEp)
@@ -887,8 +968,12 @@ impl eframe::App for NotwigApp {
         let _ = frame.leaves;
         for action in actions {
             if let Some(command_id) = action.id.strip_prefix("command:") {
-                let context =
-                    notwig_ext_core::command_context(&self.ui, &self.workspace.doc, &runtime);
+                let context = notwig_ext_core::command_context(
+                    &self.ui,
+                    &self.workspace.doc,
+                    &slices.transport,
+                    &slices.dsp,
+                );
                 intents.push(UiIntent::RunExtensionCommand {
                     command_id: command_id.to_owned(),
                     context,

@@ -1,6 +1,5 @@
 use crate::shell::intent::UiIntent;
-use crate::shell::runtime::RuntimeView;
-use crate::state::AppUiState;
+use crate::state::{AppUiState, ProjectRuntimeView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
@@ -105,8 +104,8 @@ pub fn settings_category_label(category: crate::settings::SettingsCategory) -> &
     }
 }
 
-pub fn recovery_window(ui: &mut UiBuilder, state: &mut AppUiState, runtime: &RuntimeView) {
-    let Some(recovery) = runtime.recovery.clone() else {
+pub fn recovery_window(ui: &mut UiBuilder, state: &mut AppUiState, project: &ProjectRuntimeView) {
+    let Some(recovery) = project.recovery.clone() else {
         return;
     };
     let theme = Theme::default();

@@ -1,8 +1,7 @@
 //! Arranger region extension definition.
 
 use crate::shell::intent::UiIntent;
-use crate::shell::runtime::RuntimeView;
-use crate::state::AppUiState;
+use crate::state::{AppUiState, MetersView, TransportView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ProjectDoc;
 use notwig_ui::Theme;
@@ -46,6 +45,7 @@ pub struct CoreArranger {
     loop_edit: Arc<Mutex<Option<LoopEdit>>>,
     header_resize: Arc<Mutex<Option<f32>>>,
     track_drag: Arc<Mutex<Option<TrackDrag>>>,
+    scroll_y: Arc<Mutex<f32>>,
 }
 
 impl Arranger for CoreArranger {
@@ -55,9 +55,10 @@ impl Arranger for CoreArranger {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let transport = cx.extension(crate::AppTransportEp).get().await?;
+        let meters = cx.extension(crate::AppMetersEp).get().await?;
         let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let result = self.draw_region(&mut ui_state, &doc, &runtime, ui);
+        let result = self.draw_region(&mut ui_state, &doc, &transport, &meters, ui);
         cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(result)
     }
@@ -76,7 +77,8 @@ impl CoreArranger {
         &self,
         state: &mut AppUiState,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        transport: &TransportView,
+        meters: &MetersView,
         ui: UiBuilder,
     ) -> UiBuilder {
         let mut ui = ui;
@@ -245,11 +247,14 @@ impl CoreArranger {
                     );
                 }
             } else if scroll_delta.y.abs() > f32::EPSILON {
-                state.arranger_scroll_y =
-                    (state.arranger_scroll_y - scroll_delta.y).clamp(0.0, max_scroll.max(0.0));
+                let mut scroll_y = self.scroll_y.lock().unwrap();
+                *scroll_y = (*scroll_y - scroll_delta.y).clamp(0.0, max_scroll.max(0.0));
             }
         }
-        state.arranger_scroll_y = state.arranger_scroll_y.clamp(0.0, max_scroll.max(0.0));
+        {
+            let mut scroll_y = self.scroll_y.lock().unwrap();
+            *scroll_y = scroll_y.clamp(0.0, max_scroll.max(0.0));
+        }
         let pinch = ui.input().zoom_delta;
         if (pinch - 1.0).abs() > 1e-4
             && scroll_delta.length_sq() <= f32::EPSILON
@@ -270,7 +275,7 @@ impl CoreArranger {
                 crate::shell::beats_to_time((anchor - anchor_offset).max(0.0));
             state.state.viewport.pixels_per_beat = next_ppb;
         }
-        let scroll_y = state.arranger_scroll_y;
+        let scroll_y = *self.scroll_y.lock().unwrap();
 
         let middle_pressed =
             ui.input().pointer_button_pressed == Some(notwig_ui::PointerButton::Middle);
@@ -497,7 +502,7 @@ impl CoreArranger {
         let play_start_x = state
             .state
             .viewport
-            .beat_to_x(runtime.play_start, lane_left);
+            .beat_to_x(transport.play_start, lane_left);
         if play_start_x >= lane_left && play_start_x <= lane_left + lane_width {
             let marker_rect =
                 Rect::from_min_size(Pos2::new(play_start_x, area.top() + 2.0), vec2(10.0, 12.0));
@@ -808,7 +813,7 @@ impl CoreArranger {
                     theme.extreme_bg,
                     2.0,
                 );
-                let levels = runtime.meters.get(track_id).copied().unwrap_or_default();
+                let levels = meters.meters.get(track_id).copied().unwrap_or_default();
                 for (channel, peak) in [levels.peak_l, levels.peak_r].into_iter().enumerate() {
                     let ratio = peak.clamp(0.0, 1.0);
                     let height = ratio * (meter_size.y - 2.0);
@@ -1953,7 +1958,7 @@ impl CoreArranger {
             {
                 action = Some(UiIntent::SplitClip {
                     clip_id,
-                    at: runtime.playhead,
+                    at: transport.playhead,
                 });
             }
             if column
@@ -2158,7 +2163,10 @@ impl CoreArranger {
             }
         }
 
-        let playhead_x = state.state.viewport.beat_to_x(runtime.playhead, lane_left);
+        let playhead_x = state
+            .state
+            .viewport
+            .beat_to_x(transport.playhead, lane_left);
         if playhead_x >= lane_left && playhead_x <= lane_left + lane_width {
             let rect = Rect::from_min_max(
                 Pos2::new(playhead_x - 1.0, body_top),
@@ -2229,10 +2237,11 @@ impl CoreArranger {
         &self,
         state: &mut AppUiState,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        transport: &TransportView,
+        meters: &MetersView,
         ui: UiBuilder,
     ) -> UiBuilder {
-        self.draw_region(state, doc, runtime, ui)
+        self.draw_region(state, doc, transport, meters, ui)
     }
 }
 

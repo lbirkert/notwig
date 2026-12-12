@@ -1,6 +1,7 @@
 //! Pixel parity between the `UiBuilder` shell and the pre-rewrite baseline.
 #![allow(dead_code)]
 #![allow(clippy::all)]
+#![allow(clippy::default_trait_access)]
 #![allow(
     clippy::cast_lossless,
     clippy::cast_possible_truncation,
@@ -12,10 +13,98 @@
 use egui::{RawInput, Rect, pos2, vec2};
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_ext_core::{
-    AppDocumentEp, AppRuntimeEp, AppUiState, AppUiStateEp, RuntimeView, block_on,
-};
+use notwig_ext_core::{AppDocumentEp, AppUiState, AppUiStateEp, block_on};
 use teilbar_ui::{UiBuilder, UiHost};
+
+fn seed_runtime_slices(cx: &notwig_ext_core::ExtensionContext) {
+    let seed = |name: &str, result: Result<(), notwig_ext_core::ExtensionError>| {
+        result.unwrap_or_else(|error| panic!("seed {name}: {error}"));
+    };
+    seed(
+        "transport",
+        block_on(
+            cx.extension(notwig_ext_core::AppTransportEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "meters",
+        block_on(
+            cx.extension(notwig_ext_core::AppMetersEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "audio files",
+        block_on(
+            cx.extension(notwig_ext_core::AppAudioFilesEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "audio settings",
+        block_on(
+            cx.extension(notwig_ext_core::AppAudioSettingsEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "engine",
+        block_on(
+            cx.extension(notwig_ext_core::AppEngineEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "dsp",
+        block_on(
+            cx.extension(notwig_ext_core::AppDspEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "project",
+        block_on(
+            cx.extension(notwig_ext_core::AppProjectEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "recording takes",
+        block_on(
+            cx.extension(notwig_ext_core::AppRecordingTakesEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "clipboard",
+        block_on(
+            cx.extension(notwig_ext_core::AppClipboardEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "extensions",
+        block_on(
+            cx.extension(notwig_ext_core::AppExtensionsEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "extension icons",
+        block_on(
+            cx.extension(notwig_ext_core::AppExtensionIconsEp)
+                .set(Default::default()),
+        ),
+    );
+    seed(
+        "extension index",
+        block_on(
+            cx.extension(notwig_ext_core::AppExtensionIndexEp)
+                .set(Default::default()),
+        ),
+    );
+}
 
 struct Image {
     pixels: Vec<[u8; 3]>,
@@ -146,7 +235,6 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
         id::<DeviceChain>(100),
     )
     .unwrap();
-    let runtime = RuntimeView::default();
     let state = AppUiState::default();
     let ext_runtime = teilbar::Runtime::builder(teilbar::RuntimeConfig::default())
         .add_internal(notwig_ext_core::PACK, notwig_ext_core::build)
@@ -154,7 +242,7 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
         .expect("runtime");
     let cx = ext_runtime.context();
     block_on(cx.extension(AppDocumentEp).set(doc.clone())).expect("seed document");
-    block_on(cx.extension(AppRuntimeEp).set(runtime.clone())).expect("seed runtime");
+    seed_runtime_slices(&cx);
     block_on(cx.extension(AppUiStateEp).set(state)).expect("seed state");
     let renderer = notwig_ui::Renderer::new(ctx.clone());
     let output = ctx.run(
@@ -311,7 +399,6 @@ fn capture_current_triangles() {
         id::<DeviceChain>(100),
     )
     .unwrap();
-    let runtime = RuntimeView::default();
     let state = AppUiState::default();
     let ext_runtime = teilbar::Runtime::builder(teilbar::RuntimeConfig::default())
         .add_internal(notwig_ext_core::PACK, notwig_ext_core::build)
@@ -319,7 +406,7 @@ fn capture_current_triangles() {
         .unwrap();
     let cx = ext_runtime.context();
     block_on(cx.extension(AppDocumentEp).set(doc.clone())).expect("seed document");
-    block_on(cx.extension(AppRuntimeEp).set(runtime.clone())).expect("seed runtime");
+    seed_runtime_slices(&cx);
     block_on(cx.extension(AppUiStateEp).set(state)).expect("seed state");
     let renderer = notwig_ui::Renderer::new(ctx.clone());
     let output = ctx.run(

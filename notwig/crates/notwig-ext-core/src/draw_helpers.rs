@@ -7,8 +7,7 @@ use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 use teilbar_ui::UiBuilder;
 
 use crate::shell::intent::UiIntent;
-use crate::shell::runtime::RuntimeView;
-use crate::state::AppUiState;
+use crate::state::{AppUiState, AudioSettingsView, ProjectRuntimeView};
 use notwig_core::ProjectDoc;
 use notwig_ui::shell_widgets::icons::Icon;
 
@@ -174,7 +173,7 @@ pub(crate) fn file_menu(
     ui: &mut UiBuilder,
     state: &mut AppUiState,
     doc: &ProjectDoc,
-    runtime: &RuntimeView,
+    audio_settings: &AudioSettingsView,
     anchor: Rect,
 ) {
     let options = [
@@ -212,7 +211,7 @@ pub(crate) fn file_menu(
         .button_with_id("top.file.settings", "Settings")
         .pressed()
     {
-        state.open_settings(runtime);
+        state.open_settings(audio_settings);
         state.top_file_open = false;
     }
     if list
@@ -227,9 +226,9 @@ pub(crate) fn file_menu(
 
 pub(crate) fn project_display_name(
     doc: &notwig_core::ProjectDoc,
-    runtime: &crate::shell::RuntimeView,
+    project: &ProjectRuntimeView,
 ) -> String {
-    runtime
+    project
         .bundle_path
         .as_ref()
         .and_then(|path| path.file_stem())

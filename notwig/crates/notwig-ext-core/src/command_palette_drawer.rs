@@ -6,8 +6,7 @@ use notwig_ext_core::{
 
 use crate::shell::commands::ShortcutCommand;
 use crate::shell::intent::UiIntent;
-use crate::shell::runtime::RuntimeView;
-use crate::state::OpenedEditor;
+use crate::state::{DspAnalysisView, OpenedEditor, TransportView};
 
 use super::AppUiState;
 
@@ -27,7 +26,8 @@ impl AppUiState {
     pub(crate) fn command_context(
         &self,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        transport: &TransportView,
+        dsp: &DspAnalysisView,
     ) -> CommandContext {
         let focus = match self.currently_opened {
             Some(OpenedEditor::MidiEditor) => CommandFocus::MidiEditor,
@@ -97,9 +97,9 @@ impl AppUiState {
             active_track,
             active_clip,
             active_device,
-            playhead: runtime.playhead,
+            playhead: transport.playhead,
             tempo_bpm: doc.meta.tempo_bpm,
-            sample_rate: runtime.dsp.sample_rate,
+            sample_rate: dsp.sample_rate,
             snap_enabled: self.state.snap.enabled,
         }
     }
@@ -112,12 +112,13 @@ impl AppUiState {
         &mut self,
         ui: &mut teilbar_ui::UiBuilder,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        transport: &TransportView,
+        dsp: &DspAnalysisView,
     ) {
         let Some(mut state) = self.command_palette.take() else {
             return;
         };
-        let context = self.command_context(doc, runtime);
+        let context = self.command_context(doc, transport, dsp);
         let theme = notwig_ui::Theme::default();
         let screen = ui.clip_rect();
         let rect = egui::Rect::from_min_size(

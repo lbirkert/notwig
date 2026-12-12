@@ -3,8 +3,7 @@
 //! The built-in implementation lives in `notwig-shell`; this module owns only
 //! the contract and point so the pane can be replaced by an extension pack.
 
-use crate::automation::state::AutomationDrag;
-use crate::state::AppUiState;
+use crate::state::{AppUiState, AutomationDrag};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::{CurvePoint, ProjectDoc};
 use notwig_ui::Theme;
@@ -292,7 +291,7 @@ impl BuilderAutomationEditorRegion {
 }
 
 fn mapping(
-    editor: &crate::automation::state::AutomationEditorState,
+    editor: &crate::state::AutomationEditorState,
     points: &[CurvePoint],
     curve_rect: Rect,
 ) -> (f64, f64, f64, f64) {

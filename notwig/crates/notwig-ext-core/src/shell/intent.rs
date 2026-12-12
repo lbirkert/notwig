@@ -371,7 +371,7 @@ pub enum UiIntent {
         block_size: u32,
         low_latency_block_size: u32,
         low_latency_monitoring: bool,
-        channels: Vec<crate::shell::runtime::AudioChannelConfig>,
+        channels: Vec<crate::state::AudioChannelConfig>,
         master_output: Option<String>,
     },
 }

@@ -112,12 +112,18 @@ This is the composition model. Do not reintroduce the old indirection.
 3. **No side-channel state.** `PaneDrawers`, `region_drawer!`, and every
    "fetch a drawer and call it" shim are removed. Host state is read only where
    the drawing contract genuinely needs it. Fetch the slices you need through
-   `AppDocumentEp`, `AppRuntimeEp`, `AppDeviceRegistryEp`, `AppUiStateEp` and
-   `AppWaveformsEp`, and save only the slices you changed. Drawing helpers take
-   explicit narrow slice parameters (`&mut AppUiState`, `&ProjectDoc`,
-   `&RuntimeView`, `&DeviceRegistry`, `&WaveformCache`); do not introduce an
-   aggregate app-state parameter. Never use `ctx.state`, thread-locals,
-   raw-pointer scoped state, `HostUiContext`, or another state registry.
+   `AppDocumentEp`, `AppDeviceRegistryEp`, `AppUiStateEp`, `AppWaveformsEp`,
+   and the runtime slice points (`AppTransportEp`, `AppMetersEp`,
+   `AppAudioFilesEp`, `AppAudioSettingsEp`, `AppEngineEp`, `AppDspEp`,
+   `AppProjectEp`, `AppRecordingTakesEp`, `AppClipboardEp`, `AppExtensionsEp`,
+   `AppExtensionIconsEp`, `AppExtensionIndexEp`), and save only the slices you
+   changed. Drawing helpers take explicit narrow slice parameters (`&mut
+   AppUiState`, `&ProjectDoc`, `&TransportView`, `&MetersView`, `&EngineView`,
+   `&DeviceRegistry`, `&WaveformCache`); do not introduce an aggregate app-state
+   parameter. Local view state (scroll offsets, hover/drag scratch, panel
+   sizes) is owned by the extension that draws it, not round-tripped through
+   shared UI state. Never use `ctx.state`, thread-locals, raw-pointer scoped
+   state, `HostUiContext`, or another state registry.
 4. **No macros.** Do not add macros to Notwig. This includes draw-state
    helpers, extension-call wrappers, layout shorthands, and replacements for
    removed macros. Call extensions and state points directly and write the

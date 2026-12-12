@@ -4,8 +4,7 @@ use notwig_core::{ProjectDoc, TrackKind};
 use crate::shell::Clipboard;
 use crate::shell::commands::ShortcutCommand;
 use crate::shell::intent::UiIntent;
-use crate::shell::runtime::RuntimeView;
-use crate::state::{EditFocus, OpenedEditor};
+use crate::state::{AudioSettingsView, DspAnalysisView, EditFocus, OpenedEditor, TransportView};
 
 use super::AppUiState;
 use teilbar::prelude::UiInput;
@@ -38,16 +37,22 @@ impl AppUiState {
         &mut self,
         input: &UiInput,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        clipboard: &Clipboard,
+        transport: &TransportView,
+        dsp: &DspAnalysisView,
+        audio_settings: &AudioSettingsView,
     ) -> Option<String> {
-        self.handle_shortcuts_inner(input, doc, runtime, None)
+        self.handle_shortcuts_inner(input, doc, clipboard, transport, dsp, audio_settings, None)
     }
 
     pub(super) fn handle_shortcuts_inner(
         &mut self,
         input: &UiInput,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        clipboard: &Clipboard,
+        transport: &TransportView,
+        dsp: &DspAnalysisView,
+        audio_settings: &AudioSettingsView,
         forced: Option<ShortcutCommand>,
     ) -> Option<String> {
         if forced.is_none() && self.shortcut_editor.capture.is_some() {
@@ -96,10 +101,10 @@ impl AppUiState {
         copy |= forced == Some(ShortcutCommand::Copy);
         cut |= forced == Some(ShortcutCommand::Cut);
         paste |= forced == Some(ShortcutCommand::Paste);
-        let mut clipboard = None;
+        let mut clipboard_text = None;
         if copy && !editor_focused {
             if devices.is_empty() {
-                clipboard = Some("notwig-clipboard".to_owned());
+                clipboard_text = Some("notwig-clipboard".to_owned());
                 self.emit(UiIntent::CopySelection {
                     clips: clips.clone(),
                     time: copy_time.clone(),
@@ -110,7 +115,7 @@ impl AppUiState {
         }
         if cut && !editor_focused {
             if devices.is_empty() {
-                clipboard = Some("notwig-clipboard".to_owned());
+                clipboard_text = Some("notwig-clipboard".to_owned());
                 self.emit(UiIntent::CutSelection {
                     clips: clips.clone(),
                     time: copy_time.clone(),
@@ -121,7 +126,7 @@ impl AppUiState {
         }
         if paste && !editor_focused {
             if devices.is_empty() {
-                match &runtime.clipboard {
+                match clipboard {
                     Clipboard::Curve(_) => {}
                     Clipboard::Devices => {
                         let track_id = self.selected_track(doc).or_else(|| {
@@ -146,7 +151,7 @@ impl AppUiState {
                     Clipboard::Arranger(_) | Clipboard::AudioClip(_) | Clipboard::Empty => {
                         let at = time
                             .as_ref()
-                            .map_or(runtime.playhead, |(range, _)| range.start);
+                            .map_or(transport.playhead, |(range, _)| range.start);
                         self.emit(UiIntent::PasteClips { at });
                     }
                 }
@@ -209,7 +214,7 @@ impl AppUiState {
             forced,
             ShortcutCommand::AudioSettings,
         ) {
-            self.open_settings(runtime);
+            self.open_settings(audio_settings);
         }
         if is_triggered(
             &self.shortcuts,
@@ -450,7 +455,7 @@ impl AppUiState {
                 .iter()
                 .any(|command| self.shortcuts.was_pressed_id(input, &command.id))
             {
-                let context = self.command_context(doc, runtime);
+                let context = self.command_context(doc, transport, dsp);
                 for command in extension_commands {
                     if self.shortcuts.was_pressed_id(input, &command.id)
                         && command.enabled(&context)
@@ -463,7 +468,7 @@ impl AppUiState {
                 }
             }
         }
-        clipboard
+        clipboard_text
     }
 }
 

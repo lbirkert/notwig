@@ -6,7 +6,7 @@ use notwig_core::{ProjectDoc, TrackId};
 
 use crate::shell::drop_target::DragPreview;
 use crate::shell::intent::{DropAudioTarget, UiIntent};
-use crate::shell::runtime::RuntimeView;
+use crate::state::AudioFilesView;
 use crate::state::NotificationKind;
 use notwig_ui::shell_widgets::beats_to_time;
 
@@ -68,7 +68,7 @@ impl AppUiState {
         &mut self,
         input: &UiInput,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        files: &AudioFilesView,
     ) {
         let hovered: Vec<PathBuf> = input
             .hovered_files
@@ -87,10 +87,10 @@ impl AppUiState {
             self.drag_preview = None;
             return;
         };
-        let known = runtime.audio_durations.get(&path).copied();
+        let known = files.audio_durations.get(&path).copied();
         let seconds = known.flatten();
-        let analyzing = seconds.is_none() && runtime.audio_analysis_pending.contains(&path);
-        if seconds.is_none() && !analyzing && !runtime.audio_durations.contains_key(&path) {
+        let analyzing = seconds.is_none() && files.audio_analysis_pending.contains(&path);
+        if seconds.is_none() && !analyzing && !files.audio_durations.contains_key(&path) {
             self.emit(UiIntent::AnalyzeAudioDuration(path.clone()));
         }
         let beats = seconds.map_or(4.0, |seconds| {

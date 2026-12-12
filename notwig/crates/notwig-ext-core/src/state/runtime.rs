@@ -1,3 +1,8 @@
+//! Runtime state slices projected from the host.
+//!
+//! Each slice has its own extension point so drawing code fetches only the
+//! state it actually needs instead of cloning one large aggregate.
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -6,7 +11,6 @@ use notwig_core::{DeviceId, DeviceKind, TimeMus, TrackId};
 use notwig_ext_core::DeviceMeterSnapshot;
 use notwig_ext_core::extensions::target::{is_supported, is_wasm};
 
-use crate::shell::clipboard::Clipboard;
 use notwig_ui::waveform::AudioWaveform;
 
 pub const MAX_AUDIO_BLOCK_SIZE: u32 = 8192;
@@ -18,6 +22,46 @@ pub struct MeterValues {
     pub peak_r: f32,
     pub rms_l: f32,
     pub rms_r: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct TransportView {
+    pub playing: bool,
+    pub playhead: TimeMus,
+    pub play_start: TimeMus,
+}
+
+impl Default for TransportView {
+    fn default() -> Self {
+        Self {
+            playing: false,
+            playhead: TimeMus::zero(),
+            play_start: TimeMus::zero(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct MetersView {
+    pub meters: BTreeMap<TrackId, MeterValues>,
+    pub device_meters: BTreeMap<DeviceId, DeviceMeterSnapshot>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct AudioFilesView {
+    pub audio_durations: BTreeMap<PathBuf, Option<f64>>,
+    pub audio_analysis_pending: BTreeSet<PathBuf>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct EngineView {
+    pub xruns: u64,
+    pub cpu_load: Option<f32>,
+    pub status: Option<String>,
+    pub engine_crashed: bool,
+    pub engine_stopped: bool,
+    pub audio_device_lost: bool,
+    pub audio_device_lost_message: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -97,6 +141,18 @@ pub struct ExtensionInfoView {
     pub error: Option<String>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ExtensionsView {
+    pub extensions: Vec<ExtensionInfoView>,
+    pub extensions_error: Option<String>,
+    pub extension_errors: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ExtensionIconsView {
+    pub icons: BTreeMap<String, Arc<Vec<u8>>>,
+}
+
 /// UI-owned index download entry.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExtensionIndexUrlView {
@@ -124,6 +180,15 @@ pub struct ExtensionIndexEntryView {
     pub devices: Vec<ExtensionIndexDeviceView>,
     pub description: Option<String>,
     pub image: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ExtensionIndexView {
+    pub indexes: Vec<String>,
+    pub entries: Vec<ExtensionIndexEntryView>,
+    pub errors: Vec<String>,
+    pub loading: bool,
+    pub loaded: bool,
 }
 
 /// A user-named input or output mapped to physical channels on an audio device.
@@ -177,7 +242,7 @@ pub struct AudioSettingsValue {
     pub master_output: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct AudioInputView {
     pub driver: String,
     pub device: String,
@@ -215,6 +280,11 @@ pub struct RecordingTakeView {
     pub start: TimeMus,
     pub end: TimeMus,
     pub waveform: Arc<AudioWaveform>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct RecordingTakesView {
+    pub takes: Vec<RecordingTakeView>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -286,83 +356,15 @@ pub struct RecoveryView {
     pub selected: Option<PathBuf>,
 }
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct RuntimeView {
-    pub playing: bool,
-    pub playhead: TimeMus,
-    pub play_start: TimeMus,
-    pub meters: BTreeMap<TrackId, MeterValues>,
-    pub device_meters: BTreeMap<DeviceId, DeviceMeterSnapshot>,
-    pub audio_durations: BTreeMap<PathBuf, Option<f64>>,
-    pub audio_analysis_pending: BTreeSet<PathBuf>,
-    pub xruns: u64,
-    pub cpu_load: Option<f32>,
-    pub status: Option<String>,
-    pub engine_crashed: bool,
-    pub engine_stopped: bool,
-    pub audio_device_lost: bool,
-    pub audio_device_lost_message: Option<String>,
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ProjectRuntimeView {
     pub plugins: Vec<PluginEntry>,
     pub bundle_path: Option<PathBuf>,
     pub dirty: bool,
     pub saving: bool,
-    pub audio_settings: AudioSettingsView,
-    pub recording_takes: Vec<RecordingTakeView>,
-    pub dsp: DspAnalysisView,
-    pub clipboard: Clipboard,
-    pub extensions: Vec<ExtensionInfoView>,
-    pub extensions_error: Option<String>,
-    pub extension_errors: Vec<String>,
-    pub extension_icons: BTreeMap<String, Arc<Vec<u8>>>,
-    pub extension_indexes: Vec<String>,
-    pub extension_index: Vec<ExtensionIndexEntryView>,
-    pub extension_index_errors: Vec<String>,
-    pub extension_index_loading: bool,
-    pub extension_index_loaded: bool,
     pub recent_projects: Vec<RecentProjectView>,
     pub project_picker: Option<ProjectPickerView>,
     pub recovery: Option<RecoveryView>,
-}
-
-impl Default for RuntimeView {
-    fn default() -> Self {
-        Self {
-            playing: false,
-            playhead: TimeMus::zero(),
-            play_start: TimeMus::zero(),
-            meters: BTreeMap::new(),
-            device_meters: BTreeMap::new(),
-            audio_durations: BTreeMap::new(),
-            audio_analysis_pending: BTreeSet::new(),
-            xruns: 0,
-            cpu_load: None,
-            status: None,
-            engine_crashed: false,
-            engine_stopped: false,
-            audio_device_lost: false,
-            audio_device_lost_message: None,
-            plugins: Vec::new(),
-            bundle_path: None,
-            dirty: false,
-            saving: false,
-            audio_settings: AudioSettingsView::default(),
-            recording_takes: Vec::new(),
-            dsp: DspAnalysisView::default(),
-            clipboard: Clipboard::default(),
-            extensions: Vec::new(),
-            extensions_error: None,
-            extension_errors: Vec::new(),
-            extension_icons: BTreeMap::new(),
-            extension_indexes: Vec::new(),
-            extension_index: Vec::new(),
-            extension_index_errors: Vec::new(),
-            extension_index_loading: false,
-            extension_index_loaded: false,
-            recent_projects: Vec::new(),
-            project_picker: None,
-            recovery: None,
-        }
-    }
 }
 
 impl ExtensionIndexEntryView {

@@ -5,15 +5,15 @@ use crate::shell::AppUiState;
 impl AppUiState {
     fn devices_for<'a>(
         &self,
-        view: &'a crate::shell::runtime::AudioSettingsView,
-    ) -> &'a [crate::shell::runtime::AudioDeviceView] {
+        view: &'a crate::state::AudioSettingsView,
+    ) -> &'a [crate::state::AudioDeviceView] {
         view.drivers
             .iter()
             .find(|driver| driver.id == self.audio_draft.driver)
             .map_or(&[], |driver| driver.devices.as_slice())
     }
 
-    fn sample_rates_for(&self, view: &crate::shell::runtime::AudioSettingsView) -> Vec<u32> {
+    fn sample_rates_for(&self, view: &crate::state::AudioSettingsView) -> Vec<u32> {
         self.devices_for(view)
             .iter()
             .find(|device| device.id == self.audio_draft.device)
@@ -25,11 +25,10 @@ impl AppUiState {
     pub(crate) fn audio_settings_page_builder(
         &mut self,
         ui: &mut teilbar_ui::UiBuilder,
-        runtime: &crate::shell::runtime::RuntimeView,
+        view: &crate::state::AudioSettingsView,
     ) {
         use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
 
-        let view = runtime.audio_settings.clone();
         let current = &view.current;
         if self.audio_draft.driver.is_empty() {
             self.audio_draft.driver.clone_from(&current.driver);
@@ -81,7 +80,7 @@ impl AppUiState {
         }
         ui.add(drivers);
 
-        let devices = self.devices_for(&view).to_vec();
+        let devices = self.devices_for(view).to_vec();
         if !devices.is_empty() {
             ui_scope!(ui.column(2.0, Padding::ZERO), {
                 for device in &devices {
@@ -107,7 +106,7 @@ impl AppUiState {
             });
         }
 
-        let rates = self.sample_rates_for(&view);
+        let rates = self.sample_rates_for(view);
         if !rates.is_empty() {
             ui.label_with_style("Sample rate", section());
             ui_scope!(ui.row(4.0, Padding::ZERO), {
@@ -217,8 +216,8 @@ impl AppUiState {
                 );
                 channel.name = name;
                 let formats = [
-                    crate::shell::runtime::AudioChannelFormat::Mono,
-                    crate::shell::runtime::AudioChannelFormat::Stereo,
+                    crate::state::AudioChannelFormat::Mono,
+                    crate::state::AudioChannelFormat::Stereo,
                 ];
                 let format_labels = ["Mono", "Stereo"];
                 let format_labels_ref: Vec<&str> = format_labels.to_vec();
@@ -259,8 +258,8 @@ impl AppUiState {
         }
         let mut add = ui.row(6.0, Padding::ZERO);
         for direction in [
-            crate::shell::runtime::AudioChannelDirection::Input,
-            crate::shell::runtime::AudioChannelDirection::Output,
+            crate::state::AudioChannelDirection::Input,
+            crate::state::AudioChannelDirection::Output,
         ] {
             let label = format!("Add {}", direction.label().to_lowercase());
             if add
@@ -274,8 +273,8 @@ impl AppUiState {
                 .pressed()
             {
                 let count = channels.len();
-                let format = crate::shell::runtime::AudioChannelFormat::Mono;
-                channels.push(crate::shell::runtime::AudioChannelConfig {
+                let format = crate::state::AudioChannelFormat::Mono;
+                channels.push(crate::state::AudioChannelConfig {
                     id: uuid::Uuid::new_v4().to_string(),
                     name: format!("{} {}", direction.label(), count + 1),
                     direction,
@@ -283,7 +282,7 @@ impl AppUiState {
                     driver: self.audio_draft.driver.clone(),
                     device: self.audio_draft.device.clone(),
                     left_channel: u16::try_from(count).unwrap_or(0),
-                    right_channel: (format == crate::shell::runtime::AudioChannelFormat::Stereo)
+                    right_channel: (format == crate::state::AudioChannelFormat::Stereo)
                         .then(|| u16::try_from(count + 1).unwrap_or(0)),
                 });
             }

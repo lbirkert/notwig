@@ -9,8 +9,25 @@ use crate::state::AppUiState;
 use egui::emath::vec2;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{UiFont, UiTextStyle};
+use std::sync::{Arc, Mutex};
 use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
+
+pub(crate) fn binding_label(
+    shortcuts: &crate::shell::commands::Shortcuts,
+    command: crate::shell::commands::ShortcutCommand,
+) -> String {
+    let bindings = shortcuts.bindings(command);
+    if bindings.is_empty() {
+        "Unassigned".to_owned()
+    } else {
+        bindings
+            .iter()
+            .map(|chord| chord.label())
+            .collect::<Vec<_>>()
+            .join(" / ")
+    }
+}
 
 /// Draws the help window.
 #[teilbar_ext_trait]
@@ -24,8 +41,10 @@ pub trait Help {
 pub struct HelpEp;
 
 /// Default host implementation of the help window.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CoreHelp;
+#[derive(Debug, Clone, Default)]
+pub struct CoreHelp {
+    scroll: Arc<Mutex<egui::Vec2>>,
+}
 
 impl Help for CoreHelp {
     async fn draw(
@@ -43,7 +62,7 @@ impl Help for CoreHelp {
 /// Registers the help window point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(HelpEp);
-    pack.adds(HelpEp, || CoreHelp);
+    pack.adds(HelpEp, CoreHelp::default);
 }
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
@@ -62,7 +81,7 @@ impl CoreHelp {
             ),
             state.show_help,
             |ui, state| {
-                let mut help_scroll = state.help_scroll;
+                let mut help_scroll = *self.scroll.lock().unwrap();
                 notwig_ui::widgets::scroll_area(ui, "help.scroll", &mut help_scroll, 470.0, |ui| {
                     ui.label_with_style(
                         "Command shortcuts reflect your current bindings; customize them in \
@@ -87,10 +106,7 @@ impl CoreHelp {
                             ui.label_with_style(
                                 format!(
                                     "{}  {} — {}",
-                                    crate::help_drawer::binding_label(
-                                        &state.shortcuts,
-                                        spec.command
-                                    ),
+                                    crate::help::binding_label(&state.shortcuts, spec.command),
                                     spec.label,
                                     spec.description
                                 ),
@@ -140,7 +156,7 @@ impl CoreHelp {
                         );
                     }
                 });
-                state.help_scroll = help_scroll;
+                *self.scroll.lock().unwrap() = help_scroll;
             },
         );
         if closed {

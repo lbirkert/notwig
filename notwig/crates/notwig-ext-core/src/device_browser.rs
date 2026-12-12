@@ -5,8 +5,7 @@
 
 use crate::PACK;
 use crate::shell::intent::UiIntent;
-use crate::shell::runtime::RuntimeView;
-use crate::state::AppUiState;
+use crate::state::{AppUiState, ProjectRuntimeView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::dsp::DeviceRegistry;
 use notwig_ui::Theme;
@@ -35,9 +34,9 @@ impl DeviceBrowser for CoreDeviceBrowser {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let registry = cx.extension(crate::AppDeviceRegistryEp).get().await?;
-        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let project = cx.extension(crate::AppProjectEp).get().await?;
         let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        draw_device_browser(&mut ui, &mut ui_state, &registry, &runtime);
+        draw_device_browser(&mut ui, &mut ui_state, &registry, &project);
         cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
@@ -103,7 +102,7 @@ pub(crate) fn draw_device_browser(
     ui: &mut UiBuilder,
     state: &mut AppUiState,
     registry: &DeviceRegistry,
-    runtime: &RuntimeView,
+    project: &ProjectRuntimeView,
 ) {
     let Some(mut browser) = state.device_browser.take() else {
         return;
@@ -149,7 +148,7 @@ pub(crate) fn draw_device_browser(
             category: BrowserCategory::Extension,
         })
         .collect::<Vec<_>>();
-    let plugins = runtime
+    let plugins = project
         .plugins
         .iter()
         .map(|plugin| BrowserChoice {

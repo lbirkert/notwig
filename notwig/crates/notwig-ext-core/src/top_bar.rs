@@ -6,8 +6,7 @@
 use crate::PACK;
 use crate::app::TOP_BAR_HEIGHT;
 use crate::shell::intent::UiIntent;
-use crate::shell::runtime::RuntimeView;
-use crate::state::AppUiState;
+use crate::state::{AppUiState, AudioSettingsView, EngineView, TransportView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ProjectDoc;
 use notwig_ui::shell_widgets::icons::Icon;
@@ -37,9 +36,18 @@ impl TopBar for CoreTopBar {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let transport = cx.extension(crate::AppTransportEp).get().await?;
+        let engine = cx.extension(crate::AppEngineEp).get().await?;
+        let audio_settings = cx.extension(crate::AppAudioSettingsEp).get().await?;
         let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        self.draw_pane(&mut ui, &mut ui_state, &doc, &runtime);
+        self.draw_pane(
+            &mut ui,
+            &mut ui_state,
+            &doc,
+            &transport,
+            &engine,
+            &audio_settings,
+        );
         cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
@@ -63,7 +71,9 @@ impl CoreTopBar {
         ui: &mut UiBuilder,
         state: &mut AppUiState,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        transport: &TransportView,
+        engine: &EngineView,
+        audio_settings: &AudioSettingsView,
     ) {
         let width = ui.available_size().x;
 
@@ -111,7 +121,7 @@ impl CoreTopBar {
         }
         row.spacer(vec2(16.0, 0.0));
 
-        let playing = doc.transport.playing || runtime.playing;
+        let playing = doc.transport.playing || transport.playing;
         let play = top_icon_button(
             &mut row,
             "top.play",
@@ -187,7 +197,7 @@ impl CoreTopBar {
                 4.0,
             );
             ui_scope!(row.row(6.0, Padding::symmetric(8.0, 2.0)), {
-                if cpu_widget(row, runtime.cpu_load.unwrap_or_default()).pressed() {
+                if cpu_widget(row, engine.cpu_load.unwrap_or_default()).pressed() {
                     state.dsp_open = true;
                 }
                 row.spacer(vec2(10.0, 0.0));
@@ -254,14 +264,14 @@ impl CoreTopBar {
                     };
                     row.label_with_style(
                         crate::shell::format_beats(
-                            runtime.playhead,
+                            transport.playhead,
                             doc.meta.bar_length(),
                             doc.meta.beat_length(),
                         ),
                         readout_style.clone(),
                     );
                     row.label_with_style(
-                        position_text(runtime.playhead, doc.meta.tempo_bpm),
+                        position_text(transport.playhead, doc.meta.tempo_bpm),
                         readout_style,
                     );
                 });
@@ -277,7 +287,7 @@ impl CoreTopBar {
             if ui.input().key_escape {
                 state.top_file_open = false;
             } else {
-                file_menu(ui, state, doc, runtime, file_response.rect);
+                file_menu(ui, state, doc, audio_settings, file_response.rect);
             }
         }
     }

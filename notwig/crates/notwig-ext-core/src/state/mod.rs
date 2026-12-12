@@ -1,13 +1,28 @@
 use notwig_core::TrackId;
 use teilbar::prelude::*;
 
+use crate::clipboard::Clipboard;
 use notwig_ui::shell_widgets::SnapSettings;
 
+mod automation;
 mod notifications;
+mod runtime;
 mod viewport;
 
+pub(crate) use automation::AutomationDrag;
+pub use automation::AutomationEditorState;
 pub use notifications::{Notification, NotificationKind};
 pub use notwig_core::selection::{ArrangerSelection as Selection, SelectionGroup, TimeSelection};
+pub use runtime::{
+    AudioChannelConfig, AudioChannelDirection, AudioChannelFormat, AudioDeviceView,
+    AudioDriverView, AudioFilesView, AudioInputView, AudioSettingsValue, AudioSettingsView,
+    DspAnalysisView, EngineView, ExtensionIconsView, ExtensionIndexDeviceView,
+    ExtensionIndexEntryView, ExtensionIndexUrlView, ExtensionIndexView, ExtensionInfoView,
+    ExtensionStatusView, ExtensionsView, MAX_AUDIO_BLOCK_SIZE,
+    MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY, MeterValues, MetersView, PluginEntry,
+    ProjectPickerAction, ProjectPickerView, ProjectRuntimeView, RecentProjectView,
+    RecordingTakeView, RecordingTakesView, RecoveryCandidateView, RecoveryView, TransportView,
+};
 pub use viewport::Viewport;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -63,15 +78,154 @@ pub trait AppDocumentExtension {
 #[teilbar::prelude::teilbar_ext_point(crate::PACK, AppDocumentExtension, count = 1)]
 pub struct AppDocumentEp;
 
-/// Extension point for the runtime projection slice.
+/// Extension point for the transport projection slice.
 #[teilbar::prelude::teilbar_ext_trait]
-pub trait AppRuntimeExtension {
-    async fn get(&self, cx: &ExtensionContext) -> Result<RuntimeView, ExtensionError>;
-    async fn set(&self, cx: &ExtensionContext, runtime: RuntimeView) -> Result<(), ExtensionError>;
+pub trait AppTransportExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<TransportView, ExtensionError>;
+    async fn set(
+        &self,
+        cx: &ExtensionContext,
+        transport: TransportView,
+    ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppRuntimeExtension, count = 1)]
-pub struct AppRuntimeEp;
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppTransportExtension, count = 1)]
+pub struct AppTransportEp;
+
+/// Extension point for the metering slice.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppMetersExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<MetersView, ExtensionError>;
+    async fn set(&self, cx: &ExtensionContext, meters: MetersView) -> Result<(), ExtensionError>;
+}
+
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppMetersExtension, count = 1)]
+pub struct AppMetersEp;
+
+/// Extension point for audio file analysis state.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppAudioFilesExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<AudioFilesView, ExtensionError>;
+    async fn set(&self, cx: &ExtensionContext, files: AudioFilesView)
+    -> Result<(), ExtensionError>;
+}
+
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppAudioFilesExtension, count = 1)]
+pub struct AppAudioFilesEp;
+
+/// Extension point for audio settings state.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppAudioSettingsExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<AudioSettingsView, ExtensionError>;
+    async fn set(
+        &self,
+        cx: &ExtensionContext,
+        settings: AudioSettingsView,
+    ) -> Result<(), ExtensionError>;
+}
+
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppAudioSettingsExtension, count = 1)]
+pub struct AppAudioSettingsEp;
+
+/// Extension point for engine status state.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppEngineExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<EngineView, ExtensionError>;
+    async fn set(&self, cx: &ExtensionContext, engine: EngineView) -> Result<(), ExtensionError>;
+}
+
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppEngineExtension, count = 1)]
+pub struct AppEngineEp;
+
+/// Extension point for DSP analysis state.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppDspExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<DspAnalysisView, ExtensionError>;
+    async fn set(&self, cx: &ExtensionContext, dsp: DspAnalysisView) -> Result<(), ExtensionError>;
+}
+
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppDspExtension, count = 1)]
+pub struct AppDspEp;
+
+/// Extension point for project-level runtime state.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppProjectExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<ProjectRuntimeView, ExtensionError>;
+    async fn set(
+        &self,
+        cx: &ExtensionContext,
+        project: ProjectRuntimeView,
+    ) -> Result<(), ExtensionError>;
+}
+
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppProjectExtension, count = 1)]
+pub struct AppProjectEp;
+
+/// Extension point for live recording preview takes.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppRecordingTakesExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<RecordingTakesView, ExtensionError>;
+    async fn set(
+        &self,
+        cx: &ExtensionContext,
+        takes: RecordingTakesView,
+    ) -> Result<(), ExtensionError>;
+}
+
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppRecordingTakesExtension, count = 1)]
+pub struct AppRecordingTakesEp;
+
+/// Extension point for clipboard contents.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppClipboardExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<Clipboard, ExtensionError>;
+    async fn set(&self, cx: &ExtensionContext, clipboard: Clipboard) -> Result<(), ExtensionError>;
+}
+
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppClipboardExtension, count = 1)]
+pub struct AppClipboardEp;
+
+/// Extension point for installed extension metadata.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppExtensionsExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<ExtensionsView, ExtensionError>;
+    async fn set(
+        &self,
+        cx: &ExtensionContext,
+        extensions: ExtensionsView,
+    ) -> Result<(), ExtensionError>;
+}
+
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppExtensionsExtension, count = 1)]
+pub struct AppExtensionsEp;
+
+/// Extension point for installed extension icons.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppExtensionIconsExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<ExtensionIconsView, ExtensionError>;
+    async fn set(
+        &self,
+        cx: &ExtensionContext,
+        icons: ExtensionIconsView,
+    ) -> Result<(), ExtensionError>;
+}
+
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppExtensionIconsExtension, count = 1)]
+pub struct AppExtensionIconsEp;
+
+/// Extension point for extension index state.
+#[teilbar::prelude::teilbar_ext_trait]
+pub trait AppExtensionIndexExtension {
+    async fn get(&self, cx: &ExtensionContext) -> Result<ExtensionIndexView, ExtensionError>;
+    async fn set(
+        &self,
+        cx: &ExtensionContext,
+        index: ExtensionIndexView,
+    ) -> Result<(), ExtensionError>;
+}
+
+#[teilbar::prelude::teilbar_ext_point(crate::PACK, AppExtensionIndexExtension, count = 1)]
+pub struct AppExtensionIndexEp;
 
 /// Extension point for the device catalog slice.
 #[teilbar::prelude::teilbar_ext_trait]
@@ -142,35 +296,403 @@ impl AppDocumentExtension for CoreAppDocumentState {
 }
 
 #[derive(Clone)]
-pub struct CoreAppRuntimeState {
-    data: std::sync::Arc<std::sync::Mutex<RuntimeView>>,
+pub struct CoreAppTransportState {
+    data: std::sync::Arc<std::sync::Mutex<TransportView>>,
 }
 
-impl Default for CoreAppRuntimeState {
+impl Default for CoreAppTransportState {
     fn default() -> Self {
         Self {
-            data: std::sync::Arc::new(std::sync::Mutex::new(RuntimeView::default())),
+            data: std::sync::Arc::new(std::sync::Mutex::new(TransportView::default())),
         }
     }
 }
 
-impl AppRuntimeExtension for CoreAppRuntimeState {
-    async fn get(&self, _cx: &ExtensionContext) -> Result<RuntimeView, ExtensionError> {
+impl AppTransportExtension for CoreAppTransportState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<TransportView, ExtensionError> {
         self.data
             .lock()
-            .map(|runtime| runtime.clone())
-            .map_err(|_| ExtensionError::new("application runtime state lock poisoned"))
+            .map(|transport| *transport)
+            .map_err(|_| ExtensionError::new("application transport state lock poisoned"))
     }
 
     async fn set(
         &self,
         _cx: &ExtensionContext,
-        runtime: RuntimeView,
+        transport: TransportView,
     ) -> Result<(), ExtensionError> {
         *self
             .data
             .lock()
-            .map_err(|_| ExtensionError::new("application runtime state lock poisoned"))? = runtime;
+            .map_err(|_| ExtensionError::new("application transport state lock poisoned"))? =
+            transport;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct CoreAppMetersState {
+    data: std::sync::Arc<std::sync::Mutex<MetersView>>,
+}
+
+impl Default for CoreAppMetersState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(MetersView::default())),
+        }
+    }
+}
+
+impl AppMetersExtension for CoreAppMetersState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<MetersView, ExtensionError> {
+        self.data
+            .lock()
+            .map(|meters| meters.clone())
+            .map_err(|_| ExtensionError::new("application meters state lock poisoned"))
+    }
+
+    async fn set(&self, _cx: &ExtensionContext, meters: MetersView) -> Result<(), ExtensionError> {
+        *self
+            .data
+            .lock()
+            .map_err(|_| ExtensionError::new("application meters state lock poisoned"))? = meters;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct CoreAppAudioFilesState {
+    data: std::sync::Arc<std::sync::Mutex<AudioFilesView>>,
+}
+
+impl Default for CoreAppAudioFilesState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(AudioFilesView::default())),
+        }
+    }
+}
+
+impl AppAudioFilesExtension for CoreAppAudioFilesState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<AudioFilesView, ExtensionError> {
+        self.data
+            .lock()
+            .map(|files| files.clone())
+            .map_err(|_| ExtensionError::new("application audio files state lock poisoned"))
+    }
+
+    async fn set(
+        &self,
+        _cx: &ExtensionContext,
+        files: AudioFilesView,
+    ) -> Result<(), ExtensionError> {
+        *self
+            .data
+            .lock()
+            .map_err(|_| ExtensionError::new("application audio files state lock poisoned"))? =
+            files;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct CoreAppAudioSettingsState {
+    data: std::sync::Arc<std::sync::Mutex<AudioSettingsView>>,
+}
+
+impl Default for CoreAppAudioSettingsState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(AudioSettingsView::default())),
+        }
+    }
+}
+
+impl AppAudioSettingsExtension for CoreAppAudioSettingsState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<AudioSettingsView, ExtensionError> {
+        self.data
+            .lock()
+            .map(|settings| settings.clone())
+            .map_err(|_| ExtensionError::new("application audio settings state lock poisoned"))
+    }
+
+    async fn set(
+        &self,
+        _cx: &ExtensionContext,
+        settings: AudioSettingsView,
+    ) -> Result<(), ExtensionError> {
+        *self
+            .data
+            .lock()
+            .map_err(|_| ExtensionError::new("application audio settings state lock poisoned"))? =
+            settings;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct CoreAppEngineState {
+    data: std::sync::Arc<std::sync::Mutex<EngineView>>,
+}
+
+impl Default for CoreAppEngineState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(EngineView::default())),
+        }
+    }
+}
+
+impl AppEngineExtension for CoreAppEngineState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<EngineView, ExtensionError> {
+        self.data
+            .lock()
+            .map(|engine| engine.clone())
+            .map_err(|_| ExtensionError::new("application engine state lock poisoned"))
+    }
+
+    async fn set(&self, _cx: &ExtensionContext, engine: EngineView) -> Result<(), ExtensionError> {
+        *self
+            .data
+            .lock()
+            .map_err(|_| ExtensionError::new("application engine state lock poisoned"))? = engine;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct CoreAppDspState {
+    data: std::sync::Arc<std::sync::Mutex<DspAnalysisView>>,
+}
+
+impl Default for CoreAppDspState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(DspAnalysisView::default())),
+        }
+    }
+}
+
+impl AppDspExtension for CoreAppDspState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<DspAnalysisView, ExtensionError> {
+        self.data
+            .lock()
+            .map(|dsp| dsp.clone())
+            .map_err(|_| ExtensionError::new("application DSP state lock poisoned"))
+    }
+
+    async fn set(
+        &self,
+        _cx: &ExtensionContext,
+        dsp: DspAnalysisView,
+    ) -> Result<(), ExtensionError> {
+        *self
+            .data
+            .lock()
+            .map_err(|_| ExtensionError::new("application DSP state lock poisoned"))? = dsp;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct CoreAppProjectState {
+    data: std::sync::Arc<std::sync::Mutex<ProjectRuntimeView>>,
+}
+
+impl Default for CoreAppProjectState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(ProjectRuntimeView::default())),
+        }
+    }
+}
+
+impl AppProjectExtension for CoreAppProjectState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<ProjectRuntimeView, ExtensionError> {
+        self.data
+            .lock()
+            .map(|project| project.clone())
+            .map_err(|_| ExtensionError::new("application project state lock poisoned"))
+    }
+
+    async fn set(
+        &self,
+        _cx: &ExtensionContext,
+        project: ProjectRuntimeView,
+    ) -> Result<(), ExtensionError> {
+        *self
+            .data
+            .lock()
+            .map_err(|_| ExtensionError::new("application project state lock poisoned"))? = project;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct CoreAppRecordingTakesState {
+    data: std::sync::Arc<std::sync::Mutex<RecordingTakesView>>,
+}
+
+impl Default for CoreAppRecordingTakesState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(RecordingTakesView::default())),
+        }
+    }
+}
+
+impl AppRecordingTakesExtension for CoreAppRecordingTakesState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<RecordingTakesView, ExtensionError> {
+        self.data
+            .lock()
+            .map(|takes| takes.clone())
+            .map_err(|_| ExtensionError::new("application recording takes state lock poisoned"))
+    }
+
+    async fn set(
+        &self,
+        _cx: &ExtensionContext,
+        takes: RecordingTakesView,
+    ) -> Result<(), ExtensionError> {
+        *self.data.lock().map_err(|_| {
+            ExtensionError::new("application recording takes state lock poisoned")
+        })? = takes;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct CoreAppClipboardState {
+    data: std::sync::Arc<std::sync::Mutex<Clipboard>>,
+}
+
+impl Default for CoreAppClipboardState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(Clipboard::default())),
+        }
+    }
+}
+
+impl AppClipboardExtension for CoreAppClipboardState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<Clipboard, ExtensionError> {
+        self.data
+            .lock()
+            .map(|clipboard| clipboard.clone())
+            .map_err(|_| ExtensionError::new("application clipboard state lock poisoned"))
+    }
+
+    async fn set(
+        &self,
+        _cx: &ExtensionContext,
+        clipboard: Clipboard,
+    ) -> Result<(), ExtensionError> {
+        *self
+            .data
+            .lock()
+            .map_err(|_| ExtensionError::new("application clipboard state lock poisoned"))? =
+            clipboard;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct CoreAppExtensionsState {
+    data: std::sync::Arc<std::sync::Mutex<ExtensionsView>>,
+}
+
+impl Default for CoreAppExtensionsState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(ExtensionsView::default())),
+        }
+    }
+}
+
+impl AppExtensionsExtension for CoreAppExtensionsState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<ExtensionsView, ExtensionError> {
+        self.data
+            .lock()
+            .map(|extensions| extensions.clone())
+            .map_err(|_| ExtensionError::new("application extensions state lock poisoned"))
+    }
+
+    async fn set(
+        &self,
+        _cx: &ExtensionContext,
+        extensions: ExtensionsView,
+    ) -> Result<(), ExtensionError> {
+        *self
+            .data
+            .lock()
+            .map_err(|_| ExtensionError::new("application extensions state lock poisoned"))? =
+            extensions;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct CoreAppExtensionIconsState {
+    data: std::sync::Arc<std::sync::Mutex<ExtensionIconsView>>,
+}
+
+impl Default for CoreAppExtensionIconsState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(ExtensionIconsView::default())),
+        }
+    }
+}
+
+impl AppExtensionIconsExtension for CoreAppExtensionIconsState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<ExtensionIconsView, ExtensionError> {
+        self.data
+            .lock()
+            .map(|icons| icons.clone())
+            .map_err(|_| ExtensionError::new("application extension icons state lock poisoned"))
+    }
+
+    async fn set(
+        &self,
+        _cx: &ExtensionContext,
+        icons: ExtensionIconsView,
+    ) -> Result<(), ExtensionError> {
+        *self.data.lock().map_err(|_| {
+            ExtensionError::new("application extension icons state lock poisoned")
+        })? = icons;
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct CoreAppExtensionIndexState {
+    data: std::sync::Arc<std::sync::Mutex<ExtensionIndexView>>,
+}
+
+impl Default for CoreAppExtensionIndexState {
+    fn default() -> Self {
+        Self {
+            data: std::sync::Arc::new(std::sync::Mutex::new(ExtensionIndexView::default())),
+        }
+    }
+}
+
+impl AppExtensionIndexExtension for CoreAppExtensionIndexState {
+    async fn get(&self, _cx: &ExtensionContext) -> Result<ExtensionIndexView, ExtensionError> {
+        self.data
+            .lock()
+            .map(|index| index.clone())
+            .map_err(|_| ExtensionError::new("application extension index state lock poisoned"))
+    }
+
+    async fn set(
+        &self,
+        _cx: &ExtensionContext,
+        index: ExtensionIndexView,
+    ) -> Result<(), ExtensionError> {
+        *self.data.lock().map_err(|_| {
+            ExtensionError::new("application extension index state lock poisoned")
+        })? = index;
         Ok(())
     }
 }
@@ -278,8 +800,30 @@ impl AppWaveformsExtension for CoreAppWaveforms {
 pub fn load(pack: &mut ::teilbar::prelude::ExtensionPack) {
     pack.defines(AppDocumentEp);
     pack.adds(AppDocumentEp, CoreAppDocumentState::default);
-    pack.defines(AppRuntimeEp);
-    pack.adds(AppRuntimeEp, CoreAppRuntimeState::default);
+    pack.defines(AppTransportEp);
+    pack.adds(AppTransportEp, CoreAppTransportState::default);
+    pack.defines(AppMetersEp);
+    pack.adds(AppMetersEp, CoreAppMetersState::default);
+    pack.defines(AppAudioFilesEp);
+    pack.adds(AppAudioFilesEp, CoreAppAudioFilesState::default);
+    pack.defines(AppAudioSettingsEp);
+    pack.adds(AppAudioSettingsEp, CoreAppAudioSettingsState::default);
+    pack.defines(AppEngineEp);
+    pack.adds(AppEngineEp, CoreAppEngineState::default);
+    pack.defines(AppDspEp);
+    pack.adds(AppDspEp, CoreAppDspState::default);
+    pack.defines(AppProjectEp);
+    pack.adds(AppProjectEp, CoreAppProjectState::default);
+    pack.defines(AppRecordingTakesEp);
+    pack.adds(AppRecordingTakesEp, CoreAppRecordingTakesState::default);
+    pack.defines(AppClipboardEp);
+    pack.adds(AppClipboardEp, CoreAppClipboardState::default);
+    pack.defines(AppExtensionsEp);
+    pack.adds(AppExtensionsEp, CoreAppExtensionsState::default);
+    pack.defines(AppExtensionIconsEp);
+    pack.adds(AppExtensionIconsEp, CoreAppExtensionIconsState::default);
+    pack.defines(AppExtensionIndexEp);
+    pack.adds(AppExtensionIndexEp, CoreAppExtensionIndexState::default);
     pack.defines(AppDeviceRegistryEp);
     pack.adds(AppDeviceRegistryEp, CoreAppDeviceRegistryState::default);
     pack.defines(AppUiStateEp);
@@ -294,13 +838,12 @@ use notwig_core::ProjectDoc;
 use notwig_core::dsp::DeviceRegistry;
 
 use crate::audio_editor::ClipEditorState;
-use crate::automation::AutomationEditorState;
 use crate::device_editor::DeviceBrowserState;
 use crate::midi_editor::MidiEditorState;
 use crate::shell::commands::Shortcuts;
 use crate::shell::drop_target::DragPreview;
 use crate::shell::intent::UiIntent;
-use crate::shell::runtime::RuntimeView;
+// The UI state uses the runtime view types re-exported from this module.
 use notwig_ui::waveform::WaveformCache;
 
 /// Host-owned UI state shared by the extension regions.
@@ -334,7 +877,6 @@ pub struct AppUiState {
     pub timeline_width: f32,
     pub timeline_left: f32,
     pub arranger_header_width: f32,
-    pub arranger_scroll_y: f32,
     pub arranger_rect: Rect,
     pub last_pointer: Option<egui::Pos2>,
     pub loop_drag_start: Option<notwig_core::TimeMus>,
@@ -355,7 +897,7 @@ pub struct AppUiState {
     pub currently_opened: Option<OpenedEditor>,
     pub settings_open: bool,
     pub settings_category: crate::settings::SettingsCategory,
-    pub audio_draft: crate::shell::runtime::AudioSettingsValue,
+    pub audio_draft: AudioSettingsValue,
     pub(crate) shortcuts: Shortcuts,
     pub(crate) commands: Vec<notwig_ext_core::CommandDescriptor>,
     pub(crate) command_palette: Option<crate::command_palette_drawer::CommandPaletteState>,
@@ -370,11 +912,7 @@ pub struct AppUiState {
     pub(crate) project_picker_epoch: u64,
     pub(crate) project_picker_name: String,
     pub(crate) project_picker_confirm_overwrite: bool,
-    pub(crate) project_picker_scroll: egui::Vec2,
-    pub(crate) settings_scroll: egui::Vec2,
-    /// Draft URL in the extension index manager.
-    pub extension_index_input: String,
-    pub(crate) help_scroll: egui::Vec2,
+    pub(crate) extension_index_input: String,
     pub(crate) debug_scroll: egui::Vec2,
     /// Persisted height of the active bottom editor panel.
     pub editor_panel_height: f32,
@@ -382,8 +920,6 @@ pub struct AppUiState {
     pub extension_filter: u8,
     /// Persisted width of the left sidebar.
     pub sidebar_width: f32,
-    /// Persisted vertical scroll offset of the sidebar.
-    pub sidebar_scroll: egui::Vec2,
     pub platform_pointer: Option<egui::Pos2>,
     pub analyzer_open: bool,
     pub analyzer_pre: bool,
@@ -451,7 +987,6 @@ impl Default for AppUiState {
             timeline_width: 800.0,
             timeline_left: 230.0,
             arranger_header_width: 230.0,
-            arranger_scroll_y: 0.0,
             arranger_rect: Rect::NOTHING,
             last_pointer: None,
             loop_drag_start: None,
@@ -472,7 +1007,7 @@ impl Default for AppUiState {
             currently_opened: Some(OpenedEditor::DeviceEditor),
             settings_open: false,
             settings_category: crate::settings::SettingsCategory::Audio,
-            audio_draft: crate::shell::runtime::AudioSettingsValue::default(),
+            audio_draft: AudioSettingsValue::default(),
             shortcuts: Shortcuts::default(),
             commands: Vec::new(),
             command_palette: None,
@@ -487,16 +1022,12 @@ impl Default for AppUiState {
             project_picker_epoch: 0,
             project_picker_name: String::new(),
             project_picker_confirm_overwrite: false,
-            project_picker_scroll: egui::Vec2::ZERO,
-            settings_scroll: egui::Vec2::ZERO,
             extension_index_input: String::new(),
-            help_scroll: egui::Vec2::ZERO,
             debug_scroll: egui::Vec2::ZERO,
             editor_panel_height: 0.0,
             extension_panel_height: 0.0,
             extension_filter: 0,
             sidebar_width: 250.0,
-            sidebar_scroll: egui::Vec2::ZERO,
             platform_pointer: None,
             analyzer_open: false,
             analyzer_pre: true,
@@ -525,10 +1056,10 @@ impl AppUiState {
         self.command_palette.is_some()
     }
 
-    pub(crate) fn open_settings(&mut self, runtime: &RuntimeView) {
+    pub(crate) fn open_settings(&mut self, settings: &AudioSettingsView) {
         self.settings_open = true;
         self.settings_category = crate::settings::SettingsCategory::Audio;
-        self.audio_draft = runtime.audio_settings.current.clone();
+        self.audio_draft = settings.current.clone();
         self.shortcut_editor.capture = None;
         self.shortcut_editor.filter.clear();
     }
@@ -592,9 +1123,26 @@ impl AppUiState {
     /// The builder entrypoint owns all drawing, but document sanitizing,
     /// file drops, drag previews, and keyboard shortcuts must run once per
     /// frame before widgets read their state.
-    pub fn prepare_frame(&mut self, ui: &mut UiBuilder, doc: &ProjectDoc, runtime: &RuntimeView) {
+    pub fn prepare_frame(
+        &mut self,
+        ui: &mut UiBuilder,
+        doc: &ProjectDoc,
+        files: &AudioFilesView,
+        clipboard: &Clipboard,
+        transport: &TransportView,
+        dsp: &DspAnalysisView,
+        audio_settings: &AudioSettingsView,
+    ) {
         let input = ui.input().clone();
-        let clipboard = self.prepare_inner(&input, doc, runtime);
+        let clipboard = self.prepare_inner(
+            &input,
+            doc,
+            files,
+            clipboard,
+            transport,
+            dsp,
+            audio_settings,
+        );
         if let Some(text) = clipboard {
             ui.copy_to_clipboard(text);
         }
@@ -604,7 +1152,11 @@ impl AppUiState {
         &mut self,
         input: &UiInput,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        files: &AudioFilesView,
+        clipboard: &Clipboard,
+        transport: &TransportView,
+        dsp: &DspAnalysisView,
+        audio_settings: &AudioSettingsView,
     ) -> Option<String> {
         self.intents.clear();
         if input.pressed_keys.contains(&egui::Key::F1) {
@@ -632,12 +1184,20 @@ impl AppUiState {
         self.sanitize(doc);
         self.last_track_rows = std::mem::take(&mut self.track_rows);
         self.handle_dropped_files(input, doc);
-        self.update_drag_preview(input, doc, runtime);
+        self.update_drag_preview(input, doc, files);
         self.track_rows.clear();
         let clipboard = if let Some(command) = self.pending_builtin_command.take() {
-            self.handle_shortcuts_inner(input, doc, runtime, Some(command))
+            self.handle_shortcuts_inner(
+                input,
+                doc,
+                clipboard,
+                transport,
+                dsp,
+                audio_settings,
+                Some(command),
+            )
         } else {
-            self.handle_shortcuts(input, doc, runtime)
+            self.handle_shortcuts(input, doc, clipboard, transport, dsp, audio_settings)
         };
         self.extension_panel_keyboard = false;
         clipboard
@@ -953,9 +1513,12 @@ pub mod test_api {
         ui: &mut AppUiState,
         input: &UiInput,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        clipboard: &Clipboard,
+        transport: &TransportView,
+        dsp: &DspAnalysisView,
+        audio_settings: &AudioSettingsView,
     ) -> Option<String> {
-        ui.handle_shortcuts(input, doc, runtime)
+        ui.handle_shortcuts(input, doc, clipboard, transport, dsp, audio_settings)
     }
 
     pub fn set_extension_commands(
@@ -984,9 +1547,10 @@ pub mod test_api {
     pub fn command_context(
         ui: &AppUiState,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        transport: &TransportView,
+        dsp: &DspAnalysisView,
     ) -> notwig_ext_core::CommandContext {
-        ui.command_context(doc, runtime)
+        ui.command_context(doc, transport, dsp)
     }
 
     pub fn begin_shortcut_capture(

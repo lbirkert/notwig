@@ -10,15 +10,14 @@ use uuid::Uuid;
 
 use crate::PACK;
 use crate::shell::intent::UiIntent;
-use crate::shell::runtime::RuntimeView;
-use crate::state::AppUiState;
+use crate::state::{AppUiState, TransportView};
 use notwig_core::ProjectDoc;
 use teilbar::prelude::*;
 
 use crate::midi_editor::geometry::{
     ROW_HEIGHT, TOP_PITCH, absolute_offset, clamp_pitch_scroll, y_for_pitch,
 };
-use crate::midi_editor::panel::finish_note_drag;
+use crate::midi_editor::note_drag::finish_note_drag;
 use crate::midi_editor::state::{NoteDrag, NoteDragMode, NoteOrigin};
 
 const KEY_WIDTH: f32 = 16.0;
@@ -51,9 +50,9 @@ impl MidiEditor for CoreMidiEditor {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let transport = cx.extension(crate::AppTransportEp).get().await?;
         let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let result = self.draw_region(&mut ui_state, &doc, &runtime, ui);
+        let result = self.draw_region(&mut ui_state, &doc, &transport, ui);
         cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(result)
     }
@@ -67,7 +66,7 @@ pub fn load(pack: &mut ExtensionPack) {
 
 pub(crate) mod geometry;
 pub(crate) mod model;
-pub(crate) mod panel;
+pub(crate) mod note_drag;
 pub(crate) mod state;
 
 pub use state::MidiEditorState;
@@ -77,7 +76,7 @@ impl CoreMidiEditor {
         &self,
         state: &mut AppUiState,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        transport: &TransportView,
         mut ui: UiBuilder,
     ) -> UiBuilder {
         let Some(mut editor) = state.midi_editor.take() else {
@@ -224,7 +223,7 @@ impl CoreMidiEditor {
             }
         }
         if command && paste && !editor.clipboard.notes.is_empty() {
-            let anchor = runtime.playhead.max(clip.range.start);
+            let anchor = transport.playhead.max(clip.range.start);
             let first = editor
                 .clipboard
                 .notes
@@ -615,8 +614,8 @@ impl CoreMidiEditor {
         {
             mark(&mut ruler, range, UiColor::rgba(255, 208, 122, 50));
         }
-        if runtime.playing {
-            let x = ((runtime.playhead.as_f64() - view_start) as f32 * ppb)
+        if transport.playing {
+            let x = ((transport.playhead.as_f64() - view_start) as f32 * ppb)
                 .clamp(0.0, ruler_rect.width());
             ruler.paint_line(
                 vec![Pos2::new(x, 0.0), Pos2::new(x, 16.0)],

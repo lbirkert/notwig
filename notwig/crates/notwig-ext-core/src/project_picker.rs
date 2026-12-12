@@ -6,11 +6,11 @@
 use crate::PACK;
 use crate::app::draw_window;
 use crate::shell::intent::UiIntent;
-use crate::shell::runtime::RuntimeView;
-use crate::state::AppUiState;
+use crate::state::{AppUiState, ProjectRuntimeView};
 use egui::emath::vec2;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
+use std::sync::{Arc, Mutex};
 use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
 
@@ -26,8 +26,10 @@ pub trait ProjectPicker {
 pub struct ProjectPickerEp;
 
 /// Default host implementation of the project picker.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CoreProjectPicker;
+#[derive(Debug, Clone, Default)]
+pub struct CoreProjectPicker {
+    scroll: Arc<Mutex<egui::Vec2>>,
+}
 
 impl ProjectPicker for CoreProjectPicker {
     async fn draw(
@@ -35,9 +37,9 @@ impl ProjectPicker for CoreProjectPicker {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let project = cx.extension(crate::AppProjectEp).get().await?;
         let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        self.draw_pane(&mut ui, &mut ui_state, &runtime);
+        self.draw_pane(&mut ui, &mut ui_state, &project);
         cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
@@ -46,15 +48,15 @@ impl ProjectPicker for CoreProjectPicker {
 /// Registers the project picker point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(ProjectPickerEp);
-    pack.adds(ProjectPickerEp, || CoreProjectPicker);
+    pack.adds(ProjectPickerEp, CoreProjectPicker::default);
 }
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreProjectPicker {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppUiState, runtime: &RuntimeView) {
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppUiState, project: &ProjectRuntimeView) {
         let theme = Theme::default();
         let screen = ui.clip_rect();
-        let Some(picker) = runtime.project_picker.clone() else {
+        let Some(picker) = project.project_picker.clone() else {
             return;
         };
         if picker.epoch != state.project_picker_epoch {
@@ -63,8 +65,8 @@ impl CoreProjectPicker {
             state.project_picker_confirm_overwrite = false;
         }
         let title = match picker.action {
-            crate::shell::runtime::ProjectPickerAction::Open => "Open Project",
-            crate::shell::runtime::ProjectPickerAction::SaveAs => "Save As",
+            crate::state::ProjectPickerAction::Open => "Open Project",
+            crate::state::ProjectPickerAction::SaveAs => "Save As",
         };
         let projects = picker.projects.clone();
         let closed = draw_window(
@@ -114,7 +116,7 @@ impl CoreProjectPicker {
                             color: theme.text_muted,
                         },
                     );
-                    let mut scroll = state.project_picker_scroll;
+                    let mut scroll = *self.scroll.lock().unwrap();
                     notwig_ui::widgets::scroll_area(
                         ui,
                         "project-picker.list",
@@ -123,7 +125,7 @@ impl CoreProjectPicker {
                         |list| {
                             for name in &projects {
                                 let selected = picker.action
-                                    == crate::shell::runtime::ProjectPickerAction::SaveAs
+                                    == crate::state::ProjectPickerAction::SaveAs
                                     && *name == state.project_picker_name;
                                 let label = if selected {
                                     format!("> {name}")
@@ -135,10 +137,10 @@ impl CoreProjectPicker {
                                     .pressed()
                                 {
                                     match picker.action {
-                                        crate::shell::runtime::ProjectPickerAction::Open => {
+                                        crate::state::ProjectPickerAction::Open => {
                                             state.emit(UiIntent::OpenProjectNamed(name.clone()));
                                         }
-                                        crate::shell::runtime::ProjectPickerAction::SaveAs => {
+                                        crate::state::ProjectPickerAction::SaveAs => {
                                             state.project_picker_name.clone_from(name);
                                             state.project_picker_confirm_overwrite = false;
                                         }
@@ -147,9 +149,9 @@ impl CoreProjectPicker {
                             }
                         },
                     );
-                    state.project_picker_scroll = scroll;
+                    *self.scroll.lock().unwrap() = scroll;
                 }
-                if picker.action == crate::shell::runtime::ProjectPickerAction::SaveAs {
+                if picker.action == crate::state::ProjectPickerAction::SaveAs {
                     ui.separator();
                     ui.label_with_style(
                         "Project name",

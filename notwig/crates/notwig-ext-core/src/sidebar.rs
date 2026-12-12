@@ -1,12 +1,12 @@
 //! Left sidebar region extension definition.
 
-use crate::shell::runtime::RuntimeView;
-use crate::state::AppUiState;
+use crate::state::{AppUiState, AudioSettingsView, MetersView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ProjectDoc;
 use notwig_core::dsp::DeviceRegistry;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
+use std::sync::{Arc, Mutex};
 use teilbar_ui::UiBuilder;
 const TRACK_COLORS: [[u8; 3]; 30] = [
     [86, 86, 88],
@@ -58,8 +58,10 @@ pub struct SidebarEp;
 
 /// Core implementation: draws the sidebar directly with
 /// the document, runtime, registry and UI state slices fetched through their extension points.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CoreSidebar;
+#[derive(Debug, Clone, Default)]
+pub struct CoreSidebar {
+    scroll: Arc<Mutex<egui::Vec2>>,
+}
 
 impl Sidebar for CoreSidebar {
     async fn draw(
@@ -68,10 +70,11 @@ impl Sidebar for CoreSidebar {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let meters = cx.extension(crate::AppMetersEp).get().await?;
+        let audio_settings = cx.extension(crate::AppAudioSettingsEp).get().await?;
         let registry = cx.extension(crate::AppDeviceRegistryEp).get().await?;
         let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let result = self.draw_region(&mut ui_state, &doc, &runtime, &registry, ui);
+        let result = self.draw_region(&mut ui_state, &doc, &meters, &audio_settings, &registry, ui);
         cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(result)
     }
@@ -80,7 +83,7 @@ impl Sidebar for CoreSidebar {
 /// Registers the sidebar point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(SidebarEp);
-    pack.adds(SidebarEp, || CoreSidebar);
+    pack.adds(SidebarEp, CoreSidebar::default);
 }
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
@@ -89,7 +92,8 @@ impl CoreSidebar {
         &self,
         state: &mut AppUiState,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        meters: &MetersView,
+        audio_settings: &AudioSettingsView,
         registry: &DeviceRegistry,
         mut ui: UiBuilder,
     ) -> UiBuilder {
@@ -115,7 +119,7 @@ impl CoreSidebar {
                 border,
                 0.0,
             );
-            let mut scroll = state.sidebar_scroll;
+            let mut scroll = *self.scroll.lock().unwrap();
             notwig_ui::widgets::scroll_area(
                 ui,
                 "sidebar.scroll",
@@ -123,11 +127,11 @@ impl CoreSidebar {
                 (height - 16.0).max(1.0),
                 |list| {
                     ui_scope!(list.column(6.0, Padding::same(8.0)), {
-                        content(list, state, doc, runtime, registry, theme);
+                        content(list, state, doc, meters, audio_settings, registry, theme);
                     });
                 },
             );
-            state.sidebar_scroll = scroll;
+            *self.scroll.lock().unwrap() = scroll;
             ui.set_min_size(size);
         });
         ui
@@ -143,11 +147,12 @@ impl BuilderSidebarRegion {
         &self,
         state: &mut AppUiState,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        meters: &MetersView,
+        audio_settings: &AudioSettingsView,
         registry: &DeviceRegistry,
         ui: UiBuilder,
     ) -> UiBuilder {
-        CoreSidebar.draw_region(state, doc, runtime, registry, ui)
+        CoreSidebar::default().draw_region(state, doc, meters, audio_settings, registry, ui)
     }
 }
 
@@ -169,7 +174,8 @@ fn content(
     ui: &mut UiBuilder,
     state: &mut AppUiState,
     doc: &ProjectDoc,
-    runtime: &RuntimeView,
+    meters: &MetersView,
+    audio_settings: &AudioSettingsView,
     registry: &DeviceRegistry,
     theme: Theme,
 ) {
@@ -187,7 +193,16 @@ fn content(
         return;
     }
     if let Some(track_id) = selection.tracks.primary() {
-        track_content(ui, state, doc, runtime, registry, theme, track_id);
+        track_content(
+            ui,
+            state,
+            doc,
+            meters,
+            audio_settings,
+            registry,
+            theme,
+            track_id,
+        );
         return;
     }
     ui.label_with_style(
@@ -200,7 +215,8 @@ fn track_content(
     ui: &mut UiBuilder,
     state: &mut AppUiState,
     doc: &ProjectDoc,
-    runtime: &RuntimeView,
+    meters: &MetersView,
+    audio_settings: &AudioSettingsView,
     registry: &DeviceRegistry,
     theme: Theme,
     track_id: notwig_core::TrackId,
@@ -395,12 +411,11 @@ fn track_content(
         "info.track.monitor".to_owned(),
         (monitor_index, monitor_open),
     );
-    let input_channels = runtime
-        .audio_settings
+    let input_channels = audio_settings
         .current
         .channels
         .iter()
-        .filter(|channel| channel.direction == crate::shell::runtime::AudioChannelDirection::Input)
+        .filter(|channel| channel.direction == crate::state::AudioChannelDirection::Input)
         .cloned()
         .collect::<Vec<_>>();
     if input_channels.is_empty() {
@@ -551,17 +566,17 @@ fn track_content(
     });
 
     let meter_size = vec2(16.0, 110.0);
-    let mut meters = mixer.stack(Padding::ZERO);
-    meters.paint_rect_filled(
+    let mut meter_stack = mixer.stack(Padding::ZERO);
+    meter_stack.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, meter_size),
         theme.extreme_bg,
         2.0,
     );
-    let meter = runtime.meters.get(&track_id).copied().unwrap_or_default();
+    let meter = meters.meters.get(&track_id).copied().unwrap_or_default();
     for (channel, peak) in [meter.peak_l, meter.peak_r].into_iter().enumerate() {
         let ratio = peak.clamp(0.0, 1.0);
         let height = ratio * (meter_size.y - 4.0);
-        meters.paint_rect_filled(
+        meter_stack.paint_rect_filled(
             Rect::from_min_max(
                 Pos2::new(2.0 + channel as f32 * 6.0, meter_size.y - 2.0 - height),
                 Pos2::new(6.0 + channel as f32 * 6.0, meter_size.y - 2.0),
@@ -574,8 +589,8 @@ fn track_content(
             1.0,
         );
     }
-    meters.set_min_size(meter_size);
-    mixer.add(meters);
+    meter_stack.set_min_size(meter_size);
+    mixer.add(meter_stack);
 
     ui_scope!(mixer.column(4.0, Padding::ZERO), {
         let mut pan = track.mixer.pan.0;

@@ -31,9 +31,21 @@ impl App for CoreApp {
         let mut root = root;
         let trace = cx.call_trace();
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let transport = cx.extension(crate::AppTransportEp).get().await?;
+        let audio_files = cx.extension(crate::AppAudioFilesEp).get().await?;
+        let clipboard = cx.extension(crate::AppClipboardEp).get().await?;
+        let dsp = cx.extension(crate::AppDspEp).get().await?;
+        let audio_settings = cx.extension(crate::AppAudioSettingsEp).get().await?;
         let mut ui = cx.extension(crate::AppUiStateEp).get().await?;
-        ui.prepare_frame(&mut root, &doc, &runtime);
+        ui.prepare_frame(
+            &mut root,
+            &doc,
+            &audio_files,
+            &clipboard,
+            &transport,
+            &dsp,
+            &audio_settings,
+        );
         let opened_editor = ui.currently_opened;
         let clip_editor = ui.clip_editor.is_some();
         let midi_editor = ui.midi_editor.is_some();
@@ -180,7 +192,9 @@ impl App for CoreApp {
                     root.add(child);
                 }
                 let mut overlay_ui = cx.extension(crate::AppUiStateEp).get().await?;
-                crate::app::layout::overlays(root, &mut overlay_ui, &runtime);
+                let engine = cx.extension(crate::AppEngineEp).get().await?;
+                let audio_settings = cx.extension(crate::AppAudioSettingsEp).get().await?;
+                crate::app::layout::overlays(root, &mut overlay_ui, &engine, &audio_settings);
                 let trace_entries = trace
                     .as_ref()
                     .map_or_else(Vec::new, |trace| trace.entries());

@@ -3,8 +3,7 @@
 use crate::PACK;
 use crate::app::APP_BAR_HEIGHT;
 use crate::shell::intent::UiIntent;
-use crate::shell::runtime::RuntimeView;
-use crate::state::AppUiState;
+use crate::state::{AppUiState, ProjectRuntimeView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ProjectDoc;
 use notwig_ui::shell_widgets::icons::Icon;
@@ -34,9 +33,9 @@ impl AppBar for CoreAppBar {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let project = cx.extension(crate::AppProjectEp).get().await?;
         let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        self.draw_pane(&mut ui, &mut ui_state, &doc, &runtime, cx.platform());
+        self.draw_pane(&mut ui, &mut ui_state, &doc, &project, cx.platform());
         cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
@@ -57,7 +56,7 @@ impl CoreAppBar {
         ui: &mut UiBuilder,
         state: &mut AppUiState,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        project: &ProjectRuntimeView,
         platform: ExtensionPlatform,
     ) {
         let width = ui.available_size().x;
@@ -74,8 +73,8 @@ impl CoreAppBar {
                 if platform.is_macos() {
                     ui.spacer(vec2(68.0, 0.0));
                 }
-                let name = project_display_name(doc, runtime);
-                let dirty = if runtime.dirty { "*" } else { "" };
+                let name = project_display_name(doc, project);
+                let dirty = if project.dirty { "*" } else { "" };
                 let label = format!("{name}{dirty}");
                 let text_style = UiTextStyle {
                     font: UiFont::proportional(11.0),
@@ -84,11 +83,11 @@ impl CoreAppBar {
                 let text_width = ui.measure_text(&label, &text_style, f32::INFINITY).x;
                 let card_width = (text_width + 12.0 + 16.0 + 4.0).clamp(80.0, 240.0);
                 let card_size = vec2(card_width, 18.0);
-                let mut project = ui.stack(Padding::ZERO);
-                let project_hover = project.input().pointer_pos.is_some_and(|pointer| {
+                let mut project_card = ui.stack(Padding::ZERO);
+                let project_hover = project_card.input().pointer_pos.is_some_and(|pointer| {
                     Rect::from_min_size(Pos2::ZERO, card_size).contains(pointer)
                 });
-                project.paint_rect_filled(
+                project_card.paint_rect_filled(
                     Rect::from_min_size(Pos2::ZERO, card_size),
                     if project_hover {
                         color32(crate::shell::theme::GRID)
@@ -97,17 +96,17 @@ impl CoreAppBar {
                     },
                     5.0,
                 );
-                project.paint_rect_stroke(
+                project_card.paint_rect_stroke(
                     Rect::from_min_size(Pos2::ZERO, card_size),
                     color32(crate::shell::theme::GRID_STRONG),
                     1.0,
                     5.0,
                 );
-                project.label_with_style(label, text_style);
-                project.set_min_size(card_size);
-                let project_response = ui.add_with_response(project, "app.project");
+                project_card.label_with_style(label, text_style);
+                project_card.set_min_size(card_size);
+                let project_response = ui.add_with_response(project_card, "app.project");
                 if project_response.hovered() {
-                    let path = runtime
+                    let path = project
                         .bundle_path
                         .as_ref()
                         .map_or_else(|| name.clone(), |path| path.display().to_string());

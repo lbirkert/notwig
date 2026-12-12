@@ -4,8 +4,7 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use crate::shell::runtime::RuntimeView;
-use crate::state::AppUiState;
+use crate::state::{AppUiState, DspAnalysisView, TransportView};
 use notwig_core::ProjectDoc;
 use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
@@ -32,9 +31,10 @@ impl CommandPalette for CoreCommandPalette {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let transport = cx.extension(crate::AppTransportEp).get().await?;
+        let dsp = cx.extension(crate::AppDspEp).get().await?;
         let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        self.draw_pane(&mut ui, &mut ui_state, &doc, &runtime);
+        self.draw_pane(&mut ui, &mut ui_state, &doc, &transport, &dsp);
         cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
@@ -53,8 +53,9 @@ impl CoreCommandPalette {
         ui: &mut UiBuilder,
         state: &mut AppUiState,
         doc: &ProjectDoc,
-        runtime: &RuntimeView,
+        transport: &TransportView,
+        dsp: &DspAnalysisView,
     ) {
-        state.command_palette_builder(ui, doc, runtime);
+        state.command_palette_builder(ui, doc, transport, dsp);
     }
 }

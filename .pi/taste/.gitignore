@@ -1,0 +1,3 @@
+# Pi Taste may contain private preference state.
+*
+!.gitignore

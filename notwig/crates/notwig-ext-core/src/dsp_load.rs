@@ -5,8 +5,7 @@
 
 use crate::PACK;
 use crate::app::draw_window;
-use crate::shell::runtime::RuntimeView;
-use crate::state::AppUiState;
+use crate::state::{AppUiState, DspAnalysisView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
@@ -34,9 +33,9 @@ impl DspLoad for CoreDspLoad {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let runtime = cx.extension(crate::AppRuntimeEp).get().await?;
+        let dsp = cx.extension(crate::AppDspEp).get().await?;
         let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        self.draw_pane(&mut ui, &mut ui_state, &runtime);
+        self.draw_pane(&mut ui, &mut ui_state, &dsp);
         cx.extension(crate::AppUiStateEp).set(ui_state).await?;
         Ok(ui)
     }
@@ -50,7 +49,7 @@ pub fn load(pack: &mut ExtensionPack) {
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreDspLoad {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppUiState, runtime: &RuntimeView) {
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppUiState, dsp: &DspAnalysisView) {
         let theme = Theme::default();
         let screen = ui.clip_rect();
         let closed = draw_window(
@@ -68,7 +67,6 @@ impl CoreDspLoad {
                     state.dsp_open = false;
                     return;
                 }
-                let dsp = &runtime.dsp;
                 let chart_width = ui.available_size().x.max(200.0);
                 let chart_height = (ui.available_size().y - 210.0).clamp(120.0, 260.0);
                 ui_scope!(ui.stack(Padding::ZERO), {

@@ -46,12 +46,17 @@ and extension-boundary glue (ABI, manifests, panel frames).
 
 ## Application state
 
-The host seeds state through four slice extension points: `AppDocumentEp`
-(`ProjectDoc`), `AppRuntimeEp` (`RuntimeView`), `AppDeviceRegistryEp`
-(`DeviceRegistry`), and `AppUiStateEp` (`AppUiState`, all UI substates).
-Waveform caches are a separate slice served by `AppWaveformsEp`. Extensions
-fetch only the slices they need, pass explicit slice references to drawing
-helpers, and save only the slices they changed.
+The host seeds state through per-domain slice extension points. Document, UI,
+and registry slices are `AppDocumentEp` (`ProjectDoc`), `AppUiStateEp`
+(`AppUiState`), and `AppDeviceRegistryEp` (`DeviceRegistry`). Runtime data is
+split into `AppTransportEp`, `AppMetersEp`, `AppAudioFilesEp`,
+`AppAudioSettingsEp`, `AppEngineEp`, `AppDspEp`, `AppProjectEp`,
+`AppRecordingTakesEp`, `AppClipboardEp`, `AppExtensionsEp`,
+`AppExtensionIconsEp`, and `AppExtensionIndexEp`. Waveform caches are a separate
+slice served by `AppWaveformsEp`. Extensions fetch only the slices they need,
+pass explicit slice references to drawing helpers, and save only the slices
+they changed. Local view state such as scroll offsets belongs to the owning
+extension rather than the shared UI slice.
 `UiBuilder` supplies the input snapshot, style and clip rectangle. State is
 never passed through thread-local, raw-pointer, `ctx.state`, or scoped frame
 bridges.

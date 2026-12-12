@@ -14,8 +14,6 @@ pub use notwig_ui::*;
 pub mod commands;
 
 pub mod intent;
-pub mod regions;
-pub mod runtime;
 
 pub use notwig_core::curve_selection;
 pub use notwig_core::{
@@ -30,9 +28,10 @@ pub use notwig_ui::{area, extension_ui, line_editor, timeline_grid};
 pub fn command_context(
     ui: &AppUiState,
     doc: &notwig_core::ProjectDoc,
-    runtime: &RuntimeView,
+    transport: &TransportView,
+    dsp: &DspAnalysisView,
 ) -> notwig_ext_core::CommandContext {
-    AppUiState::command_context(ui, doc, runtime)
+    AppUiState::command_context(ui, doc, transport, dsp)
 }
 
 /// Opens the device browser for a track chain.
@@ -49,7 +48,6 @@ pub use crate::arranger::BuilderArrangerRegion;
 pub use crate::arranger::edit::{clamp_node_shift, paste_target};
 pub use crate::audio_editor::{AUDIO_SUB_EDITOR_LEAF_PREFIX, BuilderAudioEditorRegion};
 pub use crate::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
-pub use crate::automation::AutomationEditorState;
 pub use crate::automation_editor::BuilderAutomationEditorRegion;
 pub use crate::device_editor::{BuilderDeviceEditorRegion, DEVICE_PANEL_LEAF_PREFIX};
 pub use crate::midi_editor::BuilderMidiEditorRegion;
@@ -58,21 +56,20 @@ pub use crate::settings::SettingsCategory;
 pub use crate::sidebar::BuilderSidebarRegion;
 pub use crate::state::AppUiState;
 pub use crate::state::{
+    AudioChannelConfig, AudioChannelDirection, AudioChannelFormat, AudioDeviceView,
+    AudioDriverView, AudioInputView, AudioSettingsValue, AudioSettingsView, DspAnalysisView,
+    ExtensionIndexDeviceView, ExtensionIndexEntryView, ExtensionIndexUrlView, ExtensionInfoView,
+    ExtensionStatusView, MAX_AUDIO_BLOCK_SIZE, MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY,
+    MeterValues, PluginEntry, ProjectPickerAction, ProjectPickerView, RecentProjectView,
+    RecordingTakeView, RecoveryCandidateView, RecoveryView, TransportView,
+};
+pub use crate::state::{
     EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
 };
 pub use crate::{SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH};
 pub use commands::{CommandRegistry, KeyChord, ShortcutCommand, Shortcuts};
 pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};
 pub use notwig_ui::format::{format_db, format_param};
-pub use regions::ShellRegion;
-pub use runtime::{
-    AudioChannelConfig, AudioChannelDirection, AudioChannelFormat, AudioDeviceView,
-    AudioDriverView, AudioInputView, AudioSettingsValue, AudioSettingsView, DspAnalysisView,
-    ExtensionIndexDeviceView, ExtensionIndexEntryView, ExtensionIndexUrlView, ExtensionInfoView,
-    ExtensionStatusView, MAX_AUDIO_BLOCK_SIZE, MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY,
-    MeterValues, PluginEntry, ProjectPickerAction, ProjectPickerView, RecentProjectView,
-    RecordingTakeView, RecoveryCandidateView, RecoveryView, RuntimeView,
-};
 
 pub const EXTENSION_BOTTOM_PANEL_LEAF_PREFIX: &str = "notwig.core.extension_bottom_panel:";
 pub use notwig_ui::configure;
