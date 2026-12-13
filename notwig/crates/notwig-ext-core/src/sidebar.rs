@@ -820,6 +820,14 @@ fn device_content(
         .iter()
         .copied()
         .collect::<Vec<_>>();
+    ui.label_with_style(
+        if selected_devices.len() > 1 {
+            "DEVICES"
+        } else {
+            "DEVICE"
+        },
+        muted(theme),
+    );
     if selected_devices.len() > 1 {
         ui.label_with_style(
             format!("{} devices selected", selected_devices.len()),
@@ -849,20 +857,77 @@ fn device_content(
         });
         ui.separator();
     }
-    ui.label_with_style(
-        device
-            .name
-            .clone()
-            .unwrap_or_else(|| device.type_id.clone()),
-        heading(theme),
-    );
-    ui.label_with_style(device.type_id.clone(), muted(theme));
+    ui_scope!(ui.row(6.0, Padding::ZERO), {
+        let mut power = ui.stack(Padding::ZERO);
+        let power_size = vec2(26.0, 22.0);
+        power.paint_rect(
+            Rect::from_min_size(Pos2::ZERO, power_size),
+            Some(if device.bypass {
+                theme.panel
+            } else {
+                theme.accent_dim
+            }),
+            Some((theme.grid, 1.0)),
+            3.0,
+        );
+        power.label_centered(
+            crate::shell::Icon::Power.glyph().to_string(),
+            UiTextStyle {
+                font: UiFont {
+                    family: UiFontFamily::Name("Lucide".into()),
+                    size: 13.0,
+                },
+                color: if device.bypass {
+                    theme.text_muted
+                } else {
+                    theme.accent
+                },
+            },
+            power_size,
+        );
+        power.set_min_size(power_size);
+        let power_response = ui.add_with_response(power, "info.device.bypass");
+        if power_response.pressed() {
+            state.emit(crate::shell::intent::UiIntent::SetDeviceBypass {
+                device_id,
+                bypass: !device.bypass,
+            });
+        }
+        notwig_ui::widgets::tooltip(
+            ui,
+            &power_response,
+            if device.bypass {
+                "Enable device"
+            } else {
+                "Bypass device"
+            },
+        );
+        ui_scope!(ui.column(2.0, Padding::ZERO), {
+            ui.label_with_style(
+                device
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| device.type_id.clone()),
+                UiTextStyle {
+                    font: UiFont::proportional(15.0),
+                    color: theme.text,
+                },
+            );
+            ui.label_with_style(
+                device.type_id.clone(),
+                UiTextStyle {
+                    font: UiFont::monospace(9.0),
+                    color: theme.text_muted,
+                },
+            );
+        });
+    });
     let enabled = device.active && !device.bypass;
     ui.label_with_style(
         if !device.active {
             "Deactivated"
         } else if device.bypass {
-            "Bypassed"
+            "Disabled (bypassed)"
         } else {
             "Enabled"
         },
@@ -875,47 +940,7 @@ fn device_content(
             },
         },
     );
-    ui_scope!(ui.row(4.0, Padding::ZERO), {
-        for (id, label, active) in [
-            ("info.device.active", "ON", device.active),
-            ("info.device.bypass", "BYP", device.bypass),
-        ] {
-            let mut chip = ui.stack(Padding::ZERO);
-            let size = vec2(34.0, 18.0);
-            chip.paint_rect(
-                Rect::from_min_size(Pos2::ZERO, size),
-                Some(if active {
-                    theme.accent_dim
-                } else {
-                    theme.panel
-                }),
-                Some((theme.grid, 1.0)),
-                3.0,
-            );
-            chip.label_centered(
-                label,
-                UiTextStyle {
-                    font: UiFont::proportional(9.0),
-                    color: if active { theme.text } else { theme.text_muted },
-                },
-                size,
-            );
-            chip.set_min_size(size);
-            if ui.add_with_response(chip, id).pressed() {
-                if id == "info.device.active" {
-                    state.emit(crate::shell::intent::UiIntent::SetDevicesActive {
-                        device_ids: vec![device_id],
-                        active: !device.active,
-                    });
-                } else {
-                    state.emit(crate::shell::intent::UiIntent::SetDeviceBypass {
-                        device_id,
-                        bypass: !device.bypass,
-                    });
-                }
-            }
-        }
-    });
+    ui.separator();
 
     let Some(spec) = registry.resolve_latest(&device.type_id).cloned() else {
         return;
@@ -1207,34 +1232,67 @@ fn clip_content(
     if selected > 1 {
         ui.label_with_style(format!("{selected} clips selected"), muted(theme));
     }
-    let payload_label = match clip.payload {
+    let payload_label = match &clip.payload {
         notwig_core::ClipPayload::Audio(_) => "AUDIO CLIP",
         notwig_core::ClipPayload::Midi(_) => "MIDI CLIP",
     };
-    ui.label_with_style(
-        payload_label,
-        UiTextStyle {
-            font: UiFont::proportional(10.0),
-            color: if clip.muted {
-                UiColor::rgba(
-                    theme.text_muted.r,
-                    theme.text_muted.g,
-                    theme.text_muted.b,
-                    140,
-                )
-            } else {
-                theme.text_muted
+    ui_scope!(ui.row(6.0, Padding::ZERO), {
+        ui.label_with_style(
+            payload_label,
+            UiTextStyle {
+                font: UiFont::proportional(14.0),
+                color: if clip.muted {
+                    theme.text_muted
+                } else {
+                    theme.text
+                },
             },
-        },
-    );
-    ui.label_with_style(
-        clip.name
-            .clone()
-            .unwrap_or_else(|| format!("{:?}", clip.kind)),
-        heading(theme),
-    );
-    ui.label_with_style(inspect_range(clip.range), muted(theme));
-
+        );
+        let mut power = ui.stack(Padding::ZERO);
+        let power_size = vec2(26.0, 22.0);
+        power.paint_rect(
+            Rect::from_min_size(Pos2::ZERO, power_size),
+            Some(if clip.muted {
+                theme.panel
+            } else {
+                theme.accent_dim
+            }),
+            Some((theme.grid, 1.0)),
+            3.0,
+        );
+        power.label_centered(
+            crate::shell::Icon::Power.glyph().to_string(),
+            UiTextStyle {
+                font: UiFont {
+                    family: UiFontFamily::Name("Lucide".into()),
+                    size: 13.0,
+                },
+                color: if clip.muted {
+                    theme.text_muted
+                } else {
+                    theme.accent
+                },
+            },
+            power_size,
+        );
+        power.set_min_size(power_size);
+        let power_response = ui.add_with_response(power, "info.clip.muted");
+        if power_response.pressed() {
+            state.emit(crate::shell::intent::UiIntent::SetClipMuted {
+                clip_id,
+                muted: !clip.muted,
+            });
+        }
+        notwig_ui::widgets::tooltip(
+            ui,
+            &power_response,
+            if clip.muted {
+                "Activate clip"
+            } else {
+                "Deactivate clip"
+            },
+        );
+    });
     let mut name = clip.name.clone().unwrap_or_default();
     notwig_ui::widgets::text_edit_hint(ui, "info.clip.name", &mut name, "Clip name");
     let next_name = if name.is_empty() { None } else { Some(name) };
@@ -1242,36 +1300,6 @@ fn clip_content(
         state.emit(crate::shell::intent::UiIntent::RenameClip {
             clip_id,
             name: next_name.unwrap_or_default(),
-        });
-    }
-
-    let mut muted_flag = clip.muted;
-    let mut mute_chip = ui.stack(Padding::ZERO);
-    let chip_size = vec2(22.0, 18.0);
-    mute_chip.paint_rect(
-        Rect::from_min_size(Pos2::ZERO, chip_size),
-        Some(if muted_flag {
-            theme.playhead
-        } else {
-            theme.panel
-        }),
-        Some((theme.grid, 1.0)),
-        3.0,
-    );
-    mute_chip.label_centered(
-        "M",
-        UiTextStyle {
-            font: UiFont::proportional(10.0),
-            color: if muted_flag { theme.panel } else { theme.text },
-        },
-        chip_size,
-    );
-    mute_chip.set_min_size(chip_size);
-    if ui.add_with_response(mute_chip, "info.clip.muted").pressed() {
-        muted_flag = !muted_flag;
-        state.emit(crate::shell::intent::UiIntent::SetClipMuted {
-            clip_id,
-            muted: muted_flag,
         });
     }
 
@@ -1418,39 +1446,47 @@ fn time_content(
     theme: Theme,
     time: &notwig_core::selection::TimeSelection,
 ) {
-    ui.label_with_style("Time Selection", heading(theme));
-    ui.label_with_style(
-        format!("Start {}", format_beats(time.range.start, doc)),
-        muted(theme),
-    );
-    ui.label_with_style(
-        format!("End {}", format_beats(time.range.end, doc)),
-        muted(theme),
-    );
-    ui.label_with_style(
-        format!("Length {}", format_beats(time.range.length(), doc)),
-        muted(theme),
-    );
+    ui.label_with_style("TIME SELECTION", muted(theme));
+    for (label, value) in [
+        ("Start", format_beats(time.range.start, doc)),
+        ("End", format_beats(time.range.end, doc)),
+        ("Length", format_beats(time.range.length(), doc)),
+    ] {
+        ui_scope!(ui.row(6.0, Padding::ZERO), {
+            ui.label_with_style(label, muted(theme));
+            ui.label_with_style(
+                value,
+                UiTextStyle {
+                    font: UiFont::proportional(11.0),
+                    color: theme.text,
+                },
+            );
+        });
+    }
     ui.separator();
     ui.label_with_style(format!("{} lane(s)", time.tracks.len()), muted(theme));
     for id in time.tracks.iter() {
         if let Some(track) = doc.tracks.get(id) {
-            ui.label_with_style(
-                format!("{} · {}", track.name, track.kind.name()),
-                muted(theme),
-            );
+            ui_scope!(ui.row(6.0, Padding::ZERO), {
+                ui.label_with_style(
+                    track.name.clone(),
+                    UiTextStyle {
+                        font: UiFont::proportional(11.0),
+                        color: theme.text,
+                    },
+                );
+                ui.label_with_style(
+                    track.kind.name().to_uppercase(),
+                    UiTextStyle {
+                        font: UiFont::monospace(9.0),
+                        color: theme.text_muted,
+                    },
+                );
+            });
         }
     }
 }
 
 fn format_beats(time: notwig_core::TimeMus, doc: &notwig_core::ProjectDoc) -> String {
     notwig_ui::shell_widgets::format_beats(time, doc.meta.bar_length(), doc.meta.beat_length())
-}
-
-fn inspect_range(range: notwig_core::RangeMus) -> String {
-    format!(
-        "{:.3} – {:.3} beats",
-        range.start.as_f64(),
-        range.end.as_f64()
-    )
 }
