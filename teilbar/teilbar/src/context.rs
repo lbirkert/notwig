@@ -6,8 +6,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use teilbar_ext::{
     DeviceDescriptor, DeviceExtension, Extension, ExtensionCallTrace, ExtensionContext,
-    ExtensionError, MessageBus, RemoteTarget, RuntimeCalls, RuntimeRequest, SharedDevice,
-    SharedState, TaskPoll,
+    ExtensionError, RemoteTarget, RuntimeCalls, RuntimeRequest, SharedDevice, StateStore, TaskPoll,
 };
 
 use crate::call_state::RuntimeCallState;
@@ -28,9 +27,8 @@ pub(crate) struct RuntimeContextCalls {
     next_call: AtomicU64,
     self_calls: OnceLock<Arc<dyn RuntimeCalls>>,
     external_devices: Mutex<BTreeMap<String, SharedDevice>>,
-    state: SharedState,
+    state: StateStore,
     trace: Arc<ExtensionCallTrace>,
-    messages: Arc<MessageBus>,
 }
 
 impl RuntimeContextCalls {
@@ -38,7 +36,7 @@ impl RuntimeContextCalls {
         calls: Arc<RuntimeCallState>,
         by_implementation: BTreeMap<String, ExtensionKey>,
         internal: BTreeMap<ExtensionKey, Arc<Extension>>,
-        state: SharedState,
+        state: StateStore,
     ) -> Self {
         Self {
             calls,
@@ -52,7 +50,6 @@ impl RuntimeContextCalls {
             external_devices: Mutex::new(BTreeMap::new()),
             state,
             trace: Arc::new(ExtensionCallTrace::default()),
-            messages: Arc::new(MessageBus::default()),
         }
     }
 
@@ -62,7 +59,7 @@ impl RuntimeContextCalls {
 
     /// Returns the state table shared with extensions.
     #[must_use]
-    pub(crate) fn shared_state(&self) -> &SharedState {
+    pub(crate) fn shared_state(&self) -> &StateStore {
         &self.state
     }
 
@@ -226,15 +223,11 @@ impl RuntimeCalls for RuntimeContextCalls {
     ) -> Result<Vec<RemoteTarget>, ExtensionError> {
         Ok(self.calls.targets(point_id, trait_hash, abi_version))
     }
-    fn state(&self, type_id: std::any::TypeId) -> Option<Arc<dyn std::any::Any + Send + Sync>> {
-        self.state.get_erased(type_id)
+    fn state_store(&self) -> Option<&StateStore> {
+        Some(&self.state)
     }
 
     fn call_trace(&self) -> Option<Arc<ExtensionCallTrace>> {
         Some(self.trace())
-    }
-
-    fn messages(&self) -> Option<Arc<MessageBus>> {
-        Some(Arc::clone(&self.messages))
     }
 }

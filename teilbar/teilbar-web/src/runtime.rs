@@ -14,8 +14,8 @@ use teilbar::scheduler::{
     TaskPoll as SchedPoll,
 };
 use teilbar_ext::{
-    ExtensionCallTrace, ExtensionContext, ExtensionError, MessageBus, RemoteTarget,
-    RuntimeCallRequest, RuntimeCalls, RuntimeRequest, TaskPoll,
+    ExtensionCallTrace, ExtensionContext, ExtensionError, RemoteTarget, RuntimeCallRequest,
+    RuntimeCalls, RuntimeRequest, StateStore, TaskPoll,
 };
 
 use crate::WebError;
@@ -33,6 +33,7 @@ pub struct WebSource {
 pub struct WebRuntimeBuilder {
     sources: Vec<WebSource>,
     calls: Arc<WebCallState>,
+    state: StateStore,
     next_key: u64,
 }
 
@@ -49,6 +50,13 @@ impl WebRuntimeBuilder {
             name: name.into(),
             bytes: bytes.into(),
         });
+        self
+    }
+
+    /// Publishes a host value that extensions can access through `ExtensionContext::state`.
+    #[must_use]
+    pub fn with_state<T: teilbar_ext::ExtensionState>(self, value: T) -> Self {
+        self.state.set(value);
         self
     }
 
@@ -101,16 +109,16 @@ impl WebRuntimeBuilder {
         }
 
         let trace = Arc::new(ExtensionCallTrace::default());
-        let messages = Arc::new(MessageBus::default());
         let calls: Arc<dyn RuntimeCalls> = Arc::new(HostCalls {
             state: Arc::clone(&self.calls),
             trace: Arc::clone(&trace),
-            messages,
+            shared_state: self.state.clone(),
         });
         Ok(WebRuntime {
             calls,
             call_state: self.calls,
             trace,
+            shared_state: self.state,
             instances,
             by_implementation,
             targets,
@@ -220,7 +228,7 @@ impl WebDevice {
 struct HostCalls {
     state: Arc<WebCallState>,
     trace: Arc<ExtensionCallTrace>,
-    messages: Arc<MessageBus>,
+    shared_state: StateStore,
 }
 
 impl RuntimeCalls for HostCalls {
@@ -260,8 +268,8 @@ impl RuntimeCalls for HostCalls {
         Some(Arc::clone(&self.trace))
     }
 
-    fn messages(&self) -> Option<Arc<MessageBus>> {
-        Some(Arc::clone(&self.messages))
+    fn state_store(&self) -> Option<&StateStore> {
+        Some(&self.shared_state)
     }
 }
 
@@ -270,6 +278,7 @@ pub struct WebRuntime {
     calls: Arc<dyn RuntimeCalls>,
     call_state: Arc<WebCallState>,
     trace: Arc<ExtensionCallTrace>,
+    shared_state: StateStore,
     instances: Vec<(ExtensionKey, u32)>,
     by_implementation: BTreeMap<String, ExtensionKey>,
     targets: BTreeMap<(String, u64, u32), Vec<RemoteTarget>>,
@@ -293,6 +302,12 @@ impl WebRuntime {
     #[must_use]
     pub fn call_trace(&self) -> Arc<ExtensionCallTrace> {
         Arc::clone(&self.trace)
+    }
+
+    /// Returns the host-owned state table shared with extensions.
+    #[must_use]
+    pub fn shared_state(&self) -> &StateStore {
+        &self.shared_state
     }
 
     /// Returns the active targets of a typed point.

@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Current runtime registration manifest version.
-pub const REGISTRATION_MANIFEST_VERSION: u32 = 1;
+pub const REGISTRATION_MANIFEST_VERSION: u32 = 2;
 
 /// One extension point declared during preload.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,6 +22,13 @@ pub struct ExtensionPointDescriptor {
     /// Maximum number of implementations, when bounded.
     #[serde(default)]
     pub max_count: Option<u32>,
+}
+
+/// One shared state value declared by a pack.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StateDescriptor {
+    /// Stable type-derived state id.
+    pub id: String,
 }
 
 /// One typed interface implementation registered on an extension point.
@@ -49,6 +56,9 @@ pub struct PackRegistrations {
     /// Points declared during preload.
     #[serde(default)]
     pub points: Vec<ExtensionPointDescriptor>,
+    /// Shared state values declared during preload.
+    #[serde(default)]
+    pub states: Vec<StateDescriptor>,
     /// Typed interface implementations registered during load.
     #[serde(default)]
     pub typed_interfaces: Vec<TypedInterfaceDescriptor>,
@@ -72,6 +82,7 @@ impl Default for PackRegistrations {
         Self {
             version: REGISTRATION_MANIFEST_VERSION,
             points: Vec::new(),
+            states: Vec::new(),
             typed_interfaces: Vec::new(),
             replaces: Vec::new(),
             requires: Vec::new(),

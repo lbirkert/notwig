@@ -870,7 +870,7 @@ impl eframe::App for NotwigApp {
         let cx = if let Some(runtime) = self.extensions.runtime() {
             runtime.context()
         } else {
-            let table = notwig_ext_core::SharedState::default();
+            let table = notwig_ext_core::StateStore::default();
             let calls = notwig_ext_core::LocalRuntimeCalls::with_state(table);
             notwig_ext_core::ExtensionContext::new(0, std::sync::Arc::new(calls), 1)
         };

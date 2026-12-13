@@ -156,8 +156,11 @@ fn internal_device_is_registered() {
     assert!(runtime.device_instance("test.device").is_some());
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct FrameCounter(u32);
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct PackCounter(u32);
 
 #[teilbar_ext_trait]
 trait StateReader {
@@ -167,10 +170,29 @@ trait StateReader {
 #[teilbar_ext_point(PACK, StateReader, count = 1)]
 struct StateReaderPoint;
 
+#[teilbar_ext_trait]
+trait PackStateMutator {
+    async fn bump(&self, cx: &ExtensionContext) -> Result<u32, ExtensionError>;
+}
+
+#[teilbar_ext_point(PACK, PackStateMutator, count = 1)]
+struct PackStateMutatorPoint;
+
 struct Reader;
 impl StateReader for Reader {
     async fn read(&self, cx: &ExtensionContext) -> Result<Option<u32>, ExtensionError> {
         Ok(cx.state::<FrameCounter>().map(|counter| counter.0))
+    }
+}
+
+struct Bumper;
+impl PackStateMutator for Bumper {
+    async fn bump(&self, cx: &ExtensionContext) -> Result<u32, ExtensionError> {
+        let mut counter = cx
+            .state::<PackCounter>()
+            .ok_or_else(|| ExtensionError::new("pack state is not registered"))?;
+        counter.0 += 1;
+        Ok(counter.0)
     }
 }
 
@@ -195,4 +217,24 @@ fn runtime_publishes_state_to_extensions() {
     let cx = runtime.context();
     let reader = cx.extension(StateReaderPoint);
     assert_eq!(runtime.block_on(reader.read()).expect("read"), Some(11));
+}
+
+#[test]
+fn packs_can_declare_and_mutate_shared_state() {
+    let runtime = Runtime::builder(RuntimeConfig::default())
+        .add_internal(PACK, |pack| {
+            pack.defines_state::<PackCounter>();
+            pack.defines(PackStateMutatorPoint);
+            pack.adds(PackStateMutatorPoint, || Bumper);
+        })
+        .build()
+        .expect("runtime");
+
+    let mutator = runtime.context().extension(PackStateMutatorPoint);
+    assert_eq!(runtime.block_on(mutator.bump()).expect("bump"), 1);
+    assert_eq!(runtime.block_on(mutator.bump()).expect("bump"), 2);
+    assert_eq!(
+        runtime.shared_state().with_mut::<PackCounter, _>(|c| c.0),
+        Some(2)
+    );
 }

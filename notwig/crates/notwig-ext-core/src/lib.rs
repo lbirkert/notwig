@@ -47,7 +47,7 @@ pub use serde_json;
 
 pub use teilbar_ext::{
     ExtensionContext, ExtensionError, ExtensionPack, ExtensionPackConfig, LocalRuntimeCalls,
-    SharedState, Task, TaskPoll, block_on,
+    StateStore, Task, TaskPoll, block_on,
 };
 
 pub mod app;
@@ -184,7 +184,7 @@ pub mod prelude {
     pub use teilbar_ext::prelude::*;
 
     pub use crate::{
-        CORE_EXTENSION_ID, CORE_EXTENSION_NAME, ExtensionError, ExtensionPack, PACK, SharedState,
+        CORE_EXTENSION_ID, CORE_EXTENSION_NAME, ExtensionError, ExtensionPack, PACK, StateStore,
         Task, block_on, notwig_core, notwig_ui, palette,
     };
 }

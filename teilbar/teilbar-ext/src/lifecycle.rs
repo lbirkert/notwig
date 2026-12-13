@@ -12,6 +12,7 @@ use crate::extension::Extension;
 use crate::extension_point::ExtensionPoint;
 use crate::registration::ExtensionPointDescriptor;
 use crate::rpc::ErasedExtensionInstance;
+use crate::state::ExtensionState;
 
 type DeviceFactory = std::sync::Arc<dyn Fn() -> Box<dyn crate::DeviceExtension> + Send + Sync>;
 type ErasedFactory =
@@ -137,6 +138,18 @@ impl ExtensionPack {
             self.extension.register_point_descriptor(descriptor.clone());
             self.points.insert(descriptor.id.clone(), descriptor);
         }
+    }
+
+    /// Declares shared state owned by this pack.
+    ///
+    /// The host initializes the value from `T::default()` when no host value
+    /// has already been published. Any extension can then access it through
+    /// [`crate::ExtensionContext::state`].
+    pub fn defines_state<T>(&mut self)
+    where
+        T: ExtensionState + Default,
+    {
+        self.extension.define_state::<T>();
     }
 
     /// Adds one implementation of `point` using `factory`.

@@ -8,7 +8,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::task::{Context as TaskContext, Poll, Waker};
 use teilbar_ext::{
-    ExtensionCallTrace, ExtensionContext, ExtensionError as ExtError, SharedState, TaskPoll,
+    ExtensionCallTrace, ExtensionContext, ExtensionError as ExtError, StateStore, TaskPoll,
 };
 use teilbar_ext::{
     ExtensionPack, ExtensionPackConfig, ExtensionPointDescriptor, PackRegistrations, PackStatus,
@@ -51,7 +51,7 @@ pub struct RuntimeBuilder {
     config: RuntimeConfig,
     engines: Arc<ExtensionEngines>,
     calls: Arc<RuntimeCallState>,
-    state: SharedState,
+    state: StateStore,
     next_key: u64,
     sources: Vec<Source>,
 }
@@ -92,22 +92,22 @@ impl RuntimeBuilder {
             config,
             engines: Arc::new(ExtensionEngines::new().expect("create wasm engine")),
             calls: Arc::new(RuntimeCallState::default()),
-            state: SharedState::default(),
+            state: StateStore::default(),
             next_key: 0,
             sources: Vec::new(),
         }
     }
 
-    /// Publishes a value that extensions can read through `ExtensionContext::state::<T>()`.
+    /// Publishes a value that extensions can access through `ExtensionContext::state::<T>()`.
     #[must_use]
-    pub fn with_state<T: std::any::Any + Send + Sync>(self, value: T) -> Self {
+    pub fn with_state<T: teilbar_ext::ExtensionState>(self, value: T) -> Self {
         self.state.set(value);
         self
     }
 
     /// Returns the runtime's shared state table.
     #[must_use]
-    pub fn shared_state(&self) -> &SharedState {
+    pub fn shared_state(&self) -> &StateStore {
         &self.state
     }
 
@@ -400,6 +400,9 @@ impl RuntimeBuilder {
             .into_iter()
             .map(|extension| (extension.key, Arc::new(extension)))
             .collect();
+        for extension in internal.values() {
+            extension.initialize_states(&self.state);
+        }
         let context_calls = Arc::new(RuntimeContextCalls::new(
             Arc::clone(&self.calls),
             by_implementation.clone(),
@@ -501,7 +504,7 @@ impl Runtime {
     /// or native pack are suspended and resumed by [`Self::block_on`].
     /// Returns the state table shared with extensions.
     #[must_use]
-    pub fn shared_state(&self) -> &SharedState {
+    pub fn shared_state(&self) -> &StateStore {
         self.context_calls.shared_state()
     }
 

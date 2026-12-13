@@ -1,59 +1,75 @@
 # Shared state
 
-Extension traits can only carry values that cross the ABI boundary. Hosts often
-also need to give extensions read access to frame-local or long-lived services
-that must **not** become part of a wire payload. Teilbar provides `SharedState`
-for this.
+Extension traits can only carry values that cross the ABI boundary. Some data
+must live on the host and be shared by several extensions without being copied
+through every call. Teilbar provides a host-owned [`StateStore`] for that.
 
-## Publishing state
+State is keyed by the type's stable `std::any::type_name`, not by `TypeId`, so
+the same key can later be shared across native and WASM boundaries. Access is
+single-threaded from the extension point of view; the in-process store uses safe
+guards today.
 
-A runtime owns one shared state table. Values are keyed by their concrete type:
+## Declaring state
+
+A pack declares the state it owns:
 
 ```rust
-use teilbar::{Runtime, RuntimeConfig};
-use teilbar::teilbar_ext::SharedState;
+#[derive(Default)]
+struct FrameState {
+    counter: u32,
+}
 
-let state = SharedState::default();
-state.set(MySnapshot { frame: 42 });
-
-let runtime = Runtime::builder(RuntimeConfig::default())
-    .with_state(MySnapshot { frame: 42 })
-    .build()?;
-
-// Hosts can replace a value for the next frame.
-runtime.shared_state().set(MySnapshot { frame: 43 });
+#[teilbar_ext_pack(PACK)]
+fn build(pack: &mut ExtensionPack) {
+    pack.defines_state::<FrameState>();
+    pack.adds(MyPoint, || MyExtension);
+}
 ```
 
-`SharedState` is `Clone`; all clones see the same table.
+When the runtime loads, declared defaults are inserted unless the host already
+published a value. A host can publish or replace values directly:
 
-## Consuming state
+```rust
+let runtime = Runtime::builder(RuntimeConfig::default())
+    .with_state(FrameState { counter: 7 })
+    .build()?;
 
-Every extension call receives a `Cx`. Extensions read published values by type:
+runtime.shared_state().set(FrameState { counter: 8 });
+```
+
+The store is cloneable; every clone refers to the same values.
+
+## Accessing state
+
+Extensions get mutable access through the call context:
 
 ```rust
 impl MyExtension for MyImpl {
-    async fn draw(&self, cx: &Cx, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
-        if let Some(snapshot) = cx.state::<MySnapshot>() {
-            // ... draw using the snapshot ...
+    async fn tick(&self, cx: &Cx) -> Result<(), ExtensionError> {
+        if let Some(mut frame) = cx.state::<FrameState>() {
+            frame.counter += 1;
         }
-        Ok(ui)
+        Ok(())
     }
 }
 ```
 
-`Cx::state::<T>()` returns `Arc<T>`, so the value can be kept after the call.
-Local in-process runtimes use `LocalRuntimeCalls::with_state(state)` to expose
-the same table when no full `Runtime` is present.
+`cx.state::<T>()` returns `Option<StateMut<'_, T>>`, which dereferences mutably
+to `T`. The guard keeps the state slot locked for the duration of the borrow.
 
-State is a read/write table owned by the host. Extensions can read it, but
-mutations must go through normal extension calls or host-owned handles so the
-host keeps authority over application state.
+Only state declared by a pack or published by the host is available. Accessing
+an undeclared type returns `None`.
+
+## In-process calls
+
+`LocalRuntimeCalls::with_state(store)` exposes the same store when no full
+`Runtime` is present. `StateStore::default()` creates an empty store.
 
 ## Borrowed host state
 
-`SharedState` only holds owned `'static` values. A host can also expose a
-borrowed frame view (for example a UI state that owns `&mut` references) for the
-duration of one extension call:
+`StateStore` only holds owned `'static` values. A host can also expose a
+borrowed frame view for the duration of one extension call with
+`with_scoped` / `scoped_mut`:
 
 ```rust
 use std::any::TypeId;
@@ -63,13 +79,10 @@ struct FrameKey;
 
 let mut frame = MyFrameView { /* borrowed host data */ };
 with_scoped(TypeId::of::<FrameKey>(), &mut frame, || {
-    // Any extension invoked here can read the borrowed value:
     scoped_mut::<MyFrameView, _>(TypeId::of::<FrameKey>(), |view| {
         // ... use view ...
     });
 });
 ```
 
-The key is a stable marker type chosen by the host contract; `T` passed to
-`scoped_mut` must be the type installed by `with_scoped`. The pointer is only
-valid inside the `with_scoped` closure.
+The pointer is only valid inside the `with_scoped` closure.

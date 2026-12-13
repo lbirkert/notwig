@@ -1,3 +1,4 @@
+use std::any::Any;
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::pin::Pin;
@@ -6,7 +7,6 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::task::{Context, Poll, Waker};
 
 use crate::abi::{pack_ptr_len, packed_pointer};
-use crate::cache::ExtensionCache;
 use crate::extension_point::ExtensionPoint;
 use crate::registration::{ExtensionPointDescriptor, PackRegistrations, TypedInterfaceDescriptor};
 use crate::registry::RegistryContext;
@@ -15,6 +15,7 @@ use crate::rpc::{
     SharedRpcTransport,
 };
 use crate::runtime::{RuntimeRequest, RuntimeResponse};
+use crate::state::{ExtensionState, StateStore};
 use crate::task::{ExtensionContext, RuntimeCalls, TaskPoll};
 
 /// Extension runtime shared by the generated ABI exports.
@@ -34,7 +35,7 @@ pub struct Extension {
     required_points: BTreeSet<String>,
     devices: Mutex<crate::DeviceTable>,
     dependencies: BTreeSet<String>,
-    cache: Arc<ExtensionCache>,
+    states: BTreeMap<String, StateFactory>,
     next_task: AtomicU64,
     next_implementation: AtomicU64,
     self_weak: OnceLock<Weak<Extension>>,
@@ -42,6 +43,7 @@ pub struct Extension {
 
 type TaskReply = Result<Vec<u8>, ExtensionError>;
 type GuestTask = Pin<Box<dyn Future<Output = TaskReply> + Send + 'static>>;
+type StateFactory = Arc<dyn Fn() -> Box<dyn Any + Send + Sync> + Send + Sync>;
 
 impl Extension {
     /// Creates an empty extension runtime.
@@ -63,7 +65,7 @@ impl Extension {
             required_points: BTreeSet::new(),
             devices: Mutex::new(BTreeMap::new()),
             dependencies: BTreeSet::new(),
-            cache: Arc::new(ExtensionCache::default()),
+            states: BTreeMap::new(),
             next_task: AtomicU64::new(0),
             next_implementation: AtomicU64::new(0),
             self_weak: OnceLock::new(),
@@ -90,7 +92,25 @@ impl Extension {
         generation: u64,
     ) -> ExtensionContext {
         ExtensionContext::with_local(0, calls, Arc::downgrade(self), generation)
-            .with_cache(Arc::clone(&self.cache), "root".to_owned())
+    }
+
+    /// Declares one shared state value owned by this pack.
+    pub fn define_state<T>(&mut self)
+    where
+        T: ExtensionState + Default,
+    {
+        self.states
+            .entry(T::state_id().to_owned())
+            .or_insert_with(|| Arc::new(|| Box::new(T::default()) as Box<dyn Any + Send + Sync>));
+    }
+
+    /// Inserts declared defaults into a host store without replacing host values.
+    pub fn initialize_states(&self, store: &StateStore) {
+        for (id, factory) in &self.states {
+            if !store.contains_id(id) {
+                store.insert_erased(id.clone(), factory());
+            }
+        }
     }
 
     /// Registers one typed implementation on `point`.
@@ -330,10 +350,7 @@ impl Extension {
                 request.target.implementation_id, request.trait_hash
             )));
         };
-        let cx = cx.with_cache(
-            Arc::clone(&self.cache),
-            request.target.implementation_id.clone(),
-        );
+        let cx = cx;
         let context = match self.local_transport(cx.task_id(), request.target.generation) {
             Some(transport) => crate::registry::RegistryContext::with_transport(
                 transport,
@@ -376,11 +393,7 @@ impl Extension {
                         request.target.generation,
                     ),
                     None => ExtensionContext::new(task_id, calls, request.target.generation),
-                }
-                .with_cache(
-                    Arc::clone(&self.cache),
-                    request.target.implementation_id.clone(),
-                );
+                };
                 RegistryContext::with_transport(cx.transport(), request.target.generation)
                     .with_task(cx)
             }
@@ -570,6 +583,11 @@ impl Extension {
         PackRegistrations {
             version: crate::registration::REGISTRATION_MANIFEST_VERSION,
             points: self.extension_points.values().cloned().collect(),
+            states: self
+                .states
+                .keys()
+                .map(|id| crate::registration::StateDescriptor { id: id.clone() })
+                .collect(),
             typed_interfaces: self.typed_registrations(),
             replaces: self.declared_replaces(),
             requires: self.declared_required(),
@@ -690,10 +708,6 @@ impl RpcTransport for LocalTransport {
                 Arc::clone(&self.calls),
                 self.local.clone(),
                 self.generation,
-            )
-            .with_cache(
-                Arc::clone(&extension.cache),
-                target.implementation_id.clone(),
             );
             let context =
                 RegistryContext::with_transport(self.nested(), self.generation).with_task(cx);

@@ -117,12 +117,13 @@ do not add fake awaits such as `::core::future::ready(()).await`.
 - One provider owns one piece of shared state. `NavigationService` in the
   example is the model: a single extension with a `Mutex` behind a point,
   reached through extension calls.
-- `SharedState` / `cx.state::<T>()` are for host-owned data that genuinely must
-  cross the extension boundary. Use them sparingly and document the owner.
-- Scoped state (`with_scoped` / `with_core_ui_state`) is for borrowed host data
-  that cannot be serialized into the RPC wire, such as a live `CoreUiState`
-  during a draw. Keep it scoped to the draw and use it only when the contract
-  requires it.
+- `StateStore` / `cx.state::<T>()` are for host-owned data that genuinely must
+  be shared across the extension boundary. A pack declares owned state with
+  `pack.defines_state::<T>()`; the host may publish or replace it. Use state
+  sparingly and document the owner.
+- Scoped state (`with_scoped`) is only for borrowed host data that cannot be
+  owned by the store. Keep it scoped to one call and use it only when the
+  contract requires it.
 - Do **not** build a registry of callbacks in state and have extensions fetch a
   callback and delegate to it. That is indirection for its own sake: the
   extension is supposed to draw or compute the thing itself. If a host must
@@ -179,7 +180,7 @@ do not add fake awaits such as `::core::future::ready(()).await`.
   handle: `cx.extension(StatusBarEp)`, `cx.extensions(...)`. This applies to
   the root/shell extension too — composition is done with extension calls,
   not by passing implementation objects around.
-- A `PaneDrawer`-style registry in `SharedState` that implementations fetch and
+- A `PaneDrawer`-style registry in shared state that implementations fetch and
   call. Register a real implementation of the trait instead.
 - Macros that paper over a one-off layout or dispatch problem. Keep the
   extension system macro-generated (`teilbar_ext_trait`, `teilbar_ext_point`,

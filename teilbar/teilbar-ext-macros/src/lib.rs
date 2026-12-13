@@ -10,7 +10,6 @@ use proc_macro::TokenStream;
 
 mod expand;
 mod key_macro;
-mod message_macro;
 mod point_macro;
 mod trait_macro;
 
@@ -66,11 +65,6 @@ pub fn teilbar_ext_point(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn teilbar_ext_key(attr: TokenStream, item: TokenStream) -> TokenStream {
     expand_key(attr, item)
-}
-
-#[proc_macro_derive(Message)]
-pub fn derive_message(item: TokenStream) -> TokenStream {
-    message_macro::expand(item)
 }
 
 /// Generates the wire protocol and dispatch machinery for an extension trait.

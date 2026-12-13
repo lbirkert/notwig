@@ -1,6 +1,6 @@
 //! Scoped, borrowed host state for in-process extension calls.
 //!
-//! `SharedState` holds owned `'static` values. Some host state (for example a
+//! `StateStore` holds owned `'static` values. Some host state (for example a
 //! UI frame view) is borrowed and cannot be owned by the runtime. This module
 //! installs such a reference for the duration of one call and lets the callee
 //! recover it through a stable key. All pointer handling lives here; callers

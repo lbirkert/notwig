@@ -4,7 +4,6 @@
 //! the host to start or poll calls. A task returns `Pending` only after it has
 //! enqueued exactly one host call.
 
-use std::any::{Any, TypeId};
 use std::cell::RefCell;
 use std::ffi::c_void;
 use std::future::Future;
@@ -13,13 +12,12 @@ use std::sync::{Arc, Mutex, Weak};
 use std::task::{Context, Poll, Waker};
 use std::time::{Duration, Instant};
 
-use crate::state::SharedState;
+use crate::state::{ExtensionState, StateMut, StateStore};
 
 use serde::{Deserialize, Serialize};
 
 use crate::extension::Extension;
 use crate::extension_point::ExtensionPoint;
-use crate::message::MessageBus;
 use crate::rpc::{ExtensionError, RemoteTarget, RpcTransport, SharedRpcTransport};
 
 /// Boxed, single-allocation future returned by an async extension method.
@@ -315,8 +313,8 @@ pub trait RuntimeCalls: Send + Sync {
         abi_version: u32,
     ) -> Result<Vec<RemoteTarget>, ExtensionError>;
 
-    /// Returns one host-published value by type, when available.
-    fn state(&self, _type_id: TypeId) -> Option<Arc<dyn Any + Send + Sync>> {
+    /// Returns the host-owned state store, when this call chain can access it.
+    fn state_store(&self) -> Option<&StateStore> {
         None
     }
 
@@ -329,11 +327,6 @@ pub trait RuntimeCalls: Send + Sync {
     fn call_trace(&self) -> Option<Arc<ExtensionCallTrace>> {
         None
     }
-
-    /// Returns the runtime message bus used by cache invalidation.
-    fn messages(&self) -> Option<Arc<MessageBus>> {
-        None
-    }
 }
 
 /// Host calls for a purely in-process runtime.
@@ -342,19 +335,17 @@ pub trait RuntimeCalls: Send + Sync {
 /// reaches the host fallback is reported as an error.
 #[derive(Debug, Clone, Default)]
 pub struct LocalRuntimeCalls {
-    state: SharedState,
+    state: StateStore,
     trace: Option<Arc<ExtensionCallTrace>>,
-    messages: Arc<MessageBus>,
 }
 
 impl LocalRuntimeCalls {
     /// Creates local calls that expose `state` to extensions.
     #[must_use]
-    pub fn with_state(state: SharedState) -> Self {
+    pub fn with_state(state: StateStore) -> Self {
         Self {
             state,
             trace: Some(Arc::new(ExtensionCallTrace::default())),
-            messages: Arc::new(MessageBus::default()),
         }
     }
 
@@ -367,7 +358,7 @@ impl LocalRuntimeCalls {
 
     /// Returns the shared state table.
     #[must_use]
-    pub fn state(&self) -> &SharedState {
+    pub fn state_store(&self) -> &StateStore {
         &self.state
     }
 }
@@ -402,16 +393,12 @@ impl RuntimeCalls for LocalRuntimeCalls {
         Ok(Vec::new())
     }
 
-    fn state(&self, type_id: TypeId) -> Option<Arc<dyn Any + Send + Sync>> {
-        self.state.get_erased(type_id)
+    fn state_store(&self) -> Option<&StateStore> {
+        Some(&self.state)
     }
 
     fn call_trace(&self) -> Option<Arc<ExtensionCallTrace>> {
         self.trace.clone()
-    }
-
-    fn messages(&self) -> Option<Arc<MessageBus>> {
-        Some(Arc::clone(&self.messages))
     }
 }
 
@@ -424,9 +411,6 @@ pub struct ExtensionContext {
     generation: u64,
     platform: ExtensionPlatform,
     trace: Option<Arc<ExtensionCallTrace>>,
-    pub(crate) cache_store: Option<Arc<crate::cache::ExtensionCache>>,
-    pub(crate) cache_scope: String,
-    pub(crate) messages: Option<Arc<MessageBus>>,
 }
 
 impl ExtensionContext {
@@ -435,7 +419,6 @@ impl ExtensionContext {
     pub fn new(task_id: u64, calls: Arc<dyn RuntimeCalls>, generation: u64) -> Self {
         let platform = calls.platform();
         let trace = calls.call_trace();
-        let messages = calls.messages();
         Self {
             task_id,
             calls,
@@ -443,9 +426,6 @@ impl ExtensionContext {
             generation,
             platform,
             trace,
-            cache_store: None,
-            cache_scope: String::new(),
-            messages,
         }
     }
 
@@ -459,7 +439,6 @@ impl ExtensionContext {
     ) -> Self {
         let platform = calls.platform();
         let trace = calls.call_trace();
-        let messages = calls.messages();
         Self {
             task_id,
             calls,
@@ -467,20 +446,7 @@ impl ExtensionContext {
             generation,
             platform,
             trace,
-            cache_store: None,
-            cache_scope: String::new(),
-            messages,
         }
-    }
-
-    pub(crate) fn with_cache(
-        mut self,
-        store: Arc<crate::cache::ExtensionCache>,
-        scope: String,
-    ) -> Self {
-        self.cache_store = Some(store);
-        self.cache_scope = scope;
-        self
     }
 
     /// Returns the host task id for this call chain.
@@ -530,15 +496,14 @@ impl ExtensionContext {
             .collect())
     }
 
-    /// Reads host-published state of type `T`.
+    /// Returns mutable access to shared state of type `T`.
     ///
-    /// Hosts publish values on the runtime before building extension contexts.
-    /// Extensions can consume snapshots, services, or frame-scoped handles this
-    /// way without adding them to the ABI payload.
+    /// The value is owned by the host and must have been declared by a pack with
+    /// [`crate::ExtensionPack::defines_state`] or published by the host through
+    /// [`crate::StateStore::set`].
     #[must_use]
-    pub fn state<T: Any + Send + Sync>(&self) -> Option<Arc<T>> {
-        let value = self.calls.state(TypeId::of::<T>())?;
-        value.downcast::<T>().ok()
+    pub fn state<T: ExtensionState>(&self) -> Option<StateMut<'_, T>> {
+        self.calls.state_store()?.get_mut::<T>()
     }
 
     pub(crate) fn transport(&self) -> SharedRpcTransport {
