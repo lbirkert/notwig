@@ -32,7 +32,7 @@ use crate::workspace::RenderSession;
 impl NotwigApp {
     pub(super) fn advance_render(&mut self) {
         let Some(mut job) = self.render_job.take() else {
-            self.ui.render_progress = None;
+            self.ui.render.render_progress = None;
             self.render_playhead = None;
             return;
         };
@@ -53,13 +53,13 @@ impl NotwigApp {
         if let Some(err) = error {
             tracing::warn!(%err, "mixdown render failed");
             self.notify_error(err);
-            self.ui.render_progress = None;
+            self.ui.render.render_progress = None;
             self.render_playhead = None;
             return;
         }
         let done = job.output.len() / 2;
         let progress = (done as f32 / total.max(1) as f32).min(1.0);
-        self.ui.render_progress = Some(progress);
+        self.ui.render.render_progress = Some(progress);
         self.render_playhead = Some(
             self.workspace
                 .doc
@@ -86,7 +86,7 @@ impl NotwigApp {
                     });
                 });
                 self.render_encode_rx = Some(rx);
-                self.ui.state.notify_persistent_indeterminate(
+                self.ui.shell.notify_persistent_indeterminate(
                     NotificationKind::Info,
                     "Encoding audio…",
                     RENDER_ENCODING_NOTIFICATION_TAG,
@@ -95,13 +95,13 @@ impl NotwigApp {
             #[cfg(target_arch = "wasm32")]
             {
                 self.pending_web_encode = Some(job);
-                self.ui.state.notify_persistent_indeterminate(
+                self.ui.shell.notify_persistent_indeterminate(
                     NotificationKind::Info,
                     "Encoding audio…",
                     RENDER_ENCODING_NOTIFICATION_TAG,
                 );
             }
-            self.ui.render_progress = None;
+            self.ui.render.render_progress = None;
             self.render_playhead = None;
         } else {
             self.render_job = Some(job);
@@ -131,7 +131,7 @@ impl NotwigApp {
             Ok(encoded) => {
                 self.render_encode_rx = None;
                 self.ui
-                    .state
+                    .shell
                     .remove_notification_by_tag(RENDER_ENCODING_NOTIFICATION_TAG);
                 match encoded.result {
                     Ok(()) => {
@@ -156,7 +156,7 @@ impl NotwigApp {
             Err(mpsc::TryRecvError::Disconnected) => {
                 self.render_encode_rx = None;
                 self.ui
-                    .state
+                    .shell
                     .remove_notification_by_tag(RENDER_ENCODING_NOTIFICATION_TAG);
                 self.notify_error("Audio encoding stopped unexpectedly.".into());
             }
@@ -173,7 +173,7 @@ impl NotwigApp {
             Ok(completed) => {
                 self.stems_render_rx = None;
                 self.ui
-                    .state
+                    .shell
                     .remove_notification_by_tag(RENDER_ENCODING_NOTIFICATION_TAG);
                 match completed.result {
                     Ok(stems) => {
@@ -198,7 +198,7 @@ impl NotwigApp {
             Err(mpsc::TryRecvError::Disconnected) => {
                 self.stems_render_rx = None;
                 self.ui
-                    .state
+                    .shell
                     .remove_notification_by_tag(RENDER_ENCODING_NOTIFICATION_TAG);
                 self.notify_error("Stem rendering stopped unexpectedly.".into());
             }
@@ -212,7 +212,7 @@ impl NotwigApp {
         };
         let total = job.session.total_frames();
         self.ui
-            .state
+            .shell
             .remove_notification_by_tag(RENDER_ENCODING_NOTIFICATION_TAG);
         match notwig_project::encode_audio_export(
             job.session.sample_rate,

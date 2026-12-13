@@ -3,7 +3,7 @@
 //! The built-in implementation lives in `notwig-shell`; this module owns only
 //! the contract and point so the pane can be replaced by an extension pack.
 
-use crate::state::{AppUiState, AutomationDrag};
+use crate::state::{AppEditorState, AppShellState, AppTimelineState, AutomationDrag};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::{CurvePoint, ProjectDoc};
 use notwig_ui::Theme;
@@ -31,6 +31,18 @@ pub struct AutomationEditorEp;
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreAutomationEditor;
 
+pub(crate) struct AutomationEditorUi {
+    shell: AppShellState,
+    timeline: AppTimelineState,
+    editors: AppEditorState,
+}
+
+impl AutomationEditorUi {
+    fn emit(&mut self, intent: crate::shell::intent::UiIntent) {
+        self.shell.emit(intent);
+    }
+}
+
 impl AutomationEditor for CoreAutomationEditor {
     async fn draw(
         &self,
@@ -38,9 +50,17 @@ impl AutomationEditor for CoreAutomationEditor {
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        let result = self.draw_region(&mut ui_state, &doc, ui);
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        let mut state = AutomationEditorUi {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            timeline: cx.extension(crate::AppTimelineEp).get().await?,
+            editors: cx.extension(crate::AppEditorEp).get().await?,
+        };
+        let result = self.draw_region(&mut state, &doc, ui);
+        cx.extension(crate::AppShellEp).set(state.shell).await?;
+        cx.extension(crate::AppTimelineEp)
+            .set(state.timeline)
+            .await?;
+        cx.extension(crate::AppEditorEp).set(state.editors).await?;
         Ok(result)
     }
 }
@@ -55,11 +75,11 @@ pub fn load(pack: &mut ExtensionPack) {
 impl CoreAutomationEditor {
     pub(crate) fn draw_region(
         &self,
-        state: &mut AppUiState,
+        state: &mut AutomationEditorUi,
         doc: &ProjectDoc,
         mut ui: UiBuilder,
     ) -> UiBuilder {
-        let Some(mut editor) = state.automation_editor.take() else {
+        let Some(mut editor) = state.editors.automation_editor.take() else {
             return ui;
         };
         let theme = Theme::default();
@@ -245,8 +265,8 @@ impl CoreAutomationEditor {
                 let delta_time = i32::from(right) - i32::from(left);
                 let delta_value = f64::from(i32::from(up) - i32::from(down)) * value_span * 0.01;
                 if (delta_time != 0 || delta_value != 0.0) && !editor.selected.is_empty() {
-                    let ppb = state.state.viewport.pixels_per_beat.max(0.001);
-                    let grid = state.state.snap.step(ppb, doc.meta.bar_length());
+                    let ppb = state.timeline.viewport.pixels_per_beat.max(0.001);
+                    let grid = state.timeline.snap.step(ppb, doc.meta.bar_length());
                     let step = if delta_time < 0 {
                         notwig_core::TimeMus::zero() - grid
                     } else {
@@ -275,18 +295,8 @@ impl CoreAutomationEditor {
             });
             ui.set_min_size(size);
         });
-        state.automation_editor = Some(editor);
+        state.editors.automation_editor = Some(editor);
         ui
-    }
-}
-
-/// Compatibility name for the inlined drawing helper.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct BuilderAutomationEditorRegion;
-
-impl BuilderAutomationEditorRegion {
-    pub fn draw(&self, state: &mut AppUiState, doc: &ProjectDoc, ui: UiBuilder) -> UiBuilder {
-        CoreAutomationEditor.draw_region(state, doc, ui)
     }
 }
 

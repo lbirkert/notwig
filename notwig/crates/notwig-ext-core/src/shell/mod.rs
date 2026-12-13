@@ -31,7 +31,14 @@ pub fn command_context(
     transport: &TransportView,
     dsp: &DspAnalysisView,
 ) -> notwig_ext_core::CommandContext {
-    AppUiState::command_context(ui, doc, transport, dsp)
+    crate::command_palette_drawer::command_context(
+        &ui.shell,
+        &ui.timeline,
+        &ui.editors,
+        doc,
+        transport,
+        dsp,
+    )
 }
 
 /// Opens the device browser for a track chain.
@@ -48,7 +55,6 @@ pub use crate::arranger::BuilderArrangerRegion;
 pub use crate::arranger::edit::{clamp_node_shift, paste_target};
 pub use crate::audio_editor::{AUDIO_SUB_EDITOR_LEAF_PREFIX, BuilderAudioEditorRegion};
 pub use crate::audio_editor::{AudioSubEditor, ClipEditorState, ClipLane};
-pub use crate::automation_editor::BuilderAutomationEditorRegion;
 pub use crate::device_editor::{BuilderDeviceEditorRegion, DEVICE_PANEL_LEAF_PREFIX};
 pub use crate::midi_editor::BuilderMidiEditorRegion;
 pub use crate::midi_editor::MidiEditorState;
@@ -64,7 +70,7 @@ pub use crate::state::{
     RecordingTakeView, RecoveryCandidateView, RecoveryView, TransportView,
 };
 pub use crate::state::{
-    EditFocus, Notification, NotificationKind, OpenedEditor, Selection, UiState, Viewport,
+    EditFocus, Notification, NotificationKind, OpenedEditor, Selection, Viewport,
 };
 pub use crate::{SHELL_BOTTOM_HEIGHT, SHELL_TOP_HEIGHT, SIDEBAR_WIDTH};
 pub use commands::{CommandRegistry, KeyChord, ShortcutCommand, Shortcuts};

@@ -4,8 +4,7 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use crate::state::AppUiState;
-use crate::state::OpenedEditor;
+use crate::state::{AppEditorState, AppShellState, AppTimelineState, OpenedEditor};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ProjectDoc;
 use notwig_ui::Theme;
@@ -36,9 +35,17 @@ impl StatusBar for CoreStatusBar {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        self.draw_pane(&mut ui, &mut ui_state, &doc);
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        let mut state = StatusBarUi {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            timeline: cx.extension(crate::AppTimelineEp).get().await?,
+            editors: cx.extension(crate::AppEditorEp).get().await?,
+        };
+        self.draw_pane(&mut ui, &mut state, &doc);
+        cx.extension(crate::AppShellEp).set(state.shell).await?;
+        cx.extension(crate::AppTimelineEp)
+            .set(state.timeline)
+            .await?;
+        cx.extension(crate::AppEditorEp).set(state.editors).await?;
         Ok(ui)
     }
 }
@@ -51,9 +58,15 @@ pub fn load(pack: &mut ExtensionPack) {
 
 use crate::draw_helpers::{action_button, icon_button_sized, vertical_separator};
 
+struct StatusBarUi {
+    shell: AppShellState,
+    timeline: AppTimelineState,
+    editors: AppEditorState,
+}
+
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreStatusBar {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppUiState, doc: &ProjectDoc) {
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut StatusBarUi, doc: &ProjectDoc) {
         let width = ui.available_size().x;
 
         let theme = Theme::default();
@@ -74,7 +87,7 @@ impl CoreStatusBar {
                     ui,
                     "status.info",
                     Icon::Info,
-                    state.show_info,
+                    state.shell.show_info,
                     vec2(24.0, 24.0),
                     false,
                 );
@@ -82,10 +95,10 @@ impl CoreStatusBar {
                     notwig_ui::widgets::tooltip(ui, &info, "Show or hide the info panel");
                 }
                 if info.pressed() {
-                    state.show_info = !state.show_info;
+                    state.shell.show_info = !state.shell.show_info;
                 }
                 vertical_separator(ui, 24.0);
-                let device_open = state.currently_opened == Some(OpenedEditor::DeviceEditor);
+                let device_open = state.shell.currently_opened == Some(OpenedEditor::DeviceEditor);
                 let device = icon_button_sized(
                     ui,
                     "status.device",
@@ -98,10 +111,10 @@ impl CoreStatusBar {
                     notwig_ui::widgets::tooltip(ui, &device, "Show or hide the device editor");
                 }
                 if device.pressed() {
-                    state.toggle_device_editor();
+                    state.editors.toggle_device_editor(&mut state.shell);
                 }
                 let clip_open = matches!(
-                    state.currently_opened,
+                    state.shell.currently_opened,
                     Some(OpenedEditor::ClipEditor | OpenedEditor::MidiEditor)
                 );
                 let clip = icon_button_sized(
@@ -116,7 +129,9 @@ impl CoreStatusBar {
                     notwig_ui::widgets::tooltip(ui, &clip, "Show or hide the clip editor");
                 }
                 if clip.pressed() {
-                    state.toggle_clip_editor(doc);
+                    state
+                        .timeline
+                        .toggle_clip_editor(&mut state.shell, &mut state.editors, doc);
                 }
                 vertical_separator(ui, 24.0);
                 let (action, id) = if device_open {
@@ -129,7 +144,7 @@ impl CoreStatusBar {
                     notwig_ui::widgets::tooltip(ui, &action_response, action);
                 }
                 if action_response.pressed() {
-                    state.toggle_device_editor();
+                    state.editors.toggle_device_editor(&mut state.shell);
                 }
             });
             ui.set_min_size(size);

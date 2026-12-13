@@ -179,7 +179,7 @@ impl NotwigApp {
             self.rescan_audio_devices();
             self.workspace.error = None;
             self.ui
-                .state
+                .shell
                 .notify(NotificationKind::Warning, message.clone());
         }
         self.workspace.status = Some(message);
@@ -280,7 +280,7 @@ impl NotwigApp {
     pub(super) fn poll_audio_imports(&mut self) {
         while let Ok((asset_id, result)) = self.audio_import_rx.try_recv() {
             self.ui
-                .state
+                .shell
                 .remove_notification_by_tag(&audio_import_notification_tag(asset_id));
             match result {
                 Ok(imported) => {
@@ -315,7 +315,7 @@ impl NotwigApp {
             target,
             project_rate,
         });
-        self.ui.state.notify_persistent_indeterminate(
+        self.ui.shell.notify_persistent_indeterminate(
             NotificationKind::Info,
             "Analyzing audio…",
             audio_import_notification_tag(asset_id),

@@ -78,14 +78,19 @@ pub mod extensions;
 pub mod shell;
 pub use shell::*;
 pub use state::{
-    AppAudioFilesEp, AppAudioSettingsEp, AppClipboardEp, AppDeviceRegistryEp, AppDocumentEp,
-    AppDspEp, AppEngineEp, AppExtensionIconsEp, AppExtensionIndexEp, AppExtensionsEp, AppMetersEp,
-    AppProjectEp, AppRecordingTakesEp, AppTransportEp, AppUiState, AppUiStateEp, AppWaveformsEp,
-    AutomationEditorState, CoreAppAudioFilesState, CoreAppAudioSettingsState,
-    CoreAppClipboardState, CoreAppDeviceRegistryState, CoreAppDocumentState, CoreAppDspState,
-    CoreAppEngineState, CoreAppExtensionIconsState, CoreAppExtensionIndexState,
-    CoreAppExtensionsState, CoreAppMetersState, CoreAppProjectState, CoreAppRecordingTakesState,
-    CoreAppTransportState, CoreAppUiState, CoreAppWaveforms,
+    AppAnalyzerEp, AppAnalyzerState, AppAudioFilesEp, AppAudioSettingsEp, AppClipboardEp,
+    AppCommandEp, AppCommandState, AppDebugEp, AppDebugState, AppDeviceRegistryEp, AppDocumentEp,
+    AppDspEp, AppEditorEp, AppEditorState, AppEngineEp, AppExtensionIconsEp, AppExtensionIndexEp,
+    AppExtensionsEp, AppMetersEp, AppProjectEp, AppProjectPickerEp, AppProjectPickerState,
+    AppRecordingTakesEp, AppRenderEp, AppRenderState, AppSettingsEp, AppSettingsState, AppShellEp,
+    AppShellState, AppTimelineEp, AppTimelineState, AppTransportEp, AppUiState, AppWaveformsEp,
+    AutomationEditorState, CoreAppAnalyzerState, CoreAppAudioFilesState, CoreAppAudioSettingsState,
+    CoreAppClipboardState, CoreAppCommandState, CoreAppDebugState, CoreAppDeviceRegistryState,
+    CoreAppDocumentState, CoreAppDspState, CoreAppEditorState, CoreAppEngineState,
+    CoreAppExtensionIconsState, CoreAppExtensionIndexState, CoreAppExtensionsState,
+    CoreAppMetersState, CoreAppProjectPickerState, CoreAppProjectState, CoreAppRecordingTakesState,
+    CoreAppRenderState, CoreAppSettingsState, CoreAppShellState, CoreAppTimelineState,
+    CoreAppTransportState, CoreAppWaveforms,
 };
 pub mod state;
 pub use state::{

@@ -13,7 +13,7 @@
 use egui::{RawInput, Rect, pos2, vec2};
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_ext_core::{AppDocumentEp, AppUiState, AppUiStateEp, block_on};
+use notwig_ext_core::{AppDocumentEp, AppUiState, block_on};
 use teilbar_ui::{UiBuilder, UiHost};
 
 fn seed_runtime_slices(cx: &notwig_ext_core::ExtensionContext) {
@@ -243,7 +243,7 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
     let cx = ext_runtime.context();
     block_on(cx.extension(AppDocumentEp).set(doc.clone())).expect("seed document");
     seed_runtime_slices(&cx);
-    block_on(cx.extension(AppUiStateEp).set(state)).expect("seed state");
+    seed_ui_state(&cx, state);
     let renderer = notwig_ui::Renderer::new(ctx.clone());
     let output = ctx.run(
         RawInput {
@@ -407,7 +407,7 @@ fn capture_current_triangles() {
     let cx = ext_runtime.context();
     block_on(cx.extension(AppDocumentEp).set(doc.clone())).expect("seed document");
     seed_runtime_slices(&cx);
-    block_on(cx.extension(AppUiStateEp).set(state)).expect("seed state");
+    seed_ui_state(&cx, state);
     let renderer = notwig_ui::Renderer::new(ctx.clone());
     let output = ctx.run(
         RawInput {
@@ -478,4 +478,63 @@ fn report_topbar_control_differences() {
             (x1 - x0) * 38
         );
     }
+}
+fn seed_ui_state(cx: &notwig_ext_core::ExtensionContext, state: notwig_ext_core::AppUiState) {
+    let seed = |name: &str, result: Result<(), notwig_ext_core::ExtensionError>| {
+        result.unwrap_or_else(|error| panic!("seed {name}: {error}"));
+    };
+    seed(
+        "shell",
+        block_on(cx.extension(notwig_ext_core::AppShellEp).set(state.shell)),
+    );
+    seed(
+        "timeline",
+        block_on(
+            cx.extension(notwig_ext_core::AppTimelineEp)
+                .set(state.timeline),
+        ),
+    );
+    seed(
+        "editors",
+        block_on(
+            cx.extension(notwig_ext_core::AppEditorEp)
+                .set(state.editors),
+        ),
+    );
+    seed(
+        "commands",
+        block_on(
+            cx.extension(notwig_ext_core::AppCommandEp)
+                .set(state.commands),
+        ),
+    );
+    seed(
+        "settings",
+        block_on(
+            cx.extension(notwig_ext_core::AppSettingsEp)
+                .set(state.settings),
+        ),
+    );
+    seed(
+        "render",
+        block_on(cx.extension(notwig_ext_core::AppRenderEp).set(state.render)),
+    );
+    seed(
+        "project_picker",
+        block_on(
+            cx.extension(notwig_ext_core::AppProjectPickerEp)
+                .set(state.project_picker),
+        ),
+    );
+    seed(
+        "analyzer",
+        block_on(
+            cx.extension(notwig_ext_core::AppAnalyzerEp)
+                .set(state.analyzer),
+        ),
+    );
+    seed(
+        "debug",
+        block_on(cx.extension(notwig_ext_core::AppDebugEp).set(state.debug)),
+    );
 }

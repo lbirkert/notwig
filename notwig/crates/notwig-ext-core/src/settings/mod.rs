@@ -40,7 +40,12 @@ impl Settings for CoreSettings {
         let audio_settings = cx.extension(crate::AppAudioSettingsEp).get().await?;
         let extensions = cx.extension(crate::AppExtensionsEp).get().await?;
         let extension_index = cx.extension(crate::AppExtensionIndexEp).get().await?;
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut ui_state = AppUiState {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            settings: cx.extension(crate::AppSettingsEp).get().await?,
+            commands: cx.extension(crate::AppCommandEp).get().await?,
+            ..Default::default()
+        };
         self.draw_pane(
             &mut ui,
             &mut ui_state,
@@ -48,7 +53,13 @@ impl Settings for CoreSettings {
             &extensions,
             &extension_index,
         );
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
+        cx.extension(crate::AppSettingsEp)
+            .set(ui_state.settings)
+            .await?;
+        cx.extension(crate::AppCommandEp)
+            .set(ui_state.commands)
+            .await?;
         Ok(ui)
     }
 }
@@ -90,10 +101,10 @@ impl CoreSettings {
                 egui::pos2(screen.center().x - 450.0, screen.top() + 40.0),
                 vec2(900.0, 620.0),
             ),
-            state.settings_open,
+            state.shell.settings_open,
             |ui, state| {
                 if ui.input().key_escape {
-                    state.settings_open = false;
+                    state.shell.settings_open = false;
                     return;
                 }
                 let mut row = ui.row(14.0, Padding::ZERO);
@@ -103,7 +114,7 @@ impl CoreSettings {
                     crate::settings::SettingsCategory::Extensions,
                     crate::settings::SettingsCategory::Audio,
                 ] {
-                    let selected = state.settings_category == category;
+                    let selected = state.shell.settings_category == category;
                     let label = settings_category_label(category);
                     if settings_nav_item(
                         &mut nav,
@@ -114,7 +125,7 @@ impl CoreSettings {
                     )
                     .pressed()
                     {
-                        state.settings_category = category;
+                        state.shell.settings_category = category;
                     }
                 }
                 nav.set_min_size(vec2(236.0, 0.0));
@@ -128,12 +139,12 @@ impl CoreSettings {
                     |area| {
                         let mut content = area.column(4.0, Padding::same(14.0));
 
-                        match state.settings_category {
+                        match state.shell.settings_category {
                             crate::settings::SettingsCategory::Audio => {
                                 state.audio_settings_page_builder(&mut content, audio_settings);
                             }
                             crate::settings::SettingsCategory::Shortcuts => {
-                                state.capture_shortcut(ui.input());
+                                state.commands.capture_shortcut(ui.input());
                                 content.label_with_style(
                                     "Shortcuts",
                                     UiTextStyle {
@@ -141,15 +152,15 @@ impl CoreSettings {
                                         color: theme.text,
                                     },
                                 );
-                                let mut filter = state.shortcut_editor.filter.clone();
+                                let mut filter = state.commands.shortcut_editor.filter.clone();
                                 notwig_ui::widgets::text_edit_hint(
                                     &mut content,
                                     "settings.shortcuts.search",
                                     &mut filter,
                                     "Search commands",
                                 );
-                                state.shortcut_editor.filter = filter;
-                                let filter = state.shortcut_editor.filter.to_lowercase();
+                                state.commands.shortcut_editor.filter = filter;
+                                let filter = state.commands.shortcut_editor.filter.to_lowercase();
                                 let mut reset = false;
                                 let mut begin_capture = None;
                                 let mut cancel_capture = false;
@@ -176,7 +187,7 @@ impl CoreSettings {
                                                 },
                                             );
                                             let capturing =
-                                                state.shortcut_editor.capture.as_deref()
+                                                state.commands.shortcut_editor.capture.as_deref()
                                                     == Some(spec.command.id());
                                             if capturing {
                                                 row.label_with_style(
@@ -199,8 +210,11 @@ impl CoreSettings {
                                                     cancel_capture = true;
                                                 }
                                             } else {
-                                                let chords =
-                                                    state.shortcuts.bindings(spec.command).to_vec();
+                                                let chords = state
+                                                    .commands
+                                                    .shortcuts
+                                                    .bindings(spec.command)
+                                                    .to_vec();
                                                 if chords.is_empty() {
                                                     row.label_with_style(
                                                         "—",
@@ -259,13 +273,14 @@ impl CoreSettings {
                                     state.set_shortcuts(crate::shell::Shortcuts::default());
                                 }
                                 if let Some(command) = begin_capture {
-                                    state.shortcut_editor.capture = Some(command.id().to_owned());
+                                    state.commands.shortcut_editor.capture =
+                                        Some(command.id().to_owned());
                                 }
                                 if cancel_capture {
-                                    state.shortcut_editor.capture = None;
+                                    state.commands.shortcut_editor.capture = None;
                                 }
                                 if let Some((command, chord)) = remove {
-                                    state.shortcuts.remove(command, chord);
+                                    state.commands.shortcuts.remove(command, chord);
                                 }
                             }
                             crate::settings::SettingsCategory::Extensions => {
@@ -343,14 +358,14 @@ impl CoreSettings {
                                         }
                                     });
                                 }
-                                let mut input = state.extension_index_input.clone();
+                                let mut input = state.settings.extension_index_input.clone();
                                 notwig_ui::widgets::text_edit_hint(
                                     &mut content,
                                     "settings.extensions.index.input",
                                     &mut input,
                                     "Index URL",
                                 );
-                                state.extension_index_input = input;
+                                state.settings.extension_index_input = input;
                                 let mut add_index = false;
                                 let mut refresh_index = false;
                                 ui_scope!(content.row(6.0, Padding::ZERO), {
@@ -391,7 +406,8 @@ impl CoreSettings {
                                         },
                                     );
                                 } else if add_index {
-                                    let url = state.extension_index_input.trim().to_owned();
+                                    let url =
+                                        state.settings.extension_index_input.trim().to_owned();
                                     if !url.is_empty() && !next_indexes.contains(&url) {
                                         next_indexes.push(url);
                                         state.emit(
@@ -399,7 +415,7 @@ impl CoreSettings {
                                                 indexes: next_indexes,
                                             },
                                         );
-                                        state.extension_index_input.clear();
+                                        state.settings.extension_index_input.clear();
                                     }
                                 }
                                 if refresh_index {
@@ -456,7 +472,7 @@ impl CoreSettings {
                                     (1, "Available", available_count),
                                     (2, "Installed", installed_count),
                                 ] {
-                                    let text = if state.extension_filter == index {
+                                    let text = if state.settings.extension_filter == index {
                                         format!("{label} ({count}) ·")
                                     } else {
                                         format!("{label} ({count})")
@@ -468,11 +484,11 @@ impl CoreSettings {
                                         )
                                         .pressed()
                                     {
-                                        state.extension_filter = index;
+                                        state.settings.extension_filter = index;
                                     }
                                 }
                                 content.add(filters);
-                                let filter = state.extension_filter;
+                                let filter = state.settings.extension_filter;
                                 let filtered: Vec<_> = extensions
                                     .extensions
                                     .iter()
@@ -594,7 +610,7 @@ impl CoreSettings {
             },
         );
         if closed {
-            state.settings_open = false;
+            state.shell.settings_open = false;
         }
     }
 }

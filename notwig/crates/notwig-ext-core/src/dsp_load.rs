@@ -34,9 +34,12 @@ impl DspLoad for CoreDspLoad {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let dsp = cx.extension(crate::AppDspEp).get().await?;
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut ui_state = crate::state::AppUiState {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            ..Default::default()
+        };
         self.draw_pane(&mut ui, &mut ui_state, &dsp);
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
         Ok(ui)
     }
 }
@@ -61,10 +64,10 @@ impl CoreDspLoad {
                 egui::pos2(screen.center().x - 450.0, screen.top() + 80.0),
                 vec2(900.0, 450.0),
             ),
-            state.dsp_open,
+            state.shell.dsp_open,
             |ui, state| {
                 if ui.input().key_escape {
-                    state.dsp_open = false;
+                    state.shell.dsp_open = false;
                     return;
                 }
                 let chart_width = ui.available_size().x.max(200.0);
@@ -165,7 +168,7 @@ impl CoreDspLoad {
             },
         );
         if closed {
-            state.dsp_open = false;
+            state.shell.dsp_open = false;
         }
     }
 }

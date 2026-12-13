@@ -9,14 +9,14 @@ impl AppUiState {
     ) -> &'a [crate::state::AudioDeviceView] {
         view.drivers
             .iter()
-            .find(|driver| driver.id == self.audio_draft.driver)
+            .find(|driver| driver.id == self.settings.audio_draft.driver)
             .map_or(&[], |driver| driver.devices.as_slice())
     }
 
     fn sample_rates_for(&self, view: &crate::state::AudioSettingsView) -> Vec<u32> {
         self.devices_for(view)
             .iter()
-            .find(|device| device.id == self.audio_draft.device)
+            .find(|device| device.id == self.settings.audio_draft.device)
             .map_or_else(Vec::new, |device| device.sample_rates.clone())
     }
 }
@@ -30,20 +30,25 @@ impl AppUiState {
         use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
 
         let current = &view.current;
-        if self.audio_draft.driver.is_empty() {
-            self.audio_draft.driver.clone_from(&current.driver);
-            self.audio_draft.device.clone_from(&current.device);
-            self.audio_draft
+        if self.settings.audio_draft.driver.is_empty() {
+            self.settings.audio_draft.driver.clone_from(&current.driver);
+            self.settings.audio_draft.device.clone_from(&current.device);
+            self.settings
+                .audio_draft
                 .sample_rate
                 .clone_from(&current.sample_rate);
-            self.audio_draft.channels.clone_from(&current.channels);
-            self.audio_draft
+            self.settings
+                .audio_draft
+                .channels
+                .clone_from(&current.channels);
+            self.settings
+                .audio_draft
                 .master_output
                 .clone_from(&current.master_output);
-            self.audio_draft.low_latency_block_size = current.low_latency_block_size;
-            self.audio_draft.low_latency_monitoring = current.low_latency_monitoring;
-            if self.audio_draft.block_size == 0 {
-                self.audio_draft.block_size = current.block_size.max(256);
+            self.settings.audio_draft.low_latency_block_size = current.low_latency_block_size;
+            self.settings.audio_draft.low_latency_monitoring = current.low_latency_monitoring;
+            if self.settings.audio_draft.block_size == 0 {
+                self.settings.audio_draft.block_size = current.block_size.max(256);
             }
         }
         let theme = notwig_ui::Theme::default();
@@ -60,7 +65,7 @@ impl AppUiState {
 
         let mut drivers = ui.column(2.0, Padding::ZERO);
         for driver in &view.drivers {
-            let selected = driver.id == self.audio_draft.driver;
+            let selected = driver.id == self.settings.audio_draft.driver;
             let label = if selected {
                 format!("> {}", driver.label)
             } else {
@@ -70,12 +75,12 @@ impl AppUiState {
                 .button_with_id(format!("settings.audio.driver.{}", driver.id), label)
                 .pressed()
             {
-                self.audio_draft.driver.clone_from(&driver.id);
-                self.audio_draft.device = driver
+                self.settings.audio_draft.driver.clone_from(&driver.id);
+                self.settings.audio_draft.device = driver
                     .devices
                     .first()
                     .map_or_else(String::new, |device| device.id.clone());
-                self.audio_draft.sample_rate = "auto".into();
+                self.settings.audio_draft.sample_rate = "auto".into();
             }
         }
         ui.add(drivers);
@@ -84,7 +89,7 @@ impl AppUiState {
         if !devices.is_empty() {
             ui_scope!(ui.column(2.0, Padding::ZERO), {
                 for device in &devices {
-                    let selected = device.id == self.audio_draft.device;
+                    let selected = device.id == self.settings.audio_draft.device;
                     let label = if selected {
                         format!(
                             "> {} · {}-in, {}-out",
@@ -100,7 +105,7 @@ impl AppUiState {
                         .button_with_id(format!("settings.audio.device.{}", device.id), label)
                         .pressed()
                     {
-                        self.audio_draft.device.clone_from(&device.id);
+                        self.settings.audio_draft.device.clone_from(&device.id);
                     }
                 }
             });
@@ -114,29 +119,29 @@ impl AppUiState {
                     .button_with_id("settings.audio.rate.auto", "Automatic")
                     .pressed()
                 {
-                    self.audio_draft.sample_rate = "auto".into();
+                    self.settings.audio_draft.sample_rate = "auto".into();
                 }
                 for rate in rates {
                     if ui
                         .button_with_id(format!("settings.audio.rate.{rate}"), format!("{rate}"))
                         .pressed()
                     {
-                        self.audio_draft.sample_rate = rate.to_string();
+                        self.settings.audio_draft.sample_rate = rate.to_string();
                     }
                 }
             });
         }
 
-        let mut low_latency = self.audio_draft.low_latency_monitoring;
+        let mut low_latency = self.settings.audio_draft.low_latency_monitoring;
         notwig_ui::widgets::checkbox(
             ui,
             "settings.audio.low-latency",
             "Higher project block size than monitoring",
             &mut low_latency,
         );
-        self.audio_draft.low_latency_monitoring = low_latency;
+        self.settings.audio_draft.low_latency_monitoring = low_latency;
 
-        let mut device_block = self.audio_draft.low_latency_block_size as f32;
+        let mut device_block = self.settings.audio_draft.low_latency_block_size as f32;
         let response = notwig_ui::widgets::slider(
             ui,
             "settings.audio.device-block",
@@ -146,9 +151,11 @@ impl AppUiState {
             260.0,
         );
         if response.dragged() || response.pressed() {
-            self.audio_draft.low_latency_block_size = (device_block.round() as u32).max(16);
+            self.settings.audio_draft.low_latency_block_size =
+                (device_block.round() as u32).max(16);
         }
         let rate = self
+            .settings
             .audio_draft
             .sample_rate
             .parse::<u32>()
@@ -159,16 +166,17 @@ impl AppUiState {
         ui.label_with_style(
             format!(
                 "Device block: {} samples / {:.2} ms",
-                self.audio_draft.low_latency_block_size,
-                latency_ms(self.audio_draft.low_latency_block_size)
+                self.settings.audio_draft.low_latency_block_size,
+                latency_ms(self.settings.audio_draft.low_latency_block_size)
             ),
             section(),
         );
-        if self.audio_draft.low_latency_monitoring {
+        if self.settings.audio_draft.low_latency_monitoring {
             let mut project_block =
-                self.audio_draft
+                self.settings
+                    .audio_draft
                     .block_size
-                    .max(self.audio_draft.low_latency_block_size) as f32;
+                    .max(self.settings.audio_draft.low_latency_block_size) as f32;
             let response = notwig_ui::widgets::slider(
                 ui,
                 "settings.audio.project-block",
@@ -178,14 +186,14 @@ impl AppUiState {
                 260.0,
             );
             if response.dragged() || response.pressed() {
-                self.audio_draft.block_size =
-                    (project_block.round() as u32).max(self.audio_draft.low_latency_block_size);
+                self.settings.audio_draft.block_size = (project_block.round() as u32)
+                    .max(self.settings.audio_draft.low_latency_block_size);
             }
             ui.label_with_style(
                 format!(
                     "Project block: {} samples / {:.2} ms",
-                    self.audio_draft.block_size,
-                    latency_ms(self.audio_draft.block_size)
+                    self.settings.audio_draft.block_size,
+                    latency_ms(self.settings.audio_draft.block_size)
                 ),
                 section(),
             );
@@ -193,7 +201,7 @@ impl AppUiState {
 
         ui.separator();
         ui.label_with_style("Inputs & outputs", section());
-        let mut channels = self.audio_draft.channels.clone();
+        let mut channels = self.settings.audio_draft.channels.clone();
         let mut remove_channel = None;
         for (index, channel) in channels.iter_mut().enumerate() {
             ui_scope!(ui.row(6.0, Padding::ZERO), {
@@ -226,6 +234,7 @@ impl AppUiState {
                     .position(|format| *format == channel.format)
                     .unwrap_or(0);
                 let (mut format_index, mut format_open) = self
+                    .shell
                     .combo_states
                     .get(&format!("settings.audio.channel.{index}.format"))
                     .copied()
@@ -241,7 +250,7 @@ impl AppUiState {
                 if format_index != format_initial {
                     channel.format = formats[format_index.min(1)];
                 }
-                self.combo_states.insert(
+                self.shell.combo_states.insert(
                     format!("settings.audio.channel.{index}.format"),
                     (format_index, format_open),
                 );
@@ -279,15 +288,15 @@ impl AppUiState {
                     name: format!("{} {}", direction.label(), count + 1),
                     direction,
                     format,
-                    driver: self.audio_draft.driver.clone(),
-                    device: self.audio_draft.device.clone(),
+                    driver: self.settings.audio_draft.driver.clone(),
+                    device: self.settings.audio_draft.device.clone(),
                     left_channel: u16::try_from(count).unwrap_or(0),
                     right_channel: (format == crate::state::AudioChannelFormat::Stereo)
                         .then(|| u16::try_from(count + 1).unwrap_or(0)),
                 });
             }
         }
-        self.audio_draft.channels = channels;
+        self.settings.audio_draft.channels = channels;
         ui.add(add);
         if !devices.is_empty() {
             let mut master = ui.row(4.0, Padding::ZERO);
@@ -299,12 +308,14 @@ impl AppUiState {
             );
             let master_refs: Vec<&str> = master_options.iter().map(String::as_str).collect();
             let master_initial = self
+                .settings
                 .audio_draft
                 .master_output
                 .as_ref()
                 .and_then(|id| devices.iter().position(|device| device.id == *id))
                 .map_or(0, |index| index + 1);
             let (mut master_index, mut master_open) = self
+                .shell
                 .combo_states
                 .get("settings.audio.master")
                 .copied()
@@ -318,7 +329,7 @@ impl AppUiState {
                 220.0,
             );
             if master_index != master_initial {
-                self.audio_draft.master_output = if master_index == 0 {
+                self.settings.audio_draft.master_output = if master_index == 0 {
                     None
                 } else {
                     devices
@@ -326,7 +337,7 @@ impl AppUiState {
                         .map(|device| device.id.clone())
                 };
             }
-            self.combo_states.insert(
+            self.shell.combo_states.insert(
                 "settings.audio.master".to_owned(),
                 (master_index, master_open),
             );
@@ -335,33 +346,33 @@ impl AppUiState {
 
         ui_scope!(ui.row(8.0, Padding::ZERO), {
             if ui.button_with_id("settings.audio.apply", "Apply").pressed() {
-                let sample_rate = self.audio_draft.sample_rate.parse::<u32>().ok();
-                let driver = if self.audio_draft.driver.is_empty() {
+                let sample_rate = self.settings.audio_draft.sample_rate.parse::<u32>().ok();
+                let driver = if self.settings.audio_draft.driver.is_empty() {
                     current.driver.clone()
                 } else {
-                    self.audio_draft.driver.clone()
+                    self.settings.audio_draft.driver.clone()
                 };
-                let device = if self.audio_draft.device.is_empty() {
+                let device = if self.settings.audio_draft.device.is_empty() {
                     current.device.clone()
                 } else {
-                    self.audio_draft.device.clone()
+                    self.settings.audio_draft.device.clone()
                 };
                 self.emit(crate::shell::intent::UiIntent::ApplyAudioSettings {
                     driver,
                     device,
                     sample_rate,
-                    block_size: self.audio_draft.block_size,
-                    low_latency_block_size: self.audio_draft.low_latency_block_size,
-                    low_latency_monitoring: self.audio_draft.low_latency_monitoring,
-                    channels: self.audio_draft.channels.clone(),
-                    master_output: self.audio_draft.master_output.clone(),
+                    block_size: self.settings.audio_draft.block_size,
+                    low_latency_block_size: self.settings.audio_draft.low_latency_block_size,
+                    low_latency_monitoring: self.settings.audio_draft.low_latency_monitoring,
+                    channels: self.settings.audio_draft.channels.clone(),
+                    master_output: self.settings.audio_draft.master_output.clone(),
                 });
             }
             if ui
                 .button_with_id("settings.audio.revert", "Revert")
                 .pressed()
             {
-                self.audio_draft = current.clone();
+                self.settings.audio_draft = current.clone();
             }
         });
 

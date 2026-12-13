@@ -22,7 +22,7 @@ impl AppUiState {
         chain_id: DeviceChainId,
         index: usize,
     ) {
-        self.device_browser = Some(DeviceBrowserState {
+        self.editors.device_browser = Some(DeviceBrowserState {
             track_id,
             chain_id,
             index,

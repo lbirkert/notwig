@@ -4,9 +4,9 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use crate::app::draw_window;
+use crate::app::{WindowRects, draw_window};
 use crate::shell::intent::UiIntent;
-use crate::state::AppUiState;
+use crate::state::{AppRenderState, AppShellState};
 use egui::emath::vec2;
 use notwig_core::ProjectDoc;
 use notwig_ui::Theme;
@@ -36,9 +36,13 @@ impl Render for CoreRender {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        self.draw_pane(&mut ui, &mut ui_state, &doc);
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        let mut state = RenderUi {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            render: cx.extension(crate::AppRenderEp).get().await?,
+        };
+        self.draw_pane(&mut ui, &mut state, &doc);
+        cx.extension(crate::AppShellEp).set(state.shell).await?;
+        cx.extension(crate::AppRenderEp).set(state.render).await?;
         Ok(ui)
     }
 }
@@ -50,8 +54,26 @@ pub fn load(pack: &mut ExtensionPack) {
 }
 
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
+struct RenderUi {
+    shell: AppShellState,
+    render: AppRenderState,
+}
+
+impl WindowRects for RenderUi {
+    fn window_rects_mut(&mut self) -> &mut std::collections::BTreeMap<String, egui::Rect> {
+        &mut self.shell.window_rects
+    }
+}
+
+impl RenderUi {
+    fn emit(&mut self, intent: UiIntent) {
+        self.shell.emit(intent);
+    }
+}
+
+#[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreRender {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppUiState, doc: &ProjectDoc) {
+    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut RenderUi, doc: &ProjectDoc) {
         let theme = Theme::default();
         let screen = ui.clip_rect();
         let closed = draw_window(
@@ -63,11 +85,11 @@ impl CoreRender {
                 egui::pos2(screen.center().x - 260.0, screen.top() + 80.0),
                 vec2(520.0, 460.0),
             ),
-            state.render_open,
+            state.shell.render_open,
             |ui, state| {
                 use crate::shell::intent::{ExportBitDepth, ExportFormat};
                 if ui.input().key_escape {
-                    state.render_open = false;
+                    state.shell.render_open = false;
                     return;
                 }
                 ui.label_with_style(
@@ -87,9 +109,10 @@ impl CoreRender {
                 let format_labels = ["WAV", "AIFF", "FLAC", "MP3", "OGG Vorbis"];
                 let format_initial = format_values
                     .iter()
-                    .position(|format| *format == state.render_options.format)
+                    .position(|format| *format == state.render.render_options.format)
                     .unwrap_or(0);
                 let (mut format_index, mut format_open) = state
+                    .shell
                     .combo_states
                     .get("render.format")
                     .copied()
@@ -105,17 +128,18 @@ impl CoreRender {
                 );
                 ui.add(formats);
                 if format_index != format_initial {
-                    state.render_options.format = format_values[format_index.min(4)];
-                    if state.render_options.format == ExportFormat::Flac
-                        && state.render_options.bit_depth == ExportBitDepth::Float32
+                    state.render.render_options.format = format_values[format_index.min(4)];
+                    if state.render.render_options.format == ExportFormat::Flac
+                        && state.render.render_options.bit_depth == ExportBitDepth::Float32
                     {
-                        state.render_options.bit_depth = ExportBitDepth::Int24;
+                        state.render.render_options.bit_depth = ExportBitDepth::Int24;
                     }
                 }
                 state
+                    .shell
                     .combo_states
                     .insert("render.format".to_owned(), (format_index, format_open));
-                let depths: &[(ExportBitDepth, &str)] = match state.render_options.format {
+                let depths: &[(ExportBitDepth, &str)] = match state.render.render_options.format {
                     ExportFormat::Wav | ExportFormat::Aiff => &[
                         (ExportBitDepth::Int16, "16-bit"),
                         (ExportBitDepth::Int24, "24-bit"),
@@ -131,9 +155,10 @@ impl CoreRender {
                     let depth_labels: Vec<&str> = depths.iter().map(|(_, label)| *label).collect();
                     let depth_initial = depths
                         .iter()
-                        .position(|(depth, _)| *depth == state.render_options.bit_depth)
+                        .position(|(depth, _)| *depth == state.render.render_options.bit_depth)
                         .unwrap_or(0);
                     let (mut depth_index, mut depth_open) = state
+                        .shell
                         .combo_states
                         .get("render.depth")
                         .copied()
@@ -149,14 +174,15 @@ impl CoreRender {
                         );
                     });
                     if depth_index != depth_initial {
-                        state.render_options.bit_depth =
+                        state.render.render_options.bit_depth =
                             depths[depth_index.min(depths.len() - 1)].0;
                     }
                     state
+                        .shell
                         .combo_states
                         .insert("render.depth".to_owned(), (depth_index, depth_open));
                 }
-                let options = &mut state.render_options;
+                let options = &mut state.render.render_options;
                 for (id, label, value) in [
                     ("render.dither", "Dither", &mut options.dither),
                     ("render.normalize", "Normalize", &mut options.normalize),
@@ -172,8 +198,8 @@ impl CoreRender {
                         color: theme.text,
                     },
                 );
-                let mut start = state.render_start.as_f64();
-                let mut end = state.render_end.as_f64();
+                let mut start = state.render.render_start.as_f64();
+                let mut end = state.render.render_end.as_f64();
                 let mut fields = ui.column(2.0, Padding::ZERO);
                 let mut start_row = fields.row(6.0, Padding::ZERO);
                 start_row.label_with_style(
@@ -205,8 +231,8 @@ impl CoreRender {
                 if start_response.dragged() || end_response.dragged() {
                     let start = start.max(0.0);
                     let end = end.max(start + 1.0 / 16.0);
-                    state.render_start = notwig_ext_core::beats_to_time(start);
-                    state.render_end = notwig_ext_core::beats_to_time(end);
+                    state.render.render_start = notwig_ext_core::beats_to_time(start);
+                    state.render.render_end = notwig_ext_core::beats_to_time(end);
                 }
                 let bar_length = doc.meta.bar_length();
                 let beat_length = doc.meta.beat_length();
@@ -214,12 +240,12 @@ impl CoreRender {
                     format!(
                         "{} → {}",
                         notwig_ui::shell_widgets::format_beats(
-                            state.render_start,
+                            state.render.render_start,
                             bar_length,
                             beat_length
                         ),
                         notwig_ui::shell_widgets::format_beats(
-                            state.render_end,
+                            state.render.render_end,
                             bar_length,
                             beat_length
                         )
@@ -234,21 +260,22 @@ impl CoreRender {
                         .button_with_id("render.copy-loop", "Copy loop range")
                         .pressed()
                 {
-                    state.render_start = range.start;
-                    state.render_end = range.end;
+                    state.render.render_start = range.start;
+                    state.render.render_end = range.end;
                 }
                 ui.separator();
                 ui_scope!(ui.row(8.0, Padding::ZERO), {
-                    if state.render_end > state.render_start
+                    if state.render.render_end > state.render.render_start
                         && ui
                             .button_with_id("render.start-mixdown", "Render…")
                             .pressed()
                     {
-                        let start = state.render_start;
+                        let start = state.render.render_start;
                         let end = state
+                            .render
                             .render_end
                             .max(start + notwig_core::TimeMus::new(1, 16));
-                        let options = state.render_options;
+                        let options = state.render.render_options;
                         state.emit(UiIntent::RenderMixdownRange {
                             start,
                             end,
@@ -265,7 +292,7 @@ impl CoreRender {
             },
         );
         if closed {
-            state.render_open = false;
+            state.shell.render_open = false;
         }
     }
 }

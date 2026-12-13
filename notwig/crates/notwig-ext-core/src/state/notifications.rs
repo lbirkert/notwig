@@ -1,4 +1,4 @@
-use super::UiState;
+use super::ui::AppShellState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum NotificationKind {
@@ -12,8 +12,8 @@ const MAX_NOTIFICATIONS: usize = 64;
 
 /// A user-facing notification shown in the shell overlay.
 ///
-/// Transient notifications expire after [`UiState::NOTIFICATION_TTL_SECONDS`]
-/// once [`UiState::expire_notifications`] is called. Persistent notifications
+/// Transient notifications expire after [`AppShellState::NOTIFICATION_TTL_SECONDS`]
+/// once [`AppShellState::expire_notifications`] is called. Persistent notifications
 /// (renders, imports, ...) stay until explicitly removed or completed.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Notification {
@@ -66,7 +66,7 @@ impl Notification {
     }
 }
 
-impl UiState {
+impl AppShellState {
     /// How long a transient notification lives, in seconds.
     pub const NOTIFICATION_TTL_SECONDS: f64 = TRANSIENT_NOTIFICATION_TTL;
     /// Maximum number of retained notifications; oldest are evicted first.
@@ -84,7 +84,7 @@ impl UiState {
 
     /// Pushes a persistent notification with a horizontal indeterminate loader.
     ///
-    /// Remove the notification with [`UiState::remove_notification_by_tag`]
+    /// Remove the notification with [`AppShellState::remove_notification_by_tag`]
     /// when the operation finishes.
     pub fn notify_persistent_indeterminate(
         &mut self,
@@ -102,9 +102,9 @@ impl UiState {
 
     /// Pushes a persistent progress notification with a stable tag.
     ///
-    /// Use [`UiState::notify_persistent_indeterminate`] when the operation
+    /// Use [`AppShellState::notify_persistent_indeterminate`] when the operation
     /// cannot report real progress. Remove the notification with
-    /// [`UiState::remove_notification_by_tag`] when the operation finishes.
+    /// [`AppShellState::remove_notification_by_tag`] when the operation finishes.
     pub fn notify_persistent_progress(
         &mut self,
         kind: NotificationKind,
@@ -170,7 +170,7 @@ impl UiState {
     /// Sets or clears progress (`Some(0.0..=1.0)` or `None`) for a notification.
     ///
     /// Returns `false` when `index` is out of range. Setting progress does not
-    /// change persistence; use [`UiState::notify_persistent`] for progress
+    /// change persistence; use [`AppShellState::notify_persistent`] for progress
     /// notifications that must survive the TTL.
     pub fn set_notification_progress(&mut self, index: usize, progress: Option<f32>) -> bool {
         let Some(note) = self.notifications.get_mut(index) else {

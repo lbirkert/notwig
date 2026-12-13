@@ -36,7 +36,17 @@ impl App for CoreApp {
         let clipboard = cx.extension(crate::AppClipboardEp).get().await?;
         let dsp = cx.extension(crate::AppDspEp).get().await?;
         let audio_settings = cx.extension(crate::AppAudioSettingsEp).get().await?;
-        let mut ui = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut ui = crate::state::AppUiState {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            timeline: cx.extension(crate::AppTimelineEp).get().await?,
+            editors: cx.extension(crate::AppEditorEp).get().await?,
+            commands: cx.extension(crate::AppCommandEp).get().await?,
+            settings: cx.extension(crate::AppSettingsEp).get().await?,
+            render: cx.extension(crate::AppRenderEp).get().await?,
+            project_picker: cx.extension(crate::AppProjectPickerEp).get().await?,
+            analyzer: cx.extension(crate::AppAnalyzerEp).get().await?,
+            debug: cx.extension(crate::AppDebugEp).get().await?,
+        };
         ui.prepare_frame(
             &mut root,
             &doc,
@@ -46,12 +56,45 @@ impl App for CoreApp {
             &dsp,
             &audio_settings,
         );
-        let opened_editor = ui.currently_opened;
-        let clip_editor = ui.clip_editor.is_some();
-        let midi_editor = ui.midi_editor.is_some();
-        let automation_editor = ui.automation_editor.is_some();
-        let extension_panel = ui.extension_bottom_panel.clone();
-        cx.extension(crate::AppUiStateEp).set(ui).await?;
+        let opened_editor = ui.shell.currently_opened;
+        let clip_editor = ui.editors.clip_editor.is_some();
+        let midi_editor = ui.editors.midi_editor.is_some();
+        let automation_editor = ui.editors.automation_editor.is_some();
+        let extension_panel = ui.shell.extension_bottom_panel.clone();
+        let _ = (
+            &ui,
+            &opened_editor,
+            &clip_editor,
+            &midi_editor,
+            &automation_editor,
+        );
+        cx.extension(crate::AppShellEp)
+            .set(ui.shell.clone())
+            .await?;
+        cx.extension(crate::AppTimelineEp)
+            .set(ui.timeline.clone())
+            .await?;
+        cx.extension(crate::AppEditorEp)
+            .set(ui.editors.clone())
+            .await?;
+        cx.extension(crate::AppCommandEp)
+            .set(ui.commands.clone())
+            .await?;
+        cx.extension(crate::AppSettingsEp)
+            .set(ui.settings.clone())
+            .await?;
+        cx.extension(crate::AppRenderEp)
+            .set(ui.render.clone())
+            .await?;
+        cx.extension(crate::AppProjectPickerEp)
+            .set(ui.project_picker.clone())
+            .await?;
+        cx.extension(crate::AppAnalyzerEp)
+            .set(ui.analyzer.clone())
+            .await?;
+        cx.extension(crate::AppDebugEp)
+            .set(ui.debug.clone())
+            .await?;
         {
             ui_scope!(root.column(0.0, Padding::ZERO), {
                 let available = root.available_size();
@@ -191,15 +234,26 @@ impl App for CoreApp {
                 {
                     root.add(child);
                 }
-                let mut overlay_ui = cx.extension(crate::AppUiStateEp).get().await?;
+                let mut shell = cx.extension(crate::AppShellEp).get().await?;
+                let mut debug = cx.extension(crate::AppDebugEp).get().await?;
                 let engine = cx.extension(crate::AppEngineEp).get().await?;
-                let audio_settings = cx.extension(crate::AppAudioSettingsEp).get().await?;
-                crate::app::layout::overlays(root, &mut overlay_ui, &engine, &audio_settings);
+                let render_progress = cx
+                    .extension(crate::AppRenderEp)
+                    .get()
+                    .await?
+                    .render_progress;
+                crate::app::layout::overlays(
+                    root,
+                    &mut shell,
+                    render_progress,
+                    &engine,
+                );
                 let trace_entries = trace
                     .as_ref()
                     .map_or_else(Vec::new, |trace| trace.entries());
-                crate::app::layout::debug_viewer(root, &mut overlay_ui, &trace_entries);
-                cx.extension(crate::AppUiStateEp).set(overlay_ui).await?;
+                crate::app::layout::debug_viewer(root, &mut debug, &trace_entries);
+                cx.extension(crate::AppShellEp).set(shell).await?;
+                cx.extension(crate::AppDebugEp).set(debug).await?;
                 let window_ui = root.child_at(root.clip_rect());
                 if let Ok(child) = cx
                     .extension(notwig_ext_core::WindowsEp)

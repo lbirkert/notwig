@@ -1,5 +1,5 @@
 use crate::shell::intent::UiIntent;
-use crate::state::{AppUiState, AudioSettingsView, EngineView};
+use crate::state::{AppDebugState, AppShellState, EngineView};
 use egui::emath::{Pos2, Rect, Vec2, vec2};
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use teilbar::prelude::*;
@@ -56,21 +56,21 @@ pub(crate) fn anchored_rect(
 
 pub(crate) fn overlays(
     ui: &mut UiBuilder,
-    state: &mut AppUiState,
+    state: &mut AppShellState,
+    render_progress: Option<f32>,
     engine: &EngineView,
-    audio_settings: &AudioSettingsView,
 ) {
     let theme = notwig_ui::Theme::default();
     let screen = ui.clip_rect();
     let time = ui.input().time;
-    state.state.expire_notifications(time);
+    state.expire_notifications(time);
 
-    let mut offset = if state.render_progress.is_some() {
+    let mut offset = if render_progress.is_some() {
         118.0
     } else {
         12.0
     };
-    let notes = state.state.notifications.clone();
+    let notes = state.notifications.clone();
     for (index, note) in notes.iter().enumerate() {
         let color = match note.kind {
             crate::state::NotificationKind::Info => theme.text_muted,
@@ -95,7 +95,7 @@ pub(crate) fn overlays(
                     .button_with_id(format!("notification.{index}.dismiss"), "x")
                     .pressed()
                 {
-                    state.state.remove_notification(index);
+                    state.remove_notification(index);
                 }
             });
             if has_bar {
@@ -131,7 +131,7 @@ pub(crate) fn overlays(
         ui.overlay(panel, rect);
     }
 
-    if let Some(progress) = state.render_progress {
+    if let Some(progress) = render_progress {
         let rect = anchored_rect(screen, vec2(260.0, 84.0), OverlayAnchor::RightTop, 12.0);
         let mut panel = panel_child(ui, rect, theme.panel_light, theme.grid_strong);
         ui_scope!(panel.column(6.0, Padding::same(10.0)), {
@@ -228,7 +228,7 @@ pub(crate) fn overlays(
                     .button_with_id("overlay.audio-settings", "Audio settings")
                     .pressed()
                 {
-                    state.open_settings(audio_settings);
+                    state.open_settings();
                 }
             });
         });
@@ -238,10 +238,10 @@ pub(crate) fn overlays(
 
 pub(crate) fn debug_viewer(
     ui: &mut UiBuilder,
-    state: &mut AppUiState,
+    state: &mut AppDebugState,
     trace: &[crate::teilbar_ext::ExtensionCallEntry],
 ) {
-    if !state.debug_viewer_open {
+    if !state.viewer_open {
         return;
     }
     let theme = notwig_ui::Theme::default();
@@ -286,7 +286,7 @@ pub(crate) fn debug_viewer(
                 },
             },
         );
-        let mut scroll = state.debug_scroll;
+        let mut scroll = state.scroll;
         notwig_ui::widgets::scroll_area(
             panel,
             "debug.viewer.scroll",
@@ -321,7 +321,7 @@ pub(crate) fn debug_viewer(
                 }
             },
         );
-        state.debug_scroll = scroll;
+        state.scroll = scroll;
         panel.label_with_style(
             "F1 to close",
             UiTextStyle {

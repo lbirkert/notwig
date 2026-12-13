@@ -373,9 +373,9 @@ impl NotwigApp {
             }
         }
         if let Some((track_id, clip_id)) = last_clip {
-            self.ui.state.selection.select_track(track_id, false);
+            self.ui.timeline.selection.select_track(track_id, false);
             self.ui
-                .state
+                .timeline
                 .selection
                 .select_clip(clip_id, track_id, false);
         }

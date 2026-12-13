@@ -73,9 +73,24 @@ impl Sidebar for CoreSidebar {
         let meters = cx.extension(crate::AppMetersEp).get().await?;
         let audio_settings = cx.extension(crate::AppAudioSettingsEp).get().await?;
         let registry = cx.extension(crate::AppDeviceRegistryEp).get().await?;
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut ui_state = AppUiState {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            timeline: cx.extension(crate::AppTimelineEp).get().await?,
+            editors: cx.extension(crate::AppEditorEp).get().await?,
+            analyzer: cx.extension(crate::AppAnalyzerEp).get().await?,
+            ..Default::default()
+        };
         let result = self.draw_region(&mut ui_state, &doc, &meters, &audio_settings, &registry, ui);
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
+        cx.extension(crate::AppTimelineEp)
+            .set(ui_state.timeline)
+            .await?;
+        cx.extension(crate::AppEditorEp)
+            .set(ui_state.editors)
+            .await?;
+        cx.extension(crate::AppAnalyzerEp)
+            .set(ui_state.analyzer)
+            .await?;
         Ok(result)
     }
 }
@@ -179,7 +194,7 @@ fn content(
     registry: &DeviceRegistry,
     theme: Theme,
 ) {
-    let selection = state.state.selection.clone();
+    let selection = state.timeline.selection.clone();
     if let Some(device_id) = selection.devices.primary() {
         device_content(ui, state, doc, registry, theme, device_id);
         return;
@@ -225,7 +240,7 @@ fn track_content(
         return;
     };
     let selected_tracks = state
-        .state
+        .timeline
         .selection
         .tracks
         .iter()
@@ -389,6 +404,7 @@ fn track_content(
         .position(|mode| *mode == track.io.monitor)
         .unwrap_or(0);
     let (mut monitor_index, mut monitor_open) = state
+        .shell
         .combo_states
         .get("info.track.monitor")
         .copied()
@@ -407,7 +423,7 @@ fn track_content(
             mode: monitor_modes[monitor_index.min(monitor_modes.len() - 1)],
         });
     }
-    state.combo_states.insert(
+    state.shell.combo_states.insert(
         "info.track.monitor".to_owned(),
         (monitor_index, monitor_open),
     );
@@ -455,6 +471,7 @@ fn track_content(
             })
             .unwrap_or(input_refs.len() - 1);
         let (mut input_index, mut input_open) = state
+            .shell
             .combo_states
             .get("info.track.input")
             .copied()
@@ -474,6 +491,7 @@ fn track_content(
             });
         }
         state
+            .shell
             .combo_states
             .insert("info.track.input".to_owned(), (input_index, input_open));
     }
@@ -737,7 +755,7 @@ fn track_content(
                     .name
                     .clone()
                     .unwrap_or_else(|| device.type_id.clone());
-                let selected = state.state.selection.devices.contains(&device_id);
+                let selected = state.timeline.selection.devices.contains(&device_id);
                 let mut row = ui.stack(Padding::symmetric(4.0, 2.0));
                 let row_width = 200.0;
                 row.paint_rect_filled(
@@ -786,7 +804,7 @@ fn track_content(
                     .pressed()
                 {
                     state
-                        .state
+                        .timeline
                         .selection
                         .select_device(device_id, track_id, additive);
                 }
@@ -817,7 +835,7 @@ fn device_content(
         return;
     };
     let selected_devices = state
-        .state
+        .timeline
         .selection
         .devices
         .iter()
@@ -844,8 +862,8 @@ fn device_content(
                     .button_with_id(format!("info.device.primary.{id}"), label)
                     .pressed()
                 {
-                    if let Some(track) = state.state.selection.primary_track() {
-                        state.state.selection.select_device(id, track, additive);
+                    if let Some(track) = state.timeline.selection.primary_track() {
+                        state.timeline.selection.select_device(id, track, additive);
                     }
                 }
             }
@@ -929,6 +947,7 @@ fn device_content(
         ui_scope!(ui.row(6.0, Padding::ZERO), {
             let band_labels = ["1", "2", "3", "4"];
             let (mut band_index, mut band_open) = state
+                .shell
                 .combo_states
                 .get("info.eq.band")
                 .copied()
@@ -942,6 +961,7 @@ fn device_content(
                 42.0,
             );
             state
+                .shell
                 .combo_states
                 .insert("info.eq.band".to_owned(), (band_index, band_open));
             let type_labels = ["Bell", "Low Shelf", "High Shelf", "High Pass", "Low Pass"];
@@ -1000,13 +1020,13 @@ fn device_content(
                         let q = value_of(4);
                         let mut card = ui.stack(Padding::same(3.0));
                         let size = vec2(112.0, 52.0);
-                        let selected =
-                            state
-                                .last_touched_param
-                                .get(&device_id)
-                                .is_some_and(|param| {
-                                    *param == notwig_core::dsp::stock::band_param(band, 0)
-                                });
+                        let selected = state
+                            .editors
+                            .last_touched_param
+                            .get(&device_id)
+                            .is_some_and(|param| {
+                                *param == notwig_core::dsp::stock::band_param(band, 0)
+                            });
                         card.paint_rect(
                             Rect::from_min_size(Pos2::ZERO, size),
                             Some(if selected {
@@ -1048,7 +1068,7 @@ fn device_content(
                         let response = ui.add_with_response(card, format!("info.eq.band.{band}"));
                         if response.pressed() {
                             let param = notwig_core::dsp::stock::band_param(band, 0);
-                            state.last_touched_param.insert(device_id, param);
+                            state.editors.last_touched_param.insert(device_id, param);
                             state.emit(crate::shell::intent::UiIntent::SetParam {
                                 device_id,
                                 param_id: param,
@@ -1064,7 +1084,7 @@ fn device_content(
             if ui
                 .button_with_id(
                     "info.eq.spectrum",
-                    if state.analyzer_open {
+                    if state.analyzer.open {
                         "Spectrum Analyzer ▾"
                     } else {
                         "Spectrum Analyzer ▸"
@@ -1072,24 +1092,24 @@ fn device_content(
                 )
                 .pressed()
             {
-                state.analyzer_open = !state.analyzer_open;
+                state.analyzer.open = !state.analyzer.open;
             }
         });
-        if state.analyzer_open {
+        if state.analyzer.open {
             ui_scope!(ui.row(4.0, Padding::ZERO), {
                 if ui
                     .button_with_id(
                         "info.eq.pre",
-                        if state.analyzer_pre { "> Pre" } else { "Pre" },
+                        if state.analyzer.pre { "> Pre" } else { "Pre" },
                     )
                     .pressed()
                 {
-                    state.analyzer_pre = !state.analyzer_pre;
+                    state.analyzer.pre = !state.analyzer.pre;
                 }
                 if ui
                     .button_with_id(
                         "info.eq.post",
-                        if state.analyzer_post {
+                        if state.analyzer.post {
                             "> Post"
                         } else {
                             "Post"
@@ -1097,16 +1117,17 @@ fn device_content(
                     )
                     .pressed()
                 {
-                    state.analyzer_post = !state.analyzer_post;
+                    state.analyzer.post = !state.analyzer.post;
                 }
             });
             ui_scope!(ui.row(4.0, Padding::ZERO), {
                 let resolution_labels = ["Low", "Medium", "High"];
                 let (mut resolution, mut resolution_open) = state
+                    .shell
                     .combo_states
                     .get("info.analyzer.resolution")
                     .copied()
-                    .unwrap_or((state.analyzer_resolution.min(2), false));
+                    .unwrap_or((state.analyzer.resolution.min(2), false));
                 ui.label_with_style("Resolution", muted(theme));
                 let _ = teilbar_ui::widgets::combo_box_sized(
                     ui,
@@ -1116,19 +1137,20 @@ fn device_content(
                     &resolution_labels,
                     72.0,
                 );
-                if resolution != state.analyzer_resolution.min(2) {
-                    state.analyzer_resolution = resolution;
+                if resolution != state.analyzer.resolution.min(2) {
+                    state.analyzer.resolution = resolution;
                 }
-                state.combo_states.insert(
+                state.shell.combo_states.insert(
                     "info.analyzer.resolution".to_owned(),
                     (resolution, resolution_open),
                 );
                 let speed_labels = ["Slow", "Medium", "Fast"];
                 let (mut speed, mut speed_open) = state
+                    .shell
                     .combo_states
                     .get("info.analyzer.speed")
                     .copied()
-                    .unwrap_or((state.analyzer_speed.min(2), false));
+                    .unwrap_or((state.analyzer.speed.min(2), false));
                 ui.label_with_style("Speed", muted(theme));
                 let _ = teilbar_ui::widgets::combo_box_sized(
                     ui,
@@ -1138,23 +1160,24 @@ fn device_content(
                     &speed_labels,
                     72.0,
                 );
-                if speed != state.analyzer_speed.min(2) {
-                    state.analyzer_speed = speed;
+                if speed != state.analyzer.speed.min(2) {
+                    state.analyzer.speed = speed;
                 }
                 state
+                    .shell
                     .combo_states
                     .insert("info.analyzer.speed".to_owned(), (speed, speed_open));
                 if ui
-                    .button_with_id("info.eq.tilt", format!("Tilt {:.1}", state.analyzer_tilt))
+                    .button_with_id("info.eq.tilt", format!("Tilt {:.1}", state.analyzer.tilt))
                     .pressed()
                 {
-                    state.analyzer_tilt = (state.analyzer_tilt * -1.5).clamp(-12.0, 12.0);
+                    state.analyzer.tilt = (state.analyzer.tilt * -1.5).clamp(-12.0, 12.0);
                 }
             });
             ui.label_with_style(
                 format!(
                     "Range {:.0}…{:.0} dB",
-                    state.analyzer_range.0, state.analyzer_range.1
+                    state.analyzer.range.0, state.analyzer.range.1
                 ),
                 muted(theme),
             );
@@ -1201,7 +1224,7 @@ fn clip_content(
     let Some(clip) = doc.arranger.clips.get(&clip_id).cloned() else {
         return;
     };
-    let selected = state.state.selection.clips.len();
+    let selected = state.timeline.selection.clips.len();
     if selected > 1 {
         ui.label_with_style(format!("{selected} clips selected"), muted(theme));
     }

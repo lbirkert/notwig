@@ -6,9 +6,10 @@ use notwig_ext_core::{
 
 use crate::shell::commands::ShortcutCommand;
 use crate::shell::intent::UiIntent;
-use crate::state::{DspAnalysisView, OpenedEditor, TransportView};
-
-use super::AppUiState;
+use crate::state::{
+    AppCommandState, AppEditorState, AppShellState, AppTimelineState, AppUiState, DspAnalysisView,
+    OpenedEditor, TransportView,
+};
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct CommandPaletteState {
@@ -18,94 +19,94 @@ pub(crate) struct CommandPaletteState {
     focus_requested: bool,
 }
 
-impl AppUiState {
-    pub(crate) fn open_command_palette(&mut self) {
-        self.command_palette = Some(CommandPaletteState::default());
+pub(crate) fn command_context(
+    shell: &AppShellState,
+    timeline: &AppTimelineState,
+    editors: &AppEditorState,
+    doc: &ProjectDoc,
+    transport: &TransportView,
+    dsp: &DspAnalysisView,
+) -> CommandContext {
+    let currently_opened = shell.currently_opened;
+    let focus = match currently_opened {
+        Some(OpenedEditor::MidiEditor) => CommandFocus::MidiEditor,
+        Some(OpenedEditor::ClipEditor) => CommandFocus::AudioEditor,
+        Some(OpenedEditor::DeviceEditor) => CommandFocus::DeviceEditor,
+        Some(OpenedEditor::AutomationEditor) | None => CommandFocus::Timeline,
+    };
+    let selection = &timeline.selection;
+    let mut active_clip = None;
+    let mut notes = Vec::new();
+    let mut slices = Vec::new();
+    match currently_opened {
+        Some(OpenedEditor::MidiEditor) => {
+            if let Some(editor) = &editors.midi_editor {
+                active_clip = Some(editor.clip_id);
+                if let Some(clip) = doc.arranger.clips.get(&editor.clip_id)
+                    && let ClipPayload::Midi(midi) = &clip.payload
+                {
+                    let selected = editor.selected_note_ids();
+                    notes = selected
+                        .iter()
+                        .take(MAX_COMMAND_CONTEXT_NOTES)
+                        .filter_map(|id| midi.note(*id).cloned())
+                        .collect();
+                }
+            }
+        }
+        Some(OpenedEditor::ClipEditor) => {
+            if let Some(editor) = &editors.clip_editor {
+                active_clip = Some(editor.clip_id);
+                if let Some(clip) = doc.arranger.clips.get(&editor.clip_id)
+                    && let ClipPayload::Audio(audio) = &clip.payload
+                {
+                    let selected = editor.selected_slice_ids();
+                    slices = selected
+                        .iter()
+                        .take(MAX_COMMAND_CONTEXT_SLICES)
+                        .filter_map(|id| audio.slices.iter().find(|slice| slice.id == *id).cloned())
+                        .collect();
+                }
+            }
+        }
+        Some(OpenedEditor::DeviceEditor | OpenedEditor::AutomationEditor) | None => {}
     }
-
-    pub(crate) fn command_context(
-        &self,
-        doc: &ProjectDoc,
-        transport: &TransportView,
-        dsp: &DspAnalysisView,
-    ) -> CommandContext {
-        let focus = match self.currently_opened {
-            Some(OpenedEditor::MidiEditor) => CommandFocus::MidiEditor,
-            Some(OpenedEditor::ClipEditor) => CommandFocus::AudioEditor,
-            Some(OpenedEditor::DeviceEditor) => CommandFocus::DeviceEditor,
-            Some(OpenedEditor::AutomationEditor) | None => CommandFocus::Timeline,
-        };
-        let selection = &self.state.selection;
-        let mut active_clip = None;
-        let mut notes = Vec::new();
-        let mut slices = Vec::new();
-        match self.currently_opened {
-            Some(OpenedEditor::MidiEditor) => {
-                if let Some(editor) = &self.midi_editor {
-                    active_clip = Some(editor.clip_id);
-                    if let Some(clip) = doc.arranger.clips.get(&editor.clip_id)
-                        && let ClipPayload::Midi(midi) = &clip.payload
-                    {
-                        let selected = editor.selected_note_ids();
-                        notes = selected
-                            .iter()
-                            .take(MAX_COMMAND_CONTEXT_NOTES)
-                            .filter_map(|id| midi.note(*id).cloned())
-                            .collect();
-                    }
-                }
-            }
-            Some(OpenedEditor::ClipEditor) => {
-                if let Some(editor) = &self.clip_editor {
-                    active_clip = Some(editor.clip_id);
-                    if let Some(clip) = doc.arranger.clips.get(&editor.clip_id)
-                        && let ClipPayload::Audio(audio) = &clip.payload
-                    {
-                        let selected = editor.selected_slice_ids();
-                        slices = selected
-                            .iter()
-                            .take(MAX_COMMAND_CONTEXT_SLICES)
-                            .filter_map(|id| {
-                                audio.slices.iter().find(|slice| slice.id == *id).cloned()
-                            })
-                            .collect();
-                    }
-                }
-            }
-            Some(OpenedEditor::DeviceEditor | OpenedEditor::AutomationEditor) | None => {}
-        }
-        let active_track = active_clip
-            .and_then(|clip| doc.arranger.clips.get(&clip))
-            .map(|clip| clip.track_id)
-            .or_else(|| selection.primary_track());
-        let active_device = selection.primary_device();
-        let time = selection.time.as_ref().map(|time| CommandTimeSelection {
-            range: time.range,
-            tracks: time.tracks.iter().copied().collect(),
-        });
-        CommandContext {
-            revision: doc.revision,
-            focus,
-            selection: CommandSelection {
-                tracks: selection.tracks.iter().copied().collect(),
-                clips: selection.clips.iter().copied().collect(),
-                devices: selection.devices.iter().copied().collect(),
-                time,
-                notes,
-                slices,
-            },
-            active_track,
-            active_clip,
-            active_device,
-            playhead: transport.playhead,
-            tempo_bpm: doc.meta.tempo_bpm,
-            sample_rate: dsp.sample_rate,
-            snap_enabled: self.state.snap.enabled,
-        }
+    let active_track = active_clip
+        .and_then(|clip| doc.arranger.clips.get(&clip))
+        .map(|clip| clip.track_id)
+        .or_else(|| selection.primary_track());
+    let active_device = selection.primary_device();
+    let time = selection.time.as_ref().map(|time| CommandTimeSelection {
+        range: time.range,
+        tracks: time.tracks.iter().copied().collect(),
+    });
+    CommandContext {
+        revision: doc.revision,
+        focus,
+        selection: CommandSelection {
+            tracks: selection.tracks.iter().copied().collect(),
+            clips: selection.clips.iter().copied().collect(),
+            devices: selection.devices.iter().copied().collect(),
+            time,
+            notes,
+            slices,
+        },
+        active_track,
+        active_clip,
+        active_device,
+        playhead: transport.playhead,
+        tempo_bpm: doc.meta.tempo_bpm,
+        sample_rate: dsp.sample_rate,
+        snap_enabled: timeline.snap.enabled,
     }
 }
 
-impl AppUiState {}
+struct CommandPaletteView<'a> {
+    shell: &'a mut AppShellState,
+    timeline: &'a AppTimelineState,
+    editors: &'a AppEditorState,
+    commands_state: &'a mut AppCommandState,
+}
 
 impl AppUiState {
     pub(crate) fn command_palette_builder(
@@ -115,7 +116,38 @@ impl AppUiState {
         transport: &TransportView,
         dsp: &DspAnalysisView,
     ) {
-        let Some(mut state) = self.command_palette.take() else {
+        let mut view = CommandPaletteView {
+            shell: &mut self.shell,
+            timeline: &self.timeline,
+            editors: &self.editors,
+            commands_state: &mut self.commands,
+        };
+        view.command_palette_builder(ui, doc, transport, dsp);
+    }
+}
+
+impl CommandPaletteView<'_> {
+    fn emit(&mut self, intent: UiIntent) {
+        self.shell.emit(intent);
+    }
+
+    fn command_context(
+        &self,
+        doc: &ProjectDoc,
+        transport: &TransportView,
+        dsp: &DspAnalysisView,
+    ) -> CommandContext {
+        command_context(self.shell, self.timeline, self.editors, doc, transport, dsp)
+    }
+
+    fn command_palette_builder(
+        &mut self,
+        ui: &mut teilbar_ui::UiBuilder,
+        doc: &ProjectDoc,
+        transport: &TransportView,
+        dsp: &DspAnalysisView,
+    ) {
+        let Some(mut state) = self.commands_state.command_palette.take() else {
             return;
         };
         let context = self.command_context(doc, transport, dsp);
@@ -140,6 +172,7 @@ impl AppUiState {
         let mut run_builtin = None;
         let mut run_extension = None;
         let commands: Vec<_> = self
+            .commands_state
             .commands
             .iter()
             .filter(|command| matches_query(&state.query, command))
@@ -194,6 +227,7 @@ impl AppUiState {
             }
             for (index, command) in commands.iter().enumerate() {
                 let binding = self
+                    .commands_state
                     .shortcuts
                     .bindings_for(&command.id)
                     .iter()
@@ -243,18 +277,18 @@ impl AppUiState {
         ui.overlay(panel, rect);
 
         if close {
-            self.command_palette = None;
+            self.commands_state.command_palette = None;
         } else if let Some(command) = run_builtin {
-            self.command_palette = None;
-            self.pending_builtin_command = Some(command);
+            self.commands_state.command_palette = None;
+            self.commands_state.pending_builtin_command = Some(command);
         } else if let Some(command_id) = run_extension {
-            self.command_palette = None;
+            self.commands_state.command_palette = None;
             self.emit(UiIntent::RunExtensionCommand {
                 command_id,
                 context,
             });
         } else {
-            self.command_palette = Some(state);
+            self.commands_state.command_palette = Some(state);
         }
     }
 }

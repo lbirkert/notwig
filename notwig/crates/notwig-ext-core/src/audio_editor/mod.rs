@@ -42,9 +42,20 @@ impl AudioEditor for CoreAudioEditor {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
         let transport = cx.extension(crate::AppTransportEp).get().await?;
         let waveforms = cx.extension(crate::AppWaveformsEp).get().await?;
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut ui_state = AppUiState {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            timeline: cx.extension(crate::AppTimelineEp).get().await?,
+            editors: cx.extension(crate::AppEditorEp).get().await?,
+            ..Default::default()
+        };
         let result = self.draw_region(&mut ui_state, &doc, &transport, &waveforms, ui);
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
+        cx.extension(crate::AppTimelineEp)
+            .set(ui_state.timeline)
+            .await?;
+        cx.extension(crate::AppEditorEp)
+            .set(ui_state.editors)
+            .await?;
         Ok(result)
     }
 }
@@ -58,9 +69,20 @@ impl crate::audio_editor_bottom_panel::AudioEditorBottomPanel for CoreAudioEdito
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
         let transport = cx.extension(crate::AppTransportEp).get().await?;
         let waveforms = cx.extension(crate::AppWaveformsEp).get().await?;
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut ui_state = AppUiState {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            timeline: cx.extension(crate::AppTimelineEp).get().await?,
+            editors: cx.extension(crate::AppEditorEp).get().await?,
+            ..Default::default()
+        };
         let result = self.draw_region(&mut ui_state, &doc, &transport, &waveforms, ui);
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
+        cx.extension(crate::AppTimelineEp)
+            .set(ui_state.timeline)
+            .await?;
+        cx.extension(crate::AppEditorEp)
+            .set(ui_state.editors)
+            .await?;
         Ok(result)
     }
 }
@@ -372,15 +394,15 @@ impl CoreAudioEditor {
         waveforms: &notwig_ui::waveform::WaveformCache,
         mut ui: UiBuilder,
     ) -> UiBuilder {
-        let Some(mut editor) = state.clip_editor.take() else {
+        let Some(mut editor) = state.editors.clip_editor.take() else {
             return ui;
         };
         let Some(clip) = doc.arranger.clips.get(&editor.clip_id).cloned() else {
-            state.clip_editor = Some(editor);
+            state.editors.clip_editor = Some(editor);
             return ui;
         };
         let ClipPayload::Audio(audio) = &clip.payload else {
-            state.clip_editor = Some(editor);
+            state.editors.clip_editor = Some(editor);
             return ui;
         };
         let mut audio = audio.clone();
@@ -451,7 +473,7 @@ impl CoreAudioEditor {
 
         let map = doc.tempo_map();
         let ppb = editor.viewport.pixels_per_beat.max(0.001);
-        let snap = state.state.snap;
+        let snap = state.timeline.snap;
         let grid = snap.step(ppb, doc.meta.bar_length());
         let duration = (clip.range.end.as_f64() - clip.range.start.as_f64()).max(f64::EPSILON);
         editor.viewport.start = editor
@@ -1088,20 +1110,20 @@ impl CoreAudioEditor {
         );
         let mut controls = ui.child_at(controls_rect);
         ui_scope!(controls.row(6.0, Padding::ZERO), {
-            let mut snap_enabled = state.state.snap.enabled;
+            let mut snap_enabled = state.timeline.snap.enabled;
             let _ = notwig_ui::widgets::checkbox(
                 controls,
                 "audio.snap.enabled",
                 "Snap",
                 &mut snap_enabled,
             );
-            state.state.snap.enabled = snap_enabled;
+            state.timeline.snap.enabled = snap_enabled;
             let snap_label = notwig_ext_core::snap_step_label(grid, bar_length);
             if controls
                 .button_with_id("audio.snap.level", snap_label)
                 .pressed()
             {
-                let snap = &mut state.state.snap;
+                let snap = &mut state.timeline.snap;
                 if snap.adaptive {
                     snap.adaptive = false;
                     snap.level = notwig_ext_core::SNAP_LEVELS[0];
@@ -1135,7 +1157,7 @@ impl CoreAudioEditor {
         ui.overlay(controls, controls_rect);
 
         ui.overlay(wave, wave_rect);
-        state.clip_editor = Some(editor);
+        state.editors.clip_editor = Some(editor);
         ui
     }
 }

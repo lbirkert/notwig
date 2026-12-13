@@ -4,9 +4,9 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use crate::app::draw_window;
+use crate::app::{WindowRects, draw_window};
 use crate::shell::intent::UiIntent;
-use crate::state::{AppUiState, ProjectRuntimeView};
+use crate::state::{AppProjectPickerState, AppShellState, ProjectRuntimeView};
 use egui::emath::vec2;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
@@ -38,9 +38,15 @@ impl ProjectPicker for CoreProjectPicker {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let project = cx.extension(crate::AppProjectEp).get().await?;
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        self.draw_pane(&mut ui, &mut ui_state, &project);
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        let mut state = ProjectPickerUi {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            picker: cx.extension(crate::AppProjectPickerEp).get().await?,
+        };
+        self.draw_pane(&mut ui, &mut state, &project);
+        cx.extension(crate::AppShellEp).set(state.shell).await?;
+        cx.extension(crate::AppProjectPickerEp)
+            .set(state.picker)
+            .await?;
         Ok(ui)
     }
 }
@@ -51,18 +57,40 @@ pub fn load(pack: &mut ExtensionPack) {
     pack.adds(ProjectPickerEp, CoreProjectPicker::default);
 }
 
+struct ProjectPickerUi {
+    shell: AppShellState,
+    picker: AppProjectPickerState,
+}
+
+impl WindowRects for ProjectPickerUi {
+    fn window_rects_mut(&mut self) -> &mut std::collections::BTreeMap<String, egui::Rect> {
+        &mut self.shell.window_rects
+    }
+}
+
+impl ProjectPickerUi {
+    fn emit(&mut self, intent: UiIntent) {
+        self.shell.emit(intent);
+    }
+}
+
 #[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreProjectPicker {
-    fn draw_pane(&self, ui: &mut UiBuilder, state: &mut AppUiState, project: &ProjectRuntimeView) {
+    fn draw_pane(
+        &self,
+        ui: &mut UiBuilder,
+        state: &mut ProjectPickerUi,
+        project: &ProjectRuntimeView,
+    ) {
         let theme = Theme::default();
         let screen = ui.clip_rect();
         let Some(picker) = project.project_picker.clone() else {
             return;
         };
-        if picker.epoch != state.project_picker_epoch {
-            state.project_picker_epoch = picker.epoch;
-            state.project_picker_name.clone_from(&picker.suggested_name);
-            state.project_picker_confirm_overwrite = false;
+        if picker.epoch != state.picker.epoch {
+            state.picker.epoch = picker.epoch;
+            state.picker.name.clone_from(&picker.suggested_name);
+            state.picker.confirm_overwrite = false;
         }
         let title = match picker.action {
             crate::state::ProjectPickerAction::Open => "Open Project",
@@ -126,7 +154,7 @@ impl CoreProjectPicker {
                             for name in &projects {
                                 let selected = picker.action
                                     == crate::state::ProjectPickerAction::SaveAs
-                                    && *name == state.project_picker_name;
+                                    && *name == state.picker.name;
                                 let label = if selected {
                                     format!("> {name}")
                                 } else {
@@ -141,8 +169,8 @@ impl CoreProjectPicker {
                                             state.emit(UiIntent::OpenProjectNamed(name.clone()));
                                         }
                                         crate::state::ProjectPickerAction::SaveAs => {
-                                            state.project_picker_name.clone_from(name);
-                                            state.project_picker_confirm_overwrite = false;
+                                            state.picker.name.clone_from(name);
+                                            state.picker.confirm_overwrite = false;
                                         }
                                     }
                                 }
@@ -163,9 +191,9 @@ impl CoreProjectPicker {
                     notwig_ui::widgets::text_edit(
                         ui,
                         "project-picker.name",
-                        &mut state.project_picker_name,
+                        &mut state.picker.name,
                     );
-                    let name = state.project_picker_name.trim().to_owned();
+                    let name = state.picker.name.trim().to_owned();
                     let exists = projects.iter().any(|project| project == &name);
                     if exists {
                         ui.label_with_style(
@@ -177,7 +205,7 @@ impl CoreProjectPicker {
                         );
                     }
                     ui_scope!(ui.row(6.0, Padding::ZERO), {
-                        if state.project_picker_confirm_overwrite {
+                        if state.picker.confirm_overwrite {
                             if ui
                                 .button_with_id("project-picker.overwrite", "Overwrite")
                                 .pressed()
@@ -188,14 +216,14 @@ impl CoreProjectPicker {
                                 .button_with_id("project-picker.cancel-overwrite", "Cancel")
                                 .pressed()
                             {
-                                state.project_picker_confirm_overwrite = false;
+                                state.picker.confirm_overwrite = false;
                             }
                         } else if !name.is_empty()
                             && !picker.loading
                             && ui.button_with_id("project-picker.save", "Save").pressed()
                         {
                             if exists {
-                                state.project_picker_confirm_overwrite = true;
+                                state.picker.confirm_overwrite = true;
                             } else {
                                 state.emit(UiIntent::SaveProjectNamed(name.clone()));
                             }

@@ -29,9 +29,8 @@ impl ExtensionBottomPanel for CoreExtensionBottomPanel {
     ) -> Result<UiBuilder, ExtensionError> {
         let mut ui = ui;
         let size = ui.available_size();
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut state = cx.extension(crate::AppShellEp).get().await?;
         let result = {
-            let state = &mut ui_state;
             let Some(panel_id) = state.extension_bottom_panel.clone() else {
                 return Ok(ui);
             };
@@ -62,7 +61,7 @@ impl ExtensionBottomPanel for CoreExtensionBottomPanel {
             });
             ui
         };
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        cx.extension(crate::AppShellEp).set(state).await?;
         Ok(result)
     }
 }

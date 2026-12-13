@@ -6,7 +6,7 @@
 use crate::PACK;
 use crate::app::TOP_BAR_HEIGHT;
 use crate::shell::intent::UiIntent;
-use crate::state::{AppUiState, AudioSettingsView, EngineView, TransportView};
+use crate::state::{AppRenderState, AppShellState, EngineView, TransportView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ProjectDoc;
 use notwig_ui::shell_widgets::icons::Icon;
@@ -38,17 +38,18 @@ impl TopBar for CoreTopBar {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
         let transport = cx.extension(crate::AppTransportEp).get().await?;
         let engine = cx.extension(crate::AppEngineEp).get().await?;
-        let audio_settings = cx.extension(crate::AppAudioSettingsEp).get().await?;
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut shell = cx.extension(crate::AppShellEp).get().await?;
+        let mut render = cx.extension(crate::AppRenderEp).get().await?;
         self.draw_pane(
             &mut ui,
-            &mut ui_state,
+            &mut shell,
+            &mut render,
             &doc,
             &transport,
             &engine,
-            &audio_settings,
         );
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        cx.extension(crate::AppShellEp).set(shell).await?;
+        cx.extension(crate::AppRenderEp).set(render).await?;
         Ok(ui)
     }
 }
@@ -69,11 +70,11 @@ impl CoreTopBar {
     fn draw_pane(
         &self,
         ui: &mut UiBuilder,
-        state: &mut AppUiState,
+        state: &mut AppShellState,
+        render: &mut AppRenderState,
         doc: &ProjectDoc,
         transport: &TransportView,
         engine: &EngineView,
-        audio_settings: &AudioSettingsView,
     ) {
         let width = ui.available_size().x;
 
@@ -287,7 +288,7 @@ impl CoreTopBar {
             if ui.input().key_escape {
                 state.top_file_open = false;
             } else {
-                file_menu(ui, state, doc, audio_settings, file_response.rect);
+                file_menu(ui, state, render, doc, file_response.rect);
             }
         }
     }

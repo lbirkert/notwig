@@ -51,9 +51,20 @@ impl MidiEditor for CoreMidiEditor {
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
         let transport = cx.extension(crate::AppTransportEp).get().await?;
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut ui_state = AppUiState {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            timeline: cx.extension(crate::AppTimelineEp).get().await?,
+            editors: cx.extension(crate::AppEditorEp).get().await?,
+            ..Default::default()
+        };
         let result = self.draw_region(&mut ui_state, &doc, &transport, ui);
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
+        cx.extension(crate::AppTimelineEp)
+            .set(ui_state.timeline)
+            .await?;
+        cx.extension(crate::AppEditorEp)
+            .set(ui_state.editors)
+            .await?;
         Ok(result)
     }
 }
@@ -79,15 +90,15 @@ impl CoreMidiEditor {
         transport: &TransportView,
         mut ui: UiBuilder,
     ) -> UiBuilder {
-        let Some(mut editor) = state.midi_editor.take() else {
+        let Some(mut editor) = state.editors.midi_editor.take() else {
             return ui;
         };
         let Some(clip) = doc.arranger.clips.get(&editor.clip_id).cloned() else {
-            state.midi_editor = Some(editor);
+            state.editors.midi_editor = Some(editor);
             return ui;
         };
         let ClipPayload::Midi(midi) = &clip.payload else {
-            state.midi_editor = Some(editor);
+            state.editors.midi_editor = Some(editor);
             return ui;
         };
         let mut midi = midi.clone();
@@ -183,7 +194,7 @@ impl CoreMidiEditor {
         }
 
         let ppb = editor.viewport.pixels_per_beat.max(0.001);
-        let snap = state.state.snap;
+        let snap = state.timeline.snap;
         let grid = snap.step(ppb, doc.meta.bar_length());
         let content_offset = absolute_offset(clip.range.start, midi.content_start);
         let pointer = ui.input().pointer_pos;
@@ -639,7 +650,7 @@ impl CoreMidiEditor {
             ));
         }
         let mut chip_x = controls_x;
-        let mut snap_enabled = state.state.snap.enabled;
+        let mut snap_enabled = state.timeline.snap.enabled;
         if ruler_chip(
             &mut ruler,
             &mut chip_x,
@@ -650,7 +661,7 @@ impl CoreMidiEditor {
             theme,
         ) {
             snap_enabled = !snap_enabled;
-            state.state.snap.enabled = snap_enabled;
+            state.timeline.snap.enabled = snap_enabled;
         }
         let snap_label = notwig_ext_core::snap_step_label(grid, doc.meta.bar_length());
         if ruler_chip(
@@ -662,7 +673,7 @@ impl CoreMidiEditor {
             "midi.snap.level",
             theme,
         ) {
-            let snap = &mut state.state.snap;
+            let snap = &mut state.timeline.snap;
             if snap.adaptive {
                 snap.adaptive = false;
                 snap.level = notwig_ext_core::SNAP_LEVELS[0];
@@ -811,7 +822,7 @@ impl CoreMidiEditor {
             });
         }
         ui.overlay(velocity_ui, velocity_rect);
-        state.midi_editor = Some(editor);
+        state.editors.midi_editor = Some(editor);
         ui
     }
 }

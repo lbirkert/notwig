@@ -34,7 +34,7 @@ impl NotwigApp {
         tracing::error!(%message, "user-visible error");
         self.workspace.error = Some(message.clone());
         self.workspace.status = Some(message.clone());
-        self.ui.state.notify(NotificationKind::Error, message);
+        self.ui.shell.notify(NotificationKind::Error, message);
     }
 
     pub(super) fn report<T>(&mut self, result: Result<T, String>) -> Option<T> {
@@ -49,7 +49,7 @@ impl NotwigApp {
 
     pub(super) fn notify_info(&mut self, message: String) {
         self.ui
-            .state
+            .shell
             .notify(NotificationKind::Info, message.clone());
         self.workspace.status = Some(message);
     }
@@ -82,7 +82,7 @@ impl NotwigApp {
                 Ok(()) => {
                     self.recovery_error = None;
                     self.fallback_playhead = self.workspace.doc.transport.playhead.as_f64();
-                    self.ui.state.selection.clear();
+                    self.ui.timeline.selection.clear();
                     self.restart_audio();
                     self.notify_info("Recovered latest autosave.".into());
                 }
@@ -100,7 +100,7 @@ impl NotwigApp {
                 self.recovery_error = None;
                 self.recovery_selection = None;
                 self.fallback_playhead = self.workspace.doc.transport.playhead.as_f64();
-                self.ui.state.selection.clear();
+                self.ui.timeline.selection.clear();
                 self.restart_audio();
                 self.notify_info("Recovered latest autosave.".into());
             }
@@ -133,7 +133,7 @@ impl NotwigApp {
                 self.recovery_error = None;
                 self.recovery_selection = None;
                 self.fallback_playhead = self.workspace.doc.transport.playhead.as_f64();
-                self.ui.state.selection.clear();
+                self.ui.timeline.selection.clear();
                 self.workspace.begin_session();
                 self.restart_audio();
                 self.notify_info("Discarded recovery autosaves.".into());
@@ -244,7 +244,7 @@ impl NotwigApp {
                         let _ = tx.send(StemsRenderResult { directory, result });
                     });
                     self.stems_render_rx = Some(rx);
-                    self.ui.state.notify_persistent_indeterminate(
+                    self.ui.shell.notify_persistent_indeterminate(
                         NotificationKind::Info,
                         "Encoding audio…",
                         RENDER_ENCODING_NOTIFICATION_TAG,
@@ -255,7 +255,7 @@ impl NotwigApp {
                     }
                     match self.workspace.begin_render(start, end) {
                         Ok(session) => {
-                            self.ui.render_progress = Some(0.0);
+                            self.ui.render.render_progress = Some(0.0);
                             let capacity = session.total_frames().saturating_mul(2);
                             self.render_job = Some(RenderJob {
                                 session,

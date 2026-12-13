@@ -118,7 +118,7 @@ fn seed_runtime_slices(cx: &notwig_ext_core::ExtensionContext) {
 fn chrome_pane_point_draws_host_content() {
     use notwig_core::ids::{DeviceChain, Track};
     use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-    use notwig_ext_core::{AppDocumentEp, AppUiState, AppUiStateEp};
+    use notwig_ext_core::{AppDocumentEp, AppUiState};
     use uuid::Uuid;
 
     fn id<T>(n: u128) -> Id<T> {
@@ -148,7 +148,7 @@ fn chrome_pane_point_draws_host_content() {
     let cx = runtime.context();
     block_on(cx.extension(AppDocumentEp).set(doc.clone())).expect("seed document");
     seed_runtime_slices(&cx);
-    block_on(cx.extension(AppUiStateEp).set(ui_state)).expect("seed state");
+    seed_ui_state(&cx, ui_state);
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(480.0, 300.0));
     let renderer = notwig_ui::Renderer::new(ctx.clone());
     let top = block_on(
@@ -216,7 +216,7 @@ fn host_point_can_read_the_host_app_state() {
     use notwig_core::ids::{DeviceChain, Track};
     use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
     use notwig_ext_core::SidebarEp;
-    use notwig_ext_core::{AppDocumentEp, AppUiState, AppUiStateEp};
+    use notwig_ext_core::{AppDocumentEp, AppUiState};
     use uuid::Uuid;
 
     fn id<T>(n: u128) -> Id<T> {
@@ -246,7 +246,7 @@ fn host_point_can_read_the_host_app_state() {
     let cx = runtime.context();
     block_on(cx.extension(AppDocumentEp).set(doc.clone())).expect("seed document");
     seed_runtime_slices(&cx);
-    block_on(cx.extension(AppUiStateEp).set(ui_state)).expect("seed state");
+    seed_ui_state(&cx, ui_state);
 
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 80.0));
     let builder = block_on(
@@ -260,4 +260,63 @@ fn host_point_can_read_the_host_app_state() {
     let mut found = Vec::new();
     labels(&scene.root, &mut found);
     assert!(!found.is_empty(), "host sidebar drew no labels: {found:?}");
+}
+fn seed_ui_state(cx: &notwig_ext_core::ExtensionContext, state: notwig_ext_core::AppUiState) {
+    let seed = |name: &str, result: Result<(), notwig_ext_core::ExtensionError>| {
+        result.unwrap_or_else(|error| panic!("seed {name}: {error}"));
+    };
+    seed(
+        "shell",
+        block_on(cx.extension(notwig_ext_core::AppShellEp).set(state.shell)),
+    );
+    seed(
+        "timeline",
+        block_on(
+            cx.extension(notwig_ext_core::AppTimelineEp)
+                .set(state.timeline),
+        ),
+    );
+    seed(
+        "editors",
+        block_on(
+            cx.extension(notwig_ext_core::AppEditorEp)
+                .set(state.editors),
+        ),
+    );
+    seed(
+        "commands",
+        block_on(
+            cx.extension(notwig_ext_core::AppCommandEp)
+                .set(state.commands),
+        ),
+    );
+    seed(
+        "settings",
+        block_on(
+            cx.extension(notwig_ext_core::AppSettingsEp)
+                .set(state.settings),
+        ),
+    );
+    seed(
+        "render",
+        block_on(cx.extension(notwig_ext_core::AppRenderEp).set(state.render)),
+    );
+    seed(
+        "project_picker",
+        block_on(
+            cx.extension(notwig_ext_core::AppProjectPickerEp)
+                .set(state.project_picker),
+        ),
+    );
+    seed(
+        "analyzer",
+        block_on(
+            cx.extension(notwig_ext_core::AppAnalyzerEp)
+                .set(state.analyzer),
+        ),
+    );
+    seed(
+        "debug",
+        block_on(cx.extension(notwig_ext_core::AppDebugEp).set(state.debug)),
+    );
 }

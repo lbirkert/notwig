@@ -34,9 +34,12 @@ impl Notifications for CoreNotifications {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut ui_state = crate::state::AppUiState {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            ..Default::default()
+        };
         self.draw_pane(&mut ui, &mut ui_state);
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
         Ok(ui)
     }
 }
@@ -61,9 +64,9 @@ impl CoreNotifications {
                 egui::pos2(screen.center().x - 180.0, screen.top() + 120.0),
                 vec2(360.0, 220.0),
             ),
-            state.show_notifications,
+            state.shell.show_notifications,
             |ui, state| {
-                if state.state.notifications.is_empty() {
+                if state.shell.notifications.is_empty() {
                     ui.label_with_style(
                         "No notifications.",
                         UiTextStyle {
@@ -72,7 +75,7 @@ impl CoreNotifications {
                         },
                     );
                 }
-                for note in &state.state.notifications {
+                for note in &state.shell.notifications {
                     ui.label_with_style(
                         note.message.clone(),
                         UiTextStyle {
@@ -87,7 +90,7 @@ impl CoreNotifications {
             },
         );
         if closed {
-            state.show_notifications = false;
+            state.shell.show_notifications = false;
         }
     }
 }

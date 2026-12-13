@@ -52,9 +52,16 @@ impl Help for CoreHelp {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut ui_state = crate::state::AppUiState {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            commands: cx.extension(crate::AppCommandEp).get().await?,
+            ..Default::default()
+        };
         self.draw_pane(&mut ui, &mut ui_state);
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
+        cx.extension(crate::AppCommandEp)
+            .set(ui_state.commands)
+            .await?;
         Ok(ui)
     }
 }
@@ -79,7 +86,7 @@ impl CoreHelp {
                 egui::pos2(screen.center().x - 260.0, screen.top() + 60.0),
                 vec2(520.0, 560.0),
             ),
-            state.show_help,
+            state.shell.show_help,
             |ui, state| {
                 let mut help_scroll = *self.scroll.lock().unwrap();
                 notwig_ui::widgets::scroll_area(ui, "help.scroll", &mut help_scroll, 470.0, |ui| {
@@ -106,7 +113,10 @@ impl CoreHelp {
                             ui.label_with_style(
                                 format!(
                                     "{}  {} — {}",
-                                    crate::help::binding_label(&state.shortcuts, spec.command),
+                                    crate::help::binding_label(
+                                        &state.commands.shortcuts,
+                                        spec.command
+                                    ),
                                     spec.label,
                                     spec.description
                                 ),
@@ -160,7 +170,7 @@ impl CoreHelp {
             },
         );
         if closed {
-            state.show_help = false;
+            state.shell.show_help = false;
         }
     }
 }

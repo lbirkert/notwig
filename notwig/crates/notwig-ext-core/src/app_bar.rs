@@ -3,7 +3,7 @@
 use crate::PACK;
 use crate::app::APP_BAR_HEIGHT;
 use crate::shell::intent::UiIntent;
-use crate::state::{AppUiState, ProjectRuntimeView};
+use crate::state::ProjectRuntimeView;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ProjectDoc;
 use notwig_ui::shell_widgets::icons::Icon;
@@ -34,9 +34,9 @@ impl AppBar for CoreAppBar {
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
         let project = cx.extension(crate::AppProjectEp).get().await?;
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        self.draw_pane(&mut ui, &mut ui_state, &doc, &project, cx.platform());
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        let mut shell = cx.extension(crate::AppShellEp).get().await?;
+        self.draw_pane(&mut ui, &mut shell, &doc, &project, cx.platform());
+        cx.extension(crate::AppShellEp).set(shell).await?;
         Ok(ui)
     }
 }
@@ -54,7 +54,7 @@ impl CoreAppBar {
     fn draw_pane(
         &self,
         ui: &mut UiBuilder,
-        state: &mut AppUiState,
+        state: &mut crate::state::AppShellState,
         doc: &ProjectDoc,
         project: &ProjectRuntimeView,
         platform: ExtensionPlatform,

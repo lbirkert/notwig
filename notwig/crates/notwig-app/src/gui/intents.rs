@@ -108,7 +108,7 @@ impl NotwigApp {
             | UiIntent::SelectDevice(_) => {}
             UiIntent::CreateTrack(kind) => match self.workspace.create_track(kind) {
                 Ok(track) => {
-                    self.ui.state.selection.select_track(track, false);
+                    self.ui.timeline.selection.select_track(track, false);
                 }
                 Err(err) => self.notify_error(err),
             },
@@ -120,7 +120,7 @@ impl NotwigApp {
             }
             UiIntent::DuplicateTrack(track_id) => match self.workspace.duplicate_track(track_id) {
                 Ok(track) => {
-                    self.ui.state.selection.select_track(track, false);
+                    self.ui.timeline.selection.select_track(track, false);
                     self.notify_info("Duplicated track.".into());
                 }
                 Err(err) => self.notify_error(err),
@@ -133,7 +133,7 @@ impl NotwigApp {
                 match self.workspace.create_midi_clip(track_id, range) {
                     Ok(clip_id) => self
                         .ui
-                        .state
+                        .timeline
                         .selection
                         .select_clip(clip_id, track_id, false),
                     Err(err) => self.notify_error(err),
@@ -143,7 +143,7 @@ impl NotwigApp {
                 match self.workspace.create_audio_clip(track_id, range) {
                     Ok(clip_id) => self
                         .ui
-                        .state
+                        .timeline
                         .selection
                         .select_clip(clip_id, track_id, false),
                     Err(err) => self.notify_error(err),
@@ -227,7 +227,7 @@ impl NotwigApp {
                         .get(&new_id)
                         .map(|clip| clip.track_id)
                     {
-                        self.ui.state.selection.select_clip(new_id, track, false);
+                        self.ui.timeline.selection.select_clip(new_id, track, false);
                     }
                 }
                 Err(err) => self.notify_error(err),
@@ -247,7 +247,7 @@ impl NotwigApp {
                     tracing::debug!(count, "cut selection");
                     self.notify_info(format!("Cut {count} clip(s)."));
                     if time.is_none() {
-                        self.ui.state.selection.clips.clear();
+                        self.ui.timeline.selection.clips.clear();
                     }
                 } else {
                     self.notify_error("Nothing to cut.".into());
@@ -258,7 +258,7 @@ impl NotwigApp {
                     let count = info.objects.len().max(usize::from(info.time.is_some()));
                     tracing::debug!(count, "pasted selection");
                     self.notify_info(format!("Pasted {count} object(s)."));
-                    self.ui.state.selection.apply_info(&info);
+                    self.ui.timeline.selection.apply_info(&info);
                 }
                 Ok(_) => self.notify_error("Clipboard is empty.".into()),
                 Err(err) => self.notify_error(err),
@@ -271,14 +271,14 @@ impl NotwigApp {
             }
             UiIntent::DeleteSelection { clips, time } => {
                 match self.workspace.delete_selection(&clips, time) {
-                    Ok(info) => self.ui.state.selection.apply_info(&info),
+                    Ok(info) => self.ui.timeline.selection.apply_info(&info),
                     Err(err) => self.notify_error(err),
                 }
             }
             UiIntent::DuplicateSelection { clips, time } => {
                 match self.workspace.duplicate_selection(&clips, time) {
                     Ok(info) => {
-                        self.ui.state.selection.apply_info(&info);
+                        self.ui.timeline.selection.apply_info(&info);
                         self.notify_info("Duplicated selection.".into());
                     }
                     Err(err) => self.notify_error(err),
@@ -289,7 +289,7 @@ impl NotwigApp {
                 tracks,
                 delta,
             } => match self.workspace.move_time_selection(range, &tracks, delta) {
-                Ok(info) => self.ui.state.selection.apply_info(&info),
+                Ok(info) => self.ui.timeline.selection.apply_info(&info),
                 Err(err) => self.notify_error(err),
             },
             UiIntent::SetTrackColor { track_id, color } => {
@@ -356,14 +356,14 @@ impl NotwigApp {
             }
             UiIntent::JoinClips { clips } => match self.workspace.join_clips(&clips) {
                 Ok(info) => {
-                    self.ui.state.selection.apply_info(&info);
+                    self.ui.timeline.selection.apply_info(&info);
                     self.notify_info("Joined clips.".into());
                 }
                 Err(err) => self.notify_error(err),
             },
             UiIntent::GroupTracks { tracks } => match self.workspace.group_tracks(&tracks) {
                 Ok(group) => {
-                    self.ui.state.selection.select_track(group, false);
+                    self.ui.timeline.selection.select_track(group, false);
                     self.notify_info("Grouped tracks.".into());
                 }
                 Err(err) => self.notify_error(err),
@@ -542,7 +542,7 @@ impl NotwigApp {
                 Ok(device_ids) => {
                     for (offset, device_id) in device_ids.iter().copied().enumerate() {
                         self.ui
-                            .state
+                            .timeline
                             .selection
                             .select_device(device_id, track_id, offset > 0);
                     }
@@ -808,7 +808,7 @@ impl NotwigApp {
                 let extension = options.format.extension();
                 match self.workspace.begin_render(start, end) {
                     Ok(session) => {
-                        self.ui.render_progress = Some(0.0);
+                        self.ui.render.render_progress = Some(0.0);
                         let capacity = session.total_frames().saturating_mul(2);
                         self.render_job = Some(RenderJob {
                             session,
@@ -853,7 +853,7 @@ impl NotwigApp {
             }
             UiIntent::CancelRender => {
                 if self.render_job.take().is_some() {
-                    self.ui.render_progress = None;
+                    self.ui.render.render_progress = None;
                     self.render_playhead = None;
                     self.notify_info("Render cancelled.".into());
                 }
@@ -893,7 +893,7 @@ impl NotwigApp {
             UiIntent::UninstallExtension { id } => {
                 self.uninstall_extension(&id);
             }
-            UiIntent::ClearNotifications => self.ui.state.notifications.clear(),
+            UiIntent::ClearNotifications => self.ui.shell.notifications.clear(),
         }
     }
 
@@ -946,24 +946,29 @@ impl NotwigApp {
         match request {
             CommandUiRequest::Notify { message } => self.notify_info(message),
             CommandUiRequest::OpenBottomPanel { id } => {
-                self.ui.open_extension_bottom_panel(id);
+                self.ui.shell.open_extension_bottom_panel(id);
             }
             CommandUiRequest::FocusEditor { focus, clip_id } => match focus {
                 CommandFocus::Timeline => {
-                    self.ui.edit_focus = notwig_ext_core::EditFocus::Timeline;
+                    self.ui.shell.edit_focus = notwig_ext_core::EditFocus::Timeline;
                 }
                 CommandFocus::MidiEditor => {
                     if let Some(clip_id) = clip_id {
-                        self.ui.open_midi_editor(clip_id);
+                        self.ui
+                            .editors
+                            .open_midi_editor(&mut self.ui.shell, clip_id);
                     }
                 }
                 CommandFocus::AudioEditor => {
                     if let Some(clip_id) = clip_id {
-                        self.ui.open_clip_editor(clip_id);
+                        self.ui
+                            .editors
+                            .open_clip_editor(&mut self.ui.shell, clip_id);
                     }
                 }
                 CommandFocus::DeviceEditor => {
-                    self.ui.currently_opened = Some(notwig_ext_core::OpenedEditor::DeviceEditor);
+                    self.ui.shell.currently_opened =
+                        Some(notwig_ext_core::OpenedEditor::DeviceEditor);
                 }
                 CommandFocus::Panel => {}
             },

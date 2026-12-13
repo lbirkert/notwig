@@ -7,7 +7,7 @@ use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 use teilbar_ui::UiBuilder;
 
 use crate::shell::intent::UiIntent;
-use crate::state::{AppUiState, AudioSettingsView, ProjectRuntimeView};
+use crate::state::{AppRenderState, AppShellState, ProjectRuntimeView};
 use notwig_core::ProjectDoc;
 use notwig_ui::shell_widgets::icons::Icon;
 
@@ -171,9 +171,9 @@ pub(crate) fn cpu_widget(ui: &mut UiBuilder, cpu: f32) -> notwig_ui::Response {
 
 pub(crate) fn file_menu(
     ui: &mut UiBuilder,
-    state: &mut AppUiState,
+    state: &mut AppShellState,
+    render: &mut AppRenderState,
     doc: &ProjectDoc,
-    audio_settings: &AudioSettingsView,
     anchor: Rect,
 ) {
     let options = [
@@ -211,14 +211,15 @@ pub(crate) fn file_menu(
         .button_with_id("top.file.settings", "Settings")
         .pressed()
     {
-        state.open_settings(audio_settings);
+        state.open_settings();
         state.top_file_open = false;
     }
     if list
         .button_with_id("top.file.render", "Render Mixdown")
         .pressed()
     {
-        state.open_render(doc);
+        render.open(doc);
+        state.render_open = true;
         state.top_file_open = false;
     }
     ui.overlay(list, rect);

@@ -44,9 +44,16 @@ impl DeviceEditor for CoreDeviceEditor {
     ) -> Result<UiBuilder, ExtensionError> {
         let doc = cx.extension(crate::AppDocumentEp).get().await?;
         let registry = cx.extension(crate::AppDeviceRegistryEp).get().await?;
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
+        let mut ui_state = AppUiState {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            timeline: cx.extension(crate::AppTimelineEp).get().await?,
+            ..Default::default()
+        };
         let result = self.draw_region(&mut ui_state, &doc, &registry, ui);
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
+        cx.extension(crate::AppTimelineEp)
+            .set(ui_state.timeline)
+            .await?;
         Ok(result)
     }
 }
@@ -71,7 +78,7 @@ impl CoreDeviceEditor {
         registry: &DeviceRegistry,
         mut ui: UiBuilder,
     ) -> UiBuilder {
-        if state.currently_opened != Some(OpenedEditor::DeviceEditor) {
+        if state.shell.currently_opened != Some(OpenedEditor::DeviceEditor) {
             return ui;
         }
         let theme = Theme::default();
@@ -96,10 +103,10 @@ impl CoreDeviceEditor {
             },
         );
 
-        let device_id = state.state.selection.primary_device();
+        let device_id = state.timeline.selection.primary_device();
         let device = device_id.and_then(|id| doc.devices.get(&id).cloned());
         let track = state
-            .state
+            .timeline
             .selection
             .primary_track()
             .and_then(|id| doc.tracks.get(&id).cloned());

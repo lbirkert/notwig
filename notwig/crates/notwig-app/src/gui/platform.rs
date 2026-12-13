@@ -269,7 +269,7 @@ impl NotwigApp {
                         crate::web::storage::remember_recent_project(&handle.name);
                         self.refresh_recent_projects();
                         self.fallback_playhead = self.workspace.doc.transport.playhead.as_f64();
-                        self.ui.state.selection.clear();
+                        self.ui.timeline.selection.clear();
                         self.recovery_error = None;
                         self.sync_extensions();
                         self.restart_audio();

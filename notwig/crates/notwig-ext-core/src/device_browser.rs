@@ -4,8 +4,9 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
+use crate::app::WindowRects;
 use crate::shell::intent::UiIntent;
-use crate::state::{AppUiState, ProjectRuntimeView};
+use crate::state::{AppEditorState, AppShellState, ProjectRuntimeView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::dsp::DeviceRegistry;
 use notwig_ui::Theme;
@@ -35,9 +36,13 @@ impl DeviceBrowser for CoreDeviceBrowser {
     ) -> Result<UiBuilder, ExtensionError> {
         let registry = cx.extension(crate::AppDeviceRegistryEp).get().await?;
         let project = cx.extension(crate::AppProjectEp).get().await?;
-        let mut ui_state = cx.extension(crate::AppUiStateEp).get().await?;
-        draw_device_browser(&mut ui, &mut ui_state, &registry, &project);
-        cx.extension(crate::AppUiStateEp).set(ui_state).await?;
+        let mut state = DeviceBrowserUi {
+            shell: cx.extension(crate::AppShellEp).get().await?,
+            editors: cx.extension(crate::AppEditorEp).get().await?,
+        };
+        draw_device_browser(&mut ui, &mut state, &registry, &project);
+        cx.extension(crate::AppShellEp).set(state.shell).await?;
+        cx.extension(crate::AppEditorEp).set(state.editors).await?;
         Ok(ui)
     }
 }
@@ -98,13 +103,30 @@ fn browser_row(
     ui.add_with_response(item, id)
 }
 
+pub(crate) struct DeviceBrowserUi {
+    shell: AppShellState,
+    editors: AppEditorState,
+}
+
+impl WindowRects for DeviceBrowserUi {
+    fn window_rects_mut(&mut self) -> &mut std::collections::BTreeMap<String, egui::Rect> {
+        &mut self.shell.window_rects
+    }
+}
+
+impl DeviceBrowserUi {
+    fn emit(&mut self, intent: UiIntent) {
+        self.shell.emit(intent);
+    }
+}
+
 pub(crate) fn draw_device_browser(
     ui: &mut UiBuilder,
-    state: &mut AppUiState,
+    state: &mut DeviceBrowserUi,
     registry: &DeviceRegistry,
     project: &ProjectRuntimeView,
 ) {
-    let Some(mut browser) = state.device_browser.take() else {
+    let Some(mut browser) = state.editors.device_browser.take() else {
         return;
     };
     let stock = [
@@ -161,13 +183,15 @@ pub(crate) fn draw_device_browser(
         .collect::<Vec<_>>();
     let theme = Theme::default();
     let screen = ui.clip_rect();
-    let mut rect = *state
-        .window_rects
-        .get("device-browser")
-        .unwrap_or(&egui::Rect::from_min_size(
-            egui::pos2(screen.center().x - 190.0, screen.top() + 100.0),
-            vec2(380.0, 440.0),
-        ));
+    let mut rect =
+        *state
+            .shell
+            .window_rects
+            .get("device-browser")
+            .unwrap_or(&egui::Rect::from_min_size(
+                egui::pos2(screen.center().x - 190.0, screen.top() + 100.0),
+                vec2(380.0, 440.0),
+            ));
     let mut chosen: Option<BrowserChoice> = None;
     let mut close = false;
     notwig_ui::widgets::window(ui, "window.device-browser", &mut rect, "Add Device", |ui| {
@@ -303,7 +327,10 @@ pub(crate) fn draw_device_browser(
             close = true;
         }
     });
-    state.window_rects.insert("device-browser".into(), rect);
+    state
+        .shell
+        .window_rects
+        .insert("device-browser".into(), rect);
     if let Some(choice) = chosen {
         match choice.category {
             BrowserCategory::Stock => state.emit(UiIntent::InsertStockDevice {
@@ -329,10 +356,10 @@ pub(crate) fn draw_device_browser(
                 index: Some(browser.index),
             }),
         }
-        state.device_browser = None;
+        state.editors.device_browser = None;
     } else if close {
-        state.device_browser = None;
+        state.editors.device_browser = None;
     } else {
-        state.device_browser = Some(browser);
+        state.editors.device_browser = Some(browser);
     }
 }

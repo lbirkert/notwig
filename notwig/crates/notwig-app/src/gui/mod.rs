@@ -792,7 +792,10 @@ impl eframe::App for NotwigApp {
                 self.workspace.set_plugin_state(device_id, state);
             }
             for (device_id, param_id, value) in editor_changes {
-                self.ui.last_touched_param.insert(device_id, param_id);
+                self.ui
+                    .editors
+                    .last_touched_param
+                    .insert(device_id, param_id);
                 let result = self.workspace.apply(CommandPayload::SetParam {
                     device_id,
                     param_id,
@@ -850,9 +853,9 @@ impl eframe::App for NotwigApp {
         );
         let slices = self.runtime_slices(&snapshot);
         #[cfg(not(target_arch = "wasm32"))]
-        self.ui.set_platform_pointer(platform_pointer(ctx));
+        self.ui.shell.set_platform_pointer(platform_pointer(ctx));
         #[cfg(target_arch = "wasm32")]
-        self.ui.set_platform_pointer(
+        self.ui.shell.set_platform_pointer(
             crate::web::take_drag_pointer()
                 .or_else(|| ctx.input(|input| input.pointer.latest_pos())),
         );
@@ -928,8 +931,40 @@ impl eframe::App for NotwigApp {
                 .set(self.registry.clone()),
         );
         let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppUiStateEp)
-                .set(self.ui.clone()),
+            cx.extension(notwig_ext_core::AppShellEp)
+                .set(self.ui.shell.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppTimelineEp)
+                .set(self.ui.timeline.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppEditorEp)
+                .set(self.ui.editors.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppCommandEp)
+                .set(self.ui.commands.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppSettingsEp)
+                .set(self.ui.settings.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppRenderEp)
+                .set(self.ui.render.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppProjectPickerEp)
+                .set(self.ui.project_picker.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppAnalyzerEp)
+                .set(self.ui.analyzer.clone()),
+        );
+        let _ = notwig_ext_core::block_on(
+            cx.extension(notwig_ext_core::AppDebugEp)
+                .set(self.ui.debug.clone()),
         );
         let _ = notwig_ext_core::block_on(
             cx.extension(notwig_ext_core::AppWaveformsEp)
@@ -958,13 +993,53 @@ impl eframe::App for NotwigApp {
                 }
             })
         };
-        if let Ok(state) =
-            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppUiStateEp).get())
+        if let Ok(shell) =
+            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppShellEp).get())
         {
-            self.ui = state;
+            self.ui.shell = shell;
+        }
+        if let Ok(timeline) =
+            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppTimelineEp).get())
+        {
+            self.ui.timeline = timeline;
+        }
+        if let Ok(editors) =
+            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppEditorEp).get())
+        {
+            self.ui.editors = editors;
+        }
+        if let Ok(commands) =
+            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppCommandEp).get())
+        {
+            self.ui.commands = commands;
+        }
+        if let Ok(settings) =
+            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppSettingsEp).get())
+        {
+            self.ui.settings = settings;
+        }
+        if let Ok(render) =
+            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppRenderEp).get())
+        {
+            self.ui.render = render;
+        }
+        if let Ok(project_picker) =
+            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppProjectPickerEp).get())
+        {
+            self.ui.project_picker = project_picker;
+        }
+        if let Ok(analyzer) =
+            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppAnalyzerEp).get())
+        {
+            self.ui.analyzer = analyzer;
+        }
+        if let Ok(debug) =
+            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppDebugEp).get())
+        {
+            self.ui.debug = debug;
         }
         let actions = frame.actions;
-        let mut intents = std::mem::take(&mut self.ui.intents);
+        let mut intents = std::mem::take(&mut self.ui.shell.intents);
         let _ = frame.leaves;
         for action in actions {
             if let Some(command_id) = action.id.strip_prefix("command:") {
@@ -1004,9 +1079,9 @@ impl eframe::App for NotwigApp {
         } else {
             let mut selection = self.ui.project_selection(&self.workspace.doc);
             if selection.editor.is_none()
-                && self.ui.clip_editor.is_none()
-                && self.ui.midi_editor.is_none()
-                && self.ui.automation_editor.is_none()
+                && self.ui.editors.clip_editor.is_none()
+                && self.ui.editors.midi_editor.is_none()
+                && self.ui.editors.automation_editor.is_none()
             {
                 selection
                     .editor
@@ -1023,11 +1098,11 @@ impl eframe::App for NotwigApp {
             ctx.request_repaint();
         }
         if self.ui.take_shortcuts_dirty() {
-            let result = crate::shortcuts::save(self.ui.shortcuts());
+            let result = crate::shortcuts::save(self.ui.commands.shortcuts());
             let _ = self.report(result);
         }
         self.workspace.autosave_if_due();
-        if dialog_open || self.ui.debug_viewer_open {
+        if dialog_open || self.ui.debug.viewer_open {
             ctx.request_repaint_after(Duration::from_millis(16));
         }
         if rendering {

@@ -1,43 +1,61 @@
+use std::collections::BTreeMap;
+
 use crate::shell::intent::UiIntent;
-use crate::state::{AppUiState, ProjectRuntimeView};
+use crate::state::{AppShellState, ProjectRuntimeView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use teilbar::prelude::*;
 
-pub fn draw_window(
+pub trait WindowRects {
+    fn window_rects_mut(&mut self) -> &mut BTreeMap<String, Rect>;
+}
+
+impl WindowRects for AppShellState {
+    fn window_rects_mut(&mut self) -> &mut BTreeMap<String, Rect> {
+        &mut self.window_rects
+    }
+}
+
+impl WindowRects for crate::state::AppUiState {
+    fn window_rects_mut(&mut self) -> &mut BTreeMap<String, Rect> {
+        &mut self.shell.window_rects
+    }
+}
+
+pub fn draw_window<S: WindowRects>(
     ui: &mut UiBuilder,
-    state: &mut AppUiState,
+    state: &mut S,
     key: &str,
     title: &str,
     default_rect: egui::Rect,
     open: bool,
-    build: impl FnOnce(&mut UiBuilder, &mut AppUiState),
+    build: impl FnOnce(&mut UiBuilder, &mut S),
 ) -> bool {
     if !open {
         return false;
     }
-    let mut rect = *state.window_rects.get(key).unwrap_or(&default_rect);
+    let mut rect = *state.window_rects_mut().get(key).unwrap_or(&default_rect);
     let closed = notwig_ui::widgets::window(ui, format!("window.{key}"), &mut rect, title, |ui| {
         build(ui, state);
     });
-    state.window_rects.insert(key.to_owned(), rect);
+    state.window_rects_mut().insert(key.to_owned(), rect);
     closed
 }
 
-pub fn draw_window_closable(
+pub fn draw_window_closable<S: WindowRects>(
     ui: &mut UiBuilder,
-    state: &mut AppUiState,
+    state: &mut S,
     key: &str,
     title: &str,
     default_rect: egui::Rect,
     open: bool,
-    build: impl FnOnce(&mut UiBuilder, &mut AppUiState),
+    build: impl FnOnce(&mut UiBuilder, &mut S),
 ) -> bool {
     if !open {
         return false;
     }
-    let mut rect = *state.window_rects.get(key).unwrap_or(&default_rect);
+    let mut rect = *state.window_rects_mut().get(key).unwrap_or(&default_rect);
     let closed = notwig_ui::widgets::window_with_close(
         ui,
         format!("window.{key}"),
@@ -47,7 +65,7 @@ pub fn draw_window_closable(
             build(ui, state);
         },
     );
-    state.window_rects.insert(key.to_owned(), rect);
+    state.window_rects_mut().insert(key.to_owned(), rect);
     closed
 }
 
@@ -104,7 +122,11 @@ pub fn settings_category_label(category: crate::settings::SettingsCategory) -> &
     }
 }
 
-pub fn recovery_window(ui: &mut UiBuilder, state: &mut AppUiState, project: &ProjectRuntimeView) {
+pub fn recovery_window(
+    ui: &mut UiBuilder,
+    state: &mut AppShellState,
+    project: &ProjectRuntimeView,
+) {
     let Some(recovery) = project.recovery.clone() else {
         return;
     };
