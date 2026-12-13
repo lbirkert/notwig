@@ -10,16 +10,18 @@ is mandatory and must stay consistent across all modules:
 
 1. **Extension traits first.** Declare each domain trait with
    `#[teilbar_ext_trait]` at the top of the file.
-2. **Extension points second.** Declare each point with
-   `#[teilbar_ext_point(PACK, Trait, id = "...", count = ...)]` directly below
-   its trait. Point marker structs are named `<Domain>Ep`.
+2. **Extension points second.** Declare each singleton point with
+   `#[teilbar_ext_point(PACK, Trait, id = "...", count = 1)]` directly below
+   its trait. Point marker structs are named `<Domain>Ep`. Open-ended families
+   use `#[teilbar_ext_key(Trait)] pub struct DomainKey<'a>(&'a str);` instead;
+   keys are the only way to address more than one provider of a family.
 3. **Implementations may follow** the trait/point definitions.
 4. **A `load` method** is placed below the definitions. It takes a
-   `&mut ExtensionPack` and registers that module's point **and a built-in
+   `&mut ExtensionPack` and registers singleton modules' point **and a built-in
    implementation**: `pack.defines(XxxEp); pack.adds(XxxEp, || CoreXxx);`.
-   Never declare a point without an implementation. Singleton points use
-   `count = 1` (never `0..=1`); multi-contribution points use a range such as
-   `count = 0..`.
+   Never declare a singleton without an implementation. Use `count = 1` (never
+   `0..=1`) for singleton panes. Key families are registered by `pack.adds`
+   with a key, for example `pack.adds(DomainKey("id"), || CoreXxx)`.
 5. **`lib.rs` builds the core pack** by calling each module's `load` method in
    one `#[teilbar_ext_pack] pub fn build(pack: &mut ExtensionPack)`.
 
