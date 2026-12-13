@@ -16,6 +16,8 @@ use crate::audio_editor::state::{ClipEdge, ClipEdgeDrag, SliceDrag, SliceDragMod
 
 /// Guest-leaf key prefix for an extension audio sub-editor.
 pub const AUDIO_SUB_EDITOR_LEAF_PREFIX: &str = "notwig.core.audio_sub_editor:";
+const HEADER_WIDTH: f32 = 120.0;
+const RULER_HEIGHT: f32 = 38.0;
 
 /// Draws the audio editor.
 #[teilbar_ext_trait]
@@ -403,57 +405,57 @@ impl CoreAudioEditor {
         let height = ui.available_size().y.max(1.0);
         let size = vec2(width, height);
         let origin = ui.min_rect().min;
-        ui_scope!(ui.stack(Padding::ZERO), {
-            ui.paint_rect_filled(
-                Rect::from_min_size(Pos2::ZERO, size),
-                theme.panel_light,
-                0.0,
-            );
-            ui_scope!(ui.column(6.0, Padding::same(10.0)), {
-                ui.label_with_style(
-                    clip.name.clone().unwrap_or_else(|| "Audio Clip".into()),
-                    UiTextStyle {
-                        font: UiFont::proportional(15.0),
-                        color: theme.text,
-                    },
-                );
-                ui.label_with_style(
-                    format!(
-                        "{:?} · {:.2}–{:.2} beats · {} slice(s)",
-                        clip.kind,
-                        clip.range.start.as_f64(),
-                        clip.range.end.as_f64(),
-                        audio.slices.len()
-                    ),
-                    UiTextStyle {
-                        font: UiFont::proportional(11.0),
-                        color: theme.text_muted,
-                    },
-                );
-                ui_scope!(ui.row(4.0, Padding::ZERO), {
-                    for surface in AudioSubEditor::ALL {
-                        let selected = editor.sub_editor == surface;
-                        let label = if selected {
-                            format!("> {}", surface.label())
-                        } else {
-                            surface.label().to_owned()
-                        };
-                        if ui
-                            .button_with_id(format!("audio.sub_editor.{}", surface.label()), label)
-                            .pressed()
-                        {
-                            editor.sub_editor = surface;
-                        }
-                    }
-                });
-            });
-            ui.set_min_size(size);
+        ui.paint_rect_filled(Rect::from_min_size(origin, size), theme.panel_light, 0.0);
+        let header_rect = Rect::from_min_size(origin, vec2(HEADER_WIDTH.min(width), height));
+        let ruler_rect = Rect::from_min_size(
+            Pos2::new(header_rect.right(), origin.y),
+            vec2((width - header_rect.width()).max(1.0), RULER_HEIGHT),
+        );
+        let mut header_ui = ui.child_at(header_rect);
+        header_ui.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, header_rect.size()),
+            theme.panel_light,
+            0.0,
+        );
+        ui_scope!(header_ui.column(4.0, Padding::same(6.0)), {
+            for surface in AudioSubEditor::ALL {
+                let selected = editor.sub_editor == surface;
+                let label = if selected {
+                    format!("> {}", surface.label())
+                } else {
+                    surface.label().to_owned()
+                };
+                if ui
+                    .button_with_id(format!("audio.sub_editor.{}", surface.label()), label)
+                    .pressed()
+                {
+                    editor.sub_editor = surface;
+                }
+            }
+            if let Some(id) = editor.sub_editor.extension_id() {
+                let label = format!("> {id}");
+                let _ = ui.button_with_id(format!("audio.sub_editor.{id}"), label);
+            }
         });
+        ui.overlay(header_ui, header_rect);
+        let mut ruler_ui = ui.child_at(ruler_rect);
+        if let Some(beat) = draw_audio_ruler(
+            &mut ruler_ui,
+            &editor,
+            doc,
+            &clip,
+            transport,
+            ruler_rect,
+            &theme,
+        ) {
+            state.emit(crate::shell::intent::UiIntent::SetPlayStart(beat));
+        }
+        ui.overlay(ruler_ui, ruler_rect);
 
-        let wave_height = (height - 64.0 - 56.0).max(60.0);
+        let wave_height = (height - RULER_HEIGHT - 56.0).max(60.0);
         let wave_rect = Rect::from_min_size(
-            Pos2::new(origin.x + 10.0, origin.y + 64.0),
-            vec2((width - 20.0).max(1.0), wave_height),
+            Pos2::new(origin.x + header_rect.width(), origin.y + RULER_HEIGHT),
+            vec2((width - header_rect.width()).max(1.0), wave_height),
         );
         let mut wave = ui.child_at(wave_rect);
         wave.paint_rect_filled(
@@ -1169,6 +1171,123 @@ impl BuilderAudioEditorRegion {
     ) -> UiBuilder {
         CoreAudioEditor.draw_region(state, doc, transport, waveforms, ui)
     }
+}
+
+fn draw_audio_ruler(
+    ui: &mut UiBuilder,
+    editor: &ClipEditorState,
+    doc: &ProjectDoc,
+    clip: &notwig_core::ClipEntity,
+    transport: &TransportView,
+    rect: Rect,
+    theme: &Theme,
+) -> Option<TimeMus> {
+    ui.paint_rect_filled(
+        Rect::from_min_size(Pos2::ZERO, rect.size()),
+        theme.panel_light,
+        0.0,
+    );
+    let ppb = editor.viewport.pixels_per_beat.max(0.001);
+    let start = editor.viewport.start.as_f64();
+    let bar_length = doc.meta.bar_length().as_f64();
+    let first_bar = (start / bar_length).floor().max(0.0) as u64;
+    let mut bar = first_bar;
+    loop {
+        let x = ((bar as f64 * bar_length - start) as f32) * ppb;
+        if x > rect.width() {
+            break;
+        }
+        if x >= 0.0 {
+            ui.paint_line(
+                vec![Pos2::new(x, 0.0), Pos2::new(x, rect.height())],
+                theme.grid,
+                1.0,
+                rect.size(),
+            );
+            ui.paint_text(
+                Pos2::new(x + 3.0, rect.height() - 14.0),
+                format!("{}", bar + 1),
+                UiTextStyle {
+                    font: UiFont::monospace(9.0),
+                    color: theme.text_muted,
+                },
+            );
+        }
+        bar += 1;
+        if bar > first_bar + 4096 {
+            break;
+        }
+    }
+    let x_of = |time: TimeMus| ((time.as_f64() - start) as f32 * ppb).clamp(0.0, rect.width());
+    if let Some(selection) = editor.bar_selection {
+        let x0 = x_of(selection.start);
+        let x1 = x_of(selection.end);
+        if x1 > x0 {
+            ui.paint_rect_filled(
+                Rect::from_min_size(Pos2::new(x0, 0.0), vec2(x1 - x0, rect.height())),
+                UiColor::rgba(255, 210, 120, 34),
+                0.0,
+            );
+        }
+    }
+    if doc.transport.loop_enabled
+        && let Some(range) = doc.transport.loop_range
+    {
+        let x0 = x_of(range.start);
+        let x1 = x_of(range.end);
+        if x1 > x0 {
+            ui.paint_rect_filled(
+                Rect::from_min_size(Pos2::new(x0, 4.0), vec2(x1 - x0, rect.height() - 8.0)),
+                UiColor::rgba(66, 69, 77, 220),
+                2.0,
+            );
+        }
+    }
+    let clip_start = x_of(clip.range.start);
+    let clip_end = x_of(clip.range.end);
+    if clip_start > 0.0 {
+        ui.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, vec2(clip_start, rect.height())),
+            UiColor::rgba(0, 0, 0, 90),
+            0.0,
+        );
+    }
+    if clip_end < rect.width() {
+        ui.paint_rect_filled(
+            Rect::from_min_size(
+                Pos2::new(clip_end, 0.0),
+                vec2(rect.width() - clip_end, rect.height()),
+            ),
+            UiColor::rgba(0, 0, 0, 90),
+            0.0,
+        );
+    }
+    let play_start = x_of(transport.play_start);
+    ui.paint_line(
+        vec![
+            Pos2::new(play_start, rect.height() * 0.5),
+            Pos2::new(play_start, rect.height()),
+        ],
+        theme.text,
+        1.0,
+        rect.size(),
+    );
+    let playhead = x_of(transport.playhead);
+    ui.paint_line(
+        vec![Pos2::new(playhead, 0.0), Pos2::new(playhead, rect.height())],
+        theme.playhead,
+        1.5,
+        rect.size(),
+    );
+
+    let response_id = ui.next_auto_id();
+    let response = ui.interact_at(response_id, rect, notwig_ui::Sense::CLICK_AND_DRAG);
+    if (response.clicked() || response.dragged())
+        && let Some(pointer) = response.interact_pointer_pos()
+    {
+        return Some(editor.viewport.x_to_beat(pointer.x, rect.left()));
+    }
+    None
 }
 
 fn draw_wave_columns(
