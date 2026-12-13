@@ -15,13 +15,14 @@ use notwig_core::ProjectDoc;
 use teilbar::prelude::*;
 
 use crate::midi_editor::geometry::{
-    ROW_HEIGHT, TOP_PITCH, absolute_offset, clamp_pitch_scroll, y_for_pitch,
+    ROW_HEIGHT, TOP_PITCH, absolute_offset, clamp_pitch_scroll, pitch_for_y, y_for_pitch,
 };
 use crate::midi_editor::note_drag::finish_note_drag;
-use crate::midi_editor::state::{NoteDrag, NoteDragMode, NoteOrigin};
+use crate::midi_editor::state::{NoteDrag, NoteDragMode, NoteOrigin, capped_preview_length};
 
-const KEY_WIDTH: f32 = 16.0;
-const VELOCITY_HEIGHT: f32 = 28.0;
+const KEY_WIDTH: f32 = 56.0;
+const RULER_HEIGHT: f32 = 38.0;
+const VELOCITY_HEIGHT: f32 = 62.0;
 
 /// Draws the MIDI editor.
 #[teilbar_ext_trait]
@@ -104,44 +105,27 @@ impl CoreMidiEditor {
         let size = vec2(width, height);
         let origin = ui.min_rect().min;
         ui_scope!(ui.stack(Padding::ZERO), {
-            ui.paint_rect_filled(
-                Rect::from_min_size(Pos2::ZERO, size),
-                theme.panel_light,
-                0.0,
-            );
-            ui_scope!(ui.column(6.0, Padding::same(10.0)), {
-                ui.label_with_style(
-                    clip.name.clone().unwrap_or_else(|| "MIDI Clip".into()),
-                    UiTextStyle {
-                        font: UiFont::proportional(15.0),
-                        color: theme.text,
-                    },
-                );
-                ui.label_with_style(
-                    format!(
-                        "{:?} · {:.2}–{:.2} beats · {} note(s) · {} selected",
-                        clip.kind,
-                        clip.range.start.as_f64(),
-                        clip.range.end.as_f64(),
-                        midi.notes.len(),
-                        editor.selected_ids().len()
-                    ),
-                    UiTextStyle {
-                        font: UiFont::proportional(11.0),
-                        color: theme.text_muted,
-                    },
-                );
-            });
+            ui.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.panel, 0.0);
             ui.set_min_size(size);
         });
 
-        let note_area = Rect::from_min_size(
-            Pos2::new(origin.x + 10.0, origin.y + 64.0),
-            vec2(
-                (width - 20.0).max(1.0),
-                (height - 64.0 - 4.0 - VELOCITY_HEIGHT - 40.0).max(96.0),
-            ),
+        let header = Rect::from_min_size(origin, vec2(KEY_WIDTH, height));
+        let content = Rect::from_min_max(
+            Pos2::new(origin.x + KEY_WIDTH, origin.y),
+            Pos2::new(origin.x + width, origin.y + height),
         );
+        let ruler_rect = Rect::from_min_size(content.min, vec2(content.width(), RULER_HEIGHT));
+        let velocity_rect = Rect::from_min_max(
+            Pos2::new(content.left(), content.bottom() - VELOCITY_HEIGHT),
+            content.max,
+        );
+        let note_area = Rect::from_min_max(
+            Pos2::new(content.left(), ruler_rect.bottom()),
+            Pos2::new(content.right(), velocity_rect.top()),
+        );
+        ui.paint_rect_filled(header, theme.panel_light, 0.0);
+        ui.paint_rect_filled(note_area, theme.panel, 0.0);
+        ui.paint_rect_filled(velocity_rect, theme.panel_light, 0.0);
         if !editor.initialized {
             let average = if midi.notes.is_empty() {
                 60.0
@@ -161,15 +145,23 @@ impl CoreMidiEditor {
             }
             editor.initialized = true;
         }
-        let mut notes_ui = ui.child_at(note_area);
-        notes_ui.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, note_area.size()),
-            theme.panel,
-            0.0,
+        let pointer = ui.input().pointer_pos;
+        let press_origin = ui.input().pointer_press_origin;
+        let pointer_released = ui.input().pointer_released;
+        let pointer_pressed = ui.input().pointer_pressed;
+        let pointer_down = ui.input().pointer_down;
+        let now = ui.input().time;
+        editor
+            .preview_highlights
+            .retain(|_, expiry| !expiry.is_finite() || *expiry > now);
+        let key_area = Rect::from_min_max(
+            Pos2::new(header.left(), note_area.top()),
+            Pos2::new(header.right(), note_area.bottom()),
         );
+        let mut keys_ui = ui.child_at(key_area);
         for pitch in 0..128u8 {
-            let y = y_for_pitch(pitch, note_area.top(), editor.pitch_scroll) - note_area.top();
-            if y < -ROW_HEIGHT || y > note_area.height() {
+            let y = y_for_pitch(pitch, note_area.top(), editor.pitch_scroll) - key_area.top();
+            if y < -ROW_HEIGHT || y > key_area.height() {
                 continue;
             }
             let black = matches!(pitch % 12, 1 | 3 | 6 | 8 | 10);
@@ -177,9 +169,11 @@ impl CoreMidiEditor {
                 Pos2::new(0.0, y),
                 vec2(if black { KEY_WIDTH * 0.62 } else { KEY_WIDTH }, ROW_HEIGHT),
             );
-            notes_ui.paint_rect(
+            keys_ui.paint_rect(
                 key,
-                Some(if black {
+                Some(if editor.preview_highlights.contains_key(&pitch) {
+                    theme.accent
+                } else if black {
                     theme.panel
                 } else {
                     theme.panel_light
@@ -188,16 +182,82 @@ impl CoreMidiEditor {
                 0.0,
             );
         }
+        ui.overlay(keys_ui, key_area);
+        if pointer_pressed
+            && let Some(pos) = pointer
+            && key_area.contains(pos)
+        {
+            let pitch = pitch_for_y(pos.y, note_area.top(), editor.pitch_scroll);
+            if state
+                .editors
+                .midi_editor
+                .as_ref()
+                .is_some_and(|editor| editor.held_key.is_some_and(|(_, _, held)| held == pitch))
+            {
+                // Keep the current preview note.
+            } else {
+                let note_id = notwig_core::NoteId::from_uuid(Uuid::new_v4());
+                state.emit(UiIntent::PreviewNote {
+                    track_id: clip.track_id,
+                    note_id,
+                    pitch,
+                    velocity: 0.8,
+                    length_mus: Some(capped_preview_length(
+                        notwig_core::TimeMus::new(1, 1),
+                        doc.meta.tempo_bpm,
+                    )),
+                });
+                editor.held_key = Some((clip.track_id, note_id, pitch));
+                editor.preview_highlights.insert(pitch, f64::INFINITY);
+            }
+        }
+        if editor.held_key.is_some() && !pointer_down {
+            if let Some((track_id, note_id, pitch)) = editor.held_key.take() {
+                state.emit(UiIntent::ReleasePreviewNote { track_id, note_id });
+                editor.preview_highlights.remove(&pitch);
+            }
+        }
+        let mut header_labels = ui.child_at(ruler_rect);
+        header_labels.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, ruler_rect.size()),
+            theme.panel_light,
+            0.0,
+        );
+        header_labels.text(
+            Pos2::new(8.0, 5.0),
+            egui::Align2::LEFT_TOP,
+            "MIDI EDITOR",
+            UiTextStyle {
+                font: UiFont::monospace(8.0),
+                color: theme.text_muted,
+            },
+        );
+        ui.overlay(header_labels, ruler_rect);
+        let mut velocity_label = ui.child_at(Rect::from_min_size(
+            Pos2::new(header.left(), velocity_rect.top()),
+            vec2(KEY_WIDTH, 16.0),
+        ));
+        velocity_label.text(
+            Pos2::new(8.0, 4.0),
+            egui::Align2::LEFT_TOP,
+            "VELOCITY",
+            UiTextStyle {
+                font: UiFont::monospace(8.0),
+                color: theme.text_muted,
+            },
+        );
+        ui.overlay(
+            velocity_label,
+            Rect::from_min_size(
+                Pos2::new(header.left(), velocity_rect.top()),
+                vec2(KEY_WIDTH, 16.0),
+            ),
+        );
 
         let ppb = editor.viewport.pixels_per_beat.max(0.001);
         let snap = state.timeline.snap;
         let grid = snap.step(ppb, doc.meta.bar_length());
         let content_offset = absolute_offset(clip.range.start, midi.content_start);
-        let pointer = ui.input().pointer_pos;
-        let press_origin = ui.input().pointer_press_origin;
-        let pointer_released = ui.input().pointer_released;
-        let pointer_pressed = ui.input().pointer_pressed;
-        let pointer_down = ui.input().pointer_down;
         let additive = ui.input().command || ui.input().shift;
         let input = ui.input();
         let command = input.command || input.ctrl;
@@ -324,9 +384,17 @@ impl CoreMidiEditor {
             }
         }
 
+        let mut notes_ui = ui.child_at(note_area);
+        notes_ui.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, note_area.size()),
+            theme.panel,
+            0.0,
+        );
         for note in &midi.notes {
             let x = note_area.left()
-                + (note.start.as_f64() - editor.viewport.start.as_f64()) as f32 * ppb;
+                + (note.start.as_f64() + content_offset.as_f64() - editor.viewport.start.as_f64())
+                    as f32
+                    * ppb;
             let note_width = (note.length.as_f64() as f32 * ppb).max(4.0);
             let y = y_for_pitch(note.pitch, note_area.top(), editor.pitch_scroll);
             let rect = Rect::from_min_size(Pos2::new(x, y), vec2(note_width, ROW_HEIGHT - 1.0));
@@ -337,11 +405,17 @@ impl CoreMidiEditor {
             let mut note_builder = notes_ui.child_at(rect);
             note_builder.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, rect.size()),
+                theme.clip_midi,
+                2.0,
+            );
+            note_builder.paint_rect_stroke(
+                Rect::from_min_size(Pos2::ZERO, rect.size()),
                 if selected {
-                    theme.accent
+                    theme.selection
                 } else {
-                    UiColor::rgba(126, 170, 96, 220)
+                    UiColor::rgba(0, 0, 0, 150)
                 },
+                if selected { 1.8 } else { 1.0 },
                 2.0,
             );
             let response = notes_ui.overlay_with_response(
@@ -424,7 +498,6 @@ impl CoreMidiEditor {
             }
         }
 
-        let now = ui.input().time;
         let mut last_click = self
             .last_click
             .lock()
@@ -432,7 +505,9 @@ impl CoreMidiEditor {
         let hit_note = pointer.and_then(|pos| {
             midi.notes.iter().find_map(|note| {
                 let x = note_area.left()
-                    + (note.start.as_f64() - editor.viewport.start.as_f64()) as f32 * ppb;
+                    + (note.start.as_f64() + content_offset.as_f64()
+                        - editor.viewport.start.as_f64()) as f32
+                        * ppb;
                 let width = (note.length.as_f64() as f32 * ppb).max(4.0);
                 let y = y_for_pitch(note.pitch, note_area.top(), editor.pitch_scroll);
                 Rect::from_min_size(Pos2::new(x, y), vec2(width, ROW_HEIGHT - 1.0))
@@ -494,19 +569,21 @@ impl CoreMidiEditor {
             && note_area.contains(pos)
             && hit_note.is_none()
         {
+            let beat = editor.viewport.x_to_beat(pos.x, note_area.left()) - content_offset;
+            if let Ok(range) = notwig_core::RangeMus::new(beat, beat) {
+                editor.select_time(range);
+            }
             *marquee = Some(pos);
         }
         if let Some(start) = *marquee
             && pointer_down
             && let Some(pos) = pointer
         {
-            let local_start = start - note_area.min.to_vec2();
-            let local_current = pos - note_area.min.to_vec2();
-            let rect = Rect::from_two_pos(local_start, local_current);
+            let rect = Rect::from_two_pos(start, pos).intersect(note_area);
             let mut selection = notes_ui.child_at(rect);
             selection.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, rect.size()),
-                UiColor::rgba(120, 160, 255, 44),
+                UiColor::rgba(255, 210, 120, 40),
                 0.0,
             );
             selection.paint_rect_stroke(
@@ -516,6 +593,15 @@ impl CoreMidiEditor {
                 0.0,
             );
             notes_ui.overlay(selection, rect);
+            let origin_beat = editor.viewport.x_to_beat(start.x, note_area.left()) - content_offset;
+            let current_beat = editor.viewport.x_to_beat(pos.x, note_area.left()) - content_offset;
+            let (range_start, range_end) = if origin_beat <= current_beat {
+                (origin_beat, current_beat)
+            } else {
+                (current_beat, origin_beat)
+            };
+            editor.time_selection = notwig_core::RangeMus::new(range_start, range_end).ok();
+            editor.time_selection_explicit = true;
         }
         if pointer_released && let Some(start) = marquee.take() {
             let end = pointer.unwrap_or(start);
@@ -529,7 +615,9 @@ impl CoreMidiEditor {
                 };
                 for note in &midi.notes {
                     let x = note_area.left()
-                        + (note.start.as_f64() - editor.viewport.start.as_f64()) as f32 * ppb;
+                        + (note.start.as_f64() + content_offset.as_f64()
+                            - editor.viewport.start.as_f64()) as f32
+                            * ppb;
                     let width = (note.length.as_f64() as f32 * ppb).max(4.0);
                     let y = y_for_pitch(note.pitch, note_area.top(), editor.pitch_scroll);
                     let rect = Rect::from_min_size(Pos2::new(x, y), vec2(width, ROW_HEIGHT - 1.0));
@@ -537,7 +625,23 @@ impl CoreMidiEditor {
                         ids.push(note.id);
                     }
                 }
-                editor.select_notes(ids);
+                let origin_beat =
+                    editor.viewport.x_to_beat(start.x, note_area.left()) - content_offset;
+                let current_beat =
+                    editor.viewport.x_to_beat(end.x, note_area.left()) - content_offset;
+                let mut range_start = origin_beat.min(current_beat);
+                let mut range_end = origin_beat.max(current_beat);
+                for id in &ids {
+                    if let Some(span) = editor.note_spans.get(id) {
+                        range_start = range_start.min(span.start);
+                        range_end = range_end.max(span.end);
+                    }
+                }
+                if let Ok(range) = notwig_core::RangeMus::new(range_start, range_end) {
+                    editor.select_marquee(ids, range);
+                } else {
+                    editor.select_notes(ids);
+                }
             }
         }
 
@@ -558,10 +662,89 @@ impl CoreMidiEditor {
 
         ui.overlay(notes_ui, note_area);
 
-        let ruler_rect = Rect::from_min_size(
-            Pos2::new(note_area.left(), origin.y + 46.0),
-            vec2(note_area.width(), 16.0),
-        );
+        let mut selection_overlay = ui.child_at(note_area);
+        let clip_start_x = note_area.left()
+            + (clip.range.start.as_f64() - editor.viewport.start.as_f64()) as f32 * ppb;
+        let clip_end_x = note_area.left()
+            + (clip.range.end.as_f64() - editor.viewport.start.as_f64()) as f32 * ppb;
+        if clip_start_x > note_area.left() {
+            let shade = Rect::from_min_max(
+                Pos2::new(note_area.left(), note_area.top()),
+                Pos2::new(clip_start_x.min(note_area.right()), note_area.bottom()),
+            );
+            let mut shade_ui = selection_overlay.child_at(Rect::from_min_size(
+                Pos2::new(shade.left() - note_area.left(), 0.0),
+                shade.size(),
+            ));
+            shade_ui.paint_rect_filled(
+                Rect::from_min_size(Pos2::ZERO, shade.size()),
+                UiColor::rgba(0, 0, 0, 110),
+                0.0,
+            );
+            selection_overlay.overlay(shade_ui, shade);
+        }
+        if clip_end_x < note_area.right() {
+            let shade = Rect::from_min_max(
+                Pos2::new(clip_end_x.max(note_area.left()), note_area.top()),
+                note_area.max,
+            );
+            let mut shade_ui = selection_overlay.child_at(Rect::from_min_size(
+                Pos2::new(shade.left() - note_area.left(), 0.0),
+                shade.size(),
+            ));
+            shade_ui.paint_rect_filled(
+                Rect::from_min_size(Pos2::ZERO, shade.size()),
+                UiColor::rgba(0, 0, 0, 110),
+                0.0,
+            );
+            selection_overlay.overlay(shade_ui, shade);
+        }
+        if let Some(selection) = editor.time_selection {
+            let x0 = ((selection.start.as_f64() + content_offset.as_f64()
+                - editor.viewport.start.as_f64()) as f32
+                * ppb)
+                .clamp(0.0, note_area.width());
+            let x1 = ((selection.end.as_f64() + content_offset.as_f64()
+                - editor.viewport.start.as_f64()) as f32
+                * ppb)
+                .clamp(0.0, note_area.width());
+            if x1 > x0 {
+                let rect = Rect::from_min_size(
+                    Pos2::new(note_area.left() + x0, note_area.top()),
+                    vec2(x1 - x0, note_area.height()),
+                );
+                let mut fill = selection_overlay.child_at(Rect::from_min_size(
+                    Pos2::new(x0, 0.0),
+                    vec2(x1 - x0, note_area.height()),
+                ));
+                fill.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, vec2(x1 - x0, note_area.height())),
+                    UiColor::rgba(120, 160, 255, 70),
+                    0.0,
+                );
+                selection_overlay.overlay(fill, rect);
+                for x in [x0, x1] {
+                    selection_overlay.paint_line(
+                        vec![Pos2::new(x, 0.0), Pos2::new(x, note_area.height())],
+                        UiColor::rgba(255, 255, 255, 190),
+                        1.5,
+                        note_area.size(),
+                    );
+                }
+            }
+        }
+        if transport.playing {
+            let x = ((transport.playhead.as_f64() - editor.viewport.start.as_f64()) as f32 * ppb)
+                .clamp(0.0, note_area.width());
+            selection_overlay.paint_line(
+                vec![Pos2::new(x, 0.0), Pos2::new(x, note_area.height())],
+                theme.playhead,
+                2.0,
+                note_area.size(),
+            );
+        }
+        ui.overlay(selection_overlay, note_area);
+
         let mut ruler = ui.child_at(ruler_rect);
         ruler.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, ruler_rect.size()),
@@ -580,15 +763,19 @@ impl CoreMidiEditor {
                 continue;
             }
             ruler.paint_line(
-                vec![Pos2::new(x, 0.0), Pos2::new(x, 16.0)],
+                vec![Pos2::new(x, 0.0), Pos2::new(x, RULER_HEIGHT)],
                 theme.grid_strong,
                 1.0,
                 ruler_rect.size(),
             );
-            let mut label = ruler.child_at(Rect::from_min_size(
-                Pos2::new(x + 2.0, 1.0),
+            let label_rect = Rect::from_min_size(
+                Pos2::new(
+                    ruler_rect.left() + x + 2.0,
+                    ruler_rect.top() + RULER_HEIGHT - 14.0,
+                ),
                 vec2(28.0, 12.0),
-            ));
+            );
+            let mut label = ruler.child_at(label_rect);
             label.label_with_style(
                 format!("{}", index + 1),
                 UiTextStyle {
@@ -596,10 +783,7 @@ impl CoreMidiEditor {
                     color: theme.text_muted,
                 },
             );
-            ruler.overlay(
-                label,
-                Rect::from_min_size(Pos2::new(x + 2.0, 1.0), vec2(28.0, 12.0)),
-            );
+            ruler.overlay(label, label_rect);
         }
         let mark = |ruler: &mut UiBuilder, range: notwig_core::RangeMus, color: UiColor| {
             let x0 =
@@ -607,14 +791,23 @@ impl CoreMidiEditor {
             let x1 =
                 ((range.end.as_f64() - view_start) as f32 * ppb).clamp(0.0, ruler_rect.width());
             if x1 > x0 {
-                let rect = Rect::from_min_size(Pos2::new(x0, 0.0), vec2(x1 - x0, 16.0));
+                let rect = Rect::from_min_size(
+                    Pos2::new(ruler_rect.left() + x0, ruler_rect.top()),
+                    vec2(x1 - x0, RULER_HEIGHT),
+                );
                 let mut band = ruler.child_at(rect);
                 band.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, rect.size()), color, 0.0);
                 ruler.overlay(band, rect);
             }
         };
         if let Some(selection) = editor.time_selection {
-            mark(&mut ruler, selection, UiColor::rgba(120, 160, 255, 70));
+            let shifted = notwig_core::RangeMus::new(
+                selection.start + content_offset,
+                selection.end + content_offset,
+            );
+            if let Ok(shifted) = shifted {
+                mark(&mut ruler, shifted, UiColor::rgba(120, 160, 255, 70));
+            }
         }
         if let Some(range) = doc.transport.loop_range
             && doc.transport.loop_enabled
@@ -625,12 +818,23 @@ impl CoreMidiEditor {
             let x = ((transport.playhead.as_f64() - view_start) as f32 * ppb)
                 .clamp(0.0, ruler_rect.width());
             ruler.paint_line(
-                vec![Pos2::new(x, 0.0), Pos2::new(x, 16.0)],
+                vec![Pos2::new(x, 0.0), Pos2::new(x, RULER_HEIGHT)],
                 theme.playhead,
                 2.0,
                 ruler_rect.size(),
             );
         }
+        let play_start_x = ((transport.play_start.as_f64() - view_start) as f32 * ppb)
+            .clamp(0.0, ruler_rect.width());
+        ruler.paint_line(
+            vec![
+                Pos2::new(play_start_x, RULER_HEIGHT * 0.5),
+                Pos2::new(play_start_x, RULER_HEIGHT),
+            ],
+            theme.text_muted,
+            1.0,
+            ruler_rect.size(),
+        );
         let controls_width = 126.0;
         let controls_x = (ruler_rect.width() - controls_width).max(0.0);
         if pointer_pressed
@@ -645,11 +849,12 @@ impl CoreMidiEditor {
                 beat.max(notwig_core::TimeMus::zero()),
             ));
         }
-        let mut chip_x = controls_x;
+        let mut chip_x = ruler_rect.left() + controls_x;
         let mut snap_enabled = state.timeline.snap.enabled;
         if ruler_chip(
             &mut ruler,
             &mut chip_x,
+            ruler_rect.top() + 2.0,
             34.0,
             "SNAP",
             snap_enabled,
@@ -663,6 +868,7 @@ impl CoreMidiEditor {
         if ruler_chip(
             &mut ruler,
             &mut chip_x,
+            ruler_rect.top() + 2.0,
             44.0,
             &snap_label,
             false,
@@ -689,6 +895,7 @@ impl CoreMidiEditor {
         if ruler_chip(
             &mut ruler,
             &mut chip_x,
+            ruler_rect.top() + 2.0,
             16.0,
             "◀",
             false,
@@ -701,6 +908,7 @@ impl CoreMidiEditor {
         if ruler_chip(
             &mut ruler,
             &mut chip_x,
+            ruler_rect.top() + 2.0,
             16.0,
             "▶",
             false,
@@ -711,13 +919,6 @@ impl CoreMidiEditor {
         }
         ui.overlay(ruler, ruler_rect);
 
-        let velocity_rect = Rect::from_min_size(
-            Pos2::new(
-                origin.x + 10.0,
-                origin.y + 64.0 + (height - 64.0 - 4.0 - VELOCITY_HEIGHT - 40.0).max(96.0) + 4.0,
-            ),
-            vec2((width - 20.0).max(1.0), VELOCITY_HEIGHT),
-        );
         let mut velocity_ui = ui.child_at(velocity_rect);
         velocity_ui.paint_rect_filled(
             Rect::from_min_size(Pos2::ZERO, velocity_rect.size()),
@@ -730,7 +931,9 @@ impl CoreMidiEditor {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         for note in &midi.notes {
             let x = note_area.left()
-                + (note.start.as_f64() - editor.viewport.start.as_f64()) as f32 * ppb;
+                + (note.start.as_f64() + content_offset.as_f64() - editor.viewport.start.as_f64())
+                    as f32
+                    * ppb;
             if x < velocity_rect.left() || x > velocity_rect.right() {
                 continue;
             }
@@ -784,7 +987,9 @@ impl CoreMidiEditor {
             let drag_note = midi.notes.iter().find(|note| note.id == drag.note_id);
             let drag_x = drag_note.map_or(velocity_rect.left(), |note| {
                 note_area.left()
-                    + (note.start.as_f64() - editor.viewport.start.as_f64()) as f32 * ppb
+                    + (note.start.as_f64() + content_offset.as_f64()
+                        - editor.viewport.start.as_f64()) as f32
+                        * ppb
             });
             let drag_width =
                 drag_note.map_or(3.0, |note| (note.length.as_f64() as f32 * ppb).max(3.0));
@@ -835,13 +1040,14 @@ struct VelocityDrag {
 fn ruler_chip(
     ruler: &mut UiBuilder,
     x: &mut f32,
+    y: f32,
     width: f32,
     text: &str,
     active: bool,
     id: &str,
     theme: Theme,
 ) -> bool {
-    let rect = Rect::from_min_size(Pos2::new(*x, 0.0), vec2(width, 16.0));
+    let rect = Rect::from_min_size(Pos2::new(*x, y), vec2(width, 16.0));
     *x += width + 4.0;
     let mut chip = ruler.child_at(rect);
     chip.paint_rect_filled(
