@@ -1015,93 +1015,11 @@ impl CoreAudioEditor {
             );
         }
 
-        let ruler_rect = Rect::from_min_size(
-            Pos2::new(wave_rect.left(), wave_rect.bottom() + 2.0),
+        let controls_rect = Rect::from_min_size(
+            Pos2::new(wave_rect.left(), wave_rect.bottom() + 4.0),
             vec2(wave_rect.width(), 16.0),
-        );
-        let mut ruler = ui.child_at(ruler_rect);
-        ruler.paint_rect_filled(
-            Rect::from_min_size(Pos2::ZERO, ruler_rect.size()),
-            theme.panel_light,
-            0.0,
         );
         let bar_length = doc.meta.bar_length();
-        let bar = bar_length.as_f64().max(f64::EPSILON);
-        let view_end = view_start.as_f64() + duration;
-        let first_bar = (view_start.as_f64() / bar).floor() as i64;
-        let last_bar = (view_end / bar).ceil() as i64;
-        for index in first_bar..=last_bar {
-            let beat = index as f64 * bar;
-            let x = ((beat - view_start.as_f64()) / duration) as f32 * wave_rect.width();
-            if x < 0.0 || x > wave_rect.width() {
-                continue;
-            }
-            ruler.paint_line(
-                vec![Pos2::new(x, 0.0), Pos2::new(x, 16.0)],
-                theme.grid_strong,
-                1.0,
-                ruler_rect.size(),
-            );
-            let mut label = ruler.child_at(Rect::from_min_size(
-                Pos2::new(x + 2.0, 1.0),
-                vec2(28.0, 12.0),
-            ));
-            label.label_with_style(
-                format!("{}", index + 1),
-                UiTextStyle {
-                    font: UiFont::proportional(9.0),
-                    color: theme.text_muted,
-                },
-            );
-            ruler.overlay(
-                label,
-                Rect::from_min_size(Pos2::new(x + 2.0, 1.0), vec2(28.0, 12.0)),
-            );
-        }
-        let mark = |ruler: &mut UiBuilder, range: notwig_core::RangeMus, color: UiColor| {
-            let from = (range.start.as_f64() - view_start.as_f64()) / duration;
-            let to = (range.end.as_f64() - view_start.as_f64()) / duration;
-            let x0 = (from as f32 * wave_rect.width()).clamp(0.0, wave_rect.width());
-            let x1 = (to as f32 * wave_rect.width()).clamp(0.0, wave_rect.width());
-            if x1 > x0 {
-                let rect = Rect::from_min_size(Pos2::new(x0, 0.0), vec2(x1 - x0, 16.0));
-                let mut band = ruler.child_at(rect);
-                band.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, rect.size()), color, 0.0);
-                ruler.overlay(band, rect);
-            }
-        };
-        if let Some(selection) = editor.bar_selection {
-            mark(&mut ruler, selection, UiColor::rgba(120, 160, 255, 70));
-        }
-        if let Some(range) = doc.transport.loop_range
-            && doc.transport.loop_enabled
-        {
-            mark(&mut ruler, range, UiColor::rgba(255, 208, 122, 50));
-        }
-        let playhead_x = ((transport.playhead.as_f64() - view_start.as_f64()) / duration) as f32
-            * wave_rect.width();
-        if (0.0..=wave_rect.width()).contains(&playhead_x) {
-            ruler.paint_line(
-                vec![Pos2::new(playhead_x, 0.0), Pos2::new(playhead_x, 16.0)],
-                theme.playhead,
-                2.0,
-                ruler_rect.size(),
-            );
-        }
-        if pointer_pressed
-            && let Some(pos) = pointer
-            && ruler_rect.contains(pos)
-        {
-            let ratio = f64::from((pos.x - ruler_rect.left()) / ruler_rect.width().max(1.0));
-            let beat = crate::shell::beats_to_time(view_start.as_f64() + ratio * duration);
-            state.emit(crate::shell::intent::UiIntent::SetPlayStart(beat));
-        }
-        ui.overlay(ruler, ruler_rect);
-
-        let controls_rect = Rect::from_min_size(
-            Pos2::new(wave_rect.left(), ruler_rect.bottom() + 2.0),
-            vec2(wave_rect.width(), 16.0),
-        );
         let mut controls = ui.child_at(controls_rect);
         ui_scope!(controls.row(6.0, Padding::ZERO), {
             let mut snap_enabled = state.timeline.snap.enabled;
