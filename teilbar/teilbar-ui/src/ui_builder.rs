@@ -465,6 +465,9 @@ pub struct UiInput {
     /// Whether a text widget wants keyboard input this frame.
     #[serde(default)]
     pub wants_keyboard_input: bool,
+    /// Native window maximized state, when known.
+    #[serde(default)]
+    pub viewport_maximized: Option<bool>,
     /// Keys pressed this frame, in event order.
     #[serde(default)]
     pub pressed_keys: Vec<egui::Key>,
@@ -590,6 +593,15 @@ pub enum UiCursor {
     Grab,
     /// Closed hand.
     Grabbing,
+}
+
+/// A platform window command requested by a widget.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UiViewportCommand {
+    /// Start a native window drag.
+    StartDrag,
+    /// Set the native window maximized state.
+    SetMaximized(bool),
 }
 
 /// One action produced during a frame.
@@ -1103,6 +1115,7 @@ pub struct UiBuilder {
     focusables: Vec<String>,
     widget_infos: Vec<WidgetInfo>,
     clipboard_write: Option<String>,
+    viewport_commands: Vec<UiViewportCommand>,
     min_size: Option<Vec2>,
     fixed_size: Option<Vec2>,
     surface: Option<SurfaceStyle>,
@@ -1202,6 +1215,7 @@ impl UiBuilder {
             focusables: Vec::new(),
             widget_infos: Vec::new(),
             clipboard_write: None,
+            viewport_commands: Vec::new(),
             min_size: None,
             fixed_size: None,
             surface: None,
@@ -1657,6 +1671,16 @@ impl UiBuilder {
         self.clipboard_write.take()
     }
 
+    /// Takes pending platform window commands.
+    pub fn take_viewport_commands(&mut self) -> Vec<UiViewportCommand> {
+        std::mem::take(&mut self.viewport_commands)
+    }
+
+    /// Requests a platform window command from the host.
+    pub fn request_viewport(&mut self, command: UiViewportCommand) {
+        self.viewport_commands.push(command);
+    }
+
     /// Requests that `text` be written to the platform clipboard.
     pub fn copy_to_clipboard(&mut self, text: impl Into<String>) {
         self.clipboard_write = Some(text.into());
@@ -1712,6 +1736,7 @@ impl UiBuilder {
             focusables: Vec::new(),
             widget_infos: Vec::new(),
             clipboard_write: None,
+            viewport_commands: Vec::new(),
             min_size: None,
             fixed_size: None,
             surface: None,
@@ -1844,6 +1869,7 @@ impl UiBuilder {
     }
 
     fn merge_child_metadata(&mut self, child: &mut Self) {
+        self.viewport_commands.append(&mut child.viewport_commands);
         self.actions.append(&mut child.actions);
         self.overlays.append(&mut child.overlays);
         self.focusables.append(&mut child.focusables);
@@ -1895,6 +1921,7 @@ impl UiBuilder {
             focusables: Vec::new(),
             widget_infos: Vec::new(),
             clipboard_write: None,
+            viewport_commands: Vec::new(),
             min_size: None,
             fixed_size: None,
             surface: None,
@@ -1920,6 +1947,7 @@ impl UiBuilder {
         rect: Rect,
         layer: crate::ui_layout::UiLayer,
     ) {
+        self.viewport_commands.append(&mut child.viewport_commands);
         self.actions.append(&mut child.actions);
         self.focusables.append(&mut child.focusables);
         self.widget_infos.append(&mut child.widget_infos);
@@ -1947,6 +1975,7 @@ impl UiBuilder {
         rect: Rect,
         id: impl Into<String>,
     ) -> Response {
+        self.viewport_commands.append(&mut child.viewport_commands);
         self.actions.append(&mut child.actions);
         self.overlays.append(&mut child.overlays);
         self.focusables.append(&mut child.focusables);
@@ -2328,6 +2357,7 @@ impl UiBuilder {
             focusables: Vec::new(),
             widget_infos: Vec::new(),
             clipboard_write: None,
+            viewport_commands: Vec::new(),
             min_size: None,
             fixed_size: None,
             surface: None,
@@ -2779,6 +2809,12 @@ impl UiBuilder {
         let id = self.next_auto_id();
         let rect = self.layout.allocate_space(desired_size);
         (id, rect)
+    }
+
+    /// Creates a response for an explicit rectangle without advancing layout.
+    pub fn interact_at(&mut self, id: impl Into<String>, rect: Rect, sense: Sense) -> Response {
+        let id = id.into();
+        self.response_with_sense(id, rect, sense)
     }
 
     /// Allocates an exact size and returns its rectangle and response.

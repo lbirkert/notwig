@@ -41,6 +41,37 @@
 - [Composable Application](03_development/29_composable_application.md)
 - [UI Builder](03_development/31_host_owned_ui.md)
 
+## Core Extensions
+
+- [Index and Dependencies](03_development/32_core_extensions/00_index.md)
+- [App Shell](03_development/32_core_extensions/01_app.md)
+- [App Bar](03_development/32_core_extensions/02_app_bar.md)
+- [Top Bar](03_development/32_core_extensions/03_top_bar.md)
+- [Status Bar](03_development/32_core_extensions/04_status_bar.md)
+- [Sidebar](03_development/32_core_extensions/05_sidebar.md)
+- [Commands](03_development/32_core_extensions/06_commands.md)
+- [Shortcuts](03_development/32_core_extensions/07_shortcuts.md)
+- [Command Palette](03_development/32_core_extensions/08_command_palette.md)
+- [Settings](03_development/32_core_extensions/09_settings.md)
+- [Help](03_development/32_core_extensions/10_help.md)
+- [Notifications](03_development/32_core_extensions/11_notifications.md)
+- [DSP Load](03_development/32_core_extensions/12_dsp_load.md)
+- [Render](03_development/32_core_extensions/13_render.md)
+- [Project Picker](03_development/32_core_extensions/14_project_picker.md)
+- [Recovery](03_development/32_core_extensions/15_recovery.md)
+- [Device Browser](03_development/32_core_extensions/16_device_browser.md)
+- [Windows](03_development/32_core_extensions/17_windows.md)
+- [Extension Bottom Panel](03_development/32_core_extensions/18_extension_bottom_panel.md)
+- [Audio Editor Bottom Panel](03_development/32_core_extensions/19_audio_editor_bottom_panel.md)
+- [Audio Sub-Editor](03_development/32_core_extensions/20_audio_sub_editor.md)
+- [Bottom Panel](03_development/32_core_extensions/21_bottom_panel.md)
+- [Device Panel](03_development/32_core_extensions/22_device_panel.md)
+- [Arranger](03_development/32_core_extensions/23_arranger.md)
+- [Audio Editor](03_development/32_core_extensions/24_audio_editor.md)
+- [MIDI Editor](03_development/32_core_extensions/25_midi_editor.md)
+- [Device Editor](03_development/32_core_extensions/26_device_editor.md)
+- [Automation Editor](03_development/32_core_extensions/27_automation_editor.md)
+
 ## Operations and Planning
 
 - [Platform Support](03_development/27_platform_support.md)

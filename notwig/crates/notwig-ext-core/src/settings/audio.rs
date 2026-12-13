@@ -61,7 +61,7 @@ impl AppUiState {
             color: theme.text_muted,
         };
         ui.label_with_style("Audio", heading);
-        ui.label_with_style("Audio system", section());
+        ui.label_with_style("Audio System", section());
 
         let mut drivers = ui.column(2.0, Padding::ZERO);
         for driver in &view.drivers {
@@ -133,14 +133,28 @@ impl AppUiState {
         }
 
         let mut low_latency = self.settings.audio_draft.low_latency_monitoring;
+        let higher_latency_enabled = !cfg!(target_arch = "wasm32");
+        if !higher_latency_enabled {
+            low_latency = false;
+        }
+        let previous = ui.is_enabled();
+        ui.set_enabled(higher_latency_enabled);
         notwig_ui::widgets::checkbox(
             ui,
             "settings.audio.low-latency",
-            "Higher project block size than monitoring",
+            "Render the project in a higher block size than monitoring",
             &mut low_latency,
         );
+        ui.set_enabled(previous);
         self.settings.audio_draft.low_latency_monitoring = low_latency;
 
+        ui.label_with_style(
+            "Device Block Size",
+            UiTextStyle {
+                font: UiFont::proportional(13.0),
+                color: theme.text,
+            },
+        );
         let mut device_block = self.settings.audio_draft.low_latency_block_size as f32;
         let response = notwig_ui::widgets::slider(
             ui,
@@ -165,23 +179,39 @@ impl AppUiState {
         let latency_ms = |samples: u32| f64::from(samples) / f64::from(rate) * 1000.0;
         ui.label_with_style(
             format!(
-                "Device block: {} samples / {:.2} ms",
+                "{} samples / {:.2} ms",
                 self.settings.audio_draft.low_latency_block_size,
                 latency_ms(self.settings.audio_draft.low_latency_block_size)
             ),
-            section(),
+            UiTextStyle {
+                font: UiFont::monospace(11.0),
+                color: theme.accent,
+            },
         );
+        self.settings.audio_draft.block_size = self
+            .settings
+            .audio_draft
+            .block_size
+            .max(self.settings.audio_draft.low_latency_block_size);
         if self.settings.audio_draft.low_latency_monitoring {
-            let mut project_block =
-                self.settings
-                    .audio_draft
-                    .block_size
-                    .max(self.settings.audio_draft.low_latency_block_size) as f32;
+            self.settings.audio_draft.block_size = self
+                .settings
+                .audio_draft
+                .block_size
+                .max(self.settings.audio_draft.low_latency_block_size);
+            ui.label_with_style(
+                "High latency buffer",
+                UiTextStyle {
+                    font: UiFont::proportional(13.0),
+                    color: theme.text,
+                },
+            );
+            let mut project_block = self.settings.audio_draft.block_size as f32;
             let response = notwig_ui::widgets::slider(
                 ui,
                 "settings.audio.project-block",
                 &mut project_block,
-                16.0,
+                self.settings.audio_draft.low_latency_block_size.max(16) as f32,
                 crate::shell::MAX_AUDIO_BLOCK_SIZE as f32,
                 260.0,
             );
@@ -191,157 +221,235 @@ impl AppUiState {
             }
             ui.label_with_style(
                 format!(
-                    "Project block: {} samples / {:.2} ms",
+                    "{} samples / {:.2} ms",
                     self.settings.audio_draft.block_size,
                     latency_ms(self.settings.audio_draft.block_size)
                 ),
-                section(),
+                UiTextStyle {
+                    font: UiFont::monospace(11.0),
+                    color: theme.accent,
+                },
             );
         }
+        self.settings.audio_draft.block_size = self
+            .settings
+            .audio_draft
+            .block_size
+            .max(self.settings.audio_draft.low_latency_block_size);
 
         ui.separator();
-        ui.label_with_style("Inputs & outputs", section());
-        let mut channels = self.settings.audio_draft.channels.clone();
-        let mut remove_channel = None;
-        for (index, channel) in channels.iter_mut().enumerate() {
-            ui_scope!(ui.row(6.0, Padding::ZERO), {
-                ui.label_with_style(
-                    format!(
-                        "{} · {} · {}",
-                        channel.direction.label(),
-                        channel.format.label(),
-                        channel.driver
-                    ),
-                    section(),
-                );
-                let mut name = channel.name.clone();
-                notwig_ui::widgets::text_edit_sized(
-                    ui,
-                    format!("settings.audio.channel.{index}.name"),
-                    &mut name,
-                    120.0,
-                    false,
-                );
-                channel.name = name;
-                let formats = [
+        ui.label_with_style("Inputs & Outputs", section());
+        let selected_device = self
+            .devices_for(view)
+            .iter()
+            .find(|device| device.id == self.settings.audio_draft.device);
+        let input_channels = selected_device.map_or(0, |device| device.input_channels);
+        let output_channels = selected_device.map_or(0, |device| device.output_channels);
+        let device_label = selected_device.map_or_else(
+            || "the selected audio device".to_string(),
+            |device| device.label.clone(),
+        );
+        ui.label_with_style(
+            format!(
+                "Name channels on {device_label}. Named inputs appear in the track input picker for recording."
+            ),
+            section(),
+        );
+        ui_scope!(ui.row(6.0, Padding::ZERO), {
+            for (direction, format, available) in [
+                (
+                    crate::state::AudioChannelDirection::Input,
                     crate::state::AudioChannelFormat::Mono,
+                    input_channels,
+                ),
+                (
+                    crate::state::AudioChannelDirection::Input,
                     crate::state::AudioChannelFormat::Stereo,
-                ];
-                let format_labels = ["Mono", "Stereo"];
-                let format_labels_ref: Vec<&str> = format_labels.to_vec();
-                let format_initial = formats
-                    .iter()
-                    .position(|format| *format == channel.format)
-                    .unwrap_or(0);
-                let (mut format_index, mut format_open) = self
-                    .shell
-                    .combo_states
-                    .get(&format!("settings.audio.channel.{index}.format"))
-                    .copied()
-                    .unwrap_or((format_initial, false));
-                teilbar_ui::widgets::combo_box_sized(
-                    ui,
-                    format!("settings.audio.channel.{index}.format"),
-                    &mut format_index,
-                    &mut format_open,
-                    &format_labels_ref,
-                    72.0,
+                    input_channels,
+                ),
+                (
+                    crate::state::AudioChannelDirection::Output,
+                    crate::state::AudioChannelFormat::Mono,
+                    output_channels,
+                ),
+                (
+                    crate::state::AudioChannelDirection::Output,
+                    crate::state::AudioChannelFormat::Stereo,
+                    output_channels,
+                ),
+            ] {
+                let label = format!(
+                    "Add {} {}",
+                    format.label().to_lowercase(),
+                    direction.label().to_lowercase()
                 );
-                if format_index != format_initial {
-                    channel.format = formats[format_index.min(1)];
+                let enabled = available >= format.channel_count();
+                let previous = ui.is_enabled();
+                ui.set_enabled(enabled);
+                let pressed = ui
+                    .button_with_id(
+                        format!(
+                            "settings.audio.channel.add.{}.{}",
+                            direction.label().to_lowercase(),
+                            format.label().to_lowercase()
+                        ),
+                        label,
+                    )
+                    .pressed();
+                ui.set_enabled(previous);
+                if pressed {
+                    add_audio_channel(&mut self.settings.audio_draft, direction, format, available);
                 }
-                self.shell.combo_states.insert(
-                    format!("settings.audio.channel.{index}.format"),
-                    (format_index, format_open),
+            }
+        });
+
+        let mut channels = self.settings.audio_draft.channels.clone();
+        for channel in &mut channels {
+            channel.driver.clone_from(&self.settings.audio_draft.driver);
+            channel.device.clone_from(&self.settings.audio_draft.device);
+            let available = if channel.direction == crate::state::AudioChannelDirection::Input {
+                input_channels
+            } else {
+                output_channels
+            };
+            normalize_channel_channels(channel, available);
+        }
+        if channels.is_empty() {
+            ui.label_with_style("No named channels yet.", section());
+        } else {
+            let mut remove = None;
+            for channel in &mut channels {
+                let available = if channel.direction == crate::state::AudioChannelDirection::Input {
+                    input_channels
+                } else {
+                    output_channels
+                };
+                normalize_channel_channels(channel, available);
+                let width = ui.available_size().x.min(720.0);
+                let rect =
+                    egui::Rect::from_min_size(ui.next_widget_position(), egui::vec2(width, 34.0));
+                let mut card = ui.child_at(rect);
+                card.paint_rect(
+                    egui::Rect::from_min_size(egui::Pos2::ZERO, rect.size()),
+                    Some(theme.panel_light),
+                    Some((theme.grid, 1.0)),
+                    7.0,
                 );
-                if ui
-                    .button_with_id(format!("settings.audio.channel.{index}.remove"), "×")
+                let mut content = card.row(6.0, Padding::symmetric(8.0, 6.0));
+                notwig_ui::widgets::text_edit_hint(
+                    &mut content,
+                    format!("settings.audio.channel.{}.name", channel.id),
+                    &mut channel.name,
+                    "Channel name",
+                );
+                content.label_with_style(channel.kind_label(), section());
+                if channel.channel_count() >= 2 {
+                    content.label_with_style("L", section());
+                    channel_channel_combo(
+                        &mut content,
+                        format!("audio-channel-left.{}", channel.id),
+                        &mut channel.left_channel,
+                        available,
+                        None,
+                        &mut self.shell.combo_states,
+                    );
+                    content.label_with_style("R", section());
+                    let mut right = channel
+                        .right_channel
+                        .unwrap_or_else(|| channel.left_channel.saturating_add(1));
+                    channel_channel_combo(
+                        &mut content,
+                        format!("audio-channel-right.{}", channel.id),
+                        &mut right,
+                        available,
+                        Some(channel.left_channel),
+                        &mut self.shell.combo_states,
+                    );
+                    channel.right_channel = Some(right);
+                } else {
+                    channel_channel_combo(
+                        &mut content,
+                        format!("audio-channel-left.{}", channel.id),
+                        &mut channel.left_channel,
+                        available,
+                        None,
+                        &mut self.shell.combo_states,
+                    );
+                    channel.right_channel = None;
+                }
+                if content
+                    .button_with_id(
+                        format!("settings.audio.channel.{}.remove", channel.id),
+                        "Remove",
+                    )
                     .pressed()
                 {
-                    remove_channel = Some(index);
+                    remove = Some(channel.id.clone());
                 }
-            });
-        }
-        if let Some(index) = remove_channel {
-            channels.remove(index);
-        }
-        let mut add = ui.row(6.0, Padding::ZERO);
-        for direction in [
-            crate::state::AudioChannelDirection::Input,
-            crate::state::AudioChannelDirection::Output,
-        ] {
-            let label = format!("Add {}", direction.label().to_lowercase());
-            if add
-                .button_with_id(
-                    format!(
-                        "settings.audio.channel.add.{}",
-                        direction.label().to_lowercase()
-                    ),
-                    label,
-                )
-                .pressed()
-            {
-                let count = channels.len();
-                let format = crate::state::AudioChannelFormat::Mono;
-                channels.push(crate::state::AudioChannelConfig {
-                    id: uuid::Uuid::new_v4().to_string(),
-                    name: format!("{} {}", direction.label(), count + 1),
-                    direction,
-                    format,
-                    driver: self.settings.audio_draft.driver.clone(),
-                    device: self.settings.audio_draft.device.clone(),
-                    left_channel: u16::try_from(count).unwrap_or(0),
-                    right_channel: (format == crate::state::AudioChannelFormat::Stereo)
-                        .then(|| u16::try_from(count + 1).unwrap_or(0)),
-                });
+                card.add(content);
+                card.set_min_size(rect.size());
+                ui.advance_cursor_after_rect(rect);
+                ui.allocate_space(egui::vec2(0.0, 4.0));
+            }
+            if let Some(id) = remove {
+                channels.retain(|channel| channel.id != id);
+                if self.settings.audio_draft.master_output.as_deref() == Some(id.as_str()) {
+                    self.settings.audio_draft.master_output = None;
+                }
             }
         }
         self.settings.audio_draft.channels = channels;
-        ui.add(add);
-        if !devices.is_empty() {
-            let mut master = ui.row(4.0, Padding::ZERO);
-            let mut master_options = vec!["System default output".to_owned()];
-            master_options.extend(
-                devices
-                    .iter()
-                    .map(|device| format!("Master: {}", device.label)),
-            );
-            let master_refs: Vec<&str> = master_options.iter().map(String::as_str).collect();
-            let master_initial = self
-                .settings
-                .audio_draft
-                .master_output
-                .as_ref()
-                .and_then(|id| devices.iter().position(|device| device.id == *id))
-                .map_or(0, |index| index + 1);
-            let (mut master_index, mut master_open) = self
-                .shell
-                .combo_states
-                .get("settings.audio.master")
-                .copied()
-                .unwrap_or((master_initial, false));
-            teilbar_ui::widgets::combo_box_sized(
-                &mut master,
-                "settings.audio.master",
-                &mut master_index,
-                &mut master_open,
-                &master_refs,
-                220.0,
-            );
-            if master_index != master_initial {
-                self.settings.audio_draft.master_output = if master_index == 0 {
-                    None
-                } else {
-                    devices
-                        .get(master_index - 1)
-                        .map(|device| device.id.clone())
-                };
-            }
-            self.shell.combo_states.insert(
-                "settings.audio.master".to_owned(),
-                (master_index, master_open),
-            );
-            ui.add(master);
+
+        let output_channels: Vec<(String, String)> = self
+            .settings
+            .audio_draft
+            .channels
+            .iter()
+            .filter(|channel| channel.direction == crate::state::AudioChannelDirection::Output)
+            .map(|channel| (channel.id.clone(), channel.name.clone()))
+            .collect();
+        if !output_channels.is_empty() {
+            ui_scope!(ui.row(6.0, Padding::ZERO), {
+                ui.label_with_style(
+                    "Master output",
+                    UiTextStyle {
+                        font: UiFont::proportional(13.0),
+                        color: theme.text,
+                    },
+                );
+                let id = "audio-master-output";
+                let options: Vec<&str> = std::iter::once("Default output")
+                    .chain(output_channels.iter().map(|(_, name)| name.as_str()))
+                    .collect();
+                let initial = self
+                    .settings
+                    .audio_draft
+                    .master_output
+                    .as_ref()
+                    .and_then(|id| {
+                        output_channels
+                            .iter()
+                            .position(|(channel_id, _)| channel_id == id)
+                    })
+                    .map_or(0, |index| index + 1);
+                let (mut index, mut open) = self
+                    .shell
+                    .combo_states
+                    .get(id)
+                    .copied()
+                    .unwrap_or((initial, false));
+                teilbar_ui::widgets::combo_box_sized(
+                    ui, id, &mut index, &mut open, &options, 220.0,
+                );
+                if index != initial {
+                    self.settings.audio_draft.master_output = if index == 0 {
+                        None
+                    } else {
+                        output_channels.get(index - 1).map(|(id, _)| id.clone())
+                    };
+                }
+                self.shell.combo_states.insert(id.to_owned(), (index, open));
+            });
         }
 
         ui_scope!(ui.row(8.0, Padding::ZERO), {
@@ -395,4 +503,100 @@ impl AppUiState {
             );
         }
     }
+}
+
+fn normalize_channel_channels(channel: &mut crate::state::AudioChannelConfig, available: u16) {
+    if available == 0 {
+        return;
+    }
+    channel.left_channel = channel.left_channel.min(available - 1);
+    if channel.channel_count() >= 2 {
+        if available < 2 {
+            channel.format = crate::state::AudioChannelFormat::Mono;
+            channel.right_channel = None;
+            return;
+        }
+        let mut right = channel
+            .right_channel
+            .unwrap_or_else(|| channel.left_channel.saturating_add(1))
+            .min(available - 1);
+        if right == channel.left_channel {
+            right = (channel.left_channel + 1) % available;
+        }
+        channel.right_channel = Some(right);
+    } else {
+        channel.right_channel = None;
+    }
+}
+
+fn channel_channel_combo(
+    ui: &mut teilbar_ui::UiBuilder,
+    id: String,
+    channel: &mut u16,
+    available: u16,
+    exclude: Option<u16>,
+    combo_states: &mut std::collections::BTreeMap<String, (usize, bool)>,
+) {
+    let available = available.max(1);
+    if *channel >= available {
+        *channel = 0;
+    }
+    if exclude == Some(*channel) {
+        *channel = (0..available)
+            .find(|candidate| Some(*candidate) != exclude)
+            .unwrap_or(*channel);
+    }
+    let options: Vec<String> = (0..available).map(|n| format!("Ch {}", n + 1)).collect();
+    let options: Vec<&str> = options.iter().map(String::as_str).collect();
+    let (mut index, mut open) = combo_states
+        .get(&id)
+        .copied()
+        .unwrap_or((usize::from(*channel), false));
+    teilbar_ui::widgets::combo_box_sized(ui, &id, &mut index, &mut open, &options, 72.0);
+    if let Some(selected) = u16::try_from(index)
+        .ok()
+        .filter(|selected| Some(*selected) != exclude)
+    {
+        *channel = selected;
+    }
+    combo_states.insert(id, (index, open));
+}
+
+fn add_audio_channel(
+    draft: &mut crate::state::AudioSettingsValue,
+    direction: crate::state::AudioChannelDirection,
+    format: crate::state::AudioChannelFormat,
+    available: u16,
+) {
+    if available < format.channel_count() {
+        return;
+    }
+    let used = draft
+        .channels
+        .iter()
+        .filter(|channel| channel.direction == direction)
+        .map(|channel| {
+            let right = channel.right_channel.unwrap_or(channel.left_channel);
+            channel.left_channel.max(right).saturating_add(1)
+        })
+        .max()
+        .unwrap_or(0);
+    let left_channel = used.min(available.saturating_sub(format.channel_count()));
+    let right_channel = (format.channel_count() >= 2).then(|| left_channel + 1);
+    let count = draft
+        .channels
+        .iter()
+        .filter(|channel| channel.direction == direction && channel.format == format)
+        .count()
+        + 1;
+    draft.channels.push(crate::state::AudioChannelConfig {
+        id: format!("channel-{}", uuid::Uuid::new_v4()),
+        name: format!("{} {} {count}", format.label(), direction.label()),
+        direction,
+        format,
+        driver: draft.driver.clone(),
+        device: draft.device.clone(),
+        left_channel,
+        right_channel,
+    });
 }

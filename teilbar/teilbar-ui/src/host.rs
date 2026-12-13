@@ -211,6 +211,7 @@ impl UiHost {
             ctrl: input.modifiers.ctrl,
             alt: input.modifiers.alt,
             command: input.modifiers.command,
+            viewport_maximized: input.viewport().maximized,
         })
     }
 
@@ -253,6 +254,7 @@ impl UiHost {
         let actions = builder.take_actions();
         let focus_request = builder.take_focus_request();
         let clipboard = builder.take_clipboard();
+        let viewport_commands = builder.take_viewport_commands();
         let cursor = builder.take_cursor();
         self.state
             .text_states
@@ -305,6 +307,16 @@ impl UiHost {
         }
         if let Some(clipboard) = clipboard {
             context.copy_text(clipboard);
+        }
+        for command in viewport_commands {
+            match command {
+                crate::UiViewportCommand::StartDrag => {
+                    context.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                }
+                crate::UiViewportCommand::SetMaximized(maximized) => {
+                    context.send_viewport_cmd(egui::ViewportCommand::Maximized(maximized));
+                }
+            }
         }
         let scene = self.renderer.layout(&builder.finish(), rect.size());
         let painter =

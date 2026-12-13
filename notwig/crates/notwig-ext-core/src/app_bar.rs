@@ -9,7 +9,7 @@ use notwig_core::ProjectDoc;
 use notwig_ui::shell_widgets::icons::Icon;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
 use teilbar::prelude::*;
-use teilbar_ui::UiBuilder;
+use teilbar_ui::{Sense, UiBuilder, UiViewportCommand};
 
 /// Draws the application bar.
 #[teilbar_ext_trait]
@@ -63,6 +63,21 @@ impl CoreAppBar {
 
         let size = vec2(width, APP_BAR_HEIGHT);
         ui_scope!(ui.stack(Padding::ZERO), {
+            let drag_id = ui.next_auto_id();
+            let drag = ui.interact_at(
+                drag_id,
+                Rect::from_min_size(Pos2::ZERO, size),
+                Sense::CLICK_AND_DRAG,
+            );
+            if !cfg!(target_arch = "wasm32") {
+                if drag.drag_started() {
+                    ui.request_viewport(UiViewportCommand::StartDrag);
+                }
+                if drag.double_clicked() {
+                    let maximized = ui.input().viewport_maximized.unwrap_or(false);
+                    ui.request_viewport(UiViewportCommand::SetMaximized(!maximized));
+                }
+            }
             ui.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, size),
                 color32(crate::shell::theme::APP_BAR),

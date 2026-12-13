@@ -6,7 +6,7 @@
 use crate::PACK;
 use crate::app::TOP_BAR_HEIGHT;
 use crate::shell::intent::UiIntent;
-use crate::state::{AppRenderState, AppShellState, EngineView, TransportView};
+use crate::state::{AppRenderState, AppShellState, EngineView, MetersView, TransportView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ProjectDoc;
 use notwig_ui::shell_widgets::icons::Icon;
@@ -38,9 +38,18 @@ impl TopBar for CoreTopBar {
         let doc = crate::state::take::<notwig_core::ProjectDoc>(cx);
         let transport = crate::state::take::<crate::state::TransportView>(cx);
         let engine = crate::state::take::<crate::state::EngineView>(cx);
+        let meters = crate::state::take::<crate::state::MetersView>(cx);
         let mut shell = crate::state::take::<crate::state::AppShellState>(cx);
         let mut render = crate::state::take::<crate::state::AppRenderState>(cx);
-        self.draw_pane(&mut ui, &mut shell, &mut render, &doc, &transport, &engine);
+        self.draw_pane(
+            &mut ui,
+            &mut shell,
+            &mut render,
+            &doc,
+            &transport,
+            &engine,
+            &meters,
+        );
         crate::state::store(cx, shell);
         crate::state::store(cx, render);
         Ok(ui)
@@ -68,6 +77,7 @@ impl CoreTopBar {
         doc: &ProjectDoc,
         transport: &TransportView,
         engine: &EngineView,
+        meters: &MetersView,
     ) {
         let width = ui.available_size().x;
 
@@ -183,96 +193,153 @@ impl CoreTopBar {
         let left_used = 8.0 + 64.0 + 4.0 + 5.0 * 30.0 + 8.0;
         let engine_gap = (width * 0.5 - 226.0 - left_used).max(8.0);
         row.spacer(vec2(engine_gap, 0.0));
-        ui_scope!(row.stack(Padding::ZERO), {
-            let engine_size = vec2(400.0, 30.0);
-            row.paint_rect_filled(
-                Rect::from_min_size(Pos2::ZERO, engine_size),
-                color32(egui::Color32::from_rgb(16, 17, 21)),
-                4.0,
-            );
-            ui_scope!(row.row(6.0, Padding::symmetric(8.0, 2.0)), {
-                if cpu_widget(row, engine.cpu_load.unwrap_or_default()).pressed() {
-                    state.dsp_open = true;
-                }
-                row.spacer(vec2(10.0, 0.0));
-                let mut tempo = doc.meta.tempo_bpm;
-                let tempo_response =
-                    notwig_ui::widgets::drag_value(row, "top.tempo", &mut tempo, 0.1);
-                if tempo_response.dragged() {
-                    state.emit(UiIntent::SetTempo(tempo));
-                }
-                row.spacer(vec2(25.0, 0.0));
-                let mut numerator = f64::from(doc.meta.time_sig_num);
-                let numerator_response =
-                    notwig_ui::widgets::drag_value(row, "top.numerator", &mut numerator, 0.05);
-                if numerator_response.dragged() {
-                    let denominator = doc.meta.time_sig_den;
-                    state.emit(UiIntent::SetTimeSignature {
-                        numerator: (numerator.round() as u8).clamp(1, 32),
-                        denominator,
-                    });
-                }
-                row.label_with_style(
-                    "/",
-                    UiTextStyle {
-                        font: UiFont::monospace(11.0),
-                        color: color32(crate::shell::theme::TEXT_MUTED),
-                    },
-                );
-                row.spacer(vec2(36.0, 0.0));
-                let denominator_values = [1u8, 2, 4, 8, 16, 32];
-                let denominator_labels = ["1", "2", "4", "8", "16", "32"];
-                let denominator_initial = denominator_values
-                    .iter()
-                    .position(|value| *value == doc.meta.time_sig_den)
-                    .unwrap_or(2);
-                let (mut denominator_index, mut denominator_open) = state
-                    .combo_states
-                    .get("top.denominator")
-                    .copied()
-                    .unwrap_or((denominator_initial, false));
-                let _ = teilbar_ui::widgets::combo_box_sized(
-                    row,
-                    "top.denominator",
-                    &mut denominator_index,
-                    &mut denominator_open,
-                    &denominator_labels,
-                    32.0,
-                );
-                if denominator_index != denominator_initial {
-                    let numerator = doc.meta.time_sig_num;
-                    state.emit(UiIntent::SetTimeSignature {
-                        numerator,
-                        denominator: denominator_values[denominator_index.min(5)],
-                    });
-                }
-                state.combo_states.insert(
-                    "top.denominator".to_owned(),
-                    (denominator_index, denominator_open),
-                );
-                vertical_separator(row, 16.0);
-                ui_scope!(row.column(0.0, Padding::ZERO), {
-                    let readout_style = UiTextStyle {
-                        font: UiFont::monospace(11.0),
-                        color: blue(),
-                    };
-                    row.label_with_style(
-                        crate::shell::format_beats(
-                            transport.playhead,
-                            doc.meta.bar_length(),
-                            doc.meta.beat_length(),
-                        ),
-                        readout_style.clone(),
-                    );
-                    row.label_with_style(
-                        position_text(transport.playhead, doc.meta.tempo_bpm),
-                        readout_style,
-                    );
+        let engine_size = vec2(400.0, 30.0);
+        let mut engine_panel = row.stack(Padding::ZERO);
+        engine_panel.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, engine_size),
+            color32(egui::Color32::from_rgb(16, 17, 21)),
+            4.0,
+        );
+        ui_scope!(engine_panel.row(6.0, Padding::symmetric(8.0, 2.0)), {
+            let row = &mut *engine_panel;
+            if cpu_widget(row, engine.cpu_load.unwrap_or_default()).pressed() {
+                state.dsp_open = true;
+            }
+            row.spacer(vec2(10.0, 0.0));
+            let mut tempo = doc.meta.tempo_bpm;
+            let tempo_response = notwig_ui::widgets::drag_value(row, "top.tempo", &mut tempo, 0.1);
+            if tempo_response.dragged() {
+                state.emit(UiIntent::SetTempo(tempo));
+            }
+            row.spacer(vec2(25.0, 0.0));
+            let mut numerator = f64::from(doc.meta.time_sig_num);
+            let numerator_response =
+                notwig_ui::widgets::drag_value(row, "top.numerator", &mut numerator, 0.05);
+            if numerator_response.dragged() {
+                let denominator = doc.meta.time_sig_den;
+                state.emit(UiIntent::SetTimeSignature {
+                    numerator: (numerator.round() as u8).clamp(1, 32),
+                    denominator,
                 });
-                vertical_separator(row, 16.0);
+            }
+            row.label_with_style(
+                "/",
+                UiTextStyle {
+                    font: UiFont::monospace(11.0),
+                    color: color32(crate::shell::theme::TEXT_MUTED),
+                },
+            );
+            row.spacer(vec2(36.0, 0.0));
+            let denominator_values = [1u8, 2, 4, 8, 16, 32];
+            let denominator_labels = ["1", "2", "4", "8", "16", "32"];
+            let denominator_initial = denominator_values
+                .iter()
+                .position(|value| *value == doc.meta.time_sig_den)
+                .unwrap_or(2);
+            let (mut denominator_index, mut denominator_open) = state
+                .combo_states
+                .get("top.denominator")
+                .copied()
+                .unwrap_or((denominator_initial, false));
+            let _ = teilbar_ui::widgets::combo_box_sized(
+                row,
+                "top.denominator",
+                &mut denominator_index,
+                &mut denominator_open,
+                &denominator_labels,
+                32.0,
+            );
+            if denominator_index != denominator_initial {
+                let numerator = doc.meta.time_sig_num;
+                state.emit(UiIntent::SetTimeSignature {
+                    numerator,
+                    denominator: denominator_values[denominator_index.min(5)],
+                });
+            }
+            state.combo_states.insert(
+                "top.denominator".to_owned(),
+                (denominator_index, denominator_open),
+            );
+            vertical_separator(row, 16.0);
+            ui_scope!(row.column(0.0, Padding::ZERO), {
+                let readout_style = UiTextStyle {
+                    font: UiFont::monospace(11.0),
+                    color: blue(),
+                };
+                row.label_with_style(
+                    crate::shell::format_beats(
+                        transport.playhead,
+                        doc.meta.bar_length(),
+                        doc.meta.beat_length(),
+                    ),
+                    readout_style.clone(),
+                );
+                row.label_with_style(
+                    position_text(transport.playhead, doc.meta.tempo_bpm),
+                    readout_style,
+                );
             });
-            row.set_min_size(engine_size);
+            vertical_separator(row, 16.0);
+            master_meter(row, doc, meters);
         });
+        engine_panel.set_min_size(engine_size);
+        let engine_response = row.add_with_response(engine_panel, "top.engine");
+        if engine_response.secondary_clicked() {
+            state.engine_menu_open = true;
+        }
+        let mut engine_menu_open = state.engine_menu_open;
+        let mut close_engine_menu = false;
+        notwig_ui::widgets::popup(
+            ui,
+            "top.engine.menu",
+            engine_response.rect,
+            &mut engine_menu_open,
+            180.0,
+            |menu| {
+                if menu
+                    .button_with_id("top.engine.stop", "Stop playback")
+                    .pressed()
+                {
+                    state.emit(UiIntent::Stop);
+                    close_engine_menu = true;
+                }
+                if engine.engine_stopped {
+                    if menu
+                        .button_with_id("top.engine.start", "Start audio engine")
+                        .pressed()
+                    {
+                        state.emit(UiIntent::RestartAudioEngine);
+                        close_engine_menu = true;
+                    }
+                } else {
+                    if menu
+                        .button_with_id("top.engine.stop_engine", "Stop audio engine")
+                        .pressed()
+                    {
+                        state.emit(UiIntent::StopAudioEngine);
+                        close_engine_menu = true;
+                    }
+                    if menu
+                        .button_with_id("top.engine.restart", "Restart audio engine")
+                        .pressed()
+                    {
+                        state.emit(UiIntent::RestartAudioEngine);
+                        close_engine_menu = true;
+                    }
+                }
+                if menu
+                    .button_with_id("top.engine.settings", "Audio settings…")
+                    .pressed()
+                {
+                    state.open_settings();
+                    close_engine_menu = true;
+                }
+            },
+        );
+        if close_engine_menu {
+            engine_menu_open = false;
+        }
+        state.engine_menu_open = engine_menu_open;
         bar.add(row);
         bar.set_min_size(size);
         ui.add(bar);
@@ -285,4 +352,55 @@ impl CoreTopBar {
             }
         }
     }
+}
+
+fn master_meter(ui: &mut UiBuilder, doc: &ProjectDoc, meters: &MetersView) {
+    let meter = doc
+        .master_track()
+        .and_then(|id| meters.meters.get(&id))
+        .copied()
+        .unwrap_or_default();
+    let size = vec2(14.0, 24.0);
+    let gap = 2.0;
+    let bar_width = ((size.x - gap) * 0.5).max(1.0);
+    let mut meter_ui = ui.stack(Padding::ZERO);
+    for (index, peak) in [meter.peak_l, meter.peak_r].into_iter().enumerate() {
+        let x = index as f32 * (bar_width + gap);
+        let bar = Rect::from_min_size(Pos2::new(x, 0.0), vec2(bar_width, size.y));
+        meter_ui.paint_rect_filled(bar, UiColor::rgb(13, 14, 17), 1.0);
+        let db = 20.0 * peak.max(1e-6).log10();
+        let level = ((db + 60.0) / 60.0).clamp(0.0, 1.0);
+        let top = bar.bottom() - bar.height() * level;
+        let visible = Rect::from_min_max(Pos2::new(x, top), Pos2::new(x + bar_width, bar.bottom()));
+        for (segment, color) in [
+            (
+                Rect::from_min_max(
+                    Pos2::new(x, bar.top() + bar.height() * 0.25),
+                    Pos2::new(x + bar_width, bar.bottom()),
+                ),
+                UiColor::rgb(91, 196, 88),
+            ),
+            (
+                Rect::from_min_max(
+                    Pos2::new(x, bar.top() + bar.height() * 0.08),
+                    Pos2::new(x + bar_width, bar.top() + bar.height() * 0.25),
+                ),
+                UiColor::rgb(218, 165, 61),
+            ),
+            (
+                Rect::from_min_max(
+                    Pos2::new(x, bar.top()),
+                    Pos2::new(x + bar_width, bar.top() + bar.height() * 0.08),
+                ),
+                UiColor::rgb(224, 80, 66),
+            ),
+        ] {
+            let clipped = segment.intersect(visible);
+            if clipped.height() > 0.0 {
+                meter_ui.paint_rect_filled(clipped, color, 0.0);
+            }
+        }
+    }
+    meter_ui.set_min_size(size);
+    ui.add(meter_ui);
 }
