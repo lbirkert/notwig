@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::task::{Context, Poll, Waker};
 
 use crate::abi::{pack_ptr_len, packed_pointer};
+use crate::cache::ExtensionCache;
 use crate::extension_point::ExtensionPoint;
 use crate::registration::{ExtensionPointDescriptor, PackRegistrations, TypedInterfaceDescriptor};
 use crate::registry::RegistryContext;
@@ -33,6 +34,7 @@ pub struct Extension {
     required_points: BTreeSet<String>,
     devices: Mutex<crate::DeviceTable>,
     dependencies: BTreeSet<String>,
+    cache: Arc<ExtensionCache>,
     next_task: AtomicU64,
     next_implementation: AtomicU64,
     self_weak: OnceLock<Weak<Extension>>,
@@ -44,7 +46,7 @@ type GuestTask = Pin<Box<dyn Future<Output = TaskReply> + Send + 'static>>;
 impl Extension {
     /// Creates an empty extension runtime.
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             extension_points: BTreeMap::new(),
             typed_extensions: BTreeMap::new(),
@@ -61,6 +63,7 @@ impl Extension {
             required_points: BTreeSet::new(),
             devices: Mutex::new(BTreeMap::new()),
             dependencies: BTreeSet::new(),
+            cache: Arc::new(ExtensionCache::default()),
             next_task: AtomicU64::new(0),
             next_implementation: AtomicU64::new(0),
             self_weak: OnceLock::new(),
@@ -87,6 +90,7 @@ impl Extension {
         generation: u64,
     ) -> ExtensionContext {
         ExtensionContext::with_local(0, calls, Arc::downgrade(self), generation)
+            .with_cache(Arc::clone(&self.cache), "root".to_owned())
     }
 
     /// Registers one typed implementation on `point`.
@@ -326,6 +330,10 @@ impl Extension {
                 request.target.implementation_id, request.trait_hash
             )));
         };
+        let cx = cx.with_cache(
+            Arc::clone(&self.cache),
+            request.target.implementation_id.clone(),
+        );
         let context = match self.local_transport(cx.task_id(), request.target.generation) {
             Some(transport) => crate::registry::RegistryContext::with_transport(
                 transport,
@@ -368,7 +376,11 @@ impl Extension {
                         request.target.generation,
                     ),
                     None => ExtensionContext::new(task_id, calls, request.target.generation),
-                };
+                }
+                .with_cache(
+                    Arc::clone(&self.cache),
+                    request.target.implementation_id.clone(),
+                );
                 RegistryContext::with_transport(cx.transport(), request.target.generation)
                     .with_task(cx)
             }
@@ -678,6 +690,10 @@ impl RpcTransport for LocalTransport {
                 Arc::clone(&self.calls),
                 self.local.clone(),
                 self.generation,
+            )
+            .with_cache(
+                Arc::clone(&extension.cache),
+                target.implementation_id.clone(),
             );
             let context =
                 RegistryContext::with_transport(self.nested(), self.generation).with_task(cx);

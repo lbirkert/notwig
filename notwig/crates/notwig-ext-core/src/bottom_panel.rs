@@ -1,6 +1,5 @@
 //! Bottom panel extension definition.
 
-use crate::PACK;
 use teilbar::prelude::*;
 
 /// Extension-drawn bottom panel with a validated panel frame.

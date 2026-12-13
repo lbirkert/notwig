@@ -15,6 +15,7 @@
 extern crate self as teilbar_ext;
 
 pub mod abi;
+pub mod cache;
 
 pub mod config;
 pub mod device;
@@ -22,6 +23,7 @@ pub mod extension;
 pub mod extension_point;
 pub mod lifecycle;
 pub mod manifest;
+pub mod message;
 pub mod pack;
 pub mod registration;
 pub mod registry;
@@ -39,6 +41,7 @@ pub use abi::{
     ABI_VERSION, AbiStatus, MAX_OUTPUT_BYTES, MAX_SAMPLES, pack_ptr_len, unpack_ptr_len,
 };
 pub use bitcode;
+pub use cache::ExtensionCache;
 pub use config::{CONFIG_VERSION, ExtensionConfig};
 pub use device::{
     DeviceDescriptor, DeviceExtension, DeviceFactory, DeviceHandle, DeviceTable, SharedDevice,
@@ -52,6 +55,7 @@ pub use manifest::{
     CURRENT_MANIFEST_VERSION, ManifestError, PackEntryPoint, PackInclude, PackManifest,
     parse_source_manifest,
 };
+pub use message::{Message, MessageBus, MessageKey};
 pub use pack::ExtensionPackConfig;
 pub use postcard;
 pub use registration::{
@@ -77,7 +81,7 @@ pub use task::{
 
 #[cfg(feature = "macros")]
 pub use teilbar_ext_macros::{
-    teilbar_ext_key, teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
+    Message, teilbar_ext_key, teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
 };
 
 #[cfg(feature = "ui")]
@@ -104,7 +108,8 @@ pub use crate::ui::{
 pub mod prelude {
     pub use crate::{
         ExtensionCallEntry, ExtensionCallTrace, ExtensionContext, ExtensionError, ExtensionPack,
-        ExtensionPackConfig, ExtensionPlatform, ExtensionPoint, SharedState, Task, UnloadContext,
+        ExtensionPackConfig, ExtensionPlatform, ExtensionPoint, Message, MessageBus, MessageKey,
+        SharedState, Task, UnloadContext,
     };
     #[cfg(feature = "macros")]
     pub use teilbar_ext_macros::{

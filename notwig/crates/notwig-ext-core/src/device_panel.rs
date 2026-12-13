@@ -1,6 +1,5 @@
 //! Device panel extension definition.
 
-use crate::PACK;
 use teilbar::prelude::*;
 
 /// Extension-drawn device panel keyed by device type id.

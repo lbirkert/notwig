@@ -9,4 +9,5 @@
 
 - [Dependency Solver](dependency-solver.md)
 - [Shared State](shared-state.md)
+- [Caching](caching.md)
 - [Call Tracing](call-tracing.md)

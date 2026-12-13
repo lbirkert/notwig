@@ -19,6 +19,12 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
     let wasm_host_calls = quote! {
         struct WasmRuntimeCalls;
 
+        fn message_bus() -> ::std::sync::Arc<teilbar_ext::MessageBus> {
+            static BUS: ::std::sync::OnceLock<::std::sync::Arc<teilbar_ext::MessageBus>> =
+                ::std::sync::OnceLock::new();
+            ::std::sync::Arc::clone(BUS.get_or_init(Default::default))
+        }
+
         #[link(wasm_import_module = "teilbar.runtime")]
         unsafe extern "C" {
             #[link_name = "call_start"]
@@ -144,12 +150,22 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                     ))
                 })
             }
+
+            fn messages(&self) -> Option<::std::sync::Arc<teilbar_ext::MessageBus>> {
+                Some(message_bus())
+            }
         }
     };
 
     let native_host_calls = quote! {
         struct NativeRuntimeCalls {
             api: teilbar_ext::RuntimeApi,
+        }
+
+        fn message_bus() -> ::std::sync::Arc<teilbar_ext::MessageBus> {
+            static BUS: ::std::sync::OnceLock<::std::sync::Arc<teilbar_ext::MessageBus>> =
+                ::std::sync::OnceLock::new();
+            ::std::sync::Arc::clone(BUS.get_or_init(Default::default))
         }
 
         unsafe impl Send for NativeRuntimeCalls {}
@@ -255,6 +271,10 @@ pub(crate) fn expand_load(item: TokenStream) -> TokenStream {
                         "decode host targets: {error}"
                     ))
                 })
+            }
+
+            fn messages(&self) -> Option<::std::sync::Arc<teilbar_ext::MessageBus>> {
+                Some(message_bus())
             }
         }
 

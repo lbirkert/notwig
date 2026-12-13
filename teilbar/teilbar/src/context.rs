@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use teilbar_ext::{
     DeviceDescriptor, DeviceExtension, Extension, ExtensionCallTrace, ExtensionContext,
-    ExtensionError, RemoteTarget, RuntimeCalls, RuntimeRequest, SharedDevice, SharedState,
-    TaskPoll,
+    ExtensionError, MessageBus, RemoteTarget, RuntimeCalls, RuntimeRequest, SharedDevice,
+    SharedState, TaskPoll,
 };
 
 use crate::call_state::RuntimeCallState;
@@ -30,6 +30,7 @@ pub(crate) struct RuntimeContextCalls {
     external_devices: Mutex<BTreeMap<String, SharedDevice>>,
     state: SharedState,
     trace: Arc<ExtensionCallTrace>,
+    messages: Arc<MessageBus>,
 }
 
 impl RuntimeContextCalls {
@@ -51,6 +52,7 @@ impl RuntimeContextCalls {
             external_devices: Mutex::new(BTreeMap::new()),
             state,
             trace: Arc::new(ExtensionCallTrace::default()),
+            messages: Arc::new(MessageBus::default()),
         }
     }
 
@@ -230,5 +232,9 @@ impl RuntimeCalls for RuntimeContextCalls {
 
     fn call_trace(&self) -> Option<Arc<ExtensionCallTrace>> {
         Some(self.trace())
+    }
+
+    fn messages(&self) -> Option<Arc<MessageBus>> {
+        Some(Arc::clone(&self.messages))
     }
 }

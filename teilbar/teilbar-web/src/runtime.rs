@@ -14,8 +14,8 @@ use teilbar::scheduler::{
     TaskPoll as SchedPoll,
 };
 use teilbar_ext::{
-    ExtensionCallTrace, ExtensionContext, ExtensionError, RemoteTarget, RuntimeCallRequest,
-    RuntimeCalls, RuntimeRequest, TaskPoll,
+    ExtensionCallTrace, ExtensionContext, ExtensionError, MessageBus, RemoteTarget,
+    RuntimeCallRequest, RuntimeCalls, RuntimeRequest, TaskPoll,
 };
 
 use crate::WebError;
@@ -101,9 +101,11 @@ impl WebRuntimeBuilder {
         }
 
         let trace = Arc::new(ExtensionCallTrace::default());
+        let messages = Arc::new(MessageBus::default());
         let calls: Arc<dyn RuntimeCalls> = Arc::new(HostCalls {
             state: Arc::clone(&self.calls),
             trace: Arc::clone(&trace),
+            messages,
         });
         Ok(WebRuntime {
             calls,
@@ -218,6 +220,7 @@ impl WebDevice {
 struct HostCalls {
     state: Arc<WebCallState>,
     trace: Arc<ExtensionCallTrace>,
+    messages: Arc<MessageBus>,
 }
 
 impl RuntimeCalls for HostCalls {
@@ -255,6 +258,10 @@ impl RuntimeCalls for HostCalls {
 
     fn call_trace(&self) -> Option<Arc<ExtensionCallTrace>> {
         Some(Arc::clone(&self.trace))
+    }
+
+    fn messages(&self) -> Option<Arc<MessageBus>> {
+        Some(Arc::clone(&self.messages))
     }
 }
 

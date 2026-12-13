@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::extension::Extension;
 use crate::extension_point::ExtensionPoint;
+use crate::message::MessageBus;
 use crate::rpc::{ExtensionError, RemoteTarget, RpcTransport, SharedRpcTransport};
 
 /// Boxed, single-allocation future returned by an async extension method.
@@ -328,6 +329,11 @@ pub trait RuntimeCalls: Send + Sync {
     fn call_trace(&self) -> Option<Arc<ExtensionCallTrace>> {
         None
     }
+
+    /// Returns the runtime message bus used by cache invalidation.
+    fn messages(&self) -> Option<Arc<MessageBus>> {
+        None
+    }
 }
 
 /// Host calls for a purely in-process runtime.
@@ -338,6 +344,7 @@ pub trait RuntimeCalls: Send + Sync {
 pub struct LocalRuntimeCalls {
     state: SharedState,
     trace: Option<Arc<ExtensionCallTrace>>,
+    messages: Arc<MessageBus>,
 }
 
 impl LocalRuntimeCalls {
@@ -347,6 +354,7 @@ impl LocalRuntimeCalls {
         Self {
             state,
             trace: Some(Arc::new(ExtensionCallTrace::default())),
+            messages: Arc::new(MessageBus::default()),
         }
     }
 
@@ -401,6 +409,10 @@ impl RuntimeCalls for LocalRuntimeCalls {
     fn call_trace(&self) -> Option<Arc<ExtensionCallTrace>> {
         self.trace.clone()
     }
+
+    fn messages(&self) -> Option<Arc<MessageBus>> {
+        Some(Arc::clone(&self.messages))
+    }
 }
 
 /// Per-task handle exposed to async extension implementations.
@@ -412,6 +424,9 @@ pub struct ExtensionContext {
     generation: u64,
     platform: ExtensionPlatform,
     trace: Option<Arc<ExtensionCallTrace>>,
+    pub(crate) cache_store: Option<Arc<crate::cache::ExtensionCache>>,
+    pub(crate) cache_scope: String,
+    pub(crate) messages: Option<Arc<MessageBus>>,
 }
 
 impl ExtensionContext {
@@ -420,6 +435,7 @@ impl ExtensionContext {
     pub fn new(task_id: u64, calls: Arc<dyn RuntimeCalls>, generation: u64) -> Self {
         let platform = calls.platform();
         let trace = calls.call_trace();
+        let messages = calls.messages();
         Self {
             task_id,
             calls,
@@ -427,6 +443,9 @@ impl ExtensionContext {
             generation,
             platform,
             trace,
+            cache_store: None,
+            cache_scope: String::new(),
+            messages,
         }
     }
 
@@ -440,6 +459,7 @@ impl ExtensionContext {
     ) -> Self {
         let platform = calls.platform();
         let trace = calls.call_trace();
+        let messages = calls.messages();
         Self {
             task_id,
             calls,
@@ -447,7 +467,20 @@ impl ExtensionContext {
             generation,
             platform,
             trace,
+            cache_store: None,
+            cache_scope: String::new(),
+            messages,
         }
+    }
+
+    pub(crate) fn with_cache(
+        mut self,
+        store: Arc<crate::cache::ExtensionCache>,
+        scope: String,
+    ) -> Self {
+        self.cache_store = Some(store);
+        self.cache_scope = scope;
+        self
     }
 
     /// Returns the host task id for this call chain.

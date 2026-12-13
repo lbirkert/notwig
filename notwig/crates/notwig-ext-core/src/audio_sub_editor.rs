@@ -1,6 +1,5 @@
 //! Audio sub-editor extension definition.
 
-use crate::PACK;
 use teilbar::prelude::*;
 
 /// Extension-drawn audio sub-editor with a validated panel frame.
