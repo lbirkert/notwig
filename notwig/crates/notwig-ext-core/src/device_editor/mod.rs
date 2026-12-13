@@ -67,6 +67,7 @@ pub fn load(pack: &mut ExtensionPack) {
 
 pub(crate) mod browser;
 pub(crate) mod card;
+pub(crate) mod eq;
 pub(crate) mod renderer;
 
 pub(crate) use browser::DeviceBrowserState;
