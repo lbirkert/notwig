@@ -8,7 +8,7 @@ use std::time::Instant;
 use eframe::egui;
 use ext_core::{
     AppEp, ContentEp, ContentView, CountStatus, DemoApp, HeaderEp, HeaderView, NavigationEp,
-    NavigationService, PACK, SidebarEp, SidebarView, StatusEp, VersionStatus,
+    NavigationService, PACK, SidebarEp, SidebarView, StatusKey, VersionStatus,
 };
 use teilbar::{Runtime, RuntimeConfig};
 use teilbar_ext::{ExtensionContext, ExtensionPack, UiBuilder, UiInput};
@@ -69,15 +69,18 @@ fn build(pack: &mut ExtensionPack) {
     pack.defines(SidebarEp);
     pack.defines(ContentEp);
     pack.defines(NavigationEp);
-    pack.defines(StatusEp);
 
     pack.adds(HeaderEp, || HeaderView);
     pack.adds(NavigationEp, NavigationService::new);
     pack.adds(SidebarEp, || SidebarView);
     pack.adds(ContentEp, || ContentView);
-    pack.adds(StatusEp, || VersionStatus);
-    pack.adds(StatusEp, || CountStatus::new("5 regions · 6 points"));
-    pack.adds(StatusEp, || CountStatus::new("direct in-process dispatch"));
+    pack.adds(StatusKey("version"), || VersionStatus);
+    pack.adds(StatusKey("regions"), || {
+        CountStatus::new("5 regions · 6 points")
+    });
+    pack.adds(StatusKey("dispatch"), || {
+        CountStatus::new("direct in-process dispatch")
+    });
     pack.adds(AppEp, || DemoApp);
 }
 

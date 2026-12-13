@@ -25,8 +25,8 @@ extension.
   `count = 1..` means several contributions.
 - The **runtime** owns the routing table. `cx.extension(Point)` returns a
   handle; call its methods with `block_on(...)` in synchronous hosts or `.await`
-  inside another extension. `cx.extensions_of(Point)?` returns all providers of
-  a multi-provider point.
+  inside another extension. Multi-provider families are addressed with
+  extension keys.
 - An **extension key** identifies one implementation by a stable string instead
   of a fixed point and count: `#[teilbar_ext_key(Trait)] pub struct FooKey<'a>(&'a str);`.
   Register with `pack.adds(FooKey("foo.bar"), || Impl)`, resolve one with
@@ -135,9 +135,10 @@ do not add fake awaits such as `::core::future::ready(()).await`.
 ## 5. Composition patterns
 
 - **Single provider:** `count = 1`, call `cx.extension(Point).method(...)`.
-- **Many providers:** `count = 1..`, iterate `cx.extensions_of(Point)?` and let
-  each contribute a row, label, or handler. Use extension keys for open-ended
-  families instead of a large `count` bound.
+- **Many providers:** use an extension key family such as
+  `#[teilbar_ext_key(Trait)] pub struct FooKey<'a>(&'a str);`, iterate
+  `cx.extensions::<FooKey<'_>>()?`, and let each contribute a row, label, or
+  handler.
 - **Nested panes:** each pane is a trait; the parent calls the child's point and
   adds the returned `UiBuilder` to its own tree.
 - **Services:** stateful behaviour (selection, navigation, active tab) is its

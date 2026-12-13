@@ -242,12 +242,7 @@ impl App for CoreApp {
                     .get()
                     .await?
                     .render_progress;
-                crate::app::layout::overlays(
-                    root,
-                    &mut shell,
-                    render_progress,
-                    &engine,
-                );
+                crate::app::layout::overlays(root, &mut shell, render_progress, &engine);
                 let trace_entries = trace
                     .as_ref()
                     .map_or_else(Vec::new, |trace| trace.entries());

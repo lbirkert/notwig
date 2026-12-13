@@ -13,7 +13,7 @@ use notwig_ext_core::{
     AudioSubEditorContext, AudioSubEditorDescriptor, AudioSubEditorFrame, BottomPanelContext,
     BottomPanelFrame, CommandContext, CommandDescriptor, CommandEffect, PanelFrame,
 };
-use notwig_ext_core::{AudioSubEditorEp, BottomPanelEp, CommandKey, DevicePanelEp};
+use notwig_ext_core::{AudioSubEditorKey, BottomPanelKey, CommandKey, DevicePanelKey};
 use teilbar_web::{WebDevice, WebRuntime, WebRuntimeBuilder};
 
 /// Loads browser packages into a Teilbar runtime.
@@ -54,7 +54,7 @@ impl WebTypedHost {
 
     pub(crate) fn audio_sub_editors(&self) -> Vec<AudioSubEditorDescriptor> {
         let cx = self.runtime.context();
-        let Ok(handles) = cx.extensions_of(AudioSubEditorEp) else {
+        let Ok(handles) = cx.extensions::<AudioSubEditorKey<'_>>() else {
             return Vec::new();
         };
         handles
@@ -113,13 +113,8 @@ impl AudioSubEditorHost for WebTypedHost {
         context: &AudioSubEditorContext,
     ) -> Option<AudioSubEditorFrame> {
         let cx = self.runtime.context();
-        for handle in cx.extensions_of(AudioSubEditorEp).ok()? {
-            let descriptor = self.runtime.block_on(handle.descriptor()).ok()?;
-            if descriptor.id() == editor_id {
-                return self.runtime.block_on(handle.draw(context.clone())).ok();
-            }
-        }
-        None
+        let handle = cx.extension(AudioSubEditorKey(editor_id));
+        self.runtime.block_on(handle.draw(context.clone())).ok()
     }
 }
 
@@ -130,13 +125,8 @@ impl BottomPanelHost for WebTypedHost {
         context: &BottomPanelContext,
     ) -> Option<BottomPanelFrame> {
         let cx = self.runtime.context();
-        for handle in cx.extensions_of(BottomPanelEp).ok()? {
-            let descriptor = self.runtime.block_on(handle.descriptor()).ok()?;
-            if descriptor.id == panel_id {
-                return self.runtime.block_on(handle.draw(context.clone())).ok();
-            }
-        }
-        None
+        let handle = cx.extension(BottomPanelKey(panel_id));
+        self.runtime.block_on(handle.draw(context.clone())).ok()
     }
 }
 
@@ -147,13 +137,8 @@ impl DevicePanelHost for WebTypedHost {
         context: &DeviceDrawContext,
     ) -> Option<PanelFrame> {
         let cx = self.runtime.context();
-        for handle in cx.extensions_of(DevicePanelEp).ok()? {
-            let descriptor = self.runtime.block_on(handle.descriptor()).ok()?;
-            if descriptor == type_id {
-                return self.runtime.block_on(handle.draw(context.clone())).ok();
-            }
-        }
-        None
+        let handle = cx.extension(DevicePanelKey(type_id));
+        self.runtime.block_on(handle.draw(context.clone())).ok()
     }
 }
 

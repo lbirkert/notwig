@@ -1,9 +1,7 @@
 #![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 
 use notwig_ext_core::commands::{CommandContext, CommandDescriptor, CommandEffect};
-use notwig_ext_core::{
-    AppEp, AudioEditorBottomPanelEp, AudioSubEditorEp, BottomPanelEp, Command, CommandKey, PACK,
-};
+use notwig_ext_core::{AppEp, AudioEditorBottomPanelEp, Command, CommandKey, PACK};
 use teilbar::teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPoint};
 use teilbar::{Runtime, RuntimeConfig};
 
@@ -44,8 +42,6 @@ fn command_key_is_addressable_and_enumerable() {
         )
     );
     assert_eq!(AppEp::id(), "notwig.core.app_ep");
-    assert_eq!(BottomPanelEp::id(), "notwig.core.bottom_panel_ep");
-    assert_eq!(AudioSubEditorEp::id(), "notwig.core.audio_sub_editor_ep");
     assert_eq!(
         AudioEditorBottomPanelEp::id(),
         "notwig.core.audio_editor_bottom_panel_ep"

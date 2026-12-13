@@ -15,14 +15,12 @@ pub trait DevicePanel {
     ) -> Result<notwig_ext_core::PanelFrame, ExtensionError>;
 }
 
-/// Host point id for device panels.
-#[teilbar_ext_point(PACK, DevicePanel, count = 0..)]
-pub struct DevicePanelEp;
+/// Key selector for one device panel, keyed by device type id.
+#[teilbar_ext_key(DevicePanel)]
+pub struct DevicePanelKey<'a>(&'a str);
 
-/// Registers the device panel point.
-pub fn load(pack: &mut ExtensionPack) {
-    pack.defines(DevicePanelEp);
-}
+/// Registers the device panel key family.
+pub fn load(_pack: &mut ExtensionPack) {}
 
 pub mod context {
     use std::collections::BTreeMap;

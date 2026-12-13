@@ -1,7 +1,7 @@
 use teilbar_ext::{ExtensionContext, ExtensionError, UiBuilder, ui_scope};
 use teilbar_ui::Padding;
 
-use crate::ext_core::contract::{App, ContentEp, HeaderEp, SidebarEp, StatusEp};
+use crate::ext_core::contract::{App, ContentEp, HeaderEp, SidebarEp, StatusKey};
 use crate::ext_core::style::DemoStyle;
 
 /// The root shell. It knows point ids and contracts, not concrete types.
@@ -36,7 +36,7 @@ impl App for DemoApp {
             .status
             .with_min_size(egui::vec2(ui.max_rect().width(), 0.0));
         ui_scope!(ui.styled_row(status_style), {
-            for status in cx.extensions_of(StatusEp)? {
+            for status in cx.extensions::<StatusKey<'_>>()? {
                 let text = status.text().await?;
                 ui.label_with_style(text, style.muted.clone());
             }

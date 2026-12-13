@@ -18,14 +18,12 @@ pub trait BottomPanel {
     ) -> Result<BottomPanelFrame, ExtensionError>;
 }
 
-/// Stable host point id for bottom panels.
-#[teilbar_ext_point(PACK, BottomPanel, count = 0..)]
-pub struct BottomPanelEp;
+/// Stable key selector for one bottom panel.
+#[teilbar_ext_key(BottomPanel)]
+pub struct BottomPanelKey<'a>(&'a str);
 
-/// Registers the bottom panel point.
-pub fn load(pack: &mut ExtensionPack) {
-    pack.defines(BottomPanelEp);
-}
+/// Registers the bottom panel key family.
+pub fn load(_pack: &mut ExtensionPack) {}
 
 use serde::{Deserialize, Serialize};
 

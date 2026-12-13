@@ -152,14 +152,14 @@ pub use app_bar::{AppBar, AppBarEp, CoreAppBar};
 pub use arranger::{Arranger, ArrangerEp, CoreArranger};
 pub use audio_editor::{AudioEditor, AudioEditorEp, CoreAudioEditor};
 pub use audio_editor_bottom_panel::{AudioEditorBottomPanel, AudioEditorBottomPanelEp};
-pub use audio_sub_editor::{AudioSubEditor, AudioSubEditorEp};
+pub use audio_sub_editor::{AudioSubEditor, AudioSubEditorKey};
 pub use automation_editor::{AutomationEditor, AutomationEditorEp, CoreAutomationEditor};
-pub use bottom_panel::{BottomPanel, BottomPanelEp};
+pub use bottom_panel::{BottomPanel, BottomPanelKey};
 pub use command_palette::{CommandPalette, CommandPaletteEp, CoreCommandPalette};
 pub use commands::{Command, CommandKey};
 pub use device_browser::{DeviceBrowser, DeviceBrowserEp};
 pub use device_editor::{CoreDeviceEditor, DeviceEditor, DeviceEditorEp};
-pub use device_panel::{DevicePanel, DevicePanelEp};
+pub use device_panel::{DevicePanel, DevicePanelKey};
 pub use dsp_load::{DspLoad, DspLoadEp};
 pub use extension_bottom_panel::{
     CoreExtensionBottomPanel, ExtensionBottomPanel, ExtensionBottomPanelEp,

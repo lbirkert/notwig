@@ -481,20 +481,6 @@ impl ExtensionContext {
         P::create_handle(transport, target)
     }
 
-    /// Resolves every active implementation of a legacy extension point.
-    pub fn extensions_of<P: ExtensionPoint>(
-        &self,
-        point: P,
-    ) -> Result<Vec<P::Handle>, ExtensionError> {
-        let transport = self.transport();
-        let targets = transport.targets(&point.target_id(), P::HASH, P::ABI_VERSION)?;
-        let _ = point;
-        Ok(targets
-            .into_iter()
-            .map(|target| P::create_handle(transport.clone(), target))
-            .collect())
-    }
-
     /// Resolves every implementation of a key family, ordered by key hash.
     pub fn extensions<K: ExtensionPoint>(&self) -> Result<Vec<K::Handle>, ExtensionError> {
         let Some(all_target_id) = K::all_target_id() else {

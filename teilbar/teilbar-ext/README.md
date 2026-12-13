@@ -70,8 +70,8 @@ Register with `pack.adds(GreeterKey("greet.formal"), || FormalGreeter)` and
 resolve one implementation with `cx.extension(GreeterKey("greet.formal"))`.
 `cx.extensions::<GreeterKey<'_>>()` returns every registered key for the
 interface, ordered by the key hash. Keys are stored by their hashed target id;
-registering the same key twice is rejected. Bulk `cx.extensions_of(Point)` and
-single `cx.extension(Point)` keep working for legacy points.
+registering the same key twice is rejected. Single `cx.extension(Point)` keeps
+working for legacy single-provider points; open-ended families use keys.
 
 ## In-process runtime
 
@@ -83,7 +83,7 @@ let extension = Extension::new().into_shared();
 let cx = extension.root_cx(std::sync::Arc::new(LocalHostCalls), 1);
 ```
 
-`Cx::extension`, `Cx::extensions`, and `Cx::extensions_of` resolve local targets
+`Cx::extension` and `Cx::extensions` resolve local targets
 from the runtime. Local calls dispatch directly through the stored typed
 instances; only calls that do not resolve locally fall back to `HostCalls` and
 the extension host.

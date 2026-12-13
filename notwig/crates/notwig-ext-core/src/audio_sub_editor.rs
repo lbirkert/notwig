@@ -18,15 +18,9 @@ pub trait AudioSubEditor {
     ) -> Result<notwig_ext_core::audio_editor::AudioSubEditorFrame, ExtensionError>;
 }
 
-/// Stable host point id for audio sub-editors.
-#[teilbar_ext_point(
-    PACK,
-    AudioSubEditor,
-    count = 0..
-)]
-pub struct AudioSubEditorEp;
+/// Stable key selector for one audio sub-editor.
+#[teilbar_ext_key(AudioSubEditor)]
+pub struct AudioSubEditorKey<'a>(&'a str);
 
-/// Registers the audio sub-editor point.
-pub fn load(pack: &mut ExtensionPack) {
-    pack.defines(AudioSubEditorEp);
-}
+/// Registers the audio sub-editor key family.
+pub fn load(_pack: &mut ExtensionPack) {}

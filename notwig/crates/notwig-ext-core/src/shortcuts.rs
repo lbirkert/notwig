@@ -6,8 +6,7 @@ use crate::shell::commands::ShortcutCommand;
 use crate::shell::intent::UiIntent;
 use crate::state::{
     AppCommandState, AppEditorState, AppRenderState, AppSettingsState, AppShellState,
-    AppTimelineState, AudioSettingsView, DspAnalysisView, EditFocus, OpenedEditor,
-    TransportView,
+    AppTimelineState, AudioSettingsView, DspAnalysisView, EditFocus, OpenedEditor, TransportView,
 };
 
 use teilbar::prelude::UiInput;

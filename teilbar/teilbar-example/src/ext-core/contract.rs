@@ -5,8 +5,8 @@
 
 use serde::{Deserialize, Serialize};
 use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPackConfig, UiBuilder, teilbar_ext_point,
-    teilbar_ext_trait,
+    ExtensionContext, ExtensionError, ExtensionPackConfig, UiBuilder, teilbar_ext_key,
+    teilbar_ext_point, teilbar_ext_trait,
 };
 
 pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
@@ -85,6 +85,6 @@ pub struct ContentEp;
 /// Shared navigation state.
 #[teilbar_ext_point(PACK, Navigation, count = 1)]
 pub struct NavigationEp;
-/// Footer status contributions.
-#[teilbar_ext_point(PACK, Status, count = 1..)]
-pub struct StatusEp;
+/// Footer status contributions, selected by a stable key.
+#[teilbar_ext_key(Status)]
+pub struct StatusKey<'a>(&'a str);

@@ -1,14 +1,14 @@
 #![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 use teilbar_ext::{
     Extension, ExtensionError, ExtensionPackConfig, ExtensionPoint, RemoteTarget, RuntimeRequest,
-    teilbar_ext_point, teilbar_ext_trait,
+    teilbar_ext_key, teilbar_ext_point, teilbar_ext_trait,
 };
 
 #[teilbar_ext_point(PACK, Echo, count = 1)]
 pub struct EchoPoint;
 
-#[teilbar_ext_point(PACK, Echo)]
-pub struct ManyEchoPoint;
+#[teilbar_ext_key(Echo)]
+pub struct EchoKey<'a>(&'a str);
 
 pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
     id: "test.pack",
@@ -47,27 +47,21 @@ fn local_context_dispatches_directly() {
 }
 
 #[test]
-fn counter_ids_allow_the_same_type_twice() {
+fn keys_enumerate_and_dispatch() {
     let mut extension = Extension::new();
     extension
-        .register_extension(ManyEchoPoint, Echoer)
-        .expect("first contract");
+        .register_extension(EchoKey("echo.one"), Echoer)
+        .expect("first key");
     extension
-        .register_extension(ManyEchoPoint, Echoer)
-        .expect("second contract");
-    assert_eq!(
-        extension
-            .extension_calls(&<ManyEchoPoint as ExtensionPoint>::id())
-            .count(),
-        2
-    );
+        .register_extension(EchoKey("echo.two"), Echoer)
+        .expect("second key");
 
     let extension = extension.into_shared();
     let cx = extension.root_cx(
         std::sync::Arc::new(teilbar_ext::LocalRuntimeCalls::default()),
         1,
     );
-    let handles = cx.extensions_of(ManyEchoPoint).expect("two targets");
+    let handles = cx.extensions::<EchoKey<'_>>().expect("two targets");
     assert_eq!(handles.len(), 2);
     for handle in handles {
         assert_eq!(

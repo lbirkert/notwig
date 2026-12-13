@@ -40,14 +40,7 @@ impl TopBar for CoreTopBar {
         let engine = cx.extension(crate::AppEngineEp).get().await?;
         let mut shell = cx.extension(crate::AppShellEp).get().await?;
         let mut render = cx.extension(crate::AppRenderEp).get().await?;
-        self.draw_pane(
-            &mut ui,
-            &mut shell,
-            &mut render,
-            &doc,
-            &transport,
-            &engine,
-        );
+        self.draw_pane(&mut ui, &mut shell, &mut render, &doc, &transport, &engine);
         cx.extension(crate::AppShellEp).set(shell).await?;
         cx.extension(crate::AppRenderEp).set(render).await?;
         Ok(ui)

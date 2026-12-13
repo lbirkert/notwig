@@ -149,7 +149,7 @@ impl ExtensionPack {
     {
         let id = point.target_id();
         let declared_id = P::all_target_id().unwrap_or_else(|| id.clone());
-        if P::all_target_id().is_some() && !self.points.contains_key(&declared_id) {
+        if P::all_target_id().is_some() {
             self.defines(point);
         }
         if let Some(family) = P::all_target_id() {

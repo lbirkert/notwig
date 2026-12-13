@@ -7,9 +7,7 @@ use notwig_core::{ProjectDoc, TrackId};
 use crate::shell::drop_target::DragPreview;
 use crate::shell::intent::{DropAudioTarget, UiIntent};
 use crate::state::NotificationKind;
-use crate::state::{
-    AppEditorState, AppShellState, AppTimelineState, AudioFilesView,
-};
+use crate::state::{AppEditorState, AppShellState, AppTimelineState, AudioFilesView};
 use notwig_ui::shell_widgets::beats_to_time;
 
 use teilbar::prelude::UiInput;

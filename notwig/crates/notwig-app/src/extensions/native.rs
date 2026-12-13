@@ -241,7 +241,7 @@ impl ExtensionManager {
             return Vec::new();
         };
         let cx = runtime.context();
-        let Ok(handles) = cx.extensions_of(notwig_ext_core::AudioSubEditorEp) else {
+        let Ok(handles) = cx.extensions::<notwig_ext_core::AudioSubEditorKey<'_>>() else {
             return Vec::new();
         };
         handles
