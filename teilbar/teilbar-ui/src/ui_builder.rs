@@ -1853,6 +1853,21 @@ impl UiBuilder {
         self.widget_response(id.into(), rect)
     }
 
+    /// Adds a prebuilt horizontal scroll viewport and merges the content's
+    /// frame metadata back into this builder.
+    pub fn add_horizontal_scroll_area(
+        &mut self,
+        mut content: Self,
+        id: impl Into<String>,
+        offset: Vec2,
+        viewport: Option<Vec2>,
+    ) -> Response {
+        self.merge_child_metadata(&mut content);
+        let node = UiNode::scroll_with(Axis::Horizontal, offset, viewport, content.finish());
+        let rect = self.push(node);
+        self.passive_response(id.into(), rect)
+    }
+
     /// Adds a prebuilt vertical scroll viewport and merges the content's frame
     /// metadata (actions, focus, text state, cursor, metrics) back into this builder.
     pub fn add_vertical_scroll_area(

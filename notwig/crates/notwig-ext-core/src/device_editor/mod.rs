@@ -3,18 +3,19 @@
 //! The built-in implementation lives in `notwig-shell`; this module owns only
 //! the contract and point so the pane can be replaced by an extension pack.
 
-use crate::shell::intent::UiIntent;
 use crate::state::AppUiState;
 use crate::state::OpenedEditor;
 use egui::emath::{Pos2, Rect, vec2};
-use notwig_core::ParamValue;
 use notwig_core::ProjectDoc;
-use notwig_core::dsp::{DeviceRegistry, ParamKind};
+use notwig_core::dsp::DeviceRegistry;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
+use std::sync::{Arc, Mutex};
 use teilbar_ui::UiBuilder;
 pub const DEVICE_PANEL_LEAF_PREFIX: &str = "notwig.core.device_panel:";
-const DEVICE_PANEL_HEIGHT: f32 = 240.0;
+pub(crate) const DEVICE_CARD_HEIGHT: f32 = 220.0;
+pub(crate) const DEVICE_PANEL_HEIGHT: f32 = 260.0;
+pub(crate) const HANDLE_WIDTH: f32 = 32.0;
 
 use crate::PACK;
 
@@ -33,8 +34,10 @@ pub struct DeviceEditorEp;
 
 /// Core implementation: draws the device editor directly with
 /// the document, runtime, registry and UI state slices fetched through their extension points.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CoreDeviceEditor;
+#[derive(Debug, Clone, Default)]
+pub struct CoreDeviceEditor {
+    view: Arc<Mutex<card::DeviceEditorView>>,
+}
 
 impl DeviceEditor for CoreDeviceEditor {
     async fn draw(
@@ -59,15 +62,15 @@ impl DeviceEditor for CoreDeviceEditor {
 /// Registers the device editor point.
 pub fn load(pack: &mut ExtensionPack) {
     pack.defines(DeviceEditorEp);
-    pack.adds(DeviceEditorEp, || CoreDeviceEditor);
+    pack.adds(DeviceEditorEp, CoreDeviceEditor::default);
 }
 
 pub(crate) mod browser;
+pub(crate) mod card;
 pub(crate) mod renderer;
 
 pub(crate) use browser::DeviceBrowserState;
 
-#[allow(clippy::unused_self, clippy::trivially_copy_pass_by_ref)]
 impl CoreDeviceEditor {
     pub(crate) fn draw_region(
         &self,
@@ -92,153 +95,58 @@ impl CoreDeviceEditor {
             theme.panel_light,
             0.0,
         );
-        let mut column = panel.column(6.0, Padding::same(10.0));
-        column.label_with_style(
-            "Device Editor",
-            UiTextStyle {
-                font: UiFont::proportional(15.0),
-                color: theme.text,
-            },
-        );
 
-        let device_id = state.timeline.selection.primary_device();
-        let device = device_id.and_then(|id| doc.devices.get(&id).cloned());
         let track = state
             .timeline
             .selection
             .primary_track()
-            .and_then(|id| doc.tracks.get(&id).cloned());
-
-        if let Some(device) = &device {
-            column.label_with_style(
-                format!(
-                    "{} · {}",
-                    device
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| device.type_id.clone()),
-                    device.type_id
-                ),
+            .and_then(|id| doc.tracks.get(&id));
+        let Some(track) = track else {
+            panel.label_with_style(
+                "Select an Arrangement Lane to edit.",
                 UiTextStyle {
                     font: UiFont::proportional(12.0),
                     color: theme.text_muted,
                 },
             );
-            if let Some(track) = &track
-                && let Some(chain) = doc.chains.get(&track.main_chain).cloned()
-            {
-                let mut row = column.row(4.0, Padding::ZERO);
-                for id in &chain.devices {
-                    let Some(item) = doc.devices.get(id) else {
-                        continue;
-                    };
-                    let name = item.name.clone().unwrap_or_else(|| item.type_id.clone());
-                    if row
-                        .button_with_id(format!("device.chain.{id}"), name)
-                        .pressed()
-                    {
-                        state.emit(UiIntent::SelectDevice(*id));
-                    }
-                }
-                column.add(row);
-            }
-
-            let spec = registry.resolve_latest(&device.type_id).cloned();
-            let extension_panel = matches!(
-                crate::device_editor::renderer::device_renderer(spec.as_ref()),
-                crate::device_editor::renderer::DeviceRendererKind::Extension(_)
-            );
-            if device.type_id == notwig_core::dsp::stock::EQ_TYPE_ID {
-                let size = vec2(300.0, 70.0);
-                let mut eq = column.stack(Padding::ZERO);
-                eq.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, size), theme.panel, 0.0);
-                let points = (0..=32)
-                    .map(|index| {
-                        let t = index as f32 / 32.0;
-                        let gain = ((t - 0.5) * std::f32::consts::PI * 2.0).sin() * 12.0;
-                        Pos2::new(t * size.x, size.y * 0.5 - gain)
-                    })
-                    .collect();
-                eq.paint_line(points, theme.accent, 1.5, size);
-                column.add(eq);
-                column.label_with_style(
-                    "EQ response",
-                    UiTextStyle {
-                        font: UiFont::proportional(11.0),
-                        color: theme.text_muted,
-                    },
-                );
-            }
-            if let Some(spec) = spec {
-                let mut params = column.column(4.0, Padding::ZERO);
-                for param in spec.params.iter().take(8) {
-                    let value = device
-                        .param_values
-                        .get(&param.id)
-                        .cloned()
-                        .unwrap_or_else(|| param.default.clone());
-                    match param.kind {
-                        ParamKind::Continuous => {
-                            let mut slider_value = value.as_f64().unwrap_or(0.0) as f32;
-                            let response = notwig_ui::widgets::slider(
-                                &mut params,
-                                format!("device.param.{}", param.id),
-                                &mut slider_value,
-                                param.range.min as f32,
-                                param.range.max as f32,
-                                180.0,
-                            );
-                            if response.dragged() || response.pressed() {
-                                state.emit(UiIntent::SetParam {
-                                    device_id: device.id,
-                                    param_id: param.id,
-                                    value: ParamValue::F64(f64::from(slider_value)),
-                                });
-                            }
-                            params.label_with_style(
-                                param.name.clone(),
-                                UiTextStyle {
-                                    font: UiFont::proportional(11.0),
-                                    color: theme.text_muted,
-                                },
-                            );
-                        }
-                        _ => {
-                            params.label_with_style(
-                                format!("{}: {value:?}", param.name),
-                                UiTextStyle {
-                                    font: UiFont::proportional(11.0),
-                                    color: theme.text_muted,
-                                },
-                            );
-                        }
-                    }
-                }
-                column.add(params);
-            }
-            if extension_panel {
-                column.label_with_style(
-                    "Device panel",
-                    UiTextStyle {
-                        font: UiFont::proportional(11.0),
-                        color: theme.text_muted,
-                    },
-                );
-                column.guest_egui(
-                    format!("{}{}", DEVICE_PANEL_LEAF_PREFIX, device.id),
-                    vec2(300.0, 120.0),
-                );
-            }
-        } else {
-            column.label_with_style(
-                "No device selected. Choose a device in the arranger.",
+            panel.set_min_size(size);
+            ui.add(panel);
+            return ui;
+        };
+        let Some(chain) = doc.chains.get(&track.main_chain) else {
+            panel.label_with_style(
+                "Select an Arrangement Lane to edit.",
                 UiTextStyle {
                     font: UiFont::proportional(12.0),
                     color: theme.text_muted,
                 },
             );
-        }
-        panel.add(column);
+            panel.set_min_size(size);
+            ui.add(panel);
+            return ui;
+        };
+        let chain_id = chain.id;
+
+        let mut view = self
+            .view
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut scroll_x = view.scroll_x;
+        ui_scope!(panel.column(0.0, Padding::same(10.0)), {
+            let list_width = width - 20.0;
+            notwig_ui::widgets::horizontal_scroll_area(
+                panel,
+                "device.editor.scroll",
+                &mut scroll_x,
+                list_width,
+                |content| {
+                    card::device_chain(content, state, doc, registry, &mut view, chain_id, 0);
+                },
+            );
+        });
+        view.scroll_x = scroll_x;
+        card::finish_device_drag(state, &mut view, ui.input());
+
         panel.set_min_size(size);
         ui.add(panel);
         ui
@@ -257,6 +165,6 @@ impl BuilderDeviceEditorRegion {
         registry: &DeviceRegistry,
         ui: UiBuilder,
     ) -> UiBuilder {
-        CoreDeviceEditor.draw_region(state, doc, registry, ui)
+        CoreDeviceEditor::default().draw_region(state, doc, registry, ui)
     }
 }

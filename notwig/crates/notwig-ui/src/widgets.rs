@@ -1244,6 +1244,92 @@ pub fn scroll_area(
     response
 }
 
+/// Draws a horizontally scrolling row of builder content.
+pub fn horizontal_scroll_area(
+    ui: &mut ::teilbar_ui::UiBuilder,
+    id: impl Into<String>,
+    offset: &mut f32,
+    max_width: f32,
+    build: impl FnOnce(&mut ::teilbar_ui::UiBuilder),
+) -> Response {
+    let theme = Theme::default();
+    let id = id.into();
+    let height = ui.available_size().y;
+    let scroll_origin = ui.next_widget_position();
+    let viewport_guess = Rect::from_min_size(scroll_origin, vec2(max_width, height));
+    let known_max = ui
+        .input()
+        .scroll_metrics
+        .get(&id)
+        .map_or(0.0, |width| (width - max_width).max(0.0));
+    let mut requested_offset = *offset;
+    if ui
+        .input()
+        .pointer_pos
+        .is_some_and(|pointer| viewport_guess.contains(pointer))
+    {
+        requested_offset -= ui.input().scroll_delta.x;
+    }
+    if known_max > 0.0 {
+        requested_offset = requested_offset.clamp(0.0, known_max);
+    }
+    let build_offset = requested_offset;
+    let mut content = ui.row(4.0, Padding::ZERO);
+    let content_origin = content.layout_origin();
+    content.translate_layout(scroll_origin - content_origin - vec2(build_offset, 0.0));
+    build(&mut content);
+    let content_width = content.size().x;
+    ui.input_mut()
+        .scroll_metrics
+        .insert(id.clone(), content_width);
+    let max_offset = (content_width - max_width).max(0.0);
+    let drawn_offset = build_offset.clamp(0.0, max_offset);
+    let response = ui.add_horizontal_scroll_area(
+        content,
+        id.clone(),
+        vec2(drawn_offset, 0.0),
+        Some(vec2(max_width, height)),
+    );
+    *offset = drawn_offset;
+    if max_offset > 0.0 {
+        let viewport = response.rect;
+        let track = Rect::from_min_size(
+            Pos2::new(viewport.left(), viewport.bottom() - 8.0),
+            vec2(viewport.width(), 8.0),
+        );
+        let mut rail = ui.child_at(track);
+        rail.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, track.size()),
+            theme.panel_light,
+            4.0,
+        );
+        ui.overlay(rail, track);
+        let thumb_width =
+            (viewport.width() * viewport.width() / content_width).clamp(24.0, viewport.width());
+        let travel = (viewport.width() - thumb_width).max(0.0);
+        let thumb_x = track.left() + travel * (drawn_offset / max_offset);
+        let thumb = Rect::from_min_size(
+            Pos2::new(thumb_x, track.top() + 1.0),
+            vec2(thumb_width, 6.0),
+        );
+        let mut thumb_ui = ui.child_at(thumb);
+        thumb_ui.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, thumb.size()),
+            theme.grid_strong,
+            3.0,
+        );
+        let thumb_response = ui.overlay_with_response(thumb_ui, thumb, format!("{id}.thumb"));
+        if (thumb_response.pressed() || thumb_response.dragged())
+            && let Some(pointer) = ui.input().pointer_pos
+            && travel > 0.0
+        {
+            let t = ((pointer.x - track.left() - thumb_width * 0.5) / travel).clamp(0.0, 1.0);
+            *offset = t * max_offset;
+        }
+    }
+    response
+}
+
 /// Draws a grouped frame around builder content.
 pub fn group(
     ui: &mut ::teilbar_ui::UiBuilder,
