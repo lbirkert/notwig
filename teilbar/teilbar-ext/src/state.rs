@@ -14,7 +14,9 @@ use std::any::{Any, type_name};
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::Arc;
+
+use parking_lot::{ArcMutexGuard, Mutex, RawMutex};
 
 /// A type that can be registered as shared extension state.
 ///
@@ -30,16 +32,21 @@ pub trait ExtensionState: Any + Send + Sync + 'static {
 
 impl<T: Any + Send + Sync + 'static> ExtensionState for T {}
 
+/// One type-erased state value.
+type ErasedState = Box<dyn Any + Send + Sync>;
+/// One independently locked state entry.
+type StateEntry = Arc<Mutex<ErasedState>>;
+
 /// The canonical host-side state table.
 #[derive(Clone, Default)]
 pub struct StateStore {
-    values: Arc<Mutex<BTreeMap<String, Box<dyn Any + Send + Sync>>>>,
+    values: Arc<Mutex<BTreeMap<String, StateEntry>>>,
 }
 
 impl std::fmt::Debug for StateStore {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("StateStore")
-            .field("entries", &self.values.lock().map_or(0, |v| v.len()))
+            .field("entries", &self.values.lock().len())
             .finish()
     }
 }
@@ -47,11 +54,10 @@ impl std::fmt::Debug for StateStore {
 impl StateStore {
     /// Inserts or replaces one state value.
     pub fn set<T: ExtensionState>(&self, value: T) {
-        let mut values = self
-            .values
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        values.insert(T::state_id().to_owned(), Box::new(value));
+        self.values.lock().insert(
+            T::state_id().to_owned(),
+            Arc::new(Mutex::new(Box::new(value))),
+        );
     }
 
     /// Inserts a state value only when no value of that type exists.
@@ -59,31 +65,21 @@ impl StateStore {
     /// Returns `true` when the value was inserted. Pack-defined defaults use
     /// this so a host-published value always wins.
     pub fn insert_default<T: ExtensionState + Default>(&self) -> bool {
-        let mut values = self
-            .values
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut values = self.values.lock();
         let id = T::state_id().to_owned();
         if values.contains_key(&id) {
             return false;
         }
-        values.insert(id, Box::new(T::default()));
+        values.insert(id, Arc::new(Mutex::new(Box::new(T::default()))));
         true
     }
 
     /// Returns mutable access to one state value.
     #[must_use]
     pub fn get_mut<T: ExtensionState>(&self) -> Option<StateMut<'_, T>> {
-        let values = self
-            .values
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !values.contains_key(T::state_id()) {
-            return None;
-        }
+        let value = self.values.lock().get(T::state_id()).cloned()?;
         Some(StateMut {
-            values,
-            id: T::state_id(),
+            value: value.lock_arc(),
             marker: PhantomData,
         })
     }
@@ -98,11 +94,10 @@ impl StateStore {
     /// Pack initialization uses this to apply declared defaults without
     /// statically knowing every registered type.
     #[doc(hidden)]
-    pub fn insert_erased(&self, id: impl Into<String>, value: Box<dyn Any + Send + Sync>) {
+    pub fn insert_erased(&self, id: impl Into<String>, value: ErasedState) {
         self.values
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(id.into(), value);
+            .insert(id.into(), Arc::new(Mutex::new(value)));
     }
 
     /// Returns `true` when a value of type `T` is registered.
@@ -114,35 +109,23 @@ impl StateStore {
     /// Returns `true` when a value with the given state id is registered.
     #[must_use]
     pub fn contains_id(&self, id: &str) -> bool {
-        self.values
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .contains_key(id)
+        self.values.lock().contains_key(id)
     }
 
     /// Removes one state value.
     pub fn remove<T: ExtensionState>(&self) {
-        self.values
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(T::state_id());
+        self.values.lock().remove(T::state_id());
     }
 
     /// Removes every registered value.
     pub fn clear(&self) {
-        self.values
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clear();
+        self.values.lock().clear();
     }
 
     /// Number of registered state values.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.values
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .len()
+        self.values.lock().len()
     }
 
     /// Returns `true` when no state has been registered.
@@ -154,27 +137,24 @@ impl StateStore {
 
 /// Mutable guard for one registered state value.
 pub struct StateMut<'a, T: ExtensionState> {
-    values: MutexGuard<'a, BTreeMap<String, Box<dyn Any + Send + Sync>>>,
-    id: &'static str,
-    marker: PhantomData<T>,
+    value: ArcMutexGuard<RawMutex, ErasedState>,
+    marker: PhantomData<&'a mut T>,
 }
 
 impl<T: ExtensionState> Deref for StateMut<'_, T> {
     type Target = T;
 
     fn deref(&self) -> &Self::Target {
-        self.values
-            .get(self.id)
-            .and_then(|value| value.downcast_ref::<T>())
+        self.value
+            .downcast_ref::<T>()
             .expect("extension state type does not match its registered key")
     }
 }
 
 impl<T: ExtensionState> DerefMut for StateMut<'_, T> {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        self.values
-            .get_mut(self.id)
-            .and_then(|value| value.downcast_mut::<T>())
+        self.value
+            .downcast_mut::<T>()
             .expect("extension state type does not match its registered key")
     }
 }

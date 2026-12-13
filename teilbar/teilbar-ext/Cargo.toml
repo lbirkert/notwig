@@ -19,6 +19,7 @@ full = ["macros", "ui", "panel"]
 teilbar-ext-macros = { path = "../teilbar-ext-macros", optional = true }
 teilbar-ui = { path = "../teilbar-ui", default-features = false, optional = true }
 bitcode.workspace = true
+parking_lot = { version = "0.12", features = ["arc_lock"] }
 postcard.workspace = true
 serde.workspace = true
 serde_json.workspace = true

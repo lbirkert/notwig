@@ -34,15 +34,15 @@ impl DeviceBrowser for CoreDeviceBrowser {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let registry = cx.extension(crate::AppDeviceRegistryEp).get().await?;
-        let project = cx.extension(crate::AppProjectEp).get().await?;
+        let registry = crate::state::take::<notwig_core::dsp::DeviceRegistry>(cx);
+        let project = crate::state::take::<crate::state::ProjectRuntimeView>(cx);
         let mut state = DeviceBrowserUi {
-            shell: cx.extension(crate::AppShellEp).get().await?,
-            editors: cx.extension(crate::AppEditorEp).get().await?,
+            shell: crate::state::take::<crate::state::AppShellState>(cx),
+            editors: crate::state::take::<crate::state::AppEditorState>(cx),
         };
         draw_device_browser(&mut ui, &mut state, &registry, &project);
-        cx.extension(crate::AppShellEp).set(state.shell).await?;
-        cx.extension(crate::AppEditorEp).set(state.editors).await?;
+        crate::state::store(cx, state.shell);
+        crate::state::store(cx, state.editors);
         Ok(ui)
     }
 }

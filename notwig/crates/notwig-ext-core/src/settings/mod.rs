@@ -37,13 +37,13 @@ impl Settings for CoreSettings {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let audio_settings = cx.extension(crate::AppAudioSettingsEp).get().await?;
-        let extensions = cx.extension(crate::AppExtensionsEp).get().await?;
-        let extension_index = cx.extension(crate::AppExtensionIndexEp).get().await?;
+        let audio_settings = crate::state::take::<crate::state::AudioSettingsView>(cx);
+        let extensions = crate::state::take::<crate::state::ExtensionsView>(cx);
+        let extension_index = crate::state::take::<crate::state::ExtensionIndexView>(cx);
         let mut ui_state = AppUiState {
-            shell: cx.extension(crate::AppShellEp).get().await?,
-            settings: cx.extension(crate::AppSettingsEp).get().await?,
-            commands: cx.extension(crate::AppCommandEp).get().await?,
+            shell: crate::state::take::<crate::state::AppShellState>(cx),
+            settings: crate::state::take::<crate::state::AppSettingsState>(cx),
+            commands: crate::state::take::<crate::state::AppCommandState>(cx),
             ..Default::default()
         };
         self.draw_pane(
@@ -53,13 +53,9 @@ impl Settings for CoreSettings {
             &extensions,
             &extension_index,
         );
-        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
-        cx.extension(crate::AppSettingsEp)
-            .set(ui_state.settings)
-            .await?;
-        cx.extension(crate::AppCommandEp)
-            .set(ui_state.commands)
-            .await?;
+        crate::state::store(cx, ui_state.shell);
+        crate::state::store(cx, ui_state.settings);
+        crate::state::store(cx, ui_state.commands);
         Ok(ui)
     }
 }

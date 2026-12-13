@@ -42,18 +42,16 @@ impl DeviceEditor for CoreDeviceEditor {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let registry = cx.extension(crate::AppDeviceRegistryEp).get().await?;
+        let doc = crate::state::take::<notwig_core::ProjectDoc>(cx);
+        let registry = crate::state::take::<notwig_core::dsp::DeviceRegistry>(cx);
         let mut ui_state = AppUiState {
-            shell: cx.extension(crate::AppShellEp).get().await?,
-            timeline: cx.extension(crate::AppTimelineEp).get().await?,
+            shell: crate::state::take::<crate::state::AppShellState>(cx),
+            timeline: crate::state::take::<crate::state::AppTimelineState>(cx),
             ..Default::default()
         };
         let result = self.draw_region(&mut ui_state, &doc, &registry, ui);
-        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
-        cx.extension(crate::AppTimelineEp)
-            .set(ui_state.timeline)
-            .await?;
+        crate::state::store(cx, ui_state.shell);
+        crate::state::store(cx, ui_state.timeline);
         Ok(result)
     }
 }

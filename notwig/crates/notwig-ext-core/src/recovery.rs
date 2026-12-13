@@ -27,10 +27,10 @@ impl Recovery for CoreRecovery {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let project = cx.extension(crate::AppProjectEp).get().await?;
-        let mut state = cx.extension(crate::AppShellEp).get().await?;
+        let project = crate::state::take::<crate::state::ProjectRuntimeView>(cx);
+        let mut state = crate::state::take::<crate::state::AppShellState>(cx);
         crate::app::recovery_window(&mut ui, &mut state, &project);
-        cx.extension(crate::AppShellEp).set(state).await?;
+        crate::state::store(cx, state);
         Ok(ui)
     }
 }

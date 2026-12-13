@@ -53,15 +53,13 @@ impl Help for CoreHelp {
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
         let mut ui_state = crate::state::AppUiState {
-            shell: cx.extension(crate::AppShellEp).get().await?,
-            commands: cx.extension(crate::AppCommandEp).get().await?,
+            shell: crate::state::take::<crate::state::AppShellState>(cx),
+            commands: crate::state::take::<crate::state::AppCommandState>(cx),
             ..Default::default()
         };
         self.draw_pane(&mut ui, &mut ui_state);
-        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
-        cx.extension(crate::AppCommandEp)
-            .set(ui_state.commands)
-            .await?;
+        crate::state::store(cx, ui_state.shell);
+        crate::state::store(cx, ui_state.commands);
         Ok(ui)
     }
 }

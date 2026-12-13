@@ -867,109 +867,41 @@ impl eframe::App for NotwigApp {
             self.registry.register(spec.clone());
         }
         self.ui.apply_selection(&self.workspace.selection);
+        let state = if let Some(runtime) = self.extensions.runtime() {
+            runtime.shared_state().clone()
+        } else {
+            notwig_ext_core::StateStore::default()
+        };
         let cx = if let Some(runtime) = self.extensions.runtime() {
             runtime.context()
         } else {
-            let table = notwig_ext_core::StateStore::default();
-            let calls = notwig_ext_core::LocalRuntimeCalls::with_state(table);
+            let calls = notwig_ext_core::LocalRuntimeCalls::with_state(state.clone());
             notwig_ext_core::ExtensionContext::new(0, std::sync::Arc::new(calls), 1)
         };
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppDocumentEp)
-                .set(self.workspace.doc.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppTransportEp)
-                .set(slices.transport),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppMetersEp)
-                .set(slices.meters.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppAudioFilesEp)
-                .set(slices.audio_files.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppAudioSettingsEp)
-                .set(slices.audio_settings.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppEngineEp)
-                .set(slices.engine.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppDspEp)
-                .set(slices.dsp.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppProjectEp)
-                .set(slices.project.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppRecordingTakesEp)
-                .set(slices.recording_takes.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppClipboardEp)
-                .set(slices.clipboard.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppExtensionsEp)
-                .set(slices.extensions.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppExtensionIconsEp)
-                .set(slices.extension_icons.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppExtensionIndexEp)
-                .set(slices.extension_index.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppDeviceRegistryEp)
-                .set(self.registry.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppShellEp)
-                .set(self.ui.shell.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppTimelineEp)
-                .set(self.ui.timeline.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppEditorEp)
-                .set(self.ui.editors.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppCommandEp)
-                .set(self.ui.commands.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppSettingsEp)
-                .set(self.ui.settings.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppRenderEp)
-                .set(self.ui.render.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppProjectPickerEp)
-                .set(self.ui.project_picker.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppAnalyzerEp)
-                .set(self.ui.analyzer.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppDebugEp)
-                .set(self.ui.debug.clone()),
-        );
-        let _ = notwig_ext_core::block_on(
-            cx.extension(notwig_ext_core::AppWaveformsEp)
-                .set((*self.workspace.waveforms).clone()),
-        );
+        state.set(self.workspace.doc.clone());
+        state.set(slices.transport);
+        state.set(slices.meters);
+        state.set(slices.audio_files);
+        state.set(slices.audio_settings);
+        state.set(slices.engine);
+        state.set(slices.dsp.clone());
+        state.set(slices.project);
+        state.set(slices.recording_takes);
+        state.set(slices.clipboard);
+        state.set(slices.extensions);
+        state.set(slices.extension_icons);
+        state.set(slices.extension_index);
+        state.set(self.registry.clone());
+        state.set(self.ui.shell.clone());
+        state.set(self.ui.timeline.clone());
+        state.set(self.ui.editors.clone());
+        state.set(self.ui.commands.clone());
+        state.set(self.ui.settings.clone());
+        state.set(self.ui.render.clone());
+        state.set(self.ui.project_picker.clone());
+        state.set(self.ui.analyzer.clone());
+        state.set(self.ui.debug.clone());
+        state.set((*self.workspace.waveforms).clone());
         let mut ui_host = teilbar_ui::UiHost::new(ctx.clone());
         for (key, dark_mode) in [
             (notwig_ui::shell_widgets::brand::DARK_TEXTURE, true),
@@ -993,50 +925,32 @@ impl eframe::App for NotwigApp {
                 }
             })
         };
-        if let Ok(shell) =
-            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppShellEp).get())
-        {
-            self.ui.shell = shell;
+        if let Some(shell) = state.get_mut::<notwig_ext_core::AppShellState>() {
+            self.ui.shell = shell.clone();
         }
-        if let Ok(timeline) =
-            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppTimelineEp).get())
-        {
-            self.ui.timeline = timeline;
+        if let Some(timeline) = state.get_mut::<notwig_ext_core::AppTimelineState>() {
+            self.ui.timeline = timeline.clone();
         }
-        if let Ok(editors) =
-            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppEditorEp).get())
-        {
-            self.ui.editors = editors;
+        if let Some(editors) = state.get_mut::<notwig_ext_core::AppEditorState>() {
+            self.ui.editors = editors.clone();
         }
-        if let Ok(commands) =
-            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppCommandEp).get())
-        {
-            self.ui.commands = commands;
+        if let Some(commands) = state.get_mut::<notwig_ext_core::AppCommandState>() {
+            self.ui.commands = commands.clone();
         }
-        if let Ok(settings) =
-            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppSettingsEp).get())
-        {
-            self.ui.settings = settings;
+        if let Some(settings) = state.get_mut::<notwig_ext_core::AppSettingsState>() {
+            self.ui.settings = settings.clone();
         }
-        if let Ok(render) =
-            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppRenderEp).get())
-        {
-            self.ui.render = render;
+        if let Some(render) = state.get_mut::<notwig_ext_core::AppRenderState>() {
+            self.ui.render = render.clone();
         }
-        if let Ok(project_picker) =
-            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppProjectPickerEp).get())
-        {
-            self.ui.project_picker = project_picker;
+        if let Some(project_picker) = state.get_mut::<notwig_ext_core::AppProjectPickerState>() {
+            self.ui.project_picker = project_picker.clone();
         }
-        if let Ok(analyzer) =
-            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppAnalyzerEp).get())
-        {
-            self.ui.analyzer = analyzer;
+        if let Some(analyzer) = state.get_mut::<notwig_ext_core::AppAnalyzerState>() {
+            self.ui.analyzer = analyzer.clone();
         }
-        if let Ok(debug) =
-            notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppDebugEp).get())
-        {
-            self.ui.debug = debug;
+        if let Some(debug) = state.get_mut::<notwig_ext_core::AppDebugState>() {
+            self.ui.debug = debug.clone();
         }
         let actions = frame.actions;
         let mut intents = std::mem::take(&mut self.ui.shell.intents);

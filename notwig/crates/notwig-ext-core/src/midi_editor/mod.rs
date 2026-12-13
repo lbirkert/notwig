@@ -49,22 +49,18 @@ impl MidiEditor for CoreMidiEditor {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let transport = cx.extension(crate::AppTransportEp).get().await?;
+        let doc = crate::state::take::<notwig_core::ProjectDoc>(cx);
+        let transport = crate::state::take::<crate::state::TransportView>(cx);
         let mut ui_state = AppUiState {
-            shell: cx.extension(crate::AppShellEp).get().await?,
-            timeline: cx.extension(crate::AppTimelineEp).get().await?,
-            editors: cx.extension(crate::AppEditorEp).get().await?,
+            shell: crate::state::take::<crate::state::AppShellState>(cx),
+            timeline: crate::state::take::<crate::state::AppTimelineState>(cx),
+            editors: crate::state::take::<crate::state::AppEditorState>(cx),
             ..Default::default()
         };
         let result = self.draw_region(&mut ui_state, &doc, &transport, ui);
-        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
-        cx.extension(crate::AppTimelineEp)
-            .set(ui_state.timeline)
-            .await?;
-        cx.extension(crate::AppEditorEp)
-            .set(ui_state.editors)
-            .await?;
+        crate::state::store(cx, ui_state.shell);
+        crate::state::store(cx, ui_state.timeline);
+        crate::state::store(cx, ui_state.editors);
         Ok(result)
     }
 }

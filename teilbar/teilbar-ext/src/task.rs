@@ -496,6 +496,12 @@ impl ExtensionContext {
             .collect())
     }
 
+    /// Returns the shared state table of the host.
+    #[must_use]
+    pub fn state_store(&self) -> Option<&StateStore> {
+        self.calls.state_store()
+    }
+
     /// Returns mutable access to shared state of type `T`.
     ///
     /// The value is owned by the host and must have been declared by a pack with

@@ -35,14 +35,14 @@ impl Render for CoreRender {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let doc = cx.extension(crate::AppDocumentEp).get().await?;
+        let doc = crate::state::take::<notwig_core::ProjectDoc>(cx);
         let mut state = RenderUi {
-            shell: cx.extension(crate::AppShellEp).get().await?,
-            render: cx.extension(crate::AppRenderEp).get().await?,
+            shell: crate::state::take::<crate::state::AppShellState>(cx),
+            render: crate::state::take::<crate::state::AppRenderState>(cx),
         };
         self.draw_pane(&mut ui, &mut state, &doc);
-        cx.extension(crate::AppShellEp).set(state.shell).await?;
-        cx.extension(crate::AppRenderEp).set(state.render).await?;
+        crate::state::store(cx, state.shell);
+        crate::state::store(cx, state.render);
         Ok(ui)
     }
 }

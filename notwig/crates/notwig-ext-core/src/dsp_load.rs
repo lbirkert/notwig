@@ -33,13 +33,13 @@ impl DspLoad for CoreDspLoad {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let dsp = cx.extension(crate::AppDspEp).get().await?;
+        let dsp = crate::state::take::<DspAnalysisView>(cx);
         let mut ui_state = crate::state::AppUiState {
-            shell: cx.extension(crate::AppShellEp).get().await?,
+            shell: crate::state::take::<crate::state::AppShellState>(cx),
             ..Default::default()
         };
         self.draw_pane(&mut ui, &mut ui_state, &dsp);
-        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
+        crate::state::store(cx, ui_state.shell);
         Ok(ui)
     }
 }

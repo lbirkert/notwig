@@ -30,22 +30,22 @@ impl App for CoreApp {
     ) -> Result<UiBuilder, ExtensionError> {
         let mut root = root;
         let trace = cx.call_trace();
-        let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let transport = cx.extension(crate::AppTransportEp).get().await?;
-        let audio_files = cx.extension(crate::AppAudioFilesEp).get().await?;
-        let clipboard = cx.extension(crate::AppClipboardEp).get().await?;
-        let dsp = cx.extension(crate::AppDspEp).get().await?;
-        let audio_settings = cx.extension(crate::AppAudioSettingsEp).get().await?;
+        let doc = crate::state::take::<notwig_core::ProjectDoc>(cx);
+        let transport = crate::state::take::<crate::state::TransportView>(cx);
+        let audio_files = crate::state::take::<crate::state::AudioFilesView>(cx);
+        let clipboard = crate::state::take::<notwig_core::Clipboard>(cx);
+        let dsp = crate::state::take::<crate::state::DspAnalysisView>(cx);
+        let audio_settings = crate::state::take::<crate::state::AudioSettingsView>(cx);
         let mut ui = crate::state::AppUiState {
-            shell: cx.extension(crate::AppShellEp).get().await?,
-            timeline: cx.extension(crate::AppTimelineEp).get().await?,
-            editors: cx.extension(crate::AppEditorEp).get().await?,
-            commands: cx.extension(crate::AppCommandEp).get().await?,
-            settings: cx.extension(crate::AppSettingsEp).get().await?,
-            render: cx.extension(crate::AppRenderEp).get().await?,
-            project_picker: cx.extension(crate::AppProjectPickerEp).get().await?,
-            analyzer: cx.extension(crate::AppAnalyzerEp).get().await?,
-            debug: cx.extension(crate::AppDebugEp).get().await?,
+            shell: crate::state::take::<crate::state::AppShellState>(cx),
+            timeline: crate::state::take::<crate::state::AppTimelineState>(cx),
+            editors: crate::state::take::<crate::state::AppEditorState>(cx),
+            commands: crate::state::take::<crate::state::AppCommandState>(cx),
+            settings: crate::state::take::<crate::state::AppSettingsState>(cx),
+            render: crate::state::take::<crate::state::AppRenderState>(cx),
+            project_picker: crate::state::take::<crate::state::AppProjectPickerState>(cx),
+            analyzer: crate::state::take::<crate::state::AppAnalyzerState>(cx),
+            debug: crate::state::take::<crate::state::AppDebugState>(cx),
         };
         ui.prepare_frame(
             &mut root,
@@ -68,33 +68,15 @@ impl App for CoreApp {
             &midi_editor,
             &automation_editor,
         );
-        cx.extension(crate::AppShellEp)
-            .set(ui.shell.clone())
-            .await?;
-        cx.extension(crate::AppTimelineEp)
-            .set(ui.timeline.clone())
-            .await?;
-        cx.extension(crate::AppEditorEp)
-            .set(ui.editors.clone())
-            .await?;
-        cx.extension(crate::AppCommandEp)
-            .set(ui.commands.clone())
-            .await?;
-        cx.extension(crate::AppSettingsEp)
-            .set(ui.settings.clone())
-            .await?;
-        cx.extension(crate::AppRenderEp)
-            .set(ui.render.clone())
-            .await?;
-        cx.extension(crate::AppProjectPickerEp)
-            .set(ui.project_picker.clone())
-            .await?;
-        cx.extension(crate::AppAnalyzerEp)
-            .set(ui.analyzer.clone())
-            .await?;
-        cx.extension(crate::AppDebugEp)
-            .set(ui.debug.clone())
-            .await?;
+        crate::state::store(cx, ui.shell);
+        crate::state::store(cx, ui.timeline);
+        crate::state::store(cx, ui.editors);
+        crate::state::store(cx, ui.commands);
+        crate::state::store(cx, ui.settings);
+        crate::state::store(cx, ui.render);
+        crate::state::store(cx, ui.project_picker);
+        crate::state::store(cx, ui.analyzer);
+        crate::state::store(cx, ui.debug);
         {
             ui_scope!(root.column(0.0, Padding::ZERO), {
                 let available = root.available_size();
@@ -234,21 +216,19 @@ impl App for CoreApp {
                 {
                     root.add(child);
                 }
-                let mut shell = cx.extension(crate::AppShellEp).get().await?;
-                let mut debug = cx.extension(crate::AppDebugEp).get().await?;
-                let engine = cx.extension(crate::AppEngineEp).get().await?;
-                let render_progress = cx
-                    .extension(crate::AppRenderEp)
-                    .get()
-                    .await?
-                    .render_progress;
+                let mut shell = crate::state::take::<crate::state::AppShellState>(cx);
+                let mut debug = crate::state::take::<crate::state::AppDebugState>(cx);
+                let engine = crate::state::take::<crate::state::EngineView>(cx);
+                let render_state = crate::state::take::<crate::state::AppRenderState>(cx);
+                let render_progress = render_state.render_progress;
                 crate::app::layout::overlays(root, &mut shell, render_progress, &engine);
                 let trace_entries = trace
                     .as_ref()
                     .map_or_else(Vec::new, |trace| trace.entries());
                 crate::app::layout::debug_viewer(root, &mut debug, &trace_entries);
-                cx.extension(crate::AppShellEp).set(shell).await?;
-                cx.extension(crate::AppDebugEp).set(debug).await?;
+                crate::state::store(cx, shell);
+                crate::state::store(cx, debug);
+                crate::state::store(cx, render_state);
                 let window_ui = root.child_at(root.clip_rect());
                 if let Ok(child) = cx
                     .extension(notwig_ext_core::WindowsEp)

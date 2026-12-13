@@ -69,28 +69,22 @@ impl Sidebar for CoreSidebar {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let doc = cx.extension(crate::AppDocumentEp).get().await?;
-        let meters = cx.extension(crate::AppMetersEp).get().await?;
-        let audio_settings = cx.extension(crate::AppAudioSettingsEp).get().await?;
-        let registry = cx.extension(crate::AppDeviceRegistryEp).get().await?;
+        let doc = crate::state::take::<notwig_core::ProjectDoc>(cx);
+        let meters = crate::state::take::<crate::state::MetersView>(cx);
+        let audio_settings = crate::state::take::<crate::state::AudioSettingsView>(cx);
+        let registry = crate::state::take::<notwig_core::dsp::DeviceRegistry>(cx);
         let mut ui_state = AppUiState {
-            shell: cx.extension(crate::AppShellEp).get().await?,
-            timeline: cx.extension(crate::AppTimelineEp).get().await?,
-            editors: cx.extension(crate::AppEditorEp).get().await?,
-            analyzer: cx.extension(crate::AppAnalyzerEp).get().await?,
+            shell: crate::state::take::<crate::state::AppShellState>(cx),
+            timeline: crate::state::take::<crate::state::AppTimelineState>(cx),
+            editors: crate::state::take::<crate::state::AppEditorState>(cx),
+            analyzer: crate::state::take::<crate::state::AppAnalyzerState>(cx),
             ..Default::default()
         };
         let result = self.draw_region(&mut ui_state, &doc, &meters, &audio_settings, &registry, ui);
-        cx.extension(crate::AppShellEp).set(ui_state.shell).await?;
-        cx.extension(crate::AppTimelineEp)
-            .set(ui_state.timeline)
-            .await?;
-        cx.extension(crate::AppEditorEp)
-            .set(ui_state.editors)
-            .await?;
-        cx.extension(crate::AppAnalyzerEp)
-            .set(ui_state.analyzer)
-            .await?;
+        crate::state::store(cx, ui_state.shell);
+        crate::state::store(cx, ui_state.timeline);
+        crate::state::store(cx, ui_state.editors);
+        crate::state::store(cx, ui_state.analyzer);
         Ok(result)
     }
 }

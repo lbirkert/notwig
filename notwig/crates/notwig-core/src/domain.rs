@@ -25,6 +25,20 @@ pub struct Meta {
     pub time_sig_den: u8,
 }
 
+impl Default for Meta {
+    fn default() -> Self {
+        Self {
+            name: "Untitled".to_owned(),
+            created_utc: 0,
+            modified_utc: 0,
+            sample_rate: SampleRate(48_000),
+            tempo_bpm: 120.0,
+            time_sig_num: 4,
+            time_sig_den: 4,
+        }
+    }
+}
+
 impl Meta {
     pub fn validate(&self) -> Result<(), CoreError> {
         if self.name.trim().is_empty() {
@@ -235,6 +249,25 @@ pub struct ProjectDoc {
     pub routing: RoutingGraph,
     #[serde(default)]
     pub automation: AutomationState,
+}
+
+impl Default for ProjectDoc {
+    fn default() -> Self {
+        Self {
+            schema: SCHEMA_VERSION,
+            revision: 0,
+            meta: Meta::default(),
+            transport: TransportDoc::default(),
+            tracks: BTreeMap::new(),
+            track_order: TrackForest::default(),
+            arranger: ArrangerState::default(),
+            devices: BTreeMap::new(),
+            chains: BTreeMap::new(),
+            assets: AssetIndex::default(),
+            routing: RoutingGraph::default(),
+            automation: AutomationState::default(),
+        }
+    }
 }
 
 impl ProjectDoc {

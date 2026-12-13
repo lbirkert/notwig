@@ -13,97 +13,23 @@
 use egui::{RawInput, Rect, pos2, vec2};
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_ext_core::{AppDocumentEp, AppUiState, block_on};
+use notwig_ext_core::{AppUiState, block_on};
 use teilbar_ui::{UiBuilder, UiHost};
 
 fn seed_runtime_slices(cx: &notwig_ext_core::ExtensionContext) {
-    let seed = |name: &str, result: Result<(), notwig_ext_core::ExtensionError>| {
-        result.unwrap_or_else(|error| panic!("seed {name}: {error}"));
-    };
-    seed(
-        "transport",
-        block_on(
-            cx.extension(notwig_ext_core::AppTransportEp)
-                .set(Default::default()),
-        ),
-    );
-    seed(
-        "meters",
-        block_on(
-            cx.extension(notwig_ext_core::AppMetersEp)
-                .set(Default::default()),
-        ),
-    );
-    seed(
-        "audio files",
-        block_on(
-            cx.extension(notwig_ext_core::AppAudioFilesEp)
-                .set(Default::default()),
-        ),
-    );
-    seed(
-        "audio settings",
-        block_on(
-            cx.extension(notwig_ext_core::AppAudioSettingsEp)
-                .set(Default::default()),
-        ),
-    );
-    seed(
-        "engine",
-        block_on(
-            cx.extension(notwig_ext_core::AppEngineEp)
-                .set(Default::default()),
-        ),
-    );
-    seed(
-        "dsp",
-        block_on(
-            cx.extension(notwig_ext_core::AppDspEp)
-                .set(Default::default()),
-        ),
-    );
-    seed(
-        "project",
-        block_on(
-            cx.extension(notwig_ext_core::AppProjectEp)
-                .set(Default::default()),
-        ),
-    );
-    seed(
-        "recording takes",
-        block_on(
-            cx.extension(notwig_ext_core::AppRecordingTakesEp)
-                .set(Default::default()),
-        ),
-    );
-    seed(
-        "clipboard",
-        block_on(
-            cx.extension(notwig_ext_core::AppClipboardEp)
-                .set(Default::default()),
-        ),
-    );
-    seed(
-        "extensions",
-        block_on(
-            cx.extension(notwig_ext_core::AppExtensionsEp)
-                .set(Default::default()),
-        ),
-    );
-    seed(
-        "extension icons",
-        block_on(
-            cx.extension(notwig_ext_core::AppExtensionIconsEp)
-                .set(Default::default()),
-        ),
-    );
-    seed(
-        "extension index",
-        block_on(
-            cx.extension(notwig_ext_core::AppExtensionIndexEp)
-                .set(Default::default()),
-        ),
-    );
+    let state = cx.state_store().expect("state store");
+    state.set::<notwig_ext_core::TransportView>(Default::default());
+    state.set::<notwig_ext_core::MetersView>(Default::default());
+    state.set::<notwig_ext_core::AudioFilesView>(Default::default());
+    state.set::<notwig_ext_core::AudioSettingsView>(Default::default());
+    state.set::<notwig_ext_core::EngineView>(Default::default());
+    state.set::<notwig_ext_core::DspAnalysisView>(Default::default());
+    state.set::<notwig_ext_core::ProjectRuntimeView>(Default::default());
+    state.set::<notwig_ext_core::RecordingTakesView>(Default::default());
+    state.set::<notwig_ext_core::Clipboard>(Default::default());
+    state.set::<notwig_ext_core::ExtensionsView>(Default::default());
+    state.set::<notwig_ext_core::ExtensionIconsView>(Default::default());
+    state.set::<notwig_ext_core::ExtensionIndexView>(Default::default());
 }
 
 struct Image {
@@ -241,7 +167,7 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
         .build()
         .expect("runtime");
     let cx = ext_runtime.context();
-    block_on(cx.extension(AppDocumentEp).set(doc.clone())).expect("seed document");
+    cx.state_store().expect("state store").set(doc.clone());
     seed_runtime_slices(&cx);
     seed_ui_state(&cx, state);
     let renderer = notwig_ui::Renderer::new(ctx.clone());
@@ -405,7 +331,7 @@ fn capture_current_triangles() {
         .build()
         .unwrap();
     let cx = ext_runtime.context();
-    block_on(cx.extension(AppDocumentEp).set(doc.clone())).expect("seed document");
+    cx.state_store().expect("state store").set(doc.clone());
     seed_runtime_slices(&cx);
     seed_ui_state(&cx, state);
     let renderer = notwig_ui::Renderer::new(ctx.clone());
@@ -480,61 +406,14 @@ fn report_topbar_control_differences() {
     }
 }
 fn seed_ui_state(cx: &notwig_ext_core::ExtensionContext, state: notwig_ext_core::AppUiState) {
-    let seed = |name: &str, result: Result<(), notwig_ext_core::ExtensionError>| {
-        result.unwrap_or_else(|error| panic!("seed {name}: {error}"));
-    };
-    seed(
-        "shell",
-        block_on(cx.extension(notwig_ext_core::AppShellEp).set(state.shell)),
-    );
-    seed(
-        "timeline",
-        block_on(
-            cx.extension(notwig_ext_core::AppTimelineEp)
-                .set(state.timeline),
-        ),
-    );
-    seed(
-        "editors",
-        block_on(
-            cx.extension(notwig_ext_core::AppEditorEp)
-                .set(state.editors),
-        ),
-    );
-    seed(
-        "commands",
-        block_on(
-            cx.extension(notwig_ext_core::AppCommandEp)
-                .set(state.commands),
-        ),
-    );
-    seed(
-        "settings",
-        block_on(
-            cx.extension(notwig_ext_core::AppSettingsEp)
-                .set(state.settings),
-        ),
-    );
-    seed(
-        "render",
-        block_on(cx.extension(notwig_ext_core::AppRenderEp).set(state.render)),
-    );
-    seed(
-        "project_picker",
-        block_on(
-            cx.extension(notwig_ext_core::AppProjectPickerEp)
-                .set(state.project_picker),
-        ),
-    );
-    seed(
-        "analyzer",
-        block_on(
-            cx.extension(notwig_ext_core::AppAnalyzerEp)
-                .set(state.analyzer),
-        ),
-    );
-    seed(
-        "debug",
-        block_on(cx.extension(notwig_ext_core::AppDebugEp).set(state.debug)),
-    );
+    let store = cx.state_store().expect("state store");
+    store.set(state.shell);
+    store.set(state.timeline);
+    store.set(state.editors);
+    store.set(state.commands);
+    store.set(state.settings);
+    store.set(state.render);
+    store.set(state.project_picker);
+    store.set(state.analyzer);
+    store.set(state.debug);
 }

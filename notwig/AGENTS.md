@@ -110,20 +110,17 @@ This is the composition model. Do not reintroduce the old indirection.
    dependency direction stays one-way. Do not look up a callback object in
    shared state and delegate to it.
 3. **No side-channel state.** `PaneDrawers`, `region_drawer!`, and every
-   "fetch a drawer and call it" shim are removed. Host state is read only where
-   the drawing contract genuinely needs it. Fetch the slices you need through
-   `AppDocumentEp`, `AppDeviceRegistryEp`, `AppUiStateEp`, `AppWaveformsEp`,
-   and the runtime slice points (`AppTransportEp`, `AppMetersEp`,
-   `AppAudioFilesEp`, `AppAudioSettingsEp`, `AppEngineEp`, `AppDspEp`,
-   `AppProjectEp`, `AppRecordingTakesEp`, `AppClipboardEp`, `AppExtensionsEp`,
-   `AppExtensionIconsEp`, `AppExtensionIndexEp`), and save only the slices you
-   changed. Drawing helpers take explicit narrow slice parameters (`&mut
-   AppUiState`, `&ProjectDoc`, `&TransportView`, `&MetersView`, `&EngineView`,
-   `&DeviceRegistry`, `&WaveformCache`); do not introduce an aggregate app-state
-   parameter. Local view state (scroll offsets, hover/drag scratch, panel
-   sizes) is owned by the extension that draws it, not round-tripped through
-   shared UI state. Never use `ctx.state`, thread-locals, raw-pointer scoped
-   state, `HostUiContext`, or another state registry.
+   "fetch a drawer and call it" shim are removed. The host owns a shared
+   `StateStore`; each state responsibility is a separate object declared with
+   `pack.defines_state::<T>()` and read through `cx.state::<T>()`. Publish and
+   read only the objects a pane needs; do not aggregate them into one app-state
+   object. Drawing helpers take explicit narrow slice parameters (`&mut
+   AppShellState`, `&mut AppTimelineState`, `&mut AppEditorState`,
+   `&ProjectDoc`, `&TransportView`, `&MetersView`, `&EngineView`,
+   `&DeviceRegistry`, `&WaveformCache`). Local view state (scroll offsets,
+   hover/drag scratch, panel sizes) is owned by the extension that draws it,
+   not stored in shared UI state. Never use `ctx.state`, thread-locals,
+   raw-pointer scoped state, `HostUiContext`, or another state registry.
 4. **No macros.** Do not add macros to Notwig. This includes draw-state
    helpers, extension-call wrappers, layout shorthands, and replacements for
    removed macros. Call extensions and state points directly and write the

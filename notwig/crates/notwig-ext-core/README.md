@@ -48,17 +48,19 @@ and extension-boundary glue (ABI, manifests, panel frames).
 
 ## Application state
 
-The host seeds state through per-domain slice extension points. Document, UI,
-and registry slices are `AppDocumentEp` (`ProjectDoc`), `AppUiStateEp`
-(`AppUiState`), and `AppDeviceRegistryEp` (`DeviceRegistry`). Runtime data is
-split into `AppTransportEp`, `AppMetersEp`, `AppAudioFilesEp`,
-`AppAudioSettingsEp`, `AppEngineEp`, `AppDspEp`, `AppProjectEp`,
-`AppRecordingTakesEp`, `AppClipboardEp`, `AppExtensionsEp`,
-`AppExtensionIconsEp`, and `AppExtensionIndexEp`. Waveform caches are a separate
-slice served by `AppWaveformsEp`. Extensions fetch only the slices they need,
-pass explicit slice references to drawing helpers, and save only the slices
+The host owns a shared `StateStore`. Every state responsibility is its own
+object declared by the Notwig pack with `pack.defines_state::<T>()` and fetched
+by extensions through `cx.state::<T>()`. The objects are the document
+(`ProjectDoc`), the device registry, waveform cache, the runtime slices
+(`TransportView`, `MetersView`, `AudioFilesView`, `AudioSettingsView`,
+`EngineView`, `DspAnalysisView`, `ProjectRuntimeView`, `RecordingTakesView`,
+`Clipboard`, `ExtensionsView`, `ExtensionIconsView`, `ExtensionIndexView`), and
+the UI slices (`AppShellState`, `AppTimelineState`, `AppEditorState`,
+`AppCommandState`, `AppSettingsState`, `AppRenderState`, `AppProjectPickerState`,
+`AppAnalyzerState`, `AppDebugState`). Panes fetch only the objects they need,
+pass explicit slice references to drawing helpers, and return only the objects
 they changed. Local view state such as scroll offsets belongs to the owning
-extension rather than the shared UI slice.
+extension rather than shared state.
 `UiBuilder` supplies the input snapshot, style and clip rectangle. State is
 never passed through thread-local, raw-pointer, `ctx.state`, or scoped frame
 bridges.

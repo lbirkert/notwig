@@ -2806,6 +2806,7 @@ name = "teilbar-ext"
 version = "1.0.0"
 dependencies = [
  "bitcode",
+ "parking_lot",
  "postcard",
  "serde",
  "serde_json",
