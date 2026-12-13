@@ -6,7 +6,9 @@
 use crate::PACK;
 use crate::app::TOP_BAR_HEIGHT;
 use crate::shell::intent::UiIntent;
-use crate::state::{AppRenderState, AppShellState, EngineView, MetersView, TransportView};
+use crate::state::{
+    AppRenderState, AppShellState, EngineView, MetersView, ProjectRuntimeView, TransportView,
+};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ProjectDoc;
 use notwig_ui::shell_widgets::icons::Icon;
@@ -39,6 +41,7 @@ impl TopBar for CoreTopBar {
         let transport = crate::state::take::<crate::state::TransportView>(cx);
         let engine = crate::state::take::<crate::state::EngineView>(cx);
         let meters = crate::state::take::<crate::state::MetersView>(cx);
+        let project = crate::state::take::<crate::state::ProjectRuntimeView>(cx);
         let mut shell = crate::state::take::<crate::state::AppShellState>(cx);
         let mut render = crate::state::take::<crate::state::AppRenderState>(cx);
         self.draw_pane(
@@ -49,6 +52,7 @@ impl TopBar for CoreTopBar {
             &transport,
             &engine,
             &meters,
+            &project,
         );
         crate::state::store(cx, shell);
         crate::state::store(cx, render);
@@ -78,6 +82,7 @@ impl CoreTopBar {
         transport: &TransportView,
         engine: &EngineView,
         meters: &MetersView,
+        project: &ProjectRuntimeView,
     ) {
         let width = ui.available_size().x;
 
@@ -348,7 +353,7 @@ impl CoreTopBar {
             if ui.input().key_escape {
                 state.top_file_open = false;
             } else {
-                file_menu(ui, state, render, doc, file_response.rect);
+                file_menu(ui, state, render, doc, project, file_response.rect);
             }
         }
     }

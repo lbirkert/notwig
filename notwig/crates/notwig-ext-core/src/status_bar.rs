@@ -90,7 +90,7 @@ impl CoreStatusBar {
                     false,
                 );
                 if info.hovered() {
-                    notwig_ui::widgets::tooltip(ui, &info, "Show or hide the info panel");
+                    notwig_ui::widgets::tooltip(ui, &info, "Selection info");
                 }
                 if info.pressed() {
                     state.shell.show_info = !state.shell.show_info;
@@ -106,7 +106,7 @@ impl CoreStatusBar {
                     false,
                 );
                 if device.hovered() {
-                    notwig_ui::widgets::tooltip(ui, &device, "Show or hide the device editor");
+                    notwig_ui::widgets::tooltip(ui, &device, "Toggle device editor");
                 }
                 if device.pressed() {
                     state.editors.toggle_device_editor(&mut state.shell);
@@ -124,22 +124,30 @@ impl CoreStatusBar {
                     false,
                 );
                 if clip.hovered() {
-                    notwig_ui::widgets::tooltip(ui, &clip, "Show or hide the clip editor");
+                    notwig_ui::widgets::tooltip(ui, &clip, "Toggle clip / MIDI editor");
                 }
                 if clip.pressed() {
                     state
                         .timeline
                         .toggle_clip_editor(&mut state.shell, &mut state.editors, doc);
                 }
-                vertical_separator(ui, 24.0);
-                let (action, id) = if device_open {
-                    ("Hide Device Editor", "status.hide_device")
+                ui.spacer(vec2(12.0, 0.0));
+                let (action, id, tooltip) = if device_open {
+                    (
+                        "Hide Device Editor",
+                        "status.hide_device",
+                        "Close the device editor",
+                    )
                 } else {
-                    ("Show Device Editor", "status.show_device")
+                    (
+                        "Show Device Editor",
+                        "status.show_device",
+                        "Open the device editor",
+                    )
                 };
                 let action_response = action_button(ui, id, action);
                 if action_response.hovered() {
-                    notwig_ui::widgets::tooltip(ui, &action_response, action);
+                    notwig_ui::widgets::tooltip(ui, &action_response, tooltip);
                 }
                 if action_response.pressed() {
                     state.editors.toggle_device_editor(&mut state.shell);

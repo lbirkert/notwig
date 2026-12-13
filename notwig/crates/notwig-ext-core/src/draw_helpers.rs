@@ -174,19 +174,24 @@ pub(crate) fn file_menu(
     state: &mut AppShellState,
     render: &mut AppRenderState,
     doc: &ProjectDoc,
+    project: &ProjectRuntimeView,
     anchor: Rect,
 ) {
-    let options = [
-        ("top.file.new", "New Project", UiIntent::NewProject),
-        ("top.file.open", "Open Project", UiIntent::OpenProject),
-        ("top.file.save", "Save Project", UiIntent::Save),
-        ("top.file.save_as", "Save As", UiIntent::SaveAs),
-        ("top.file.import", "Import Audio", UiIntent::ImportAudio),
-        ("top.file.quit", "Quit", UiIntent::Quit),
-    ];
+    const WIDTH: f32 = 210.0;
+    const ROW: f32 = 20.0;
+    const PAD: f32 = 4.0;
+    let recent_rows = project.recent_projects.len().max(1) as f32;
+    let recent_height = recent_rows * ROW + PAD * 2.0;
+    let separator_height = 7.0;
+    let row_count = if cfg!(target_arch = "wasm32") {
+        8.0
+    } else {
+        7.0
+    };
+    let menu_height = PAD * 2.0 + row_count * ROW + separator_height;
     let rect = Rect::from_min_size(
         egui::pos2(anchor.left(), anchor.bottom()),
-        vec2(210.0, options.len() as f32 * 24.0 + 8.0),
+        vec2(WIDTH, menu_height),
     );
     let mut list = ui.child_at(rect);
     list.paint_rect_filled(
@@ -200,29 +205,245 @@ pub(crate) fn file_menu(
         1.0,
         4.0,
     );
-    for (id, label, intent) in options {
-        if list.button_with_id(id, label).pressed() {
+    let mut y = PAD;
+    let mut recent_open = state.top_file_recent_open;
+    let recent = file_menu_row(
+        &mut list,
+        "top.file.recent",
+        Icon::History,
+        "Recent Projects",
+        WIDTH,
+        y,
+        true,
+    );
+    if recent.hovered() {
+        recent_open = true;
+    }
+    if recent.pressed() {
+        recent_open = !recent_open;
+    }
+    if recent_open {
+        let sub_rect = Rect::from_min_size(Pos2::new(WIDTH, y), vec2(200.0, recent_height));
+        let mut sub = list.child_at(sub_rect);
+        sub.paint_rect_filled(
+            Rect::from_min_size(Pos2::ZERO, sub_rect.size()),
+            color32(crate::shell::theme::PANEL),
+            4.0,
+        );
+        sub.paint_rect_stroke(
+            Rect::from_min_size(Pos2::ZERO, sub_rect.size()),
+            color32(crate::shell::theme::GRID),
+            1.0,
+            4.0,
+        );
+        let mut sub_y = PAD;
+        if project.recent_projects.is_empty() {
+            file_menu_row(
+                &mut sub,
+                "top.file.recent.empty",
+                Icon::History,
+                "No recent projects",
+                200.0,
+                sub_y,
+                false,
+            );
+        } else {
+            for recent in &project.recent_projects {
+                let row = file_menu_row(
+                    &mut sub,
+                    format!("top.file.recent.{}", recent.key),
+                    Icon::History,
+                    &recent.label,
+                    200.0,
+                    sub_y,
+                    false,
+                );
+                if row.pressed() {
+                    state.emit(UiIntent::OpenProjectNamed(recent.key.clone()));
+                    state.top_file_open = false;
+                    recent_open = false;
+                }
+                sub_y += ROW;
+            }
+        }
+        sub.set_min_size(sub_rect.size());
+        list.overlay(sub, sub_rect);
+    }
+    y += ROW;
+    for (id, icon, label, intent) in [
+        (
+            "top.file.new",
+            Icon::FilePlus,
+            "New Project",
+            UiIntent::NewProject,
+        ),
+        (
+            "top.file.open",
+            Icon::FolderOpen,
+            "Open Project",
+            UiIntent::OpenProject,
+        ),
+        ("top.file.save", Icon::Save, "Save Project", UiIntent::Save),
+        (
+            "top.file.save_as",
+            Icon::SaveAll,
+            "Save As",
+            UiIntent::SaveAs,
+        ),
+    ] {
+        if file_menu_row(&mut list, id, icon, label, WIDTH, y, false).pressed() {
             state.emit(intent);
             state.top_file_open = false;
         }
+        y += ROW;
     }
-    list.set_min_size(rect.size());
-    if list
-        .button_with_id("top.file.settings", "Settings")
+    if cfg!(target_arch = "wasm32") {
+        if file_menu_row(
+            &mut list,
+            "top.file.download",
+            Icon::Download,
+            "Download Project",
+            WIDTH,
+            y,
+            false,
+        )
         .pressed()
+        {
+            state.emit(UiIntent::DownloadProject);
+            state.top_file_open = false;
+        }
+        y += ROW;
+    }
+    list.paint_rect_filled(
+        Rect::from_min_size(Pos2::new(6.0, y + 3.0), vec2(WIDTH - 12.0, 1.0)),
+        color32(crate::shell::theme::GRID),
+        0.0,
+    );
+    y += separator_height;
+    if file_menu_row(
+        &mut list,
+        "top.file.import",
+        Icon::FileAudio,
+        "Import Audio…",
+        WIDTH,
+        y,
+        false,
+    )
+    .pressed()
+    {
+        state.emit(UiIntent::ImportAudio);
+        state.top_file_open = false;
+    }
+    y += ROW;
+    if file_menu_row(
+        &mut list,
+        "top.file.settings",
+        Icon::Settings,
+        "Settings…",
+        WIDTH,
+        y,
+        false,
+    )
+    .pressed()
     {
         state.open_settings();
         state.top_file_open = false;
     }
-    if list
-        .button_with_id("top.file.render", "Render Mixdown")
-        .pressed()
+    y += ROW;
+    if file_menu_row(
+        &mut list,
+        "top.file.render",
+        Icon::FileDown,
+        "Render Mixdown…",
+        WIDTH,
+        y,
+        false,
+    )
+    .pressed()
     {
         render.open(doc);
         state.render_open = true;
         state.top_file_open = false;
     }
+    state.top_file_recent_open = recent_open;
+    list.set_min_size(rect.size());
     ui.overlay(list, rect);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn file_menu_row(
+    ui: &mut UiBuilder,
+    id: impl Into<String>,
+    icon: Icon,
+    label: &str,
+    width: f32,
+    top: f32,
+    has_submenu: bool,
+) -> notwig_ui::Response {
+    let theme = Theme::default();
+    let size = vec2(width, 20.0);
+    let mut row = ui.stack(Padding::ZERO);
+    row.set_min_size(size);
+    let response = ui.add_with_response(row, id);
+    if response.hovered() {
+        ui.paint_rect_at(
+            Pos2::ZERO,
+            response.rect,
+            Some(theme.grid_strong),
+            None,
+            3.0,
+        );
+    }
+    let icon_color = if response.hovered() {
+        theme.text
+    } else {
+        theme.text_muted
+    };
+    let mut icon_label = ui.stack(Padding::ZERO);
+    icon_label.label_centered(
+        icon.glyph().to_string(),
+        UiTextStyle {
+            font: UiFont {
+                size: 13.0,
+                family: UiFontFamily::Name("Lucide".into()),
+            },
+            color: icon_color,
+        },
+        Vec2::splat(18.0),
+    );
+    ui.overlay(
+        icon_label,
+        Rect::from_min_size(Pos2::new(5.0, top + 1.0), Vec2::splat(18.0)),
+    );
+    let mut text = ui.stack(Padding::ZERO);
+    text.label_left_centered(
+        label,
+        UiTextStyle {
+            font: UiFont::proportional(12.0),
+            color: theme.text,
+        },
+        vec2(width - 27.0, 20.0),
+    );
+    ui.overlay(
+        text,
+        Rect::from_min_size(Pos2::new(27.0, top), vec2(width - 27.0, 20.0)),
+    );
+    if has_submenu {
+        let mut arrow = ui.stack(Padding::ZERO);
+        arrow.label_centered(
+            "›".to_owned(),
+            UiTextStyle {
+                font: UiFont::proportional(11.0),
+                color: theme.text_muted,
+            },
+            vec2(12.0, 20.0),
+        );
+        ui.overlay(
+            arrow,
+            Rect::from_min_size(Pos2::new(width - 20.0, top), vec2(12.0, 20.0)),
+        );
+    }
+    response
 }
 
 pub(crate) fn project_display_name(
