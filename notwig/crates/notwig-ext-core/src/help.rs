@@ -108,21 +108,25 @@ impl CoreHelp {
                             .iter()
                             .filter(|spec| spec.category == category)
                         {
-                            ui.label_with_style(
-                                format!(
-                                    "{}  {} — {}",
+                            ui_scope!(ui.row(8.0, Padding::ZERO), {
+                                ui.label_with_style(
                                     crate::help::binding_label(
                                         &state.commands.shortcuts,
-                                        spec.command
+                                        spec.command,
                                     ),
-                                    spec.label,
-                                    spec.description
-                                ),
-                                UiTextStyle {
-                                    font: UiFont::proportional(12.0),
-                                    color: theme.text,
-                                },
-                            );
+                                    UiTextStyle {
+                                        font: UiFont::monospace(11.0),
+                                        color: theme.accent,
+                                    },
+                                );
+                                ui.label_with_style(
+                                    format!("{} — {}", spec.label, spec.description),
+                                    UiTextStyle {
+                                        font: UiFont::proportional(12.0),
+                                        color: theme.text,
+                                    },
+                                );
+                            });
                         }
                     }
                     ui.separator();
@@ -155,13 +159,22 @@ impl CoreHelp {
                             "Drag gain/frequency; handle adjusts Q/frequency",
                         ),
                     ] {
-                        ui.label_with_style(
-                            format!("{key}: {action}"),
-                            UiTextStyle {
-                                font: UiFont::proportional(12.0),
-                                color: theme.text_muted,
-                            },
-                        );
+                        ui_scope!(ui.row(8.0, Padding::ZERO), {
+                            ui.label_with_style(
+                                key,
+                                UiTextStyle {
+                                    font: UiFont::monospace(11.0),
+                                    color: theme.accent,
+                                },
+                            );
+                            ui.label_with_style(
+                                action,
+                                UiTextStyle {
+                                    font: UiFont::proportional(12.0),
+                                    color: theme.text_muted,
+                                },
+                            );
+                        });
                     }
                 });
                 *self.scroll.lock().unwrap() = help_scroll;
