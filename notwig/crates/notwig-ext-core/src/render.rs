@@ -35,7 +35,7 @@ impl Render for CoreRender {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let doc = crate::state::take::<notwig_core::ProjectDoc>(cx);
+        let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
         let mut state = RenderUi {
             shell: crate::state::take::<crate::state::AppShellState>(cx),
             render: crate::state::take::<crate::state::AppRenderState>(cx),

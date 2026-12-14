@@ -113,6 +113,7 @@ pub struct NotwigApp {
     workspace: Workspace,
     startup_splash: StartupSplash,
     ui: AppUiState,
+    ui_host: Option<teilbar_ui::UiHost>,
     registry: notwig_core::dsp::DeviceRegistry,
     extensions: crate::extensions::ExtensionManager,
     #[cfg(not(target_arch = "wasm32"))]
@@ -259,6 +260,7 @@ impl NotwigApp {
             workspace,
             startup_splash: StartupSplash::new(),
             ui: AppUiState::default(),
+            ui_host: None,
             registry: notwig_core::dsp::stock_registry(),
             extensions,
             audio: None,
@@ -316,6 +318,7 @@ impl NotwigApp {
             workspace,
             startup_splash: StartupSplash::new(),
             ui: AppUiState::default(),
+            ui_host: None,
             registry: notwig_core::dsp::stock_registry(),
             extensions: crate::extensions::ExtensionManager::load(),
             audio: None,
@@ -902,7 +905,10 @@ impl eframe::App for NotwigApp {
         state.set(self.ui.analyzer.clone());
         state.set(self.ui.debug.clone());
         state.set((*self.workspace.waveforms).clone());
-        let mut ui_host = teilbar_ui::UiHost::new(ctx.clone());
+        let mut ui_host = self
+            .ui_host
+            .take()
+            .unwrap_or_else(|| teilbar_ui::UiHost::new(ctx.clone()));
         for (key, dark_mode) in [
             (notwig_ui::shell_widgets::brand::DARK_TEXTURE, true),
             (notwig_ui::shell_widgets::brand::LIGHT_TEXTURE, false),
@@ -914,9 +920,9 @@ impl eframe::App for NotwigApp {
         let frame = {
             let rect = ctx.screen_rect();
             ui_host.show(ctx, rect, |builder| {
-                // Teilbar's host installs its own default assets at the start
-                // of `show`; reinstall Notwig's fonts (including Lucide)
-                // before any pane is built.
+                // Install Notwig's fonts (including Lucide) once before any pane
+                // is built. `update_ui_assets` is version-gated, so this is a
+                // cheap no-op on unchanged frames.
                 notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
                 match notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppEp).draw(builder))
                 {
@@ -925,6 +931,7 @@ impl eframe::App for NotwigApp {
                 }
             })
         };
+        self.ui_host = Some(ui_host);
         if let Some(shell) = state.get_mut::<notwig_ext_core::AppShellState>() {
             self.ui.shell = shell.clone();
         }

@@ -33,7 +33,7 @@ impl DspLoad for CoreDspLoad {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let dsp = crate::state::take::<DspAnalysisView>(cx);
+        let dsp = crate::state::read::<DspAnalysisView>(cx);
         let mut ui_state = crate::state::AppUiState {
             shell: crate::state::take::<crate::state::AppShellState>(cx),
             ..Default::default()

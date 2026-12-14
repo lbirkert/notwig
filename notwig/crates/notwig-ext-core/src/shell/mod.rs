@@ -86,13 +86,23 @@ pub use notwig_ui::waveform::{AudioWaveform, WaveformCache};
 
 pub(crate) use notwig_ui::shell_widgets::{drop_target, theme, timeline};
 
+/// Tracks the font-asset version most recently installed by Notwig.
+static INSTALLED_UI_ASSETS: std::sync::Mutex<Option<u64>> = std::sync::Mutex::new(None);
+
 /// Synchronises the guest `UiBuilder` layout engine with the host font metrics.
 pub fn update_ui_assets(pixels_per_point: f32) {
     let version = ((pixels_per_point.max(0.0) * 1000.0).round() as u64).max(1);
+    let mut installed = INSTALLED_UI_ASSETS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if *installed == Some(version) {
+        return;
+    }
     teilbar_ui::update_assets(notwig_ui::shell_widgets::theme::ui_assets(
         version,
         pixels_per_point,
     ));
+    *installed = Some(version);
 }
 
 #[doc(hidden)]

@@ -41,9 +41,9 @@ impl AudioEditor for CoreAudioEditor {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let doc = crate::state::take::<notwig_core::ProjectDoc>(cx);
-        let transport = crate::state::take::<crate::state::TransportView>(cx);
-        let waveforms = crate::state::take::<notwig_ui::waveform::WaveformCache>(cx);
+        let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
+        let transport = crate::state::read::<crate::state::TransportView>(cx);
+        let waveforms = crate::state::read::<notwig_ui::waveform::WaveformCache>(cx);
         let mut ui_state = AppUiState {
             shell: crate::state::take::<crate::state::AppShellState>(cx),
             timeline: crate::state::take::<crate::state::AppTimelineState>(cx),
@@ -64,9 +64,9 @@ impl crate::audio_editor_bottom_panel::AudioEditorBottomPanel for CoreAudioEdito
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let doc = crate::state::take::<notwig_core::ProjectDoc>(cx);
-        let transport = crate::state::take::<crate::state::TransportView>(cx);
-        let waveforms = crate::state::take::<notwig_ui::waveform::WaveformCache>(cx);
+        let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
+        let transport = crate::state::read::<crate::state::TransportView>(cx);
+        let waveforms = crate::state::read::<notwig_ui::waveform::WaveformCache>(cx);
         let mut ui_state = AppUiState {
             shell: crate::state::take::<crate::state::AppShellState>(cx),
             timeline: crate::state::take::<crate::state::AppTimelineState>(cx),

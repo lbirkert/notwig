@@ -30,9 +30,9 @@ impl CommandPalette for CoreCommandPalette {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let doc = crate::state::take::<notwig_core::ProjectDoc>(cx);
-        let transport = crate::state::take::<crate::state::TransportView>(cx);
-        let dsp = crate::state::take::<crate::state::DspAnalysisView>(cx);
+        let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
+        let transport = crate::state::read::<crate::state::TransportView>(cx);
+        let dsp = crate::state::read::<crate::state::DspAnalysisView>(cx);
         let mut ui_state = crate::state::AppUiState {
             shell: crate::state::take::<crate::state::AppShellState>(cx),
             timeline: crate::state::take::<crate::state::AppTimelineState>(cx),

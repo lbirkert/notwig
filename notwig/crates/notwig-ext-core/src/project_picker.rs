@@ -37,7 +37,7 @@ impl ProjectPicker for CoreProjectPicker {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let project = crate::state::take::<crate::state::ProjectRuntimeView>(cx);
+        let project = crate::state::read::<crate::state::ProjectRuntimeView>(cx);
         let mut state = ProjectPickerUi {
             shell: crate::state::take::<crate::state::AppShellState>(cx),
             picker: crate::state::take::<crate::state::AppProjectPickerState>(cx),

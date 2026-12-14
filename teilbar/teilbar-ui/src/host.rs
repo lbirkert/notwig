@@ -222,8 +222,8 @@ impl UiHost {
         rect: Rect,
         draw: impl FnOnce(UiBuilder) -> UiBuilder,
     ) -> UiHostFrame {
-        update_assets(default_assets(context.pixels_per_point()));
         let mut input = Self::input(context);
+
         let replay = self.state.pending_click.take();
         if let Some(id) = &replay {
             tracing::info!("ui: replaying collapsed click for {id}");

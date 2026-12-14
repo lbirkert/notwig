@@ -30,12 +30,12 @@ impl App for CoreApp {
     ) -> Result<UiBuilder, ExtensionError> {
         let mut root = root;
         let trace = cx.call_trace();
-        let doc = crate::state::take::<notwig_core::ProjectDoc>(cx);
-        let transport = crate::state::take::<crate::state::TransportView>(cx);
-        let audio_files = crate::state::take::<crate::state::AudioFilesView>(cx);
-        let clipboard = crate::state::take::<notwig_core::Clipboard>(cx);
-        let dsp = crate::state::take::<crate::state::DspAnalysisView>(cx);
-        let audio_settings = crate::state::take::<crate::state::AudioSettingsView>(cx);
+        let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
+        let transport = crate::state::read::<crate::state::TransportView>(cx);
+        let audio_files = crate::state::read::<crate::state::AudioFilesView>(cx);
+        let clipboard = crate::state::read::<notwig_core::Clipboard>(cx);
+        let dsp = crate::state::read::<crate::state::DspAnalysisView>(cx);
+        let audio_settings = crate::state::read::<crate::state::AudioSettingsView>(cx);
         let mut ui = crate::state::AppUiState {
             shell: crate::state::take::<crate::state::AppShellState>(cx),
             timeline: crate::state::take::<crate::state::AppTimelineState>(cx),
@@ -218,7 +218,7 @@ impl App for CoreApp {
                 }
                 let mut shell = crate::state::take::<crate::state::AppShellState>(cx);
                 let mut debug = crate::state::take::<crate::state::AppDebugState>(cx);
-                let engine = crate::state::take::<crate::state::EngineView>(cx);
+                let engine = crate::state::read::<crate::state::EngineView>(cx);
                 let render_state = crate::state::take::<crate::state::AppRenderState>(cx);
                 let render_progress = render_state.render_progress;
                 crate::app::layout::overlays(root, &mut shell, render_progress, &engine);

@@ -37,11 +37,11 @@ impl TopBar for CoreTopBar {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let doc = crate::state::take::<notwig_core::ProjectDoc>(cx);
-        let transport = crate::state::take::<crate::state::TransportView>(cx);
-        let engine = crate::state::take::<crate::state::EngineView>(cx);
-        let meters = crate::state::take::<crate::state::MetersView>(cx);
-        let project = crate::state::take::<crate::state::ProjectRuntimeView>(cx);
+        let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
+        let transport = crate::state::read::<crate::state::TransportView>(cx);
+        let engine = crate::state::read::<crate::state::EngineView>(cx);
+        let meters = crate::state::read::<crate::state::MetersView>(cx);
+        let project = crate::state::read::<crate::state::ProjectRuntimeView>(cx);
         let mut shell = crate::state::take::<crate::state::AppShellState>(cx);
         let mut render = crate::state::take::<crate::state::AppRenderState>(cx);
         self.draw_pane(

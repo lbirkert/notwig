@@ -59,6 +59,17 @@ pub fn take<T: ExtensionState + Default>(cx: &ExtensionContext) -> T {
     std::mem::take(&mut *state)
 }
 
+/// Clones a state object for read-only use without emptying the shared slot.
+///
+/// Use this for projection/document slices that must remain visible to later
+/// extensions in the same frame.
+pub fn read<T: ExtensionState + Clone>(cx: &ExtensionContext) -> T {
+    let state = cx
+        .state::<T>()
+        .unwrap_or_else(|| panic!("extension state {} is not registered", T::state_id()));
+    (*state).clone()
+}
+
 /// Puts a state object back into the shared store after a draw call.
 pub fn store<T: ExtensionState>(cx: &ExtensionContext, value: T) {
     let mut state = cx

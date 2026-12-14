@@ -37,9 +37,9 @@ impl Settings for CoreSettings {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let audio_settings = crate::state::take::<crate::state::AudioSettingsView>(cx);
-        let extensions = crate::state::take::<crate::state::ExtensionsView>(cx);
-        let extension_index = crate::state::take::<crate::state::ExtensionIndexView>(cx);
+        let audio_settings = crate::state::read::<crate::state::AudioSettingsView>(cx);
+        let extensions = crate::state::read::<crate::state::ExtensionsView>(cx);
+        let extension_index = crate::state::read::<crate::state::ExtensionIndexView>(cx);
         let mut ui_state = AppUiState {
             shell: crate::state::take::<crate::state::AppShellState>(cx),
             settings: crate::state::take::<crate::state::AppSettingsState>(cx),

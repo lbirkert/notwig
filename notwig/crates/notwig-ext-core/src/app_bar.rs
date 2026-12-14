@@ -32,8 +32,8 @@ impl AppBar for CoreAppBar {
         cx: &ExtensionContext,
         mut ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let doc = crate::state::take::<notwig_core::ProjectDoc>(cx);
-        let project = crate::state::take::<crate::state::ProjectRuntimeView>(cx);
+        let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
+        let project = crate::state::read::<crate::state::ProjectRuntimeView>(cx);
         let mut shell = crate::state::take::<crate::state::AppShellState>(cx);
         self.draw_pane(&mut ui, &mut shell, &doc, &project, cx.platform());
         crate::state::store(cx, shell);

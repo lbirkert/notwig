@@ -69,10 +69,10 @@ impl Sidebar for CoreSidebar {
         cx: &ExtensionContext,
         ui: UiBuilder,
     ) -> Result<UiBuilder, ExtensionError> {
-        let doc = crate::state::take::<notwig_core::ProjectDoc>(cx);
-        let meters = crate::state::take::<crate::state::MetersView>(cx);
-        let audio_settings = crate::state::take::<crate::state::AudioSettingsView>(cx);
-        let registry = crate::state::take::<notwig_core::dsp::DeviceRegistry>(cx);
+        let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
+        let meters = crate::state::read::<crate::state::MetersView>(cx);
+        let audio_settings = crate::state::read::<crate::state::AudioSettingsView>(cx);
+        let registry = crate::state::read::<notwig_core::dsp::DeviceRegistry>(cx);
         let mut ui_state = AppUiState {
             shell: crate::state::take::<crate::state::AppShellState>(cx),
             timeline: crate::state::take::<crate::state::AppTimelineState>(cx),
