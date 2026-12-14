@@ -499,6 +499,10 @@ impl CoreSettings {
                                     .cloned()
                                     .collect();
                                 for extension in filtered {
+                                    let index_entry = extension_index
+                                        .entries
+                                        .iter()
+                                        .find(|entry| entry.id == extension.id);
                                     content.label_with_style(
                                         format!(
                                             "{} · {} · v{} · {} device(s) · {:?}",
@@ -593,8 +597,86 @@ impl CoreSettings {
                                                 },
                                             );
                                         }
+                                        if let Some(entry) = index_entry
+                                            && entry.version != extension.version
+                                            && content
+                                                .button_with_id(
+                                                    format!(
+                                                        "settings.extensions.update.{}",
+                                                        extension.id
+                                                    ),
+                                                    format!("Update to v{}", entry.version),
+                                                )
+                                                .pressed()
+                                        {
+                                            state.emit(
+                                                crate::shell::intent::UiIntent::InstallExtensionFromIndex {
+                                                    id: extension.id.clone(),
+                                                },
+                                            );
+                                        }
                                     });
                                     content.separator();
+                                }
+                                if filter != 2 {
+                                    let available: Vec<_> = extension_index
+                                        .entries
+                                        .iter()
+                                        .filter(|entry| {
+                                            !extensions
+                                                .extensions
+                                                .iter()
+                                                .any(|extension| extension.id == entry.id)
+                                        })
+                                        .cloned()
+                                        .collect();
+                                    if !available.is_empty() {
+                                        content.label_with_style(
+                                            "Available from index",
+                                            UiTextStyle {
+                                                font: UiFont::proportional(12.0),
+                                                color: theme.text_muted,
+                                            },
+                                        );
+                                    }
+                                    for entry in available {
+                                        content.label_with_style(
+                                            format!(
+                                                "{} · {} · v{} · {} device(s)",
+                                                entry.name,
+                                                entry.vendor,
+                                                entry.version,
+                                                entry.devices.len()
+                                            ),
+                                            UiTextStyle {
+                                                font: UiFont::proportional(12.0),
+                                                color: theme.text,
+                                            },
+                                        );
+                                        if let Some(description) = &entry.description {
+                                            content.label_with_style(
+                                                description.clone(),
+                                                UiTextStyle {
+                                                    font: UiFont::proportional(11.0),
+                                                    color: theme.text_muted,
+                                                },
+                                            );
+                                        }
+                                        if content
+                                            .button_with_id(
+                                                format!("settings.extensions.install.{}", entry.id),
+                                                "Install",
+                                            )
+                                            .pressed()
+                                        {
+                                            state.emit(
+                                                crate::shell::intent::UiIntent::InstallExtensionFromIndex {
+                                                    id: entry.id.clone(),
+                                                },
+                                            );
+                                        }
+                                        content.separator();
+                                    }
                                 }
                             }
                         }
