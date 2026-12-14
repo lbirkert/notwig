@@ -118,6 +118,13 @@ impl CoreRender {
                     .copied()
                     .unwrap_or((format_initial, false));
                 let mut formats = ui.row(6.0, Padding::ZERO);
+                formats.label_with_style(
+                    "File format",
+                    UiTextStyle {
+                        font: UiFont::proportional(12.0),
+                        color: theme.text_muted,
+                    },
+                );
                 let _ = teilbar_ui::widgets::combo_box_sized(
                     &mut formats,
                     "render.format",
@@ -140,14 +147,19 @@ impl CoreRender {
                     .combo_states
                     .insert("render.format".to_owned(), (format_index, format_open));
                 let depths: &[(ExportBitDepth, &str)] = match state.render.render_options.format {
-                    ExportFormat::Wav | ExportFormat::Aiff => &[
-                        (ExportBitDepth::Int16, "16-bit"),
-                        (ExportBitDepth::Int24, "24-bit"),
+                    ExportFormat::Wav => &[
+                        (ExportBitDepth::Int16, "16-bit PCM"),
+                        (ExportBitDepth::Int24, "24-bit PCM"),
                         (ExportBitDepth::Float32, "32-bit float"),
                     ],
+                    ExportFormat::Aiff => &[
+                        (ExportBitDepth::Int16, "16-bit PCM"),
+                        (ExportBitDepth::Int24, "24-bit PCM"),
+                        (ExportBitDepth::Float32, "32-bit PCM"),
+                    ],
                     ExportFormat::Flac => &[
-                        (ExportBitDepth::Int16, "16-bit"),
-                        (ExportBitDepth::Int24, "24-bit"),
+                        (ExportBitDepth::Int16, "16-bit PCM"),
+                        (ExportBitDepth::Int24, "24-bit PCM"),
                     ],
                     ExportFormat::Mp3 | ExportFormat::Ogg => &[],
                 };
@@ -164,6 +176,13 @@ impl CoreRender {
                         .copied()
                         .unwrap_or((depth_initial, false));
                     ui_scope!(ui.row(6.0, Padding::ZERO), {
+                        ui.label_with_style(
+                            "Bit depth",
+                            UiTextStyle {
+                                font: UiFont::proportional(12.0),
+                                color: theme.text_muted,
+                            },
+                        );
                         let _ = teilbar_ui::widgets::combo_box_sized(
                             ui,
                             "render.depth",
