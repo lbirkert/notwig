@@ -814,6 +814,27 @@ impl CoreArranger {
                 });
             }
             let meter_size = vec2(12.0, 12.0);
+            let mut menu = strip.stack(Padding::ZERO);
+            let menu_size = vec2(18.0, 12.0);
+            menu.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, menu_size), theme.grid, 3.0);
+            menu.label_centered(
+                crate::shell::Icon::Menu.glyph().to_string(),
+                UiTextStyle {
+                    font: UiFont {
+                        size: 10.0,
+                        family: UiFontFamily::Name("Lucide".into()),
+                    },
+                    color: theme.text_muted,
+                },
+                menu_size,
+            );
+            menu.set_min_size(menu_size);
+            let menu_response =
+                strip.add_with_response(menu, format!("arranger.track.{}.automation", track.id));
+            if menu_response.pressed() && !state.automation_visible_tracks.remove(track_id) {
+                state.automation_visible_tracks.insert(*track_id);
+            }
+            notwig_ui::widgets::tooltip(&mut strip, &menu_response, "Show active automation lanes");
             ui_scope!(strip.stack(Padding::ZERO), {
                 strip.paint_rect_filled(
                     Rect::from_min_size(Pos2::ZERO, meter_size),
