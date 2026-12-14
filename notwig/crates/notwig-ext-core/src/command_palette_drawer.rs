@@ -155,7 +155,7 @@ impl CommandPaletteView<'_> {
         let screen = ui.clip_rect();
         let rect = egui::Rect::from_min_size(
             egui::pos2(screen.center().x - 260.0, screen.top() + 72.0),
-            egui::vec2(520.0, 360.0),
+            egui::vec2(520.0, 372.0),
         );
         let mut panel = ui.child_at(rect);
         let background = egui::Rect::from_min_size(egui::Pos2::ZERO, rect.size());
@@ -167,6 +167,8 @@ impl CommandPaletteView<'_> {
             state.focus_requested = true;
         }
         let _ = notwig_ui::widgets::text_edit(&mut panel, "palette.query", &mut state.query);
+        panel.add_space(6.0);
+        panel.separator();
 
         let close = panel.input().key_escape;
         let mut run_builtin = None;
@@ -205,17 +207,17 @@ impl CommandPaletteView<'_> {
             }
         }
 
-        // Keep the selected row inside the 280 px viewport.
+        // Keep the selected row inside the 300 px viewport.
         let row_height = 22.0;
         let selected_top = state.selected as f32 * row_height;
         let selected_bottom = selected_top + row_height;
         if selected_top < state.scroll.y {
             state.scroll.y = selected_top;
-        } else if selected_bottom > state.scroll.y + 280.0 {
-            state.scroll.y = selected_bottom - 280.0;
+        } else if selected_bottom > state.scroll.y + 300.0 {
+            state.scroll.y = selected_bottom - 300.0;
         }
         let mut scroll = state.scroll;
-        notwig_ui::widgets::scroll_area(&mut panel, "palette.list", &mut scroll, 280.0, |list| {
+        notwig_ui::widgets::scroll_area(&mut panel, "palette.list", &mut scroll, 300.0, |list| {
             if commands.is_empty() {
                 list.label_with_style(
                     "No matching commands.",
