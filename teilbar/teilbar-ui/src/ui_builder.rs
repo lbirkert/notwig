@@ -404,7 +404,7 @@ impl Sense {
 }
 
 /// One file involved in an OS drag-and-drop gesture.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct UiFileDrag {
     /// Path on the local filesystem, when available.
     pub path: Option<std::path::PathBuf>,
@@ -472,10 +472,10 @@ pub struct UiInput {
     #[serde(default)]
     pub pressed_keys: Vec<egui::Key>,
     /// Files currently hovering over the window during an OS drag.
-    #[serde(skip)]
+    #[serde(default)]
     pub hovered_files: Vec<UiFileDrag>,
     /// Files dropped on the window this frame.
-    #[serde(skip)]
+    #[serde(default)]
     pub dropped_files: Vec<UiFileDrag>,
     /// Widget id currently captured by a drag, if any.
     pub active_id: Option<String>,

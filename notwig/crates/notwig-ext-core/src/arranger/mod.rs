@@ -582,7 +582,6 @@ impl CoreArranger {
             let header_rect =
                 Rect::from_min_size(Pos2::new(area.left(), y), vec2(header_width, ROW_HEIGHT));
             let selected = state.timeline.selection.tracks.contains(track_id);
-            let inactive = !track.active;
             let mut header = canvas.child_at(header_rect);
             header.paint_rect_filled(
                 Rect::from_min_size(Pos2::ZERO, header_rect.size()),
@@ -593,59 +592,36 @@ impl CoreArranger {
                 },
                 0.0,
             );
-            if selected {
-                header.paint_rect_stroke(
-                    Rect::from_min_size(Pos2::ZERO, header_rect.size()),
-                    theme.accent,
-                    1.0,
-                    0.0,
-                );
-            }
-            let strip_color = track.color.map_or_else(
-                || match track.kind {
-                    notwig_core::TrackKind::Audio => theme.clip_audio,
-                    notwig_core::TrackKind::Instrument => theme.clip_midi,
-                    notwig_core::TrackKind::Group => theme.accent_dim,
-                    notwig_core::TrackKind::BusFx => theme.grid_strong,
-                    notwig_core::TrackKind::Master => theme.selection,
-                },
-                |color| UiColor::rgba(color.r, color.g, color.b, color.a),
-            );
+            let strip_color = resolved_track_color(doc, &track, &theme);
             header.paint_rect_filled(
-                Rect::from_min_size(Pos2::ZERO, vec2(4.0, header_rect.height())),
-                if inactive {
-                    UiColor::rgba(strip_color.r, strip_color.g, strip_color.b, 110)
-                } else {
-                    strip_color
-                },
+                Rect::from_min_size(
+                    Pos2::new(*depth as f32 * 4.0, 0.0),
+                    vec2(4.0, header_rect.height()),
+                ),
+                strip_color,
                 0.0,
             );
             let mut parent = forest.parent_of(*track_id);
-            let mut level = 0;
+            let mut remaining = *depth;
             while let Some(parent_id) = parent {
+                if remaining == 0 {
+                    break;
+                }
+                remaining -= 1;
                 if let Some(parent_track) = doc.tracks.get(&parent_id) {
-                    let strip = parent_track.color.map_or_else(
-                        || match parent_track.kind {
-                            notwig_core::TrackKind::Audio => theme.clip_audio,
-                            notwig_core::TrackKind::Instrument => theme.clip_midi,
-                            notwig_core::TrackKind::Group => theme.accent_dim,
-                            notwig_core::TrackKind::BusFx => theme.grid_strong,
-                            notwig_core::TrackKind::Master => theme.selection,
-                        },
-                        |color| UiColor::rgba(color.r, color.g, color.b, 170),
-                    );
                     header.paint_rect_filled(
                         Rect::from_min_size(
-                            Pos2::new(6.0 + level as f32 * 8.0, 0.0),
-                            vec2(2.0, header_rect.height()),
+                            Pos2::new(remaining as f32 * 4.0, 0.0),
+                            vec2(4.0, header_rect.height()),
                         ),
-                        strip,
+                        resolved_track_color(doc, parent_track, &theme),
                         0.0,
                     );
                 }
                 parent = forest.parent_of(parent_id);
-                level += 1;
             }
+            let header_content_width =
+                (header_width - (8.0 + *depth as f32 * 10.0) - 8.0).max(40.0);
             let mut content = header.column(
                 2.0,
                 Padding {
@@ -690,32 +666,30 @@ impl CoreArranger {
                         size: 14.0,
                         family: UiFontFamily::Name("Lucide".into()),
                     },
-                    color: if inactive {
-                        theme.text_muted
-                    } else if selected {
-                        theme.accent
-                    } else {
-                        theme.text
-                    },
+                    color: strip_color,
                 },
             );
             let name_style = UiTextStyle {
                 font: UiFont::proportional(13.0),
-                color: if inactive {
-                    theme.text_muted
+                color: if selected {
+                    UiColor::rgb(255, 255, 255)
                 } else {
-                    theme.text
+                    theme.text_muted
                 },
             };
-            let name = clipped_name(&header_row, &track.name, &name_style, 52.0);
+            let name_max = (header_content_width - 12.0 - 14.0 - 3.0 * 18.0 - 68.0).max(16.0);
+            let name = clipped_name(&header_row, &track.name, &name_style, name_max);
+            let name_width = header_row.measure_text(&name, &name_style, f32::INFINITY).x;
             header_row.label_with_style(name, name_style);
-            header_row.spacer(vec2(50.0, 0.0));
+            let fixed = 12.0 + 14.0 + name_width + 3.0 * 18.0;
+            let spacer = (header_content_width - fixed - 6.0 * 4.0).max(4.0);
+            header_row.spacer(vec2(spacer, 0.0));
             let arm = track_toggle(
                 &mut header_row,
                 format!("arranger.track.{}.arm", track.id),
                 "R",
                 track.record_armed,
-                theme.playhead,
+                UiColor::rgb(150, 48, 48),
                 &theme,
             );
             if arm.pressed() {
@@ -778,24 +752,9 @@ impl CoreArranger {
                 if track.mixer.mute { "Unmute" } else { "Mute" },
             );
             content.add(header_row);
-            content.label_with_style(
-                track.kind.name().to_owned(),
-                UiTextStyle {
-                    font: UiFont::proportional(10.0),
-                    color: if inactive {
-                        UiColor::rgba(
-                            theme.text_muted.r,
-                            theme.text_muted.g,
-                            theme.text_muted.b,
-                            150,
-                        )
-                    } else {
-                        theme.text_muted
-                    },
-                },
-            );
             let mut strip = content.row(4.0, Padding::ZERO);
             strip.spacer(vec2(24.0, 0.0));
+            let fader_width = (header_content_width - 24.0 - 18.0 - 12.0 - 3.0 * 4.0).max(40.0);
             let volume = track.mixer.volume_db.0;
             if let Some(volume) = volume_fader(
                 &mut strip,
@@ -803,6 +762,7 @@ impl CoreArranger {
                 volume,
                 -60.0,
                 6.0,
+                fader_width,
                 &theme,
             ) {
                 state.emit(UiIntent::SetTrackMixer {
@@ -815,7 +775,7 @@ impl CoreArranger {
             }
             let meter_size = vec2(12.0, 12.0);
             let mut menu = strip.stack(Padding::ZERO);
-            let menu_size = vec2(18.0, 12.0);
+            let menu_size = vec2(18.0, 18.0);
             menu.paint_rect_filled(Rect::from_min_size(Pos2::ZERO, menu_size), theme.grid, 3.0);
             menu.label_centered(
                 crate::shell::Icon::Menu.glyph().to_string(),
@@ -2333,6 +2293,27 @@ fn collect_visible_tracks(
     }
 }
 
+fn resolved_track_color(doc: &ProjectDoc, track: &notwig_core::Track, theme: &Theme) -> UiColor {
+    let mut current = Some(track);
+    let mut visited = std::collections::BTreeSet::new();
+    while let Some(candidate) = current {
+        if !visited.insert(candidate.id) {
+            break;
+        }
+        if let Some(color) = candidate.color {
+            return UiColor::rgba(color.r, color.g, color.b, 255);
+        }
+        current = candidate.parent.and_then(|parent| doc.tracks.get(&parent));
+    }
+    match track.kind {
+        notwig_core::TrackKind::Audio => theme.clip_audio,
+        notwig_core::TrackKind::Instrument => theme.clip_midi,
+        notwig_core::TrackKind::Group => UiColor::rgb(116, 120, 136),
+        notwig_core::TrackKind::BusFx => UiColor::rgb(154, 122, 190),
+        notwig_core::TrackKind::Master => theme.accent,
+    }
+}
+
 fn track_kind_icon(kind: notwig_core::TrackKind) -> Icon {
     match kind {
         notwig_core::TrackKind::Audio => Icon::Audio,
@@ -2369,9 +2350,10 @@ fn volume_fader(
     db: f32,
     min_db: f32,
     max_db: f32,
+    width: f32,
     theme: &Theme,
 ) -> Option<f32> {
-    let size = vec2(150.0, 12.0);
+    let size = vec2(width.max(20.0), 15.0);
     let mut fader = ui.stack(Padding::ZERO);
     fader.paint_rect(
         Rect::from_min_size(Pos2::ZERO, size),
@@ -2423,18 +2405,29 @@ fn track_toggle(
     theme: &Theme,
 ) -> teilbar_ui::Response {
     let mut chip = ui.stack(Padding::ZERO);
-    let size = vec2(18.0, 16.0);
+    let size = vec2(18.0, 18.0);
     chip.paint_rect_filled(
         Rect::from_min_size(Pos2::ZERO, size),
-        if active { color } else { theme.panel },
+        if active { color } else { theme.grid },
         3.0,
     );
     chip.paint_rect_stroke(Rect::from_min_size(Pos2::ZERO, size), theme.grid, 1.0, 3.0);
     chip.label_centered(
         label,
         UiTextStyle {
-            font: UiFont::proportional(9.0),
-            color: if active { theme.panel } else { theme.text },
+            font: UiFont {
+                size: 9.5,
+                family: UiFontFamily::Monospace,
+            },
+            color: if active {
+                if label == "R" {
+                    UiColor::rgb(255, 255, 255)
+                } else {
+                    UiColor::rgb(0, 0, 0)
+                }
+            } else {
+                theme.text_muted
+            },
         },
         size,
     );
