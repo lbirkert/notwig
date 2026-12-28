@@ -1,21 +1,20 @@
-//! Author-facing SDK for Teilbar extensions.
+//! Author-facing SDK for in-process Teilbar extensions.
 //!
 //! An extension implements host-defined traits and declares one
-//! [`ExtensionPack`] pack. `#[teilbar_ext_pack]` runs that declaration
-//! once, records point definitions, factories, `set` claims, and unload
-//! callbacks, then replays them across the three ABI phases.
+//! [`ExtensionPack`] pack. Packs register direct typed handles, so one
+//! extension calls another synchronously without RPC, serialization, or host
+//! suspension.
 //!
 //! Teilbar defines no built-in extension points. A host defines its own
-//! points and contract traits; this crate only provides the runtime, the wire
-//! protocol, and the typed-interface machinery.
+//! points and contract traits; this crate only provides the runtime and the
+//! typed-interface machinery.
 
 #![deny(unsafe_code)]
 
 // Lets proc-macro expansions inside this crate refer to `::teilbar_ext`.
 extern crate self as teilbar_ext;
 
-pub mod abi;
-
+pub mod catalog;
 pub mod config;
 pub mod device;
 pub mod extension;
@@ -24,21 +23,12 @@ pub mod lifecycle;
 pub mod manifest;
 pub mod pack;
 pub mod registration;
-pub mod registry;
 pub mod rpc;
-pub mod runtime;
-pub mod scoped;
 pub mod state;
 pub mod status;
-pub mod target;
 pub mod task;
-#[cfg(feature = "ui")]
-pub mod ui;
 
-pub use abi::{
-    ABI_VERSION, AbiStatus, MAX_OUTPUT_BYTES, MAX_SAMPLES, pack_ptr_len, unpack_ptr_len,
-};
-pub use bitcode;
+pub use catalog::ExtensionCatalog;
 pub use config::{CONFIG_VERSION, ExtensionConfig};
 pub use device::{
     DeviceDescriptor, DeviceExtension, DeviceFactory, DeviceHandle, DeviceTable, SharedDevice,
@@ -47,32 +37,23 @@ pub use device::{
 };
 pub use extension::Extension;
 pub use extension_point::{ExtensionPoint, extension_key_hash, extension_key_target};
-pub use lifecycle::{ExtensionPack, UnloadContext};
+pub use lifecycle::ExtensionPack;
 pub use manifest::{
     CURRENT_MANIFEST_VERSION, ManifestError, PackEntryPoint, PackInclude, PackManifest,
     parse_source_manifest,
 };
 pub use pack::ExtensionPackConfig;
-pub use postcard;
 pub use registration::{
     ExtensionPointDescriptor, PackRegistrations, REGISTRATION_MANIFEST_VERSION, StateDescriptor,
     TypedInterfaceDescriptor,
 };
-pub use registry::{CoreExtensionRegistry, RegistryContext, RegistryError};
-pub use rpc::{
-    ErasedExtensionInstance, ExtensionError, RegistrationError, RemoteTarget, RpcTransport,
-    SharedRpcTransport,
-};
-pub use runtime::{RuntimeRequest, RuntimeResponse};
-pub use scoped::Scoped;
+pub use rpc::{ExtensionError, RegistrationError};
 pub use serde;
 pub use serde_json;
 pub use state::{ExtensionState, StateMut, StateStore};
 pub use status::{PackInfo, PackSettings, PackStatus};
-pub use target::{self as targets, is_native, is_supported, is_wasm};
 pub use task::{
-    ExtensionCallEntry, ExtensionCallTrace, ExtensionContext, ExtensionPlatform, LocalRuntimeCalls,
-    RuntimeApi, RuntimeCallRequest, RuntimeCalls, Task, TaskPoll, block_on,
+    CallGuard, ExtensionCallEntry, ExtensionCallTrace, ExtensionContext, ExtensionPlatform,
 };
 
 #[cfg(feature = "macros")]
@@ -80,41 +61,15 @@ pub use teilbar_ext_macros::{
     teilbar_ext_key, teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
 };
 
-#[cfg(feature = "ui")]
-pub use crate::ui::{
-    PointerButton, Response, Sense, SurfaceStyle, TextState, TextWrapMode, Theme, UiAction,
-    UiAssets, UiBuilder, UiColor, UiCursor, UiFont, UiFontAsset, UiFontFamilyAsset, UiInput,
-    UiPainter, UiShape, UiStyle, UiTextStyle, Widget, WidgetInfo, WidgetType, ui_scope,
-    update_assets, update_assets_bytes,
-};
-
-/// No-op UI asset update for data-only guests.
-#[cfg(not(feature = "ui"))]
-pub fn update_assets_bytes(_bytes: &[u8]) -> Result<(), crate::rpc::ExtensionError> {
-    Ok(())
-}
-
-#[cfg(feature = "panel")]
-pub use crate::ui::{
-    PanelAction, PanelEvent, PanelFrame, PanelImage, PanelInput, PanelMesh, PanelModifiers,
-    PanelPointerButton, PanelPrimitive, PanelTextureDelta, PanelTextureOptions, PanelVertex,
-};
-
 /// Prelude for extension authors.
 pub mod prelude {
     pub use crate::{
-        ExtensionCallEntry, ExtensionCallTrace, ExtensionContext, ExtensionError, ExtensionPack,
-        ExtensionPackConfig, ExtensionPlatform, ExtensionPoint, ExtensionState, StateMut,
-        StateStore, Task, UnloadContext,
+        ExtensionCallEntry, ExtensionCallTrace, ExtensionCatalog, ExtensionContext, ExtensionError,
+        ExtensionPack, ExtensionPackConfig, ExtensionPlatform, ExtensionPoint, ExtensionState,
+        StateMut, StateStore,
     };
     #[cfg(feature = "macros")]
     pub use teilbar_ext_macros::{
         teilbar_ext_key, teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
-    };
-    #[cfg(feature = "ui")]
-    pub use teilbar_ui::{
-        PointerButton, Response, Sense, SurfaceStyle, TextWrapMode, Theme, UiAction, UiAssets,
-        UiBuilder, UiColor, UiFont, UiInput, UiPainter, UiStyle, UiTextStyle, WidgetInfo,
-        WidgetType, ui_scope, update_assets,
     };
 }

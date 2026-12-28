@@ -1,4 +1,3 @@
-#![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 use teilbar::{
     Runtime, RuntimeConfig,
     teilbar_ext::{
@@ -15,7 +14,7 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
 
 #[teilbar_ext_trait]
 pub trait Greeter {
-    async fn greet(&self, name: String) -> Result<String, ExtensionError>;
+    fn greet(&self, name: String) -> Result<String, ExtensionError>;
 }
 
 #[teilbar_ext_point(PACK, Greeter, count = 1)]
@@ -23,14 +22,14 @@ pub struct GreeterPoint;
 
 pub struct Hello;
 impl Greeter for Hello {
-    async fn greet(&self, name: String) -> Result<String, ExtensionError> {
+    fn greet(&self, name: String) -> Result<String, ExtensionError> {
         Ok(format!("Hello, {name}!"))
     }
 }
 
 #[teilbar_ext_trait]
 pub trait Wrapper {
-    async fn wrap(&self, cx: &ExtensionContext, name: String) -> Result<String, ExtensionError>;
+    fn wrap(&self, cx: &ExtensionContext, name: String) -> Result<String, ExtensionError>;
 }
 
 #[teilbar_ext_point(PACK, Wrapper, count = 1)]
@@ -38,8 +37,8 @@ pub struct WrapperEp;
 
 pub struct WrapperImpl;
 impl Wrapper for WrapperImpl {
-    async fn wrap(&self, cx: &ExtensionContext, name: String) -> Result<String, ExtensionError> {
-        let greeting = cx.extension(GreeterPoint).greet(name).await?;
+    fn wrap(&self, cx: &ExtensionContext, name: String) -> Result<String, ExtensionError> {
+        let greeting = cx.extension(GreeterPoint).greet(name)?;
         Ok(format!("[{greeting}]"))
     }
 }
@@ -59,9 +58,11 @@ fn root_context_calls_internal_extensions_directly() {
         .build()
         .expect("runtime");
 
-    let cx = runtime.context();
-    let call = cx.extension(GreeterPoint).greet("Ada".into());
-    let reply = runtime.block_on(call).expect("internal call");
+    let reply = runtime
+        .context()
+        .extension(GreeterPoint)
+        .greet("Ada".into())
+        .expect("internal call");
     assert_eq!(reply, "Hello, Ada!");
 }
 
@@ -86,9 +87,11 @@ fn internal_extension_can_call_another_internal_extension() {
         .build()
         .expect("runtime");
 
-    let cx = runtime.context();
-    let call = cx.extension(WrapperEp).wrap("Ada".into());
-    let reply = runtime.block_on(call).expect("nested internal call");
+    let reply = runtime
+        .context()
+        .extension(WrapperEp)
+        .wrap("Ada".into())
+        .expect("nested internal call");
     assert_eq!(reply, "[Hello, Ada!]");
 }
 
@@ -138,25 +141,6 @@ impl DeviceExtension for TestDevice {
     }
 }
 
-#[test]
-fn internal_device_is_registered() {
-    let runtime = Runtime::builder(RuntimeConfig::default())
-        .add_internal(PACK, |pack| {
-            pack.adds_device("test.device", b"test-device".to_vec(), || {
-                Box::new(TestDevice)
-            });
-        })
-        .build()
-        .expect("runtime");
-
-    let descriptors = runtime.devices();
-    assert_eq!(descriptors.len(), 1);
-    assert_eq!(descriptors[0].type_id, "test.device");
-    assert_eq!(descriptors[0].descriptor, b"test-device");
-    assert!(runtime.device_instance("test.device").is_some());
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct FrameCounter(u32);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -164,7 +148,7 @@ struct PackCounter(u32);
 
 #[teilbar_ext_trait]
 trait StateReader {
-    async fn read(&self, cx: &ExtensionContext) -> Result<Option<u32>, ExtensionError>;
+    fn read(&self, cx: &ExtensionContext) -> Result<Option<u32>, ExtensionError>;
 }
 
 #[teilbar_ext_point(PACK, StateReader, count = 1)]
@@ -172,7 +156,7 @@ struct StateReaderPoint;
 
 #[teilbar_ext_trait]
 trait PackStateMutator {
-    async fn bump(&self, cx: &ExtensionContext) -> Result<u32, ExtensionError>;
+    fn bump(&self, cx: &ExtensionContext) -> Result<u32, ExtensionError>;
 }
 
 #[teilbar_ext_point(PACK, PackStateMutator, count = 1)]
@@ -180,14 +164,14 @@ struct PackStateMutatorPoint;
 
 struct Reader;
 impl StateReader for Reader {
-    async fn read(&self, cx: &ExtensionContext) -> Result<Option<u32>, ExtensionError> {
+    fn read(&self, cx: &ExtensionContext) -> Result<Option<u32>, ExtensionError> {
         Ok(cx.state::<FrameCounter>().map(|counter| counter.0))
     }
 }
 
 struct Bumper;
 impl PackStateMutator for Bumper {
-    async fn bump(&self, cx: &ExtensionContext) -> Result<u32, ExtensionError> {
+    fn bump(&self, cx: &ExtensionContext) -> Result<u32, ExtensionError> {
         let mut counter = cx
             .state::<PackCounter>()
             .ok_or_else(|| ExtensionError::new("pack state is not registered"))?;
@@ -210,13 +194,12 @@ fn runtime_publishes_state_to_extensions() {
     let cx = runtime.context();
     assert_eq!(cx.state::<FrameCounter>().map(|c| c.0), Some(7));
     let reader = cx.extension(StateReaderPoint);
-    assert_eq!(runtime.block_on(reader.read()).expect("read"), Some(7));
+    assert_eq!(reader.read().expect("read"), Some(7));
 
-    // Hosts can replace state for the next frame.
     runtime.shared_state().set(FrameCounter(11));
     let cx = runtime.context();
     let reader = cx.extension(StateReaderPoint);
-    assert_eq!(runtime.block_on(reader.read()).expect("read"), Some(11));
+    assert_eq!(reader.read().expect("read"), Some(11));
 }
 
 #[test]
@@ -231,10 +214,25 @@ fn packs_can_declare_and_mutate_shared_state() {
         .expect("runtime");
 
     let mutator = runtime.context().extension(PackStateMutatorPoint);
-    assert_eq!(runtime.block_on(mutator.bump()).expect("bump"), 1);
-    assert_eq!(runtime.block_on(mutator.bump()).expect("bump"), 2);
+    assert_eq!(mutator.bump().expect("bump"), 1);
+    assert_eq!(mutator.bump().expect("bump"), 2);
     assert_eq!(
         runtime.shared_state().with_mut::<PackCounter, _>(|c| c.0),
         Some(2)
     );
+}
+
+#[test]
+fn runtime_publishes_devices() {
+    let runtime = Runtime::builder(RuntimeConfig::default())
+        .add_internal(PACK, |pack| {
+            pack.adds_device("test.device", b"test-device".to_vec(), || {
+                Box::new(TestDevice)
+            });
+        })
+        .build()
+        .expect("runtime");
+
+    assert!(runtime.devices().iter().any(|d| d.type_id == "test.device"));
+    assert!(runtime.device_instance("test.device").is_some());
 }

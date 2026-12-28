@@ -99,11 +99,27 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
             const HASH: u64 = <#handle>::HASH;
             const ABI_VERSION: u32 = <#handle>::ABI_VERSION;
 
-            fn create_handle(
-                transport: ::teilbar_ext::SharedRpcTransport,
-                target: ::teilbar_ext::RemoteTarget,
-            ) -> Self::Handle {
-                <#handle>::new(transport, target)
+            fn create_handle<I>(&self, instance: Self::Instance<I>) -> Self::Handle
+            where
+                Self::Instance<I>: Into<Self::Handle>,
+            {
+                Into::<Self::Handle>::into(instance).with_target(self.target_id())
+            }
+
+            fn set_trace(
+                handle: &mut Self::Handle,
+                trace: ::core::option::Option<
+                    ::std::sync::Arc<::teilbar_ext::ExtensionCallTrace>
+                >,
+            ) {
+                handle.set_trace(trace);
+            }
+
+            fn set_context(
+                handle: &mut Self::Handle,
+                context: ::core::option::Option<::teilbar_ext::ExtensionContext>,
+            ) {
+                handle.set_context(context);
             }
         }
     }

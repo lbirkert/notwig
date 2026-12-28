@@ -10,42 +10,11 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let trait_ident = &item.ident;
     let dispatch_ident = format_ident!("{}Dispatch", trait_ident);
     let handle_ident = format_ident!("{}Handle", trait_ident);
-    let request_ident = format_ident!("{}Request", trait_ident);
-    let response_ident = format_ident!("{}Response", trait_ident);
     let instance_ident = format_ident!("{}Instance", trait_ident);
 
-    // The authored trait keeps `async fn` as the implementation syntax, but the
-    // emitted signature promises a Send future so generated Tasks can store it.
-    let mut emitted = item.clone();
-    for trait_item in &mut emitted.items {
-        let TraitItem::Fn(method) = trait_item else {
-            continue;
-        };
-        if method.sig.asyncness.is_none() {
-            continue;
-        }
-        let ReturnType::Type(_, ty) = &method.sig.output else {
-            return syn::Error::new_spanned(
-                &method.sig.output,
-                "async trait methods must return Result<T, ExtensionError>",
-            )
-            .to_compile_error()
-            .into();
-        };
-        let ty = ty.clone();
-        method.sig.asyncness = None;
-        method.sig.output = syn::parse_quote!(
-            -> impl ::core::future::Future<Output = #ty> + ::core::marker::Send
-        );
-    }
-
-    let mut request_variants = Vec::new();
-    let mut response_variants = Vec::new();
     let mut handle_methods = Vec::new();
     let mut dispatch_methods = Vec::new();
     let mut bridge_methods = Vec::new();
-    let mut process_arms = Vec::new();
-    let mut task_arms = Vec::new();
     let mut method_names = Vec::new();
     let mut signatures = Vec::new();
 
@@ -62,181 +31,67 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
             Ok(parsed) => {
                 let Method {
                     ident,
-                    wire_args,
+                    args,
                     context,
                     ret,
                     canonical,
                 } = parsed;
                 signatures.push(canonical);
-                let method_name = ident.to_string();
-                method_names.push(method_name.clone());
+                method_names.push(ident.to_string());
                 let dispatch_method = format_ident!("__teilbar_dispatch_{}", ident);
 
-                let request_fields = wire_args.iter().map(|(name, ty)| quote!(#name: #ty));
-                let request_variant = if wire_args.is_empty() {
-                    quote!(#ident)
-                } else {
-                    quote!(#ident { #(#request_fields),* })
-                };
-                request_variants.push(request_variant);
-                response_variants.push(quote! {
-                    #ident(::core::result::Result<#ret, ::teilbar_ext::ExtensionError>)
-                });
+                let arg_decls = args.iter().map(|(name, ty)| quote!(#name: #ty));
+                let arg_names: Vec<_> = args.iter().map(|(name, _)| name).collect();
+                let method_name = ident.to_string();
 
-                let arg_decls = wire_args.iter().map(|(name, ty)| quote!(#name: #ty));
-                let arg_names: Vec<_> = wire_args.iter().map(|(name, _)| name).collect();
-                let request_init = if wire_args.is_empty() {
-                    quote!(#request_ident::#ident)
-                } else {
-                    quote!(#request_ident::#ident { #(#arg_names),* })
-                };
-
-                // The handle is a wire-only proxy: it never takes a context.
-                handle_methods.push(quote! {
-                    pub fn #ident(&self #(, #arg_decls)*) -> ::teilbar_ext::Task<
-                        ::core::result::Result<#ret, ::teilbar_ext::ExtensionError>
-                    > {
-                        let request = #request_init;
-                        let payload = match ::teilbar_ext::bitcode::serialize(&request) {
-                            Ok(payload) => payload,
-                            Err(error) => return ::teilbar_ext::Task::ready(Err(
-                                ::teilbar_ext::ExtensionError::new(
-                                    format!("encode {} request: {error}", #method_name)
-                                )
-                            )),
-                        };
-                        let response = self.transport.invoke_task(
-                            &self.target,
-                            Self::HASH,
-                            Self::ABI_VERSION,
-                            #method_name,
-                            &payload,
-                        );
-                        ::teilbar_ext::Task::new(async move {
-                            let response = response.await?;
-                            let response: #response_ident =
-                                ::teilbar_ext::bitcode::deserialize::<#response_ident>(&response)
-                                    .map_err(|error| ::teilbar_ext::ExtensionError::new(
-                                        format!("decode {} response: {error}", #method_name)
-                                    ))?;
-                            match response {
-                                #response_ident::#ident(result) => result,
-                                _ => Err(::teilbar_ext::ExtensionError::new(
-                                    "response method mismatch"
-                                )),
-                            }
-                        })
-                    }
-                });
-
-                // Object-safe shadow. Its blanket impl is legal because this
-                // trait is local to the contract crate.
                 let dispatch_args: Vec<_> = if context.is_some() {
-                    let mut args = vec![quote!(__teilbar_cx: ::teilbar_ext::ExtensionContext)];
-                    args.extend(wire_args.iter().map(|(name, ty)| quote!(#name: #ty)));
-                    args
+                    let mut dispatch = vec![quote!(context: &::teilbar_ext::ExtensionContext)];
+                    dispatch.extend(args.iter().map(|(name, ty)| quote!(#name: #ty)));
+                    dispatch
                 } else {
-                    wire_args
-                        .iter()
-                        .map(|(name, ty)| quote!(#name: #ty))
-                        .collect()
+                    args.iter().map(|(name, ty)| quote!(#name: #ty)).collect()
                 };
                 dispatch_methods.push(quote! {
                     #[allow(non_snake_case)]
-                    fn #dispatch_method(
-                        self: ::std::sync::Arc<Self>
-                        #(, #dispatch_args)*
-                    ) -> ::teilbar_ext::Task<
-                        ::core::result::Result<#ret, ::teilbar_ext::ExtensionError>
-                    >;
+                    fn #dispatch_method(&self #(, #dispatch_args)*)
+                        -> ::core::result::Result<#ret, ::teilbar_ext::ExtensionError>;
                 });
 
-                let bridge_call = match &context {
-                    Some(ctx) if ctx.is_ref => {
-                        quote!(inner.#dispatch_method(__teilbar_cx #(, #arg_names)*).await)
-                    }
-                    Some(_) => quote!(inner.#dispatch_method(__teilbar_cx #(, #arg_names)*).await),
-                    None => quote!(inner.#dispatch_method(#(#arg_names)*).await),
+                let call_args: Vec<_> = if context.is_some() {
+                    let mut args = vec![quote!(context)];
+                    args.extend(arg_names.iter().map(|name| quote!(#name)));
+                    args
+                } else {
+                    arg_names.iter().map(|name| quote!(#name)).collect()
                 };
                 bridge_methods.push(quote! {
                     #[allow(non_snake_case)]
-                    fn #dispatch_method(
-                        self: ::std::sync::Arc<Self>
-                        #(, #dispatch_args)*
-                    ) -> ::teilbar_ext::Task<
-                        ::core::result::Result<#ret, ::teilbar_ext::ExtensionError>
-                    > {
-                        let inner = ::std::sync::Arc::clone(&self);
-                        ::teilbar_ext::Task::new(async move { #bridge_call })
+                    fn #dispatch_method(&self #(, #dispatch_args)*)
+                        -> ::core::result::Result<#ret, ::teilbar_ext::ExtensionError> {
+                        self.#ident(#(#call_args),*)
                     }
                 });
 
-                let pattern = if arg_names.is_empty() {
-                    quote!(#request_ident::#ident)
-                } else {
-                    quote!(#request_ident::#ident { #(#arg_names),* })
+                let guard = quote! {
+                    let _call = self.trace.as_ref().map(|trace| {
+                        trace.begin_call(#method_name, &self.target)
+                    });
                 };
-                let sync_call = if let Some(context) = &context {
-                    let cx_arg = if context.is_ref {
-                        quote!(&cx)
-                    } else {
-                        quote!(cx)
-                    };
+                let invoke = if context.is_some() {
                     quote! {
-                        let cx = _context.task_cx().ok_or_else(|| {
-                            ::teilbar_ext::ExtensionError::new(
-                                "async method requires a task runtime"
-                            )
-                        })?;
-                        ::std::sync::Arc::clone(&self.0)
-                            .#ident(#cx_arg #(, #arg_names)*)
-                            .await
+                        let context = self.context.as_ref().expect(
+                            "extension handle used without an extension context"
+                        );
+                        self.inner.#dispatch_method(context #(, #arg_names)*)
                     }
                 } else {
-                    quote! {
-                        ::std::sync::Arc::clone(&self.0)
-                            .#ident(#(#arg_names)*)
-                            .await
-                    }
+                    quote!(self.inner.#dispatch_method(#(#arg_names)*))
                 };
-                process_arms.push(quote! {
-                    #pattern => ::teilbar_ext::block_on(async {
-                        let result = { #sync_call };
-                        ::teilbar_ext::bitcode::serialize(
-                            &#response_ident::#ident(result)
-                        )
-                        .map_err(|error| ::teilbar_ext::ExtensionError::new(
-                            format!("encode {} response: {error}", #method_name)
-                        ))
-                    })
-                });
-
-                let task_call = if let Some(context) = &context {
-                    let cx_arg = if context.is_ref {
-                        quote!(&cx)
-                    } else {
-                        quote!(cx)
-                    };
-                    quote! {
-                        let cx = _cx.ok_or_else(|| {
-                            ::teilbar_ext::ExtensionError::new(
-                                "async method requires a task runtime"
-                            )
-                        })?;
-                        inner.#ident(#cx_arg #(, #arg_names)*).await
-                    }
-                } else {
-                    quote!(inner.#ident(#(#arg_names)*).await)
-                };
-                task_arms.push(quote! {
-                    #pattern => {
-                        let result = { #task_call };
-                        ::teilbar_ext::bitcode::serialize(
-                            &#response_ident::#ident(result)
-                        )
-                        .map_err(|error| ::teilbar_ext::ExtensionError::new(
-                            format!("encode {} response: {error}", #method_name)
-                        ))
+                handle_methods.push(quote! {
+                    pub fn #ident(&self #(, #arg_decls)*)
+                        -> ::core::result::Result<#ret, ::teilbar_ext::ExtensionError> {
+                        #guard
+                        #invoke
                     }
                 });
             }
@@ -247,23 +102,9 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let hash = hash_signatures(&signatures);
 
     let expanded = quote! {
-        #emitted
+        #item
 
-        /// Wire request for a generated extension interface.
-        #[derive(::teilbar_ext::serde::Serialize, ::teilbar_ext::serde::Deserialize)]
-        #[allow(non_camel_case_types)]
-        pub enum #request_ident {
-            #(#request_variants),*
-        }
-
-        /// Wire response for a generated extension interface.
-        #[derive(::teilbar_ext::serde::Serialize, ::teilbar_ext::serde::Deserialize)]
-        #[allow(non_camel_case_types)]
-        pub enum #response_ident {
-            #(#response_variants),*
-        }
-
-        /// Object-safe shadow of the authored trait, used as the point type.
+        /// Object-safe shadow of the authored trait, used by direct handles.
         #[doc(hidden)]
         pub trait #dispatch_ident: ::core::marker::Send + ::core::marker::Sync {
             #(#dispatch_methods)*
@@ -275,29 +116,74 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
             #(#bridge_methods)*
         }
 
-        /// Generated proxy that calls one remote implementation via RPC.
+        /// Direct in-process handle for one extension implementation.
         #[derive(Clone)]
         pub struct #handle_ident {
-            transport: ::teilbar_ext::SharedRpcTransport,
-            target: ::teilbar_ext::RemoteTarget,
+            inner: ::std::sync::Arc<dyn #dispatch_ident>,
+            target: ::std::string::String,
+            context: ::core::option::Option<::teilbar_ext::ExtensionContext>,
+            trace: ::core::option::Option<
+                ::std::sync::Arc<::teilbar_ext::ExtensionCallTrace>
+            >,
         }
 
         impl #handle_ident {
-            /// Creates a handle for one remote implementation.
+            /// Wraps one concrete implementation.
             #[must_use]
-            pub fn new(
-                transport: ::teilbar_ext::SharedRpcTransport,
-                target: ::teilbar_ext::RemoteTarget,
-            ) -> Self {
-                Self { transport, target }
+            pub fn new<T>(implementation: T) -> Self
+            where
+                T: #trait_ident + ::core::marker::Send + ::core::marker::Sync + 'static,
+            {
+                Self {
+                    inner: ::std::sync::Arc::new(implementation),
+                    target: ::std::string::String::new(),
+                    context: ::core::option::Option::None,
+                    trace: ::core::option::Option::None,
+                }
             }
 
             /// Structural hash of the interface method signatures.
             pub const HASH: u64 = #hash;
             /// ABI version compiled into this interface.
-            pub const ABI_VERSION: u32 = ::teilbar_ext::ABI_VERSION;
+            pub const ABI_VERSION: u32 = 1;
             /// Stable method ids in declaration order.
             pub const METHOD_IDS: &'static [&'static str] = &[#(#method_names),*];
+
+            /// Sets the target id used in call traces.
+            pub fn set_target(&mut self, target: impl Into<::std::string::String>) {
+                self.target = target.into();
+            }
+
+            /// Sets the target id used in call traces.
+            #[must_use]
+            pub fn with_target(mut self, target: impl Into<::std::string::String>) -> Self {
+                self.set_target(target);
+                self
+            }
+
+            /// Attaches the active call trace.
+            pub fn set_trace(
+                &mut self,
+                trace: ::core::option::Option<
+                    ::std::sync::Arc<::teilbar_ext::ExtensionCallTrace>
+                >,
+            ) {
+                self.trace = trace;
+            }
+
+            /// Attaches the context used to call back into other extensions.
+            pub fn set_context(
+                &mut self,
+                context: ::core::option::Option<::teilbar_ext::ExtensionContext>,
+            ) {
+                self.context = context;
+            }
+
+            /// Returns the target id.
+            #[must_use]
+            pub fn target(&self) -> &str {
+                &self.target
+            }
 
             #(#handle_methods)*
         }
@@ -312,7 +198,7 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
             }
         }
 
-        /// Local wrapper that stores one implementation and erases it for the runtime.
+        /// Registration wrapper that keeps one implementation alive.
         #[doc(hidden)]
         pub struct #instance_ident<I>(::std::sync::Arc<I>);
 
@@ -322,82 +208,37 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
             }
         }
 
-        impl<I: #trait_ident + ::core::marker::Send + ::core::marker::Sync + 'static>
-            ::teilbar_ext::ErasedExtensionInstance for #instance_ident<I>
+        impl<I> ::core::convert::From<#instance_ident<I>> for #handle_ident
+        where
+            I: #trait_ident + ::core::marker::Send + ::core::marker::Sync + 'static,
         {
-            fn hash(&self) -> u64 {
-                <#handle_ident>::HASH
-            }
-
-            fn abi_version(&self) -> u32 {
-                <#handle_ident>::ABI_VERSION
-            }
-
-            fn process(
-                &self,
-                _context: &::teilbar_ext::RegistryContext<'_>,
-                payload: &[u8],
-            ) -> ::core::result::Result<Vec<u8>, ::teilbar_ext::ExtensionError> {
-                let request: #request_ident =
-                    ::teilbar_ext::bitcode::deserialize::<#request_ident>(payload)
-                        .map_err(|error| ::teilbar_ext::ExtensionError::new(
-                            format!("decode {} request: {error}", stringify!(#trait_ident))
-                        ))?;
-                match request {
-                    #(#process_arms),*
+            fn from(instance: #instance_ident<I>) -> Self {
+                Self {
+                    inner: instance.0,
+                    target: ::std::string::String::new(),
+                    context: ::core::option::Option::None,
+                    trace: ::core::option::Option::None,
                 }
-            }
-
-            fn process_task(
-                &self,
-                _context: &::teilbar_ext::RegistryContext<'_>,
-                payload: &[u8],
-            ) -> ::teilbar_ext::Task<
-                ::core::result::Result<Vec<u8>, ::teilbar_ext::ExtensionError>,
-            > {
-                let payload = payload.to_vec();
-                let _cx = _context.task_cx();
-                let inner = ::std::sync::Arc::clone(&self.0);
-                ::teilbar_ext::Task::new(async move {
-                    let request: #request_ident =
-                        ::teilbar_ext::bitcode::deserialize::<#request_ident>(&payload)
-                            .map_err(|error| ::teilbar_ext::ExtensionError::new(
-                                format!("decode {} request: {error}", stringify!(#trait_ident))
-                            ))?;
-                    match request {
-                        #(#task_arms),*
-                    }
-                })
             }
         }
     };
     expanded.into()
 }
 
-struct ContextArg {
-    is_ref: bool,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ContextKind {
-    Task,
-    Extension,
-}
-
 struct Method {
     ident: syn::Ident,
-    wire_args: Vec<(syn::Ident, Type)>,
-    context: Option<ContextArg>,
+    args: Vec<(syn::Ident, Type)>,
+    context: Option<()>,
     ret: Type,
     canonical: String,
 }
 
 fn parse_method(method: &TraitItemFn) -> syn::Result<Method> {
     let sig = &method.sig;
-    if sig.asyncness.is_none() {
+    if sig.asyncness.is_some() {
         return Err(syn::Error::new_spanned(
             sig.fn_token,
-            "extension trait methods must be async",
+            "extension trait methods must be synchronous",
         ));
     }
     if sig.unsafety.is_some() || sig.abi.is_some() {
@@ -427,7 +268,7 @@ fn parse_method(method: &TraitItemFn) -> syn::Result<Method> {
     }
 
     let mut context = None;
-    let mut wire_args = Vec::new();
+    let mut args = Vec::new();
     for input in inputs {
         let FnArg::Typed(PatType { pat, ty, .. }) = input else {
             return Err(syn::Error::new_spanned(input, "unsupported argument"));
@@ -438,35 +279,24 @@ fn parse_method(method: &TraitItemFn) -> syn::Result<Method> {
                 "arguments must be simple identifiers",
             ));
         };
-        match context_kind(ty) {
-            Some(ContextKind::Extension) => {
+        if is_extension_context(ty) {
+            if context.is_some() || !args.is_empty() {
                 return Err(syn::Error::new_spanned(
                     ty,
-                    "async methods must inject ExtensionContext, not RegistryContext",
+                    "the extension context must be the first argument after &self",
                 ));
             }
-            Some(ContextKind::Task) => {
-                if context.is_some() || !wire_args.is_empty() {
-                    return Err(syn::Error::new_spanned(
-                        ty,
-                        "the task context must be the first argument after &self",
-                    ));
-                }
-                context = Some(ContextArg {
-                    is_ref: matches!(ty.as_ref(), Type::Reference(_)),
-                });
-            }
-            None => {
-                wire_args.push((pat.ident.clone(), ty.as_ref().clone()));
-            }
+            context = Some(());
+        } else {
+            args.push((pat.ident.clone(), ty.as_ref().clone()));
         }
     }
 
     let ret = result_type(&sig.output)?;
-    let mut canonical = String::from("asyncfn");
+    let mut canonical = String::from("fn");
     canonical.push_str(&sig.ident.to_string());
     canonical.push('(');
-    for (name, ty) in &wire_args {
+    for (name, ty) in &args {
         canonical.push_str(&name.to_string());
         canonical.push(':');
         canonical.push_str(&ty.to_token_stream().to_string());
@@ -477,27 +307,25 @@ fn parse_method(method: &TraitItemFn) -> syn::Result<Method> {
     canonical.retain(|c| !c.is_whitespace());
     Ok(Method {
         ident: sig.ident.clone(),
-        wire_args,
+        args,
         context,
         ret,
         canonical,
     })
 }
 
-fn context_kind(ty: &Type) -> Option<ContextKind> {
+fn is_extension_context(ty: &Type) -> bool {
     let elem = match ty {
         Type::Reference(reference) => reference.elem.as_ref(),
         other => other,
     };
     let Type::Path(path) = elem else {
-        return None;
+        return false;
     };
-    let segment = path.path.segments.last()?;
-    match segment.ident.to_string().as_str() {
-        "ExtensionContext" => Some(ContextKind::Task),
-        "RegistryContext" => Some(ContextKind::Extension),
-        _ => None,
-    }
+    path.path
+        .segments
+        .last()
+        .is_some_and(|segment| segment.ident == "ExtensionContext")
 }
 
 fn hash_signatures(signatures: &[String]) -> u64 {

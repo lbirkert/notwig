@@ -1,8 +1,6 @@
-#![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint,
-    lifecycle::{ensure_loaded, run_load, run_preload},
-    teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
+    ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint, teilbar_ext_pack,
+    teilbar_ext_point, teilbar_ext_trait,
 };
 
 #[teilbar_ext_point(PACK, Ping)]
@@ -19,28 +17,25 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
 
 #[teilbar_ext_trait]
 pub trait Ping {
-    async fn ping(&self, cx: &ExtensionContext) -> Result<String, ExtensionError>;
+    fn ping(&self) -> Result<String, ExtensionError>;
 }
 
 pub struct A;
 impl Ping for A {
-    async fn ping(&self, cx: &ExtensionContext) -> Result<String, ExtensionError> {
-        let _ = cx;
+    fn ping(&self) -> Result<String, ExtensionError> {
         Ok("a".into())
     }
 }
 
 pub struct B;
 impl Ping for B {
-    async fn ping(&self, cx: &ExtensionContext) -> Result<String, ExtensionError> {
-        let _ = cx;
+    fn ping(&self) -> Result<String, ExtensionError> {
         Ok("b".into())
     }
 }
 
 #[teilbar_ext_pack(PACK)]
 pub fn build(pack: &mut ExtensionPack) {
-    // Definitions and replaces first, then additions.
     pack.defines(LocalPoint);
     pack.clears(SharedPoint);
     pack.adds(LocalPoint, || A);
@@ -51,25 +46,24 @@ pub fn build(pack: &mut ExtensionPack) {
 
 #[test]
 fn pack_registers_additions_and_dependencies() {
-    run_preload(build).expect("preload");
-    run_load(ExtensionPack::apply).expect("load");
-    let extension = ensure_loaded(|_| {});
+    let mut pack = ExtensionPack::new();
+    build(&mut pack);
+    let extension = pack.into_runtime();
 
-    let registrations = extension.registrations();
-    assert_eq!(registrations.points.len(), 1);
+    assert_eq!(extension.points().len(), 1);
     assert_eq!(
-        registrations.points[0].id,
+        extension.points()[0].id,
         <LocalPoint as ExtensionPoint>::id()
     );
     assert_eq!(
-        registrations.replaces,
-        [<SharedPoint as ExtensionPoint>::id()]
+        extension.declared_replaces(),
+        [<SharedPoint as ExtensionPoint>::id()].into()
     );
     assert_eq!(
-        registrations.dependencies,
-        [<SharedPoint as ExtensionPoint>::id()]
+        extension.declared_dependencies(),
+        [<SharedPoint as ExtensionPoint>::id()].into()
     );
-    assert_eq!(registrations.typed_interfaces.len(), 3);
+    assert_eq!(extension.typed_registrations().len(), 3);
 }
 
 #[test]

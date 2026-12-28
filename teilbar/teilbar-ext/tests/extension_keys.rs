@@ -1,7 +1,8 @@
-#![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+use std::sync::Arc;
 
 use teilbar_ext::{
-    Extension, ExtensionError, ExtensionPackConfig, teilbar_ext_key, teilbar_ext_trait,
+    Extension, ExtensionContext, ExtensionError, ExtensionPackConfig, ExtensionPlatform,
+    StateStore, teilbar_ext_key, teilbar_ext_trait,
 };
 
 pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
@@ -12,7 +13,7 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
 
 #[teilbar_ext_trait]
 pub trait Greeter {
-    async fn greet(&self) -> Result<String, ExtensionError>;
+    fn greet(&self) -> Result<String, ExtensionError>;
 }
 
 #[teilbar_ext_key(Greeter)]
@@ -20,23 +21,32 @@ pub struct GreeterKey<'a>(&'a str);
 
 pub struct Hello;
 impl Greeter for Hello {
-    async fn greet(&self) -> Result<String, ExtensionError> {
+    fn greet(&self) -> Result<String, ExtensionError> {
         Ok("hello".into())
     }
 }
 
 pub struct Bye;
 impl Greeter for Bye {
-    async fn greet(&self) -> Result<String, ExtensionError> {
+    fn greet(&self) -> Result<String, ExtensionError> {
         Ok("bye".into())
     }
 }
 
 pub struct Keyed(String);
 impl Greeter for Keyed {
-    async fn greet(&self) -> Result<String, ExtensionError> {
+    fn greet(&self) -> Result<String, ExtensionError> {
         Ok(self.0.clone())
     }
+}
+
+fn context(extension: &Extension) -> ExtensionContext {
+    ExtensionContext::new(
+        extension.catalog(),
+        StateStore::default(),
+        ExtensionPlatform::current(),
+        None,
+    )
 }
 
 #[test]
@@ -48,17 +58,18 @@ fn keys_select_individual_extensions() {
     extension
         .register_extension(GreeterKey("greet.bye"), Bye)
         .expect("second key");
-    let extension = extension.into_shared();
-    let cx = extension.root_cx(
-        std::sync::Arc::new(teilbar_ext::LocalRuntimeCalls::default()),
-        1,
-    );
+    let extension = Arc::new(extension);
+    let cx = context(&extension);
 
-    let hello =
-        teilbar_ext::block_on(cx.extension(GreeterKey("greet.hello")).greet()).expect("hello call");
+    let hello = cx
+        .extension(GreeterKey("greet.hello"))
+        .greet()
+        .expect("hello call");
     assert_eq!(hello, "hello");
-    let bye =
-        teilbar_ext::block_on(cx.extension(GreeterKey("greet.bye")).greet()).expect("bye call");
+    let bye = cx
+        .extension(GreeterKey("greet.bye"))
+        .greet()
+        .expect("bye call");
     assert_eq!(bye, "bye");
 }
 
@@ -71,17 +82,13 @@ fn keys_enumerate_in_hash_order() {
             .register_extension(GreeterKey(key), Keyed(key.into()))
             .expect("key");
     }
-    let extension = extension.into_shared();
-    let cx = extension.root_cx(
-        std::sync::Arc::new(teilbar_ext::LocalRuntimeCalls::default()),
-        1,
-    );
-
-    let handles = cx.extensions::<GreeterKey<'_>>().expect("all greeters");
+    let extension = Arc::new(extension);
+    let cx = context(&extension);
+    let handles = cx.extensions(GreeterKey(""));
     assert_eq!(handles.len(), 3);
     let actual = handles
         .into_iter()
-        .map(|handle| teilbar_ext::block_on(handle.greet()).expect("greet"))
+        .map(|handle| handle.greet().expect("greet"))
         .collect::<Vec<_>>();
 
     let mut expected = keys

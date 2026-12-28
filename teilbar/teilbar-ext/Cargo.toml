@@ -9,18 +9,12 @@ description = "Author SDK and shared wire protocol for Teilbar extensions"
 readme = "README.md"
 
 [features]
-default = ["macros", "ui", "panel"]
+default = ["macros"]
 macros = ["dep:teilbar-ext-macros"]
-ui = ["dep:teilbar-ui", "teilbar-ui/widgets"]
-panel = ["ui", "teilbar-ui/panel"]
-full = ["macros", "ui", "panel"]
 
 [dependencies]
 teilbar-ext-macros = { path = "../teilbar-ext-macros", optional = true }
-teilbar-ui = { path = "../teilbar-ui", default-features = false, optional = true }
-bitcode.workspace = true
 parking_lot = { version = "0.12", features = ["arc_lock"] }
-postcard.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

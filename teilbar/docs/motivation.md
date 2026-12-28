@@ -38,4 +38,4 @@ A communication mechanism would therefore be necessary to transport UI contribut
 
 The host needs to retain control over rendering while allowing extensions to contribute meaningful UI elements. This requires an interface that operates independently of the underlying UI framework and can represent contributions as data rather than relying on shared framework state.
 
-Teilbar addresses these challenges by providing a common extension infrastructure based on explicit contracts and communication across execution boundaries.
+Teilbar addresses these challenges by providing a common extension infrastructure based on explicit Rust contracts. The current runtime intentionally runs all extensions in process and calls them directly, so traits can use ordinary synchronous methods, mutable references, and host UI types; see [Direct In-Process Calls](in-process.md) for the trade-off.

@@ -1,103 +1,31 @@
-//! Guest task storage and host call scheduling.
-//!
-//! The host owns the scheduler. A guest only stores its task futures and asks
-//! the host to start or poll calls. A task returns `Pending` only after it has
-//! enqueued exactly one host call.
+//! Direct extension context and optional call tracing.
 
-use std::cell::RefCell;
-use std::ffi::c_void;
-use std::future::Future;
-use std::pin::Pin;
-use std::sync::{Arc, Mutex, Weak};
-use std::task::{Context, Poll, Waker};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use parking_lot::Mutex;
+
+use crate::catalog::ExtensionCatalog;
+use crate::extension_point::ExtensionPoint;
 use crate::state::{ExtensionState, StateMut, StateStore};
 
-use serde::{Deserialize, Serialize};
-
-use crate::extension::Extension;
-use crate::extension_point::ExtensionPoint;
-use crate::rpc::{ExtensionError, RemoteTarget, RpcTransport, SharedRpcTransport};
-
-/// Boxed, single-allocation future returned by an async extension method.
-pub struct Task<T>(Pin<Box<dyn Future<Output = T> + Send + 'static>>);
-
-impl<T> Task<T> {
-    /// Wraps a future.
-    #[must_use]
-    pub fn new(future: impl Future<Output = T> + Send + 'static) -> Self {
-        Self(Box::pin(future))
-    }
-
-    /// Returns an already-completed task.
-    #[must_use]
-    pub fn ready(value: T) -> Self
-    where
-        T: Send + 'static,
-    {
-        Self::new(std::future::ready(value))
-    }
-
-    /// Maps the output of this task.
-    #[must_use]
-    pub fn map<U>(self, f: impl FnOnce(T) -> U + Send + 'static) -> Task<U>
-    where
-        T: 'static,
-        U: Send + 'static,
-    {
-        Task::new(async move { f(self.await) })
-    }
-}
-
-impl<T> Future for Task<T> {
-    type Output = T;
-
-    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<T> {
-        self.0.as_mut().poll(cx)
-    }
-}
-
-impl<T> std::fmt::Debug for Task<T> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Task").finish_non_exhaustive()
-    }
-}
-
-/// One completed or in-flight extension call in a frame's call waterfall.
+/// One completed or active extension call.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExtensionCallEntry {
-    /// Stable id within the frame.
+    /// Monotonic call id.
     pub id: u64,
-    /// Parent call id, when this call was nested inside another call.
+    /// Parent call id, when this call is nested.
     pub parent: Option<u64>,
-    /// Nesting depth; root calls are zero.
+    /// Nesting depth.
     pub depth: usize,
-    /// Invoked method name.
+    /// Method name.
     pub method: String,
     /// Target implementation id.
     pub target: String,
-    /// Elapsed time. In-flight calls report their current elapsed time.
+    /// Duration in microseconds; `None` while the call is active.
     pub duration_us: Option<u64>,
 }
 
-/// Shared, frame-scoped extension call trace.
-///
-/// Hosts attach one trace to their runtime call interface. Every extension
-/// call made through a context's transport is recorded with its parent and
-/// depth, which is enough to render a per-frame call waterfall.
-#[derive(Debug, Clone, Default)]
-pub struct ExtensionCallTrace {
-    inner: Arc<Mutex<TraceInner>>,
-}
-
-#[derive(Debug, Default)]
-struct TraceInner {
-    next_id: u64,
-    entries: Vec<TraceEntry>,
-}
-
-#[derive(Debug)]
 struct TraceEntry {
     id: u64,
     parent: Option<u64>,
@@ -108,167 +36,118 @@ struct TraceEntry {
     duration: Option<Duration>,
 }
 
-type ActiveCall = (usize, u64);
+#[derive(Default)]
+struct TraceInner {
+    next_id: u64,
+    entries: Vec<TraceEntry>,
+}
 
-thread_local! {
-    static ACTIVE_CALLS: RefCell<Vec<ActiveCall>> = const { RefCell::new(Vec::new()) };
+/// Shared per-frame extension call trace.
+#[derive(Clone, Default)]
+pub struct ExtensionCallTrace {
+    inner: Arc<Mutex<TraceInner>>,
 }
 
 impl ExtensionCallTrace {
-    /// Clears the previous frame and starts a new trace timeline.
+    /// Clears all entries and resets the id counter.
     pub fn begin_frame(&self) {
-        if let Ok(mut inner) = self.inner.lock() {
-            inner.entries.clear();
-            inner.next_id = 0;
-        }
+        let mut inner = self.inner.lock();
+        inner.entries.clear();
+        inner.next_id = 0;
     }
 
-    /// Returns a snapshot of all calls recorded since the last frame reset.
+    /// Returns a snapshot of all entries.
     #[must_use]
     pub fn entries(&self) -> Vec<ExtensionCallEntry> {
-        let Ok(inner) = self.inner.lock() else {
-            return Vec::new();
-        };
+        let inner = self.inner.lock();
         inner
             .entries
             .iter()
-            .map(|entry| {
-                let elapsed = entry.duration.unwrap_or_else(|| entry.started.elapsed());
-                ExtensionCallEntry {
-                    id: entry.id,
-                    parent: entry.parent,
-                    depth: entry.depth,
-                    method: entry.method.clone(),
-                    target: entry.target.clone(),
-                    duration_us: Some(u64::try_from(elapsed.as_micros()).unwrap_or(u64::MAX)),
-                }
+            .map(|entry| ExtensionCallEntry {
+                id: entry.id,
+                parent: entry.parent,
+                depth: entry.depth,
+                method: entry.method.clone(),
+                target: entry.target.clone(),
+                duration_us: entry
+                    .duration
+                    .map(|duration| u64::try_from(duration.as_micros()).unwrap_or(u64::MAX))
+                    .or_else(|| {
+                        Some(u64::try_from(entry.started.elapsed().as_micros()).unwrap_or(u64::MAX))
+                    }),
             })
             .collect()
     }
 
-    fn key(&self) -> usize {
-        Arc::as_ptr(&self.inner) as usize
-    }
-
-    fn begin_call(&self, method: &str, target: &RemoteTarget) -> u64 {
-        let key = self.key();
-        let active_parent = ACTIVE_CALLS.with(|calls| {
-            calls
-                .borrow()
-                .iter()
-                .rev()
-                .find(|(trace, _)| *trace == key)
-                .map(|(_, id)| *id)
-        });
-        let mut inner = self
-            .inner
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let (parent, depth) = active_parent
-            .and_then(|id| {
+    pub fn begin_call(&self, method: &str, target: &str) -> CallGuard {
+        let mut inner = self.inner.lock();
+        inner.next_id += 1;
+        let id = inner.next_id;
+        let parent = inner
+            .entries
+            .iter()
+            .rev()
+            .find(|entry| entry.duration.is_none())
+            .map(|entry| entry.id);
+        let depth = parent
+            .and_then(|parent| {
                 inner
                     .entries
                     .iter()
-                    .find(|entry| entry.id == id)
-                    .map(|entry| (id, entry.depth + 1))
+                    .find(|entry| entry.id == parent)
+                    .map(|entry| entry.depth + 1)
             })
-            .map_or((None, 0), |(id, depth)| (Some(id), depth));
-        let id = inner.next_id;
-        inner.next_id += 1;
+            .unwrap_or(0);
         inner.entries.push(TraceEntry {
             id,
             parent,
             depth,
             method: method.to_owned(),
-            target: target.implementation_id.clone(),
+            target: target.to_owned(),
             started: Instant::now(),
             duration: None,
         });
-        id
+        CallGuard {
+            trace: Arc::clone(&self.inner),
+            id,
+        }
     }
 
-    fn enter(&self, id: u64) {
-        let key = self.key();
-        ACTIVE_CALLS.with(|calls| calls.borrow_mut().push((key, id)));
-    }
-
-    fn exit(&self, id: u64) {
-        let key = self.key();
-        ACTIVE_CALLS.with(|calls| {
-            let mut calls = calls.borrow_mut();
-            if let Some(index) = calls
-                .iter()
-                .rposition(|(trace, call)| *trace == key && *call == id)
-            {
-                calls.remove(index);
-            }
-        });
-    }
-
-    fn finish(&self, id: u64) {
-        if let Ok(mut inner) = self.inner.lock()
-            && let Some(entry) = inner.entries.iter_mut().find(|entry| entry.id == id)
-            && entry.duration.is_none()
-        {
+    fn finish_call(inner: &Arc<Mutex<TraceInner>>, id: u64) {
+        let mut inner = inner.lock();
+        if let Some(entry) = inner.entries.iter_mut().find(|entry| entry.id == id) {
             entry.duration = Some(entry.started.elapsed());
         }
     }
 }
 
-/// One host call request sent from a guest task.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RuntimeCallRequest {
-    /// Target implementation.
-    pub target: RemoteTarget,
-    /// Structural interface hash.
-    pub trait_hash: u64,
-    /// Caller ABI version.
-    pub abi_version: u32,
-    /// Method id.
-    pub method: String,
-    /// Bitcode-encoded request payload.
-    pub payload: Vec<u8>,
+/// Records one call until dropped.
+pub struct CallGuard {
+    trace: Arc<Mutex<TraceInner>>,
+    id: u64,
 }
 
-/// Result of polling a guest task or a host call.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum TaskPoll {
-    /// The operation is still suspended.
-    Pending,
-    /// The operation completed with an encoded reply.
-    Ready(Vec<u8>),
-    /// The operation failed.
-    Error(ExtensionError),
-}
-
-impl From<Result<Vec<u8>, ExtensionError>> for TaskPoll {
-    fn from(result: Result<Vec<u8>, ExtensionError>) -> Self {
-        match result {
-            Ok(bytes) => Self::Ready(bytes),
-            Err(error) => Self::Error(error),
-        }
+impl Drop for CallGuard {
+    fn drop(&mut self) {
+        ExtensionCallTrace::finish_call(&self.trace, self.id);
     }
 }
 
-/// Runtime platform on which the host is executing.
-///
-/// This is the host OS, not the extension target. A WASM extension loaded on
-/// macOS therefore sees [`ExtensionPlatform::MacOs`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// Host platform an extension is running on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ExtensionPlatform {
-    /// macOS.
+    /// macOS host.
     MacOs,
-    /// Windows.
+    /// Windows host.
     Windows,
-    /// Linux.
+    /// Linux or another Unix host.
     Linux,
-    /// Browser / WebAssembly host.
+    /// Browser host.
     Web,
 }
 
 impl ExtensionPlatform {
-    /// Returns the platform for the current build, or [`Self::Web`] on
-    /// WebAssembly.
+    /// Returns the platform this process was built for.
     #[must_use]
     pub const fn current() -> Self {
         if cfg!(target_arch = "wasm32") {
@@ -282,78 +161,43 @@ impl ExtensionPlatform {
         }
     }
 
-    /// Returns `true` when the host runs on macOS.
+    /// Returns true on macOS.
     #[must_use]
     pub const fn is_macos(self) -> bool {
         matches!(self, Self::MacOs)
     }
 }
 
-/// Host-side call interface used by the guest.
-pub trait RuntimeCalls: Send + Sync {
-    /// Enqueues one call for `caller` and returns its host call id.
-    fn call_start(
-        &self,
-        caller: u64,
-        target: &RemoteTarget,
-        trait_hash: u64,
-        abi_version: u32,
-        method: &'static str,
-        payload: &[u8],
-    ) -> Result<u64, ExtensionError>;
-
-    /// Polls one host call.
-    fn call_poll(&self, call: u64) -> TaskPoll;
-
-    /// Resolves the active targets of a typed point.
-    fn targets(
-        &self,
-        point_id: &str,
-        trait_hash: u64,
-        abi_version: u32,
-    ) -> Result<Vec<RemoteTarget>, ExtensionError>;
-
-    /// Returns the host-owned state store, when this call chain can access it.
-    fn state_store(&self) -> Option<&StateStore> {
-        None
-    }
-
-    /// Returns the platform on which the host is executing.
-    fn platform(&self) -> ExtensionPlatform {
-        ExtensionPlatform::current()
-    }
-
-    /// Returns the shared call trace, when the host records one.
-    fn call_trace(&self) -> Option<Arc<ExtensionCallTrace>> {
-        None
-    }
-}
-
-/// Host calls for a purely in-process runtime.
-///
-/// Local targets are resolved by [`ExtensionContext`] and dispatched directly. Any call that
-/// reaches the host fallback is reported as an error.
-#[derive(Debug, Clone, Default)]
-pub struct LocalRuntimeCalls {
+/// Mutable extension context passed to authored methods.
+#[derive(Clone)]
+pub struct ExtensionContext {
+    catalog: Arc<ExtensionCatalog>,
     state: StateStore,
+    platform: ExtensionPlatform,
     trace: Option<Arc<ExtensionCallTrace>>,
 }
 
-impl LocalRuntimeCalls {
-    /// Creates local calls that expose `state` to extensions.
+impl ExtensionContext {
+    /// Creates a context over one host catalog and state store.
     #[must_use]
-    pub fn with_state(state: StateStore) -> Self {
+    pub fn new(
+        catalog: Arc<ExtensionCatalog>,
+        state: StateStore,
+        platform: ExtensionPlatform,
+        trace: Option<Arc<ExtensionCallTrace>>,
+    ) -> Self {
         Self {
+            catalog,
             state,
-            trace: Some(Arc::new(ExtensionCallTrace::default())),
+            platform,
+            trace,
         }
     }
 
-    /// Attaches an existing call trace.
+    /// Returns the host platform.
     #[must_use]
-    pub fn with_trace(mut self, trace: Arc<ExtensionCallTrace>) -> Self {
-        self.trace = Some(trace);
-        self
+    pub const fn platform(&self) -> ExtensionPlatform {
+        self.platform
     }
 
     /// Returns the shared state table.
@@ -361,384 +205,47 @@ impl LocalRuntimeCalls {
     pub fn state_store(&self) -> &StateStore {
         &self.state
     }
-}
 
-impl RuntimeCalls for LocalRuntimeCalls {
-    fn call_start(
-        &self,
-        _caller: u64,
-        _target: &RemoteTarget,
-        _trait_hash: u64,
-        _abi_version: u32,
-        _method: &'static str,
-        _payload: &[u8],
-    ) -> Result<u64, ExtensionError> {
-        Err(ExtensionError::new(
-            "no host extension runtime is attached to this in-process context",
-        ))
-    }
-
-    fn call_poll(&self, _call: u64) -> TaskPoll {
-        TaskPoll::Error(ExtensionError::new(
-            "no host extension runtime is attached to this in-process context",
-        ))
-    }
-
-    fn targets(
-        &self,
-        _point_id: &str,
-        _trait_hash: u64,
-        _abi_version: u32,
-    ) -> Result<Vec<RemoteTarget>, ExtensionError> {
-        Ok(Vec::new())
-    }
-
-    fn state_store(&self) -> Option<&StateStore> {
-        Some(&self.state)
-    }
-
-    fn call_trace(&self) -> Option<Arc<ExtensionCallTrace>> {
-        self.trace.clone()
-    }
-}
-
-/// Per-task handle exposed to async extension implementations.
-#[derive(Clone)]
-pub struct ExtensionContext {
-    task_id: u64,
-    calls: Arc<dyn RuntimeCalls>,
-    local: Option<Weak<Extension>>,
-    generation: u64,
-    platform: ExtensionPlatform,
-    trace: Option<Arc<ExtensionCallTrace>>,
-}
-
-impl ExtensionContext {
-    /// Creates a task context for one host call chain.
-    #[must_use]
-    pub fn new(task_id: u64, calls: Arc<dyn RuntimeCalls>, generation: u64) -> Self {
-        let platform = calls.platform();
-        let trace = calls.call_trace();
-        Self {
-            task_id,
-            calls,
-            local: None,
-            generation,
-            platform,
-            trace,
-        }
-    }
-
-    /// Creates a task context with a local runtime fast path.
-    #[must_use]
-    pub fn with_local(
-        task_id: u64,
-        calls: Arc<dyn RuntimeCalls>,
-        local: Weak<Extension>,
-        generation: u64,
-    ) -> Self {
-        let platform = calls.platform();
-        let trace = calls.call_trace();
-        Self {
-            task_id,
-            calls,
-            local: Some(local),
-            generation,
-            platform,
-            trace,
-        }
-    }
-
-    /// Returns the host task id for this call chain.
-    #[must_use]
-    pub const fn task_id(&self) -> u64 {
-        self.task_id
-    }
-
-    /// Returns the host platform on which this extension is executing.
-    #[must_use]
-    pub const fn platform(&self) -> ExtensionPlatform {
-        self.platform
-    }
-
-    /// Returns the shared per-frame call trace, when the host records one.
+    /// Returns the active call trace, if tracing is enabled.
     #[must_use]
     pub fn call_trace(&self) -> Option<Arc<ExtensionCallTrace>> {
         self.trace.clone()
     }
 
-    /// Resolves the single active implementation selected by `point` or key.
+    /// Resolves one typed extension handle.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the point has no registered implementation.
     #[must_use]
     pub fn extension<P: ExtensionPoint>(&self, point: P) -> P::Handle {
-        let transport = self.transport();
-        let target = transport
-            .targets(&point.target_id(), P::HASH, P::ABI_VERSION)
-            .ok()
-            .and_then(|mut targets| targets.drain(..).next())
-            .unwrap_or_else(|| RemoteTarget::new(point.target_id(), self.generation));
-        let _ = point;
-        P::create_handle(transport, target)
+        self.try_extension(point)
+            .unwrap_or_else(|| panic!("extension point {} has no implementation", P::id()))
     }
 
-    /// Resolves every implementation of a key family, ordered by key hash.
-    pub fn extensions<K: ExtensionPoint>(&self) -> Result<Vec<K::Handle>, ExtensionError> {
-        let Some(all_target_id) = K::all_target_id() else {
-            return Err(ExtensionError::new(format!(
-                "{} is not an extension key",
-                K::id()
-            )));
-        };
-        let transport = self.transport();
-        let targets = transport.targets(&all_target_id, K::HASH, K::ABI_VERSION)?;
-        Ok(targets
-            .into_iter()
-            .map(|target| K::create_handle(transport.clone(), target))
-            .collect())
-    }
-
-    /// Returns the shared state table of the host.
+    /// Resolves one typed extension handle, when present.
     #[must_use]
-    pub fn state_store(&self) -> Option<&StateStore> {
-        self.calls.state_store()
+    pub fn try_extension<P: ExtensionPoint>(&self, point: P) -> Option<P::Handle> {
+        let mut handle = self.catalog.get(point)?;
+        P::set_trace(&mut handle, self.trace.clone());
+        P::set_context(&mut handle, Some(self.clone()));
+        Some(handle)
     }
 
-    /// Returns mutable access to shared state of type `T`.
-    ///
-    /// The value is owned by the host and must have been declared by a pack with
-    /// [`crate::ExtensionPack::defines_state`] or published by the host through
-    /// [`crate::StateStore::set`].
+    /// Resolves all handles in one keyed family.
+    #[must_use]
+    pub fn extensions<P: ExtensionPoint>(&self, point: P) -> Vec<P::Handle> {
+        let mut handles = self.catalog.family(point);
+        for handle in &mut handles {
+            P::set_trace(handle, self.trace.clone());
+            P::set_context(handle, Some(self.clone()));
+        }
+        handles
+    }
+
+    /// Returns mutable access to one shared state value.
     #[must_use]
     pub fn state<T: ExtensionState>(&self) -> Option<StateMut<'_, T>> {
-        self.calls.state_store()?.get_mut::<T>()
-    }
-
-    pub(crate) fn transport(&self) -> SharedRpcTransport {
-        let transport: SharedRpcTransport = if let Some(local) = &self.local {
-            Arc::new(crate::extension::LocalTransport::new(
-                local.clone(),
-                Arc::clone(&self.calls),
-                self.task_id,
-                self.generation,
-            ))
-        } else {
-            runtime_transport(Arc::clone(&self.calls), self.task_id)
-        };
-        if let Some(trace) = &self.trace {
-            Arc::new(TracedTransport {
-                inner: transport,
-                trace: Arc::clone(trace),
-            })
-        } else {
-            transport
-        }
-    }
-}
-
-pub(crate) fn runtime_transport(calls: Arc<dyn RuntimeCalls>, task_id: u64) -> SharedRpcTransport {
-    Arc::new(HostCallTransport { calls, task_id })
-}
-
-struct TracedTransport {
-    inner: SharedRpcTransport,
-    trace: Arc<ExtensionCallTrace>,
-}
-
-impl RpcTransport for TracedTransport {
-    fn invoke(
-        &self,
-        target: &RemoteTarget,
-        trait_hash: u64,
-        abi_version: u32,
-        method: &'static str,
-        payload: &[u8],
-    ) -> Result<Vec<u8>, ExtensionError> {
-        let id = self.trace.begin_call(method, target);
-        self.trace.enter(id);
-        let result = self
-            .inner
-            .invoke(target, trait_hash, abi_version, method, payload);
-        self.trace.exit(id);
-        self.trace.finish(id);
-        result
-    }
-
-    fn invoke_task(
-        &self,
-        target: &RemoteTarget,
-        trait_hash: u64,
-        abi_version: u32,
-        method: &'static str,
-        payload: &[u8],
-    ) -> Task<Result<Vec<u8>, ExtensionError>> {
-        let id = self.trace.begin_call(method, target);
-        Task::new(TracedFuture {
-            inner: self
-                .inner
-                .invoke_task(target, trait_hash, abi_version, method, payload),
-            trace: Arc::clone(&self.trace),
-            id,
-            finished: false,
-        })
-    }
-
-    fn targets(
-        &self,
-        point_id: &str,
-        trait_hash: u64,
-        abi_version: u32,
-    ) -> Result<Vec<RemoteTarget>, ExtensionError> {
-        self.inner.targets(point_id, trait_hash, abi_version)
-    }
-}
-
-struct TracedFuture<T> {
-    inner: Task<T>,
-    trace: Arc<ExtensionCallTrace>,
-    id: u64,
-    finished: bool,
-}
-
-impl<T> Future for TracedFuture<T> {
-    type Output = T;
-
-    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<T> {
-        let this = self.get_mut();
-        this.trace.enter(this.id);
-        let poll = Pin::new(&mut this.inner).poll(cx);
-        this.trace.exit(this.id);
-        if let Poll::Ready(_) = &poll
-            && !this.finished
-        {
-            this.trace.finish(this.id);
-            this.finished = true;
-        }
-        poll
-    }
-}
-
-impl<T> Drop for TracedFuture<T> {
-    fn drop(&mut self) {
-        if !self.finished {
-            self.trace.finish(self.id);
-        }
-    }
-}
-
-struct HostCallTransport {
-    calls: Arc<dyn RuntimeCalls>,
-    task_id: u64,
-}
-
-impl RpcTransport for HostCallTransport {
-    fn invoke(
-        &self,
-        _target: &RemoteTarget,
-        _trait_hash: u64,
-        _abi_version: u32,
-        _method: &'static str,
-        _payload: &[u8],
-    ) -> Result<Vec<u8>, ExtensionError> {
-        Err(ExtensionError::new(
-            "synchronous calls are not supported on the host call transport",
-        ))
-    }
-
-    fn invoke_task(
-        &self,
-        target: &RemoteTarget,
-        trait_hash: u64,
-        abi_version: u32,
-        method: &'static str,
-        payload: &[u8],
-    ) -> Task<Result<Vec<u8>, ExtensionError>> {
-        Task::new(CallFuture {
-            calls: Arc::clone(&self.calls),
-            task_id: self.task_id,
-            target: target.clone(),
-            trait_hash,
-            abi_version,
-            method,
-            payload: payload.to_vec(),
-            call: None,
-        })
-    }
-
-    fn targets(
-        &self,
-        point_id: &str,
-        trait_hash: u64,
-        abi_version: u32,
-    ) -> Result<Vec<RemoteTarget>, ExtensionError> {
-        self.calls.targets(point_id, trait_hash, abi_version)
-    }
-}
-
-struct CallFuture {
-    calls: Arc<dyn RuntimeCalls>,
-    task_id: u64,
-    target: RemoteTarget,
-    trait_hash: u64,
-    abi_version: u32,
-    method: &'static str,
-    payload: Vec<u8>,
-    call: Option<u64>,
-}
-
-impl Future for CallFuture {
-    type Output = Result<Vec<u8>, ExtensionError>;
-
-    fn poll(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Self::Output> {
-        let this = self.get_mut();
-        if let Some(call) = this.call {
-            return match this.calls.call_poll(call) {
-                TaskPoll::Pending => Poll::Pending,
-                TaskPoll::Ready(bytes) => Poll::Ready(Ok(bytes)),
-                TaskPoll::Error(error) => Poll::Ready(Err(error)),
-            };
-        }
-        match this.calls.call_start(
-            this.task_id,
-            &this.target,
-            this.trait_hash,
-            this.abi_version,
-            this.method,
-            &this.payload,
-        ) {
-            Ok(call) => {
-                this.call = Some(call);
-                Poll::Pending
-            }
-            Err(error) => Poll::Ready(Err(error)),
-        }
-    }
-}
-
-/// Function table installed into a native extension library.
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct RuntimeApi {
-    /// Host call state pointer.
-    pub context: *const c_void,
-    /// Queues one call and returns its id.
-    pub call_start: unsafe extern "C" fn(*const c_void, u64, *const u8, usize) -> u64,
-    /// Polls one call and writes serialized `TaskPoll` bytes.
-    pub call_poll: unsafe extern "C" fn(*const c_void, u64, *mut u8, usize) -> i32,
-    /// Resolves point targets and writes serialized `Vec<RemoteTarget>` bytes.
-    pub targets:
-        unsafe extern "C" fn(*const c_void, *const u8, usize, u64, u32, *mut u8, usize) -> i32,
-}
-
-/// Drives a future to completion on the current thread.
-///
-/// This is a temporary compatibility bridge for synchronous host call sites.
-/// The task ABI replaces it; new author code must not use it.
-pub fn block_on<F: Future>(future: F) -> F::Output {
-    let mut context = Context::from_waker(Waker::noop());
-    let mut future = std::pin::pin!(future);
-    loop {
-        match future.as_mut().poll(&mut context) {
-            Poll::Ready(value) => return value,
-            Poll::Pending => std::thread::yield_now(),
-        }
+        self.state.get_mut::<T>()
     }
 }

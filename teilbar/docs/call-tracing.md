@@ -10,11 +10,10 @@ The runtime owns one shared trace:
 let trace = runtime.call_trace();
 ```
 
-`Runtime::call_trace`, `WebRuntime::call_trace`, and
-`ExtensionContext::call_trace` all return the same `Arc<ExtensionCallTrace>`.
-When a context has a trace, its transport is wrapped so every extension call is
-recorded automatically. Nested calls are linked to their parent, so a call made
-while another extension call is still polling appears as its child.
+`Runtime::call_trace` and `ExtensionContext::call_trace` return the same
+`Arc<ExtensionCallTrace>`. Generated extension handles record each direct call
+through the context's trace. Nested calls are linked to their parent, so a call
+made while another extension call is still active appears as its child.
 
 ```rust
 let trace = cx.call_trace();

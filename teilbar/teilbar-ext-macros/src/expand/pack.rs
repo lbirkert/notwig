@@ -1,10 +1,8 @@
 use proc_macro::TokenStream;
-use quote::{format_ident, quote};
+use quote::quote;
 use syn::{ItemFn, Path, parse_macro_input};
 
-use super::{Phase, expand_load, expand_phase};
-
-/// Expands one declarative pack function into the three ABI phases.
+/// Expands one declarative pack function and its embedded config constant.
 pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     let config: Path = match syn::parse(attr) {
         Ok(path) => path,
@@ -20,41 +18,10 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
         .into();
     }
 
-    let entrypoint = &function.sig.ident;
-    let preload = format_ident!("__teilbar_pack_preload_{entrypoint}");
-    let load = format_ident!("__teilbar_pack_load_{entrypoint}");
-    let unload = format_ident!("__teilbar_pack_unload_{entrypoint}");
-
-    let preload_fn: ItemFn = syn::parse_quote! {
-        fn #preload(builder: &mut ::teilbar_ext::ExtensionPack) {
-            #entrypoint(builder);
-        }
-    };
-    let load_fn: ItemFn = syn::parse_quote! {
-        fn #load(builder: &mut ::teilbar_ext::ExtensionPack) {
-            builder.apply();
-        }
-    };
-    let unload_fn: ItemFn = syn::parse_quote! {
-        fn #unload(_context: &mut ::teilbar_ext::UnloadContext) {
-            ::teilbar_ext::lifecycle::run_unload();
-        }
-    };
-
-    let preload_abi: proc_macro2::TokenStream =
-        expand_phase(quote!(#preload_fn).into(), Phase::Preload).into();
-    let load_abi: proc_macro2::TokenStream = expand_load(quote!(#load_fn).into()).into();
-    let unload_abi: proc_macro2::TokenStream =
-        expand_phase(quote!(#unload_fn).into(), Phase::Unload).into();
-
     quote! {
         const _TEILBAR_PACK_CONFIG: ::teilbar_ext::ExtensionPackConfig = #config;
 
         #function
-
-        #preload_abi
-        #load_abi
-        #unload_abi
     }
     .into()
 }

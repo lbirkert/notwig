@@ -2,8 +2,8 @@ use std::path::{Component, Path};
 
 use crate::serde::{Deserialize, Serialize};
 
-use crate::ABI_VERSION;
-use crate::target;
+/// API version accepted by the in-process pack manifest.
+pub const PACK_API_VERSION: u32 = 0;
 
 /// One target-specific entrypoint binary inside a pack.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,7 +47,7 @@ pub struct PackManifest {
     pub author: String,
     /// Human-readable extension version.
     pub version: String,
-    /// ABI version; must exactly equal [`crate::ABI_VERSION`].
+    /// ABI version; must exactly equal [`PACK_API_VERSION`].
     pub api_version: u32,
     /// Target-specific entrypoints, in host preference order.
     #[serde(default)]
@@ -126,10 +126,10 @@ impl PackManifest {
             }
             validate_relative_path(&entry.entrypoint, "extension entrypoint")?;
         }
-        if self.api_version != ABI_VERSION {
+        if self.api_version != PACK_API_VERSION {
             return Err(ManifestError::UnsupportedApi {
                 found: self.api_version,
-                expected: ABI_VERSION,
+                expected: PACK_API_VERSION,
             });
         }
         if let Some(image) = &self.image {
@@ -137,13 +137,6 @@ impl PackManifest {
         }
         for include in &self.includes {
             validate_relative_path(&include.path, "extension include")?;
-            if let Some(target) = &include.target {
-                if target::canonical(target).is_none() {
-                    return Err(ManifestError::Invalid(format!(
-                        "unknown include target: {target}"
-                    )));
-                }
-            }
         }
         if self.manifest_version == 0 || self.manifest_version > CURRENT_MANIFEST_VERSION {
             return Err(ManifestError::UnsupportedManifest {
@@ -171,10 +164,7 @@ impl PackManifest {
     /// Returns the first entrypoint matching a canonical target.
     #[must_use]
     pub fn entry_for_target(&self, wanted: &str) -> Option<&PackEntryPoint> {
-        let wanted = target::canonical(wanted)?;
-        self.entrypoints
-            .iter()
-            .find(|entry| target::canonical(&entry.target) == Some(wanted))
+        self.entrypoints.iter().find(|entry| entry.target == wanted)
     }
 }
 
@@ -240,7 +230,7 @@ pub fn parse_source_manifest(text: &str) -> Result<PackManifest, ManifestError> 
 
 #[cfg(test)]
 mod tests {
-    use super::{ABI_VERSION, parse_source_manifest};
+    use super::{PACK_API_VERSION, parse_source_manifest};
 
     const SOURCE: &str = r#"
 manifest_version = 1
@@ -256,7 +246,7 @@ targets = ["wasm"]
         let manifest = parse_source_manifest(SOURCE).expect("source manifest");
         manifest.validate_source().expect("valid source");
         assert_eq!(manifest.id, "com.example.hello");
-        assert_eq!(manifest.api_version, ABI_VERSION);
+        assert_eq!(manifest.api_version, PACK_API_VERSION);
         assert_eq!(manifest.entrypoints.len(), 0);
         assert!(
             manifest.validate().is_err(),

@@ -1,110 +1,21 @@
-//! Extension lifecycle and the declarative pack builder.
-//!
-//! A pack is constructed once from a single `#[teilbar_ext_pack]` closure. The
-//! builder records point definitions, typed factories, `replace` claims, and unload
-//! callbacks; the three ABI phases replay that recording.
+//! Declarative extension pack builder for in-process extensions.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::collections::BTreeSet;
+use std::sync::Arc;
 
-use crate::abi::AbiStatus;
 use crate::extension::Extension;
 use crate::extension_point::ExtensionPoint;
 use crate::registration::ExtensionPointDescriptor;
-use crate::rpc::ErasedExtensionInstance;
 use crate::state::ExtensionState;
 
-type DeviceFactory = std::sync::Arc<dyn Fn() -> Box<dyn crate::DeviceExtension> + Send + Sync>;
-type ErasedFactory =
-    Box<dyn FnOnce() -> Vec<(String, Box<dyn ErasedExtensionInstance>)> + Send + 'static>;
-type Cleanup = Box<dyn FnOnce() + Send + 'static>;
-
-static PRELOADED: Mutex<Option<ExtensionPack>> = Mutex::new(None);
-static LOADED: OnceLock<Arc<Extension>> = OnceLock::new();
-static CLEANUPS: Mutex<Option<Vec<Cleanup>>> = Mutex::new(None);
-
-fn take_preloaded() -> ExtensionPack {
-    PRELOADED
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .take()
-        .unwrap_or_default()
-}
-
-/// Runs the pack-construction phase once.
-#[doc(hidden)]
-pub fn run_preload(f: impl FnOnce(&mut ExtensionPack)) -> Result<(), AbiStatus> {
-    let mut slot = PRELOADED
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if slot.is_some() || LOADED.get().is_some() {
-        return Err(AbiStatus::Error);
-    }
-    let mut builder = ExtensionPack::new();
-    f(&mut builder);
-    builder.finalize_declarations();
-    if builder.extension.registration_error().is_some() {
-        return Err(AbiStatus::Error);
-    }
-    *slot = Some(builder);
-    Ok(())
-}
-
-/// Applies the recorded factories and publishes the loaded runtime.
-#[doc(hidden)]
-pub fn run_load(f: impl FnOnce(&mut ExtensionPack)) -> Result<(), AbiStatus> {
-    let mut builder = take_preloaded();
-    f(&mut builder);
-    if builder.extension.registration_error().is_some() {
-        return Err(AbiStatus::Error);
-    }
-    let cleanups = builder.take_cleanups();
-    *CLEANUPS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(cleanups);
-    LOADED
-        .set(builder.into_extension().into_shared())
-        .map_err(|_| AbiStatus::Error)
-}
-
-/// Ensures the load phase has run and returns the initialized runtime.
-#[doc(hidden)]
-pub fn ensure_loaded(f: impl FnOnce(&mut ExtensionPack)) -> &'static Extension {
-    LOADED
-        .get_or_init(|| {
-            let mut builder = take_preloaded();
-            f(&mut builder);
-            builder.finalize_declarations();
-            let cleanups = builder.take_cleanups();
-            *CLEANUPS
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(cleanups);
-            builder.into_extension().into_shared()
-        })
-        .as_ref()
-}
-
-/// Runs recorded unload callbacks.
-#[doc(hidden)]
-pub fn run_unload() {
-    let cleanups = CLEANUPS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .take()
-        .unwrap_or_default();
-    for cleanup in cleanups {
-        cleanup();
-    }
-}
+type DeviceFactory = Arc<dyn Fn() -> Box<dyn crate::DeviceExtension> + Send + Sync>;
+type Factory = Box<dyn FnOnce(&mut Extension) + Send + 'static>;
 
 /// Builds one declarative extension pack.
 pub struct ExtensionPack {
     extension: Extension,
-    points: BTreeMap<String, ExtensionPointDescriptor>,
-    factories: Vec<(String, ErasedFactory)>,
-    key_families: BTreeMap<String, BTreeSet<String>>,
-    devices: Vec<(String, DeviceFactory)>,
-    cleanups: Vec<Cleanup>,
+    points: Vec<ExtensionPointDescriptor>,
+    factories: Vec<Factory>,
 }
 
 impl ExtensionPack {
@@ -113,11 +24,8 @@ impl ExtensionPack {
     pub fn new() -> Self {
         Self {
             extension: Extension::new(),
-            points: BTreeMap::new(),
+            points: Vec::new(),
             factories: Vec::new(),
-            key_families: BTreeMap::new(),
-            devices: Vec::new(),
-            cleanups: Vec::new(),
         }
     }
 
@@ -136,7 +44,7 @@ impl ExtensionPack {
                 max_count: P::MAX_COUNT,
             };
             self.extension.register_point_descriptor(descriptor.clone());
-            self.points.insert(descriptor.id.clone(), descriptor);
+            self.points.push(descriptor);
         }
     }
 
@@ -155,35 +63,25 @@ impl ExtensionPack {
     /// Adds one implementation of `point` using `factory`.
     pub fn adds<P, F, I>(&mut self, point: P, factory: F)
     where
-        P: ExtensionPoint,
+        P: ExtensionPoint + 'static,
         F: FnOnce() -> I + Send + 'static,
         I: Into<P::Instance<I>>,
-        P::Instance<I>: ErasedExtensionInstance + 'static,
+        P::Instance<I>: Into<P::Handle> + 'static,
     {
-        let id = point.target_id();
-        let declared_id = P::all_target_id().unwrap_or_else(|| id.clone());
+        let target = point.target_id();
+        let declared = P::all_target_id().unwrap_or_else(|| target.clone());
         if P::all_target_id().is_some() {
             self.defines(point);
         }
-        if let Some(family) = P::all_target_id() {
-            self.key_families
-                .entry(family)
-                .or_default()
-                .insert(id.clone());
-        }
-        self.extension.record_add(declared_id);
-        let boxed: ErasedFactory = Box::new(move || {
-            let instance: P::Instance<I> = factory().into();
-            vec![(id, Box::new(instance) as Box<dyn ErasedExtensionInstance>)]
-        });
-        let _ = point;
+        self.extension.record_add(declared);
         self.factories
-            .push((P::all_target_id().unwrap_or_default(), boxed));
+            .push(Box::new(move |extension: &mut Extension| {
+                let _ = extension.register_extension_with_id(point, target, factory());
+            }));
     }
 
     /// Clears every implementation contributed by other packs on `point`.
     pub fn clears<P: ExtensionPoint>(&mut self, point: P) {
-        let _ = point;
         self.extension
             .record_replace(P::all_target_id().unwrap_or_else(|| point.target_id()));
     }
@@ -191,7 +89,6 @@ impl ExtensionPack {
     /// Declares that `point` must be available for this pack to load.
     pub fn requires<P: ExtensionPoint>(&mut self, point: P) {
         let id = P::all_target_id().unwrap_or_else(|| point.target_id());
-        let _ = point;
         self.extension.record_required(id.clone());
         self.extension.record_dependency(id);
     }
@@ -199,10 +96,10 @@ impl ExtensionPack {
     /// Clears `point` and contributes the implementation from `factory`.
     pub fn replaces<P, F, I>(&mut self, point: P, factory: F)
     where
-        P: ExtensionPoint,
+        P: ExtensionPoint + 'static,
         F: FnOnce() -> I + Send + 'static,
         I: Into<P::Instance<I>>,
-        P::Instance<I>: ErasedExtensionInstance + 'static,
+        P::Instance<I>: Into<P::Handle> + 'static,
     {
         self.clears(point);
         self.adds(point, factory);
@@ -211,22 +108,17 @@ impl ExtensionPack {
     /// Adds one real-time device implementation under a stable type id.
     ///
     /// The descriptor bytes are host-defined. The factory must create one
-    /// independent instance per call so WASM and native hosts can give each
-    /// device its own handle.
+    /// independent instance per call.
     pub fn adds_device(
         &mut self,
         type_id: impl Into<String>,
-        descriptor: Vec<u8>,
+        _descriptor: Vec<u8>,
         factory: impl Fn() -> Box<dyn crate::DeviceExtension> + Send + Sync + 'static,
     ) {
         let type_id = type_id.into();
-        let factory: DeviceFactory = std::sync::Arc::new(factory);
-        crate::device::register_device(
-            type_id.clone(),
-            descriptor,
-            std::sync::Arc::clone(&factory),
-        );
-        self.devices.push((type_id, factory));
+        let factory: DeviceFactory = Arc::new(factory);
+        self.extension
+            .add_device_factory(type_id, Arc::new(move || factory()));
     }
 
     /// Registers a callback to run when the pack is unloaded.
@@ -234,19 +126,17 @@ impl ExtensionPack {
     where
         F: FnOnce() + Send + 'static,
     {
-        self.cleanups.push(Box::new(cleanup));
-    }
-
-    /// Installs the host call interface used by guest tasks.
-    pub fn set_runtime_calls(&mut self, calls: Arc<dyn crate::RuntimeCalls>) {
-        self.extension.set_runtime_calls(calls);
+        self.extension.add_cleanup(Box::new(cleanup));
     }
 
     /// Resolves dependencies from all declarations, independent of call order.
     fn finalize_declarations(&mut self) {
-        let defined: BTreeSet<&str> = self.points.keys().map(String::as_str).collect();
-        let mut used = BTreeSet::new();
-        used.extend(self.extension.declared_adds());
+        let defined: BTreeSet<&str> = self
+            .points
+            .iter()
+            .map(|descriptor| descriptor.id.as_str())
+            .collect();
+        let mut used = self.extension.declared_adds();
         used.extend(self.extension.declared_replaces());
         for id in used {
             if !defined.contains(id.as_str()) {
@@ -255,27 +145,13 @@ impl ExtensionPack {
         }
     }
 
-    /// Applies all recorded factories to the runtime. Called by the load phase.
-    fn take_cleanups(&mut self) -> Vec<Cleanup> {
-        std::mem::take(&mut self.cleanups)
-    }
-
-    /// Applies all recorded factories to the runtime. Called by the load phase.
+    /// Applies all recorded factories to the runtime.
     #[doc(hidden)]
     pub fn apply(&mut self) {
-        for (family, members) in std::mem::take(&mut self.key_families) {
-            for member in members {
-                self.extension.register_key_family(family.clone(), member);
-            }
-        }
+        self.extension.apply_devices();
         let factories = std::mem::take(&mut self.factories);
-        for (_, factory) in factories {
-            for (point_id, instance) in factory() {
-                self.extension.register_erased(point_id, instance);
-            }
-        }
-        for (type_id, factory) in std::mem::take(&mut self.devices) {
-            self.extension.register_device(type_id, factory());
+        for factory in factories {
+            factory(&mut self.extension);
         }
     }
 
@@ -286,33 +162,9 @@ impl ExtensionPack {
         self.apply();
         self.extension
     }
-
-    pub(crate) fn into_extension(self) -> Extension {
-        self.extension
-    }
 }
 
 impl Default for ExtensionPack {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-/// Context passed to `#[teilbar_ext(unload)]`.
-#[doc(hidden)]
-pub struct UnloadContext {
-    _private: (),
-}
-
-impl UnloadContext {
-    /// Creates an unload context.
-    #[must_use]
-    pub const fn new() -> Self {
-        Self { _private: () }
-    }
-}
-
-impl Default for UnloadContext {
     fn default() -> Self {
         Self::new()
     }

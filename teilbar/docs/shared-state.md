@@ -1,13 +1,10 @@
 # Shared state
 
-Extension traits can only carry values that cross the ABI boundary. Some data
-must live on the host and be shared by several extensions without being copied
-through every call. Teilbar provides a host-owned [`StateStore`] for that.
-
-State is keyed by the type's stable `std::any::type_name`, not by `TypeId`, so
-the same key can later be shared across native and WASM boundaries. Access is
-single-threaded from the extension point of view; the in-process store uses safe
-guards today.
+Some data must live on the host and be shared by several extensions without
+being copied through every call. Teilbar provides a host-owned `StateStore` for
+that. State is keyed by the type's stable `std::any::type_name`, not by
+`TypeId`. Each state object has its own lock slot, so several state values can
+be mutably borrowed at the same time.
 
 ## Declaring state
 
@@ -44,8 +41,13 @@ The store is cloneable; every clone refers to the same values.
 Extensions get mutable access through the call context:
 
 ```rust
-impl MyExtension for MyImpl {
-    async fn tick(&self, cx: &Cx) -> Result<(), ExtensionError> {
+#[teilbar_ext_trait]
+pub trait Counter {
+    fn tick(&self, cx: &ExtensionContext) -> Result<(), ExtensionError>;
+}
+
+impl Counter for MyExtension {
+    fn tick(&self, cx: &ExtensionContext) -> Result<(), ExtensionError> {
         if let Some(mut frame) = cx.state::<FrameState>() {
             frame.counter += 1;
         }
@@ -55,34 +57,5 @@ impl MyExtension for MyImpl {
 ```
 
 `cx.state::<T>()` returns `Option<StateMut<'_, T>>`, which dereferences mutably
-to `T`. The guard keeps the state slot locked for the duration of the borrow.
-
-Only state declared by a pack or published by the host is available. Accessing
-an undeclared type returns `None`.
-
-## In-process calls
-
-`LocalRuntimeCalls::with_state(store)` exposes the same store when no full
-`Runtime` is present. `StateStore::default()` creates an empty store.
-
-## Borrowed host state
-
-`StateStore` only holds owned `'static` values. A host can also expose a
-borrowed frame view for the duration of one extension call with
-`with_scoped` / `scoped_mut`:
-
-```rust
-use std::any::TypeId;
-use teilbar::teilbar_ext::{Scoped, scoped::{with_scoped, scoped_mut}};
-
-struct FrameKey;
-
-let mut frame = MyFrameView { /* borrowed host data */ };
-with_scoped(TypeId::of::<FrameKey>(), &mut frame, || {
-    scoped_mut::<MyFrameView, _>(TypeId::of::<FrameKey>(), |view| {
-        // ... use view ...
-    });
-});
-```
-
-The pointer is only valid inside the `with_scoped` closure.
+to `T`. The guard keeps only that state slot locked for the duration of the
+borrow. Accessing an undeclared type returns `None`.

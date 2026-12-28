@@ -30,8 +30,3 @@ pub enum ExtensionError {
     #[error("invalid extension id: {0}")]
     InvalidExtensionId(String),
 }
-
-#[cfg(feature = "native")]
-pub(crate) fn wasm_err(error: impl std::fmt::Display) -> ExtensionError {
-    ExtensionError::Wasm(format!("{error:#}"))
-}
