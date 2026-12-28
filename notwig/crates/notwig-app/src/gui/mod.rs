@@ -822,11 +822,19 @@ impl eframe::App for NotwigApp {
             self.ui.registry.register(spec.clone());
         }
         self.ui.apply_selection(&self.workspace.selection);
-        let intents = {
-            let ui = &mut self.ui;
-            let doc = &self.workspace.doc;
-            notwig_legacy_ui::to_shell_intents(ui.show(ctx, doc, &runtime))
-        };
+        let intents =
+            match self
+                .extensions
+                .show_ui(&mut self.ui, ctx, &self.workspace.doc, &runtime)
+            {
+                Ok(intents) => notwig_legacy_ui::to_shell_intents(intents),
+                Err(error) => {
+                    if self.workspace.status.as_deref() != Some(error.as_str()) {
+                        self.workspace.status = Some(error);
+                    }
+                    Vec::new()
+                }
+            };
         let mut selection_restored = false;
         for intent in intents {
             selection_restored |= matches!(&intent, UiIntent::Undo | UiIntent::Redo);

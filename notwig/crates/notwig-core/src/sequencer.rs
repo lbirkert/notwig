@@ -87,11 +87,11 @@ pub struct AudioClipData {
     pub source_end_sample: u64,
     pub gain_db: Db,
     /// Time-varying gain offset in dB, relative to `gain_db` and slice gain.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub gain_curve: Option<Curve>,
     /// Time-varying stereo pan in `-1..=1`, where `-1` is hard left and `1` is
     /// hard right. `None` leaves the clip un-panned.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub pan_curve: Option<Curve>,
     pub fade_in_samples: u64,
     pub fade_out_samples: u64,

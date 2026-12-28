@@ -182,6 +182,24 @@ impl ExtensionManager {
         Err(format!("Unknown extension command: {id}"))
     }
 
+    pub(crate) fn show_ui(
+        &self,
+        ui: &mut notwig_legacy_ui::NotwigUi,
+        ctx: &egui::Context,
+        doc: &notwig_core::ProjectDoc,
+        runtime: &notwig_legacy_ui::RuntimeView,
+    ) -> Result<Vec<notwig_legacy_ui::UiIntent>, String> {
+        let teilbar_runtime = self
+            .runtime
+            .as_ref()
+            .ok_or_else(|| "Extension host is not loaded.".to_owned())?;
+        teilbar_runtime
+            .context()
+            .extension(notwig_legacy_ui::ShellViewEp)
+            .draw(ui, ctx, doc, runtime)
+            .map_err(|error| error.to_string())
+    }
+
     pub(crate) fn panel_host(&self) -> Option<Box<dyn DevicePanelHost>> {
         let runtime = self.runtime.as_ref()?;
         Some(Box::new(NativePanelHost::new(Arc::clone(runtime))))

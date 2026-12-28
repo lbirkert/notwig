@@ -21,6 +21,7 @@ app = [
 [dependencies]
 notwig-core.workspace = true
 notwig-ext-core.workspace = true
+teilbar-ext = { path = "../../../teilbar/teilbar-ext" }
 notwig-project = { workspace = true, optional = true }
 egui.workspace = true
 image = { workspace = true, optional = true }

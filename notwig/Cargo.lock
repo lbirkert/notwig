@@ -2514,6 +2514,7 @@ dependencies = [
  "notwig-project",
  "serde",
  "serde_json",
+ "teilbar-ext",
  "thiserror 2.0.21",
  "uuid",
 ]

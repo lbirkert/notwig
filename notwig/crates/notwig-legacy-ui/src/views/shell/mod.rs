@@ -12,7 +12,6 @@ use crate::drop_target::DragPreview;
 use crate::intent::UiIntent;
 use crate::runtime::RuntimeView;
 use crate::state::{EditFocus, OpenedEditor, UiState};
-use crate::theme;
 use crate::views::audio_editor::ClipEditorState;
 use crate::views::automation::AutomationEditorState;
 use crate::views::device_editor::{DeviceBrowserState, DeviceDrag, DeviceInsertion, EqDrag};
@@ -29,6 +28,9 @@ mod shortcuts;
 mod splash;
 mod status_bar;
 mod top_bar;
+mod ui_ext;
+
+pub use ui_ext::{ShellView, ShellViewEp, UI_PACK, UiRegion, UiRegionKey, build as build_ui};
 
 pub(crate) use layout::track_depth;
 
@@ -245,91 +247,6 @@ impl NotwigUi {
     /// Closes the active extension bottom panel.
     pub fn close_extension_bottom_panel(&mut self) {
         self.extension_bottom_panel = None;
-    }
-
-    pub fn show(
-        &mut self,
-        ctx: &egui::Context,
-        doc: &ProjectDoc,
-        runtime: &RuntimeView,
-    ) -> Vec<UiIntent> {
-        if !self.initialized {
-            theme::apply(ctx);
-            self.initialized = true;
-        }
-        self.intents.clear();
-        if let Some(pos) = ctx.input(|input| input.pointer.hover_pos()) {
-            self.last_pointer = Some(pos);
-        }
-        if let Some(pos) = self.platform_pointer {
-            self.last_pointer = Some(pos);
-        }
-        self.sanitize(doc);
-        self.clip_origins = doc
-            .arranger
-            .clips
-            .values()
-            .map(|clip| (clip.id, (clip.id, clip.track_id, clip.range)))
-            .collect();
-        self.last_track_rows = std::mem::take(&mut self.track_rows);
-        self.handle_dropped_files(ctx, doc);
-        self.update_drag_preview(ctx, doc, runtime);
-        self.track_rows.clear();
-        if let Some(command) = self.pending_builtin_command.take() {
-            self.handle_shortcuts_inner(ctx, doc, runtime, Some(command));
-        } else {
-            self.handle_shortcuts(ctx, doc, runtime);
-        }
-        self.extension_panel_keyboard = false;
-        Self::app_bar(ctx, doc, runtime);
-        self.top_bar(ctx, doc, runtime);
-        self.status_bar(ctx, doc, runtime);
-        self.info_panel(ctx, doc, runtime);
-        if let Some(panel_id) = self.extension_bottom_panel.clone() {
-            self.extension_bottom_panel_panel(ctx, doc, runtime, &panel_id);
-        } else if let Some(editor) = self.currently_opened
-            && let Some(panel) = crate::views::panel_registry::core_bottom_panel(editor)
-        {
-            (panel.render)(self, ctx, doc, runtime);
-        }
-        self.device_browser_window(ctx, doc, runtime);
-        self.command_palette_window(ctx, doc, runtime);
-        egui::CentralPanel::default()
-            .frame(
-                egui::Frame::new()
-                    .fill(theme::PANEL)
-                    .inner_margin(egui::Margin::same(0)),
-            )
-            .show(ctx, |ui| self.arranger_view(ui, doc, runtime));
-        self.draw_device_drag_preview(ctx, doc);
-        self.finish_device_drag(ctx, doc);
-        if self.settings_open {
-            self.settings_window(ctx, runtime);
-        }
-        if self.dsp_open {
-            self.dsp_window(ctx, runtime);
-        }
-        if self.render_open {
-            self.render_window(ctx, doc);
-        }
-        self.project_picker_window(ctx, runtime);
-        if self.show_notifications {
-            self.notifications_window(ctx);
-        }
-        if self.show_help {
-            self.help_window(ctx);
-        }
-        if runtime.engine_crashed {
-            self.engine_crash_overlay(ctx);
-        }
-        if runtime.audio_device_lost {
-            self.audio_device_lost_overlay(ctx, runtime);
-        }
-        if let Some(progress) = self.render_progress {
-            self.render_progress_overlay(ctx, progress);
-        }
-        self.notification_overlay(ctx);
-        std::mem::take(&mut self.intents)
     }
 
     pub fn set_platform_pointer(&mut self, pointer: Option<egui::Pos2>) {

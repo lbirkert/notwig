@@ -162,6 +162,29 @@ mod tests {
     }
 
     #[test]
+    fn audio_clip_data_round_trips_with_optional_curves() {
+        use notwig_core::sequencer::{AudioClipData, FadeShape};
+        use notwig_core::time::Db;
+
+        let clip = AudioClipData {
+            asset_id: AssetId::default(),
+            source_start_sample: 0,
+            source_end_sample: 64,
+            gain_db: Db(0.0),
+            gain_curve: None,
+            pan_curve: None,
+            fade_in_samples: 0,
+            fade_out_samples: 0,
+            fade_shape: FadeShape::Linear,
+            slices: Vec::new(),
+            slices_enabled: false,
+        };
+        let bytes = postcard::to_allocvec(&clip).unwrap();
+        let decoded: AudioClipData = postcard::from_bytes(&bytes).unwrap();
+        assert_eq!(decoded, clip);
+    }
+
+    #[test]
     fn corrupt_frame_is_rejected_before_decode() {
         let mut bytes = Vec::new();
         write_frame(&mut bytes, &EngineReply::BuildFinished(Ok(()))).unwrap();

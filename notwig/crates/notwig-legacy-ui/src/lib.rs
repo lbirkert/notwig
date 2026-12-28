@@ -94,7 +94,7 @@ pub use runtime::{
     ProjectPickerAction, ProjectPickerView, RecentProjectView, RecordingTakeView, RuntimeView,
 };
 #[cfg(feature = "app")]
-pub use shell::NotwigUi;
+pub use shell::{NotwigUi, ShellView, ShellViewEp, UI_PACK, UiRegion, UiRegionKey, build_ui};
 
 #[cfg(feature = "app")]
 /// Installs the shared theme and fonts before the first frame is painted.
