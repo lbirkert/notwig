@@ -24,6 +24,7 @@ param(
 $ErrorActionPreference = "Stop"
 $EffektRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $Root = Split-Path -Parent $EffektRoot
+$NotwigRoot = if (Test-Path (Join-Path $Root "notwig/Cargo.toml")) { Join-Path $Root "notwig" } else { $Root }
 $Stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $RunDir = if ($env:NOTWIG_PLUGIN_PARITY_DIR) { $env:NOTWIG_PLUGIN_PARITY_DIR } else { Join-Path $Root "target/plugin-parity/run-$Stamp" }
 $Report = if ($env:NOTWIG_PLUGIN_PARITY_REPORT) { $env:NOTWIG_PLUGIN_PARITY_REPORT } else { Join-Path $RunDir "report.json" }
@@ -54,5 +55,5 @@ $env:NOTWIG_PLUGIN_PARITY_DIR = $RunDir
 Write-Host "==> features: $features"
 Write-Host "==> report: $Report"
 Write-Host "==> artifacts: $Artifacts"
-cargo test --manifest-path (Join-Path $Root "Cargo.toml") -p notwig-engine --test plugin_format_parity --features $features -- @harness
+cargo test --manifest-path (Join-Path $NotwigRoot "Cargo.toml") -p notwig-engine --test plugin_format_parity --features $features -- @harness
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

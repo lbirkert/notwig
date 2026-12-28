@@ -50,6 +50,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+NOTWIG_ROOT="$ROOT"
+if [[ -f "$ROOT/notwig/Cargo.toml" ]]; then
+  NOTWIG_ROOT="$ROOT/notwig"
+fi
 
 run_dir="${NOTWIG_PLUGIN_PARITY_DIR:-$ROOT/target/plugin-parity/run-$(date +%Y%m%d-%H%M%S)}"
 report="${NOTWIG_PLUGIN_PARITY_REPORT:-$run_dir/report.json}"
@@ -63,6 +67,7 @@ jobs="${NOTWIG_PLUGIN_PARITY_JOBS:-4}"
 refresh_cache=0
 quick=0
 forward=()
+has_forward=0
 for arg in "$@"; do
   case "$arg" in
     --no-lv2) want_lv2=0 ;;
@@ -72,7 +77,10 @@ for arg in "$@"; do
     --cache) cache_mode=auto ;;
     --cache=*) cache_mode="${arg#--cache=}" ;;
     --rescan|--refresh-cache) refresh_cache=1 ;;
-    --instruments) forward+=(--include-instruments) ;;
+    --instruments)
+      forward+=(--include-instruments)
+      has_forward=1
+      ;;
     --quick) quick=1 ;;
     -h|--help)
       sed -n '2,40p' "$0"
@@ -80,6 +88,7 @@ for arg in "$@"; do
       ;;
     *)
       forward+=("$arg")
+      has_forward=1
       ;;
   esac
 done
@@ -170,7 +179,14 @@ fi
 echo "==> jobs: $jobs"
 echo "==> report: $report"
 echo "==> artifacts: $artifacts"
-cargo test --manifest-path "$ROOT/Cargo.toml" -p notwig-engine \
-  --test plugin_format_parity \
-  --features "$feature_list" \
-  -- "${harness_args[@]}" "${forward[@]}"
+if [[ "$has_forward" == "1" ]]; then
+  cargo test --manifest-path "$NOTWIG_ROOT/Cargo.toml" -p notwig-engine \
+    --test plugin_format_parity \
+    --features "$feature_list" \
+    -- "${harness_args[@]}" "${forward[@]}"
+else
+  cargo test --manifest-path "$NOTWIG_ROOT/Cargo.toml" -p notwig-engine \
+    --test plugin_format_parity \
+    --features "$feature_list" \
+    -- "${harness_args[@]}"
+fi
