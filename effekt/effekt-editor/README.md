@@ -22,7 +22,10 @@ Wayland capture is not available because the protocol does not expose another
 client's buffers.
 
 `WindowHost` owns the event loop. Create one per process on the main/UI thread,
-pass it to each `EditorWindow::open`, and call `WindowHost::pump()` each frame:
+pass it to each `EditorWindow::open`, and call `WindowHost::pump()` each frame.
+Set `WindowHostOptions::background` to `true` for unattended/background windows:
+on macOS they open as non-activating panels that ignore mouse events, stay out
+of the Dock, and never activate the app or steal keyboard focus.
 
 ```rust
 let mut host = WindowHost::new()?;

@@ -192,6 +192,7 @@ pub struct EditorWindow {
     plugin: Box<dyn Plugin<f32>>,
     window: Window,
     open: bool,
+    background: bool,
     params: BTreeMap<u32, usize>,
     last_values: BTreeMap<u32, f64>,
     last_poll: Instant,
@@ -216,6 +217,7 @@ impl EditorWindow {
         sample_rate: f64,
         max_block_size: usize,
     ) -> Result<Self> {
+        let background = host.background();
         let sample_rate = sample_rate.max(1.0);
         let max_block_size = max_block_size.max(1);
         let layout = editor_layout(plugin.as_ref());
@@ -250,12 +252,15 @@ impl EditorWindow {
         let window_size = plugin_size.unwrap_or((760, 560));
         apply_window_size(&window, window_size, resizable);
         window.set_visible(true);
-        window.focus_window();
-        window.set_ime_allowed(true);
+        if !background {
+            window.focus_window();
+            window.set_ime_allowed(true);
+        }
         Ok(Self {
             plugin,
             window,
             open: true,
+            background,
             params,
             last_values,
             last_poll: Instant::now(),
@@ -272,7 +277,9 @@ impl EditorWindow {
     pub fn focus(&self) {
         if self.open {
             self.window.set_visible(true);
-            self.window.focus_window();
+            if !self.background {
+                self.window.focus_window();
+            }
         }
     }
 

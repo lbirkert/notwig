@@ -120,7 +120,10 @@ cargo test -p notwig-engine --test plugin_format_parity \
 `../effekt/scripts/test-plugin-parity.sh` is a convenience wrapper that chooses formats
 per host OS, sets the platform cache path, and writes a timestamped report. It
 runs on macOS, Linux, and Windows under Git Bash/MSYS/WSL. Windows PowerShell
-users can run `../effekt/scripts/test-plugin-parity.ps1` instead.
+users can run `../effekt/scripts/test-plugin-parity.ps1` instead. The harness
+prints a compact `failed plugins:` list with the reason for each failed group at
+the end. On macOS plugin editor windows open as non-activating background
+panels that ignore mouse events, so the scan does not steal focus or the cursor.
 
 The fixture editor suite is `cargo test -p notwig-engine --test plugin_editor`
 after `scripts/test-plugins.sh` has built and staged the truce fixture. Set

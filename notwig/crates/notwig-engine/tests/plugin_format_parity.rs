@@ -10,8 +10,10 @@
 //! - rendered audio aligned by each format's reported latency.
 //!
 //! The harness intentionally runs on the process main thread because native
-//! editor windows require it. It writes a JSON report and keeps PNG/WAV
-//! artifacts for failed groups by default.
+//! editor windows require it. It writes a JSON report, prints a compact list
+//! of failed plugins with their reasons, and keeps PNG/WAV artifacts for failed
+//! groups by default. On macOS editor windows open in background mode so they
+//! do not activate the app, steal focus, or intercept mouse events.
 //!
 //! `cargo test --workspace` invokes this target without plugin features; in
 //! that case it prints a skip notice and exits successfully. The script sets
@@ -110,6 +112,12 @@ mod desktop {
                     summary.skipped,
                     options.report.display()
                 );
+                if !summary.failures.is_empty() {
+                    eprintln!("failed plugins:");
+                    for failure in &summary.failures {
+                        eprintln!("  - {failure}");
+                    }
+                }
                 if summary.groups == 0 {
                     std::process::exit(2);
                 }
@@ -126,7 +134,11 @@ mod desktop {
 
     fn run_worker(options: &Options, group_path: &Path, report_path: &Path) {
         let mut window_host = if options.gui {
-            match WindowHost::new() {
+            let host_options = notwig_engine::plugins::WindowHostOptions {
+                background: cfg!(target_os = "macos"),
+                ..notwig_engine::plugins::WindowHostOptions::default()
+            };
+            match WindowHost::with_options(host_options) {
                 Ok(host) => {
                     eprintln!("editor window backend: {:?}", host.backend());
                     Some(host)
@@ -334,12 +346,76 @@ mod desktop {
             _ => summary.skipped += 1,
         }
         summary.groups += 1;
-        eprintln!(
-            "    {} ({} error(s), {} warning(s))",
-            status,
-            array_len(group_report, "errors"),
-            array_len(group_report, "warnings")
-        );
+        let error_count = array_len(group_report, "errors");
+        let warning_count = array_len(group_report, "warnings");
+        eprintln!("    {status} ({error_count} error(s), {warning_count} warning(s))");
+        if matches!(status, "fail" | "error") {
+            let name = group_report
+                .get("name")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("unknown plugin");
+            let vendor = group_report
+                .get("vendor")
+                .and_then(serde_json::Value::as_str)
+                .filter(|vendor| !vendor.is_empty());
+            let reasons = failure_reasons(group_report);
+            let label = match vendor {
+                Some(vendor) => format!("{name} ({vendor})"),
+                None => name.to_owned(),
+            };
+            summary
+                .failures
+                .push(format!("{label}: {}", reasons.join("; ")));
+        }
+    }
+
+    fn failure_reasons(report: &serde_json::Value) -> Vec<String> {
+        const MAX_REASONS: usize = 4;
+        let mut reasons = Vec::new();
+        if let Some(errors) = report.get("errors").and_then(serde_json::Value::as_array) {
+            for error in errors.iter().filter_map(serde_json::Value::as_str) {
+                push_failure_reason(&mut reasons, error);
+            }
+        }
+        if let Some(formats) = report
+            .get("audio")
+            .and_then(|audio| audio.get("formats"))
+            .and_then(serde_json::Value::as_array)
+        {
+            for format in formats {
+                let prefix = format
+                    .get("format")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("audio");
+                for key in ["errors", "parameter_mismatches"] {
+                    if let Some(entries) = format.get(key).and_then(serde_json::Value::as_array) {
+                        for entry in entries.iter().filter_map(serde_json::Value::as_str) {
+                            push_failure_reason(&mut reasons, &format!("{prefix}: {entry}"));
+                        }
+                    }
+                }
+            }
+        }
+        let omitted = reasons.len().saturating_sub(MAX_REASONS);
+        reasons.truncate(MAX_REASONS);
+        if omitted > 0 {
+            reasons.push(format!("{omitted} more error(s)"));
+        }
+        if reasons.is_empty() {
+            reasons.push("failed without a detailed error".into());
+        }
+        reasons
+    }
+
+    fn push_failure_reason(reasons: &mut Vec<String>, reason: &str) {
+        const MAX_CHARS: usize = 240;
+        let mut reason: String = reason.chars().take(MAX_CHARS).collect();
+        if reason.chars().count() == MAX_CHARS {
+            reason.push('…');
+        }
+        if !reasons.contains(&reason) {
+            reasons.push(reason);
+        }
     }
 
     // Each group runs in a fresh child process. Plugin editors are native code
@@ -538,6 +614,7 @@ mod desktop {
         failed: usize,
         errors: usize,
         skipped: usize,
+        failures: Vec<String>,
     }
 
     #[derive(Clone)]

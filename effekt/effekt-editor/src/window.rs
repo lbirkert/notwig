@@ -30,6 +30,7 @@ mod imp {
         plugin: Box<dyn Plugin<f32>>,
         window: *mut AnyObject,
         open: bool,
+        background: bool,
         params: BTreeMap<u32, usize>,
         last_values: BTreeMap<u32, f64>,
         last_poll: Instant,
@@ -52,12 +53,13 @@ mod imp {
         /// Returns an error when the native window cannot be created, the
         /// plugin has no editor, or the editor rejects the parent view.
         pub fn open(
-            _host: &crate::host::WindowHost,
+            host: &crate::host::WindowHost,
             mut plugin: Box<dyn Plugin<f32>>,
             title: &str,
             sample_rate: f64,
             max_block_size: usize,
         ) -> Result<Self> {
+            let background = host.background();
             let sample_rate = sample_rate.max(1.0);
             let max_block_size = max_block_size.max(1);
             let layout = editor_layout(plugin.as_ref());
@@ -74,7 +76,7 @@ mod imp {
                 }
             }
 
-            let window = unsafe { create_window(title, 760.0, 560.0) }?;
+            let window = unsafe { create_window(title, 760.0, 560.0, background) }?;
             let content: *mut AnyObject = unsafe { msg_send![window, contentView] };
             if content.is_null() {
                 unsafe {
@@ -105,18 +107,30 @@ mod imp {
                 lock_window_size(window, window_size, resizable);
                 normalize_editor_subviews(content, window_size);
                 let _: () = msg_send![window, center];
-                let _: () = msg_send![window, makeKeyAndOrderFront: ptr::null_mut::<AnyObject>()];
+                if background {
+                    let _: () = msg_send![window, orderFrontRegardless];
+                } else {
+                    let _: () =
+                        msg_send![window, makeKeyAndOrderFront: ptr::null_mut::<AnyObject>()];
+                }
             }
-            activate_app();
-            unsafe {
-                let _: () = msg_send![window, makeKeyWindow];
-                enable_window_controls(window);
+            if background {
+                unsafe {
+                    enable_window_controls(window);
+                }
+            } else {
+                activate_app();
+                unsafe {
+                    let _: () = msg_send![window, makeKeyWindow];
+                    enable_window_controls(window);
+                }
+                register_plugin_window(window);
             }
-            register_plugin_window(window);
             Ok(Self {
                 plugin,
                 window,
                 open: true,
+                background,
                 params,
                 last_values,
                 last_poll: Instant::now(),
@@ -132,6 +146,12 @@ mod imp {
         /// receives the keyboard.
         pub fn focus(&self) {
             if self.open {
+                if self.background {
+                    unsafe {
+                        let _: () = msg_send![self.window, orderFrontRegardless];
+                    }
+                    return;
+                }
                 unsafe {
                     let _: () = msg_send![
                         self.window,
@@ -333,7 +353,9 @@ mod imp {
             if let Some(editor) = self.plugin.editor() {
                 editor.close();
             }
-            unregister_plugin_window(self.window);
+            if !self.background {
+                unregister_plugin_window(self.window);
+            }
             unsafe {
                 let _: () = msg_send![self.window, orderOut: ptr::null_mut::<AnyObject>()];
                 release_window(self.window);

@@ -130,17 +130,28 @@ pub(super) unsafe fn lock_window_size(
     }
 }
 
-pub(super) unsafe fn create_window(title: &str, width: f64, height: f64) -> Result<*mut AnyObject> {
+pub(super) unsafe fn create_window(
+    title: &str,
+    width: f64,
+    height: f64,
+    background: bool,
+) -> Result<*mut AnyObject> {
     // Titled windows keep the standard close, miniaturize, and zoom controls
     // functional. NSWindowStyleMaskBorderless is zero, so never set it.
     const TITLED: usize = 1 << 0;
     const CLOSABLE: usize = 1 << 1;
     const MINIATURIZABLE: usize = 1 << 2;
     const RESIZABLE: usize = 1 << 3;
-    let window_class =
-        AnyClass::get(c"NSWindow").ok_or_else(|| Error::Other("NSWindow is unavailable".into()))?;
+    const NONACTIVATING_PANEL: usize = 1 << 7;
+    let class_name = if background { c"NSPanel" } else { c"NSWindow" };
+    let window_class = AnyClass::get(class_name)
+        .ok_or_else(|| Error::Other(format!("{class_name:?} is unavailable")))?;
     let rect = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(width, height));
-    let style = TITLED | CLOSABLE | MINIATURIZABLE | RESIZABLE;
+    let style = TITLED
+        | CLOSABLE
+        | MINIATURIZABLE
+        | RESIZABLE
+        | if background { NONACTIVATING_PANEL } else { 0 };
     let allocated: *mut AnyObject = unsafe { msg_send![window_class, alloc] };
     if allocated.is_null() {
         return Err(Error::Other("could not allocate NSWindow".into()));
@@ -160,11 +171,18 @@ pub(super) unsafe fn create_window(title: &str, width: f64, height: f64) -> Resu
         }
         return Err(Error::Other("could not create NSWindow".into()));
     }
-    activate_app();
+    if !background {
+        activate_app();
+    }
     unsafe {
         let _: () = msg_send![window, setReleasedWhenClosed: false];
         let _: () = msg_send![window, setLevel: 3isize];
         let _: () = msg_send![window, setHidesOnDeactivate: false];
+        if background {
+            let _: () = msg_send![window, setFloatingPanel: true];
+            let _: () = msg_send![window, setBecomesKeyOnlyIfNeeded: true];
+            let _: () = msg_send![window, setIgnoresMouseEvents: true];
+        }
     }
     if let Ok(title) = CString::new(title)
         && let Some(string_class) = AnyClass::get(c"NSString")

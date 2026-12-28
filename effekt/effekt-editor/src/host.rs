@@ -32,11 +32,16 @@ pub enum WindowBackendPreference {
 pub struct WindowHostOptions {
     /// Linux backend preference. Ignored on macOS and Windows.
     pub backend: WindowBackendPreference,
+    /// Open editors without activating the host app or taking keyboard/mouse focus.
+    ///
+    /// On macOS this uses non-activating `NSPanel` windows that ignore mouse events
+    /// and are shown without making the application or window key.
+    pub background: bool,
 }
 
 #[cfg(target_os = "macos")]
 pub struct WindowHost {
-    _private: (),
+    background: bool,
 }
 
 #[cfg(target_os = "macos")]
@@ -53,9 +58,15 @@ impl WindowHost {
     ///
     /// # Errors
     /// Currently infallible on macOS.
-    pub fn with_options(_options: WindowHostOptions) -> Result<Self> {
+    pub fn with_options(options: WindowHostOptions) -> Result<Self> {
         crate::appkit::prepare_appkit();
-        Ok(Self { _private: () })
+        Ok(Self {
+            background: options.background,
+        })
+    }
+
+    pub(crate) fn background(&self) -> bool {
+        self.background
     }
 
     /// Selected backend.
@@ -73,6 +84,7 @@ impl WindowHost {
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub struct WindowHost {
     inner: crate::winit_window::WinitHost,
+    background: bool,
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -94,7 +106,12 @@ impl WindowHost {
     pub fn with_options(options: WindowHostOptions) -> Result<Self> {
         Ok(Self {
             inner: crate::winit_window::WinitHost::new(options.backend)?,
+            background: options.background,
         })
+    }
+
+    pub(crate) fn background(&self) -> bool {
+        self.background
     }
 
     /// Selected backend.
