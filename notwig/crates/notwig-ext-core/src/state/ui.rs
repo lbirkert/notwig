@@ -2,11 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::prelude::*;
 use egui::Rect;
 use notwig_core::selection::ProjectSelection;
 use notwig_core::{ProjectDoc, TrackId};
 use notwig_ui::shell_widgets::SnapSettings;
-use teilbar::prelude::*;
 
 use crate::audio_editor::ClipEditorState;
 use crate::clipboard::Clipboard;

@@ -1,16 +1,13 @@
 //! Bottom panel extension definition.
 
-use teilbar::prelude::*;
+use crate::prelude::*;
 
 /// Extension-drawn bottom panel with a validated panel frame.
 #[teilbar_ext_trait]
 pub trait BottomPanel {
-    async fn descriptor(
-        &self,
-        cx: &ExtensionContext,
-    ) -> Result<BottomPanelDescriptor, ExtensionError>;
+    fn descriptor(&self, cx: &ExtensionContext) -> Result<BottomPanelDescriptor, ExtensionError>;
 
-    async fn draw(
+    fn draw(
         &self,
         cx: &ExtensionContext,
         context: BottomPanelContext,

@@ -5,12 +5,12 @@
 
 use crate::PACK;
 use crate::app::draw_window;
+use crate::prelude::*;
 use crate::state::AppUiState;
 use egui::emath::vec2;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{UiFont, UiTextStyle};
 use std::sync::{Arc, Mutex};
-use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
 
 pub(crate) fn binding_label(
@@ -32,8 +32,7 @@ pub(crate) fn binding_label(
 /// Draws the help window.
 #[teilbar_ext_trait]
 pub trait Help {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the help window. At most one implementation; none means use the host default.
@@ -47,11 +46,7 @@ pub struct CoreHelp {
 }
 
 impl Help for CoreHelp {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        mut ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let mut ui_state = crate::state::AppUiState {
             shell: crate::state::take::<crate::state::AppShellState>(cx),
             commands: crate::state::take::<crate::state::AppCommandState>(cx),

@@ -13,18 +13,16 @@ use notwig_ext_core::{
     ExtensionIndexEntry, ExtensionInfo,
 };
 use teilbar::Runtime;
-use teilbar_container::{InstalledPack, install_pack_zip_bytes, uninstall};
 
 use super::ExtensionEvent;
 use super::index::{
     IndexFetchResult, MAX_INDEX_BYTES, merge_indexes, normalize_indexes, select_download,
-    sha256_hex, verify_sha256,
 };
 
 const MAX_ARCHIVE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_ICON_BYTES: usize = 4 * 1024 * 1024;
 
-type InstallResult = Result<(InstalledPack, String), String>;
+type InstallResult = Result<(String, String), String>;
 
 pub(crate) struct ExtensionManager {
     config: ExtensionConfig,
@@ -66,7 +64,7 @@ impl ExtensionManager {
             return;
         };
         self.runtime = build_panel_runtime(&root);
-        self.infos = self.config_infos(&root);
+        self.infos = Vec::new();
         if self.runtime.is_none() {
             self.error = Some("Could not load the extension runtime.".into());
         } else {
@@ -87,22 +85,8 @@ impl ExtensionManager {
             };
             if let Some(result) = result {
                 self.install_rx = None;
-                match result {
-                    Ok((installed, hash)) => {
-                        let settings = self
-                            .config
-                            .settings
-                            .entry(installed.manifest.id.clone())
-                            .or_default();
-                        settings.installed_hash = Some(hash);
-                        self.persist();
-                        self.reload();
-                        events.push(ExtensionEvent::Installed {
-                            name: installed.manifest.name,
-                            version: installed.manifest.version,
-                        });
-                    }
-                    Err(error) => events.push(ExtensionEvent::Error(error)),
+                if let Err(error) = result {
+                    events.push(ExtensionEvent::Error(error));
                 }
             }
         }
@@ -140,68 +124,6 @@ impl ExtensionManager {
         }
     }
 
-    fn config_infos(&self, root: &std::path::Path) -> Vec<ExtensionInfo> {
-        use notwig_ext_core::{ExtensionCapability, ExtensionStatus};
-        let Ok(report) = teilbar_container::discover(root) else {
-            return Vec::new();
-        };
-        report
-            .extensions
-            .into_iter()
-            .map(|discovered| {
-                let manifest = discovered.manifest;
-                let enabled = self
-                    .config
-                    .settings
-                    .get(&manifest.id)
-                    .is_none_or(|setting| setting.enabled);
-                let capabilities = manifest
-                    .capabilities
-                    .iter()
-                    .filter_map(|capability| match capability.as_str() {
-                        "device" => Some(ExtensionCapability::Device),
-                        "ui.panel" => Some(ExtensionCapability::UiPanel),
-                        "command" => Some(ExtensionCapability::Command),
-                        "audio_editor" => Some(ExtensionCapability::AudioEditor),
-                        "bottom_panel" => Some(ExtensionCapability::BottomPanel),
-                        _ => None,
-                    })
-                    .collect();
-                let status = if !enabled {
-                    ExtensionStatus::Disabled
-                } else if self.runtime.is_some() {
-                    ExtensionStatus::Loaded
-                } else {
-                    ExtensionStatus::Failed
-                };
-                let installed_hash = self
-                    .config
-                    .settings
-                    .get(&manifest.id)
-                    .and_then(|setting| setting.installed_hash.clone());
-                ExtensionInfo {
-                    id: manifest.id,
-                    name: manifest.name,
-                    vendor: manifest.vendor,
-                    version: manifest.version,
-                    description: manifest.description,
-                    image_path: manifest.image.map(|image| discovered.dir.join(image)),
-                    capabilities,
-                    status,
-                    enabled,
-                    device_count: 0,
-                    targets: manifest
-                        .entrypoints
-                        .iter()
-                        .map(|entry| entry.target.clone())
-                        .collect(),
-                    installed_hash,
-                    error: None,
-                }
-            })
-            .collect()
-    }
-
     pub(crate) fn specs(&self) -> Vec<DeviceSpec> {
         self.runtime
             .as_ref()
@@ -227,12 +149,9 @@ impl ExtensionManager {
             return Vec::new();
         };
         let cx = runtime.context();
-        let Ok(handles) = cx.extensions::<CommandKey<'_>>() else {
-            return Vec::new();
-        };
-        handles
+        cx.extensions(CommandKey(""))
             .into_iter()
-            .filter_map(|handle| runtime.block_on(handle.descriptor()).ok())
+            .filter_map(|handle| handle.descriptor().ok())
             .collect()
     }
 
@@ -241,12 +160,9 @@ impl ExtensionManager {
             return Vec::new();
         };
         let cx = runtime.context();
-        let Ok(handles) = cx.extensions::<notwig_ext_core::AudioSubEditorKey<'_>>() else {
-            return Vec::new();
-        };
-        handles
+        cx.extensions(notwig_ext_core::AudioSubEditorKey(""))
             .into_iter()
-            .filter_map(|handle| runtime.block_on(handle.descriptor()).ok())
+            .filter_map(|handle| handle.descriptor().ok())
             .collect()
     }
 
@@ -260,16 +176,11 @@ impl ExtensionManager {
             .as_ref()
             .ok_or_else(|| "Extension host is not loaded.".to_owned())?;
         let cx = runtime.context();
-        let handles = cx
-            .extensions::<CommandKey<'_>>()
-            .map_err(|error| error.to_string())?;
-        for handle in handles {
-            let descriptor = runtime
-                .block_on(handle.descriptor())
-                .map_err(|error| error.to_string())?;
+        for handle in cx.extensions(CommandKey("")) {
+            let descriptor = handle.descriptor().map_err(|error| error.to_string())?;
             if descriptor.id == id {
-                return runtime
-                    .block_on(handle.execute(context.clone()))
+                return handle
+                    .execute(context.clone())
                     .map_err(|error| error.to_string());
             }
         }
@@ -376,56 +287,22 @@ impl ExtensionManager {
         let download = select_download(&entry)
             .cloned()
             .ok_or_else(|| format!("Extension {id} has no package for this platform."))?;
-        let Some(root) = extensions_dir() else {
-            return Err("Could not locate the extensions directory.".into());
-        };
-        let hash = download.hash.clone();
-        let (sender, receiver) = mpsc::channel();
-        std::thread::spawn(move || {
-            let result = read_source_bytes(&download.url).and_then(|bytes| {
-                verify_sha256(&bytes, &download.hash)?;
-                install_pack_zip_bytes(&root, &bytes, Some(&entry.id))
-                    .map(|installed| (installed, hash))
-                    .map_err(|error| error.to_string())
-            });
-            let _ = sender.send(result);
-        });
-        self.install_rx = Some(receiver);
-        Ok(())
+        let _ = (entry, download);
+        Err("In-process extension packs cannot be installed at runtime.".into())
     }
 
     pub(crate) fn install_zip(&mut self, path: PathBuf) -> Result<(), String> {
         if self.install_rx.is_some() {
             return Err("An extension install is already running.".into());
         }
-        let Some(root) = extensions_dir() else {
-            return Err("Could not locate the extensions directory.".into());
-        };
-        let (sender, receiver) = mpsc::channel();
-        std::thread::spawn(move || {
-            let result = std::fs::read(&path)
-                .map_err(|error| format!("read {}: {error}", path.display()))
-                .and_then(|bytes| {
-                    let hash = sha256_hex(&bytes);
-                    install_pack_zip_bytes(&root, &bytes, None)
-                        .map(|installed| (installed, hash))
-                        .map_err(|error| error.to_string())
-                });
-            let _ = sender.send(result);
-        });
-        self.install_rx = Some(receiver);
-        Ok(())
+        let _ = path;
+        Err("In-process extension packs cannot be installed at runtime.".into())
     }
 
+    #[allow(clippy::unused_self)]
     pub(crate) fn uninstall(&mut self, id: &str) -> Result<(), String> {
-        let Some(root) = extensions_dir() else {
-            return Err("Could not locate the extensions directory.".into());
-        };
-        uninstall(&root, id).map_err(|error| error.to_string())?;
-        self.config.settings.remove(id);
-        self.persist();
-        self.reload();
-        Ok(())
+        let _ = id;
+        Err("In-process extension packs cannot be uninstalled at runtime.".into())
     }
 
     pub(crate) fn set_enabled(&mut self, id: &str, enabled: bool) {

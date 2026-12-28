@@ -113,7 +113,7 @@ pub struct NotwigApp {
     workspace: Workspace,
     startup_splash: StartupSplash,
     ui: AppUiState,
-    ui_host: Option<teilbar_ui::UiHost>,
+    ui_host: Option<notwig_ui::UiHost>,
     registry: notwig_core::dsp::DeviceRegistry,
     extensions: crate::extensions::ExtensionManager,
     #[cfg(not(target_arch = "wasm32"))]
@@ -878,8 +878,12 @@ impl eframe::App for NotwigApp {
         let cx = if let Some(runtime) = self.extensions.runtime() {
             runtime.context()
         } else {
-            let calls = notwig_ext_core::LocalRuntimeCalls::with_state(state.clone());
-            notwig_ext_core::ExtensionContext::new(0, std::sync::Arc::new(calls), 1)
+            notwig_ext_core::ExtensionContext::new(
+                std::sync::Arc::new(notwig_ext_core::teilbar_ext::ExtensionCatalog::default()),
+                state.clone(),
+                notwig_ext_core::teilbar_ext::ExtensionPlatform::current(),
+                None,
+            )
         };
         state.set(self.workspace.doc.clone());
         state.set(slices.transport);
@@ -908,7 +912,7 @@ impl eframe::App for NotwigApp {
         let mut ui_host = self
             .ui_host
             .take()
-            .unwrap_or_else(|| teilbar_ui::UiHost::new(ctx.clone()));
+            .unwrap_or_else(|| notwig_ui::UiHost::new(ctx.clone()));
         for (key, dark_mode) in [
             (notwig_ui::shell_widgets::brand::DARK_TEXTURE, true),
             (notwig_ui::shell_widgets::brand::LIGHT_TEXTURE, false),
@@ -924,10 +928,9 @@ impl eframe::App for NotwigApp {
                 // is built. `update_ui_assets` is version-gated, so this is a
                 // cheap no-op on unchanged frames.
                 notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
-                match notwig_ext_core::block_on(cx.extension(notwig_ext_core::AppEp).draw(builder))
-                {
+                match cx.extension(notwig_ext_core::AppEp).draw(builder) {
                     Ok(builder) => builder,
-                    Err(_) => teilbar_ui::UiBuilder::new(rect, teilbar_ui::UiInput::default()),
+                    Err(_) => notwig_ui::UiBuilder::new(rect, notwig_ui::UiInput::default()),
                 }
             })
         };

@@ -1,7 +1,7 @@
+use crate::prelude::*;
 use notwig_core::ProjectDoc;
 use notwig_core::dsp::DeviceRegistry;
 use notwig_ui::waveform::WaveformCache;
-use teilbar::prelude::*;
 
 use crate::clipboard::Clipboard;
 

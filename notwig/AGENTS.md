@@ -13,8 +13,10 @@ carefully designed, extensible features. It is in the implementation phase.
 - **Priorities:** extensibility, simplicity, few high-quality features, stable
   and correct real-time DSP.
 - **Stack:** Rust, Cargo workspace, `egui`/`wgpu` for the host renderer,
-  `teilbar` + `teilbar-ui` (`UiBuilder`) for extension-authored UI, CPAL, and
-  `effekt` for VST3/VST2/CLAP/LV2/AU hosting.
+  `teilbar` (direct synchronous in-process extensions) and `notwig-ui`
+  (`UiBuilder`) for extension-authored UI, CPAL, and `effekt` for
+  VST3/VST2/CLAP/LV2/AU hosting. Teilbar has no WASM/native dynamic loading or
+  async RPC boundary; see `../teilbar/docs/in-process.md`.
 - **Platform:** macOS first; Linux and Windows 11 are supported for the native
   app and plugins. Platform-specific code sits behind adapters.
 - **State flow:** canonical state lives in `ProjectDoc`. Views read
@@ -43,11 +45,13 @@ application. Work pane by pane until every measured diff is zero.
 3. **Analyse rects and layout, not just colours.** For each pane determine its
    exact rect, padding, spacing, borders and text geometry. Use the headless
    vertex/triangle dumps and per-panel diagnostics to find differences.
-4. **Keep reusable components in `notwig-ui`.** Generic egui-equivalent widgets
-   belong in `teilbar-ui`. Panes must use those shared primitives rather than
-   reimplementing layout or interaction math.
-5. **Use Teilbar APIs directly.** Import from `teilbar` / `teilbar-ui` /
-   `teilbar-ext` directly; do not rely on re-exported `UiBuilder` aliases.
+4. **Keep reusable components in `notwig-ui`.** Generic egui-equivalent widgets,
+   layout and painting belong in `notwig-ui`. Panes must use those shared
+   primitives rather than reimplementing layout or interaction math.
+5. **Use Teilbar APIs directly.** Import extension APIs from `teilbar-ext` and
+   the UI runtime from `notwig-ui`; do not add new `teilbar-ui` crate
+   dependencies. Existing `teilbar_ui` aliases inside `notwig-ext-core` are a
+   migration compatibility shim.
 6. **Comboboxes must stay comboboxes.** Where the original application used a
    `ComboBox`, the port must use `combo_box` / `combo_box_sized` — never a row
    of buttons, a cycling button, or a hand-rolled popup. This applies to every
@@ -132,21 +136,21 @@ This is the composition model. Do not reintroduce the old indirection.
 5. **Ask, don't guess.** When requirements are ambiguous, ask at most five
    focused questions in one batch. Do not assume scope, layout or state-flow
    decisions when the answer changes the implementation.
-6. **Preludes for Teilbar and Notwig.** `teilbar::prelude` includes
-   `teilbar_ext::prelude::*` and `teilbar_ui::prelude::*` (when the umbrella
-   crate's `ui` feature is enabled), re-exporting macros, `ExtensionContext`,
-   `ExtensionError` and `UiBuilder`. `notwig_ext_core::prelude` builds on it.
-   Every extension module starts with `use teilbar::prelude::*;` instead of
-   flat import lists.
+6. **Preludes for Teilbar and Notwig.** `notwig_ext_core::prelude` re-exports
+   `teilbar_ext::prelude::*` and `notwig_ui::prelude::*`, including
+   `ExtensionContext`, `ExtensionError`, `UiBuilder` and `ui_scope!`. Every
+   extension module starts with `use crate::prelude::*;` instead of flat import
+   lists.
 7. **The context type is `ExtensionContext`.** The former `Cx` was renamed
    across Teilbar and Notwig; the proc macro recognises `ExtensionContext` as
-   the task context. The older registry view is called `RegistryContext`. Do
-   not reintroduce `Cx`.
-8. **`::core::future::ready(()).await;` is a no-op await.** It exists only to
-   satisfy the `#[teilbar_ext_trait]` rewriting of `async fn` into
-   `fn -> impl Future`; it yields an already-completed future and does no work.
-   Do not treat it as a yield point, a scheduling hint, or a bug. Remove it only
-   when the macro no longer needs an await in the body.
+   the call context. Do not reintroduce `Cx`.
+8. **Extensions are synchronous and in-process.** Trait methods are plain
+   `fn`s, handles call the concrete implementation directly on the same thread,
+   and mutable references and `egui::Ui` can be passed directly. Do not add
+   `async fn`, `.await`, `block_on`, serialization payloads, or transport/task
+   plumbing to extension boundaries. Cross-process/WASM extensions are out of
+   scope because they cannot support the same direct-reference API; see
+   `../teilbar/docs/in-process.md` for the trade-off.
 9. **Extension points are identified by pack + interface name.** Never write
    an explicit `id = "..."` on `#[teilbar_ext_point]`; the macro derives the id
    from the pack id and point name. Keep core registrations under the fixed
@@ -180,12 +184,10 @@ This is the composition model. Do not reintroduce the old indirection.
   only when the drawing contract genuinely needs host-owned data that cannot
   be passed as an argument; fetch only the relevant state slice through its
   `App*Ep` and pass it explicitly, never through a helper or side channel.
-- Async trait methods may contain plain synchronous code. Never add fake
-  awaits such as `::core::future::ready(()).await`.
-- **STRICT: no `block_on` anywhere in extension code.** Always call other
-  extensions with `.await` inside async methods. `block_on` deadlocks external
-/WASM extensions; it is only for the host runtime outside extension methods.
-- Start extension files with `use teilbar::prelude::*;`. The context type is
+- Trait methods are synchronous plain `fn`s. Call other extensions through
+  their handles directly; do not wrap calls in async/await, tasks, channels or
+  `block_on`.
+- Start extension files with `use crate::prelude::*;`. The context type is
   `ExtensionContext` and the macros (`teilbar_ext_trait`, `teilbar_ext_point`)
   are imported from the prelude.
 

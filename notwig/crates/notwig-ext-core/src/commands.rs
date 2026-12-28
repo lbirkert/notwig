@@ -1,13 +1,13 @@
 //! Commands extension definition.
 
-use teilbar::prelude::*;
+use crate::prelude::*;
 
 /// Commands contributed by extensions and by the built-in catalog.
 #[teilbar_ext_trait]
 pub trait Command {
-    async fn descriptor(&self, cx: &ExtensionContext) -> Result<CommandDescriptor, ExtensionError>;
+    fn descriptor(&self, cx: &ExtensionContext) -> Result<CommandDescriptor, ExtensionError>;
 
-    async fn execute(
+    fn execute(
         &self,
         cx: &ExtensionContext,
         context: CommandContext,

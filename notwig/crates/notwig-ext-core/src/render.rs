@@ -5,20 +5,19 @@
 
 use crate::PACK;
 use crate::app::{WindowRects, draw_window};
+use crate::prelude::*;
 use crate::shell::intent::UiIntent;
 use crate::state::{AppRenderState, AppShellState};
 use egui::emath::vec2;
 use notwig_core::ProjectDoc;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
-use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
 
 /// Draws the render window.
 #[teilbar_ext_trait]
 pub trait Render {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the render window. At most one implementation; none means use the host default.
@@ -30,11 +29,7 @@ pub struct RenderEp;
 pub struct CoreRender;
 
 impl Render for CoreRender {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        mut ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
         let mut state = RenderUi {
             shell: crate::state::take::<crate::state::AppShellState>(cx),

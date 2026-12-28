@@ -1,16 +1,14 @@
 //! Root application shell extension definition.
 
 use crate::PACK;
+use crate::prelude::*;
 use egui::emath::vec2;
 use notwig_ui::ui_layout::Padding;
-use teilbar::prelude::*;
-use ui_scope;
 
 /// Draws the app shell through a guest-owned `UiBuilder`.
 #[teilbar_ext_trait]
 pub trait App {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Stable host point id for the app shell.
@@ -23,11 +21,7 @@ pub struct AppEp;
 pub struct CoreApp;
 
 impl App for CoreApp {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        root: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, root: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let mut root = root;
         let trace = cx.call_trace();
         let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
@@ -80,18 +74,10 @@ impl App for CoreApp {
         {
             ui_scope!(root.column(0.0, Padding::ZERO), {
                 let available = root.available_size();
-                if let Ok(child) = cx
-                    .extension(notwig_ext_core::AppBarEp)
-                    .draw(root.child())
-                    .await
-                {
+                if let Ok(child) = cx.extension(notwig_ext_core::AppBarEp).draw(root.child()) {
                     root.add(child);
                 }
-                if let Ok(child) = cx
-                    .extension(notwig_ext_core::TopBarEp)
-                    .draw(root.child())
-                    .await
-                {
+                if let Ok(child) = cx.extension(notwig_ext_core::TopBarEp).draw(root.child()) {
                     root.add(child);
                 }
                 let body_height = (available.y
@@ -105,7 +91,6 @@ impl App for CoreApp {
                     let sidebar_ui = cx
                         .extension(notwig_ext_core::SidebarEp)
                         .draw(sidebar_ui)
-                        .await
                         .unwrap_or_else(|_| {
                             root.child_at(egui::Rect::from_min_size(
                                 egui::Pos2::ZERO,
@@ -142,7 +127,6 @@ impl App for CoreApp {
                         let arranger_ui = cx
                             .extension(notwig_ext_core::ArrangerEp)
                             .draw(arranger_ui)
-                            .await
                             .unwrap_or_else(|_| {
                                 root.child_at(egui::Rect::from_min_size(
                                     egui::Pos2::ZERO,
@@ -162,22 +146,18 @@ impl App for CoreApp {
                             let editor_ui = if automation_open {
                                 cx.extension(notwig_ext_core::AutomationEditorEp)
                                     .draw(editor_ui)
-                                    .await
                                     .unwrap_or_else(|_| fallback())
                             } else if device_open {
                                 cx.extension(notwig_ext_core::DeviceEditorEp)
                                     .draw(editor_ui)
-                                    .await
                                     .unwrap_or_else(|_| fallback())
                             } else if audio_open {
                                 cx.extension(notwig_ext_core::AudioEditorEp)
                                     .draw(editor_ui)
-                                    .await
                                     .unwrap_or_else(|_| fallback())
                             } else if midi_open {
                                 cx.extension(notwig_ext_core::MidiEditorEp)
                                     .draw(editor_ui)
-                                    .await
                                     .unwrap_or_else(|_| fallback())
                             } else {
                                 fallback()
@@ -190,7 +170,6 @@ impl App for CoreApp {
                             let panel_ui = cx
                                 .extension(notwig_ext_core::ExtensionBottomPanelEp)
                                 .draw(panel_ui)
-                                .await
                                 .unwrap_or_else(|_| {
                                     root.child_at(egui::Rect::from_min_size(
                                         egui::Pos2::ZERO,
@@ -205,14 +184,12 @@ impl App for CoreApp {
                 if let Ok(child) = cx
                     .extension(notwig_ext_core::StatusBarEp)
                     .draw(root.child())
-                    .await
                 {
                     root.add(child);
                 }
                 if let Ok(child) = cx
                     .extension(notwig_ext_core::CommandPaletteEp)
                     .draw(root.child())
-                    .await
                 {
                     root.add(child);
                 }
@@ -230,11 +207,7 @@ impl App for CoreApp {
                 crate::state::store(cx, debug);
                 crate::state::store(cx, render_state);
                 let window_ui = root.child_at(root.clip_rect());
-                if let Ok(child) = cx
-                    .extension(notwig_ext_core::WindowsEp)
-                    .draw(window_ui)
-                    .await
-                {
+                if let Ok(child) = cx.extension(notwig_ext_core::WindowsEp).draw(window_ui) {
                     root.add(child);
                 }
             });

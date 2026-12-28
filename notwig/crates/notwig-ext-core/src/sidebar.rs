@@ -43,13 +43,12 @@ const TRACK_COLORS: [[u8; 3]; 30] = [
 
 use crate::PACK;
 
-use teilbar::prelude::*;
+use crate::prelude::*;
 
 /// Draws the sidebar through a guest-owned `UiBuilder`.
 #[teilbar_ext_trait]
 pub trait Sidebar {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Stable host point id for the sidebar.
@@ -64,11 +63,7 @@ pub struct CoreSidebar {
 }
 
 impl Sidebar for CoreSidebar {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
         let meters = crate::state::read::<crate::state::MetersView>(cx);
         let audio_settings = crate::state::read::<crate::state::AudioSettingsView>(cx);

@@ -16,13 +16,12 @@ const RULER_HEIGHT: f32 = 32.0;
 
 use crate::PACK;
 
-use teilbar::prelude::*;
+use crate::prelude::*;
 
 /// Draws the automation editor.
 #[teilbar_ext_trait]
 pub trait AutomationEditor {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the automation editor. At most one implementation; none means use the host default.
@@ -47,11 +46,7 @@ impl AutomationEditorUi {
 }
 
 impl AutomationEditor for CoreAutomationEditor {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
         let transport = crate::state::read::<crate::state::TransportView>(cx);
         let mut state = AutomationEditorUi {

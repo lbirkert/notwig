@@ -5,18 +5,17 @@
 
 use crate::PACK;
 use crate::app::draw_window;
+use crate::prelude::*;
 use crate::state::{AppUiState, DspAnalysisView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
-use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
 
 /// Draws the DSP load window.
 #[teilbar_ext_trait]
 pub trait DspLoad {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the DSP load window. At most one implementation; none means use the host default.
@@ -28,11 +27,7 @@ pub struct DspLoadEp;
 pub struct CoreDspLoad;
 
 impl DspLoad for CoreDspLoad {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        mut ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let dsp = crate::state::read::<DspAnalysisView>(cx);
         let mut ui_state = crate::state::AppUiState {
             shell: crate::state::take::<crate::state::AppShellState>(cx),

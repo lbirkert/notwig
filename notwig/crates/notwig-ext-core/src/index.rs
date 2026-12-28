@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::manifest::target;
 use crate::manifest::{ExtensionCapability, ManifestError, is_package_relative_path};
-use crate::teilbar_ext::ABI_VERSION;
+use crate::teilbar_ext::PACK_API_VERSION;
 
 /// A device advertised by an extension index entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -124,10 +124,10 @@ impl ExtensionIndexEntry {
                 ));
             }
         }
-        if self.api_version != ABI_VERSION {
+        if self.api_version != PACK_API_VERSION {
             return Err(ManifestError::UnsupportedApi {
                 found: self.api_version,
-                expected: ABI_VERSION,
+                expected: PACK_API_VERSION,
             });
         }
         let mut seen = BTreeSet::new();

@@ -5,12 +5,11 @@
 //! has no legacy extension registry, ABI, or lifecycle of its own.
 
 #![deny(unsafe_code)]
-// Extension trait methods are async by contract; their bodies are often
-// synchronous. Keeping the bodies free of fake awaits is intentional.
-#![allow(clippy::unused_async_trait_impl)]
 
 extern crate self as notwig_ext_api;
 extern crate self as notwig_ext_core;
+
+extern crate notwig_ui as teilbar_ui;
 
 pub use device_panel::DeviceDrawContext;
 pub use notwig_core;
@@ -41,13 +40,11 @@ pub use notwig_ui::palette;
 
 pub use bitcode;
 pub use egui;
-pub use postcard;
 pub use serde;
 pub use serde_json;
 
 pub use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, ExtensionPackConfig, LocalRuntimeCalls,
-    StateStore, Task, TaskPoll, block_on,
+    ExtensionContext, ExtensionError, ExtensionPack, ExtensionPackConfig, StateStore,
 };
 
 pub mod app;
@@ -171,11 +168,13 @@ pub use windows::{CoreWindows, Windows, WindowsEp};
 /// Import this instead of repeating long flat re-export lists. It builds on
 /// the Teilbar extension prelude and adds Notwig's domain contracts.
 pub mod prelude {
+    pub use notwig_ui::prelude::*;
+    pub use notwig_ui::ui_scope;
     pub use teilbar_ext::prelude::*;
 
     pub use crate::{
         CORE_EXTENSION_ID, CORE_EXTENSION_NAME, ExtensionError, ExtensionPack, PACK, StateStore,
-        Task, block_on, notwig_core, notwig_ui, palette,
+        notwig_core, notwig_ui, palette,
     };
 }
 

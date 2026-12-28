@@ -1,13 +1,13 @@
 //! Device panel extension definition.
 
-use teilbar::prelude::*;
+use crate::prelude::*;
 
 /// Extension-drawn device panel keyed by device type id.
 #[teilbar_ext_trait]
 pub trait DevicePanel {
-    async fn descriptor(&self, cx: &ExtensionContext) -> Result<String, ExtensionError>;
+    fn descriptor(&self, cx: &ExtensionContext) -> Result<String, ExtensionError>;
 
-    async fn draw(
+    fn draw(
         &self,
         cx: &ExtensionContext,
         context: crate::extensions::DeviceDrawContext,

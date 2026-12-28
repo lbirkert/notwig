@@ -1,6 +1,6 @@
 use egui::{Key, Modifiers};
 
-use teilbar::prelude::UiInput;
+use crate::prelude::UiInput;
 
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,

@@ -1,13 +1,12 @@
 //! Bottom region of the audio editor extension definition.
 
 use crate::PACK;
-use teilbar::prelude::*;
+use crate::prelude::*;
 
 /// Draws the audio editor bottom panel through a guest-owned `UiBuilder`.
 #[teilbar_ext_trait]
 pub trait AudioEditorBottomPanel {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Stable host point id for the audio editor bottom panel.

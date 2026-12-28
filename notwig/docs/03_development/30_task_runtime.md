@@ -1,4 +1,9 @@
-# Task Runtime and Polling ABI
+# Task Runtime
+
+> **Historical:** The task scheduler, async extension traits, WASM/native hosts
+> and RPC transport described here were removed when Teilbar moved to direct
+> synchronous in-process calls. See
+> [`Direct in-process calls`](../../../teilbar/docs/in-process.md). and Polling ABI
 
 Status: implemented for typed interfaces at ABI version `10` on native and
 browser targets. Typed commands, descriptors, bottom panels, and audio

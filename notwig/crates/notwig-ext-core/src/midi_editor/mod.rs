@@ -9,10 +9,10 @@ use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use uuid::Uuid;
 
 use crate::PACK;
+use crate::prelude::*;
 use crate::shell::intent::UiIntent;
 use crate::state::{AppUiState, TransportView};
 use notwig_core::ProjectDoc;
-use teilbar::prelude::*;
 
 use crate::midi_editor::geometry::{
     ROW_HEIGHT, TOP_PITCH, absolute_offset, clamp_pitch_scroll, pitch_for_y, y_for_pitch,
@@ -27,8 +27,7 @@ const VELOCITY_HEIGHT: f32 = 62.0;
 /// Draws the MIDI editor.
 #[teilbar_ext_trait]
 pub trait MidiEditor {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the MIDI editor. At most one implementation; none means use the host default.
@@ -45,11 +44,7 @@ pub struct CoreMidiEditor {
 }
 
 impl MidiEditor for CoreMidiEditor {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
         let transport = crate::state::read::<crate::state::TransportView>(cx);
         let mut ui_state = AppUiState {

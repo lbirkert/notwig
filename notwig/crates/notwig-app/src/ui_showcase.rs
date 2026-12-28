@@ -2,11 +2,11 @@
 
 use eframe::egui;
 use notwig_ext_core::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
+use notwig_ui as teilbar_ui;
 use notwig_ui::Renderer;
+use notwig_ui::UiBuilder;
+use notwig_ui::UiHost;
 use notwig_ui::widgets;
-use teilbar_ui;
-use teilbar_ui::UiBuilder;
-use teilbar_ui::UiHost;
 
 const LONG_TEXT: &str = "This is a longer paragraph used to verify wrapping. It should remain inside its column, break across multiple lines when the pane is narrow, and not overlap the controls that follow it. Resize the window to watch both implementations reflow.";
 

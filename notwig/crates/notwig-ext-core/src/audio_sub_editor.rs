@@ -1,16 +1,16 @@
 //! Audio sub-editor extension definition.
 
-use teilbar::prelude::*;
+use crate::prelude::*;
 
 /// Extension-drawn audio sub-editor with a validated panel frame.
 #[teilbar_ext_trait]
 pub trait AudioSubEditor {
-    async fn descriptor(
+    fn descriptor(
         &self,
         cx: &ExtensionContext,
     ) -> Result<notwig_ext_core::audio_editor::AudioSubEditorDescriptor, ExtensionError>;
 
-    async fn draw(
+    fn draw(
         &self,
         cx: &ExtensionContext,
         context: notwig_ext_core::audio_editor::AudioSubEditorContext,

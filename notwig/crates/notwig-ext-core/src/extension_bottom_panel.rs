@@ -4,13 +4,12 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use teilbar::prelude::*;
+use crate::prelude::*;
 
 /// Draws the extension bottom panel.
 #[teilbar_ext_trait]
 pub trait ExtensionBottomPanel {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the extension bottom panel. At most one implementation; none means use the host default.
@@ -22,11 +21,7 @@ pub struct ExtensionBottomPanelEp;
 pub struct CoreExtensionBottomPanel;
 
 impl ExtensionBottomPanel for CoreExtensionBottomPanel {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let mut ui = ui;
         let size = ui.available_size();
         let mut state = crate::state::take::<crate::state::AppShellState>(cx);

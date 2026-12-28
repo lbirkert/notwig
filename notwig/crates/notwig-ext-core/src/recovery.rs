@@ -4,13 +4,12 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
-use teilbar::prelude::*;
+use crate::prelude::*;
 
 /// Draws the recovery dialog.
 #[teilbar_ext_trait]
 pub trait Recovery {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the recovery dialog. At most one implementation; none means use the host default.
@@ -22,11 +21,7 @@ pub struct RecoveryEp;
 pub struct CoreRecovery;
 
 impl Recovery for CoreRecovery {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        mut ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let project = crate::state::read::<crate::state::ProjectRuntimeView>(cx);
         let mut state = crate::state::take::<crate::state::AppShellState>(cx);
         crate::app::recovery_window(&mut ui, &mut state, &project);

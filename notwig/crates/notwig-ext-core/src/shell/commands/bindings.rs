@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use notwig_ext_core::CommandDescriptor;
 
 use super::{COMMANDS, KeyChord, ShortcutCommand};
-use teilbar::prelude::UiInput;
+use crate::prelude::UiInput;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Shortcuts {

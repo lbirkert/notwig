@@ -1,7 +1,7 @@
 #![allow(unused_variables)]
 use egui::RawInput;
 use notwig_ext_core::AppUiState;
-use teilbar_ui::{UiBuilder, UiHost, advance_focus};
+use notwig_ui::{UiBuilder, UiHost, advance_focus};
 
 struct ButtonApp;
 
@@ -102,7 +102,7 @@ fn long_labels_wrap_to_the_available_width() {
     let text = "This is a long paragraph that must wrap across several lines without overlapping the controls below it.";
     let mut builder = UiBuilder::new(
         egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(240.0, 300.0)),
-        teilbar_ui::UiInput::default(),
+        notwig_ui::UiInput::default(),
     );
     let mut column = builder.column(0.0, Padding::same(8.0));
     column.label(text);

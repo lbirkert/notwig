@@ -8,11 +8,13 @@ repository.workspace = true
 
 [dependencies]
 notwig-core.workspace = true
-teilbar-ui = { path = "../../../teilbar/teilbar-ui", features = ["widgets", "panel", "paint"] }
+bitcode.workspace = true
 emath = { version = "0.32", features = ["serde"] }
 egui.workspace = true
 image.workspace = true
 serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
 
 [lints]
 workspace = true

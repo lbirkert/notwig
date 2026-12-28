@@ -1,20 +1,48 @@
-#![forbid(unsafe_code)]
-
 //! Pure `egui` drawing and layout toolkit.
 //!
-//! Notwig's layout core and painters come from `teilbar-ui`. This crate keeps
-//! the application's own widgets and its widget geometry defaults.
+//! This crate owns the UI builder, layout engine, host painter, panel frame
+//! bridge, and Notwig's application widgets.
 
-pub use teilbar_ui::*;
+#![forbid(unsafe_code)]
+
+extern crate self as teilbar_ui;
+
+#[macro_export]
+macro_rules! ui_scope {
+    ($ui:ident.$method:ident($($args:tt)*), $body:block) => {{
+        let mut __ui_scope = $ui.$method($($args)*);
+        {
+            let $ui = &mut __ui_scope;
+            $body
+        }
+        $ui.add(__ui_scope);
+    }};
+}
+
+pub use bitcode;
+pub use host::{UiHost, UiHostFrame, UiHostState, advance_focus, ui_cursor};
+pub use paint::{Renderer, Theme as PaintTheme};
+pub use style::SurfaceStyle;
+pub use ui_builder::{
+    PointerButton, Response, Sense, TextState, TextWrapMode, Theme, UiAction, UiAssets, UiBuilder,
+    UiCursor, UiFileDrag, UiFontAsset, UiFontFamilyAsset, UiInput, UiPainter, UiStyle,
+    UiViewportCommand, Widget, WidgetInfo, WidgetType, WindowState, default_assets, default_style,
+    layout_scene, set_default_style, update_assets,
+};
+pub use ui_layout::{Padding, Scene, UiColor, UiFont, UiShape, UiTextStyle};
 
 pub mod area;
 pub mod components;
 pub mod extension_ui;
 pub mod fine_drag;
 pub mod format;
+pub mod host;
 pub mod line_editor;
+pub mod paint;
 pub mod palette;
+pub mod panel;
 pub mod shell_widgets;
+pub mod style;
 pub mod timeline_grid;
 pub mod ui_builder;
 pub mod ui_layout;
@@ -49,8 +77,14 @@ pub fn configure(ctx: &egui::Context) {
     configure_style((*ctx.style()).clone());
 }
 
-pub use ui_builder::{
-    Response, TextState, Theme, UiAction, UiAssets, UiBuilder, UiCursor, UiFontAsset,
-    UiFontFamilyAsset, UiInput, WidgetInfo, WidgetType, layout_scene, update_assets,
-};
-pub use ui_layout::UiShape;
+pub mod prelude {
+    pub use crate::widgets::combo_box;
+    pub use crate::{
+        Padding, PointerButton, Response, Scene, Sense, SurfaceStyle, TextState, TextWrapMode,
+        Theme, UiAction, UiAssets, UiBuilder, UiColor, UiCursor, UiFont, UiFontAsset,
+        UiFontFamilyAsset, UiInput, UiPainter, UiShape, UiStyle, UiTextStyle, Widget, WidgetInfo,
+        WidgetType, WindowState, default_assets, default_style, layout_scene, set_default_style,
+        ui_scope, update_assets,
+    };
+    pub use crate::{UiHost, UiHostFrame, UiHostState};
+}

@@ -4,20 +4,19 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
+use crate::prelude::*;
 use crate::state::{AppEditorState, AppShellState, AppTimelineState, OpenedEditor};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ProjectDoc;
 use notwig_ui::Theme;
 use notwig_ui::shell_widgets::icons::Icon;
 use notwig_ui::ui_layout::{Padding, UiColor};
-use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
 
 /// Draws the status bar.
 #[teilbar_ext_trait]
 pub trait StatusBar {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the status bar. At most one implementation; none means use the host default.
@@ -29,11 +28,7 @@ pub struct StatusBarEp;
 pub struct CoreStatusBar;
 
 impl StatusBar for CoreStatusBar {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        mut ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
         let mut state = StatusBarUi {
             shell: crate::state::take::<crate::state::AppShellState>(cx),

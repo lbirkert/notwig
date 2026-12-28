@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
+use crate::prelude::*;
 use crate::shell::intent::UiIntent;
 use crate::state::{AppShellState, ProjectRuntimeView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
-use teilbar::prelude::*;
 
 pub trait WindowRects {
     fn window_rects_mut(&mut self) -> &mut BTreeMap<String, Rect>;

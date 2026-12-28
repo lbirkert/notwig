@@ -5,19 +5,18 @@
 
 use crate::PACK;
 use crate::app::draw_window;
+use crate::prelude::*;
 use crate::shell::intent::UiIntent;
 use crate::state::AppUiState;
 use egui::emath::vec2;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{UiFont, UiTextStyle};
-use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
 
 /// Draws the notifications window.
 #[teilbar_ext_trait]
 pub trait Notifications {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the notifications window. At most one implementation; none means use the host default.
@@ -29,11 +28,7 @@ pub struct NotificationsEp;
 pub struct CoreNotifications;
 
 impl Notifications for CoreNotifications {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        mut ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let mut ui_state = crate::state::AppUiState {
             shell: crate::state::take::<crate::state::AppShellState>(cx),
             ..Default::default()

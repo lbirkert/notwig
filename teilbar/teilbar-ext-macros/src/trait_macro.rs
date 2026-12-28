@@ -45,7 +45,7 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                 let method_name = ident.to_string();
 
                 let dispatch_args: Vec<_> = if context.is_some() {
-                    let mut dispatch = vec![quote!(context: &::teilbar_ext::ExtensionContext)];
+                    let mut dispatch = vec![quote!(__cx: &::teilbar_ext::ExtensionContext)];
                     dispatch.extend(args.iter().map(|(name, ty)| quote!(#name: #ty)));
                     dispatch
                 } else {
@@ -58,7 +58,7 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                 });
 
                 let call_args: Vec<_> = if context.is_some() {
-                    let mut args = vec![quote!(context)];
+                    let mut args = vec![quote!(__cx)];
                     args.extend(arg_names.iter().map(|name| quote!(#name)));
                     args
                 } else {
@@ -79,10 +79,10 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
                 };
                 let invoke = if context.is_some() {
                     quote! {
-                        let context = self.context.as_ref().expect(
+                        let __cx = self.context.as_ref().expect(
                             "extension handle used without an extension context"
                         );
-                        self.inner.#dispatch_method(context #(, #arg_names)*)
+                        self.inner.#dispatch_method(__cx #(, #arg_names)*)
                     }
                 } else {
                     quote!(self.inner.#dispatch_method(#(#arg_names)*))

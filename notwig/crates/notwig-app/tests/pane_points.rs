@@ -4,9 +4,9 @@
 use egui::{Rect, pos2, vec2};
 use notwig_ext_core::teilbar_ext::ExtensionPoint;
 use notwig_ext_core::ui_layout::{PlacedKind, PlacedNode};
-use notwig_ext_core::{PACK, TopBarEp, block_on};
+use notwig_ext_core::{PACK, TopBarEp};
+use notwig_ui::{UiBuilder, UiInput};
 use teilbar::{Runtime, RuntimeConfig};
-use teilbar_ui::{UiBuilder, UiInput};
 
 fn labels(node: &PlacedNode, out: &mut Vec<String>) {
     if let PlacedKind::Label { text, .. } = &node.kind {
@@ -25,7 +25,7 @@ fn runtime() -> Runtime {
 }
 
 fn seed_runtime_slices(cx: &notwig_ext_core::ExtensionContext) {
-    let state = cx.state_store().expect("state store");
+    let state = cx.state_store();
     state.set::<notwig_ext_core::TransportView>(Default::default());
     state.set::<notwig_ext_core::MetersView>(Default::default());
     state.set::<notwig_ext_core::AudioFilesView>(Default::default());
@@ -72,16 +72,15 @@ fn chrome_pane_point_draws_host_content() {
         .build()
         .expect("runtime");
     let cx = runtime.context();
-    cx.state_store().expect("state store").set(doc.clone());
+    cx.state_store().set(doc.clone());
     seed_runtime_slices(&cx);
     seed_ui_state(&cx, ui_state);
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(480.0, 300.0));
     let renderer = notwig_ui::Renderer::new(ctx.clone());
-    let top = block_on(
-        cx.extension(TopBarEp)
-            .draw(UiBuilder::new(rect, UiInput::default())),
-    )
-    .expect("top bar draw");
+    let top = cx
+        .extension(TopBarEp)
+        .draw(UiBuilder::new(rect, UiInput::default()))
+        .expect("top bar draw");
     let scene = renderer.layout(&top.finish(), rect.size());
     let mut found = Vec::new();
     labels(&scene.root, &mut found);
@@ -98,13 +97,14 @@ fn core_pack_defines_and_implements_every_pane_point() {
     };
 
     let runtime = runtime();
+    let cx = runtime.context();
 
     macro_rules! check {
-        ($($name:literal => $point:ty),+ $(,)?) => {
+        ($($name:literal => $point:path),+ $(,)?) => {
             $({
                 let id = <$point>::id();
                 assert!(
-                    !runtime.targets(&id, <$point>::HASH, <$point>::ABI_VERSION).is_empty(),
+                    cx.try_extension($point).is_some(),
                     "point {} ({id}) has no implementation",
                     $name
                 );
@@ -170,16 +170,15 @@ fn host_point_can_read_the_host_app_state() {
         .build()
         .expect("runtime");
     let cx = runtime.context();
-    cx.state_store().expect("state store").set(doc.clone());
+    cx.state_store().set(doc.clone());
     seed_runtime_slices(&cx);
     seed_ui_state(&cx, ui_state);
 
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(240.0, 80.0));
-    let builder = block_on(
-        cx.extension(SidebarEp)
-            .draw(UiBuilder::new(rect, UiInput::default())),
-    )
-    .expect("sidebar draw");
+    let builder = cx
+        .extension(SidebarEp)
+        .draw(UiBuilder::new(rect, UiInput::default()))
+        .expect("sidebar draw");
 
     let renderer = notwig_ui::Renderer::new(ctx.clone());
     let scene = renderer.layout(&builder.finish(), rect.size());
@@ -188,7 +187,7 @@ fn host_point_can_read_the_host_app_state() {
     assert!(!found.is_empty(), "host sidebar drew no labels: {found:?}");
 }
 fn seed_ui_state(cx: &notwig_ext_core::ExtensionContext, state: notwig_ext_core::AppUiState) {
-    let store = cx.state_store().expect("state store");
+    let store = cx.state_store();
     store.set(state.shell);
     store.set(state.timeline);
     store.set(state.editors);

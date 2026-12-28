@@ -16,13 +16,12 @@ const AUTOMATION_ROW_HEIGHT: f32 = 40.0;
 
 use crate::PACK;
 
-use teilbar::prelude::*;
+use crate::prelude::*;
 
 /// Draws the arranger through a guest-owned `UiBuilder`.
 #[teilbar_ext_trait]
 pub trait Arranger {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Stable host point id for the arranger.
@@ -49,11 +48,7 @@ pub struct CoreArranger {
 }
 
 impl Arranger for CoreArranger {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
         let transport = crate::state::read::<crate::state::TransportView>(cx);
         let meters = crate::state::read::<crate::state::MetersView>(cx);

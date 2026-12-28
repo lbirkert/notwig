@@ -5,20 +5,19 @@
 
 use crate::PACK;
 use crate::app::{WindowRects, draw_window};
+use crate::prelude::*;
 use crate::shell::intent::UiIntent;
 use crate::state::{AppProjectPickerState, AppShellState, ProjectRuntimeView};
 use egui::emath::vec2;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use std::sync::{Arc, Mutex};
-use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
 
 /// Draws the project picker.
 #[teilbar_ext_trait]
 pub trait ProjectPicker {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the project picker. At most one implementation; none means use the host default.
@@ -32,11 +31,7 @@ pub struct CoreProjectPicker {
 }
 
 impl ProjectPicker for CoreProjectPicker {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        mut ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let project = crate::state::read::<crate::state::ProjectRuntimeView>(cx);
         let mut state = ProjectPickerUi {
             shell: crate::state::take::<crate::state::AppShellState>(cx),

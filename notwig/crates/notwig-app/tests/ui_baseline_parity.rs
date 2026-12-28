@@ -13,11 +13,11 @@
 use egui::{RawInput, Rect, pos2, vec2};
 use notwig_core::ids::{DeviceChain, Track};
 use notwig_core::{Id, Meta, ProjectDoc, SampleRate};
-use notwig_ext_core::{AppUiState, block_on};
-use teilbar_ui::{UiBuilder, UiHost};
+use notwig_ext_core::AppUiState;
+use notwig_ui::{UiBuilder, UiHost};
 
 fn seed_runtime_slices(cx: &notwig_ext_core::ExtensionContext) {
-    let state = cx.state_store().expect("state store");
+    let state = cx.state_store();
     state.set::<notwig_ext_core::TransportView>(Default::default());
     state.set::<notwig_ext_core::MetersView>(Default::default());
     state.set::<notwig_ext_core::AudioFilesView>(Default::default());
@@ -167,7 +167,7 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
         .build()
         .expect("runtime");
     let cx = ext_runtime.context();
-    cx.state_store().expect("state store").set(doc.clone());
+    cx.state_store().set(doc.clone());
     seed_runtime_slices(&cx);
     seed_ui_state(&cx, state);
     let renderer = notwig_ui::Renderer::new(ctx.clone());
@@ -180,8 +180,10 @@ fn render_current_size(width: f32, height: f32, pw: usize, ph: usize) -> Vec<u8>
             notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
             let input = UiHost::input(ctx);
             let builder = UiBuilder::new(rect, input);
-            let builder =
-                block_on(cx.extension(notwig_ext_core::AppEp).draw(builder)).expect("draw");
+            let builder = cx
+                .extension(notwig_ext_core::AppEp)
+                .draw(builder)
+                .expect("draw");
             let scene = renderer.layout(&builder.finish(), rect.size());
             let painter = ctx.layer_painter(egui::LayerId::new(
                 egui::Order::Background,
@@ -331,7 +333,7 @@ fn capture_current_triangles() {
         .build()
         .unwrap();
     let cx = ext_runtime.context();
-    cx.state_store().expect("state store").set(doc.clone());
+    cx.state_store().set(doc.clone());
     seed_runtime_slices(&cx);
     seed_ui_state(&cx, state);
     let renderer = notwig_ui::Renderer::new(ctx.clone());
@@ -343,7 +345,7 @@ fn capture_current_triangles() {
         |ctx| {
             notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
             let builder = UiBuilder::new(rect, UiHost::input(ctx));
-            let builder = block_on(cx.extension(notwig_ext_core::AppEp).draw(builder)).unwrap();
+            let builder = cx.extension(notwig_ext_core::AppEp).draw(builder).unwrap();
             let scene = renderer.layout(&builder.finish(), rect.size());
             let painter = ctx.layer_painter(egui::LayerId::new(
                 egui::Order::Background,
@@ -406,7 +408,7 @@ fn report_topbar_control_differences() {
     }
 }
 fn seed_ui_state(cx: &notwig_ext_core::ExtensionContext, state: notwig_ext_core::AppUiState) {
-    let store = cx.state_store().expect("state store");
+    let store = cx.state_store();
     store.set(state.shell);
     store.set(state.timeline);
     store.set(state.editors);

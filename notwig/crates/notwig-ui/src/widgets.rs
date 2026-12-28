@@ -33,6 +33,50 @@ fn color_from_egui(color: egui::Color32) -> UiColor {
     UiColor::rgba(color.r(), color.g(), color.b(), color.a())
 }
 
+fn select_visuals(
+    ui: &::teilbar_ui::UiBuilder,
+    id: &str,
+    rect: Rect,
+) -> egui::style::WidgetVisuals {
+    let hovered = ui
+        .input()
+        .pointer_pos
+        .is_some_and(|pointer| rect.contains(pointer));
+    let active =
+        (hovered && ui.input().pointer_pressed) || ui.input().active_id.as_deref() == Some(id);
+    let focused = ui.input().focus_id.as_deref() == Some(id);
+    let clicked = active && hovered && ui.input().pointer_released;
+    crate::ui_builder::interaction_visuals(
+        ui.style().egui_style(),
+        crate::ui_builder::InteractionState {
+            enabled: ui.is_enabled(),
+            hovered,
+            active,
+            focused,
+            clicked,
+        },
+    )
+}
+
+fn select_label_style(ui: &::teilbar_ui::UiBuilder) -> UiTextStyle {
+    let mut style = ui.style().body.clone();
+    style.color = color_from_egui(ui.style().egui_style.visuals.widgets.inactive.text_color());
+    style
+}
+
+fn select_menu_frame(ui: &::teilbar_ui::UiBuilder) -> (UiColor, Option<(UiColor, f32)>, f32) {
+    let style = ui.style().egui_style();
+    let visuals = &style.visuals;
+    (
+        color_from_egui(visuals.panel_fill),
+        Some((
+            color_from_egui(visuals.widgets.noninteractive.bg_stroke.color),
+            visuals.widgets.noninteractive.bg_stroke.width,
+        )),
+        f32::from(visuals.menu_corner_radius.nw),
+    )
+}
+
 fn label_style(theme: Theme) -> UiTextStyle {
     UiTextStyle {
         font: UiFont::proportional(12.5),
@@ -1060,51 +1104,53 @@ pub fn select(
     open: &mut bool,
     options: &[&str],
 ) -> Response {
-    let theme = Theme::default();
     let id = id.into();
-    let style = UiTextStyle {
-        font: UiFont::proportional(12.0),
-        color: theme.text,
-    };
+    let style = ui.style().egui_style.clone();
+    let text_style = select_label_style(ui);
     let selected = options.get(*value).copied().unwrap_or_default();
-    let text_width = ui.measure_text(selected, &style, f32::INFINITY).x;
-    let size = vec2((text_width + 34.0).max(180.0), 24.0);
-    let origin = ui.next_widget_position();
-    let hovered = ui
-        .input()
-        .pointer_pos
-        .is_some_and(|pointer| Rect::from_min_size(origin, size).contains(pointer));
-    let mut row = ui.stack(Padding::ZERO);
-    let frame = Rect::from_min_size(Pos2::ZERO, size).expand(if hovered { 1.0 } else { 0.0 });
-    row.paint_rect(
-        frame,
-        Some(if hovered {
-            UiColor::rgb(54, 54, 60)
-        } else {
-            theme.panel_light
-        }),
-        Some((
-            if hovered {
-                theme.grid_strong
-            } else {
-                theme.grid
-            },
-            1.0,
-        )),
-        5.0,
+    let text_width = ui.measure_text(selected, &text_style, f32::INFINITY).x;
+    let padding = style.spacing.button_padding;
+    let size = vec2(
+        (text_width + padding.x * 2.0 + 18.0).max(96.0),
+        style.spacing.interact_size.y,
     );
-    let mut text_column = row.column(0.0, Padding::symmetric(8.0, 0.0));
-    text_column.label_left_centered(selected, style, vec2((size.x - 32.0).max(1.0), size.y));
-    row.add(text_column);
-    let arrow = vec![
-        Pos2::new(size.x - 19.0, size.y * 0.5 - 3.0),
-        Pos2::new(size.x - 8.0, size.y * 0.5 - 3.0),
-        Pos2::new(size.x - 13.5, size.y * 0.5 + 3.0),
-    ];
-    row.paint_polygon(arrow, theme.text, size);
-    row.set_min_size(size);
-    let response = ui.add_with_response(row, id.clone());
-    if hovered {
+    let visuals = select_visuals(
+        ui,
+        &id,
+        Rect::from_min_size(ui.next_widget_position(), size),
+    );
+    let response = ui.add_with_response(
+        {
+            let mut ui = ui.stack(Padding::ZERO);
+            let frame = Rect::from_min_size(Pos2::ZERO, size).expand(visuals.expansion);
+            ui.paint_rect(
+                frame,
+                Some(color_from_egui(visuals.weak_bg_fill)),
+                Some((
+                    color_from_egui(visuals.bg_stroke.color),
+                    visuals.bg_stroke.width,
+                )),
+                f32::from(visuals.corner_radius.nw),
+            );
+            let mut label = ui.column(0.0, Padding::symmetric(padding.x, 0.0));
+            label.label_left_centered(
+                selected,
+                text_style.clone(),
+                vec2((size.x - padding.x * 2.0 - 16.0).max(1.0), size.y),
+            );
+            ui.add(label);
+            let arrow = vec![
+                Pos2::new(size.x - 20.0, size.y * 0.5 - 3.0),
+                Pos2::new(size.x - 10.0, size.y * 0.5 - 3.0),
+                Pos2::new(size.x - 15.0, size.y * 0.5 + 3.0),
+            ];
+            ui.paint_polygon(arrow, color_from_egui(visuals.fg_stroke.color), size);
+            ui.set_min_size(size);
+            ui
+        },
+        id.clone(),
+    );
+    if response.hovered() {
         ui.set_cursor_icon(crate::UiCursor::PointingHand);
     }
     if response.pressed() {
@@ -1115,21 +1161,150 @@ pub fn select(
             *open = false;
         }
         let list_rect = Rect::from_min_size(
-            egui::pos2(response.rect.left(), response.rect.bottom()),
+            Pos2::new(response.rect.left(), response.rect.bottom() + 4.0),
             vec2(
                 response.rect.width().max(100.0),
                 (options.len() as f32) * 24.0 + 8.0,
             ),
         );
+        let (fill, stroke, corner) = select_menu_frame(ui);
         let mut list = ui.child_at(list_rect);
-        list.paint_rect_filled(
+        list.paint_rect(
             Rect::from_min_size(Pos2::ZERO, list_rect.size()),
-            theme.panel,
-            3.0,
+            Some(fill),
+            stroke,
+            corner,
         );
+        let selection_fill = color_from_egui(style.visuals.selection.bg_fill);
+        let row_width = (list_rect.width() - 8.0).max(24.0);
         for (index, option) in options.iter().enumerate() {
+            let mut row = list.stack(Padding::symmetric(6.0, 2.0));
+            let row_size = vec2(row_width, 20.0);
+            let row_rect = Rect::from_min_size(list.next_widget_position(), row_size);
+            let hovered = list
+                .input()
+                .pointer_pos
+                .is_some_and(|pointer| row_rect.contains(pointer));
+            if hovered || index == *value {
+                row.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, row_size),
+                    selection_fill,
+                    3.0,
+                );
+            }
+            row.label_left_centered(*option, text_style.clone(), row_size);
+            row.set_min_size(row_size);
             if list
-                .button_with_id(format!("{id}.option.{index}"), *option)
+                .add_with_response(row, format!("{id}.option.{index}"))
+                .pressed()
+            {
+                *value = index;
+                *open = false;
+            }
+        }
+        ui.overlay(list, list_rect);
+        dismiss_on_outside_click(ui, open, response.rect, list_rect);
+    }
+    response
+}
+
+fn select_sized(
+    ui: &mut ::teilbar_ui::UiBuilder,
+    id: impl Into<String>,
+    value: &mut usize,
+    open: &mut bool,
+    options: &[&str],
+    width: f32,
+) -> Response {
+    let id = id.into();
+    let style = ui.style().egui_style.clone();
+    let selected = options.get(*value).copied().unwrap_or_default();
+    let padding = style.spacing.button_padding;
+    let size = vec2(width, style.spacing.interact_size.y);
+    let visuals = select_visuals(
+        ui,
+        &id,
+        Rect::from_min_size(ui.next_widget_position(), size),
+    );
+    let mut text_style = ui.style().button.clone();
+    text_style.color = color_from_egui(visuals.text_color());
+    let response = ui.add_with_response(
+        {
+            let mut ui = ui.stack(Padding::ZERO);
+            let frame = Rect::from_min_size(Pos2::ZERO, size).expand(visuals.expansion);
+            ui.paint_rect(
+                frame,
+                Some(color_from_egui(visuals.weak_bg_fill)),
+                Some((
+                    color_from_egui(visuals.bg_stroke.color),
+                    visuals.bg_stroke.width,
+                )),
+                f32::from(visuals.corner_radius.nw),
+            );
+            let mut label = ui.column(0.0, Padding::symmetric(padding.x, 0.0));
+            label.label_left_centered(
+                selected,
+                text_style.clone(),
+                vec2((size.x - padding.x * 2.0 - 16.0).max(1.0), size.y),
+            );
+            ui.add(label);
+            let arrow = vec![
+                Pos2::new(size.x - 19.84, size.y * 0.5 - 3.1),
+                Pos2::new(size.x - 10.16, size.y * 0.5 - 3.1),
+                Pos2::new(size.x - 15.0, size.y * 0.5 + 3.17),
+            ];
+            ui.paint_polygon(arrow, color_from_egui(visuals.fg_stroke.color), size);
+            ui.set_min_size(size);
+            ui
+        },
+        id.clone(),
+    );
+    if response.hovered() {
+        ui.set_cursor_icon(crate::UiCursor::PointingHand);
+    }
+    if response.pressed() {
+        *open = !*open;
+    }
+    if *open {
+        if ui.input().key_escape {
+            *open = false;
+        }
+        let list_rect = Rect::from_min_size(
+            Pos2::new(response.rect.left(), response.rect.bottom() + 4.0),
+            vec2(
+                response.rect.width().max(100.0),
+                (options.len() as f32) * 24.0 + 8.0,
+            ),
+        );
+        let (fill, stroke, corner) = select_menu_frame(ui);
+        let mut list = ui.child_at(list_rect);
+        list.paint_rect(
+            Rect::from_min_size(Pos2::ZERO, list_rect.size()),
+            Some(fill),
+            stroke,
+            corner,
+        );
+        let selection_fill = color_from_egui(style.visuals.selection.bg_fill);
+        let row_width = (list_rect.width() - 8.0).max(24.0);
+        for (index, option) in options.iter().enumerate() {
+            let mut row = list.stack(Padding::symmetric(6.0, 2.0));
+            let row_size = vec2(row_width, 20.0);
+            let row_rect = Rect::from_min_size(list.next_widget_position(), row_size);
+            let hovered = list
+                .input()
+                .pointer_pos
+                .is_some_and(|pointer| row_rect.contains(pointer));
+            if hovered || index == *value {
+                row.paint_rect_filled(
+                    Rect::from_min_size(Pos2::ZERO, row_size),
+                    selection_fill,
+                    3.0,
+                );
+            }
+            row.label_left_centered(*option, text_style.clone(), row_size);
+            row.set_min_size(row_size);
+            if list
+                .add_with_response(row, format!("{id}.option.{index}"))
                 .pressed()
             {
                 *value = index;
@@ -1553,6 +1728,98 @@ pub fn combo_box(
     options: &[&str],
 ) -> Response {
     select(ui, id, value, open, options)
+}
+
+/// Draws an egui-style combo box with an explicit minimum width.
+pub fn combo_box_sized(
+    ui: &mut ::teilbar_ui::UiBuilder,
+    id: impl Into<String>,
+    value: &mut usize,
+    open: &mut bool,
+    options: &[&str],
+    width: f32,
+) -> Response {
+    select_sized(ui, id, value, open, options, width)
+}
+
+/// Horizontal scrollbar built from generic `UiBuilder` primitives.
+///
+/// `start` and `content`/`visible` use the same caller-defined units. Returns a
+/// new `start` when the user clicks or drags the bar.
+#[allow(clippy::too_many_arguments)]
+pub fn horizontal_scrollbar(
+    ui: &mut ::teilbar_ui::UiBuilder,
+    origin: Pos2,
+    bar_rect: Rect,
+    track_rect: Rect,
+    content: f64,
+    visible: f64,
+    start: f64,
+    id: impl Into<String>,
+    bar_fill: UiColor,
+    track_fill: UiColor,
+    thumb_fill: UiColor,
+) -> Option<f64> {
+    let theme = ui.style().theme;
+    let bar_fill = if bar_fill == UiColor::rgb(0, 0, 0) {
+        theme.panel_light
+    } else {
+        bar_fill
+    };
+    let track_fill = if track_fill == UiColor::rgb(0, 0, 0) {
+        theme.grid
+    } else {
+        track_fill
+    };
+    let thumb_fill = if thumb_fill == UiColor::rgb(0, 0, 0) {
+        theme.text_muted
+    } else {
+        thumb_fill
+    };
+    let id = id.into();
+    let bar_rect_local = bar_rect.translate(-origin.to_vec2());
+    let track_rect_local = track_rect.translate(-origin.to_vec2());
+    let mut bar = ui.child_at(bar_rect_local);
+    bar.paint_rect_at(
+        Pos2::ZERO,
+        Rect::from_min_size(Pos2::ZERO, bar_rect_local.size()),
+        Some(bar_fill),
+        None,
+        0.0,
+    );
+    let content = content.max(visible).max(1.0);
+    let start = start.clamp(0.0, (content - visible).max(0.0));
+    let thumb_x =
+        track_rect.left() - bar_rect.left() + (start / content) as f32 * track_rect.width();
+    let thumb_w = ((visible / content) as f32 * track_rect.width())
+        .max(24.0)
+        .min(track_rect_local.width());
+    let thumb_rect = Rect::from_min_size(
+        Pos2::new(
+            thumb_x.min(track_rect_local.right() - bar_rect_local.left() - thumb_w),
+            track_rect_local.top() - bar_rect_local.top(),
+        ),
+        Vec2::new(thumb_w, track_rect.height()),
+    );
+    let track_local = Rect::from_min_size(
+        Pos2::new(
+            track_rect.left() - bar_rect.left(),
+            track_rect.top() - bar_rect.top(),
+        ),
+        track_rect.size(),
+    );
+    bar.paint_rect_at(Pos2::ZERO, track_local, Some(track_fill), None, 3.0);
+    bar.paint_rect_at(Pos2::ZERO, thumb_rect, Some(thumb_fill), None, 3.0);
+    bar.set_min_size(bar_rect_local.size());
+    let response = ui.add_with_response(bar, id);
+    if (response.clicked() || response.dragged())
+        && let Some(pos) = ui.input().pointer_pos
+    {
+        let fraction =
+            f64::from(((pos.x - track_rect.left()) / track_rect.width()).clamp(0.0, 1.0));
+        return Some(fraction * (content - visible).max(0.0));
+    }
+    None
 }
 
 /// Draws an expandable section header.

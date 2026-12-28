@@ -4,16 +4,15 @@
 //! the contract and point so the pane can be replaced by an extension pack.
 
 use crate::PACK;
+use crate::prelude::*;
 use crate::state::{AppUiState, DspAnalysisView, TransportView};
 use notwig_core::ProjectDoc;
-use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
 
 /// Draws the command palette.
 #[teilbar_ext_trait]
 pub trait CommandPalette {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the command palette. At most one implementation; none means use the host default.
@@ -25,11 +24,7 @@ pub struct CommandPaletteEp;
 pub struct CoreCommandPalette;
 
 impl CommandPalette for CoreCommandPalette {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        mut ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
         let transport = crate::state::read::<crate::state::TransportView>(cx);
         let dsp = crate::state::read::<crate::state::DspAnalysisView>(cx);

@@ -1,8 +1,8 @@
+use crate::prelude::*;
 use crate::shell::intent::UiIntent;
 use crate::state::{AppDebugState, AppShellState, EngineView};
 use egui::emath::{Pos2, Rect, Vec2, vec2};
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
-use teilbar::prelude::*;
 
 // Builder-based shell region helpers inlined into the root extension.
 

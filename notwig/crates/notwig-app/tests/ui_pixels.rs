@@ -10,8 +10,8 @@
     clippy::too_many_lines
 )]
 use egui::{RawInput, Rect, pos2, vec2};
-use teilbar_ui::UiBuilder;
-use teilbar_ui::UiInput;
+use notwig_ui::UiBuilder;
+use notwig_ui::UiInput;
 
 struct Image {
     pixels: Vec<[u8; 3]>,
@@ -924,7 +924,7 @@ fn hovered_vertical_slider_pixels_match_egui() {
 #[test]
 fn grid_primitive_matches_egui_baseline() {
     use notwig_app::ui_showcase::{show_grid_builder, show_grid_egui};
-    use teilbar_ui::{UiBuilder, UiInput};
+    use notwig_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
     notwig_ext_core::configure(&ctx);
@@ -970,7 +970,7 @@ fn grid_primitive_matches_egui_baseline() {
 #[test]
 fn scrollbar_primitive_matches_egui_baseline() {
     use notwig_app::ui_showcase::{show_scrollbar_builder, show_scrollbar_egui};
-    use teilbar_ui::{UiBuilder, UiInput};
+    use notwig_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
     notwig_ext_core::configure(&ctx);
@@ -1017,7 +1017,7 @@ fn scrollbar_primitive_matches_egui_baseline() {
 #[test]
 fn panel_fill_primitive_matches_egui_baseline() {
     use notwig_app::ui_showcase::{show_panel_builder, show_panel_egui};
-    use teilbar_ui::{UiBuilder, UiInput};
+    use notwig_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
     notwig_ext_core::configure(&ctx);
@@ -1064,7 +1064,7 @@ fn panel_fill_primitive_matches_egui_baseline() {
 #[test]
 fn ruler_primitive_matches_egui_baseline() {
     use notwig_app::ui_showcase::{show_ruler_builder, show_ruler_egui};
-    use teilbar_ui::{UiBuilder, UiInput};
+    use notwig_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
     notwig_ext_core::configure(&ctx);
@@ -1173,7 +1173,7 @@ fn debug_combo_arrow_triangles() {
 #[test]
 fn combo_box_matches_egui_baseline() {
     use notwig_app::ui_showcase::{show_combo_builder, show_combo_egui};
-    use teilbar_ui::{UiBuilder, UiInput};
+    use notwig_ui::{UiBuilder, UiInput};
 
     let ctx = egui::Context::default();
     notwig_ext_core::configure(&ctx);

@@ -8,7 +8,7 @@ use crate::audio_editor::{AUDIO_SUB_EDITOR_CONTRACT, MAX_AUDIO_SUB_EDITOR_TITLE_
 use crate::commands::{
     COMMAND_CONTRACT, COMMAND_POINT, MAX_COMMAND_DESCRIPTION_BYTES, MAX_COMMAND_WHEN_BYTES,
 };
-use crate::teilbar_ext::ABI_VERSION;
+use crate::teilbar_ext::PACK_API_VERSION;
 
 /// Optional feature an extension declares in its manifest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -204,10 +204,10 @@ impl ExtensionManifest {
             }
             validate_relative_path(&entry.entrypoint, "extension entrypoint")?;
         }
-        if self.api_version != ABI_VERSION {
+        if self.api_version != PACK_API_VERSION {
             return Err(ManifestError::UnsupportedApi {
                 found: self.api_version,
-                expected: ABI_VERSION,
+                expected: PACK_API_VERSION,
             });
         }
         if let Some(image) = &self.image {

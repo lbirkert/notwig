@@ -39,8 +39,8 @@ pub use extension::Extension;
 pub use extension_point::{ExtensionPoint, extension_key_hash, extension_key_target};
 pub use lifecycle::ExtensionPack;
 pub use manifest::{
-    CURRENT_MANIFEST_VERSION, ManifestError, PackEntryPoint, PackInclude, PackManifest,
-    parse_source_manifest,
+    CURRENT_MANIFEST_VERSION, ManifestError, PACK_API_VERSION, PackEntryPoint, PackInclude,
+    PackManifest, parse_source_manifest,
 };
 pub use pack::ExtensionPackConfig;
 pub use registration::{

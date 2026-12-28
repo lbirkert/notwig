@@ -10,7 +10,7 @@ use crate::state::NotificationKind;
 use crate::state::{AppEditorState, AppShellState, AppTimelineState, AudioFilesView};
 use notwig_ui::shell_widgets::beats_to_time;
 
-use teilbar::prelude::UiInput;
+use crate::prelude::UiInput;
 
 fn clip_editor_drop_point(
     editors: &AppEditorState,

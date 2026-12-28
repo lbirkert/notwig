@@ -2,7 +2,7 @@
 
 use egui::{FontFamily, RawInput, Rect, pos2, vec2};
 use notwig_ext_core::ui_layout::{TextMeasurer, UiFont, UiFontFamily, UiTextStyle};
-use teilbar_ui::UiHost;
+use notwig_ui::UiHost;
 
 #[test]
 fn lucide_font_stays_bound_when_a_host_frame_is_painted() {

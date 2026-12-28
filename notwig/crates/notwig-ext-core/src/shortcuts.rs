@@ -9,7 +9,7 @@ use crate::state::{
     AppTimelineState, AudioSettingsView, DspAnalysisView, EditFocus, OpenedEditor, TransportView,
 };
 
-use teilbar::prelude::UiInput;
+use crate::prelude::UiInput;
 
 /// Transient borrows of the UI slices used while handling shortcuts. The command
 /// handler is part of the root shell, so it reads the shell, timeline, editor,

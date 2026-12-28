@@ -5,6 +5,7 @@
 
 use crate::PACK;
 use crate::app::TOP_BAR_HEIGHT;
+use crate::prelude::*;
 use crate::shell::intent::UiIntent;
 use crate::state::{
     AppRenderState, AppShellState, EngineView, MetersView, ProjectRuntimeView, TransportView,
@@ -13,14 +14,12 @@ use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ProjectDoc;
 use notwig_ui::shell_widgets::icons::Icon;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
-use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
 
 /// Draws the top toolbar.
 #[teilbar_ext_trait]
 pub trait TopBar {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the top toolbar. At most one implementation; none means use the host default.
@@ -32,11 +31,7 @@ pub struct TopBarEp;
 pub struct CoreTopBar;
 
 impl TopBar for CoreTopBar {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        mut ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
         let transport = crate::state::read::<crate::state::TransportView>(cx);
         let engine = crate::state::read::<crate::state::EngineView>(cx);

@@ -19,13 +19,12 @@ pub(crate) const HANDLE_WIDTH: f32 = 32.0;
 
 use crate::PACK;
 
-use teilbar::prelude::*;
+use crate::prelude::*;
 
 /// Draws the device editor.
 #[teilbar_ext_trait]
 pub trait DeviceEditor {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the device editor. At most one implementation; none means use the host default.
@@ -40,11 +39,7 @@ pub struct CoreDeviceEditor {
 }
 
 impl DeviceEditor for CoreDeviceEditor {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
         let registry = crate::state::read::<notwig_core::dsp::DeviceRegistry>(cx);
         let mut ui_state = AppUiState {

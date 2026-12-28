@@ -3,13 +3,13 @@
 //! The extension draws the audio editor directly.
 
 use crate::PACK;
+use crate::prelude::*;
 use crate::state::{AppUiState, TransportView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ClipPayload;
 use notwig_core::ProjectDoc;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
-use teilbar::prelude::*;
 
 use crate::audio_editor::geometry::{edge_preview_range, finish_slice_drag};
 use crate::audio_editor::state::{ClipEdge, ClipEdgeDrag, SliceDrag, SliceDragMode};
@@ -22,8 +22,7 @@ const RULER_HEIGHT: f32 = 38.0;
 /// Draws the audio editor.
 #[teilbar_ext_trait]
 pub trait AudioEditor {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the audio editor. At most one implementation; none means use the host default.
@@ -36,11 +35,7 @@ pub struct AudioEditorEp;
 pub struct CoreAudioEditor;
 
 impl AudioEditor for CoreAudioEditor {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
         let transport = crate::state::read::<crate::state::TransportView>(cx);
         let waveforms = crate::state::read::<notwig_ui::waveform::WaveformCache>(cx);
@@ -59,11 +54,7 @@ impl AudioEditor for CoreAudioEditor {
 }
 
 impl crate::audio_editor_bottom_panel::AudioEditorBottomPanel for CoreAudioEditor {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
         let transport = crate::state::read::<crate::state::TransportView>(cx);
         let waveforms = crate::state::read::<notwig_ui::waveform::WaveformCache>(cx);

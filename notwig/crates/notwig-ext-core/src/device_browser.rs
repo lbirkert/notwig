@@ -5,19 +5,18 @@
 
 use crate::PACK;
 use crate::app::WindowRects;
+use crate::prelude::*;
 use crate::shell::intent::UiIntent;
 use crate::state::{AppEditorState, AppShellState, ProjectRuntimeView};
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::dsp::DeviceRegistry;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiFont, UiTextStyle};
-use teilbar::prelude::*;
 
 /// Draws the device browser.
 #[teilbar_ext_trait]
 pub trait DeviceBrowser {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the device browser. At most one implementation; none means use the host default.
@@ -29,11 +28,7 @@ pub struct DeviceBrowserEp;
 pub struct CoreDeviceBrowser;
 
 impl DeviceBrowser for CoreDeviceBrowser {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        mut ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let registry = crate::state::read::<notwig_core::dsp::DeviceRegistry>(cx);
         let project = crate::state::read::<crate::state::ProjectRuntimeView>(cx);
         let mut state = DeviceBrowserUi {

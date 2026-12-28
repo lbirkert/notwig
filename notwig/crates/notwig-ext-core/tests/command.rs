@@ -1,5 +1,3 @@
-#![allow(clippy::unused_async, clippy::unused_async_trait_impl)]
-
 use notwig_ext_core::commands::{CommandContext, CommandDescriptor, CommandEffect};
 use notwig_ext_core::{AppEp, AudioEditorBottomPanelEp, Command, CommandKey, PACK};
 use teilbar::teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPoint};
@@ -8,10 +6,7 @@ use teilbar::{Runtime, RuntimeConfig};
 struct Ping;
 
 impl Command for Ping {
-    async fn descriptor(
-        &self,
-        _cx: &ExtensionContext,
-    ) -> Result<CommandDescriptor, ExtensionError> {
+    fn descriptor(&self, _cx: &ExtensionContext) -> Result<CommandDescriptor, ExtensionError> {
         Ok(CommandDescriptor {
             id: "Ping".into(),
             title: "Ping".into(),
@@ -23,7 +18,7 @@ impl Command for Ping {
         })
     }
 
-    async fn execute(
+    fn execute(
         &self,
         _cx: &ExtensionContext,
         _context: CommandContext,
@@ -56,16 +51,12 @@ fn command_key_is_addressable_and_enumerable() {
     let cx = runtime.context();
     let command = cx.extension(CommandKey("test.ping"));
 
-    let descriptor = runtime.block_on(command.descriptor()).expect("descriptor");
+    let descriptor = command.descriptor().expect("descriptor");
     assert_eq!(descriptor.id, "Ping");
 
-    let effect = runtime
-        .block_on(command.execute(CommandContext::default()))
-        .expect("execute");
+    let effect = command.execute(CommandContext::default()).expect("execute");
     assert_eq!(effect, CommandEffect::None);
 
-    let commands = cx
-        .extensions::<CommandKey<'_>>()
-        .expect("command key family");
+    let commands = cx.extensions(CommandKey(""));
     assert_eq!(commands.len(), 1);
 }

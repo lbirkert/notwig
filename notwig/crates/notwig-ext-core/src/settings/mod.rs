@@ -5,20 +5,19 @@
 
 use crate::PACK;
 use crate::app::draw_window_closable;
+use crate::prelude::*;
 use crate::state::{AppUiState, AudioSettingsView, ExtensionIndexView, ExtensionsView};
 use crate::{settings_category_label, settings_nav_item};
 use egui::emath::vec2;
 use notwig_ui::Theme;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiTextStyle};
 use std::sync::{Arc, Mutex};
-use teilbar::prelude::*;
 use teilbar_ui::UiBuilder;
 
 /// Draws the settings window.
 #[teilbar_ext_trait]
 pub trait Settings {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the settings window. At most one implementation; none means use the host default.
@@ -32,11 +31,7 @@ pub struct CoreSettings {
 }
 
 impl Settings for CoreSettings {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        mut ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let audio_settings = crate::state::read::<crate::state::AudioSettingsView>(cx);
         let extensions = crate::state::read::<crate::state::ExtensionsView>(cx);
         let extension_index = crate::state::read::<crate::state::ExtensionIndexView>(cx);

@@ -2,20 +2,19 @@
 
 use crate::PACK;
 use crate::app::APP_BAR_HEIGHT;
+use crate::prelude::*;
 use crate::shell::intent::UiIntent;
 use crate::state::ProjectRuntimeView;
 use egui::emath::{Pos2, Rect, vec2};
 use notwig_core::ProjectDoc;
 use notwig_ui::shell_widgets::icons::Icon;
 use notwig_ui::ui_layout::{Padding, UiColor, UiFont, UiFontFamily, UiTextStyle};
-use teilbar::prelude::*;
 use teilbar_ui::{Sense, UiBuilder, UiViewportCommand};
 
 /// Draws the application bar.
 #[teilbar_ext_trait]
 pub trait AppBar {
-    async fn draw(&self, cx: &ExtensionContext, ui: UiBuilder)
-    -> Result<UiBuilder, ExtensionError>;
+    fn draw(&self, cx: &ExtensionContext, ui: UiBuilder) -> Result<UiBuilder, ExtensionError>;
 }
 
 /// Point for the application bar. Exactly one implementation is active.
@@ -27,11 +26,7 @@ pub struct AppBarEp;
 pub struct CoreAppBar;
 
 impl AppBar for CoreAppBar {
-    async fn draw(
-        &self,
-        cx: &ExtensionContext,
-        mut ui: UiBuilder,
-    ) -> Result<UiBuilder, ExtensionError> {
+    fn draw(&self, cx: &ExtensionContext, mut ui: UiBuilder) -> Result<UiBuilder, ExtensionError> {
         let doc = crate::state::read::<notwig_core::ProjectDoc>(cx);
         let project = crate::state::read::<crate::state::ProjectRuntimeView>(cx);
         let mut shell = crate::state::take::<crate::state::AppShellState>(cx);

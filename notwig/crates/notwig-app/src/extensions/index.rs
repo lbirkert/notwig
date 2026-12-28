@@ -56,6 +56,7 @@ pub(crate) fn select_download(entry: &ExtensionIndexEntry) -> Option<&ExtensionI
     entry.download_for_host()
 }
 
+#[allow(dead_code)]
 pub(crate) fn verify_sha256(bytes: &[u8], expected: &str) -> Result<(), String> {
     let actual = sha256_hex(bytes);
     if actual.eq_ignore_ascii_case(expected.trim()) {
@@ -68,6 +69,7 @@ pub(crate) fn verify_sha256(bytes: &[u8], expected: &str) -> Result<(), String> 
     }
 }
 
+#[allow(dead_code)]
 pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
     let mut out = String::with_capacity(64);
