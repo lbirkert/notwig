@@ -29,6 +29,7 @@ notwig-core.workspace = true
 notwig-ext-core.workspace = true
 notwig-project.workspace = true
 notwig-ui.workspace = true
+notwig-legacy-ui.workspace = true
 notwig-engine = { workspace = true, default-features = false }
 semver.workspace = true
 serde.workspace = true

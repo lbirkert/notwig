@@ -5,11 +5,11 @@ use std::sync::Arc;
 use std::sync::mpsc;
 
 use super::device::TeilbarDeviceFactory;
-use super::panel::build_runtime as build_panel_runtime;
+use super::panel::{NativePanelHost, build_runtime as build_panel_runtime};
 use notwig_core::dsp::{DeviceFactory, DeviceSpec};
-use notwig_ext_core::CommandKey;
 use notwig_ext_core::{
-    AudioSubEditorDescriptor, CommandContext, CommandDescriptor, CommandEffect, ExtensionConfig,
+    AudioSubEditorDescriptor, AudioSubEditorHost, BottomPanelHost, CommandContext,
+    CommandDescriptor, CommandEffect, CommandKey, DevicePanelHost, ExtensionConfig,
     ExtensionIndexEntry, ExtensionInfo,
 };
 use teilbar::Runtime;
@@ -139,11 +139,6 @@ impl ExtensionManager {
             .unwrap_or_default()
     }
 
-    /// Returns the active Teilbar runtime, when one was loaded.
-    pub(crate) fn runtime(&self) -> Option<&Arc<Runtime>> {
-        self.runtime.as_ref()
-    }
-
     pub(crate) fn commands(&self) -> Vec<CommandDescriptor> {
         let Some(runtime) = &self.runtime else {
             return Vec::new();
@@ -185,6 +180,21 @@ impl ExtensionManager {
             }
         }
         Err(format!("Unknown extension command: {id}"))
+    }
+
+    pub(crate) fn panel_host(&self) -> Option<Box<dyn DevicePanelHost>> {
+        let runtime = self.runtime.as_ref()?;
+        Some(Box::new(NativePanelHost::new(Arc::clone(runtime))))
+    }
+
+    pub(crate) fn audio_sub_editor_host(&self) -> Option<Box<dyn AudioSubEditorHost>> {
+        let runtime = self.runtime.as_ref()?;
+        Some(Box::new(NativePanelHost::new(Arc::clone(runtime))))
+    }
+
+    pub(crate) fn bottom_panel_host(&self) -> Option<Box<dyn BottomPanelHost>> {
+        let runtime = self.runtime.as_ref()?;
+        Some(Box::new(NativePanelHost::new(Arc::clone(runtime))))
     }
 
     pub(crate) fn factory(&self) -> Option<Arc<dyn DeviceFactory>> {

@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+extern crate notwig_legacy_ui as notwig_contracts;
+extern crate notwig_legacy_ui as notwig_shell;
+
 #[cfg(not(target_arch = "wasm32"))]
 mod app_paths;
 pub mod audio;
@@ -23,7 +26,6 @@ pub mod loopback;
 mod plugins;
 mod recording;
 mod shortcuts;
-pub mod ui_showcase;
 
 #[cfg(not(target_arch = "wasm32"))]
 #[doc(hidden)]

@@ -49,7 +49,7 @@ impl WaveformGain<'_> {
         Db(db as f32).to_gain().0
     }
 
-    pub(crate) fn gain_at_frame(&self, source_start: u64, frame: f64) -> f32 {
+    pub fn gain_at_frame(&self, source_start: u64, frame: f64) -> f32 {
         let frame = frame.round().max(0.0) as u64;
         self.gain_at(source_start, frame)
     }
@@ -500,7 +500,7 @@ fn draw_sample_graph(
             ));
         }
     }
-    crate::shell_widgets::area::fill_polyline_area(painter, &points, center, WAVEFORM);
+    crate::area::fill_polyline_area(painter, &points, center, WAVEFORM);
 }
 
 pub(crate) fn waveform_region(

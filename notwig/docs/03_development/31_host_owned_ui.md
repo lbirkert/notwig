@@ -1,15 +1,10 @@
-# UI Builder
+# UI Builder (historical)
 
-Status: the no-paint layout core, guest `UiBuilder`, child/add composition,
-`AppExtension` contract, `update_assets` ABI, and host egui painter are
-implemented. The app draws only through `AppExtension::draw` via
-`notwig-app::UiHost`. The core app extension composes every application region
-from `UiBuilder` regions; there is no full-screen legacy view path. Extension
-device panels, audio sub-editors, and bottom panels remain guest-frame leaves
-composited into reserved rectangles.
-
-This page describes the current extension UI pipeline. The authoritative design
-record is [`plan/UI_BUILDER.md`](../../plan/UI_BUILDER.md).
+Status: removed. `UiBuilder`, its scene/layout engine, `notwig-app::UiHost`, and
+the builder-based extension shell were deleted to restore exact pre-UiBuilder
+parity. The application shell is `notwig-legacy-ui::NotwigUi`, drawn directly
+with `egui`; the host drives it with the project document and runtime slices.
+This page remains as a record of the retired pipeline.
 
 ## 1. Two UI models
 

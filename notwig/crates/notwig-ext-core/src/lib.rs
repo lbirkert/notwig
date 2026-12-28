@@ -1,8 +1,7 @@
 //! Core extension contracts for Notwig.
 //!
 //! This crate owns domain contracts (commands, panels, devices, editor and
-//! shell points) and re-exports the Teilbar runtime primitives. It deliberately
-//! has no legacy extension registry, ABI, or lifecycle of its own.
+//! shell points) and re-exports the Teilbar runtime primitives.
 
 #![deny(unsafe_code)]
 
@@ -11,7 +10,6 @@ extern crate self as notwig_ext_core;
 
 extern crate notwig_ui as teilbar_ui;
 
-pub use device_panel::DeviceDrawContext;
 pub use notwig_core;
 pub use notwig_core::AudioWaveformColumn;
 pub use notwig_core::{AudioSubEditorSelectionActions, AudioWaveformPreview, CurveTarget};
@@ -47,39 +45,37 @@ pub use teilbar_ext::{
     ExtensionContext, ExtensionError, ExtensionPack, ExtensionPackConfig, StateStore,
 };
 
-pub mod app;
-pub mod app_bar;
-pub mod arranger;
 pub mod audio_editor;
-pub mod audio_editor_bottom_panel;
 pub mod audio_sub_editor;
-pub mod automation_editor;
 pub mod bottom_panel;
 pub mod clipboard;
-pub mod command_palette;
-pub mod command_palette_drawer;
 pub mod commands;
 pub mod config;
 pub mod device;
-pub mod device_browser;
-pub mod device_editor;
 pub mod device_panel;
-pub mod drag_drop;
-pub mod draw_helpers;
-pub mod selection;
-pub mod shortcuts;
-
-pub mod dsp_load;
-pub mod extension_bottom_panel;
 pub mod extensions;
-pub mod shell;
-pub use shell::*;
-pub use state::{
-    AppAnalyzerState, AppCommandState, AppDebugState, AppEditorState, AppProjectPickerState,
-    AppRenderState, AppSettingsState, AppShellState, AppTimelineState, AppUiState,
-    AutomationEditorState,
-};
+pub mod index;
+pub mod intent;
+pub mod legacy_device;
+pub mod manifest;
+pub mod shortcut_command;
 pub mod state;
+pub mod status;
+
+pub use audio_sub_editor::{AudioSubEditor, AudioSubEditorKey};
+pub use bottom_panel::{BottomPanel, BottomPanelKey};
+pub use clipboard::{Clipboard, ClipboardProvider};
+pub use commands::{Command, CommandKey};
+pub use config::{CONFIG_VERSION, DEFAULT_INDEX_URL, ExtensionConfig};
+pub use device::{
+    DeviceExtension, decode_device_spec, encode_device_spec, encode_note_events, param_id_for,
+};
+pub use device_panel::{DeviceDrawContext, DevicePanel, DevicePanelKey};
+pub use index::{ExtensionIndexDevice, ExtensionIndexEntry, ExtensionIndexUrl};
+pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};
+pub use legacy_device::LegacyDeviceAdapter;
+pub use notwig_ui::waveform::{AudioWaveform, WaveformCache};
+pub use shortcut_command::ShortcutCommand;
 pub use state::{
     AudioChannelConfig, AudioChannelDirection, AudioChannelFormat, AudioDeviceView,
     AudioDriverView, AudioFilesView, AudioInputView, AudioSettingsValue, AudioSettingsView,
@@ -90,31 +86,6 @@ pub use state::{
     ProjectPickerAction, ProjectPickerView, ProjectRuntimeView, RecentProjectView,
     RecordingTakeView, RecordingTakesView, RecoveryCandidateView, RecoveryView, TransportView,
 };
-
-pub use extensions::target;
-pub mod help;
-pub mod index;
-pub mod legacy_device;
-pub mod manifest;
-pub mod midi_editor;
-pub mod notifications;
-pub mod project_picker;
-pub mod recovery;
-pub mod render;
-pub mod settings;
-pub mod sidebar;
-pub mod status;
-pub mod status_bar;
-pub mod top_bar;
-pub mod windows;
-
-pub use clipboard::{Clipboard, ClipboardProvider};
-pub use config::{CONFIG_VERSION, DEFAULT_INDEX_URL, ExtensionConfig};
-pub use device::{
-    DeviceExtension, decode_device_spec, encode_device_spec, encode_note_events, param_id_for,
-};
-pub use index::{ExtensionIndexDevice, ExtensionIndexEntry, ExtensionIndexUrl};
-pub use legacy_device::LegacyDeviceAdapter;
 pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};
 pub use teilbar_ui::panel::{
     MAX_PANEL_FRAME_BYTES, PanelEvent, PanelFrame, PanelImage, PanelInput, PanelMesh,
@@ -129,47 +100,7 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
     author: "notwig",
 };
 
-pub use app::{
-    APP_BAR_HEIGHT, AUDIO_EDITOR_HEIGHT, AUTOMATION_EDITOR_HEIGHT, App, AppEp, CoreApp,
-    DEVICE_EDITOR_HEIGHT, EXTENSION_PANEL_HEIGHT, MIDI_EDITOR_HEIGHT, SHELL_BOTTOM_HEIGHT,
-    SHELL_TOP_HEIGHT, SIDEBAR_WIDTH, STATUS_BAR_HEIGHT, TOP_BAR_HEIGHT, settings_category_label,
-    settings_nav_item,
-};
-pub use app_bar::{AppBar, AppBarEp, CoreAppBar};
-pub use arranger::{Arranger, ArrangerEp, CoreArranger};
-pub use audio_editor::{AudioEditor, AudioEditorEp, CoreAudioEditor};
-pub use audio_editor_bottom_panel::{AudioEditorBottomPanel, AudioEditorBottomPanelEp};
-pub use audio_sub_editor::{AudioSubEditor, AudioSubEditorKey};
-pub use automation_editor::{AutomationEditor, AutomationEditorEp, CoreAutomationEditor};
-pub use bottom_panel::{BottomPanel, BottomPanelKey};
-pub use command_palette::{CommandPalette, CommandPaletteEp, CoreCommandPalette};
-pub use commands::{Command, CommandKey};
-pub use device_browser::{DeviceBrowser, DeviceBrowserEp};
-pub use device_editor::{CoreDeviceEditor, DeviceEditor, DeviceEditorEp};
-pub use device_panel::{DevicePanel, DevicePanelKey};
-pub use dsp_load::{DspLoad, DspLoadEp};
-pub use extension_bottom_panel::{
-    CoreExtensionBottomPanel, ExtensionBottomPanel, ExtensionBottomPanelEp,
-};
-pub use help::{Help, HelpEp};
-pub use midi_editor::{CoreMidiEditor, MidiEditor, MidiEditorEp};
-pub use notifications::{Notifications, NotificationsEp};
-pub use project_picker::{ProjectPicker, ProjectPickerEp};
-pub use recovery::{Recovery, RecoveryEp};
-pub use render::{Render, RenderEp};
-pub use settings::{Settings, SettingsEp};
-pub use sidebar::{CoreSidebar, Sidebar, SidebarEp};
-pub use status_bar::{CoreStatusBar, StatusBar, StatusBarEp};
-pub use top_bar::{CoreTopBar, TopBar, TopBarEp};
-pub use windows::{CoreWindows, Windows, WindowsEp};
-
-/// Common Notwig and Teilbar types for extension authors and host code.
-///
-/// Import this instead of repeating long flat re-export lists. It builds on
-/// the Teilbar extension prelude and adds Notwig's domain contracts.
 pub mod prelude {
-    pub use notwig_ui::prelude::*;
-    pub use notwig_ui::ui_scope;
     pub use teilbar_ext::prelude::*;
 
     pub use crate::{
@@ -182,29 +113,7 @@ pub mod prelude {
 pub fn build(pack: &mut ExtensionPack) {
     commands::load(pack);
     state::load(pack);
-    app::load(pack);
-    sidebar::load(pack);
-    arranger::load(pack);
-    audio_editor_bottom_panel::load(pack);
     audio_sub_editor::load(pack);
     bottom_panel::load(pack);
     device_panel::load(pack);
-    app_bar::load(pack);
-    top_bar::load(pack);
-    status_bar::load(pack);
-    audio_editor::load(pack);
-    midi_editor::load(pack);
-    device_editor::load(pack);
-    automation_editor::load(pack);
-    extension_bottom_panel::load(pack);
-    command_palette::load(pack);
-    settings::load(pack);
-    help::load(pack);
-    notifications::load(pack);
-    dsp_load::load(pack);
-    render::load(pack);
-    project_picker::load(pack);
-    recovery::load(pack);
-    device_browser::load(pack);
-    windows::load(pack);
 }

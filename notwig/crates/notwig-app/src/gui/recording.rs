@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::clock::{Duration, Instant};
 use notwig_core::{AudioAssetBuffer, AudioInputRef, CommandPayload, TimeMus, TrackId, TrackKind};
-use notwig_ext_core::{AudioWaveform, RecordingTakeView};
+use notwig_shell::{AudioWaveform, RecordingTakeView};
 
 use super::NotwigApp;
 
@@ -26,7 +26,7 @@ pub(super) struct ActiveRecording {
 fn new_live_take(sample_rate: u32) -> LiveRecordingTake {
     LiveRecordingTake {
         samples: Vec::new(),
-        waveform: Arc::new(notwig_ext_core::AudioWaveform::new(Arc::new(
+        waveform: Arc::new(notwig_shell::AudioWaveform::new(Arc::new(
             AudioAssetBuffer {
                 sample_rate,
                 channels: 2,
@@ -300,7 +300,7 @@ impl NotwigApp {
             }
             take.last_waveform_build = now;
             take.waveform_dirty = false;
-            take.waveform = Arc::new(notwig_ext_core::AudioWaveform::new(Arc::new(
+            take.waveform = Arc::new(notwig_shell::AudioWaveform::new(Arc::new(
                 AudioAssetBuffer {
                     sample_rate: active.sample_rate,
                     channels: 2,
@@ -373,9 +373,9 @@ impl NotwigApp {
             }
         }
         if let Some((track_id, clip_id)) = last_clip {
-            self.ui.timeline.selection.select_track(track_id, false);
+            self.ui.state.selection.select_track(track_id, false);
             self.ui
-                .timeline
+                .state
                 .selection
                 .select_clip(clip_id, track_id, false);
         }

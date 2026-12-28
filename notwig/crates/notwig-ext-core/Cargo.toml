@@ -16,7 +16,6 @@ serde_json.workspace = true
 thiserror.workspace = true
 bitcode.workspace = true
 egui.workspace = true
-image.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 
 [lints]

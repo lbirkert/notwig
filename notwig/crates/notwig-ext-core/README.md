@@ -61,6 +61,5 @@ the UI slices (`AppShellState`, `AppTimelineState`, `AppEditorState`,
 pass explicit slice references to drawing helpers, and return only the objects
 they changed. Local view state such as scroll offsets belongs to the owning
 extension rather than shared state.
-`UiBuilder` supplies the input snapshot, style and clip rectangle. State is
-never passed through thread-local, raw-pointer, `ctx.state`, or scoped frame
-bridges.
+UI is drawn directly with `egui`; `UiBuilder` has been removed. State is never
+passed through thread-local, raw-pointer, `ctx.state`, or scoped frame bridges.

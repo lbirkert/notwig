@@ -9,7 +9,7 @@ mod render;
 
 use crate::clock::{Duration, Instant};
 use std::path::PathBuf;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 
 #[cfg(target_arch = "wasm32")]
 use crate::audio::AudioService;
@@ -18,11 +18,8 @@ use crate::engine_process::{EngineClient, EngineEvent};
 use eframe::egui;
 use notwig_core::protocol::CommandPayload;
 use notwig_core::{AssetId, DeviceId, TimeMus};
-use notwig_ext_core::{
-    AppUiState, AudioFilesView, AudioSettingsView, DropAudioTarget, DspAnalysisView, EngineView,
-    ExtensionIconsView, ExtensionIndexView, ExtensionsView, MetersView, ProjectRuntimeView,
-    RecentProjectView, RecordingTakesView, TransportView, UiIntent,
-};
+use notwig_legacy_ui::{NotwigUi, RuntimeView};
+use notwig_shell::{DropAudioTarget, RecentProjectView, UiIntent};
 
 #[cfg(target_arch = "wasm32")]
 use crate::web::storage::{ProjectHandle, StorageEvent};
@@ -56,8 +53,7 @@ pub fn run(initial: Option<PathBuf>) -> Result<(), String> {
             // native macOS traffic lights available for window control.
             .with_title_shown(false)
             .with_titlebar_shown(false)
-            .with_fullsize_content_view(true)
-            .with_drag_and_drop(true),
+            .with_fullsize_content_view(true),
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
@@ -65,8 +61,7 @@ pub fn run(initial: Option<PathBuf>) -> Result<(), String> {
         "Notwig",
         options,
         Box::new(move |cc| {
-            notwig_ui::shell_widgets::theme::apply(&cc.egui_ctx);
-            notwig_ui::configure_style((*cc.egui_ctx.style()).clone());
+            notwig_shell::configure(&cc.egui_ctx);
             Ok(Box::new(NotwigApp::new(initial)))
         }),
     )
@@ -112,16 +107,14 @@ impl StartupSplash {
 pub struct NotwigApp {
     workspace: Workspace,
     startup_splash: StartupSplash,
-    ui: AppUiState,
-    ui_host: Option<notwig_ui::UiHost>,
-    registry: notwig_core::dsp::DeviceRegistry,
+    ui: NotwigUi,
     extensions: crate::extensions::ExtensionManager,
     #[cfg(not(target_arch = "wasm32"))]
     audio: Option<EngineClient>,
     #[cfg(target_arch = "wasm32")]
     audio: Option<AudioService>,
     audio_settings: crate::audio::AudioSettings,
-    audio_options: Vec<notwig_ext_core::AudioDriverView>,
+    audio_options: Vec<notwig_shell::AudioDriverView>,
     recording: Option<ActiveRecording>,
     fallback_playhead: f64,
     meter_smoother: MeterSmoother,
@@ -167,21 +160,6 @@ pub struct NotwigApp {
     web_picker: Option<WebProjectPicker>,
     #[cfg(target_arch = "wasm32")]
     web_picker_epoch: u64,
-}
-
-struct RuntimeSlices {
-    transport: TransportView,
-    meters: MetersView,
-    audio_files: AudioFilesView,
-    audio_settings: AudioSettingsView,
-    engine: EngineView,
-    dsp: DspAnalysisView,
-    project: ProjectRuntimeView,
-    recording_takes: RecordingTakesView,
-    clipboard: notwig_ext_core::Clipboard,
-    extensions: ExtensionsView,
-    extension_icons: ExtensionIconsView,
-    extension_index: ExtensionIndexView,
 }
 
 impl NotwigApp {
@@ -259,9 +237,7 @@ impl NotwigApp {
         let mut app = Self {
             workspace,
             startup_splash: StartupSplash::new(),
-            ui: AppUiState::default(),
-            ui_host: None,
-            registry: notwig_core::dsp::stock_registry(),
+            ui: NotwigUi::default(),
             extensions,
             audio: None,
             audio_settings,
@@ -317,9 +293,7 @@ impl NotwigApp {
         let mut app = Self {
             workspace,
             startup_splash: StartupSplash::new(),
-            ui: AppUiState::default(),
-            ui_host: None,
-            registry: notwig_core::dsp::stock_registry(),
+            ui: NotwigUi::default(),
             extensions: crate::extensions::ExtensionManager::load(),
             audio: None,
             audio_settings: crate::audio::AudioSettings {
@@ -364,8 +338,7 @@ impl NotwigApp {
     }
 
     pub fn configure(&mut self, ctx: &egui::Context) {
-        notwig_ui::shell_widgets::theme::apply(ctx);
-        notwig_ui::configure_style((*ctx.style()).clone());
+        notwig_shell::configure(ctx);
     }
 
     pub fn enable_audio(&mut self) {
@@ -374,12 +347,12 @@ impl NotwigApp {
     }
 
     fn extension_info_view(
-        info: &notwig_ext_core::ExtensionInfo,
-    ) -> notwig_ext_core::ExtensionInfoView {
-        use notwig_ext_core::ExtensionStatus;
-        use notwig_ext_core::ExtensionStatusView;
+        info: &notwig_contracts::ExtensionInfo,
+    ) -> notwig_shell::ExtensionInfoView {
+        use notwig_contracts::ExtensionStatus;
+        use notwig_shell::ExtensionStatusView;
 
-        notwig_ext_core::ExtensionInfoView {
+        notwig_shell::ExtensionInfoView {
             id: info.id.clone(),
             name: info.name.clone(),
             vendor: info.vendor.clone(),
@@ -401,9 +374,9 @@ impl NotwigApp {
     }
 
     fn extension_index_view(
-        entry: &notwig_ext_core::ExtensionIndexEntry,
-    ) -> notwig_ext_core::ExtensionIndexEntryView {
-        notwig_ext_core::ExtensionIndexEntryView {
+        entry: &notwig_contracts::ExtensionIndexEntry,
+    ) -> notwig_shell::ExtensionIndexEntryView {
+        notwig_shell::ExtensionIndexEntryView {
             id: entry.id.clone(),
             name: entry.name.clone(),
             vendor: entry.vendor.clone(),
@@ -411,7 +384,7 @@ impl NotwigApp {
             urls: entry
                 .urls
                 .iter()
-                .map(|url| notwig_ext_core::ExtensionIndexUrlView {
+                .map(|url| notwig_shell::ExtensionIndexUrlView {
                     url: url.url.clone(),
                     hash: url.hash.clone(),
                     size: url.size,
@@ -421,7 +394,7 @@ impl NotwigApp {
             devices: entry
                 .devices
                 .iter()
-                .map(|device| notwig_ext_core::ExtensionIndexDeviceView {
+                .map(|device| notwig_shell::ExtensionIndexDeviceView {
                     name: device.name.clone(),
                     type_id: device.type_id.clone(),
                 })
@@ -431,7 +404,7 @@ impl NotwigApp {
         }
     }
 
-    fn runtime_slices(&self, snapshot: &crate::audio::AudioSnapshot) -> RuntimeSlices {
+    fn runtime_view(&self, snapshot: &crate::audio::AudioSnapshot) -> RuntimeView {
         let fallback_time = f64_to_time(self.fallback_playhead);
         let playhead = if let Some(render_playhead) = self.render_playhead {
             render_playhead
@@ -465,7 +438,7 @@ impl NotwigApp {
         let project_picker =
             self.web_picker
                 .as_ref()
-                .map(|picker| notwig_ext_core::ProjectPickerView {
+                .map(|picker| notwig_shell::ProjectPickerView {
                     epoch: picker.epoch,
                     action: picker.action,
                     projects: picker.projects.clone(),
@@ -475,80 +448,63 @@ impl NotwigApp {
                 });
         #[cfg(not(target_arch = "wasm32"))]
         let project_picker = None;
-        RuntimeSlices {
-            transport: TransportView {
-                playing: self.render_playhead.is_some() || self.workspace.doc.transport.playing,
-                playhead,
-                play_start: self
-                    .workspace
-                    .play_start
-                    .unwrap_or(self.workspace.doc.transport.playhead),
-            },
-            meters: MetersView {
-                meters,
-                device_meters,
-            },
-            audio_files: AudioFilesView {
-                audio_durations: self.audio_durations.clone(),
-                audio_analysis_pending: self.audio_analysis_pending.clone(),
-            },
+        RuntimeView {
+            playing: self.render_playhead.is_some() || self.workspace.doc.transport.playing,
+            playhead,
+            play_start: self
+                .workspace
+                .play_start
+                .unwrap_or(self.workspace.doc.transport.playhead),
+            waveforms: Arc::clone(&self.workspace.waveforms),
+            audio_durations: self.audio_durations.clone(),
+            audio_analysis_pending: self.audio_analysis_pending.clone(),
+            meters,
+            device_meters,
+            xruns: snapshot.xruns,
+            cpu_load: snapshot.cpu_load,
+            status,
+            engine_crashed: snapshot.crashed,
+            engine_stopped: self.engine_stopped,
+            audio_device_lost: self.audio_device_lost,
+            audio_device_lost_message: self.audio_device_lost_message.clone(),
+            plugins: self.workspace.plugins.clone(),
+            bundle_path: self.workspace.bundle.clone(),
+            dirty: self.workspace.dirty,
+            saving: false,
             audio_settings,
-            engine: EngineView {
-                xruns: snapshot.xruns,
-                cpu_load: snapshot.cpu_load,
-                status,
-                engine_crashed: snapshot.crashed,
-                engine_stopped: self.engine_stopped,
-                audio_device_lost: self.audio_device_lost,
-                audio_device_lost_message: self.audio_device_lost_message.clone(),
-            },
+            recording_takes,
             dsp: snapshot.dsp.clone(),
-            project: ProjectRuntimeView {
-                plugins: self.workspace.plugins.clone(),
-                bundle_path: self.workspace.bundle.clone(),
-                dirty: self.workspace.dirty,
-                saving: false,
-                recent_projects: self.recent_projects.clone(),
-                project_picker,
-                #[cfg(not(target_arch = "wasm32"))]
-                recovery: self.recovery_view(),
-                #[cfg(target_arch = "wasm32")]
-                recovery: None,
-            },
-            recording_takes: RecordingTakesView {
-                takes: recording_takes,
-            },
             clipboard: self.workspace.clipboard().clone(),
-            extensions: ExtensionsView {
-                extensions: self
-                    .extensions
-                    .infos()
-                    .iter()
-                    .map(Self::extension_info_view)
-                    .collect(),
-                extensions_error: self.extensions.error().map(str::to_owned),
-                extension_errors: self.extensions.errors(),
-            },
-            extension_icons: ExtensionIconsView {
-                icons: self.extensions.icons(),
-            },
-            extension_index: ExtensionIndexView {
-                indexes: self.extensions.indexes(),
-                entries: self
-                    .extensions
-                    .index_entries()
-                    .iter()
-                    .map(Self::extension_index_view)
-                    .collect(),
-                errors: self.extensions.index_errors(),
-                loading: self.extensions.index_loading(),
-                loaded: self.extensions.index_loaded(),
-            },
+            extensions: self
+                .extensions
+                .infos()
+                .iter()
+                .map(Self::extension_info_view)
+                .collect(),
+            extensions_error: self.extensions.error().map(str::to_owned),
+            extension_errors: self.extensions.errors(),
+            extension_icons: self.extensions.icons(),
+            extension_indexes: self.extensions.indexes(),
+            extension_index: self
+                .extensions
+                .index_entries()
+                .iter()
+                .map(Self::extension_index_view)
+                .collect(),
+            extension_index_errors: self.extensions.index_errors(),
+            extension_index_loading: self.extensions.index_loading(),
+            extension_index_loaded: self.extensions.index_loaded(),
+            recent_projects: self.recent_projects.clone(),
+            project_picker,
+            #[cfg(not(target_arch = "wasm32"))]
+            recovery: self.recovery_view(),
+            #[cfg(target_arch = "wasm32")]
+            recovery: None,
         }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn recovery_view(&self) -> Option<notwig_ext_core::RecoveryView> {
+    fn recovery_view(&self) -> Option<notwig_shell::RecoveryView> {
         if !self.workspace.recovery_offered {
             return None;
         }
@@ -556,13 +512,13 @@ impl NotwigApp {
             .workspace
             .recovery_candidates
             .iter()
-            .map(|candidate| notwig_ext_core::RecoveryCandidateView {
+            .map(|candidate| notwig_shell::RecoveryCandidateView {
                 bundle: candidate.bundle.clone(),
                 project_name: candidate.project_name.clone(),
                 autosave_count: candidate.autosave_count,
             })
             .collect();
-        Some(notwig_ext_core::RecoveryView {
+        Some(notwig_shell::RecoveryView {
             project_name: self.workspace.doc.meta.name.clone(),
             bundle: self.workspace.bundle.clone(),
             error: self.recovery_error.clone(),
@@ -795,10 +751,7 @@ impl eframe::App for NotwigApp {
                 self.workspace.set_plugin_state(device_id, state);
             }
             for (device_id, param_id, value) in editor_changes {
-                self.ui
-                    .editors
-                    .last_touched_param
-                    .insert(device_id, param_id);
+                self.ui.last_touched_param.insert(device_id, param_id);
                 let result = self.workspace.apply(CommandPayload::SetParam {
                     device_id,
                     param_id,
@@ -854,141 +807,26 @@ impl eframe::App for NotwigApp {
             &snapshot.meters_for_display(self.workspace.doc.transport.playing),
             Instant::now(),
         );
-        let slices = self.runtime_slices(&snapshot);
+        let runtime = self.runtime_view(&snapshot);
         #[cfg(not(target_arch = "wasm32"))]
-        self.ui.shell.set_platform_pointer(platform_pointer(ctx));
+        self.ui.set_platform_pointer(platform_pointer(ctx));
         #[cfg(target_arch = "wasm32")]
-        self.ui.shell.set_platform_pointer(
+        self.ui.set_platform_pointer(
             crate::web::take_drag_pointer()
                 .or_else(|| ctx.input(|input| input.pointer.latest_pos())),
         );
-        self.registry = notwig_core::dsp::stock_registry();
         for spec in self.workspace.plugin_specs() {
-            self.registry.register(spec.clone());
+            self.ui.registry.register(spec.clone());
         }
         for spec in self.workspace.extension_specs() {
-            self.registry.register(spec.clone());
+            self.ui.registry.register(spec.clone());
         }
         self.ui.apply_selection(&self.workspace.selection);
-        let state = if let Some(runtime) = self.extensions.runtime() {
-            runtime.shared_state().clone()
-        } else {
-            notwig_ext_core::StateStore::default()
+        let intents = {
+            let ui = &mut self.ui;
+            let doc = &self.workspace.doc;
+            notwig_legacy_ui::to_shell_intents(ui.show(ctx, doc, &runtime))
         };
-        let cx = if let Some(runtime) = self.extensions.runtime() {
-            runtime.context()
-        } else {
-            notwig_ext_core::ExtensionContext::new(
-                std::sync::Arc::new(notwig_ext_core::teilbar_ext::ExtensionCatalog::default()),
-                state.clone(),
-                notwig_ext_core::teilbar_ext::ExtensionPlatform::current(),
-                None,
-            )
-        };
-        state.set(self.workspace.doc.clone());
-        state.set(slices.transport);
-        state.set(slices.meters);
-        state.set(slices.audio_files);
-        state.set(slices.audio_settings);
-        state.set(slices.engine);
-        state.set(slices.dsp.clone());
-        state.set(slices.project);
-        state.set(slices.recording_takes);
-        state.set(slices.clipboard);
-        state.set(slices.extensions);
-        state.set(slices.extension_icons);
-        state.set(slices.extension_index);
-        state.set(self.registry.clone());
-        state.set(self.ui.shell.clone());
-        state.set(self.ui.timeline.clone());
-        state.set(self.ui.editors.clone());
-        state.set(self.ui.commands.clone());
-        state.set(self.ui.settings.clone());
-        state.set(self.ui.render.clone());
-        state.set(self.ui.project_picker.clone());
-        state.set(self.ui.analyzer.clone());
-        state.set(self.ui.debug.clone());
-        state.set((*self.workspace.waveforms).clone());
-        let mut ui_host = self
-            .ui_host
-            .take()
-            .unwrap_or_else(|| notwig_ui::UiHost::new(ctx.clone()));
-        for (key, dark_mode) in [
-            (notwig_ui::shell_widgets::brand::DARK_TEXTURE, true),
-            (notwig_ui::shell_widgets::brand::LIGHT_TEXTURE, false),
-        ] {
-            if !ui_host.has_texture(key) {
-                ui_host.register_texture(key, notwig_ui::shell_widgets::brand::image(dark_mode));
-            }
-        }
-        let frame = {
-            let rect = ctx.screen_rect();
-            ui_host.show(ctx, rect, |builder| {
-                // Install Notwig's fonts (including Lucide) once before any pane
-                // is built. `update_ui_assets` is version-gated, so this is a
-                // cheap no-op on unchanged frames.
-                notwig_ext_core::update_ui_assets(ctx.pixels_per_point());
-                match cx.extension(notwig_ext_core::AppEp).draw(builder) {
-                    Ok(builder) => builder,
-                    Err(_) => notwig_ui::UiBuilder::new(rect, notwig_ui::UiInput::default()),
-                }
-            })
-        };
-        self.ui_host = Some(ui_host);
-        if let Some(shell) = state.get_mut::<notwig_ext_core::AppShellState>() {
-            self.ui.shell = shell.clone();
-        }
-        if let Some(timeline) = state.get_mut::<notwig_ext_core::AppTimelineState>() {
-            self.ui.timeline = timeline.clone();
-        }
-        if let Some(editors) = state.get_mut::<notwig_ext_core::AppEditorState>() {
-            self.ui.editors = editors.clone();
-        }
-        if let Some(commands) = state.get_mut::<notwig_ext_core::AppCommandState>() {
-            self.ui.commands = commands.clone();
-        }
-        if let Some(settings) = state.get_mut::<notwig_ext_core::AppSettingsState>() {
-            self.ui.settings = settings.clone();
-        }
-        if let Some(render) = state.get_mut::<notwig_ext_core::AppRenderState>() {
-            self.ui.render = render.clone();
-        }
-        if let Some(project_picker) = state.get_mut::<notwig_ext_core::AppProjectPickerState>() {
-            self.ui.project_picker = project_picker.clone();
-        }
-        if let Some(analyzer) = state.get_mut::<notwig_ext_core::AppAnalyzerState>() {
-            self.ui.analyzer = analyzer.clone();
-        }
-        if let Some(debug) = state.get_mut::<notwig_ext_core::AppDebugState>() {
-            self.ui.debug = debug.clone();
-        }
-        let actions = frame.actions;
-        let mut intents = std::mem::take(&mut self.ui.shell.intents);
-        let _ = frame.leaves;
-        for action in actions {
-            if let Some(command_id) = action.id.strip_prefix("command:") {
-                let context = notwig_ext_core::command_context(
-                    &self.ui,
-                    &self.workspace.doc,
-                    &slices.transport,
-                    &slices.dsp,
-                );
-                intents.push(UiIntent::RunExtensionCommand {
-                    command_id: command_id.to_owned(),
-                    context,
-                });
-            } else {
-                match action.id.as_str() {
-                    "play" => intents.push(UiIntent::Play),
-                    "pause" => intents.push(UiIntent::Pause),
-                    "stop" => intents.push(UiIntent::Stop),
-                    "toggle-loop" => intents.push(UiIntent::ToggleLoop),
-                    "toggle-metronome" => intents.push(UiIntent::ToggleMetronome),
-                    "quit" => intents.push(UiIntent::Quit),
-                    _ => {}
-                }
-            }
-        }
         let mut selection_restored = false;
         for intent in intents {
             selection_restored |= matches!(&intent, UiIntent::Undo | UiIntent::Redo);
@@ -1003,9 +841,9 @@ impl eframe::App for NotwigApp {
         } else {
             let mut selection = self.ui.project_selection(&self.workspace.doc);
             if selection.editor.is_none()
-                && self.ui.editors.clip_editor.is_none()
-                && self.ui.editors.midi_editor.is_none()
-                && self.ui.editors.automation_editor.is_none()
+                && self.ui.clip_editor.is_none()
+                && self.ui.midi_editor.is_none()
+                && self.ui.automation_editor.is_none()
             {
                 selection
                     .editor
@@ -1014,20 +852,17 @@ impl eframe::App for NotwigApp {
             self.workspace.set_selection(selection);
         }
         if let Some(opacity) = self.startup_splash.opacity() {
-            notwig_ui::shell_widgets::splash::show_startup_splash(
-                ctx,
-                opacity.content,
-                opacity.background,
-            );
+            self.ui
+                .show_startup_splash(ctx, opacity.content, opacity.background);
             ctx.request_repaint();
         }
         if self.ui.take_shortcuts_dirty() {
-            let result = crate::shortcuts::save(self.ui.commands.shortcuts());
+            let result = crate::shortcuts::save(self.ui.shortcuts());
             let _ = self.report(result);
         }
         self.workspace.autosave_if_due();
-        if dialog_open || self.ui.debug.viewer_open {
-            ctx.request_repaint_after(Duration::from_millis(16));
+        if dialog_open {
+            ctx.request_repaint_after(Duration::from_millis(50));
         }
         if rendering {
             // An active render advances only when `update` runs, so drive it

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::mpsc;
 
-use notwig_ext_core::NotificationKind;
+use notwig_legacy_ui::NotificationKind;
 
 use super::NotwigApp;
 
@@ -32,7 +32,7 @@ use crate::workspace::RenderSession;
 impl NotwigApp {
     pub(super) fn advance_render(&mut self) {
         let Some(mut job) = self.render_job.take() else {
-            self.ui.render.render_progress = None;
+            self.ui.render_progress = None;
             self.render_playhead = None;
             return;
         };
@@ -53,13 +53,13 @@ impl NotwigApp {
         if let Some(err) = error {
             tracing::warn!(%err, "mixdown render failed");
             self.notify_error(err);
-            self.ui.render.render_progress = None;
+            self.ui.render_progress = None;
             self.render_playhead = None;
             return;
         }
         let done = job.output.len() / 2;
         let progress = (done as f32 / total.max(1) as f32).min(1.0);
-        self.ui.render.render_progress = Some(progress);
+        self.ui.render_progress = Some(progress);
         self.render_playhead = Some(
             self.workspace
                 .doc
@@ -86,7 +86,7 @@ impl NotwigApp {
                     });
                 });
                 self.render_encode_rx = Some(rx);
-                self.ui.shell.notify_persistent_indeterminate(
+                self.ui.state.notify_persistent_indeterminate(
                     NotificationKind::Info,
                     "Encoding audio…",
                     RENDER_ENCODING_NOTIFICATION_TAG,
@@ -95,13 +95,13 @@ impl NotwigApp {
             #[cfg(target_arch = "wasm32")]
             {
                 self.pending_web_encode = Some(job);
-                self.ui.shell.notify_persistent_indeterminate(
+                self.ui.state.notify_persistent_indeterminate(
                     NotificationKind::Info,
                     "Encoding audio…",
                     RENDER_ENCODING_NOTIFICATION_TAG,
                 );
             }
-            self.ui.render.render_progress = None;
+            self.ui.render_progress = None;
             self.render_playhead = None;
         } else {
             self.render_job = Some(job);
@@ -131,7 +131,7 @@ impl NotwigApp {
             Ok(encoded) => {
                 self.render_encode_rx = None;
                 self.ui
-                    .shell
+                    .state
                     .remove_notification_by_tag(RENDER_ENCODING_NOTIFICATION_TAG);
                 match encoded.result {
                     Ok(()) => {
@@ -156,7 +156,7 @@ impl NotwigApp {
             Err(mpsc::TryRecvError::Disconnected) => {
                 self.render_encode_rx = None;
                 self.ui
-                    .shell
+                    .state
                     .remove_notification_by_tag(RENDER_ENCODING_NOTIFICATION_TAG);
                 self.notify_error("Audio encoding stopped unexpectedly.".into());
             }
@@ -173,7 +173,7 @@ impl NotwigApp {
             Ok(completed) => {
                 self.stems_render_rx = None;
                 self.ui
-                    .shell
+                    .state
                     .remove_notification_by_tag(RENDER_ENCODING_NOTIFICATION_TAG);
                 match completed.result {
                     Ok(stems) => {
@@ -198,7 +198,7 @@ impl NotwigApp {
             Err(mpsc::TryRecvError::Disconnected) => {
                 self.stems_render_rx = None;
                 self.ui
-                    .shell
+                    .state
                     .remove_notification_by_tag(RENDER_ENCODING_NOTIFICATION_TAG);
                 self.notify_error("Stem rendering stopped unexpectedly.".into());
             }
@@ -212,7 +212,7 @@ impl NotwigApp {
         };
         let total = job.session.total_frames();
         self.ui
-            .shell
+            .state
             .remove_notification_by_tag(RENDER_ENCODING_NOTIFICATION_TAG);
         match notwig_project::encode_audio_export(
             job.session.sample_rate,
@@ -261,20 +261,20 @@ fn export_mime(format: notwig_project::ExportFormat) -> &'static str {
 }
 
 pub(super) fn export_options(
-    options: notwig_ext_core::ExportOptions,
+    options: notwig_shell::ExportOptions,
 ) -> notwig_project::ExportOptions {
     notwig_project::ExportOptions {
         format: match options.format {
-            notwig_ext_core::ExportFormat::Wav => notwig_project::ExportFormat::Wav,
-            notwig_ext_core::ExportFormat::Aiff => notwig_project::ExportFormat::Aiff,
-            notwig_ext_core::ExportFormat::Flac => notwig_project::ExportFormat::Flac,
-            notwig_ext_core::ExportFormat::Mp3 => notwig_project::ExportFormat::Mp3,
-            notwig_ext_core::ExportFormat::Ogg => notwig_project::ExportFormat::Ogg,
+            notwig_shell::ExportFormat::Wav => notwig_project::ExportFormat::Wav,
+            notwig_shell::ExportFormat::Aiff => notwig_project::ExportFormat::Aiff,
+            notwig_shell::ExportFormat::Flac => notwig_project::ExportFormat::Flac,
+            notwig_shell::ExportFormat::Mp3 => notwig_project::ExportFormat::Mp3,
+            notwig_shell::ExportFormat::Ogg => notwig_project::ExportFormat::Ogg,
         },
         bit_depth: match options.bit_depth {
-            notwig_ext_core::ExportBitDepth::Int16 => notwig_project::ExportBitDepth::Int16,
-            notwig_ext_core::ExportBitDepth::Int24 => notwig_project::ExportBitDepth::Int24,
-            notwig_ext_core::ExportBitDepth::Float32 => notwig_project::ExportBitDepth::Float32,
+            notwig_shell::ExportBitDepth::Int16 => notwig_project::ExportBitDepth::Int16,
+            notwig_shell::ExportBitDepth::Int24 => notwig_project::ExportBitDepth::Int24,
+            notwig_shell::ExportBitDepth::Float32 => notwig_project::ExportBitDepth::Float32,
         },
         dither: options.dither,
         normalize: options.normalize,

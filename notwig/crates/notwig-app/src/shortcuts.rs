@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
-use notwig_ext_core::Shortcuts;
+use notwig_shell::Shortcuts;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn load() -> Shortcuts {

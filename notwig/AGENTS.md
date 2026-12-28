@@ -13,8 +13,8 @@ carefully designed, extensible features. It is in the implementation phase.
 - **Priorities:** extensibility, simplicity, few high-quality features, stable
   and correct real-time DSP.
 - **Stack:** Rust, Cargo workspace, `egui`/`wgpu` for the host renderer,
-  `teilbar` (direct synchronous in-process extensions) and `notwig-ui`
-  (`UiBuilder`) for extension-authored UI, CPAL, and `effekt` for
+  `teilbar` (direct synchronous in-process extensions), `notwig-ui` for
+  shared direct-egui widgets and panel contracts, CPAL, and `effekt` for
   VST3/VST2/CLAP/LV2/AU hosting. Teilbar has no WASM/native dynamic loading or
   async RPC boundary; see `../teilbar/docs/in-process.md`.
 - **Platform:** macOS first; Linux and Windows 11 are supported for the native
@@ -33,25 +33,19 @@ carefully designed, extensible features. It is in the implementation phase.
 The goal is **exact** visual and functional parity with the pre-rewrite egui
 application. Work pane by pane until every measured diff is zero.
 
-1. **UiBuilder only.** All chrome and pane drawing must use `UiBuilder`
-   primitives. Never draw with egui primitives and never use `guest_egui`.
-   `UiBuilder` already carries the input snapshot, style and clip rectangle;
-   do not pass an `egui::Context` around to retrieve them. Every measured
-   experiment must be UiBuilder-only.
+1. **egui directly.** All UI is drawn directly with `egui`. The `UiBuilder`
+   scene/layout engine was removed. Architecture and behavior for the shell
+   live in `notwig-legacy-ui` and must remain identical to the pre-UiBuilder
+   implementation in `notwig-old` / git history `f768aea5`.
 2. **Start with egui builtins.** Clickable, hover, pressed, selected and focus
-   behaviour of every widget must match egui. Add comparison tests that drive
-   identical pointer input through egui's widget and the `UiBuilder` equivalent
-   and assert the same result and appearance (`crates/notwig-app/tests/ui_pixels.rs`).
-3. **Analyse rects and layout, not just colours.** For each pane determine its
-   exact rect, padding, spacing, borders and text geometry. Use the headless
-   vertex/triangle dumps and per-panel diagnostics to find differences.
-4. **Keep reusable components in `notwig-ui`.** Generic egui-equivalent widgets,
-   layout and painting belong in `notwig-ui`. Panes must use those shared
+   behavior of every widget must match egui's builtins.
+3. **Analyse rects and layout, not just colors.** For each pane determine its
+   exact rect, padding, spacing, borders and text geometry.
+4. **Keep reusable components in `notwig-ui`.** Generic direct-egui widgets and
+   drawing helpers belong in `notwig-ui`. Panes must use those shared
    primitives rather than reimplementing layout or interaction math.
 5. **Use Teilbar APIs directly.** Import extension APIs from `teilbar-ext` and
-   the UI runtime from `notwig-ui`; do not add new `teilbar-ui` crate
-   dependencies. Existing `teilbar_ui` aliases inside `notwig-ext-core` are a
-   migration compatibility shim.
+   direct-egui helpers from `notwig-ui`.
 6. **Comboboxes must stay comboboxes.** Where the original application used a
    `ComboBox`, the port must use `combo_box` / `combo_box_sized` — never a row
    of buttons, a cycling button, or a hand-rolled popup. This applies to every
@@ -69,12 +63,8 @@ application. Work pane by pane until every measured diff is zero.
 8. **Strict full-frame parity tests stay `#[ignore]` until every per-panel
    count is zero.** Do not unignore them early and do not claim parity while
    any count is non-zero.
-9. **Use `ui_scope!` for every child builder.** Whenever code constructs a child
-   builder (`ui.row`, `ui.column`, `ui.stack`, `ui.child`, `ui.child_at`, and
-   similar), then fills it and adds it, wrap it in `ui_scope!` so the child
-   borrow and the add cannot drift apart. The only exception is when a builder
-   is passed directly to an extension point. Do not leave a `let mut child =
-   ui.column(...)` followed by separate drawing and `ui.add(child)` calls.
+9. **No new builder macros.** `ui_scope!` is retired with the builder engine;
+   do not add replacement UI macros.
 10. **Known traps to avoid repeating:**
    - The top bar's row flows taller than its visual rect; the shell rewinds the
      cursor so the gap and body land on baseline rows. Do not "fix" this with
@@ -87,9 +77,8 @@ application. Work pane by pane until every measured diff is zero.
      render, DSP, notifications and help.
    - macOS reserves a 78px leading strip so the app-bar project card and brand
      do not collide with native window buttons.
-   - Missing-glyph spam comes from replacing epaint's fallback fonts in the
-     `UiBuilder` measurement context. Merge host fonts as trailing fallbacks;
-     never clear `FontDefinitions::families` outright.
+   - Keep epaint's default fonts as trailing fallbacks; never clear
+     `FontDefinitions::families` outright.
 
 ## 2. Extension architecture: non-negotiable rules
 
@@ -102,45 +91,24 @@ This is the composition model. Do not reintroduce the old indirection.
    another extension's struct, or calling a concrete implementation's `draw` is
    forbidden — even from the root extension. Layout helpers call points, not
    implementation objects.
-2. **One singleton root extension.** `CoreApp` implements `App` and is the
-   only implementation of `AppEp`. It composes the whole application by calling
-   every other extension point recursively. The host calls only
-   `cx.extension(AppEp).draw(builder)`; `notwig-shell` is a facade of re-exports
-   and contains no extension calls or layout logic.
-3. **Extensions are implemented sanely.** Keep `CoreArranger`, `CoreSidebar`,
-   `CoreAppBar` and every other `Core*` implementation in `notwig-ext-core`.
-   Their `draw` methods own the drawing: they call the pane's drawing code
-   directly. `notwig-ext-core` owns that drawing code as well, so the
-   dependency direction stays one-way. Do not look up a callback object in
-   shared state and delegate to it.
-3. **No side-channel state.** `PaneDrawers`, `region_drawer!`, and every
-   "fetch a drawer and call it" shim are removed. The host owns a shared
-   `StateStore`; each state responsibility is a separate object declared with
-   `pack.defines_state::<T>()` and read through `cx.state::<T>()`. Publish and
-   read only the objects a pane needs; do not aggregate them into one app-state
-   object. Drawing helpers take explicit narrow slice parameters (`&mut
-   AppShellState`, `&mut AppTimelineState`, `&mut AppEditorState`,
-   `&ProjectDoc`, `&TransportView`, `&MetersView`, `&EngineView`,
-   `&DeviceRegistry`, `&WaveformCache`). Local view state (scroll offsets,
-   hover/drag scratch, panel sizes) is owned by the extension that draws it,
-   not stored in shared UI state. Never use `ctx.state`, thread-locals,
+2. **The shell is a direct-egui UI.** `notwig-legacy-ui::NotwigUi` owns the
+   legacy shell, editors, windows, and overlays and is driven directly by the
+   app host with an `egui::Context`. Extension panels, audio sub-editors, and
+   bottom panels are still resolved through extension points and drawn into
+   their reserved areas; `notwig-ext-core` keeps their contracts and state
+   slices.
+3. **No side-channel state.** The host owns a shared `StateStore`; each state
+   responsibility is a separate object declared with `pack.defines_state::<T>()`
+   and read through `cx.state::<T>()`. Never use `ctx.state`, thread-locals,
    raw-pointer scoped state, `HostUiContext`, or another state registry.
-4. **No macros.** Do not add macros to Notwig. This includes draw-state
-   helpers, extension-call wrappers, layout shorthands, and replacements for
-   removed macros. Call extensions and state points directly and write the
-   explicit code at each site, even when it repeats. Macros obscure ownership
-   and state flow and will hinder the migration to a proper state-management
-   system. Existing UI-definition macros such as `ui_scope!` are the only
-   exception. Delete `pane_point!` in `views/shell/region.rs` and
-   `region_drawer!` in `pane_drawers.rs`; do not replace either one.
+4. **No macros.** Do not add macros to Notwig. Call extensions and state points
+   directly and write explicit code at each site, even when it repeats.
 5. **Ask, don't guess.** When requirements are ambiguous, ask at most five
    focused questions in one batch. Do not assume scope, layout or state-flow
    decisions when the answer changes the implementation.
-6. **Preludes for Teilbar and Notwig.** `notwig_ext_core::prelude` re-exports
-   `teilbar_ext::prelude::*` and `notwig_ui::prelude::*`, including
-   `ExtensionContext`, `ExtensionError`, `UiBuilder` and `ui_scope!`. Every
-   extension module starts with `use crate::prelude::*;` instead of flat import
-   lists.
+6. **Keep contracts in `notwig-ext-core` and reusable drawing in `notwig-ui`.**
+   `notwig-ui` now exposes only direct-egui helpers, panel contracts, the
+   waveform renderer, and controls.
 7. **The context type is `ExtensionContext`.** The former `Cx` was renamed
    across Teilbar and Notwig; the proc macro recognises `ExtensionContext` as
    the call context. Do not reintroduce `Cx`.
@@ -167,19 +135,13 @@ This is the composition model. Do not reintroduce the old indirection.
   behind a trait object, a "drawer" registry, or a region abstraction. The only
   indirection allowed is a *reusable* helper (e.g. waveform painting, a
   reusable button) shared by several extensions.
-- Compose child extensions only through their points:
-  `cx.extension(ChildEp).draw(child)`. Never construct, store or call another
-  extension's concrete implementation or `Arc<dyn ...>` object.
-- Use `ui_scope!(ui.row(...), { ... })` and `ui_scope!(ui.column(...), { ... })`
-  for nested UI definitions. Do not hand-roll `let mut child = ui.row(...);
-  ...; ui.add(child)` chains.
+- Extension panels are drawn directly with egui and return `PanelFrame` data
+  through their contracts. Never construct, store or call another extension's
+  concrete implementation or `Arc<dyn ...>` object.
 - It is fine to split a large `draw` into private helper methods on the same
-  extension struct in a separate `impl CoreX { ... }` block. Helpers must stay
-  on the extension instance and only build UI for that extension.
-- No `guest_egui`, no `PanelInput`/`PanelFrame`/panel-action helpers, and no
-  egui primitives. Panels are not a concept: `UiBuilder` is the drawing API and
-  already provides input, style, fonts and painting. Extensions draw into it
-  directly.
+  extension struct in a separate `impl CoreX { ... }` block.
+- Draw with egui directly. `UiBuilder` and its scene/layout engine no longer
+  exist.
 - Do not add shared state merely to pass data to a sub-extension. State is used
   only when the drawing contract genuinely needs host-owned data that cannot
   be passed as an argument; fetch only the relevant state slice through its
@@ -187,9 +149,8 @@ This is the composition model. Do not reintroduce the old indirection.
 - Trait methods are synchronous plain `fn`s. Call other extensions through
   their handles directly; do not wrap calls in async/await, tasks, channels or
   `block_on`.
-- Start extension files with `use crate::prelude::*;`. The context type is
-  `ExtensionContext` and the macros (`teilbar_ext_trait`, `teilbar_ext_point`)
-  are imported from the prelude.
+- The context type is `ExtensionContext`; import extension traits and points
+  directly.
 
 ## 3. UI correctness checklist (regressions already seen)
 
