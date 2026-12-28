@@ -6,7 +6,7 @@ use crate::theme;
 use super::NotwigUi;
 
 impl NotwigUi {
-    pub(super) fn help_window(&mut self, ctx: &egui::Context) {
+    pub(crate) fn help_window(&mut self, ctx: &egui::Context) {
         let mut open = self.show_help;
         let shortcuts = &self.shortcuts;
         egui::Window::new("Keyboard & workflow")

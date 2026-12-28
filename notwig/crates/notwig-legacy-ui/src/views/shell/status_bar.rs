@@ -9,7 +9,7 @@ use crate::theme;
 use super::NotwigUi;
 
 impl NotwigUi {
-    pub(super) fn status_bar(
+    pub(crate) fn status_bar(
         &mut self,
         ctx: &egui::Context,
         doc: &ProjectDoc,

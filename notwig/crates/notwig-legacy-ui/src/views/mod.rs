@@ -4,6 +4,7 @@ pub(crate) mod automation;
 pub(crate) mod bottom_panel;
 pub(crate) mod device_editor;
 pub(crate) mod dsp;
+pub(crate) mod extensions;
 pub(crate) mod info;
 pub(crate) mod midi_editor;
 pub(crate) mod panel;

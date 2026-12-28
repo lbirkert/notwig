@@ -11,7 +11,7 @@ use super::top_bar::request_close_project;
 const APP_BAR_HEIGHT: f32 = 28.0;
 
 impl NotwigUi {
-    pub(super) fn app_bar(ctx: &egui::Context, doc: &ProjectDoc, runtime: &RuntimeView) {
+    pub(crate) fn app_bar(ctx: &egui::Context, doc: &ProjectDoc, runtime: &RuntimeView) {
         egui::TopBottomPanel::top("notwig_app_bar")
             .exact_height(APP_BAR_HEIGHT)
             .frame(

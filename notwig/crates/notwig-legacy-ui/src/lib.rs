@@ -94,7 +94,20 @@ pub use runtime::{
     ProjectPickerAction, ProjectPickerView, RecentProjectView, RecordingTakeView, RuntimeView,
 };
 #[cfg(feature = "app")]
-pub use shell::{NotwigUi, ShellView, ShellViewEp, UI_PACK, UiRegion, UiRegionKey, build_ui};
+pub use shell::NotwigUi;
+#[cfg(feature = "app")]
+pub use views::extensions::{
+    App, AppBar, AppBarEp, AppEp, Arranger, ArrangerEp, AudioEditor, AudioEditorEp,
+    AutomationEditor, AutomationEditorEp, CommandPalette, CommandPaletteEp, CoreApp, CoreAppBar,
+    CoreArranger, CoreAudioEditor, CoreAutomationEditor, CoreCommandPalette, CoreDeviceBrowser,
+    CoreDeviceEditor, CoreDspLoad, CoreExtensionBottomPanel, CoreHelp, CoreMidiEditor,
+    CoreNotifications, CoreOverlays, CoreProjectPicker, CoreRender, CoreSettings, CoreSidebar,
+    CoreStatusBar, CoreTopBar, CoreWindows, DeviceBrowser, DeviceBrowserEp, DeviceEditor,
+    DeviceEditorEp, DspLoad, DspLoadEp, ExtensionBottomPanel, ExtensionBottomPanelEp, Help, HelpEp,
+    MidiEditor, MidiEditorEp, Notifications, NotificationsEp, Overlays, OverlaysEp, ProjectPicker,
+    ProjectPickerEp, Render, RenderEp, Settings, SettingsEp, Sidebar, SidebarEp, StatusBar,
+    StatusBarEp, TopBar, TopBarEp, UI_PACK, Windows, WindowsEp, build_ui,
+};
 
 #[cfg(feature = "app")]
 /// Installs the shared theme and fonts before the first frame is painted.

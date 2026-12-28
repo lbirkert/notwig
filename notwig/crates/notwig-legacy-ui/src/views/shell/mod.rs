@@ -28,9 +28,6 @@ mod shortcuts;
 mod splash;
 mod status_bar;
 mod top_bar;
-mod ui_ext;
-
-pub use ui_ext::{ShellView, ShellViewEp, UI_PACK, UiRegion, UiRegionKey, build as build_ui};
 
 pub(crate) use layout::track_depth;
 
@@ -119,7 +116,7 @@ pub struct NotwigUi {
     pub analyzer_speed: usize,
     pub analyzer_tilt: f32,
     pub analyzer_range: (f32, f32),
-    initialized: bool,
+    pub(crate) initialized: bool,
 }
 
 impl Default for NotwigUi {
@@ -477,7 +474,7 @@ impl NotwigUi {
             })
     }
 
-    fn sanitize(&mut self, doc: &ProjectDoc) {
+    pub(crate) fn sanitize(&mut self, doc: &ProjectDoc) {
         self.state
             .selection
             .tracks

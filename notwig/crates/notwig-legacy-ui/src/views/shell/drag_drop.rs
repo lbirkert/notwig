@@ -63,7 +63,7 @@ impl NotwigUi {
         Some((target, at))
     }
 
-    pub(super) fn update_drag_preview(
+    pub(crate) fn update_drag_preview(
         &mut self,
         ctx: &egui::Context,
         doc: &ProjectDoc,
@@ -115,7 +115,7 @@ impl NotwigUi {
         });
     }
 
-    pub(super) fn handle_dropped_files(&mut self, ctx: &egui::Context, doc: &ProjectDoc) {
+    pub(crate) fn handle_dropped_files(&mut self, ctx: &egui::Context, doc: &ProjectDoc) {
         let dropped = ctx.input(|input| input.raw.dropped_files.clone());
         if dropped.is_empty() {
             return;

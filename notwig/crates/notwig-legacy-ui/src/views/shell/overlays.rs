@@ -27,7 +27,7 @@ fn horizontal_indeterminate_bar(ui: &mut egui::Ui) {
 }
 
 impl NotwigUi {
-    pub(super) fn notification_overlay(&mut self, ctx: &egui::Context) {
+    pub(crate) fn notification_overlay(&mut self, ctx: &egui::Context) {
         self.state
             .expire_notifications(ctx.input(|input| input.time));
         if self.state.notifications.is_empty() {
@@ -81,7 +81,7 @@ impl NotwigUi {
         }
     }
 
-    pub(super) fn engine_crash_overlay(&mut self, ctx: &egui::Context) {
+    pub(crate) fn engine_crash_overlay(&mut self, ctx: &egui::Context) {
         let mut restart = false;
         egui::Area::new(egui::Id::new("engine-crash"))
             .anchor(egui::Align2::CENTER_TOP, [0.0, 54.0])
@@ -110,7 +110,7 @@ impl NotwigUi {
         }
     }
 
-    pub(super) fn audio_device_lost_overlay(&mut self, ctx: &egui::Context, runtime: &RuntimeView) {
+    pub(crate) fn audio_device_lost_overlay(&mut self, ctx: &egui::Context, runtime: &RuntimeView) {
         let mut retry = false;
         let mut settings = false;
         egui::Area::new(egui::Id::new("audio-device-lost"))
@@ -158,7 +158,7 @@ impl NotwigUi {
         }
     }
 
-    pub(super) fn render_progress_overlay(&mut self, ctx: &egui::Context, progress: f32) {
+    pub(crate) fn render_progress_overlay(&mut self, ctx: &egui::Context, progress: f32) {
         let mut cancel = false;
         egui::Area::new(egui::Id::new("render-progress"))
             .anchor(egui::Align2::RIGHT_TOP, [-12.0, 12.0])
@@ -182,7 +182,7 @@ impl NotwigUi {
         }
     }
 
-    pub(super) fn notifications_window(&mut self, ctx: &egui::Context) {
+    pub(crate) fn notifications_window(&mut self, ctx: &egui::Context) {
         let mut open = self.show_notifications;
         egui::Window::new("Notifications")
             .open(&mut open)

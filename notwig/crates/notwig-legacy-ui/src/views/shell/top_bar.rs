@@ -15,7 +15,7 @@ const TOP_BAR_READOUT_FONT: f32 = 11.0;
 const CLOSE_PROJECT_REQUEST: &str = "notwig-close-project-request";
 
 impl NotwigUi {
-    pub(super) fn top_bar(&mut self, ctx: &egui::Context, doc: &ProjectDoc, runtime: &RuntimeView) {
+    pub(crate) fn top_bar(&mut self, ctx: &egui::Context, doc: &ProjectDoc, runtime: &RuntimeView) {
         // The app bar has no intent channel; it queues close requests that are
         // drained here later in the same frame.
         if take_close_project_request(ctx) {

@@ -33,7 +33,7 @@ impl NotwigUi {
             notwig_core::RangeMus { start, end }
         })
     }
-    pub(super) fn handle_shortcuts(
+    pub(crate) fn handle_shortcuts(
         &mut self,
         ctx: &egui::Context,
         doc: &ProjectDoc,
@@ -42,7 +42,7 @@ impl NotwigUi {
         self.handle_shortcuts_inner(ctx, doc, runtime, None);
     }
 
-    pub(super) fn handle_shortcuts_inner(
+    pub(crate) fn handle_shortcuts_inner(
         &mut self,
         ctx: &egui::Context,
         doc: &ProjectDoc,
