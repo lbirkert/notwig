@@ -28,5 +28,5 @@ pub fn load(pack: &mut ::teilbar::prelude::ExtensionPack) {
     pack.defines_state::<ExtensionIconsView>();
     pack.defines_state::<ExtensionIndexView>();
     pack.defines_state::<notwig_core::dsp::DeviceRegistry>();
-    pack.defines_state::<notwig_ui::waveform::WaveformCache>();
+    pack.defines_state::<crate::waveform::WaveformCache>();
 }

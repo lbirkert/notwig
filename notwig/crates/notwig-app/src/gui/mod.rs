@@ -18,8 +18,8 @@ use crate::engine_process::{EngineClient, EngineEvent};
 use eframe::egui;
 use notwig_core::protocol::CommandPayload;
 use notwig_core::{AssetId, DeviceId, TimeMus};
-use notwig_legacy_ui::{NotwigUi, RuntimeView};
 use notwig_shell::{DropAudioTarget, RecentProjectView, UiIntent};
+use notwig_ui::{NotwigUi, RuntimeView};
 
 #[cfg(target_arch = "wasm32")]
 use crate::web::storage::{ProjectHandle, StorageEvent};
@@ -832,7 +832,7 @@ impl eframe::App for NotwigApp {
                 .extensions
                 .show_ui(&mut self.ui, ctx, &self.workspace.doc, &runtime)
             {
-                Ok(intents) => notwig_legacy_ui::to_shell_intents(intents),
+                Ok(intents) => notwig_ui::to_shell_intents(intents),
                 Err(error) => {
                     if self.workspace.status.as_deref() != Some(error.as_str()) {
                         self.workspace.status = Some(error);

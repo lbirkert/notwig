@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
-extern crate notwig_legacy_ui as notwig_contracts;
-extern crate notwig_legacy_ui as notwig_shell;
+extern crate notwig_ui as notwig_contracts;
+extern crate notwig_ui as notwig_shell;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod app_paths;

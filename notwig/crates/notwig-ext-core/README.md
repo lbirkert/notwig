@@ -42,9 +42,10 @@ Do not reintroduce the old `ExtensionPoint::typed_single(...)` constants or
 
 Shared drawing helpers live in `notwig-ui` (`area`, `timeline_grid`,
 `line_editor`, `extension_ui`, `components`). Domain data types live in
-`notwig-core` (`snap`, `note`, `curve_selection`, `beats_to_time`).
-This crate contains only extension traits, their points, registration helpers,
-and extension-boundary glue (ABI, manifests, panel frames).
+`notwig-core` (`snap`, `note`, `curve_selection`, `beats_to_time`). This crate
+also owns panel frame contracts and waveform peak data so the UI crate can
+depend on it without creating a cycle. This crate contains extension traits,
+their points, registration helpers, and extension-boundary glue.
 
 ## Application state
 

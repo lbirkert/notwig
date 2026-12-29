@@ -131,15 +131,15 @@ pub mod context {
 }
 
 pub mod cursor {
-    pub use ::teilbar_ui::panel::cursor::*;
+    pub use crate::panel::cursor::*;
 }
 
 pub mod geometry {
-    pub use ::teilbar_ui::panel::geometry::*;
+    pub use crate::panel::geometry::*;
 }
 
 pub mod panel {
-    pub use ::teilbar_ui::panel::actions::*;
+    pub use crate::panel::actions::*;
 }
 
 /// Host that draws an extension device panel.
@@ -152,7 +152,7 @@ pub trait DevicePanelHost: Send + Sync {
 }
 
 pub mod panel_frame {
-    pub use ::teilbar_ui::panel::panel_frame::*;
+    pub use crate::panel::panel_frame::*;
 }
 
 pub use context::*;

@@ -16,7 +16,7 @@ pub(crate) fn build_runtime(_root: &std::path::Path) -> Option<Arc<Runtime>> {
     use notwig_ext_core::PACK;
     Runtime::builder(RuntimeConfig::default())
         .add_internal(PACK, notwig_ext_core::build)
-        .add_internal(notwig_legacy_ui::UI_PACK, notwig_legacy_ui::build_ui)
+        .add_internal(notwig_ui::UI_PACK, notwig_ui::build_ui)
         .build()
         .ok()
         .map(Arc::new)

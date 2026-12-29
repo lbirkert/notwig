@@ -184,18 +184,18 @@ impl ExtensionManager {
 
     pub(crate) fn show_ui(
         &self,
-        ui: &mut notwig_legacy_ui::NotwigUi,
+        ui: &mut notwig_ui::NotwigUi,
         ctx: &egui::Context,
         doc: &notwig_core::ProjectDoc,
-        runtime: &notwig_legacy_ui::RuntimeView,
-    ) -> Result<Vec<notwig_legacy_ui::UiIntent>, String> {
+        runtime: &notwig_ui::RuntimeView,
+    ) -> Result<Vec<notwig_ui::UiIntent>, String> {
         let teilbar_runtime = self
             .runtime
             .as_ref()
             .ok_or_else(|| "Extension host is not loaded.".to_owned())?;
         teilbar_runtime
             .context()
-            .extension(notwig_legacy_ui::AppEp)
+            .extension(notwig_ui::AppEp)
             .draw(ui, ctx, doc, runtime)
             .map_err(|error| error.to_string())
     }

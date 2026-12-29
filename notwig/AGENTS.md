@@ -35,7 +35,7 @@ application. Work pane by pane until every measured diff is zero.
 
 1. **egui directly.** All UI is drawn directly with `egui`. The `UiBuilder`
    scene/layout engine was removed. Architecture and behavior for the shell
-   live in `notwig-legacy-ui` and must remain identical to the pre-UiBuilder
+   live in `notwig-ui` and must remain identical to the pre-UiBuilder
    implementation in `notwig-old` / git history `f768aea5`.
 2. **Start with egui builtins.** Clickable, hover, pressed, selected and focus
    behavior of every widget must match egui's builtins.
@@ -91,7 +91,7 @@ This is the composition model. Do not reintroduce the old indirection.
    another extension's struct, or calling a concrete implementation's `draw` is
    forbidden — even from the root extension. Layout helpers call points, not
    implementation objects.
-2. **The shell is a direct-egui UI.** `notwig-legacy-ui::NotwigUi` owns the
+2. **The shell is a direct-egui UI.** `notwig-ui::NotwigUi` owns the
    legacy shell, editors, windows, and overlays and is driven directly by the
    app host with an `egui::Context`. Extension panels, audio sub-editors, and
    bottom panels are still resolved through extension points and drawn into

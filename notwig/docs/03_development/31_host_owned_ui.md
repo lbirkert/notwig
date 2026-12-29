@@ -2,7 +2,7 @@
 
 Status: removed. `UiBuilder`, its scene/layout engine, `notwig-app::UiHost`, and
 the builder-based extension shell were deleted to restore exact pre-UiBuilder
-parity. The application shell is `notwig-legacy-ui::NotwigUi`, drawn directly
+parity. The application shell is `notwig-ui::NotwigUi`, drawn directly
 with `egui`; the host drives it with the project document and runtime slices.
 This page remains as a record of the retired pipeline.
 

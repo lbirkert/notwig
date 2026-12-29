@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::mpsc;
 
-use notwig_legacy_ui::NotificationKind;
+use notwig_ui::NotificationKind;
 
 use super::NotwigApp;
 

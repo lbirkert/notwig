@@ -8,8 +8,6 @@
 extern crate self as notwig_ext_api;
 extern crate self as notwig_ext_core;
 
-extern crate notwig_ui as teilbar_ui;
-
 pub use notwig_core;
 pub use notwig_core::AudioWaveformColumn;
 pub use notwig_core::{AudioSubEditorSelectionActions, AudioWaveformPreview, CurveTarget};
@@ -17,10 +15,9 @@ pub use notwig_core::{
     Color, NOTE_EVENT_BYTES, NoteEvent, NoteKind, SNAP_LEVELS, SnapLevel, SnapSettings,
     adaptive_step, beats_to_time, decode_note_event, encode_note_event, snap_step_label, snap_time,
 };
-pub use notwig_ui;
+pub use panel as panel_frame;
+pub use panel::ThemeSnapshot;
 pub use teilbar_ext;
-pub use teilbar_ui::panel as panel_frame;
-pub use teilbar_ui::panel::ThemeSnapshot;
 
 pub use extensions::{
     AUDIO_SUB_EDITOR_POINT, AudioSubEditorClip, AudioSubEditorContext, AudioSubEditorDescriptor,
@@ -34,7 +31,6 @@ pub use extensions::{
     MAX_COMMAND_EDITS, NOTWIG_BOTTOM_PANEL_POINT, WhenError, evaluate_when, validate_when,
 };
 pub use manifest::ExtensionCapability;
-pub use notwig_ui::palette;
 
 pub use bitcode;
 pub use egui;
@@ -58,9 +54,11 @@ pub mod index;
 pub mod intent;
 pub mod legacy_device;
 pub mod manifest;
+pub mod panel;
 pub mod shortcut_command;
 pub mod state;
 pub mod status;
+pub mod waveform;
 
 pub use audio_sub_editor::{AudioSubEditor, AudioSubEditorKey};
 pub use bottom_panel::{BottomPanel, BottomPanelKey};
@@ -74,7 +72,11 @@ pub use device_panel::{DeviceDrawContext, DevicePanel, DevicePanelKey};
 pub use index::{ExtensionIndexDevice, ExtensionIndexEntry, ExtensionIndexUrl};
 pub use intent::{DropAudioTarget, ExportBitDepth, ExportFormat, ExportOptions, UiIntent};
 pub use legacy_device::LegacyDeviceAdapter;
-pub use notwig_ui::waveform::{AudioWaveform, WaveformCache};
+pub use panel::{
+    MAX_PANEL_FRAME_BYTES, PanelEvent, PanelFrame, PanelImage, PanelInput, PanelMesh,
+    PanelModifiers, PanelPointerButton, PanelPrimitive, PanelTextureDelta, PanelTextureOptions,
+    PanelVertex,
+};
 pub use shortcut_command::ShortcutCommand;
 pub use state::{
     AudioChannelConfig, AudioChannelDirection, AudioChannelFormat, AudioDeviceView,
@@ -87,11 +89,7 @@ pub use state::{
     RecordingTakeView, RecordingTakesView, RecoveryCandidateView, RecoveryView, TransportView,
 };
 pub use status::{ExtensionInfo, ExtensionSettings, ExtensionStatus};
-pub use teilbar_ui::panel::{
-    MAX_PANEL_FRAME_BYTES, PanelEvent, PanelFrame, PanelImage, PanelInput, PanelMesh,
-    PanelModifiers, PanelPointerButton, PanelPrimitive, PanelTextureDelta, PanelTextureOptions,
-    PanelVertex,
-};
+pub use waveform::{AudioWaveform, WaveformCache};
 
 /// Core owner identity. Core registrations use the same point ids as packages.
 pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
@@ -105,7 +103,7 @@ pub mod prelude {
 
     pub use crate::{
         CORE_EXTENSION_ID, CORE_EXTENSION_NAME, ExtensionError, ExtensionPack, PACK, StateStore,
-        notwig_core, notwig_ui, palette,
+        notwig_core,
     };
 }
 

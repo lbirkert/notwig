@@ -11,7 +11,7 @@ use notwig_core::{DeviceId, DeviceKind, TimeMus, TrackId};
 use notwig_ext_core::DeviceMeterSnapshot;
 use notwig_ext_core::extensions::target::{is_supported, is_wasm};
 
-use notwig_ui::waveform::AudioWaveform;
+use crate::waveform::AudioWaveform;
 
 pub const MAX_AUDIO_BLOCK_SIZE: u32 = 8192;
 pub const MAX_AUDIO_BLOCK_SIZE_WITHOUT_LOW_LATENCY: u32 = 2048;
