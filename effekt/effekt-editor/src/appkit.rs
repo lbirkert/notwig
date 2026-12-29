@@ -191,8 +191,6 @@ pub(super) unsafe fn create_window(
         if background {
             let _: () = msg_send![window, setFloatingPanel: true];
             let _: () = msg_send![window, setBecomesKeyOnlyIfNeeded: true];
-        } else {
-            let _: () = msg_send![window, setBecomesKeyOnlyIfNeeded: false];
         }
     }
     if let Ok(title) = CString::new(title)
