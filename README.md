@@ -94,7 +94,14 @@ The workflows under `.github/workflows/` operate on the project directories abov
 and `pages.yml` publishes them to `notwig.lbirkert.com/notwig/`,
 `notwig.lbirkert.com/teilbar/`, and `notwig.lbirkert.com/effekt/`. The web app and
 extension build workflows are temporarily disabled and are not part of the
-deploy. Effekt and Teilbar are built and tested from their own workspace roots.
+deploy.
+
+Desktop CI runs through `.github/workflows/desktop-e2e.yml` on the self-hosted
+Linux and Windows desktop runners. `linux-notwig-e2e` and `windows-notwig-e2e`
+run the Notwig workspace tests, while `linux-effekt-plugin-parity` and
+`windows-effekt-plugin-parity` run the Effekt installed-plugin format parity
+suite (Linux via `effekt/scripts/test-plugin-parity.sh`). Effekt and Teilbar
+are built and tested from their own workspace roots.
 
 ## License
 

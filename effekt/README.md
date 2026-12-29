@@ -114,6 +114,21 @@ pending; such plugins may require X11/XWayland. Editor PNG capture is X11-only.
 | `editor` | no | `effekt-editor` | macOS, Linux X11, Windows |
 | `ara` | no | `effekt-ara` + format ARA hooks | all desktop platforms |
 
+## Testing
+
+Installed-plugin cross-format parity runs through the wrappers in `scripts/`:
+
+```sh
+./scripts/test-plugin-parity.sh --quick --no-gui
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\test-plugin-parity.ps1 -Quick -NoGui
+```
+
+CI runs the same checks in `linux-effekt-plugin-parity` and
+`windows-effekt-plugin-parity`.
+
 ## Documentation
 
 The [Effekt book](https://notwig.lbirkert.com/effekt/) is built from
