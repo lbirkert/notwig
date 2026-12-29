@@ -1,0 +1,134 @@
+name: Desktop E2E
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  linux-notwig-e2e:
+    runs-on: [self-hosted, linux, desktop]
+    defaults:
+      run:
+        working-directory: notwig
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Notwig E2E + free plugin parity tests
+        env:
+          CARGO_TARGET_DIR: /home/ci/notwig-gh-target
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+          export DISPLAY="${DISPLAY:-:0}"
+          if [ -z "${XAUTHORITY:-}" ] && [ -f "$HOME/.Xauthority" ]; then
+            export XAUTHORITY="$HOME/.Xauthority"
+          fi
+          cargo check --workspace --all-targets
+          cargo test --workspace
+          cd ..
+          PARITY_DIR="$CARGO_TARGET_DIR/plugin-parity"
+          rm -rf "$PARITY_DIR/reports"
+          mkdir -p "$PARITY_DIR/reports" "$PARITY_DIR/artifacts"
+          SCAN_CACHE="$PARITY_DIR/plugin-cache.json"
+          export NOTWIG_PLUGIN_PARITY=1
+          refresh_scan=1
+          run_parity_group() {
+            local slug="$1" filter="$2"
+            local args=(--jobs 1 --rounds 1 --seconds 0.5 --no-gui --include-instruments --group-timeout-seconds 120 --max-groups 1
+              --formats=clap,vst3,vst2 --filter="$filter" --scan-cache "$SCAN_CACHE"
+              --report "$PARITY_DIR/reports/$slug.json" --artifacts "$PARITY_DIR/artifacts")
+            if [ "$refresh_scan" = "1" ]; then args+=(--refresh-scan-cache); refresh_scan=0; fi
+            echo "--- parity group: $filter ---"
+            cargo test --manifest-path "$PWD/notwig/Cargo.toml" -p notwig-engine --test plugin_format_parity \
+              --features clap,vst3,vst2 -- "${args[@]}"
+          }
+          run_parity_group zamaximx2 "ZaMaximX2"
+          run_parity_group zamulticompx2 "ZaMultiCompX2"
+          run_parity_group zamcomp "ZamComp"
+          run_parity_group zamdynamiceq "ZamDynamicEQ"
+          run_parity_group zamgate "ZamGate"
+          run_parity_group zamverb "ZamVerb"
+          run_parity_group dragonfly-hall "Dragonfly Hall Reverb"
+          run_parity_group dragonfly-plate "Dragonfly Plate Reverb"
+          run_parity_group dexed "Dexed"
+          run_parity_group ma-gigaverb "MaGigaverb"
+          run_parity_group mverb "MVerb"
+          run_parity_group kars "Kars"
+          run_parity_group nekobi "Nekobi"
+          run_parity_group soul-force "Soul Force"
+      - name: Upload parity reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-plugin-parity-reports
+          path: /home/ci/notwig-gh-target/plugin-parity
+          if-no-files-found: ignore
+
+  windows-notwig-e2e:
+    runs-on: [self-hosted, windows, desktop]
+    defaults:
+      run:
+        shell: powershell
+        working-directory: notwig
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Notwig E2E + free plugin parity tests
+        env:
+          CARGO_TARGET_DIR: C:\ci\notwig-gh-target
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:Path = "C:\ci\tools;C:\ci\tools\mise\bin;C:\Users\ci\.cargo\bin;C:\Program Files\Git\cmd;$env:Path"
+          cargo check --workspace --all-targets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --workspace
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Set-Location ..
+          $parityDir = Join-Path $env:CARGO_TARGET_DIR "plugin-parity"
+          $reportsDir = Join-Path $parityDir "reports"
+          $artifactsDir = Join-Path $parityDir "artifacts"
+          if (Test-Path $reportsDir) { Remove-Item -Recurse -Force $reportsDir }
+          New-Item -ItemType Directory -Force -Path $reportsDir, $artifactsDir | Out-Null
+          $scanCache = Join-Path $parityDir "plugin-cache.json"
+          $env:NOTWIG_PLUGIN_PARITY = "1"
+          $groups = @(
+            @("zamaximx2", "ZaMaximX2"),
+            @("zamulticompx2", "ZaMultiCompX2"),
+            @("zamcomp", "ZamComp"),
+            @("zamdynamiceq", "ZamDynamicEQ"),
+            @("zamgate", "ZamGate"),
+            @("zamverb", "ZamVerb"),
+            @("dragonfly-hall", "Dragonfly Hall Reverb"),
+            @("dragonfly-plate", "Dragonfly Plate Reverb"),
+            @("dexed", "Dexed"),
+            @("ma-gigaverb", "MaGigaverb"),
+            @("mverb", "MVerb"),
+            @("kars", "Kars"),
+            @("nekobi", "Nekobi"),
+            @("soul-force", "Soul Force")
+          )
+          $refreshScan = $true
+          foreach ($group in $groups) {
+            $slug = $group[0]
+            $filter = $group[1]
+            $parityArgs = @("--jobs", "1", "--rounds", "1", "--seconds", "0.5", "--no-gui",
+              "--group-timeout-seconds", "120", "--max-groups", "1", "--include-instruments", "--formats=clap,vst3,vst2", "--filter=$filter",
+              "--scan-cache", $scanCache, "--report", (Join-Path $reportsDir "$slug.json"),
+              "--artifacts", $artifactsDir)
+            if ($refreshScan) { $parityArgs += "--refresh-scan-cache"; $refreshScan = $false }
+            Write-Host "--- parity group: $filter ---"
+            cargo test --manifest-path "$PWD\notwig\Cargo.toml" -p notwig-engine --test plugin_format_parity `
+              --features clap,vst3,vst2 -- @parityArgs
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Upload parity reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-plugin-parity-reports
+          path: C:\ci\notwig-gh-target\plugin-parity
+          if-no-files-found: ignore
