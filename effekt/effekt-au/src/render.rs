@@ -12,6 +12,8 @@ pub(crate) struct RenderContext {
     /// Frames per block — must match `inNumberFrames` the AU
     /// passes to the callback. We assert and zero-fill on mismatch.
     pub(crate) frames: usize,
+    /// Fallback input buffers if the AU hands us a null `mData`.
+    pub(crate) input_storage: Vec<Vec<f32>>,
 }
 
 pub(crate) unsafe extern "C-unwind" fn render_input_callback(
@@ -26,7 +28,9 @@ pub(crate) unsafe extern "C-unwind" fn render_input_callback(
         return -1;
     }
     let ctx_ptr = in_ref_con.as_ptr().cast::<RenderContext>();
-    let ctx = unsafe { &*ctx_ptr };
+    // The audio thread invokes this callback synchronously while our
+    // `process(&mut self, ...)` is running, so exclusive access is sound.
+    let ctx = unsafe { &mut *ctx_ptr };
     let list = unsafe { &mut *io_data };
     let frames = in_number_frames as usize;
     let buffer_count = list.mNumberBuffers as usize;
@@ -37,20 +41,28 @@ pub(crate) unsafe extern "C-unwind" fn render_input_callback(
     let bytes_usize = bytes_u32 as usize;
     for i in 0..buffer_count {
         let buffer = unsafe { &mut *buffers_ptr.add(i) };
-        buffer.mDataByteSize = bytes_u32;
+        if buffer.mData.is_null() || (buffer.mDataByteSize as usize) < bytes_usize {
+            if let Some(storage) = ctx.input_storage.get_mut(i)
+                && storage.len() >= frames
+            {
+                buffer.mData = storage.as_mut_ptr().cast::<std::ffi::c_void>();
+                buffer.mDataByteSize =
+                    u32::try_from(storage.len() * std::mem::size_of::<f32>()).unwrap_or(u32::MAX);
+            } else {
+                continue;
+            }
+        }
+        let dst = buffer.mData.cast::<f32>();
         if let Some(&plane) = ctx.input_planes.get(i)
             && !plane.is_null()
             && frames <= ctx.frames
         {
-            buffer.mData = plane.cast::<std::ffi::c_void>().cast_mut();
-            continue;
-        }
-        // No input available for this channel — leave mData where
-        // the caller put it and zero whatever bytes were there.
-        if !buffer.mData.is_null() {
-            unsafe {
-                std::ptr::write_bytes(buffer.mData.cast::<u8>(), 0, bytes_usize);
-            }
+            // Copy into the AU-provided buffer instead of replacing mData:
+            // some AUs cache/preallocate their input buffer pointer and ignore
+            // a redirected mData, which would make them process stale audio.
+            unsafe { std::ptr::copy_nonoverlapping(plane, dst, frames) };
+        } else {
+            unsafe { std::ptr::write_bytes(dst.cast::<u8>(), 0, bytes_usize) };
         }
     }
     0

@@ -5,9 +5,21 @@ use objc2_audio_toolbox::{
     AUPreset, AudioComponentInstance, AudioUnitGetProperty, AudioUnitGetPropertyInfo,
     AudioUnitParameterID, AudioUnitParameterInfo, kAudioUnitProperty_FactoryPresets,
     kAudioUnitProperty_ParameterInfo, kAudioUnitProperty_ParameterList, kAudioUnitScope_Global,
+    kAudioUnitScope_Input, kAudioUnitScope_Output,
 };
 
 use std::ptr;
+
+/// A parameter together with the scope/element where the AU exposes it.
+/// Global parameters live on element 0; some plugins expose parameters only
+/// on an input or output bus element, and addressing them through Global
+/// silently reads back the default value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct AuParameter {
+    pub(crate) id: AudioUnitParameterID,
+    pub(crate) scope: u32,
+    pub(crate) element: u32,
+}
 
 /// Query `kAudioUnitProperty_ParameterInfo` for one parameter.
 pub(crate) unsafe fn fetch_parameter_info(
@@ -198,19 +210,18 @@ pub(crate) unsafe fn fetch_factory_presets(
     Some(out)
 }
 
-/// Query `kAudioUnitProperty_ParameterList` and return the
-/// parameter ids in declaration order. Returns an empty vec on
-/// any failure — a plugin with zero parameters is valid.
-pub(crate) unsafe fn fetch_parameter_ids(
+unsafe fn fetch_parameter_list(
     unit: AudioComponentInstance,
+    scope: u32,
+    element: u32,
 ) -> Vec<AudioUnitParameterID> {
     let mut size: u32 = 0;
     let info_status = unsafe {
         AudioUnitGetPropertyInfo(
             unit,
             kAudioUnitProperty_ParameterList,
-            kAudioUnitScope_Global,
-            0,
+            scope,
+            element,
             &raw mut size,
             ptr::null_mut(),
         )
@@ -225,8 +236,8 @@ pub(crate) unsafe fn fetch_parameter_ids(
         AudioUnitGetProperty(
             unit,
             kAudioUnitProperty_ParameterList,
-            kAudioUnitScope_Global,
-            0,
+            scope,
+            element,
             ptr::NonNull::new_unchecked(ids.as_mut_ptr().cast()),
             ptr::NonNull::new_unchecked(&raw mut io_size),
         )
@@ -236,6 +247,27 @@ pub(crate) unsafe fn fetch_parameter_ids(
     }
     ids.truncate(io_size as usize / std::mem::size_of::<AudioUnitParameterID>());
     ids
+}
+
+/// Query `kAudioUnitProperty_ParameterList` for the global scope and the
+/// main input/output bus elements. Returns an empty vec when the plugin
+/// exposes no parameters. `set_parameter` verifies and can relocate a
+/// parameter to another scope/element when it was only listed globally.
+pub(crate) unsafe fn fetch_parameters(unit: AudioComponentInstance) -> Vec<AuParameter> {
+    let mut params: Vec<AuParameter> = Vec::new();
+    let domains = [
+        (kAudioUnitScope_Global, 0u32),
+        (kAudioUnitScope_Input, 0u32),
+        (kAudioUnitScope_Output, 0u32),
+    ];
+    for (scope, element) in domains {
+        for id in unsafe { fetch_parameter_list(unit, scope, element) } {
+            if !params.iter().any(|existing| existing.id == id) {
+                params.push(AuParameter { id, scope, element });
+            }
+        }
+    }
+    params
 }
 
 #[cfg(test)]

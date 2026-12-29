@@ -19,7 +19,6 @@ use vst3::Steinberg::{
 };
 use vst3::{ComPtr, ComWrapper};
 
-use crate::editor::create_editor_view;
 use crate::module::LoadedModule;
 use crate::params::{empty_parameter_info, vst3_param_info_to_rack};
 use crate::scanner::hex_to_tuid;
@@ -143,15 +142,14 @@ impl Vst3Plugin {
         let ara_supported = crate::ara::factory(&component).is_some();
         #[cfg(not(feature = "ara"))]
         let ara_supported = info.supports_ara;
-        if ara_supported {
-            info.has_editor = true;
-        } else {
-            // The editor exists if `createView("editor")` returns a
-            // non-null view. We probe by creating + releasing it once
-            // at load time. (Some plugins are slow to create the view;
-            // a heavier-weight host would defer this to first open.)
-            info.has_editor = unsafe { create_editor_view(&controller) }.is_some();
-        }
+        // Do not probe createView() at load time: constructing the editor on
+        // load crashes or hangs several VST3 plugins (for example MiniMeters)
+        // even when the host only wants to process audio. Opening the editor
+        // lazily during GUI capture is the safe path. ARA still reports an
+        // editor unconditionally because it may only create a view after ARA
+        // binding.
+        let _ = ara_supported;
+        info.has_editor = true;
         #[cfg(feature = "ara")]
         {
             info.supports_ara = ara_supported;

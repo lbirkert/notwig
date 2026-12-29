@@ -303,50 +303,63 @@ unsafe fn view_frame(view: &objc2_app_kit::NSView) -> (f64, f64, f64, f64) {
     // top-level frame, trust the frame instead of letting the window explode.
     let frame_w = r.size.width.max(0.0);
     let frame_h = r.size.height.max(0.0);
-    let frame_suspicious = frame_w < 64.0 || frame_h < 64.0 || frame_w > 4096.0 || frame_h > 4096.0;
+    let frame_valid = (64.0..=4096.0).contains(&frame_w) && (64.0..=4096.0).contains(&frame_h);
+    let extent_valid = (64.0..=4096.0).contains(&extent_w) && (64.0..=4096.0).contains(&extent_h);
     // A modest descendant overhang is normal for AUGenericView and friends,
     // which deliberately draw outside their frame. A large overhang is
     // usually an offscreen helper view and should not become window size.
-    let extent_suspicious = (frame_w >= 64.0 && extent_w > frame_w * 2.0)
-        || (frame_h >= 64.0 && extent_h > frame_h * 2.0);
-    let layout_larger = layout_size.is_some_and(|(w, h)| w > frame_w * 1.1 || h > frame_h * 1.1);
-    if frame_suspicious {
-        if let Some((w, h)) = layout_size {
-            return (r.origin.x, r.origin.y, w, h);
+    let extent_reasonable =
+        extent_valid && (!frame_valid || (extent_w <= frame_w * 2.0 && extent_h <= frame_h * 2.0));
+    if frame_valid {
+        // Trust the real view frame over suspicious Auto Layout/fitting sizes:
+        // some plugins report fitting sizes in the thousands of pixels or a
+        // tiny helper size that would either explode or collapse the window.
+        let mut w = frame_w;
+        let mut h = frame_h;
+        if extent_reasonable {
+            w = w.max(extent_w);
+            h = h.max(extent_h);
         }
-    } else if extent_suspicious {
-        // Prefer a layout-reported size only when it is not itself part of the
-        // overhang. Several NI AUs expose visible helper views several times
-        // wider than the real editor; trusting those explodes the window.
-        if let Some((w, h)) = layout_size
-            && w <= extent_w.max(frame_w) * 0.8
-            && h <= extent_h.max(frame_h) * 0.8
+        if let Some((lw, lh)) = layout_size
+            && lw <= (frame_w * 2.0).min(4096.0)
+            && lh <= (frame_h * 2.0).min(4096.0)
         {
-            return (r.origin.x, r.origin.y, w, h);
+            w = w.max(lw);
+            h = h.max(lh);
         }
-        return (r.origin.x, r.origin.y, frame_w, frame_h);
-    } else if layout_larger {
-        let (w, h) = layout_size.unwrap_or((frame_w, frame_h));
-        return (r.origin.x, r.origin.y, w.max(frame_w), h.max(frame_h));
+        return (r.origin.x, r.origin.y, w.min(4096.0), h.min(4096.0));
     }
-    let w = if extent_suspicious {
-        frame_w
-    } else {
-        extent_w.max(frame_w)
-    };
-    let h = if extent_suspicious {
-        frame_h
-    } else {
-        extent_h.max(frame_h)
-    };
-    (r.origin.x, r.origin.y, w, h)
+    // Invalid raw frame (0x0 / tiny / huge): use the largest sane reported
+    // size, preferring the descendant extent when it looks valid.
+    if let Some((lw, lh)) = layout_size {
+        let w = if extent_reasonable {
+            extent_w.max(lw)
+        } else {
+            lw
+        };
+        let h = if extent_reasonable {
+            extent_h.max(lh)
+        } else {
+            lh
+        };
+        return (r.origin.x, r.origin.y, w.min(4096.0), h.min(4096.0));
+    }
+    if extent_reasonable {
+        return (r.origin.x, r.origin.y, extent_w, extent_h);
+    }
+    (
+        r.origin.x,
+        r.origin.y,
+        frame_w.min(4096.0),
+        frame_h.min(4096.0),
+    )
 }
 
 fn valid_layout_size(size: objc2_foundation::NSSize) -> Option<(f64, f64)> {
     (size.width.is_finite()
         && size.height.is_finite()
-        && size.width >= 16.0
-        && size.height >= 16.0
+        && size.width >= 64.0
+        && size.height >= 64.0
         && size.width <= 4096.0
         && size.height <= 4096.0)
         .then_some((size.width, size.height))

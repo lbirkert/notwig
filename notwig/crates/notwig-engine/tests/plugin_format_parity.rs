@@ -1298,9 +1298,8 @@ Options:
             None
         };
         let status = if errors.is_empty() { status } else { "fail" };
-        set_progress(options, None, "done");
 
-        GroupReport {
+        let report = GroupReport {
             name: group.name.clone(),
             vendor: group.vendor.clone(),
             status: status.into(),
@@ -1332,7 +1331,13 @@ Options:
             warnings,
             errors,
             artifacts,
-        }
+        };
+        // A number of third-party plugins crash during unload/teardown. The worker
+        // exits as soon as the report is written, so leaking the loaded instances
+        // avoids losing an otherwise complete comparison to a shutdown crash.
+        std::mem::forget(loaded);
+        set_progress(options, None, "done");
+        report
     }
 
     enum LoadOutcome {
@@ -1595,7 +1600,14 @@ Options:
                 continue;
             };
             let actual_norm = spec.norm(&ParamValue::F64(actual)).0;
-            if (actual_norm - requested).abs() > 0.02 {
+            // A plugin that quantizes a continuous parameter may land up to
+            // half a step away from the requested normalized value.
+            let quantization = spec.range.step.map_or(0.0, |step| {
+                let span = (spec.range.max - spec.range.min).max(f64::EPSILON);
+                (step / span) * 0.5
+            });
+            if (f64::from(actual_norm) - f64::from(*requested)).abs() > 0.02 + quantization + 1.0e-4
+            {
                 format.parameter_mismatches.push(format!(
                     "round {}: {} requested {:.3}, read back {:.3}",
                     round + 1,

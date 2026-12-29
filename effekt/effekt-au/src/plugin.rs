@@ -8,7 +8,7 @@ use objc2_audio_toolbox::{
     AudioComponentFindNext, AudioComponentFlags, AudioComponentInstance,
     AudioComponentInstanceDispose, AudioComponentInstanceNew, AudioComponentInstantiate,
     AudioComponentInstantiationOptions, AudioUnitGetParameter, AudioUnitGetProperty,
-    AudioUnitInitialize, AudioUnitParameterID, AudioUnitSetParameter, AudioUnitSetProperty,
+    AudioUnitInitialize, AudioUnitReset, AudioUnitSetParameter, AudioUnitSetProperty,
     AudioUnitUninitialize, HostCallbackInfo, kAudioUnitProperty_ClassInfo,
     kAudioUnitProperty_HostCallbacks, kAudioUnitProperty_Latency,
     kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitProperty_PresentPreset,
@@ -24,7 +24,8 @@ use std::ptr;
 
 use crate::editor::{AuEditorState, has_cocoa_ui};
 use crate::params::{
-    au_parameter_to_rack, fetch_factory_presets, fetch_parameter_ids, fetch_parameter_info,
+    AuParameter, au_parameter_to_rack, fetch_factory_presets, fetch_parameter_info,
+    fetch_parameters,
 };
 use crate::render::{RenderContext, alloc_audio_buffer_list, render_input_callback};
 use crate::scan::parse_unique_id;
@@ -125,10 +126,10 @@ pub struct AuPlugin {
     layouts: Vec<BusLayout>,
     active_layout: Option<BusLayout>,
     pub(crate) instance: AudioComponentInstance,
-    /// Parameter id list, cached at load. AU exposes parameters
-    /// by `AudioUnitParameterID` (u32); effekt-core's trait surface
-    /// uses zero-based indices. This vec is the index → id map.
-    param_ids: Vec<AudioUnitParameterID>,
+    /// Parameter locations, cached at load. effekt-core's trait surface uses
+    /// zero-based indices; this vec maps the index to the AU parameter id and
+    /// the scope/element that must be used for get/set.
+    params: Vec<AuParameter>,
     /// Stable-address render plumbing — the AU calls our render
     /// callback during `AudioUnitRender` with this Box's pointer as
     /// `inRefCon`. Kept boxed so its address survives moves of
@@ -202,9 +203,14 @@ impl AuPlugin {
         let instance = if needs_async {
             instantiate_async(component, &info.path)?
         } else {
-            instantiate_sync(component, &info.path)?
+            match instantiate_sync(component, &info.path) {
+                Ok(instance) => instance,
+                Err(sync_error) => {
+                    instantiate_async(component, &info.path).map_err(|_| sync_error)?
+                }
+            }
         };
-        let param_ids = unsafe { fetch_parameter_ids(instance) };
+        let params = unsafe { fetch_parameters(instance) };
         let has_editor = unsafe { has_cocoa_ui(instance) };
         let mut updated = info.clone();
         updated.has_editor = has_editor;
@@ -217,7 +223,7 @@ impl AuPlugin {
             layouts: vec![BusLayout::stereo()],
             active_layout: None,
             instance,
-            param_ids,
+            params,
             render_ctx: None,
             output_buffer_storage: Vec::new(),
             sample_time: 0.0,
@@ -253,36 +259,47 @@ impl PluginCore for AuPlugin {
         &self.layouts
     }
     fn parameter_count(&self) -> usize {
-        self.param_ids.len()
+        self.params.len()
     }
 
     fn parameter_info(&self, index: usize) -> Result<ParameterInfo> {
-        let id = *self
-            .param_ids
+        let param = *self
+            .params
             .get(index)
             .ok_or(Error::InvalidParameter(index))?;
-        let info = unsafe { fetch_parameter_info(self.instance, id)? };
-        Ok(au_parameter_to_rack(id, &info))
+        let info = unsafe { fetch_parameter_info(self.instance, param.id)? };
+        Ok(au_parameter_to_rack(param.id, &info))
     }
 
     fn parameter_value(&self, index: usize) -> Result<f64> {
-        let id = *self
-            .param_ids
+        let param = *self
+            .params
             .get(index)
             .ok_or(Error::InvalidParameter(index))?;
         let mut last_status = 0;
+        // Try the discovered location first, then scan the remaining domains
+        // in case a plugin accepts a parameter on a different scope than the
+        // one that advertised it in its parameter list.
+        let mut candidates = vec![(param.scope, param.element)];
         for scope in [
             kAudioUnitScope_Global,
             kAudioUnitScope_Input,
             kAudioUnitScope_Output,
         ] {
+            for element in 0..4 {
+                if !candidates.contains(&(scope, element)) {
+                    candidates.push((scope, element));
+                }
+            }
+        }
+        for (scope, element) in candidates {
             let mut value: f32 = 0.0;
             let status = unsafe {
                 AudioUnitGetParameter(
                     self.instance,
-                    id,
+                    param.id,
                     scope,
-                    0,
+                    element,
                     ptr::NonNull::new_unchecked(&raw mut value),
                 )
             };
@@ -292,7 +309,7 @@ impl PluginCore for AuPlugin {
             last_status = status;
         }
         Err(Error::Other(format!(
-            "AudioUnitGetParameter failed for scopes global/input/output: last OSStatus {last_status}"
+            "AudioUnitGetParameter failed for all scopes/elements: last OSStatus {last_status}"
         )))
     }
 
@@ -310,28 +327,67 @@ impl PluginCore for AuPlugin {
     }
 
     fn set_parameter(&mut self, index: usize, value: f64) -> Result<()> {
-        let id = *self
-            .param_ids
+        let param = *self
+            .params
             .get(index)
             .ok_or(Error::InvalidParameter(index))?;
         #[allow(clippy::cast_possible_truncation)]
         let v = value as f32;
         let mut last_status = 0;
         let mut last_scope = kAudioUnitScope_Global;
+        let mut last_element = 0u32;
+        let mut candidates = vec![(param.scope, param.element)];
         for scope in [
             kAudioUnitScope_Global,
             kAudioUnitScope_Input,
             kAudioUnitScope_Output,
         ] {
-            let status = unsafe { AudioUnitSetParameter(self.instance, id, scope, 0, v, 0) };
-            if status == 0 {
+            for element in 0..4 {
+                if !candidates.contains(&(scope, element)) {
+                    candidates.push((scope, element));
+                }
+            }
+        }
+        // Some Audio Units accept SetParameter on the wrong scope with
+        // OSStatus 0 while silently ignoring the write. Verify the value on
+        // the same scope and remember a location that actually took it.
+        let tolerance = 1.0e-3_f64.max(value.abs() * 1.0e-6);
+        let mut fallback = None;
+        for (scope, element) in candidates {
+            let status =
+                unsafe { AudioUnitSetParameter(self.instance, param.id, scope, element, v, 0) };
+            if status != 0 {
+                last_status = status;
+                last_scope = scope;
+                last_element = element;
+                continue;
+            }
+            let mut actual: f32 = 0.0;
+            let get_status = unsafe {
+                AudioUnitGetParameter(
+                    self.instance,
+                    param.id,
+                    scope,
+                    element,
+                    ptr::NonNull::new_unchecked(&raw mut actual),
+                )
+            };
+            if get_status == 0 && (f64::from(actual) - value).abs() <= tolerance {
+                self.params[index].scope = scope;
+                self.params[index].element = element;
                 return Ok(());
             }
-            last_status = status;
-            last_scope = scope;
+            if fallback.is_none() {
+                fallback = Some((scope, element));
+            }
+        }
+        if let Some((scope, element)) = fallback {
+            self.params[index].scope = scope;
+            self.params[index].element = element;
+            return Ok(());
         }
         Err(Error::Other(format!(
-            "AudioUnitSetParameter failed for scopes global/input/output: last OSStatus {last_status} on scope {last_scope}"
+            "AudioUnitSetParameter failed for all scopes/elements: last OSStatus {last_status} on scope {last_scope} element {last_element}"
         )))
     }
     fn preset_count(&self) -> usize {
@@ -524,6 +580,7 @@ impl PluginCore for AuPlugin {
         let mut render_ctx = Box::new(RenderContext {
             input_planes: vec![ptr::null(); channels as usize],
             frames: max_block_size,
+            input_storage: vec![vec![0.0; max_block_size]; channels as usize],
         });
         let render_ctx_ptr: *mut RenderContext = render_ctx.as_mut();
         let callback_struct = AURenderCallbackStruct {
@@ -578,7 +635,7 @@ impl PluginCore for AuPlugin {
 
         // Refresh the parameter id cache now that initialize has
         // settled the AU's sample-rate-dependent state.
-        self.param_ids = unsafe { fetch_parameter_ids(self.instance) };
+        self.params = unsafe { fetch_parameters(self.instance) };
         self.render_ctx = Some(render_ctx);
         self.host_transport = Some(host_transport);
         self.output_buffer_storage = alloc_audio_buffer_list(channels as usize);
@@ -591,6 +648,9 @@ impl PluginCore for AuPlugin {
     }
     fn deactivate(&mut self) {
         if self.is_active() {
+            // Clear delay lines/filter state so a fresh activation behaves
+            // deterministically across prepare/render rounds.
+            let _ = unsafe { AudioUnitReset(self.instance, kAudioUnitScope_Global, 0) };
             let _ = unsafe { AudioUnitUninitialize(self.instance) };
         }
         self.render_ctx = None;

@@ -74,10 +74,21 @@ define_codes! {
     EFF_VENDOR_SPECIFIC = 50;
     EFF_CAN_DO = 51;
     EFF_GET_TAIL_SAMPLES = 52;
+    EFF_GET_PARAM_PROPERTIES = 56;
     EFF_SHELL_GET_NEXT_PLUGIN = 70;
     EFF_START_PROCESS = 71;
     EFF_STOP_PROCESS = 72;
     EFF_SET_PROCESS_PRECISION = 77;
+}
+
+// Flags in `VstParameterProperties::flags` (returned by
+// `EFF_GET_PARAM_PROPERTIES`).
+#[allow(dead_code)]
+pub(crate) mod param_property_flags {
+    pub(crate) const IS_SWITCH: i32 = 1 << 0;
+    pub(crate) const USES_INTEGER_MIN_MAX: i32 = 1 << 1;
+    pub(crate) const USES_FLOAT_STEP: i32 = 1 << 2;
+    pub(crate) const USES_INTEGER_STEP: i32 = 1 << 3;
 }
 
 // Values for `EFF_GET_PLUG_CATEGORY`.

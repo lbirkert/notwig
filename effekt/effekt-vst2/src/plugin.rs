@@ -1,6 +1,9 @@
 //! Core VST 2 plugin instance: loading, parameters, state, and processing.
 
-use crate::abi::{self, AEffect, EventList as VstEventList, MAX_EVENTS, MidiEvent, SysExEvent};
+use crate::abi::{
+    self, AEffect, EventList as VstEventList, MAX_EVENTS, MidiEvent, SysExEvent,
+    param_property_flags as pf,
+};
 use crate::host::{CURRENT_ID, HostShared, ProcessLevel, host_callback};
 use crate::loader::LoadedModule;
 use crate::midi::{midi_to_bytes, push_midi_event, push_sysex_event};
@@ -377,6 +380,60 @@ impl PluginCore for Vst2Plugin {
         {
             flags |= ParameterFlags::AUTOMATABLE;
         }
+        // VST2 parameters are always normalized 0..1, but plugins expose
+        // switch/stepped metadata via effGetParamProperties (opcode 56).
+        // Without it, discrete parameters look continuous and hosts try to
+        // set fractional values that the plugin quantizes.
+        let mut props = [0u8; 256];
+        let prop_status = self.dispatch(
+            abi::EFF_GET_PARAM_PROPERTIES,
+            index_i32,
+            0,
+            props.as_mut_ptr().cast::<c_void>(),
+            0.0,
+        );
+        let mut step_count = 0u32;
+        if prop_status != 0 || props.iter().any(|byte| *byte != 0) {
+            // SAFETY: offsets follow the VST 2.4 VstParameterProperties
+            // layout; read_unaligned handles the byte-buffer alignment.
+            let prop_flags = unsafe { ptr::read_unaligned(props.as_ptr().add(76).cast::<i32>()) };
+            let min_int = unsafe { ptr::read_unaligned(props.as_ptr().add(80).cast::<i32>()) };
+            let max_int = unsafe { ptr::read_unaligned(props.as_ptr().add(84).cast::<i32>()) };
+            let step_int = unsafe { ptr::read_unaligned(props.as_ptr().add(88).cast::<i32>()) };
+            let step_float = unsafe { ptr::read_unaligned(props.as_ptr().cast::<f32>()) };
+            if prop_flags & pf::IS_SWITCH != 0 {
+                step_count = 1;
+            } else if prop_flags & pf::USES_INTEGER_MIN_MAX != 0 && max_int > min_int {
+                let span = max_int.saturating_sub(min_int);
+                if span <= 1024 {
+                    // VST2 parameters stay normalized 0..1 on the wire even
+                    // when the plugin advertises an integer display range.
+                    // Do not mark these as ENUMERATED: rack's enum values are
+                    // physical indices while VST2 expects normalized values.
+                    step_count = u32::try_from(span).unwrap_or(0);
+                }
+            }
+            if step_count == 0 && prop_flags & pf::USES_INTEGER_STEP != 0 && step_int > 0 {
+                let span = max_int.saturating_sub(min_int);
+                if span > 0 {
+                    #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
+                    let steps = ((span as f32 / step_int as f32).round() as u32).max(1);
+                    if steps <= 1024 {
+                        step_count = steps;
+                    }
+                }
+            }
+            if step_count == 0
+                && prop_flags & pf::USES_FLOAT_STEP != 0
+                && step_float.is_finite()
+                && step_float > 0.0
+                && step_float < 1.0
+            {
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                let steps = (1.0 / step_float).round().clamp(1.0, 1024.0) as u32;
+                step_count = steps;
+            }
+        }
         Ok(ParameterInfo {
             id: u32::try_from(index).unwrap_or(u32::MAX),
             name: name.clone(),
@@ -385,7 +442,7 @@ impl PluginCore for Vst2Plugin {
             min: 0.0,
             max: 1.0,
             default,
-            step_count: 0,
+            step_count,
             logarithmic: false,
             flags,
         })

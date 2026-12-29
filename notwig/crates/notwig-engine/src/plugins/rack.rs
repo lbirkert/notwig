@@ -27,12 +27,7 @@ pub(crate) struct RackPluginInstance {
 
 impl RackPluginInstance {
     pub(crate) fn new(plugin: Box<dyn Plugin<f32>>, descriptor: PluginDescriptor) -> Self {
-        let mut params = BTreeMap::new();
-        for index in 0..plugin.parameter_count() {
-            if let Ok(info) = plugin.parameter_info(index) {
-                params.insert(info.id, index);
-            }
-        }
+        let params = param_index(&*plugin);
         Self {
             plugin,
             descriptor,
@@ -68,6 +63,9 @@ impl DeviceProcessor for RackPluginInstance {
             .map_err(|err| GraphError::InvalidDocument {
                 reason: err.to_string(),
             })?;
+        // Some formats (notably AU) finalize their parameter list during
+        // AudioUnitInitialize, so refresh the id -> index map after activation.
+        self.params = param_index(&*self.plugin);
         for channel in &mut self.input {
             channel.resize(config.max_block_size, 0.0);
         }
@@ -255,7 +253,8 @@ impl PluginInstance for RackPluginInstance {
             let range = if is_enum {
                 RangeSpec::enumeration(info.step_count.saturating_add(1))
             } else if info.step_count > 0 {
-                RangeSpec::stepped(info.min, info.max, 1.0)
+                let step = (info.max - info.min) / f64::from(info.step_count);
+                RangeSpec::stepped(info.min, info.max, step)
             } else {
                 RangeSpec::continuous(info.min, info.max)
             };
@@ -290,6 +289,16 @@ impl PluginInstance for RackPluginInstance {
         }
         specs
     }
+}
+
+fn param_index(plugin: &dyn Plugin<f32>) -> BTreeMap<u32, usize> {
+    let mut params = BTreeMap::new();
+    for index in 0..plugin.parameter_count() {
+        if let Ok(info) = plugin.parameter_info(index) {
+            params.insert(info.id, index);
+        }
+    }
+    params
 }
 
 fn build_events(events: &[notwig_core::dsp::NoteEvent]) -> EventList {
