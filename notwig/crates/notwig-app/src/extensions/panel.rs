@@ -41,7 +41,7 @@ impl AudioSubEditorHost for NativePanelHost {
     ) -> Option<AudioSubEditorFrame> {
         let cx = self.runtime.context();
         let handle = cx.try_extension(AudioSubEditorKey(editor_id))?;
-        handle.draw(context.clone()).ok()
+        handle.draw(&cx, context.clone()).ok()
     }
 }
 
@@ -53,7 +53,7 @@ impl BottomPanelHost for NativePanelHost {
     ) -> Option<BottomPanelFrame> {
         let cx = self.runtime.context();
         let handle = cx.try_extension(BottomPanelKey(panel_id))?;
-        handle.draw(context.clone()).ok()
+        handle.draw(&cx, context.clone()).ok()
     }
 }
 
@@ -65,6 +65,6 @@ impl DevicePanelHost for NativePanelHost {
     ) -> Option<PanelFrame> {
         let cx = self.runtime.context();
         let handle = cx.try_extension(DevicePanelKey(type_id))?;
-        handle.draw(context.clone()).ok()
+        handle.draw(&cx, context.clone()).ok()
     }
 }

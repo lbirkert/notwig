@@ -52,5 +52,5 @@ impl Overlays for CoreOverlays {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(OverlaysEp);
-    pack.adds(OverlaysEp, || CoreOverlays);
+    pack.adds(OverlaysEp, || std::sync::Arc::new(CoreOverlays));
 }

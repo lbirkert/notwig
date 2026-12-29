@@ -45,5 +45,5 @@ impl Render for CoreRender {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(RenderEp);
-    pack.adds(RenderEp, || CoreRender);
+    pack.adds(RenderEp, || std::sync::Arc::new(CoreRender));
 }

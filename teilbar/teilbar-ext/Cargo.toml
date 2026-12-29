@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/lbirkert/notwig"
-description = "Author SDK and shared wire protocol for Teilbar extensions"
+description = "Author SDK for in-process Teilbar extensions"
 readme = "README.md"
 
 [features]

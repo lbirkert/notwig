@@ -1,8 +1,8 @@
-//! Real-time device interface and guest-side device registry.
+//! Real-time device interface and device registry.
 //!
-//! Devices deliberately do not use typed async RPC. The host calls `process`
-//! with borrowed audio buffers while running an audio callback, so it must not
-//! allocate or block.
+//! Devices use the dedicated real-time `process` interface rather than the
+//! general extension trait catalog. The host calls `process` with borrowed audio
+//! buffers while running an audio callback, so it must not allocate or block.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock};

@@ -1,43 +1,38 @@
 # teilbar
 
-Host runtime and loader for the Teilbar extension platform.
+Host runtime for the Teilbar extension platform.
 
 ## Purpose
 
-`teilbar` discovers extension packs, validates manifests, loads WASM modules,
-owns the typed-call scheduler, resolves extension points, delivers UI assets,
-and hosts panel frames. It defines no extension points and no domain types.
+`teilbar` builds in-process extension packs into one catalog of direct Rust trait
+implementations, owns the shared `StateStore`, validates pack declarations, and
+exposes the runtime to the host application. It defines no extension points and
+no domain types.
 
 ## Usage
 
 ```rust
-use teilbar::{ExtensionHost, HostConfig};
+use teilbar::{Runtime, RuntimeConfig};
 
-let host = ExtensionHost::load(
-    std::path::Path::new("extensions"),
-    &HostConfig::default(),
-)?;
-# Ok::<(), teilbar::ExtensionError>(())
+let runtime = Runtime::builder(RuntimeConfig::default())
+    .add_internal(PACK, build_pack)
+    .with_state(AppState::default())
+    .build()?;
+
+let cx = runtime.context();
+cx.extension(SomePoint).run(&cx)?;
 ```
 
-A host defines its own points and contracts, passes a `HostConfig` with the
-point allowlist, and uses `teilbar-ext` on the extension side.
+Extensions run in the same process and are called synchronously; there is no
+WASM loader, native shared-library loader, or call scheduler. See
+[`docs/in-process.md`](docs/in-process.md) for the trade-off.
 
 ## Modules
 
 | Module | Contents |
 | --- | --- |
-| `host` | `ExtensionHost`, `HostConfig`, load/routing |
-| `discovery` | pack directory scan and entrypoint selection |
-| `archive` / `install` | ZIP validation, install, uninstall |
-| `scheduler` | host-global sequential call stack |
-| `call_state` | guest host-call queue and target table |
-| `abi` | WASM instance lifecycle and host imports |
-
-## Status
-
-WASM loading is implemented. Native shared-library and browser loaders are the
-next step. The wire ABI is `0`; there is no compatibility guarantee yet.
+| `runtime` | `Runtime`, `RuntimeBuilder`, internal pack registration, validation |
+| `teilbar_ext` | Re-export of the extension SDK |
 
 ## License
 

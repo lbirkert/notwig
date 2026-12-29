@@ -1,13 +1,14 @@
 //! Author-facing SDK for in-process Teilbar extensions.
 //!
 //! An extension implements host-defined traits and declares one
-//! [`ExtensionPack`] pack. Packs register direct typed handles, so one
-//! extension calls another synchronously without RPC, serialization, or host
+//! [`ExtensionPack`] pack. Packs register direct trait implementations, and
+//! `ExtensionContext::extension` returns a borrowed reference to the trait, so
+//! one extension calls another synchronously without RPC, serialization, or host
 //! suspension.
 //!
 //! Teilbar defines no built-in extension points. A host defines its own
 //! points and contract traits; this crate only provides the runtime and the
-//! typed-interface machinery.
+//! direct-interface machinery.
 
 #![deny(unsafe_code)]
 
@@ -16,6 +17,7 @@ extern crate self as teilbar_ext;
 
 pub mod catalog;
 pub mod config;
+pub mod context;
 pub mod device;
 pub mod extension;
 pub mod extension_point;
@@ -26,10 +28,10 @@ pub mod registration;
 pub mod rpc;
 pub mod state;
 pub mod status;
-pub mod task;
 
-pub use catalog::ExtensionCatalog;
+pub use catalog::{ExtensionCatalog, ExtensionRef, ExtensionsRef};
 pub use config::{CONFIG_VERSION, ExtensionConfig};
+pub use context::{ExtensionContext, ExtensionPlatform};
 pub use device::{
     DeviceDescriptor, DeviceExtension, DeviceFactory, DeviceHandle, DeviceTable, SharedDevice,
     create_device, destroy_device, device, device_descriptor, device_types, register_device,
@@ -52,9 +54,6 @@ pub use serde;
 pub use serde_json;
 pub use state::{ExtensionState, StateMut, StateStore};
 pub use status::{PackInfo, PackSettings, PackStatus};
-pub use task::{
-    CallGuard, ExtensionCallEntry, ExtensionCallTrace, ExtensionContext, ExtensionPlatform,
-};
 
 #[cfg(feature = "macros")]
 pub use teilbar_ext_macros::{
@@ -64,9 +63,9 @@ pub use teilbar_ext_macros::{
 /// Prelude for extension authors.
 pub mod prelude {
     pub use crate::{
-        ExtensionCallEntry, ExtensionCallTrace, ExtensionCatalog, ExtensionContext, ExtensionError,
-        ExtensionPack, ExtensionPackConfig, ExtensionPlatform, ExtensionPoint, ExtensionState,
-        StateMut, StateStore,
+        ExtensionCatalog, ExtensionContext, ExtensionError, ExtensionPack, ExtensionPackConfig,
+        ExtensionPlatform, ExtensionPoint, ExtensionRef, ExtensionState, ExtensionsRef, StateMut,
+        StateStore,
     };
     #[cfg(feature = "macros")]
     pub use teilbar_ext_macros::{

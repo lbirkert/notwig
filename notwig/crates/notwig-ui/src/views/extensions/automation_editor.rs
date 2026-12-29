@@ -43,5 +43,7 @@ impl AutomationEditor for CoreAutomationEditor {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(AutomationEditorEp);
-    pack.adds(AutomationEditorEp, || CoreAutomationEditor);
+    pack.adds(AutomationEditorEp, || {
+        std::sync::Arc::new(CoreAutomationEditor)
+    });
 }

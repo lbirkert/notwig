@@ -45,7 +45,6 @@ fn context(extension: &Extension) -> ExtensionContext {
         extension.catalog(),
         StateStore::default(),
         ExtensionPlatform::current(),
-        None,
     )
 }
 
@@ -53,10 +52,10 @@ fn context(extension: &Extension) -> ExtensionContext {
 fn keys_select_individual_extensions() {
     let mut extension = Extension::new();
     extension
-        .register_extension(GreeterKey("greet.hello"), Hello)
+        .register_extension(GreeterKey("greet.hello"), Arc::new(Hello))
         .expect("first key");
     extension
-        .register_extension(GreeterKey("greet.bye"), Bye)
+        .register_extension(GreeterKey("greet.bye"), Arc::new(Bye))
         .expect("second key");
     let extension = Arc::new(extension);
     let cx = context(&extension);
@@ -79,7 +78,7 @@ fn keys_enumerate_in_hash_order() {
     let mut extension = Extension::new();
     for key in keys {
         extension
-            .register_extension(GreeterKey(key), Keyed(key.into()))
+            .register_extension(GreeterKey(key), Arc::new(Keyed(key.into())))
             .expect("key");
     }
     let extension = Arc::new(extension);
@@ -87,7 +86,7 @@ fn keys_enumerate_in_hash_order() {
     let handles = cx.extensions(GreeterKey(""));
     assert_eq!(handles.len(), 3);
     let actual = handles
-        .into_iter()
+        .iter()
         .map(|handle| handle.greet().expect("greet"))
         .collect::<Vec<_>>();
 
@@ -115,11 +114,11 @@ fn keys_enumerate_in_hash_order() {
 fn duplicate_keys_are_rejected() {
     let mut extension = Extension::new();
     extension
-        .register_extension(GreeterKey("greet.hello"), Hello)
+        .register_extension(GreeterKey("greet.hello"), Arc::new(Hello))
         .expect("first key");
     assert!(
         extension
-            .register_extension(GreeterKey("greet.hello"), Bye)
+            .register_extension(GreeterKey("greet.hello"), Arc::new(Bye))
             .is_err()
     );
 }

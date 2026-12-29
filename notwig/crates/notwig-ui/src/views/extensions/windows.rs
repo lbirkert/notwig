@@ -36,17 +36,19 @@ impl Windows for CoreWindows {
         doc: &ProjectDoc,
         runtime: &RuntimeView,
     ) -> Result<(), ExtensionError> {
-        cx.extension(SettingsEp).draw(ui, ctx, doc, runtime)?;
-        cx.extension(DspLoadEp).draw(ui, ctx, doc, runtime)?;
-        cx.extension(RenderEp).draw(ui, ctx, doc, runtime)?;
-        cx.extension(ProjectPickerEp).draw(ui, ctx, doc, runtime)?;
-        cx.extension(NotificationsEp).draw(ui, ctx, doc, runtime)?;
-        cx.extension(HelpEp).draw(ui, ctx, doc, runtime)?;
+        cx.extension(SettingsEp).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(DspLoadEp).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(RenderEp).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(ProjectPickerEp)
+            .draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(NotificationsEp)
+            .draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(HelpEp).draw(cx, ui, ctx, doc, runtime)?;
         Ok(())
     }
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(WindowsEp);
-    pack.adds(WindowsEp, || CoreWindows);
+    pack.adds(WindowsEp, || std::sync::Arc::new(CoreWindows));
 }

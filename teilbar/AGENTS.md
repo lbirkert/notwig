@@ -18,16 +18,17 @@ extension.
 - A **point** is a stable id for one slot or many slots of that trait. Declare
   it on a unit struct with `#[teilbar_ext_point(PACK, Trait, count = …)]`.
 - An **implementation** is a type that implements the trait. Register it with
-  `pack.adds(Point, || Impl)`. `count = 1` means one implementation; `count =
-  1..` means several contributions.
-- The **runtime** owns the catalog of direct typed handles.
-  `cx.extension(Point)` returns a handle and method calls invoke the
-  implementation directly, in process and synchronously. There is no
-  serialization, async scheduling, or `block_on`.
+  `pack.adds(Point, || Arc::new(Impl))`. `count = 1` means one implementation;
+  `count = 1..` means several contributions.
+- The **runtime** owns the catalog of direct typed implementations.
+  `cx.extension(Point)` returns a borrowed reference guard that dereferences to
+  `dyn Trait`. Call methods on it directly, passing `cx` explicitly when the
+  trait method takes `&ExtensionContext`. Calls run in process and
+  synchronously. There is no serialization, async scheduling, or `block_on`.
 - An **extension key** identifies one implementation by a stable string instead
   of a fixed point and count: `#[teilbar_ext_key(Trait)] pub struct FooKey<'a>(&'a str);`.
-  Register with `pack.adds(FooKey("foo.bar"), || Impl)`, resolve one with
-  `cx.extension(FooKey("foo.bar"))`, and list a family with
+  Register with `pack.adds(FooKey("foo.bar"), || Arc::new(Impl))`, resolve one
+  with `cx.extension(FooKey("foo.bar"))`, and list a family with
   `cx.extensions(FooKey(""))` (ordered by key hash). Prefer keys when the number
   of implementations is open-ended.
 
@@ -140,8 +141,8 @@ a point with `count = 1..` needs no default implementation.
 
 - **STRICT: accessing another extension through its implementation type.**
   Never construct, store, or call another extension's concrete struct or
-  `Arc<dyn Trait>` implementation. Always use its extension point and trait
-  handle: `cx.extension(StatusBarEp)`, `cx.extensions(...)`.
+  `Arc<dyn Trait>` implementation. Always use its extension point and borrowed
+  trait reference: `cx.extension(StatusBarEp)`, `cx.extensions(...)`.
 - A registry in shared state that implementations fetch and call. Register a
   real implementation of the trait instead.
 - Macros that paper over a one-off dispatch or layout problem. Keep the

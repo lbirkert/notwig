@@ -18,10 +18,10 @@ is mandatory and must stay consistent across all modules:
 3. **Implementations may follow** the trait/point definitions.
 4. **A `load` method** is placed below the definitions. It takes a
    `&mut ExtensionPack` and registers singleton modules' point **and a built-in
-   implementation**: `pack.defines(XxxEp); pack.adds(XxxEp, || CoreXxx);`.
+   implementation**: `pack.defines(XxxEp); pack.adds(XxxEp, || std::sync::Arc::new(CoreXxx));`.
    Never declare a singleton without an implementation. Use `count = 1` (never
    `0..=1`) for singleton panes. Key families are registered by `pack.adds`
-   with a key, for example `pack.adds(DomainKey("id"), || CoreXxx)`.
+   with a key, for example `pack.adds(DomainKey("id"), || std::sync::Arc::new(CoreXxx))`.
 5. **`lib.rs` builds the core pack** by calling each module's `load` method in
    one `#[teilbar_ext_pack] pub fn build(pack: &mut ExtensionPack)`.
 

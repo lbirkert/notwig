@@ -43,5 +43,5 @@ impl AppBar for CoreAppBar {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(AppBarEp);
-    pack.adds(AppBarEp, || CoreAppBar);
+    pack.adds(AppBarEp, || std::sync::Arc::new(CoreAppBar));
 }

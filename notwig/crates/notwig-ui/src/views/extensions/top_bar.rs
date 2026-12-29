@@ -43,5 +43,5 @@ impl TopBar for CoreTopBar {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(TopBarEp);
-    pack.adds(TopBarEp, || CoreTopBar);
+    pack.adds(TopBarEp, || std::sync::Arc::new(CoreTopBar));
 }

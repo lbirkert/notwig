@@ -80,7 +80,7 @@ extension can expose multiple named draw methods on its own typed traits, for
 example `draw`, `draw_inspector`, or `draw_region`. The shell knows which names
 to call.
 
-`Cx` exposes `extension` and `extensions` to resolve typed handles.
+`ExtensionContext` exposes `extension` and `extensions` to resolve borrowed trait references.
 
 ## 4. `UiBuilder`
 

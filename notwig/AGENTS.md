@@ -113,11 +113,13 @@ This is the composition model. Do not reintroduce the old indirection.
    across Teilbar and Notwig; the proc macro recognises `ExtensionContext` as
    the call context. Do not reintroduce `Cx`.
 8. **Extensions are synchronous and in-process.** Trait methods are plain
-   `fn`s, handles call the concrete implementation directly on the same thread,
-   and mutable references and `egui::Ui` can be passed directly. Do not add
-   `async fn`, `.await`, `block_on`, serialization payloads, or transport/task
-   plumbing to extension boundaries. Cross-process/WASM extensions are out of
-   scope because they cannot support the same direct-reference API; see
+   `fn`s, `cx.extension(Point)` returns a borrowed reference guard that
+   dereferences to the trait implementation, and mutable references and
+   `egui::Ui` can be passed directly. Registration uses `Arc` factories:
+   `pack.adds(Point, || std::sync::Arc::new(CoreImpl))`. Do not add `async fn`,
+   `.await`, `block_on`, serialization payloads, or transport/task plumbing to
+   extension boundaries. Cross-process/WASM extensions are out of scope because
+   they cannot support the same direct-reference API; see
    `../teilbar/docs/in-process.md` for the trade-off.
 9. **Extension points are identified by pack + interface name.** Never write
    an explicit `id = "..."` on `#[teilbar_ext_point]`; the macro derives the id
@@ -144,10 +146,12 @@ This is the composition model. Do not reintroduce the old indirection.
   exist.
 - Do not add shared state merely to pass data to a sub-extension. State is used
   only when the drawing contract genuinely needs host-owned data that cannot
-  be passed as an argument; fetch only the relevant state slice through its
-  `App*Ep` and pass it explicitly, never through a helper or side channel.
+  be passed as an argument; fetch only the relevant state object through
+  `cx.state::<T>()` and pass it explicitly, never through a helper or side
+  channel.
 - Trait methods are synchronous plain `fn`s. Call other extensions through
-  their handles directly; do not wrap calls in async/await, tasks, channels or
+  their extension points directly (passing `cx` explicitly when the trait
+  method takes it); do not wrap calls in async/await, tasks, channels or
   `block_on`.
 - The context type is `ExtensionContext`; import extension traits and points
   directly.

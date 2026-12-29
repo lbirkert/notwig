@@ -73,41 +73,45 @@ impl App for CoreApp {
         }
         ui.extension_panel_keyboard = false;
 
-        cx.extension(AppBarEp).draw(ui, ctx, doc, runtime)?;
-        cx.extension(TopBarEp).draw(ui, ctx, doc, runtime)?;
-        cx.extension(StatusBarEp).draw(ui, ctx, doc, runtime)?;
-        cx.extension(SidebarEp).draw(ui, ctx, doc, runtime)?;
+        cx.extension(AppBarEp).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(TopBarEp).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(StatusBarEp).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(SidebarEp).draw(cx, ui, ctx, doc, runtime)?;
 
         if ui.extension_bottom_panel.is_some() {
             cx.extension(ExtensionBottomPanelEp)
-                .draw(ui, ctx, doc, runtime)?;
+                .draw(cx, ui, ctx, doc, runtime)?;
         } else {
             match ui.currently_opened {
                 Some(OpenedEditor::DeviceEditor) => {
-                    cx.extension(DeviceEditorEp).draw(ui, ctx, doc, runtime)?;
+                    cx.extension(DeviceEditorEp)
+                        .draw(cx, ui, ctx, doc, runtime)?;
                 }
                 Some(OpenedEditor::MidiEditor) => {
-                    cx.extension(MidiEditorEp).draw(ui, ctx, doc, runtime)?;
+                    cx.extension(MidiEditorEp).draw(cx, ui, ctx, doc, runtime)?;
                 }
                 Some(OpenedEditor::ClipEditor) => {
-                    cx.extension(AudioEditorEp).draw(ui, ctx, doc, runtime)?;
+                    cx.extension(AudioEditorEp)
+                        .draw(cx, ui, ctx, doc, runtime)?;
                 }
                 Some(OpenedEditor::AutomationEditor) => {
                     cx.extension(AutomationEditorEp)
-                        .draw(ui, ctx, doc, runtime)?;
+                        .draw(cx, ui, ctx, doc, runtime)?;
                 }
                 None => {}
             }
         }
 
-        cx.extension(DeviceBrowserEp).draw(ui, ctx, doc, runtime)?;
-        cx.extension(CommandPaletteEp).draw(ui, ctx, doc, runtime)?;
-        cx.extension(ArrangerEp).draw(ui, ctx, doc, runtime)?;
+        cx.extension(DeviceBrowserEp)
+            .draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(CommandPaletteEp)
+            .draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(ArrangerEp).draw(cx, ui, ctx, doc, runtime)?;
         let device_editor = cx.extension(DeviceEditorEp);
-        device_editor.draw_drag_preview(ui, ctx, doc, runtime)?;
-        device_editor.finish_drag(ui, ctx, doc, runtime)?;
-        cx.extension(WindowsEp).draw(ui, ctx, doc, runtime)?;
-        cx.extension(OverlaysEp).draw(ui, ctx, doc, runtime)?;
+        device_editor.draw_drag_preview(cx, ui, ctx, doc, runtime)?;
+        device_editor.finish_drag(cx, ui, ctx, doc, runtime)?;
+        cx.extension(WindowsEp).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(OverlaysEp).draw(cx, ui, ctx, doc, runtime)?;
 
         Ok(std::mem::take(&mut ui.intents))
     }
@@ -115,5 +119,5 @@ impl App for CoreApp {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(AppEp);
-    pack.adds(AppEp, || CoreApp);
+    pack.adds(AppEp, || std::sync::Arc::new(CoreApp));
 }

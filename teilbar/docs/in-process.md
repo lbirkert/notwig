@@ -1,9 +1,10 @@
 # Direct in-process calls
 
-Teilbar extensions call each other directly and synchronously. An extension
-handle wraps the concrete implementation, and calling a method on it calls that
-implementation in the same process, on the same thread, with no serialization
-round trip and no task scheduling.
+Teilbar extensions call each other directly and synchronously. The runtime
+catalog owns shared implementations, `cx.extension(Point)` returns a borrowed
+reference to the trait implementation, and calling a method invokes it in the
+same process and on the same thread, with no serialization round trip, task
+scheduling, or global call tracing.
 
 This is a deliberate trade-off. Earlier Teilbar versions also supported
 WebAssembly and native dynamic-library extensions behind an RPC-style async

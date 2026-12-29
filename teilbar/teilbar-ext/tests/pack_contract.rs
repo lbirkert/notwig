@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use teilbar_ext::{
     ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint, teilbar_ext_pack,
     teilbar_ext_point, teilbar_ext_trait,
@@ -38,9 +40,9 @@ impl Ping for B {
 pub fn build(pack: &mut ExtensionPack) {
     pack.defines(LocalPoint);
     pack.clears(SharedPoint);
-    pack.adds(LocalPoint, || A);
-    pack.adds(SharedPoint, || A);
-    pack.adds(SharedPoint, || B);
+    pack.adds(LocalPoint, || Arc::new(A));
+    pack.adds(SharedPoint, || Arc::new(A));
+    pack.adds(SharedPoint, || Arc::new(B));
     pack.on_unload(|| {});
 }
 

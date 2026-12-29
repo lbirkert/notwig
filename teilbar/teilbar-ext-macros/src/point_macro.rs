@@ -14,8 +14,8 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     }
 
     let point_ident = &item.ident;
-    let handle = sibling_path(&args.trait_path, "Handle");
-    let instance = sibling_path(&args.trait_path, "Instance");
+    let trait_path = &args.trait_path;
+    let contract = sibling_path(trait_path, "Contract");
     let config = &args.config;
     let local = local_name(point_ident);
     let id = args.id.map_or_else(
@@ -34,39 +34,15 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
         #item
 
         impl ::teilbar_ext::ExtensionPoint for #point_ident {
-            type Handle = #handle;
-            type Instance<I> = #instance<I>;
+            type Interface = dyn #trait_path + ::core::marker::Send + ::core::marker::Sync;
 
             fn id() -> String {
                 #id
             }
             const MIN_COUNT: u32 = #min;
             const MAX_COUNT: ::core::option::Option<u32> = #max;
-            const HASH: u64 = <#handle>::HASH;
-            const ABI_VERSION: u32 = <#handle>::ABI_VERSION;
-
-            fn create_handle<I>(&self, instance: Self::Instance<I>) -> Self::Handle
-            where
-                Self::Instance<I>: Into<Self::Handle>,
-            {
-                Into::<Self::Handle>::into(instance).with_target(self.target_id())
-            }
-
-            fn set_trace(
-                handle: &mut Self::Handle,
-                trace: ::core::option::Option<
-                    ::std::sync::Arc<::teilbar_ext::ExtensionCallTrace>
-                >,
-            ) {
-                handle.set_trace(trace);
-            }
-
-            fn set_context(
-                handle: &mut Self::Handle,
-                context: ::core::option::Option<::teilbar_ext::ExtensionContext>,
-            ) {
-                handle.set_context(context);
-            }
+            const HASH: u64 = #contract::HASH;
+            const ABI_VERSION: u32 = #contract::ABI_VERSION;
         }
     }
     .into()

@@ -43,5 +43,5 @@ impl ProjectPicker for CoreProjectPicker {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(ProjectPickerEp);
-    pack.adds(ProjectPickerEp, || CoreProjectPicker);
+    pack.adds(ProjectPickerEp, || std::sync::Arc::new(CoreProjectPicker));
 }

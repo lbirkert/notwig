@@ -2,7 +2,7 @@
 
 Teilbar extensions communicate through ordinary synchronous Rust traits. An
 extension point defines a slot, a pack registers implementations, and callers
-retrieve a typed handle and call methods directly.
+retrieve a borrowed trait reference and call methods directly.
 
 For the background on why Teilbar uses in-process calls instead of an RPC or
 WebAssembly boundary, see [Direct In-Process Calls](in-process.md).
@@ -44,7 +44,7 @@ such as `1..`.
 ## Implementations and packs
 
 Implement the trait on ordinary Rust types. A pack declares its points and
-registers implementations:
+registers implementations as `Arc<dyn Trait>` values:
 
 ```rust
 pub struct CopyCommand;
@@ -56,7 +56,7 @@ impl Command for CopyCommand {
 
     fn execute(&self, cx: &ExtensionContext) -> Result<(), ExtensionError> {
         // Call another extension directly.
-        // cx.extension(ClipboardEp).write("copied".into())?;
+        // cx.extension(ClipboardEp).write(cx, "copied".into())?;
         Ok(())
     }
 }
@@ -64,7 +64,7 @@ impl Command for CopyCommand {
 #[teilbar_ext_pack(PACK)]
 pub fn build(pack: &mut ExtensionPack) {
     pack.defines(CommandEp);
-    pack.adds(CommandEp, || CopyCommand);
+    pack.adds(CommandEp, || std::sync::Arc::new(CopyCommand));
 }
 ```
 
@@ -73,8 +73,9 @@ pack macros read its `ExtensionPackConfig`.
 
 ## Calling extensions
 
-`cx.extension(Point)` returns a typed handle for the registered implementation.
-Methods on the handle call the implementation synchronously:
+`cx.extension(Point)` returns a borrow guard that dereferences to the
+registered trait implementation. Methods call it synchronously, and traits
+that take `cx` receive it explicitly at the call site:
 
 ```rust
 let command = cx.extension(CommandEp);
@@ -89,11 +90,14 @@ For open-ended families, define an extension key:
 pub struct CommandKey<'a>(&'a str);
 
 pub fn build(pack: &mut ExtensionPack) {
-    pack.adds(CommandKey("demo.copy"), || CopyCommand);
+    pack.adds(CommandKey("demo.copy"), || std::sync::Arc::new(CopyCommand));
 }
 
 let copy = cx.extension(CommandKey("demo.copy"));
 let all = cx.extensions(CommandKey(""));
+for command in all.iter() {
+    let _ = command.name()?;
+}
 ```
 
 ## Shared state

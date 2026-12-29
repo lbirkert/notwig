@@ -43,5 +43,5 @@ impl DeviceBrowser for CoreDeviceBrowser {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(DeviceBrowserEp);
-    pack.adds(DeviceBrowserEp, || CoreDeviceBrowser);
+    pack.adds(DeviceBrowserEp, || std::sync::Arc::new(CoreDeviceBrowser));
 }

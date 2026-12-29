@@ -43,5 +43,5 @@ impl AudioEditor for CoreAudioEditor {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(AudioEditorEp);
-    pack.adds(AudioEditorEp, || CoreAudioEditor);
+    pack.adds(AudioEditorEp, || std::sync::Arc::new(CoreAudioEditor));
 }

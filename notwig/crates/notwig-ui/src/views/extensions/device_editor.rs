@@ -85,5 +85,5 @@ impl DeviceEditor for CoreDeviceEditor {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(DeviceEditorEp);
-    pack.adds(DeviceEditorEp, || CoreDeviceEditor);
+    pack.adds(DeviceEditorEp, || std::sync::Arc::new(CoreDeviceEditor));
 }

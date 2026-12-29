@@ -8,7 +8,7 @@ pub const PACK_API_VERSION: u32 = 0;
 /// One target-specific entrypoint binary inside a pack.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PackEntryPoint {
-    /// Relative path to the WASM module or native shared library.
+    /// Relative path to the packaged extension artifact.
     #[serde(alias = "file")]
     pub entrypoint: String,
     /// Target identifier such as `wasm` or `macos-aarch64`.

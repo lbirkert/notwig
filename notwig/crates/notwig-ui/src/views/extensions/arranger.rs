@@ -50,5 +50,5 @@ impl Arranger for CoreArranger {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(ArrangerEp);
-    pack.adds(ArrangerEp, || CoreArranger);
+    pack.adds(ArrangerEp, || std::sync::Arc::new(CoreArranger));
 }

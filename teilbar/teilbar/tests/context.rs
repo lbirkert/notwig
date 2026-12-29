@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use teilbar::{
     Runtime, RuntimeConfig,
     teilbar_ext::{
@@ -47,8 +49,8 @@ impl Wrapper for WrapperImpl {
 pub fn build(pack: &mut ExtensionPack) {
     pack.defines(GreeterPoint);
     pack.defines(WrapperEp);
-    pack.adds(GreeterPoint, || Hello);
-    pack.adds(WrapperEp, || WrapperImpl);
+    pack.adds(GreeterPoint, || Arc::new(Hello));
+    pack.adds(WrapperEp, || Arc::new(WrapperImpl));
 }
 
 #[test]
@@ -87,10 +89,10 @@ fn internal_extension_can_call_another_internal_extension() {
         .build()
         .expect("runtime");
 
-    let reply = runtime
-        .context()
+    let cx = runtime.context();
+    let reply = cx
         .extension(WrapperEp)
-        .wrap("Ada".into())
+        .wrap(&cx, "Ada".into())
         .expect("nested internal call");
     assert_eq!(reply, "[Hello, Ada!]");
 }
@@ -186,7 +188,7 @@ fn runtime_publishes_state_to_extensions() {
         .with_state(FrameCounter(7))
         .add_internal(PACK, |pack| {
             pack.defines(StateReaderPoint);
-            pack.adds(StateReaderPoint, || Reader);
+            pack.adds(StateReaderPoint, || Arc::new(Reader));
         })
         .build()
         .expect("runtime");
@@ -194,12 +196,12 @@ fn runtime_publishes_state_to_extensions() {
     let cx = runtime.context();
     assert_eq!(cx.state::<FrameCounter>().map(|c| c.0), Some(7));
     let reader = cx.extension(StateReaderPoint);
-    assert_eq!(reader.read().expect("read"), Some(7));
+    assert_eq!(reader.read(&cx).expect("read"), Some(7));
 
     runtime.shared_state().set(FrameCounter(11));
     let cx = runtime.context();
     let reader = cx.extension(StateReaderPoint);
-    assert_eq!(reader.read().expect("read"), Some(11));
+    assert_eq!(reader.read(&cx).expect("read"), Some(11));
 }
 
 #[test]
@@ -208,14 +210,15 @@ fn packs_can_declare_and_mutate_shared_state() {
         .add_internal(PACK, |pack| {
             pack.defines_state::<PackCounter>();
             pack.defines(PackStateMutatorPoint);
-            pack.adds(PackStateMutatorPoint, || Bumper);
+            pack.adds(PackStateMutatorPoint, || Arc::new(Bumper));
         })
         .build()
         .expect("runtime");
 
-    let mutator = runtime.context().extension(PackStateMutatorPoint);
-    assert_eq!(mutator.bump().expect("bump"), 1);
-    assert_eq!(mutator.bump().expect("bump"), 2);
+    let cx = runtime.context();
+    let mutator = cx.extension(PackStateMutatorPoint);
+    assert_eq!(mutator.bump(&cx).expect("bump"), 1);
+    assert_eq!(mutator.bump(&cx).expect("bump"), 2);
     assert_eq!(
         runtime.shared_state().with_mut::<PackCounter, _>(|c| c.0),
         Some(2)

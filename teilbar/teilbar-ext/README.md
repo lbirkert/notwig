@@ -1,57 +1,66 @@
 # teilbar-ext
 
-Author SDK and shared wire protocol for Teilbar extensions.
+Author SDK for in-process Teilbar extensions.
 
 ## Purpose
 
-`teilbar-ext` defines extension points, typed interface traits, the guest
-runtime, lifecycle builders, manifests, target matching, and the ABI helpers.
-It defines no built-in points; a host supplies its own contracts.
+`teilbar-ext` defines extension traits, points and keys, direct trait-reference
+catalogs, lifecycle pack builders, manifests, shared state, and the extension
+context. It defines no built-in points; a host supplies its own contracts.
 
 ## Features
 
 | Feature | Default | Enables |
 | --- | --- | --- |
 | `macros` | yes | Re-export `teilbar-ext-macros` |
-| `ui` | yes | Re-export `teilbar-ui` builder/input/action/assets |
-| `panel` | yes | Re-export guest-egui panel frame types |
-| `full` | no | All of the above |
-
-Use `default-features = false` for data-only guests or for the packing CLI.
 
 ## Example
 
 ```rust
+use std::sync::Arc;
 use teilbar_ext::{
-    Cx, ExtensionError, ExtensionPackBuilder,
+    ExtensionContext, ExtensionError, ExtensionPack, ExtensionPackConfig,
     teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
 };
 
-#[teilbar_ext_point(Greeter, "com.example.greeter", count = 1)]
-pub struct GreeterPoint;
+pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
+    id: "com.example.greeter",
+    name: "Greeter",
+    author: "Example",
+};
 
 #[teilbar_ext_trait]
 pub trait Greeter {
-    async fn greet(&self, cx: &Cx, name: String) -> Result<String, ExtensionError>;
+    fn greet(&self, cx: &ExtensionContext, name: String) -> Result<String, ExtensionError>;
 }
+
+#[teilbar_ext_point(PACK, Greeter, count = 1)]
+pub struct GreeterPoint;
 
 pub struct MyGreeter;
 impl Greeter for MyGreeter {
-    async fn greet(&self, cx: &Cx, name: String) -> Result<String, ExtensionError> {
+    fn greet(&self, cx: &ExtensionContext, name: String) -> Result<String, ExtensionError> {
         let _ = cx;
         Ok(format!("Hello, {name}!"))
     }
 }
 
-#[teilbar_ext_pack]
-pub fn build(pack: &mut ExtensionPackBuilder) {
-    pack.define(GreeterPoint);
-    pack.add(GreeterPoint, || MyGreeter);
+#[teilbar_ext_pack(PACK)]
+pub fn build(pack: &mut ExtensionPack) {
+    pack.defines(GreeterPoint);
+    pack.adds(GreeterPoint, || Arc::new(MyGreeter));
 }
 ```
 
-The crate re-exports `bitcode`, `postcard`, and `serde` so generated code and
-wire types resolve without extra imports.
+Trait methods are synchronous and take `&self`. The context, when present, is
+passed explicitly at the call site.
+
+## Calling extensions
+
+`cx.extension(Point)` returns a borrow guard that dereferences to the trait
+implementation. `cx.extensions(Key(""))` returns all implementations of one key
+family; iterate it with `.iter()`. `cx.state::<T>()` returns mutable access to
+host-owned shared state declared with `pack.defines_state::<T>()`.
 
 ## Extension keys
 
@@ -60,43 +69,24 @@ implementation by a stable string, so the same interface can expose any number
 of independently addressable extensions:
 
 ```rust
+use std::sync::Arc;
 use teilbar_ext::teilbar_ext_key;
 
 #[teilbar_ext_key(Greeter)]
 pub struct GreeterKey<'a>(&'a str);
+
+pack.adds(GreeterKey("greet.formal"), || Arc::new(FormalGreeter));
 ```
 
-Register with `pack.adds(GreeterKey("greet.formal"), || FormalGreeter)` and
-resolve one implementation with `cx.extension(GreeterKey("greet.formal"))`.
-`cx.extensions::<GreeterKey<'_>>()` returns every registered key for the
-interface, ordered by the key hash. Keys are stored by their hashed target id;
-registering the same key twice is rejected. Single `cx.extension(Point)` keeps
-working for legacy single-provider points; open-ended families use keys.
+Resolve one implementation with `cx.extension(GreeterKey("greet.formal"))`.
+`cx.extensions(GreeterKey(""))` returns every registered implementation for the
+interface, ordered by key hash. Registering the same key twice is rejected.
 
 ## In-process runtime
 
-`Extension` can be used by a host as the in-process runtime. Wrap it with
-`into_shared`, register implementations, and create a root context:
-
-```rust
-let extension = Extension::new().into_shared();
-let cx = extension.root_cx(std::sync::Arc::new(LocalHostCalls), 1);
-```
-
-`Cx::extension` and `Cx::extensions` resolve local targets
-from the runtime. Local calls dispatch directly through the stored typed
-instances; only calls that do not resolve locally fall back to `HostCalls` and
-the extension host.
-
-`register_extension` generates a unique implementation id from the type name
-and a runtime counter, so the same type can be registered more than once.
-`register_extension_with_id` accepts an explicit stable id and rejects
-duplicates.
-
-## ABI
-
-The wire ABI is `0`. Generated exports use the `teilbar_*` prefix. There is no
-backward-compatibility guarantee yet.
+`Extension` can be used by a host as a standalone catalog owner. The `teilbar`
+crate wraps one or more extension packs into a `Runtime` and exposes
+`Runtime::context()`.
 
 ## License
 

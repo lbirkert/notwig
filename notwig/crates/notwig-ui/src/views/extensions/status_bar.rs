@@ -43,5 +43,5 @@ impl StatusBar for CoreStatusBar {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(StatusBarEp);
-    pack.adds(StatusBarEp, || CoreStatusBar);
+    pack.adds(StatusBarEp, || std::sync::Arc::new(CoreStatusBar));
 }

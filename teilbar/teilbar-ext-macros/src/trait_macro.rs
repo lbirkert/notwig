@@ -8,13 +8,9 @@ use syn::{
 pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let item: ItemTrait = syn::parse_macro_input!(item as ItemTrait);
     let trait_ident = &item.ident;
-    let dispatch_ident = format_ident!("{}Dispatch", trait_ident);
-    let handle_ident = format_ident!("{}Handle", trait_ident);
-    let instance_ident = format_ident!("{}Instance", trait_ident);
+    let contract_ident = format_ident!("{}Contract", trait_ident);
+    let visibility = &item.vis;
 
-    let mut handle_methods = Vec::new();
-    let mut dispatch_methods = Vec::new();
-    let mut bridge_methods = Vec::new();
     let mut method_names = Vec::new();
     let mut signatures = Vec::new();
 
@@ -29,71 +25,8 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
         };
         match parse_method(method) {
             Ok(parsed) => {
-                let Method {
-                    ident,
-                    args,
-                    context,
-                    ret,
-                    canonical,
-                } = parsed;
-                signatures.push(canonical);
-                method_names.push(ident.to_string());
-                let dispatch_method = format_ident!("__teilbar_dispatch_{}", ident);
-
-                let arg_decls = args.iter().map(|(name, ty)| quote!(#name: #ty));
-                let arg_names: Vec<_> = args.iter().map(|(name, _)| name).collect();
-                let method_name = ident.to_string();
-
-                let dispatch_args: Vec<_> = if context.is_some() {
-                    let mut dispatch = vec![quote!(__cx: &::teilbar_ext::ExtensionContext)];
-                    dispatch.extend(args.iter().map(|(name, ty)| quote!(#name: #ty)));
-                    dispatch
-                } else {
-                    args.iter().map(|(name, ty)| quote!(#name: #ty)).collect()
-                };
-                dispatch_methods.push(quote! {
-                    #[allow(non_snake_case)]
-                    fn #dispatch_method(&self #(, #dispatch_args)*)
-                        -> ::core::result::Result<#ret, ::teilbar_ext::ExtensionError>;
-                });
-
-                let call_args: Vec<_> = if context.is_some() {
-                    let mut args = vec![quote!(__cx)];
-                    args.extend(arg_names.iter().map(|name| quote!(#name)));
-                    args
-                } else {
-                    arg_names.iter().map(|name| quote!(#name)).collect()
-                };
-                bridge_methods.push(quote! {
-                    #[allow(non_snake_case)]
-                    fn #dispatch_method(&self #(, #dispatch_args)*)
-                        -> ::core::result::Result<#ret, ::teilbar_ext::ExtensionError> {
-                        self.#ident(#(#call_args),*)
-                    }
-                });
-
-                let guard = quote! {
-                    let _call = self.trace.as_ref().map(|trace| {
-                        trace.begin_call(#method_name, &self.target)
-                    });
-                };
-                let invoke = if context.is_some() {
-                    quote! {
-                        let __cx = self.context.as_ref().expect(
-                            "extension handle used without an extension context"
-                        );
-                        self.inner.#dispatch_method(__cx #(, #arg_names)*)
-                    }
-                } else {
-                    quote!(self.inner.#dispatch_method(#(#arg_names)*))
-                };
-                handle_methods.push(quote! {
-                    pub fn #ident(&self #(, #arg_decls)*)
-                        -> ::core::result::Result<#ret, ::teilbar_ext::ExtensionError> {
-                        #guard
-                        #invoke
-                    }
-                });
+                signatures.push(parsed.canonical);
+                method_names.push(method.sig.ident.to_string());
             }
             Err(error) => return error.to_compile_error().into(),
         }
@@ -101,135 +34,26 @@ pub(crate) fn expand(_attr: TokenStream, item: TokenStream) -> TokenStream {
 
     let hash = hash_signatures(&signatures);
 
-    let expanded = quote! {
+    quote! {
         #item
 
-        /// Object-safe shadow of the authored trait, used by direct handles.
+        /// Structural contract metadata generated for this extension trait.
         #[doc(hidden)]
-        pub trait #dispatch_ident: ::core::marker::Send + ::core::marker::Sync {
-            #(#dispatch_methods)*
-        }
+        #visibility struct #contract_ident;
 
-        impl<T: #trait_ident + ::core::marker::Send + ::core::marker::Sync + 'static>
-            #dispatch_ident for T
-        {
-            #(#bridge_methods)*
-        }
-
-        /// Direct in-process handle for one extension implementation.
-        #[derive(Clone)]
-        pub struct #handle_ident {
-            inner: ::std::sync::Arc<dyn #dispatch_ident>,
-            target: ::std::string::String,
-            context: ::core::option::Option<::teilbar_ext::ExtensionContext>,
-            trace: ::core::option::Option<
-                ::std::sync::Arc<::teilbar_ext::ExtensionCallTrace>
-            >,
-        }
-
-        impl #handle_ident {
-            /// Wraps one concrete implementation.
-            #[must_use]
-            pub fn new<T>(implementation: T) -> Self
-            where
-                T: #trait_ident + ::core::marker::Send + ::core::marker::Sync + 'static,
-            {
-                Self {
-                    inner: ::std::sync::Arc::new(implementation),
-                    target: ::std::string::String::new(),
-                    context: ::core::option::Option::None,
-                    trace: ::core::option::Option::None,
-                }
-            }
-
+        impl #contract_ident {
             /// Structural hash of the interface method signatures.
             pub const HASH: u64 = #hash;
             /// ABI version compiled into this interface.
             pub const ABI_VERSION: u32 = 1;
             /// Stable method ids in declaration order.
             pub const METHOD_IDS: &'static [&'static str] = &[#(#method_names),*];
-
-            /// Sets the target id used in call traces.
-            pub fn set_target(&mut self, target: impl Into<::std::string::String>) {
-                self.target = target.into();
-            }
-
-            /// Sets the target id used in call traces.
-            #[must_use]
-            pub fn with_target(mut self, target: impl Into<::std::string::String>) -> Self {
-                self.set_target(target);
-                self
-            }
-
-            /// Attaches the active call trace.
-            pub fn set_trace(
-                &mut self,
-                trace: ::core::option::Option<
-                    ::std::sync::Arc<::teilbar_ext::ExtensionCallTrace>
-                >,
-            ) {
-                self.trace = trace;
-            }
-
-            /// Attaches the context used to call back into other extensions.
-            pub fn set_context(
-                &mut self,
-                context: ::core::option::Option<::teilbar_ext::ExtensionContext>,
-            ) {
-                self.context = context;
-            }
-
-            /// Returns the target id.
-            #[must_use]
-            pub fn target(&self) -> &str {
-                &self.target
-            }
-
-            #(#handle_methods)*
         }
-
-        impl ::core::fmt::Debug for #handle_ident {
-            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                f.debug_struct(stringify!(#handle_ident))
-                    .field("hash", &Self::HASH)
-                    .field("abi_version", &Self::ABI_VERSION)
-                    .field("target", &self.target)
-                    .finish_non_exhaustive()
-            }
-        }
-
-        /// Registration wrapper that keeps one implementation alive.
-        #[doc(hidden)]
-        pub struct #instance_ident<I>(::std::sync::Arc<I>);
-
-        impl<I> ::core::convert::From<I> for #instance_ident<I> {
-            fn from(instance: I) -> Self {
-                Self(::std::sync::Arc::new(instance))
-            }
-        }
-
-        impl<I> ::core::convert::From<#instance_ident<I>> for #handle_ident
-        where
-            I: #trait_ident + ::core::marker::Send + ::core::marker::Sync + 'static,
-        {
-            fn from(instance: #instance_ident<I>) -> Self {
-                Self {
-                    inner: instance.0,
-                    target: ::std::string::String::new(),
-                    context: ::core::option::Option::None,
-                    trace: ::core::option::Option::None,
-                }
-            }
-        }
-    };
-    expanded.into()
+    }
+    .into()
 }
 
 struct Method {
-    ident: syn::Ident,
-    args: Vec<(syn::Ident, Type)>,
-    context: Option<()>,
-    ret: Type,
     canonical: String,
 }
 
@@ -267,7 +91,6 @@ fn parse_method(method: &TraitItemFn) -> syn::Result<Method> {
         ));
     }
 
-    let mut context = None;
     let mut args = Vec::new();
     for input in inputs {
         let FnArg::Typed(PatType { pat, ty, .. }) = input else {
@@ -279,20 +102,12 @@ fn parse_method(method: &TraitItemFn) -> syn::Result<Method> {
                 "arguments must be simple identifiers",
             ));
         };
-        if is_extension_context(ty) {
-            if context.is_some() || !args.is_empty() {
-                return Err(syn::Error::new_spanned(
-                    ty,
-                    "the extension context must be the first argument after &self",
-                ));
-            }
-            context = Some(());
-        } else {
+        if !is_extension_context(ty) {
             args.push((pat.ident.clone(), ty.as_ref().clone()));
         }
     }
 
-    let ret = result_type(&sig.output)?;
+    let _ret = result_type(&sig.output)?;
     let mut canonical = String::from("fn");
     canonical.push_str(&sig.ident.to_string());
     canonical.push('(');
@@ -305,13 +120,7 @@ fn parse_method(method: &TraitItemFn) -> syn::Result<Method> {
     canonical.push_str(")->");
     canonical.push_str(&sig.output.to_token_stream().to_string());
     canonical.retain(|c| !c.is_whitespace());
-    Ok(Method {
-        ident: sig.ident.clone(),
-        args,
-        context,
-        ret,
-        canonical,
-    })
+    Ok(Method { canonical })
 }
 
 fn is_extension_context(ty: &Type) -> bool {

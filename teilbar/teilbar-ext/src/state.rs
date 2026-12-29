@@ -3,12 +3,10 @@
 //! Packs declare the state they own with [`crate::ExtensionPack::defines_state`].
 //! The host keeps the canonical value in a [`StateStore`], and extensions obtain
 //! mutable access through [`crate::ExtensionContext::state`]. State is keyed by
-//! the type's stable [`std::any::type_name`], not by `TypeId`, so the same key
-//! can be used across native and WASM boundaries.
+//! the type's stable [`std::any::type_name`], not by `TypeId`.
 //!
-//! The store currently hands out in-process mutable guards. The key and store
-//! abstraction is deliberately transport-neutral: a WASM backend can expose the
-//! same slots through shared memory without changing the extension-facing API.
+//! The store hands out in-process mutable guards, one independently locked slot
+//! per state type, so several state values can be borrowed at the same time.
 
 use std::any::{Any, type_name};
 use std::collections::BTreeMap;

@@ -43,5 +43,5 @@ impl CommandPalette for CoreCommandPalette {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(CommandPaletteEp);
-    pack.adds(CommandPaletteEp, || CoreCommandPalette);
+    pack.adds(CommandPaletteEp, || std::sync::Arc::new(CoreCommandPalette));
 }

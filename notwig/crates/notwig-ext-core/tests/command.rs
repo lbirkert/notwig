@@ -39,17 +39,19 @@ fn command_key_is_addressable_and_enumerable() {
 
     let runtime = Runtime::builder(RuntimeConfig::default())
         .add_internal(PACK, |pack| {
-            pack.adds(CommandKey("test.ping"), || Ping);
+            pack.adds(CommandKey("test.ping"), || std::sync::Arc::new(Ping));
         })
         .build()
         .expect("runtime");
     let cx = runtime.context();
     let command = cx.extension(CommandKey("test.ping"));
 
-    let descriptor = command.descriptor().expect("descriptor");
+    let descriptor = command.descriptor(&cx).expect("descriptor");
     assert_eq!(descriptor.id, "Ping");
 
-    let effect = command.execute(CommandContext::default()).expect("execute");
+    let effect = command
+        .execute(&cx, CommandContext::default())
+        .expect("execute");
     assert_eq!(effect, CommandEffect::None);
 
     let commands = cx.extensions(CommandKey(""));

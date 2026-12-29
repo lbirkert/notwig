@@ -45,5 +45,5 @@ impl Help for CoreHelp {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(HelpEp);
-    pack.adds(HelpEp, || CoreHelp);
+    pack.adds(HelpEp, || std::sync::Arc::new(CoreHelp));
 }

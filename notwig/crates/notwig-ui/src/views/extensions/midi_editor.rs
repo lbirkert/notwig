@@ -43,5 +43,5 @@ impl MidiEditor for CoreMidiEditor {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(MidiEditorEp);
-    pack.adds(MidiEditorEp, || CoreMidiEditor);
+    pack.adds(MidiEditorEp, || std::sync::Arc::new(CoreMidiEditor));
 }

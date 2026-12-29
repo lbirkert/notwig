@@ -1,9 +1,10 @@
 # Extension System
 
-> **Current runtime model:** Teilbar now uses direct synchronous in-process
+> **Current runtime model:** Teilbar uses direct synchronous in-process
 > extension calls. WASM/native dynamic loading, RPC transports, async tasks and
-> the `teilbar-ui` crate were removed. Handles call concrete implementations
-> directly on the same thread and shared state lives in the host `StateStore`.
+> the `teilbar-ui` crate were removed. `cx.extension(Point)` returns a borrowed
+> reference guard that dereferences to the trait implementation, registration
+> takes `Arc` factories, and shared state lives in the host `StateStore`.
 > See [`Direct in-process calls`](../../../teilbar/docs/in-process.md) for the
 > cross-process/WASM/mutable-reference trade-off. The task-runtime and package
 > loading sections below describe the removed model and are kept only as

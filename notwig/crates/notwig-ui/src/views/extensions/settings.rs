@@ -45,5 +45,5 @@ impl Settings for CoreSettings {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(SettingsEp);
-    pack.adds(SettingsEp, || CoreSettings);
+    pack.adds(SettingsEp, || std::sync::Arc::new(CoreSettings));
 }

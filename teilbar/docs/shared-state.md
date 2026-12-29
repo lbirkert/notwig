@@ -19,7 +19,7 @@ struct FrameState {
 #[teilbar_ext_pack(PACK)]
 fn build(pack: &mut ExtensionPack) {
     pack.defines_state::<FrameState>();
-    pack.adds(MyPoint, || MyExtension);
+    pack.adds(MyPoint, || std::sync::Arc::new(MyExtension));
 }
 ```
 

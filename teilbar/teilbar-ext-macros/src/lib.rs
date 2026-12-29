@@ -67,12 +67,12 @@ pub fn teilbar_ext_key(attr: TokenStream, item: TokenStream) -> TokenStream {
     expand_key(attr, item)
 }
 
-/// Generates the wire protocol and dispatch machinery for an extension trait.
+/// Validates and marks an extension trait.
 ///
 /// ```ignore
 /// #[teilbar_ext_trait]
 /// pub trait Echo {
-///     async fn echo(
+///     fn echo(
 ///         &self,
 ///         cx: &teilbar_ext::ExtensionContext,
 ///         value: String,
@@ -80,7 +80,7 @@ pub fn teilbar_ext_key(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// }
 ///
 /// impl Echo for Echoer {
-///     async fn echo(
+///     fn echo(
 ///         &self,
 ///         cx: &teilbar_ext::ExtensionContext,
 ///         value: String,
@@ -90,12 +90,11 @@ pub fn teilbar_ext_key(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// }
 /// ```
 ///
-/// Methods take `&self`, optionally a task context as the first argument, then
-/// wire arguments, and return `Result<T, ExtensionError>`. The context and
-/// its type are excluded from the wire request and from the interface hash.
-/// Implementations only need `impl Trait for Type`; the macro generates a local
-/// wrapper and the dispatch glue, so registration takes the implementation
-/// directly. Points name the generated object-safe `TraitDispatch` trait.
+/// Methods are synchronous, take `&self`, optionally `&ExtensionContext` as the
+/// first argument, and return `Result<T, ExtensionError>`. The macro keeps the
+/// authored trait as the object-safe interface used through `dyn Trait` and
+/// emits a hidden contract marker carrying the interface hash and method ids
+/// for point/key macros.
 #[proc_macro_attribute]
 pub fn teilbar_ext_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
     trait_macro::expand(attr, item)

@@ -45,5 +45,7 @@ impl ExtensionBottomPanel for CoreExtensionBottomPanel {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(ExtensionBottomPanelEp);
-    pack.adds(ExtensionBottomPanelEp, || CoreExtensionBottomPanel);
+    pack.adds(ExtensionBottomPanelEp, || {
+        std::sync::Arc::new(CoreExtensionBottomPanel)
+    });
 }

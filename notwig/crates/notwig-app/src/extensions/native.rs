@@ -144,9 +144,10 @@ impl ExtensionManager {
             return Vec::new();
         };
         let cx = runtime.context();
-        cx.extensions(CommandKey(""))
-            .into_iter()
-            .filter_map(|handle| handle.descriptor().ok())
+        let handles = cx.extensions(CommandKey(""));
+        handles
+            .iter()
+            .filter_map(|handle| handle.descriptor(&cx).ok())
             .collect()
     }
 
@@ -155,9 +156,10 @@ impl ExtensionManager {
             return Vec::new();
         };
         let cx = runtime.context();
-        cx.extensions(notwig_ext_core::AudioSubEditorKey(""))
-            .into_iter()
-            .filter_map(|handle| handle.descriptor().ok())
+        let handles = cx.extensions(notwig_ext_core::AudioSubEditorKey(""));
+        handles
+            .iter()
+            .filter_map(|handle| handle.descriptor(&cx).ok())
             .collect()
     }
 
@@ -171,11 +173,12 @@ impl ExtensionManager {
             .as_ref()
             .ok_or_else(|| "Extension host is not loaded.".to_owned())?;
         let cx = runtime.context();
-        for handle in cx.extensions(CommandKey("")) {
-            let descriptor = handle.descriptor().map_err(|error| error.to_string())?;
+        let handles = cx.extensions(CommandKey(""));
+        for handle in &handles {
+            let descriptor = handle.descriptor(&cx).map_err(|error| error.to_string())?;
             if descriptor.id == id {
                 return handle
-                    .execute(context.clone())
+                    .execute(&cx, context.clone())
                     .map_err(|error| error.to_string());
             }
         }
@@ -193,10 +196,9 @@ impl ExtensionManager {
             .runtime
             .as_ref()
             .ok_or_else(|| "Extension host is not loaded.".to_owned())?;
-        teilbar_runtime
-            .context()
-            .extension(notwig_ui::AppEp)
-            .draw(ui, ctx, doc, runtime)
+        let cx = teilbar_runtime.context();
+        cx.extension(notwig_ui::AppEp)
+            .draw(&cx, ui, ctx, doc, runtime)
             .map_err(|error| error.to_string())
     }
 

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use crate::catalog::{CatalogEntry, ExtensionCatalog};
+use crate::catalog::{CatalogEntry, CatalogEntrySnapshot, ExtensionCatalog};
 use crate::extension_point::ExtensionPoint;
 use crate::registration::{ExtensionPointDescriptor, TypedInterfaceDescriptor};
 use crate::rpc::RegistrationError;
@@ -55,7 +55,7 @@ impl Extension {
         Arc::new(self)
     }
 
-    /// Returns the direct typed handle catalog.
+    /// Returns the catalog of direct trait implementations.
     #[must_use]
     pub fn catalog(&self) -> Arc<ExtensionCatalog> {
         Arc::clone(&self.catalog)
@@ -81,44 +81,38 @@ impl Extension {
     }
 
     /// Registers one typed implementation on `point`.
-    pub fn register_extension<P, I>(
+    pub fn register_extension<P>(
         &mut self,
         point: P,
-        instance: I,
+        implementation: Arc<P::Interface>,
     ) -> Result<(), RegistrationError>
     where
         P: ExtensionPoint,
-        I: Into<P::Instance<I>>,
-        P::Instance<I>: Into<P::Handle>,
     {
         let index = self.next_implementation.fetch_add(1, Ordering::Relaxed) + 1;
-        let implementation_id = format!("{}#{index}", std::any::type_name::<I>());
-        self.register_extension_with_id(point, implementation_id, instance)
+        let implementation_id = format!("{}#{index}", std::any::type_name::<P::Interface>());
+        self.register_extension_with_id(point, implementation_id, implementation)
     }
 
     /// Registers one typed implementation under an explicit stable id.
-    pub fn register_extension_with_id<P, I>(
+    pub fn register_extension_with_id<P>(
         &mut self,
         point: P,
         implementation_id: impl Into<String>,
-        instance: I,
+        implementation: Arc<P::Interface>,
     ) -> Result<(), RegistrationError>
     where
         P: ExtensionPoint,
-        I: Into<P::Instance<I>>,
-        P::Instance<I>: Into<P::Handle>,
     {
         let implementation_id = implementation_id.into();
-        let instance: P::Instance<I> = instance.into();
-        let handle = point.create_handle(instance);
-        self.register_handle(point, implementation_id, handle)
+        self.register_interface(point, implementation_id, implementation)
     }
 
-    pub(crate) fn register_handle<P: ExtensionPoint>(
+    fn register_interface<P: ExtensionPoint>(
         &mut self,
         point: P,
         implementation_id: String,
-        handle: P::Handle,
+        implementation: Arc<P::Interface>,
     ) -> Result<(), RegistrationError> {
         let point_id = point.target_id();
         if P::all_target_id().is_some() && self.catalog.count(&point_id) > 0 {
@@ -129,11 +123,15 @@ impl Extension {
         let families = P::all_target_id().into_iter().collect();
         self.catalog.add_erased(CatalogEntry {
             point_id,
+            declared_point_id: P::id(),
             implementation_id,
             hash: P::HASH,
             abi_version: P::ABI_VERSION,
             families,
-            handle: Arc::new(handle),
+            owner_key: None,
+            owner_id: String::new(),
+            owner_name: String::new(),
+            interface: Arc::new(implementation),
         });
         Ok(())
     }
@@ -156,9 +154,20 @@ impl Extension {
         self.catalog
             .entries()
             .into_iter()
-            .map(|(point, implementation_id, hash, abi_version, families)| {
+            .map(|entry| {
+                let CatalogEntrySnapshot {
+                    point_id,
+                    implementation_id,
+                    hash,
+                    abi_version,
+                    families,
+                    declared_point_id: _,
+                    owner_key: _,
+                    owner_id: _,
+                    owner_name: _,
+                } = entry;
                 TypedInterfaceDescriptor {
-                    point,
+                    point: point_id,
                     implementation_id,
                     hash,
                     abi_version,

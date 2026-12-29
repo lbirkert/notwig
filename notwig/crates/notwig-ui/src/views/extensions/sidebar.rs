@@ -43,5 +43,5 @@ impl Sidebar for CoreSidebar {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(SidebarEp);
-    pack.adds(SidebarEp, || CoreSidebar);
+    pack.adds(SidebarEp, || std::sync::Arc::new(CoreSidebar));
 }

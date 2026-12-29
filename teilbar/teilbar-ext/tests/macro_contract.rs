@@ -35,7 +35,6 @@ fn context(extension: &Extension) -> ExtensionContext {
         extension.catalog(),
         StateStore::default(),
         ExtensionPlatform::current(),
-        None,
     )
 }
 
@@ -43,7 +42,7 @@ fn context(extension: &Extension) -> ExtensionContext {
 fn macro_contract_round_trip() {
     let mut extension = Extension::new();
     extension
-        .register_extension(EchoPoint, Echoer)
+        .register_extension(EchoPoint, Arc::new(Echoer))
         .expect("matching contract");
     let extension = Arc::new(extension);
     let reply = context(&extension)
@@ -57,16 +56,16 @@ fn macro_contract_round_trip() {
 fn keyed_contract_round_trip() {
     let mut extension = Extension::new();
     extension
-        .register_extension(EchoKey("echo.one"), Echoer)
+        .register_extension(EchoKey("echo.one"), Arc::new(Echoer))
         .expect("first key");
     extension
-        .register_extension(EchoKey("echo.two"), Echoer)
+        .register_extension(EchoKey("echo.two"), Arc::new(Echoer))
         .expect("second key");
     let extension = Arc::new(extension);
     let cx = context(&extension);
     let handles = cx.extensions(EchoKey(""));
     assert_eq!(handles.len(), 2);
-    for handle in handles {
+    for handle in &handles {
         assert_eq!(handle.echo("twice".into()).expect("echo"), "twice");
     }
 }

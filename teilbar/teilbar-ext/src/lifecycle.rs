@@ -61,12 +61,10 @@ impl ExtensionPack {
     }
 
     /// Adds one implementation of `point` using `factory`.
-    pub fn adds<P, F, I>(&mut self, point: P, factory: F)
+    pub fn adds<P, F>(&mut self, point: P, factory: F)
     where
         P: ExtensionPoint + 'static,
-        F: FnOnce() -> I + Send + 'static,
-        I: Into<P::Instance<I>>,
-        P::Instance<I>: Into<P::Handle> + 'static,
+        F: FnOnce() -> Arc<P::Interface> + Send + 'static,
     {
         let target = point.target_id();
         let declared = P::all_target_id().unwrap_or_else(|| target.clone());
@@ -94,12 +92,10 @@ impl ExtensionPack {
     }
 
     /// Clears `point` and contributes the implementation from `factory`.
-    pub fn replaces<P, F, I>(&mut self, point: P, factory: F)
+    pub fn replaces<P, F>(&mut self, point: P, factory: F)
     where
         P: ExtensionPoint + 'static,
-        F: FnOnce() -> I + Send + 'static,
-        I: Into<P::Instance<I>>,
-        P::Instance<I>: Into<P::Handle> + 'static,
+        F: FnOnce() -> Arc<P::Interface> + Send + 'static,
     {
         self.clears(point);
         self.adds(point, factory);

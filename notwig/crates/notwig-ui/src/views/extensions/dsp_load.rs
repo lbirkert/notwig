@@ -45,5 +45,5 @@ impl DspLoad for CoreDspLoad {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(DspLoadEp);
-    pack.adds(DspLoadEp, || CoreDspLoad);
+    pack.adds(DspLoadEp, || std::sync::Arc::new(CoreDspLoad));
 }

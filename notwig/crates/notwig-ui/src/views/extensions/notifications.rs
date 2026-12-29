@@ -45,5 +45,5 @@ impl Notifications for CoreNotifications {
 
 pub(super) fn load(pack: &mut ExtensionPack) {
     pack.defines(NotificationsEp);
-    pack.adds(NotificationsEp, || CoreNotifications);
+    pack.adds(NotificationsEp, || std::sync::Arc::new(CoreNotifications));
 }

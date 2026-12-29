@@ -5,9 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use teilbar_ext::{
-    DeviceDescriptor, Extension, ExtensionCallTrace, ExtensionCatalog, ExtensionContext,
-    ExtensionPack, ExtensionPackConfig, ExtensionPlatform, ExtensionPointDescriptor, PackStatus,
-    SharedDevice, StateStore,
+    DeviceDescriptor, Extension, ExtensionCatalog, ExtensionContext, ExtensionPack,
+    ExtensionPackConfig, ExtensionPlatform, ExtensionPointDescriptor, PackStatus, SharedDevice,
+    StateStore,
 };
 
 use crate::error::ExtensionError;
@@ -64,6 +64,7 @@ pub struct ExtensionInfo {
 
 struct Source {
     name: String,
+    extension_id: String,
     extension: Arc<Extension>,
     key: ExtensionKey,
 }
@@ -119,6 +120,7 @@ impl RuntimeBuilder {
         let key = self.key();
         self.sources.push(Source {
             name: config.name.to_owned(),
+            extension_id: config.id.to_owned(),
             extension: Arc::new(pack.into_runtime()),
             key,
         });
@@ -162,7 +164,12 @@ impl RuntimeBuilder {
             for replaced in source.extension.declared_replaces() {
                 root.remove_point(&replaced);
             }
-            root.merge_from(&source.extension.catalog());
+            root.merge_from_owned(
+                &source.extension.catalog(),
+                source.key.get(),
+                &source.extension_id,
+                &source.name,
+            );
             source.extension.initialize_states(&self.state);
         }
 
@@ -240,7 +247,6 @@ impl RuntimeBuilder {
             infos,
             points: points.into_values().collect(),
             devices,
-            trace: Arc::new(ExtensionCallTrace::default()),
         })
     }
 }
@@ -253,7 +259,6 @@ pub struct Runtime {
     infos: Vec<ExtensionInfo>,
     points: Vec<ExtensionPointDescriptor>,
     devices: BTreeMap<String, SharedDevice>,
-    trace: Arc<ExtensionCallTrace>,
 }
 
 impl Runtime {
@@ -294,14 +299,7 @@ impl Runtime {
             Arc::clone(&self.catalog),
             self.state.clone(),
             ExtensionPlatform::current(),
-            Some(Arc::clone(&self.trace)),
         )
-    }
-
-    /// Returns the shared per-frame extension call trace.
-    #[must_use]
-    pub fn call_trace(&self) -> Arc<ExtensionCallTrace> {
-        Arc::clone(&self.trace)
     }
 
     /// Returns all registered real-time device descriptors.

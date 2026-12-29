@@ -10,4 +10,3 @@
 - [Direct In-Process Calls](in-process.md)
 - [Dependency Solver](dependency-solver.md)
 - [Shared State](shared-state.md)
-- [Call Tracing](call-tracing.md)
