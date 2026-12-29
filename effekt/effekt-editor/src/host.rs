@@ -59,7 +59,7 @@ impl WindowHost {
     /// # Errors
     /// Currently infallible on macOS.
     pub fn with_options(options: WindowHostOptions) -> Result<Self> {
-        crate::appkit::prepare_appkit();
+        crate::appkit::prepare_appkit(options.background);
         Ok(Self {
             background: options.background,
         })

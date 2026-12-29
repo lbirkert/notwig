@@ -5,7 +5,7 @@ use objc2::msg_send;
 use objc2::runtime::{AnyClass, AnyObject};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
-pub fn prepare_appkit() {
+pub fn prepare_appkit(background: bool) {
     let Some(app_class) = AnyClass::get(c"NSApplication") else {
         return;
     };
@@ -14,25 +14,61 @@ pub fn prepare_appkit() {
         if app.is_null() {
             return;
         }
-        // Accessory keeps the helper out of the Dock while still allowing
-        // plugin windows to become key and receive events.
-        let _: bool = msg_send![app, setActivationPolicy: 1isize];
+        // The activation policy must be chosen before finishLaunching. Switching
+        // from accessory to regular afterwards leaves window controls visible
+        // but non-interactive on unbundled helper processes.
+        let policy = if background { 1isize } else { 0isize };
+        let _: bool = msg_send![app, setActivationPolicy: policy];
         let _: () = msg_send![app, finishLaunching];
     }
 }
 
 pub fn pump_appkit() {
-    let Some(run_loop_class) = AnyClass::get(c"NSRunLoop") else {
+    let Some(app_class) = AnyClass::get(c"NSApplication") else {
         return;
     };
     let Some(date_class) = AnyClass::get(c"NSDate") else {
         return;
     };
+    let Some(string_class) = AnyClass::get(c"NSString") else {
+        return;
+    };
     unsafe {
-        let run_loop: *mut AnyObject = msg_send![run_loop_class, currentRunLoop];
-        let date: *mut AnyObject = msg_send![date_class, dateWithTimeIntervalSinceNow: 0.008_f64];
-        if !run_loop.is_null() && !date.is_null() {
-            let _: () = msg_send![run_loop, runUntilDate: date];
+        let app: *mut AnyObject = msg_send![app_class, sharedApplication];
+        if app.is_null() {
+            return;
+        }
+        let mode: *mut AnyObject =
+            msg_send![string_class, stringWithUTF8String: c"NSDefaultRunLoopMode".as_ptr()];
+        let past: *mut AnyObject = msg_send![date_class, distantPast];
+        if !mode.is_null() && !past.is_null() {
+            // NSRunLoop alone never drains NSApplication's event queue. Send
+            // queued events through NSApplication so window controls and plugin
+            // views receive mouse and keyboard input.
+            for _ in 0..256 {
+                let event: *mut AnyObject = msg_send![
+                    app,
+                    nextEventMatchingMask: usize::MAX,
+                    untilDate: past,
+                    inMode: mode,
+                    dequeue: true
+                ];
+                if event.is_null() {
+                    break;
+                }
+                let _: () = msg_send![app, sendEvent: event];
+            }
+            let _: () = msg_send![app, updateWindows];
+        }
+    }
+    if let Some(run_loop_class) = AnyClass::get(c"NSRunLoop") {
+        unsafe {
+            let run_loop: *mut AnyObject = msg_send![run_loop_class, currentRunLoop];
+            let date: *mut AnyObject =
+                msg_send![date_class, dateWithTimeIntervalSinceNow: 0.004_f64];
+            if !run_loop.is_null() && !date.is_null() {
+                let _: () = msg_send![run_loop, runUntilDate: date];
+            }
         }
     }
 }
@@ -54,30 +90,6 @@ pub(super) fn activate_app() {
         let app: *mut AnyObject = msg_send![app_class, sharedApplication];
         if !app.is_null() {
             let _: () = msg_send![app, activateIgnoringOtherApps: true];
-        }
-    }
-}
-
-pub(super) fn set_activation_policy_regular() {
-    let Some(app_class) = AnyClass::get(c"NSApplication") else {
-        return;
-    };
-    unsafe {
-        let app: *mut AnyObject = msg_send![app_class, sharedApplication];
-        if !app.is_null() {
-            let _: bool = msg_send![app, setActivationPolicy: 0isize];
-        }
-    }
-}
-
-pub(super) fn set_activation_policy_accessory() {
-    let Some(app_class) = AnyClass::get(c"NSApplication") else {
-        return;
-    };
-    unsafe {
-        let app: *mut AnyObject = msg_send![app_class, sharedApplication];
-        if !app.is_null() {
-            let _: bool = msg_send![app, setActivationPolicy: 1isize];
         }
     }
 }
@@ -145,10 +157,6 @@ pub(super) unsafe fn create_window(
     const RESIZABLE: usize = 1 << 3;
     const NONACTIVATING_PANEL: usize = 1 << 7;
     if !background {
-        // Create interactive editor windows as regular app windows so AppKit
-        // includes and enables the standard close/minimize/zoom controls and
-        // delivers mouse/keyboard events normally.
-        set_activation_policy_regular();
         activate_app();
     }
     let class_name = if background { c"NSPanel" } else { c"NSWindow" };
@@ -184,7 +192,8 @@ pub(super) unsafe fn create_window(
     }
     unsafe {
         let _: () = msg_send![window, setReleasedWhenClosed: false];
-        let _: () = msg_send![window, setLevel: if background { 3isize } else { 0isize }];
+        // Plugin editors float above the host application's normal windows.
+        let _: () = msg_send![window, setLevel: 3isize];
         let _: () = msg_send![window, setHidesOnDeactivate: false];
         let _: () = msg_send![window, setIgnoresMouseEvents: background];
         let _: () = msg_send![window, setAcceptsMouseMovedEvents: !background];

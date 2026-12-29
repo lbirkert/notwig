@@ -11,10 +11,7 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject};
 use objc2_app_kit::{NSEvent, NSEventMask, NSEventType};
 
-use crate::appkit::{
-    activate_app, enable_window_controls, key_window, set_activation_policy_accessory,
-    set_activation_policy_regular,
-};
+use crate::appkit::{activate_app, enable_window_controls, key_window};
 
 static PLUGIN_WINDOWS: Mutex<BTreeSet<usize>> = Mutex::new(BTreeSet::new());
 pub(crate) static PLAYBACK_TOGGLE_PENDING: AtomicBool = AtomicBool::new(false);
@@ -39,9 +36,6 @@ pub(crate) fn register_plugin_window(window: *mut AnyObject) {
         first
     };
     if first {
-        // A regular activation policy lets the accessory engine process own key
-        // windows and traffic-light controls while plugin editors are open.
-        set_activation_policy_regular();
         activate_app();
     }
     install_space_monitor();
@@ -57,7 +51,6 @@ pub(crate) fn unregister_plugin_window(window: *mut AnyObject) {
     };
     if empty {
         remove_space_monitor();
-        set_activation_policy_accessory();
     }
 }
 
