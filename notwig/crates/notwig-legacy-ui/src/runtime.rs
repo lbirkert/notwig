@@ -53,6 +53,7 @@ pub struct RuntimeView {
     pub recent_projects: Vec<RecentProjectView>,
     pub project_picker: Option<ProjectPickerView>,
     pub recovery: Option<RecoveryView>,
+    pub open_plugin_editors: BTreeSet<DeviceId>,
 }
 
 impl Default for RuntimeView {
@@ -93,6 +94,7 @@ impl Default for RuntimeView {
             recent_projects: Vec::new(),
             project_picker: None,
             recovery: None,
+            open_plugin_editors: BTreeSet::new(),
         }
     }
 }

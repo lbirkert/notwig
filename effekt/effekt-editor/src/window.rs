@@ -122,6 +122,8 @@ mod imp {
             } else {
                 activate_app();
                 unsafe {
+                    let _: () =
+                        msg_send![window, makeKeyAndOrderFront: ptr::null_mut::<AnyObject>()];
                     let _: () = msg_send![window, makeKeyWindow];
                     enable_window_controls(window);
                 }

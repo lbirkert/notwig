@@ -512,6 +512,19 @@ impl NotwigApp {
                 let _ = self.report(result);
             }
             UiIntent::OpenPluginWindow { device_id } => self.open_plugin_window(device_id),
+            UiIntent::ClosePluginWindow { device_id } => {
+                #[cfg(not(target_arch = "wasm32"))]
+                if let Some(audio) = &self.audio {
+                    audio.close_editor(device_id);
+                }
+                #[cfg(target_arch = "wasm32")]
+                {
+                    let _ = device_id;
+                    self.notify_error(
+                        "Native plugin editors are not available in the browser.".into(),
+                    );
+                }
+            }
             UiIntent::MoveDevice {
                 device_id,
                 to_chain,

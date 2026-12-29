@@ -496,6 +496,7 @@ impl NotwigApp {
             extension_index_loaded: self.extensions.index_loaded(),
             recent_projects: self.recent_projects.clone(),
             project_picker,
+            open_plugin_editors: self.open_plugin_editors.clone(),
             #[cfg(not(target_arch = "wasm32"))]
             recovery: self.recovery_view(),
             #[cfg(target_arch = "wasm32")]

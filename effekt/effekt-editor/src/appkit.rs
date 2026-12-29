@@ -90,6 +90,7 @@ pub(super) unsafe fn enable_window_controls(window: *mut AnyObject) {
         let control: *mut AnyObject = unsafe { msg_send![window, standardWindowButton: button] };
         if !control.is_null() {
             unsafe {
+                let _: () = msg_send![control, setHidden: false];
                 let _: () = msg_send![control, setEnabled: true];
             }
         }
@@ -143,6 +144,13 @@ pub(super) unsafe fn create_window(
     const MINIATURIZABLE: usize = 1 << 2;
     const RESIZABLE: usize = 1 << 3;
     const NONACTIVATING_PANEL: usize = 1 << 7;
+    if !background {
+        // Create interactive editor windows as regular app windows so AppKit
+        // includes and enables the standard close/minimize/zoom controls and
+        // delivers mouse/keyboard events normally.
+        set_activation_policy_regular();
+        activate_app();
+    }
     let class_name = if background { c"NSPanel" } else { c"NSWindow" };
     let window_class = AnyClass::get(class_name)
         .ok_or_else(|| Error::Other(format!("{class_name:?} is unavailable")))?;
@@ -176,12 +184,15 @@ pub(super) unsafe fn create_window(
     }
     unsafe {
         let _: () = msg_send![window, setReleasedWhenClosed: false];
-        let _: () = msg_send![window, setLevel: 3isize];
+        let _: () = msg_send![window, setLevel: if background { 3isize } else { 0isize }];
         let _: () = msg_send![window, setHidesOnDeactivate: false];
+        let _: () = msg_send![window, setIgnoresMouseEvents: background];
+        let _: () = msg_send![window, setAcceptsMouseMovedEvents: !background];
         if background {
             let _: () = msg_send![window, setFloatingPanel: true];
             let _: () = msg_send![window, setBecomesKeyOnlyIfNeeded: true];
-            let _: () = msg_send![window, setIgnoresMouseEvents: true];
+        } else {
+            let _: () = msg_send![window, setBecomesKeyOnlyIfNeeded: false];
         }
     }
     if let Ok(title) = CString::new(title)

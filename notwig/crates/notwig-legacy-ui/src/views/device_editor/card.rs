@@ -184,18 +184,32 @@ impl NotwigUi {
                 egui::pos2(rect.center().x, rect.bottom() - 15.0),
                 Vec2::splat(18.0),
             );
+            let window_open = runtime.open_plugin_editors.contains(&device.id);
             let window = ui
                 .interact(
                     window_rect,
                     Id::new(("device-window", device.id)),
                     Sense::click(),
                 )
-                .on_hover_text("Open plugin window");
-            let color = if window.hovered() {
+                .on_hover_text(if window_open {
+                    "Close plugin window"
+                } else {
+                    "Open plugin window"
+                });
+            let color = if window_open {
+                theme::ACCENT
+            } else if window.hovered() {
                 Color32::WHITE
             } else {
                 theme::TEXT_MUTED
             };
+            if window_open {
+                painter.rect_filled(
+                    window_rect,
+                    CornerRadius::same(4),
+                    Color32::from_rgba_unmultiplied(255, 154, 46, 38),
+                );
+            }
             crate::icons::paint(
                 painter,
                 window_rect,
@@ -204,9 +218,15 @@ impl NotwigUi {
             );
             if window.clicked() {
                 window_clicked = true;
-                self.emit(UiIntent::OpenPluginWindow {
-                    device_id: device.id,
-                });
+                if window_open {
+                    self.emit(UiIntent::ClosePluginWindow {
+                        device_id: device.id,
+                    });
+                } else {
+                    self.emit(UiIntent::OpenPluginWindow {
+                        device_id: device.id,
+                    });
+                }
             }
         }
         if response.double_clicked() && !power.clicked() && !window_clicked {
