@@ -7,3 +7,4 @@ target
 /notwig/docs/extensions/
 /notwig/crates/notwig-truce-rack/**/target
 /notwig/crates/notwig-truce-rack/**/Cargo.lock
+core.*
