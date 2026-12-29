@@ -31,6 +31,13 @@ pub(super) enum WorkerCommand {
 
 type BuildReceiver = mpsc::Receiver<Result<Box<notwig_engine::PreparedRuntime>, String>>;
 
+pub(super) enum MainJob {
+    Build {
+        build: WireBuild,
+        result: mpsc::Sender<Result<Box<notwig_engine::PreparedRuntime>, String>>,
+    },
+}
+
 struct PendingBuild {
     generation: u64,
     started: Instant,
@@ -40,27 +47,30 @@ struct PendingBuild {
 pub(super) struct EngineWorker {
     control: EngineControl,
     service: Option<AudioService>,
-    monitors: Arc<MonitorRegistry>,
     replies: mpsc::Sender<EngineReply>,
     input_routes: Vec<(notwig_core::TrackId, u16)>,
     recording: Option<RecordingSession>,
     build_receiver: Option<PendingBuild>,
     queued_build: Option<WireBuild>,
     build_generation: u64,
+    main_jobs: mpsc::Sender<MainJob>,
 }
 
 impl EngineWorker {
-    pub(super) fn new(replies: mpsc::Sender<EngineReply>, monitors: Arc<MonitorRegistry>) -> Self {
+    pub(super) fn new(
+        replies: mpsc::Sender<EngineReply>,
+        main_jobs: mpsc::Sender<MainJob>,
+    ) -> Self {
         Self {
             control: EngineControl::new(),
             service: None,
-            monitors,
             replies,
             input_routes: Vec::new(),
             recording: None,
             build_receiver: None,
             queued_build: None,
             build_generation: 0,
+            main_jobs,
         }
     }
 
@@ -157,17 +167,17 @@ impl EngineWorker {
         let generation = self.build_generation;
         tracing::debug!("audio engine host building runtime");
         let (sender, receiver) = mpsc::channel();
-        let monitors = Arc::clone(&self.monitors);
-        let spawned = std::thread::Builder::new()
-            .name("notwig-engine-loader".into())
-            .spawn(move || {
-                let result = build_runtime(build, monitors);
-                let _ = sender.send(result);
-            });
-        if let Err(error) = spawned {
-            let _ = self.replies.send(EngineReply::BuildFinished(Err(format!(
-                "start engine loader: {error}"
-            ))));
+        if self
+            .main_jobs
+            .send(MainJob::Build {
+                build,
+                result: sender,
+            })
+            .is_err()
+        {
+            let _ = self.replies.send(EngineReply::BuildFinished(Err(
+                "engine main thread stopped".into(),
+            )));
             return;
         }
         self.build_receiver = Some(PendingBuild {
@@ -356,7 +366,7 @@ impl EngineWorker {
     }
 }
 
-fn build_runtime(
+pub(super) fn build_runtime(
     build: WireBuild,
     monitors: Arc<MonitorRegistry>,
 ) -> Result<Box<notwig_engine::PreparedRuntime>, String> {

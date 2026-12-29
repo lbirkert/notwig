@@ -7,13 +7,14 @@ use notwig_core::dsp::MonitorRegistry;
 
 use super::editor::{EditorCommand, EditorHost};
 use super::protocol::{EngineReply, EngineRequest, PROTOCOL_VERSION, read_frame, write_frame};
-use super::worker::{EngineWorker, WorkerCommand};
+use super::worker::{EngineWorker, MainJob, WorkerCommand, build_runtime};
 
 pub(crate) fn run_engine_host() -> Result<(), String> {
     tracing::debug!("audio engine host starting");
     let running = Arc::new(AtomicBool::new(true));
     let (worker_tx, worker_rx) = mpsc::channel();
     let (editor_tx, editor_rx) = mpsc::channel();
+    let (main_tx, main_rx) = mpsc::channel::<MainJob>();
     let (reply_tx, reply_rx) = mpsc::channel();
     let monitors = Arc::new(MonitorRegistry::default());
 
@@ -30,11 +31,10 @@ pub(crate) fn run_engine_host() -> Result<(), String> {
         .map_err(|error| format!("start engine IPC writer: {error}"))?;
 
     let worker_replies = reply_tx.clone();
-    let worker_monitors = Arc::clone(&monitors);
     let _worker = std::thread::Builder::new()
         .name("notwig-engine-worker".into())
         .spawn(move || {
-            EngineWorker::new(worker_replies, worker_monitors).run(worker_rx);
+            EngineWorker::new(worker_replies, main_tx).run(worker_rx);
         })
         .map_err(|error| format!("start engine worker: {error}"))?;
 
@@ -150,7 +150,7 @@ pub(crate) fn run_engine_host() -> Result<(), String> {
         })
         .map_err(|error| format!("start engine IPC reader: {error}"))?;
 
-    let mut editors = EditorHost::new(reply_tx.clone(), monitors);
+    let mut editors = EditorHost::new(reply_tx.clone(), Arc::clone(&monitors));
     while running.load(Ordering::Relaxed) {
         while let Ok(command) = editor_rx.try_recv() {
             match command {
@@ -171,6 +171,17 @@ pub(crate) fn run_engine_host() -> Result<(), String> {
                 EditorCommand::Shutdown => {
                     editors.close_all();
                     running.store(false, Ordering::SeqCst);
+                }
+            }
+        }
+        while let Ok(job) = main_rx.try_recv() {
+            match job {
+                MainJob::Build { build, result } => {
+                    // Plugin instantiation must stay on the process main thread:
+                    // several plugin UIs (e.g. Qt-based ones) create their native
+                    // application/platform integration when the plugin loads.
+                    let result_value = build_runtime(build, Arc::clone(&monitors));
+                    let _ = result.send(result_value);
                 }
             }
         }

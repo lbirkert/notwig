@@ -222,19 +222,35 @@ pub(super) unsafe fn normalize_editor_subviews(
         return;
     }
     let count: usize = unsafe { msg_send![subviews, count] };
+    let bounds: NSRect = unsafe { msg_send![content, bounds] };
+    let content_height = bounds.size.height;
+    let flipped: bool = unsafe { msg_send![content, isFlipped] };
+    let mut dominant: Option<(*mut AnyObject, NSRect, f64)> = None;
     for index in 0..count {
         let subview: *mut AnyObject = unsafe { msg_send![subviews, objectAtIndex: index] };
         if subview.is_null() {
             continue;
         }
-        let mut frame: NSRect = unsafe { msg_send![subview, frame] };
-        // Cover the content area (or match it closely). Views that are
-        // slightly larger than the content bounds should also start at the
-        // origin so their top-left is not shifted off by a stale frame origin.
-        let width_covers = frame.size.width >= f64::from(width) - 2.0;
-        let height_covers = frame.size.height >= f64::from(height) - 2.0;
-        if width_covers && height_covers && (frame.origin.x != 0.0 || frame.origin.y != 0.0) {
-            frame.origin = NSPoint::new(0.0, 0.0);
+        let frame: NSRect = unsafe { msg_send![subview, frame] };
+        let width_covers = frame.size.width >= f64::from(width) * 0.5 - 2.0;
+        let height_sane = frame.size.height >= f64::from(height) * 0.25;
+        let area = frame.size.width * frame.size.height;
+        if width_covers && height_sane && dominant.is_none_or(|(_, _, best)| area > best) {
+            dominant = Some((subview, frame, area));
+        }
+    }
+    if let Some((subview, mut frame, _)) = dominant {
+        // AppKit's default coordinate system is bottom-left. Top-align the
+        // dominant plugin view so a shorter view is not anchored to the bottom
+        // (which looks shifted down relative to the window). Plugins whose
+        // view is taller than the content keep their top edge aligned too.
+        let y = if flipped {
+            0.0
+        } else {
+            content_height - frame.size.height
+        };
+        if frame.origin.x != 0.0 || frame.origin.y != y {
+            frame.origin = NSPoint::new(0.0, y);
             unsafe {
                 let _: () = msg_send![subview, setFrame: frame];
             }

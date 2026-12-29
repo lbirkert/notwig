@@ -698,7 +698,11 @@ impl eframe::App for NotwigApp {
                         value,
                     } => editor_changes.push((device_id, param_id, value)),
                     EngineEvent::EditorTransportToggle => playback_toggle = true,
-                    EngineEvent::InputError(error) | EngineEvent::Error(error) => {
+                    EngineEvent::InputError(error) => {
+                        self.notify_error(error);
+                    }
+                    EngineEvent::Error(error) => {
+                        self.open_plugin_editors.clear();
                         self.notify_error(error);
                     }
                     EngineEvent::RecordingChunk {

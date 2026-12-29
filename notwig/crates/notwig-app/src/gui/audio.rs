@@ -84,6 +84,7 @@ impl NotwigApp {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn restart_audio(&mut self) {
         self.audio = None;
+        self.open_plugin_editors.clear();
         let rate = self.workspace.doc.meta.sample_rate.value();
         match EngineClient::start(rate, &self.audio_settings) {
             Ok(audio) => {
