@@ -8,7 +8,8 @@ through any format wrapper, then hand it to `EditorWindow::open` with a
 
 - activates the plugin with a stereo layout,
 - embeds the plugin's `PluginEditor` view,
-- pumps the editor idle callback and follows its reported size,
+- pumps the editor idle callback; fixed-size editors are locked once and
+  resizable editors follow debounced size changes,
 - maps raw parameter ids to plugin indices in both directions,
 - saves and restores state blobs,
 - exposes Space-key transport toggles, and

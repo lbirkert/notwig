@@ -87,14 +87,23 @@ pub(crate) fn au_parameter_to_rack(
         let s = unsafe { &*info.unitName };
         s.to_string()
     };
+    let raw_span = f64::from(info.maxValue) - f64::from(info.minValue);
+    let rounded_span = raw_span.round();
+    let has_value_strings = info
+        .flags
+        .contains(objc2_audio_toolbox::AudioUnitParameterOptions::Flag_ValuesHaveStrings);
+    let integer_span = (raw_span - rounded_span).abs() <= 1.0e-4
+        && rounded_span >= 1.0
+        && rounded_span <= f64::from(u32::MAX);
+    #[allow(clippy::cast_possible_truncation)]
+    let span_steps = rounded_span.max(0.0).min(f64::from(u32::MAX)) as u32;
     let (step_count, enumerated) = match info.unit {
         objc2_audio_toolbox::AudioUnitParameterUnit::Boolean => (1, false),
-        objc2_audio_toolbox::AudioUnitParameterUnit::Indexed => {
-            let span = (f64::from(info.maxValue) - f64::from(info.minValue)).round();
-            #[allow(clippy::cast_possible_truncation)]
-            let steps = span.max(0.0).min(f64::from(u32::MAX)) as u32;
-            (steps, true)
-        }
+        objc2_audio_toolbox::AudioUnitParameterUnit::Indexed => (span_steps, true),
+        // Some AUs expose discrete/enumerated parameters through the generic
+        // unit but flag their values as having strings. Treat those as
+        // stepped enumerations so hosts do not interpolate between indices.
+        _ if has_value_strings && integer_span => (span_steps, true),
         _ => (0, false),
     };
     let mut flags = au_param_flags_to_rack(info);

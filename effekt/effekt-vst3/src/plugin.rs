@@ -142,14 +142,15 @@ impl Vst3Plugin {
         let ara_supported = crate::ara::factory(&component).is_some();
         #[cfg(not(feature = "ara"))]
         let ara_supported = info.supports_ara;
-        // Do not probe createView() at load time: constructing the editor on
-        // load crashes or hangs several VST3 plugins (for example MiniMeters)
-        // even when the host only wants to process audio. Opening the editor
-        // lazily during GUI capture is the safe path. ARA still reports an
-        // editor unconditionally because it may only create a view after ARA
-        // binding.
-        let _ = ara_supported;
-        info.has_editor = true;
+        // Probe whether a non-ARA controller can create an editor view so
+        // plugins that only implement an audio processor are not reported as
+        // failed GUI captures. ARA still reports an editor unconditionally
+        // because it may only create a view after ARA binding.
+        info.has_editor = if ara_supported {
+            true
+        } else {
+            unsafe { crate::editor::create_editor_view(&controller) }.is_some()
+        };
         #[cfg(feature = "ara")]
         {
             info.supports_ara = ara_supported;

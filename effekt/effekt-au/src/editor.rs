@@ -311,23 +311,11 @@ unsafe fn view_frame(view: &objc2_app_kit::NSView) -> (f64, f64, f64, f64) {
     let extent_reasonable =
         extent_valid && (!frame_valid || (extent_w <= frame_w * 2.0 && extent_h <= frame_h * 2.0));
     if frame_valid {
-        // Trust the real view frame over suspicious Auto Layout/fitting sizes:
-        // some plugins report fitting sizes in the thousands of pixels or a
-        // tiny helper size that would either explode or collapse the window.
-        let mut w = frame_w;
-        let mut h = frame_h;
-        if extent_reasonable {
-            w = w.max(extent_w);
-            h = h.max(extent_h);
-        }
-        if let Some((lw, lh)) = layout_size
-            && lw <= (frame_w * 2.0).min(4096.0)
-            && lh <= (frame_h * 2.0).min(4096.0)
-        {
-            w = w.max(lw);
-            h = h.max(lh);
-        }
-        return (r.origin.x, r.origin.y, w.min(4096.0), h.min(4096.0));
+        // A valid frame is the authoritative editor size. Expanding it from
+        // descendant/fitting sizes can trigger a feedback loop: the host grows
+        // the window to the reported size, the view autoresizes, and the next
+        // layout pass reports a still larger extent.
+        return (r.origin.x, r.origin.y, frame_w, frame_h);
     }
     // Invalid raw frame (0x0 / tiny / huge): use the largest sane reported
     // size, preferring the descendant extent when it looks valid.

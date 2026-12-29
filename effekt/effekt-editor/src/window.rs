@@ -35,6 +35,7 @@ mod imp {
         last_values: BTreeMap<u32, f64>,
         last_poll: Instant,
         window_size: (u32, u32),
+        last_plugin_size: Option<(u32, u32)>,
         sample_rate: f64,
         max_block_size: usize,
         scratch_input: [Vec<f32>; 2],
@@ -97,11 +98,11 @@ mod imp {
                 }
                 return Err(err);
             }
+            editor.show();
             let (plugin_size, resizable) = (
                 editor.size().filter(|(w, h)| *w > 0 && *h > 0),
                 editor.is_resizable(),
             );
-            editor.show();
             let window_size = plugin_size.unwrap_or((760, 560));
             unsafe {
                 lock_window_size(window, window_size, resizable);
@@ -135,6 +136,7 @@ mod imp {
                 last_values,
                 last_poll: Instant::now(),
                 window_size,
+                last_plugin_size: None,
                 sample_rate,
                 max_block_size,
                 scratch_input: std::array::from_fn(|_| vec![0.0; max_block_size]),
@@ -186,13 +188,29 @@ mod imp {
             } else {
                 (None, false)
             };
-            if let Some(size) = plugin_size
-                && size != self.window_size
-            {
-                unsafe {
-                    lock_window_size(self.window, size, resizable);
+            // Fixed-size editors are locked once in `open`. Polling their size
+            // continuously can create a resize feedback loop for plugins whose
+            // auto-layout size grows whenever the window grows. Resizable
+            // editors are only followed after reporting the same new size for
+            // two consecutive frames, which debounces transient layout passes.
+            if let Some(size) = plugin_size {
+                if resizable {
+                    if size == self.window_size {
+                        self.last_plugin_size = None;
+                    } else if self.last_plugin_size == Some(size) {
+                        unsafe {
+                            lock_window_size(self.window, size, resizable);
+                        }
+                        self.window_size = size;
+                        self.last_plugin_size = None;
+                    } else {
+                        self.last_plugin_size = Some(size);
+                    }
+                } else {
+                    self.last_plugin_size = None;
                 }
-                self.window_size = size;
+            } else {
+                self.last_plugin_size = None;
             }
             // Autoresizing during the initial window resize can move a plugin
             // view off-origin. Pin direct editor subviews every frame; this is

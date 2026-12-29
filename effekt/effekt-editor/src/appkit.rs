@@ -228,9 +228,12 @@ pub(super) unsafe fn normalize_editor_subviews(
             continue;
         }
         let mut frame: NSRect = unsafe { msg_send![subview, frame] };
-        let width_matches = (frame.size.width - f64::from(width)).abs() <= 2.0;
-        let height_matches = (frame.size.height - f64::from(height)).abs() <= 2.0;
-        if width_matches && height_matches && (frame.origin.x != 0.0 || frame.origin.y != 0.0) {
+        // Cover the content area (or match it closely). Views that are
+        // slightly larger than the content bounds should also start at the
+        // origin so their top-left is not shifted off by a stale frame origin.
+        let width_covers = frame.size.width >= f64::from(width) - 2.0;
+        let height_covers = frame.size.height >= f64::from(height) - 2.0;
+        if width_covers && height_covers && (frame.origin.x != 0.0 || frame.origin.y != 0.0) {
             frame.origin = NSPoint::new(0.0, 0.0);
             unsafe {
                 let _: () = msg_send![subview, setFrame: frame];
