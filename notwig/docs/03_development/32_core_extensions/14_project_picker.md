@@ -1,6 +1,6 @@
 # Project Picker
 
-Point: `ProjectPickerEp` · Implementation: `CoreProjectPicker`
+Key: `ProjectPickerKey` · Implementation: `CoreProjectPicker`
 
 Modal picker for opening a saved project or choosing a Save As name. It lists
 available projects with loading/error/empty states, supports selecting an

@@ -1,15 +1,11 @@
 //! DSP load window extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait DspLoad {
     fn draw(
         &self,
@@ -21,8 +17,8 @@ pub trait DspLoad {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, DspLoad, count = 1)]
-pub struct DspLoadEp;
+#[teilbar_ext_key(DspLoad)]
+pub struct DspLoadKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreDspLoad;
@@ -44,6 +40,5 @@ impl DspLoad for CoreDspLoad {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(DspLoadEp);
-    pack.adds(DspLoadEp, || std::sync::Arc::new(CoreDspLoad));
+    pack.adds(DspLoadKey, || std::sync::Arc::new(CoreDspLoad));
 }

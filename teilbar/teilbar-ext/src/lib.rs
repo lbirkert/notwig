@@ -56,9 +56,7 @@ pub use state::{ExtensionState, StateMut, StateStore};
 pub use status::{PackInfo, PackSettings, PackStatus};
 
 #[cfg(feature = "macros")]
-pub use teilbar_ext_macros::{
-    teilbar_ext_key, teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
-};
+pub use teilbar_ext_macros::{teilbar_ext_key, teilbar_ext_pack, teilbar_ext_point};
 
 /// Prelude for extension authors.
 pub mod prelude {
@@ -68,7 +66,5 @@ pub mod prelude {
         StateStore,
     };
     #[cfg(feature = "macros")]
-    pub use teilbar_ext_macros::{
-        teilbar_ext_key, teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
-    };
+    pub use teilbar_ext_macros::{teilbar_ext_key, teilbar_ext_pack, teilbar_ext_point};
 }

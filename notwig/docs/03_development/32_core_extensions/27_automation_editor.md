@@ -1,6 +1,6 @@
 # Automation Editor
 
-Point: `AutomationEditorEp` · Implementation: `CoreAutomationEditor`
+Key: `AutomationEditorKey` · Implementation: `CoreAutomationEditor`
 
 The automation editor mirrors the legacy whole-lane editor layout: a 150 px
 header column, a 32 px ruler, and the value-mapped curve area. The header shows

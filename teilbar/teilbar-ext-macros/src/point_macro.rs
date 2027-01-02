@@ -1,5 +1,5 @@
 use proc_macro::TokenStream;
-use quote::{format_ident, quote};
+use quote::quote;
 use syn::{
     Expr, Fields, ItemStruct, Lit, Path, Token, parse::Parse, parse::ParseStream, parse_macro_input,
 };
@@ -15,7 +15,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
 
     let point_ident = &item.ident;
     let trait_path = &args.trait_path;
-    let contract = sibling_path(trait_path, "Contract");
+    let hash = crate::trait_path_hash(trait_path);
     let config = &args.config;
     let local = local_name(point_ident);
     let id = args.id.map_or_else(
@@ -41,8 +41,8 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
             }
             const MIN_COUNT: u32 = #min;
             const MAX_COUNT: ::core::option::Option<u32> = #max;
-            const HASH: u64 = #contract::HASH;
-            const ABI_VERSION: u32 = #contract::ABI_VERSION;
+            const HASH: u64 = #hash;
+            const ABI_VERSION: u32 = 1;
         }
     }
     .into()
@@ -152,12 +152,4 @@ fn local_name(point_ident: &syn::Ident) -> String {
             }
         })
         .collect()
-}
-
-fn sibling_path(path: &Path, suffix: &str) -> Path {
-    let mut path = path.clone();
-    if let Some(segment) = path.segments.last_mut() {
-        segment.ident = format_ident!("{}{}", segment.ident, suffix);
-    }
-    path
 }

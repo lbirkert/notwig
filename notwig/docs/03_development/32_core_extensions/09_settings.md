@@ -1,6 +1,6 @@
 # Settings
 
-Point: `SettingsEp` · Implementation: `CoreSettings`
+Key: `SettingsKey` · Implementation: `CoreSettings`
 
 The settings window is a modal window with a category sidebar and content page.
 Current categories cover audio devices and routing, extension management and

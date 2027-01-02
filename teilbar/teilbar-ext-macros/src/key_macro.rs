@@ -8,10 +8,56 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
         Err(error) => return error.to_compile_error().into(),
     };
     let mut item = parse_macro_input!(item as ItemStruct);
+    let hash = crate::trait_path_hash(&trait_path);
+    let key_ident = item.ident.clone();
+    let trait_path = &trait_path;
+
+    if matches!(item.fields, Fields::Unit) {
+        let (impl_generics, ty_generics, where_clause) = item.generics.split_for_impl();
+        return quote! {
+            #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+            #item
+
+            impl #impl_generics #key_ident #ty_generics #where_clause {
+                /// Stable name of the key family used by bulk lookups.
+                pub const KEY_KIND: &'static str =
+                    ::core::concat!(::core::module_path!(), "::", ::core::stringify!(#key_ident));
+
+                /// Creates the fixed key.
+                #[must_use]
+                pub const fn new() -> Self {
+                    Self
+                }
+            }
+
+            impl #impl_generics ::teilbar_ext::ExtensionPoint for #key_ident #ty_generics #where_clause {
+                type Interface = dyn #trait_path + ::core::marker::Send + ::core::marker::Sync;
+
+                fn id() -> ::std::string::String {
+                    ::std::format!("keykind:{}", Self::KEY_KIND)
+                }
+
+                fn target_id(&self) -> ::std::string::String {
+                    Self::id()
+                }
+
+                fn all_target_id() -> ::core::option::Option<::std::string::String> {
+                    ::core::option::Option::Some(Self::id())
+                }
+
+                const MIN_COUNT: u32 = 1;
+                const MAX_COUNT: ::core::option::Option<u32> = ::core::option::Option::Some(1);
+                const HASH: u64 = #hash;
+                const ABI_VERSION: u32 = 1;
+            }
+        }
+        .into();
+    }
+
     let Fields::Unnamed(fields) = &mut item.fields else {
         return syn::Error::new_spanned(
             &item,
-            "extension keys must be tuple structs with one `&str` field",
+            "extension keys must be unit structs or tuple structs with one `&str` field",
         )
         .to_compile_error()
         .into();
@@ -19,7 +65,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     if fields.unnamed.len() != 1 {
         return syn::Error::new_spanned(
             &item,
-            "extension keys must be tuple structs with one `&str` field",
+            "extension keys must be unit structs or tuple structs with one `&str` field",
         )
         .to_compile_error()
         .into();
@@ -44,10 +90,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
         .into();
     }
 
-    let key_ident = &item.ident;
     let lifetime = &reference.lifetime;
-    let contract = sibling_path(&trait_path, "Contract");
-    let trait_path = &trait_path;
     let (impl_generics, ty_generics, where_clause) = item.generics.split_for_impl();
 
     quote! {
@@ -86,7 +129,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
             }
 
             fn target_id(&self) -> ::std::string::String {
-                ::teilbar_ext::extension_key_target(self.0, #contract::HASH)
+                ::teilbar_ext::extension_key_target(self.0, #hash)
             }
 
             fn all_target_id() -> ::core::option::Option<::std::string::String> {
@@ -95,20 +138,9 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
 
             const MIN_COUNT: u32 = 0;
             const MAX_COUNT: ::core::option::Option<u32> = ::core::option::Option::None;
-            const HASH: u64 = #contract::HASH;
-            const ABI_VERSION: u32 = #contract::ABI_VERSION;
+            const HASH: u64 = #hash;
+            const ABI_VERSION: u32 = 1;
         }
     }
     .into()
-}
-
-fn sibling_path(path: &Path, suffix: &str) -> Path {
-    let mut path = path.clone();
-    if let Some(segment) = path.segments.last_mut() {
-        segment.ident = syn::Ident::new(
-            &format!("{}{}", segment.ident, suffix),
-            segment.ident.span(),
-        );
-    }
-    path
 }

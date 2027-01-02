@@ -1,14 +1,12 @@
 //! Root application extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
 use super::{
-    AppBarEp, ArrangerEp, AudioEditorEp, AutomationEditorEp, CommandPaletteEp, DeviceBrowserEp,
-    DeviceEditorEp, ExtensionBottomPanelEp, MidiEditorEp, OverlaysEp, SidebarEp, StatusBarEp,
-    TopBarEp, UI_PACK, WindowsEp,
+    AppBarKey, ArrangerKey, AudioEditorKey, AutomationEditorKey, CommandPaletteKey,
+    DeviceBrowserKey, DeviceEditorKey, ExtensionBottomPanelKey, MidiEditorKey, OverlaysKey,
+    SidebarKey, StatusBarKey, TopBarKey, WindowsKey,
 };
 use crate::intent::UiIntent;
 use crate::runtime::RuntimeView;
@@ -17,7 +15,6 @@ use crate::state::OpenedEditor;
 use crate::theme;
 
 /// Draws the complete application shell through the named UI extension points.
-#[teilbar_ext_trait]
 pub trait App {
     fn draw(
         &self,
@@ -29,8 +26,8 @@ pub trait App {
     ) -> Result<Vec<UiIntent>, ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, App, count = 1)]
-pub struct AppEp;
+#[teilbar_ext_key(App)]
+pub struct AppKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreApp;
@@ -73,51 +70,51 @@ impl App for CoreApp {
         }
         ui.extension_panel_keyboard = false;
 
-        cx.extension(AppBarEp).draw(cx, ui, ctx, doc, runtime)?;
-        cx.extension(TopBarEp).draw(cx, ui, ctx, doc, runtime)?;
-        cx.extension(StatusBarEp).draw(cx, ui, ctx, doc, runtime)?;
-        cx.extension(SidebarEp).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(AppBarKey).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(TopBarKey).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(StatusBarKey).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(SidebarKey).draw(cx, ui, ctx, doc, runtime)?;
 
         if ui.extension_bottom_panel.is_some() {
-            cx.extension(ExtensionBottomPanelEp)
+            cx.extension(ExtensionBottomPanelKey)
                 .draw(cx, ui, ctx, doc, runtime)?;
         } else {
             match ui.currently_opened {
                 Some(OpenedEditor::DeviceEditor) => {
-                    cx.extension(DeviceEditorEp)
+                    cx.extension(DeviceEditorKey)
                         .draw(cx, ui, ctx, doc, runtime)?;
                 }
                 Some(OpenedEditor::MidiEditor) => {
-                    cx.extension(MidiEditorEp).draw(cx, ui, ctx, doc, runtime)?;
+                    cx.extension(MidiEditorKey)
+                        .draw(cx, ui, ctx, doc, runtime)?;
                 }
                 Some(OpenedEditor::ClipEditor) => {
-                    cx.extension(AudioEditorEp)
+                    cx.extension(AudioEditorKey)
                         .draw(cx, ui, ctx, doc, runtime)?;
                 }
                 Some(OpenedEditor::AutomationEditor) => {
-                    cx.extension(AutomationEditorEp)
+                    cx.extension(AutomationEditorKey)
                         .draw(cx, ui, ctx, doc, runtime)?;
                 }
                 None => {}
             }
         }
 
-        cx.extension(DeviceBrowserEp)
+        cx.extension(DeviceBrowserKey)
             .draw(cx, ui, ctx, doc, runtime)?;
-        cx.extension(CommandPaletteEp)
+        cx.extension(CommandPaletteKey)
             .draw(cx, ui, ctx, doc, runtime)?;
-        cx.extension(ArrangerEp).draw(cx, ui, ctx, doc, runtime)?;
-        let device_editor = cx.extension(DeviceEditorEp);
+        cx.extension(ArrangerKey).draw(cx, ui, ctx, doc, runtime)?;
+        let device_editor = cx.extension(DeviceEditorKey);
         device_editor.draw_drag_preview(cx, ui, ctx, doc, runtime)?;
         device_editor.finish_drag(cx, ui, ctx, doc, runtime)?;
-        cx.extension(WindowsEp).draw(cx, ui, ctx, doc, runtime)?;
-        cx.extension(OverlaysEp).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(WindowsKey).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(OverlaysKey).draw(cx, ui, ctx, doc, runtime)?;
 
         Ok(std::mem::take(&mut ui.intents))
     }
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(AppEp);
-    pack.adds(AppEp, || std::sync::Arc::new(CoreApp));
+    pack.adds(AppKey, || std::sync::Arc::new(CoreApp));
 }

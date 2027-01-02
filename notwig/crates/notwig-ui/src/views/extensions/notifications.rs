@@ -1,15 +1,11 @@
 //! Notifications window extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait Notifications {
     fn draw(
         &self,
@@ -21,8 +17,8 @@ pub trait Notifications {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, Notifications, count = 1)]
-pub struct NotificationsEp;
+#[teilbar_ext_key(Notifications)]
+pub struct NotificationsKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreNotifications;
@@ -44,6 +40,5 @@ impl Notifications for CoreNotifications {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(NotificationsEp);
-    pack.adds(NotificationsEp, || std::sync::Arc::new(CoreNotifications));
+    pack.adds(NotificationsKey, || std::sync::Arc::new(CoreNotifications));
 }

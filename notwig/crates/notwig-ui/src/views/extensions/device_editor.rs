@@ -1,15 +1,11 @@
 //! Device editor extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait DeviceEditor {
     fn draw(
         &self,
@@ -39,8 +35,8 @@ pub trait DeviceEditor {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, DeviceEditor, count = 1)]
-pub struct DeviceEditorEp;
+#[teilbar_ext_key(DeviceEditor)]
+pub struct DeviceEditorKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreDeviceEditor;
@@ -84,6 +80,5 @@ impl DeviceEditor for CoreDeviceEditor {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(DeviceEditorEp);
-    pack.adds(DeviceEditorEp, || std::sync::Arc::new(CoreDeviceEditor));
+    pack.adds(DeviceEditorKey, || std::sync::Arc::new(CoreDeviceEditor));
 }

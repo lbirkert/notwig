@@ -1,15 +1,12 @@
 //! Modal windows composition extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::{DspLoadEp, HelpEp, NotificationsEp, ProjectPickerEp, RenderEp, SettingsEp, UI_PACK};
+use super::{DspLoadKey, HelpKey, NotificationsKey, ProjectPickerKey, RenderKey, SettingsKey};
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait Windows {
     fn draw(
         &self,
@@ -21,8 +18,8 @@ pub trait Windows {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, Windows, count = 1)]
-pub struct WindowsEp;
+#[teilbar_ext_key(Windows)]
+pub struct WindowsKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreWindows;
@@ -36,19 +33,18 @@ impl Windows for CoreWindows {
         doc: &ProjectDoc,
         runtime: &RuntimeView,
     ) -> Result<(), ExtensionError> {
-        cx.extension(SettingsEp).draw(cx, ui, ctx, doc, runtime)?;
-        cx.extension(DspLoadEp).draw(cx, ui, ctx, doc, runtime)?;
-        cx.extension(RenderEp).draw(cx, ui, ctx, doc, runtime)?;
-        cx.extension(ProjectPickerEp)
+        cx.extension(SettingsKey).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(DspLoadKey).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(RenderKey).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(ProjectPickerKey)
             .draw(cx, ui, ctx, doc, runtime)?;
-        cx.extension(NotificationsEp)
+        cx.extension(NotificationsKey)
             .draw(cx, ui, ctx, doc, runtime)?;
-        cx.extension(HelpEp).draw(cx, ui, ctx, doc, runtime)?;
+        cx.extension(HelpKey).draw(cx, ui, ctx, doc, runtime)?;
         Ok(())
     }
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(WindowsEp);
-    pack.adds(WindowsEp, || std::sync::Arc::new(CoreWindows));
+    pack.adds(WindowsKey, || std::sync::Arc::new(CoreWindows));
 }

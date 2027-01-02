@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use teilbar_ext::{
-    ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint, teilbar_ext_pack,
-    teilbar_ext_point, teilbar_ext_trait,
+    ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint, teilbar_ext_key,
+    teilbar_ext_pack, teilbar_ext_point,
 };
 
 #[teilbar_ext_point(PACK, Ping)]
@@ -11,13 +11,15 @@ pub struct LocalPoint;
 #[teilbar_ext_point(PACK, Ping)]
 pub struct SharedPoint;
 
+#[teilbar_ext_key(Ping)]
+pub struct PingKey;
+
 pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
     id: "test.pack",
     name: "Test Pack",
     author: "test",
 };
 
-#[teilbar_ext_trait]
 pub trait Ping {
     fn ping(&self) -> Result<String, ExtensionError>;
 }
@@ -70,5 +72,8 @@ fn pack_registers_additions_and_dependencies() {
 
 #[test]
 fn interface_hash_ignores_the_context_argument() {
-    let _ = <LocalPoint as ExtensionPoint>::HASH;
+    assert_eq!(
+        <LocalPoint as ExtensionPoint>::HASH,
+        <PingKey as ExtensionPoint>::HASH
+    );
 }

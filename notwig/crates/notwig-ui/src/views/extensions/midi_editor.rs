@@ -1,15 +1,11 @@
 //! MIDI editor extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait MidiEditor {
     fn draw(
         &self,
@@ -21,8 +17,8 @@ pub trait MidiEditor {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, MidiEditor, count = 1)]
-pub struct MidiEditorEp;
+#[teilbar_ext_key(MidiEditor)]
+pub struct MidiEditorKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreMidiEditor;
@@ -42,6 +38,5 @@ impl MidiEditor for CoreMidiEditor {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(MidiEditorEp);
-    pack.adds(MidiEditorEp, || std::sync::Arc::new(CoreMidiEditor));
+    pack.adds(MidiEditorKey, || std::sync::Arc::new(CoreMidiEditor));
 }

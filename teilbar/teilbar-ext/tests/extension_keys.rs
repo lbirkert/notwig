@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use teilbar_ext::{
     Extension, ExtensionContext, ExtensionError, ExtensionPackConfig, ExtensionPlatform,
-    StateStore, teilbar_ext_key, teilbar_ext_trait,
+    StateStore, teilbar_ext_key,
 };
 
 pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
@@ -11,7 +11,6 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
     author: "test",
 };
 
-#[teilbar_ext_trait]
 pub trait Greeter {
     fn greet(&self) -> Result<String, ExtensionError>;
 }

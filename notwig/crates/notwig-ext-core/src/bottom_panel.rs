@@ -3,7 +3,6 @@
 use crate::prelude::*;
 
 /// Extension-drawn bottom panel with a validated panel frame.
-#[teilbar_ext_trait]
 pub trait BottomPanel {
     fn descriptor(&self, cx: &ExtensionContext) -> Result<BottomPanelDescriptor, ExtensionError>;
 

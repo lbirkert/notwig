@@ -1,6 +1,6 @@
 # Audio Editor
 
-Point: `AudioEditorEp` · Implementation: `CoreAudioEditor`
+Key: `AudioEditorKey` · Implementation: `CoreAudioEditor`
 
 The audio clip editor follows the legacy layout: a 120 px header column, a 38 px
 ruler, and the waveform/slice lanes below. The header selects the active surface
@@ -15,7 +15,7 @@ curve. Extension surfaces are resolved through `AudioSubEditorKey`.
 
 The editor surface keeps its local navigation and drag state; clip edits are
 emitted as intents. Its bottom region is exposed separately through
-`AudioEditorBottomPanelEp`.
+`AudioEditorKey` (bottom-panel entry).
 
 Reads: `ProjectDoc`, `TransportView`, `WaveformCache`, `AppEditorState`.
 Emits: `SetPlayStart`, `SetClipRange`, `SetClipSlices`, selection and transport

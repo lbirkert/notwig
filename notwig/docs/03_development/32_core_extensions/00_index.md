@@ -1,48 +1,49 @@
 # Core Extensions
 
 Notwig's built-in UI is the `notwig.core` extension pack. Every pane is an
-extension point with a `Core*` implementation; the host only supplies the
-`UiBuilder` root, the shared `StateStore`, intents, and host services. This
-section documents each core extension and the state it owns.
+extension keyed by an extension key with a `Core*` implementation; traits are
+plain Rust traits. The host only supplies the egui root, the shared
+`StateStore`, intents, and host services. This section documents each core
+extension and the state it owns.
 
 The pages describe the current extension boundaries, not a second composition
-system. The app shell calls extension points directly with `cx.extension(...)`;
+system. The app shell calls extensions directly with `cx.extension(...)`;
 panes never reach into another `Core*` implementation.
 
 ## Dependency overview
 
 ```mermaid
 flowchart TB
-  App["AppEp / CoreApp"]
+  App["AppKey / CoreApp"]
 
-  App --> AppBar["AppBarEp"]
-  App --> TopBar["TopBarEp"]
-  App --> StatusBar["StatusBarEp"]
-  App --> Sidebar["SidebarEp"]
-  App --> Arranger["ArrangerEp"]
-  App --> Editors["Editor points"]
-  App --> ExtensionPanel["ExtensionBottomPanelEp"]
-  App --> Palette["CommandPaletteEp"]
-  App --> Windows["WindowsEp"]
+  App --> AppBar["AppBarKey"]
+  App --> TopBar["TopBarKey"]
+  App --> StatusBar["StatusBarKey"]
+  App --> Sidebar["SidebarKey"]
+  App --> Arranger["ArrangerKey"]
+  App --> Editors["Editor keys"]
+  App --> ExtensionPanel["ExtensionBottomPanelKey"]
+  App --> Palette["CommandPaletteKey"]
+  App --> Windows["WindowsKey"]
 
-  Editors --> AudioEditor["AudioEditorEp"]
-  Editors --> MidiEditor["MidiEditorEp"]
-  Editors --> DeviceEditor["DeviceEditorEp"]
-  Editors --> AutomationEditor["AutomationEditorEp"]
+  Editors --> AudioEditor["AudioEditorKey"]
+  Editors --> MidiEditor["MidiEditorKey"]
+  Editors --> DeviceEditor["DeviceEditorKey"]
+  Editors --> AutomationEditor["AutomationEditorKey"]
 
-  AudioEditor --> AudioBottom["AudioEditorBottomPanelEp"]
+  AudioEditor --> AudioBottom["AudioEditorKey (bottom panel)"]
   AudioEditor --> AudioSub["AudioSubEditorKey"]
   DeviceEditor --> DevicePanel["DevicePanelKey"]
   App --> BottomPanel["BottomPanelKey"]
 
-  Windows --> Recovery["RecoveryEp"]
-  Windows --> Browser["DeviceBrowserEp"]
-  Windows --> Notifications["NotificationsEp"]
-  Windows --> Help["HelpEp"]
-  Windows --> DspLoad["DspLoadEp"]
-  Windows --> Render["RenderEp"]
-  Windows --> Settings["SettingsEp"]
-  Windows --> Picker["ProjectPickerEp"]
+  Windows --> Recovery["RecoveryKey"]
+  Windows --> Browser["DeviceBrowserKey"]
+  Windows --> Notifications["NotificationsKey"]
+  Windows --> Help["HelpKey"]
+  Windows --> DspLoad["DspLoadKey"]
+  Windows --> Render["RenderKey"]
+  Windows --> Settings["SettingsKey"]
+  Windows --> Picker["ProjectPickerKey"]
 
   Palette --> Commands["CommandKey / Command catalog"]
   Commands --> Shortcuts["Shortcut dispatch"]
@@ -58,7 +59,7 @@ flowchart TB
 ```
 
 Arrows mean "draws, resolves, or reads". The dependency direction is always
-from the app shell toward the smaller point; state is passed as explicit slice
+from the app shell toward the smaller contract; state is passed as explicit slice
 references, never through an aggregate app-state object at the drawing
 boundary.
 

@@ -1,15 +1,11 @@
 //! Sidebar (info panel) extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait Sidebar {
     fn draw(
         &self,
@@ -21,8 +17,8 @@ pub trait Sidebar {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, Sidebar, count = 1)]
-pub struct SidebarEp;
+#[teilbar_ext_key(Sidebar)]
+pub struct SidebarKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreSidebar;
@@ -42,6 +38,5 @@ impl Sidebar for CoreSidebar {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(SidebarEp);
-    pack.adds(SidebarEp, || std::sync::Arc::new(CoreSidebar));
+    pack.adds(SidebarKey, || std::sync::Arc::new(CoreSidebar));
 }

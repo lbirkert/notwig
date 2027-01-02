@@ -1,15 +1,11 @@
 //! Device browser extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait DeviceBrowser {
     fn draw(
         &self,
@@ -21,8 +17,8 @@ pub trait DeviceBrowser {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, DeviceBrowser, count = 1)]
-pub struct DeviceBrowserEp;
+#[teilbar_ext_key(DeviceBrowser)]
+pub struct DeviceBrowserKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreDeviceBrowser;
@@ -42,6 +38,5 @@ impl DeviceBrowser for CoreDeviceBrowser {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(DeviceBrowserEp);
-    pack.adds(DeviceBrowserEp, || std::sync::Arc::new(CoreDeviceBrowser));
+    pack.adds(DeviceBrowserKey, || std::sync::Arc::new(CoreDeviceBrowser));
 }

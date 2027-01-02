@@ -1,6 +1,6 @@
 # Help
 
-Point: `HelpEp` · Implementation: `CoreHelp`
+Key: `HelpKey` · Implementation: `CoreHelp`
 
 The help window documents the active command catalog and its shortcut bindings.
 It groups commands by category, shows bindings in an accent monospace column, and

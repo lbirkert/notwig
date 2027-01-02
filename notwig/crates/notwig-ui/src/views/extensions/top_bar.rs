@@ -1,15 +1,11 @@
 //! Top toolbar extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait TopBar {
     fn draw(
         &self,
@@ -21,8 +17,8 @@ pub trait TopBar {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, TopBar, count = 1)]
-pub struct TopBarEp;
+#[teilbar_ext_key(TopBar)]
+pub struct TopBarKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreTopBar;
@@ -42,6 +38,5 @@ impl TopBar for CoreTopBar {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(TopBarEp);
-    pack.adds(TopBarEp, || std::sync::Arc::new(CoreTopBar));
+    pack.adds(TopBarKey, || std::sync::Arc::new(CoreTopBar));
 }

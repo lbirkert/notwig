@@ -1,6 +1,6 @@
 # Device Browser
 
-Point: `DeviceBrowserEp` · Implementation: `CoreDeviceBrowser`
+Key: `DeviceBrowserKey` · Implementation: `CoreDeviceBrowser`
 
 Modal browser for adding devices to a chain. It lists installed plugins and
 stock devices from the project runtime, supports search and selection, and

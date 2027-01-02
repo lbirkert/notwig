@@ -1,15 +1,11 @@
 //! Overlay extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait Overlays {
     fn draw(
         &self,
@@ -21,8 +17,8 @@ pub trait Overlays {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, Overlays, count = 1)]
-pub struct OverlaysEp;
+#[teilbar_ext_key(Overlays)]
+pub struct OverlaysKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreOverlays;
@@ -51,6 +47,5 @@ impl Overlays for CoreOverlays {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(OverlaysEp);
-    pack.adds(OverlaysEp, || std::sync::Arc::new(CoreOverlays));
+    pack.adds(OverlaysKey, || std::sync::Arc::new(CoreOverlays));
 }

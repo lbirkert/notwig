@@ -1,6 +1,6 @@
 # Render
 
-Point: `RenderEp` · Implementation: `CoreRender`
+Key: `RenderKey` · Implementation: `CoreRender`
 
 The render window configures mixdown export: file format (WAV, AIFF, FLAC,
 MP3, Ogg Vorbis), bit depth when applicable, dither, normalize, stem export,

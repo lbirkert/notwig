@@ -1,16 +1,12 @@
 //! Arranger extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 use crate::theme;
 
-#[teilbar_ext_trait]
 pub trait Arranger {
     fn draw(
         &self,
@@ -22,8 +18,8 @@ pub trait Arranger {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, Arranger, count = 1)]
-pub struct ArrangerEp;
+#[teilbar_ext_key(Arranger)]
+pub struct ArrangerKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreArranger;
@@ -49,6 +45,5 @@ impl Arranger for CoreArranger {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(ArrangerEp);
-    pack.adds(ArrangerEp, || std::sync::Arc::new(CoreArranger));
+    pack.adds(ArrangerKey, || std::sync::Arc::new(CoreArranger));
 }

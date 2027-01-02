@@ -1,6 +1,6 @@
 //! Named UI extension points for the Notwig shell.
 //!
-//! Each module owns one extension: its trait, point, and core implementation.
+//! Each module owns one extension: its trait, key, and core implementation.
 //! The root `App` extension composes the application exclusively through these
 //! extension handles.
 
@@ -34,29 +34,29 @@ pub mod status_bar;
 pub mod top_bar;
 pub mod windows;
 
-pub use app::{App, AppEp, CoreApp};
-pub use app_bar::{AppBar, AppBarEp, CoreAppBar};
-pub use arranger::{Arranger, ArrangerEp, CoreArranger};
-pub use audio_editor::{AudioEditor, AudioEditorEp, CoreAudioEditor};
-pub use automation_editor::{AutomationEditor, AutomationEditorEp, CoreAutomationEditor};
-pub use command_palette::{CommandPalette, CommandPaletteEp, CoreCommandPalette};
-pub use device_browser::{CoreDeviceBrowser, DeviceBrowser, DeviceBrowserEp};
-pub use device_editor::{CoreDeviceEditor, DeviceEditor, DeviceEditorEp};
-pub use dsp_load::{CoreDspLoad, DspLoad, DspLoadEp};
+pub use app::{App, AppKey, CoreApp};
+pub use app_bar::{AppBar, AppBarKey, CoreAppBar};
+pub use arranger::{Arranger, ArrangerKey, CoreArranger};
+pub use audio_editor::{AudioEditor, AudioEditorKey, CoreAudioEditor};
+pub use automation_editor::{AutomationEditor, AutomationEditorKey, CoreAutomationEditor};
+pub use command_palette::{CommandPalette, CommandPaletteKey, CoreCommandPalette};
+pub use device_browser::{CoreDeviceBrowser, DeviceBrowser, DeviceBrowserKey};
+pub use device_editor::{CoreDeviceEditor, DeviceEditor, DeviceEditorKey};
+pub use dsp_load::{CoreDspLoad, DspLoad, DspLoadKey};
 pub use extension_bottom_panel::{
-    CoreExtensionBottomPanel, ExtensionBottomPanel, ExtensionBottomPanelEp,
+    CoreExtensionBottomPanel, ExtensionBottomPanel, ExtensionBottomPanelKey,
 };
-pub use help::{CoreHelp, Help, HelpEp};
-pub use midi_editor::{CoreMidiEditor, MidiEditor, MidiEditorEp};
-pub use notifications::{CoreNotifications, Notifications, NotificationsEp};
-pub use overlays::{CoreOverlays, Overlays, OverlaysEp};
-pub use project_picker::{CoreProjectPicker, ProjectPicker, ProjectPickerEp};
-pub use render::{CoreRender, Render, RenderEp};
-pub use settings::{CoreSettings, Settings, SettingsEp};
-pub use sidebar::{CoreSidebar, Sidebar, SidebarEp};
-pub use status_bar::{CoreStatusBar, StatusBar, StatusBarEp};
-pub use top_bar::{CoreTopBar, TopBar, TopBarEp};
-pub use windows::{CoreWindows, Windows, WindowsEp};
+pub use help::{CoreHelp, Help, HelpKey};
+pub use midi_editor::{CoreMidiEditor, MidiEditor, MidiEditorKey};
+pub use notifications::{CoreNotifications, Notifications, NotificationsKey};
+pub use overlays::{CoreOverlays, Overlays, OverlaysKey};
+pub use project_picker::{CoreProjectPicker, ProjectPicker, ProjectPickerKey};
+pub use render::{CoreRender, Render, RenderKey};
+pub use settings::{CoreSettings, Settings, SettingsKey};
+pub use sidebar::{CoreSidebar, Sidebar, SidebarKey};
+pub use status_bar::{CoreStatusBar, StatusBar, StatusBarKey};
+pub use top_bar::{CoreTopBar, TopBar, TopBarKey};
+pub use windows::{CoreWindows, Windows, WindowsKey};
 
 /// Registers every UI extension in the Notwig UI pack.
 pub fn build_ui(pack: &mut ExtensionPack) {

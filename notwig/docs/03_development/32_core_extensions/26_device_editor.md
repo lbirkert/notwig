@@ -1,6 +1,6 @@
 # Device Editor
 
-Point: `DeviceEditorEp` · Implementation: `CoreDeviceEditor`
+Key: `DeviceEditorKey` · Implementation: `CoreDeviceEditor`
 
 The device editor draws the selected track's main device chain as the old
 card-based horizontal chain. Each device has a 32 px handle with a power toggle

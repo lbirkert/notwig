@@ -1,6 +1,6 @@
 # Top Bar
 
-Point: `TopBarEp` · Implementation: `CoreTopBar`
+Key: `TopBarKey` · Implementation: `CoreTopBar`
 
 The top bar owns transport and engine controls:
 

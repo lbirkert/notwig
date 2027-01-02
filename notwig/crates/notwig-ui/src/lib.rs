@@ -97,16 +97,16 @@ pub use runtime::{
 pub use shell::NotwigUi;
 #[cfg(feature = "app")]
 pub use views::extensions::{
-    App, AppBar, AppBarEp, AppEp, Arranger, ArrangerEp, AudioEditor, AudioEditorEp,
-    AutomationEditor, AutomationEditorEp, CommandPalette, CommandPaletteEp, CoreApp, CoreAppBar,
+    App, AppBar, AppBarKey, AppKey, Arranger, ArrangerKey, AudioEditor, AudioEditorKey,
+    AutomationEditor, AutomationEditorKey, CommandPalette, CommandPaletteKey, CoreApp, CoreAppBar,
     CoreArranger, CoreAudioEditor, CoreAutomationEditor, CoreCommandPalette, CoreDeviceBrowser,
     CoreDeviceEditor, CoreDspLoad, CoreExtensionBottomPanel, CoreHelp, CoreMidiEditor,
     CoreNotifications, CoreOverlays, CoreProjectPicker, CoreRender, CoreSettings, CoreSidebar,
-    CoreStatusBar, CoreTopBar, CoreWindows, DeviceBrowser, DeviceBrowserEp, DeviceEditor,
-    DeviceEditorEp, DspLoad, DspLoadEp, ExtensionBottomPanel, ExtensionBottomPanelEp, Help, HelpEp,
-    MidiEditor, MidiEditorEp, Notifications, NotificationsEp, Overlays, OverlaysEp, ProjectPicker,
-    ProjectPickerEp, Render, RenderEp, Settings, SettingsEp, Sidebar, SidebarEp, StatusBar,
-    StatusBarEp, TopBar, TopBarEp, UI_PACK, Windows, WindowsEp, build_ui,
+    CoreStatusBar, CoreTopBar, CoreWindows, DeviceBrowser, DeviceBrowserKey, DeviceEditor,
+    DeviceEditorKey, DspLoad, DspLoadKey, ExtensionBottomPanel, ExtensionBottomPanelKey, Help,
+    HelpKey, MidiEditor, MidiEditorKey, Notifications, NotificationsKey, Overlays, OverlaysKey,
+    ProjectPicker, ProjectPickerKey, Render, RenderKey, Settings, SettingsKey, Sidebar, SidebarKey,
+    StatusBar, StatusBarKey, TopBar, TopBarKey, UI_PACK, Windows, WindowsKey, build_ui,
 };
 
 #[cfg(feature = "app")]

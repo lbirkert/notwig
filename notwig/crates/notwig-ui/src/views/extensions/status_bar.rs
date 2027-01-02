@@ -1,15 +1,11 @@
 //! Status bar extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait StatusBar {
     fn draw(
         &self,
@@ -21,8 +17,8 @@ pub trait StatusBar {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, StatusBar, count = 1)]
-pub struct StatusBarEp;
+#[teilbar_ext_key(StatusBar)]
+pub struct StatusBarKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreStatusBar;
@@ -42,6 +38,5 @@ impl StatusBar for CoreStatusBar {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(StatusBarEp);
-    pack.adds(StatusBarEp, || std::sync::Arc::new(CoreStatusBar));
+    pack.adds(StatusBarKey, || std::sync::Arc::new(CoreStatusBar));
 }

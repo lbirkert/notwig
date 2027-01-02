@@ -86,8 +86,8 @@ This is the composition model. Do not reintroduce the old indirection.
 
 1. **STRICT: never access another extension through its implementation type.**
    Extension code must only reach other extensions via their traits and points
-   (`cx.extension(StatusBarEp)`, `cx.extensions(...)`, or a direct trait call on
-   a handle). Passing `Arc<dyn ...Region>` implementations around, constructing
+   (`cx.extension(StatusBarKey)`, `cx.extensions(...)`, or a direct trait call
+   on a borrowed reference). Passing `Arc<dyn ...Region>` implementations around, constructing
    another extension's struct, or calling a concrete implementation's `draw` is
    forbidden — even from the root extension. Layout helpers call points, not
    implementation objects.
@@ -121,17 +121,18 @@ This is the composition model. Do not reintroduce the old indirection.
    extension boundaries. Cross-process/WASM extensions are out of scope because
    they cannot support the same direct-reference API; see
    `../teilbar/docs/in-process.md` for the trade-off.
-9. **Extension points are identified by pack + interface name.** Never write
-   an explicit `id = "..."` on `#[teilbar_ext_point]`; the macro derives the id
-   from the pack id and point name. Keep core registrations under the fixed
-   pack id `notwig.core`.
-10. **Manifest/module order:** extension traits first, extension points second,
+9. **Every extension trait is accompanied by an extension key.** Traits are
+   plain Rust traits (no `#[teilbar_ext_trait]`). Singletons use unit keys
+   `#[teilbar_ext_key(Trait)] pub struct TraitKey;`, open-ended families use
+   tuple keys `#[teilbar_ext_key(Trait)] pub struct TraitKey<'a>(&'a str);`.
+   Fixed points (`#[teilbar_ext_point]`) remain only for legacy contracts.
+10. **Manifest/module order:** extension traits first, extension keys second,
    optional `load` third. An extension crate's `lib.rs` is wiring only; put
    `load`/`unload`/`reload` last.
 
 ### 2.1 How to structure a UI extension precisely
 
-- One file per extension: the trait, the point and the `Core*` implementation
+- One file per extension: the trait, the key and the `Core*` implementation
   live together, in this order. The `draw` method is where the UI is built.
 - **The reader of `draw` must see the UI add-on directly.** Do not hide it
   behind a trait object, a "drawer" registry, or a region abstraction. The only

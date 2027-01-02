@@ -3,7 +3,6 @@
 use crate::prelude::*;
 
 /// Extension-drawn device panel keyed by device type id.
-#[teilbar_ext_trait]
 pub trait DevicePanel {
     fn descriptor(&self, cx: &ExtensionContext) -> Result<String, ExtensionError>;
 

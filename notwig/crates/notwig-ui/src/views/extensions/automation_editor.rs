@@ -1,15 +1,11 @@
 //! Automation editor extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait AutomationEditor {
     fn draw(
         &self,
@@ -21,8 +17,8 @@ pub trait AutomationEditor {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, AutomationEditor, count = 1)]
-pub struct AutomationEditorEp;
+#[teilbar_ext_key(AutomationEditor)]
+pub struct AutomationEditorKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreAutomationEditor;
@@ -42,8 +38,7 @@ impl AutomationEditor for CoreAutomationEditor {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(AutomationEditorEp);
-    pack.adds(AutomationEditorEp, || {
+    pack.adds(AutomationEditorKey, || {
         std::sync::Arc::new(CoreAutomationEditor)
     });
 }

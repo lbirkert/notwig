@@ -1,15 +1,11 @@
 //! Audio editor extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait AudioEditor {
     fn draw(
         &self,
@@ -21,8 +17,8 @@ pub trait AudioEditor {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, AudioEditor, count = 1)]
-pub struct AudioEditorEp;
+#[teilbar_ext_key(AudioEditor)]
+pub struct AudioEditorKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreAudioEditor;
@@ -42,6 +38,5 @@ impl AudioEditor for CoreAudioEditor {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(AudioEditorEp);
-    pack.adds(AudioEditorEp, || std::sync::Arc::new(CoreAudioEditor));
+    pack.adds(AudioEditorKey, || std::sync::Arc::new(CoreAudioEditor));
 }

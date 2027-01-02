@@ -1,6 +1,6 @@
 # Arranger
 
-Point: `ArrangerEp` · Implementation: `CoreArranger`
+Key: `ArrangerKey` · Implementation: `CoreArranger`
 
 The arranger is the main timeline surface. It draws track headers and lanes,
 clips, ruler, loop range, time selection, playhead and play-start marker. It

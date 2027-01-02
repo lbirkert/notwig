@@ -1,6 +1,6 @@
 # DSP Load
 
-Point: `DspLoadEp` · Implementation: `CoreDspLoad`
+Key: `DspLoadKey` · Implementation: `CoreDspLoad`
 
 Draws the DSP analysis window. It shows engine load, block-size guidance, and
 the current analysis data gathered by the engine process. Opening it is handled

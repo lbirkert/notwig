@@ -3,7 +3,6 @@
 use crate::prelude::*;
 
 /// Commands contributed by extensions and by the built-in catalog.
-#[teilbar_ext_trait]
 pub trait Command {
     fn descriptor(&self, cx: &ExtensionContext) -> Result<CommandDescriptor, ExtensionError>;
 

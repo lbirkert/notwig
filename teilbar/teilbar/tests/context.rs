@@ -4,7 +4,7 @@ use teilbar::{
     Runtime, RuntimeConfig,
     teilbar_ext::{
         DeviceExtension, ExtensionContext, ExtensionError, ExtensionPack, ExtensionPackConfig,
-        ExtensionPoint, teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
+        ExtensionPoint, teilbar_ext_key, teilbar_ext_pack,
     },
 };
 
@@ -14,13 +14,12 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
     author: "test",
 };
 
-#[teilbar_ext_trait]
 pub trait Greeter {
     fn greet(&self, name: String) -> Result<String, ExtensionError>;
 }
 
-#[teilbar_ext_point(PACK, Greeter, count = 1)]
-pub struct GreeterPoint;
+#[teilbar_ext_key(Greeter)]
+pub struct GreeterKey;
 
 pub struct Hello;
 impl Greeter for Hello {
@@ -29,28 +28,25 @@ impl Greeter for Hello {
     }
 }
 
-#[teilbar_ext_trait]
 pub trait Wrapper {
     fn wrap(&self, cx: &ExtensionContext, name: String) -> Result<String, ExtensionError>;
 }
 
-#[teilbar_ext_point(PACK, Wrapper, count = 1)]
-pub struct WrapperEp;
+#[teilbar_ext_key(Wrapper)]
+pub struct WrapperKey;
 
 pub struct WrapperImpl;
 impl Wrapper for WrapperImpl {
     fn wrap(&self, cx: &ExtensionContext, name: String) -> Result<String, ExtensionError> {
-        let greeting = cx.extension(GreeterPoint).greet(name)?;
+        let greeting = cx.extension(GreeterKey).greet(name)?;
         Ok(format!("[{greeting}]"))
     }
 }
 
 #[teilbar_ext_pack(PACK)]
 pub fn build(pack: &mut ExtensionPack) {
-    pack.defines(GreeterPoint);
-    pack.defines(WrapperEp);
-    pack.adds(GreeterPoint, || Arc::new(Hello));
-    pack.adds(WrapperEp, || Arc::new(WrapperImpl));
+    pack.adds(GreeterKey, || Arc::new(Hello));
+    pack.adds(WrapperKey, || Arc::new(WrapperImpl));
 }
 
 #[test]
@@ -62,7 +58,7 @@ fn root_context_calls_internal_extensions_directly() {
 
     let reply = runtime
         .context()
-        .extension(GreeterPoint)
+        .extension(GreeterKey)
         .greet("Ada".into())
         .expect("internal call");
     assert_eq!(reply, "Hello, Ada!");
@@ -78,7 +74,7 @@ fn root_context_sees_loaded_points() {
         runtime
             .points()
             .iter()
-            .any(|point| point.id == <GreeterPoint as ExtensionPoint>::id())
+            .any(|point| point.id == <GreeterKey as ExtensionPoint>::id())
     );
 }
 
@@ -91,7 +87,7 @@ fn internal_extension_can_call_another_internal_extension() {
 
     let cx = runtime.context();
     let reply = cx
-        .extension(WrapperEp)
+        .extension(WrapperKey)
         .wrap(&cx, "Ada".into())
         .expect("nested internal call");
     assert_eq!(reply, "[Hello, Ada!]");
@@ -148,21 +144,19 @@ struct FrameCounter(u32);
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct PackCounter(u32);
 
-#[teilbar_ext_trait]
 trait StateReader {
     fn read(&self, cx: &ExtensionContext) -> Result<Option<u32>, ExtensionError>;
 }
 
-#[teilbar_ext_point(PACK, StateReader, count = 1)]
-struct StateReaderPoint;
+#[teilbar_ext_key(StateReader)]
+struct StateReaderKey;
 
-#[teilbar_ext_trait]
 trait PackStateMutator {
     fn bump(&self, cx: &ExtensionContext) -> Result<u32, ExtensionError>;
 }
 
-#[teilbar_ext_point(PACK, PackStateMutator, count = 1)]
-struct PackStateMutatorPoint;
+#[teilbar_ext_key(PackStateMutator)]
+struct PackStateMutatorKey;
 
 struct Reader;
 impl StateReader for Reader {
@@ -187,20 +181,19 @@ fn runtime_publishes_state_to_extensions() {
     let runtime = Runtime::builder(RuntimeConfig::default())
         .with_state(FrameCounter(7))
         .add_internal(PACK, |pack| {
-            pack.defines(StateReaderPoint);
-            pack.adds(StateReaderPoint, || Arc::new(Reader));
+            pack.adds(StateReaderKey, || Arc::new(Reader));
         })
         .build()
         .expect("runtime");
 
     let cx = runtime.context();
     assert_eq!(cx.state::<FrameCounter>().map(|c| c.0), Some(7));
-    let reader = cx.extension(StateReaderPoint);
+    let reader = cx.extension(StateReaderKey);
     assert_eq!(reader.read(&cx).expect("read"), Some(7));
 
     runtime.shared_state().set(FrameCounter(11));
     let cx = runtime.context();
-    let reader = cx.extension(StateReaderPoint);
+    let reader = cx.extension(StateReaderKey);
     assert_eq!(reader.read(&cx).expect("read"), Some(11));
 }
 
@@ -209,14 +202,13 @@ fn packs_can_declare_and_mutate_shared_state() {
     let runtime = Runtime::builder(RuntimeConfig::default())
         .add_internal(PACK, |pack| {
             pack.defines_state::<PackCounter>();
-            pack.defines(PackStateMutatorPoint);
-            pack.adds(PackStateMutatorPoint, || Arc::new(Bumper));
+            pack.adds(PackStateMutatorKey, || Arc::new(Bumper));
         })
         .build()
         .expect("runtime");
 
     let cx = runtime.context();
-    let mutator = cx.extension(PackStateMutatorPoint);
+    let mutator = cx.extension(PackStateMutatorKey);
     assert_eq!(mutator.bump(&cx).expect("bump"), 1);
     assert_eq!(mutator.bump(&cx).expect("bump"), 2);
     assert_eq!(

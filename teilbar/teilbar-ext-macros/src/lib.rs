@@ -1,8 +1,9 @@
 //! Procedural macros for defining Teilbar extension packs and interfaces.
 //!
-//! This crate provides [`teilbar_ext_pack`] for declarative extension packs and
-//! [`teilbar_ext_trait`] for typed interface traits. It is re-exported by
-//! `teilbar-ext`; extension authors normally use that re-export.
+//! This crate provides [`teilbar_ext_pack`] for declarative extension packs,
+//! [`teilbar_ext_point`] for fixed extension points, and [`teilbar_ext_key`]
+//! for keyed extension traits. It is re-exported by `teilbar-ext`; extension
+//! authors normally use that re-export.
 
 #![forbid(unsafe_code)]
 
@@ -11,11 +12,22 @@ use proc_macro::TokenStream;
 mod expand;
 mod key_macro;
 mod point_macro;
-mod trait_macro;
 
 use expand::expand_pack;
 use key_macro::expand as expand_key;
 use point_macro::expand as expand_point;
+
+pub(crate) fn trait_path_hash(path: &syn::Path) -> u64 {
+    use quote::ToTokens;
+
+    let text = path.to_token_stream().to_string();
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    for byte in text.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
 
 /// Declares one extension pack.
 ///
@@ -44,7 +56,7 @@ pub fn teilbar_ext_pack(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// pub struct StatusPoint;
 /// ```
 ///
-/// The trait path names a trait annotated with `#[teilbar_ext_trait]`. `count`
+/// The trait path names the extension trait exposed by this point. `count`
 /// accepts an integer (exactly N) or a Rust range such as `1..` (one or more).
 #[proc_macro_attribute]
 pub fn teilbar_ext_point(attr: TokenStream, item: TokenStream) -> TokenStream {
@@ -56,46 +68,15 @@ pub fn teilbar_ext_point(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// ```ignore
 /// #[teilbar_ext_key(Command)]
 /// pub struct CommandKey<'a>(&'a str);
+///
+/// #[teilbar_ext_key(App)]
+/// pub struct AppKey;
 /// ```
 ///
-/// Keys identify individual extension instances. The key hash replaces the
-/// point id and count used by legacy extension points, so several extensions
-/// of the same interface can coexist without cardinality errors. Bulk lookups
-/// are ordered by key hash.
+/// Tuple keys identify individual extension instances. Unit keys identify one
+/// fixed implementation of an extension trait. Every extension trait should be
+/// paired with a key so callers can address it through `cx.extension(Key)`.
 #[proc_macro_attribute]
 pub fn teilbar_ext_key(attr: TokenStream, item: TokenStream) -> TokenStream {
     expand_key(attr, item)
-}
-
-/// Validates and marks an extension trait.
-///
-/// ```ignore
-/// #[teilbar_ext_trait]
-/// pub trait Echo {
-///     fn echo(
-///         &self,
-///         cx: &teilbar_ext::ExtensionContext,
-///         value: String,
-///     ) -> Result<String, teilbar_ext::ExtensionError>;
-/// }
-///
-/// impl Echo for Echoer {
-///     fn echo(
-///         &self,
-///         cx: &teilbar_ext::ExtensionContext,
-///         value: String,
-///     ) -> Result<String, teilbar_ext::ExtensionError> {
-///         Ok(value)
-///     }
-/// }
-/// ```
-///
-/// Methods are synchronous, take `&self`, optionally `&ExtensionContext` as the
-/// first argument, and return `Result<T, ExtensionError>`. The macro keeps the
-/// authored trait as the object-safe interface used through `dyn Trait` and
-/// emits a hidden contract marker carrying the interface hash and method ids
-/// for point/key macros.
-#[proc_macro_attribute]
-pub fn teilbar_ext_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
-    trait_macro::expand(attr, item)
 }

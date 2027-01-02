@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use teilbar_ext::{
     Extension, ExtensionContext, ExtensionError, ExtensionPackConfig, ExtensionPlatform,
-    StateStore, teilbar_ext_key, teilbar_ext_point, teilbar_ext_trait,
+    StateStore, teilbar_ext_key, teilbar_ext_point,
 };
 
 #[teilbar_ext_point(PACK, Echo, count = 1)]
@@ -17,7 +17,6 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
     author: "test",
 };
 
-#[teilbar_ext_trait]
 pub trait Echo {
     fn echo(&self, value: String) -> Result<String, ExtensionError>;
 }

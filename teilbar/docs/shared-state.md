@@ -19,7 +19,7 @@ struct FrameState {
 #[teilbar_ext_pack(PACK)]
 fn build(pack: &mut ExtensionPack) {
     pack.defines_state::<FrameState>();
-    pack.adds(MyPoint, || std::sync::Arc::new(MyExtension));
+    pack.adds(MyKey, || std::sync::Arc::new(MyExtension));
 }
 ```
 
@@ -41,7 +41,6 @@ The store is cloneable; every clone refers to the same values.
 Extensions get mutable access through the call context:
 
 ```rust
-#[teilbar_ext_trait]
 pub trait Counter {
     fn tick(&self, cx: &ExtensionContext) -> Result<(), ExtensionError>;
 }

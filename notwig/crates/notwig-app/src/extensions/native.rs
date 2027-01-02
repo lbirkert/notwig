@@ -197,7 +197,7 @@ impl ExtensionManager {
             .as_ref()
             .ok_or_else(|| "Extension host is not loaded.".to_owned())?;
         let cx = teilbar_runtime.context();
-        cx.extension(notwig_ui::AppEp)
+        cx.extension(notwig_ui::AppKey)
             .draw(&cx, ui, ctx, doc, runtime)
             .map_err(|error| error.to_string())
     }

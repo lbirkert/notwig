@@ -1,15 +1,11 @@
 //! Application bar extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait AppBar {
     fn draw(
         &self,
@@ -21,8 +17,8 @@ pub trait AppBar {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, AppBar, count = 1)]
-pub struct AppBarEp;
+#[teilbar_ext_key(AppBar)]
+pub struct AppBarKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreAppBar;
@@ -42,6 +38,5 @@ impl AppBar for CoreAppBar {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(AppBarEp);
-    pack.adds(AppBarEp, || std::sync::Arc::new(CoreAppBar));
+    pack.adds(AppBarKey, || std::sync::Arc::new(CoreAppBar));
 }

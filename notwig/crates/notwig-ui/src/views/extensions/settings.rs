@@ -1,15 +1,11 @@
 //! Settings window extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait Settings {
     fn draw(
         &self,
@@ -21,8 +17,8 @@ pub trait Settings {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, Settings, count = 1)]
-pub struct SettingsEp;
+#[teilbar_ext_key(Settings)]
+pub struct SettingsKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreSettings;
@@ -44,6 +40,5 @@ impl Settings for CoreSettings {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(SettingsEp);
-    pack.adds(SettingsEp, || std::sync::Arc::new(CoreSettings));
+    pack.adds(SettingsKey, || std::sync::Arc::new(CoreSettings));
 }

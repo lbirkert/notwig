@@ -1,6 +1,6 @@
 # Status Bar
 
-Point: `StatusBarEp` · Implementation: `CoreStatusBar`
+Key: `StatusBarKey` · Implementation: `CoreStatusBar`
 
 The 40 px status bar exposes workspace visibility and editor switching:
 

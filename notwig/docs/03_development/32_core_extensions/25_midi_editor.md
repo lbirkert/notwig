@@ -1,6 +1,6 @@
 # MIDI Editor
 
-Point: `MidiEditorEp` · Implementation: `CoreMidiEditor`
+Key: `MidiEditorKey` · Implementation: `CoreMidiEditor`
 
 The MIDI clip editor mirrors the legacy editor layout: a 56 px piano-key column,
 a 56 px track header, a 38 px ruler, the note grid, and a 62 px velocity lane.

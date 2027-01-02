@@ -3,7 +3,6 @@
 use crate::prelude::*;
 
 /// Extension-drawn audio sub-editor with a validated panel frame.
-#[teilbar_ext_trait]
 pub trait AudioSubEditor {
     fn descriptor(
         &self,

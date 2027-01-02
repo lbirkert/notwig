@@ -20,7 +20,7 @@ context. It defines no built-in points; a host supplies its own contracts.
 use std::sync::Arc;
 use teilbar_ext::{
     ExtensionContext, ExtensionError, ExtensionPack, ExtensionPackConfig,
-    teilbar_ext_pack, teilbar_ext_point, teilbar_ext_trait,
+    teilbar_ext_key, teilbar_ext_pack,
 };
 
 pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
@@ -29,13 +29,12 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
     author: "Example",
 };
 
-#[teilbar_ext_trait]
 pub trait Greeter {
     fn greet(&self, cx: &ExtensionContext, name: String) -> Result<String, ExtensionError>;
 }
 
-#[teilbar_ext_point(PACK, Greeter, count = 1)]
-pub struct GreeterPoint;
+#[teilbar_ext_key(Greeter)]
+pub struct GreeterKey;
 
 pub struct MyGreeter;
 impl Greeter for MyGreeter {
@@ -47,13 +46,15 @@ impl Greeter for MyGreeter {
 
 #[teilbar_ext_pack(PACK)]
 pub fn build(pack: &mut ExtensionPack) {
-    pack.defines(GreeterPoint);
-    pack.adds(GreeterPoint, || Arc::new(MyGreeter));
+    pack.adds(GreeterKey, || Arc::new(MyGreeter));
 }
 ```
 
 Trait methods are synchronous and take `&self`. The context, when present, is
-passed explicitly at the call site.
+passed explicitly at the call site. Traits need no attribute: a plain trait is
+an extension trait. Every extension trait is accompanied by an extension key
+(a unit key for one fixed implementation, or a tuple key for open-ended
+families).
 
 ## Calling extensions
 
@@ -76,6 +77,13 @@ use teilbar_ext::teilbar_ext_key;
 pub struct GreeterKey<'a>(&'a str);
 
 pack.adds(GreeterKey("greet.formal"), || Arc::new(FormalGreeter));
+```
+
+A unit key accompanies a trait with exactly one fixed implementation:
+
+```rust
+#[teilbar_ext_key(Greeter)]
+pub struct FixedGreeterKey;
 ```
 
 Resolve one implementation with `cx.extension(GreeterKey("greet.formal"))`.

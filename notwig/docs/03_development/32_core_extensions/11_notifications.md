@@ -1,6 +1,6 @@
 # Notifications
 
-Point: `NotificationsEp` · Implementation: `CoreNotifications`
+Key: `NotificationsKey` · Implementation: `CoreNotifications`
 
 Draws the notifications modal. It lists queued messages or an empty-state label
 and provides a Clear action. Closing the window hides it; notifications remain

@@ -8,20 +8,19 @@ Every module in this crate is an **extension definition** for one domain (for
 example `audio_editor`, `midi_editor`, `sidebar`, `commands`). The file layout
 is mandatory and must stay consistent across all modules:
 
-1. **Extension traits first.** Declare each domain trait with
-   `#[teilbar_ext_trait]` at the top of the file.
-2. **Extension points second.** Declare each singleton point with
-   `#[teilbar_ext_point(PACK, Trait, id = "...", count = 1)]` directly below
-   its trait. Point marker structs are named `<Domain>Ep`. Open-ended families
-   use `#[teilbar_ext_key(Trait)] pub struct DomainKey<'a>(&'a str);` instead;
-   keys are the only way to address more than one provider of a family.
-3. **Implementations may follow** the trait/point definitions.
+1. **Extension traits first.** Declare each domain trait as a plain Rust trait
+   at the top of the file; no trait attribute is needed.
+2. **Extension keys second.** Every extension trait is accompanied by an
+   extension key directly below it. Singleton traits use a unit key
+   `#[teilbar_ext_key(Trait)] pub struct TraitKey;`; open-ended families use a
+   tuple key `#[teilbar_ext_key(Trait)] pub struct DomainKey<'a>(&'a str);`.
+3. **Implementations may follow** the trait/key definitions.
 4. **A `load` method** is placed below the definitions. It takes a
-   `&mut ExtensionPack` and registers singleton modules' point **and a built-in
-   implementation**: `pack.defines(XxxEp); pack.adds(XxxEp, || std::sync::Arc::new(CoreXxx));`.
-   Never declare a singleton without an implementation. Use `count = 1` (never
-   `0..=1`) for singleton panes. Key families are registered by `pack.adds`
-   with a key, for example `pack.adds(DomainKey("id"), || std::sync::Arc::new(CoreXxx))`.
+   `&mut ExtensionPack` and registers the built-in implementation:
+   `pack.adds(TraitKey, || std::sync::Arc::new(CoreTrait));`. Never declare a
+   singleton without an implementation. Key families register each id with
+   `pack.adds(DomainKey("id"), || std::sync::Arc::new(CoreXxx))`; `adds`
+   declares the keyed point automatically.
 5. **`lib.rs` builds the core pack** by calling each module's `load` method in
    one `#[teilbar_ext_pack] pub fn build(pack: &mut ExtensionPack)`.
 
@@ -29,7 +28,7 @@ Every pane is an extension. The shell, app bar, top bar, status bar, sidebar,
 arranger, each editor (audio, MIDI, device, automation), the extension bottom
 panel, and every dialog/window (command palette, settings, help, notifications,
 DSP load, render, project picker, recovery, device browser) has its own trait,
-`<Pane>Ep` point, and `load` method. Keep this granularity; do not collapse panes
+`<Pane>Key` key, and `load` method. Keep this granularity; do not collapse panes
 back into one coarse `App` trait.
 
 Pure data modules (for example `snap`, `geometry`, `note`, `timeline_grid`) have

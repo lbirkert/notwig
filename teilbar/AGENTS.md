@@ -12,25 +12,26 @@ implementations, and composes the result by calling those points from a root
 extension.
 
 - A **trait** is a capability: draw a pane, handle a command, provide a service.
-  Declare it with `#[teilbar_ext_trait]`. Methods are synchronous, take
+  It is a plain Rust trait (no attribute). Methods are synchronous, take
   `&self`, optionally take `&ExtensionContext` as the first argument after
-  `&self`, and return `Result<T, ExtensionError>`.
-- A **point** is a stable id for one slot or many slots of that trait. Declare
-  it on a unit struct with `#[teilbar_ext_point(PACK, Trait, count = …)]`.
+  `&self`, and return `Result<T, ExtensionError>`. Every extension trait is
+  accompanied by an extension key.
+- An **extension key** identifies an implementation. A unit key
+  `#[teilbar_ext_key(Trait)] pub struct FooKey;` accompanies a singleton trait
+  (exactly one implementation); a tuple key
+  `#[teilbar_ext_key(Trait)] pub struct FooKey<'a>(&'a str);` addresses an
+  open-ended family by stable string.
+- A **point** is the older fixed-id form for slots indexed without a key:
+  `#[teilbar_ext_point(PACK, Trait, count = …)]` on a unit struct. Prefer keys
+  for new contracts; keys are the consistent form across Teilbar apps.
 - An **implementation** is a type that implements the trait. Register it with
-  `pack.adds(Point, || Arc::new(Impl))`. `count = 1` means one implementation;
-  `count = 1..` means several contributions.
+  `pack.adds(FooKey, || Arc::new(Impl))` or
+  `pack.adds(FooKey("foo.bar"), || Arc::new(Impl))`.
 - The **runtime** owns the catalog of direct typed implementations.
-  `cx.extension(Point)` returns a borrowed reference guard that dereferences to
+  `cx.extension(FooKey)` returns a borrowed reference guard that dereferences to
   `dyn Trait`. Call methods on it directly, passing `cx` explicitly when the
   trait method takes `&ExtensionContext`. Calls run in process and
   synchronously. There is no serialization, async scheduling, or `block_on`.
-- An **extension key** identifies one implementation by a stable string instead
-  of a fixed point and count: `#[teilbar_ext_key(Trait)] pub struct FooKey<'a>(&'a str);`.
-  Register with `pack.adds(FooKey("foo.bar"), || Arc::new(Impl))`, resolve one
-  with `cx.extension(FooKey("foo.bar"))`, and list a family with
-  `cx.extensions(FooKey(""))` (ordered by key hash). Prefer keys when the number
-  of implementations is open-ended.
 
 Teilbar is intentionally in-process only. WebAssembly and native dynamic-library
 extensions were removed because they required an async RPC boundary, prevented
@@ -51,7 +52,6 @@ Keep each pane or system as its **own extension trait**. A root `App::draw`
 should be short and only compose child points:
 
 ```rust
-#[teilbar_ext_trait]
 pub trait App {
     fn draw(
         &self,
@@ -67,9 +67,9 @@ impl App for RootApp {
         ui: &mut egui::Ui,
     ) -> Result<(), ExtensionError> {
         egui::TopBottomPanel::top("header").show_inside(ui, |ui| {
-            cx.extension(HeaderEp).draw(cx, ui)
+            cx.extension(HeaderKey).draw(cx, ui)
         }).inner?;
-        cx.extension(ContentEp).draw(cx, ui)
+        cx.extension(ContentKey).draw(cx, ui)
     }
 }
 ```
@@ -86,9 +86,11 @@ That is what makes implementations replaceable and testable.
 Order matters for readability. In a contract crate:
 
 1. **Extension traits** — one per pane or system, with docs.
-2. **Extension points** — one unit struct per trait, with `count`.
-3. **Optional `load`** — a function that calls `pack.defines(...)` for every
-   point and `pack.adds(...)` for the default implementations.
+2. **Extension keys** — one key per trait: a unit key for a singleton, or a
+   tuple key for an open-ended family. (Fixed `#[teilbar_ext_point]` points
+   remain supported for pre-key contracts.)
+3. **Optional `load`** — a function that calls `pack.adds(...)` for the
+   default implementations; `adds` declares keyed points automatically.
 
 In any extension crate, `lib.rs` is wiring only: module declarations,
 re-exports, and lifecycle entrypoints (`load`, `unload`, optional `reload`)
@@ -103,7 +105,7 @@ a point with `count = 1..` needs no default implementation.
 **Only rely on state when absolutely needed.**
 
 - Pass data as method arguments and return values. A pane that needs a value
-  should call the service point that owns it (`cx.extension(NavigationEp)
+  should call the service that owns it (`cx.extension(NavigationKey)
   .page()?`) rather than reading a global.
 - One provider owns one piece of shared state. A single extension with a
   `Mutex` behind a point, reached through extension calls, is the model.
@@ -142,12 +144,13 @@ a point with `count = 1..` needs no default implementation.
 - **STRICT: accessing another extension through its implementation type.**
   Never construct, store, or call another extension's concrete struct or
   `Arc<dyn Trait>` implementation. Always use its extension point and borrowed
-  trait reference: `cx.extension(StatusBarEp)`, `cx.extensions(...)`.
+  trait reference: `cx.extension(StatusBarKey)`, `cx.extensions(...)`.
 - A registry in shared state that implementations fetch and call. Register a
   real implementation of the trait instead.
 - Macros that paper over a one-off dispatch or layout problem. Keep the
-  extension system macro-generated (`teilbar_ext_trait`, `teilbar_ext_point`,
-  `teilbar_ext_key`, `teilbar_ext_pack`); do not add local dispatch macros.
+  extension system declarations (`teilbar_ext_key`, `teilbar_ext_point`,
+  `teilbar_ext_pack`); do not add local dispatch macros or a trait attribute.
+  Extension traits are plain Rust traits.
 - Drawing logic in `main.rs` or the window struct. The host sets up the runtime
   and input; extensions draw.
 - Blocking or async wrappers around extension calls. Direct calls are

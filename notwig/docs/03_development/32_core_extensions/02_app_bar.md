@@ -1,6 +1,6 @@
 # App Bar
 
-Point: `AppBarEp` · Implementation: `CoreAppBar`
+Key: `AppBarKey` · Implementation: `CoreAppBar`
 
 The app bar draws the project identity strip: project name, unsaved `*` marker,
 project card with path tooltip, and the close-project control. On macOS it

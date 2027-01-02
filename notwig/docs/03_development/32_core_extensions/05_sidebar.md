@@ -1,6 +1,6 @@
 # Sidebar
 
-Point: `SidebarEp` · Implementation: `CoreSidebar`
+Key: `SidebarKey` · Implementation: `CoreSidebar`
 
 The left sidebar is the track and device inspector. It draws track headers,
 track/device selection, volume, pan, mute/solo/record-arm state, device chains,

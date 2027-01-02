@@ -1,10 +1,13 @@
 use teilbar_ext::{
-    ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint, teilbar_ext_pack,
-    teilbar_ext_point, teilbar_ext_trait,
+    ExtensionError, ExtensionPack, ExtensionPackConfig, ExtensionPoint, teilbar_ext_key,
+    teilbar_ext_pack, teilbar_ext_point,
 };
 
 #[teilbar_ext_point(PACK, Ping)]
 pub struct EmptyPoint;
+
+#[teilbar_ext_key(Ping)]
+pub struct PingKey;
 
 pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
     id: "test.pack",
@@ -12,7 +15,6 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
     author: "test",
 };
 
-#[teilbar_ext_trait]
 pub trait Ping {
     fn ping(&self) -> Result<(), ExtensionError>;
 }
@@ -34,5 +36,8 @@ fn replace_without_add_is_allowed_and_leaves_the_point_empty() {
             .iter()
             .all(|entry| entry.point != <EmptyPoint as ExtensionPoint>::id())
     );
-    let _ = <EmptyPoint as ExtensionPoint>::HASH;
+    assert_eq!(
+        <EmptyPoint as ExtensionPoint>::HASH,
+        <PingKey as ExtensionPoint>::HASH
+    );
 }

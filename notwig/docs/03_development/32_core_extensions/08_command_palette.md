@@ -1,6 +1,6 @@
 # Command Palette
 
-Point: `CommandPaletteEp` · Implementation: `CoreCommandPalette`
+Key: `CommandPaletteKey` · Implementation: `CoreCommandPalette`
 
 The command palette is a centered overlay opened by the palette shortcut. It
 lists enabled built-in and extension commands, filters by label/category/id,

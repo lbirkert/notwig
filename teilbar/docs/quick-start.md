@@ -7,11 +7,12 @@ retrieve a borrowed trait reference and call methods directly.
 For the background on why Teilbar uses in-process calls instead of an RPC or
 WebAssembly boundary, see [Direct In-Process Calls](in-process.md).
 
-## Extension traits and points
+## Extension traits and keys
 
-Define a contract trait with `#[teilbar_ext_trait]`. Methods are synchronous,
-take `&self`, optionally take `&ExtensionContext` as the first argument after
-`&self`, and return `Result<T, ExtensionError>`.
+Define a contract trait as a plain Rust trait — no attribute is needed. Methods
+are synchronous, take `&self`, optionally take `&ExtensionContext` as the first
+argument after `&self`, and return `Result<T, ExtensionError>`. Every extension
+trait is accompanied by an extension key.
 
 ```rust
 use teilbar::prelude::*;
@@ -23,23 +24,29 @@ pub const PACK: ExtensionPackConfig = ExtensionPackConfig {
     author: "Demo",
 };
 
-#[teilbar_ext_trait]
 pub trait Command {
     fn name(&self) -> Result<String, ExtensionError>;
     fn execute(&self, cx: &ExtensionContext) -> Result<(), ExtensionError>;
 }
 ```
 
-Declare one extension point for the trait:
+Declare one extension key for the trait. For an open-ended family use a tuple
+key wrapping `&str`:
 
 ```rust
-#[teilbar_ext_point(PACK, Command, count = 1..)]
-pub struct CommandEp;
+#[teilbar_ext_key(Command)]
+pub struct CommandKey<'a>(&'a str);
 ```
 
-The point id is derived from the pack id and the point type name. `count`
-accepts an exact value such as `1`, an upper bound such as `..=4`, or a range
-such as `1..`.
+For a singleton trait use a unit key:
+
+```rust
+#[teilbar_ext_key(Command)]
+pub struct CommandKey;
+```
+
+A fixed point is still available as `#[teilbar_ext_point(PACK, Trait, count = …)]`
+on a unit struct; prefer keys for new contracts.
 
 ## Implementations and packs
 
@@ -56,15 +63,14 @@ impl Command for CopyCommand {
 
     fn execute(&self, cx: &ExtensionContext) -> Result<(), ExtensionError> {
         // Call another extension directly.
-        // cx.extension(ClipboardEp).write(cx, "copied".into())?;
+        // cx.extension(ClipboardKey).write(cx, "copied".into())?;
         Ok(())
     }
 }
 
 #[teilbar_ext_pack(PACK)]
 pub fn build(pack: &mut ExtensionPack) {
-    pack.defines(CommandEp);
-    pack.adds(CommandEp, || std::sync::Arc::new(CopyCommand));
+    pack.adds(CommandKey("demo.copy"), || std::sync::Arc::new(CopyCommand));
 }
 ```
 
@@ -73,27 +79,20 @@ pack macros read its `ExtensionPackConfig`.
 
 ## Calling extensions
 
-`cx.extension(Point)` returns a borrow guard that dereferences to the
-registered trait implementation. Methods call it synchronously, and traits
-that take `cx` receive it explicitly at the call site:
+`cx.extension(Key)` returns a borrow guard that dereferences to the registered
+trait implementation (a unit key resolves its singleton). Methods call it
+synchronously, and traits that take `cx` receive it explicitly at the call
+site:
 
 ```rust
-let command = cx.extension(CommandEp);
+let command = cx.extension(CommandKey("demo.copy"));
 let name = command.name()?;
 command.execute(cx)?;
 ```
 
-For open-ended families, define an extension key:
+List every implementation in a key family:
 
 ```rust
-#[teilbar_ext_key(Command)]
-pub struct CommandKey<'a>(&'a str);
-
-pub fn build(pack: &mut ExtensionPack) {
-    pack.adds(CommandKey("demo.copy"), || std::sync::Arc::new(CopyCommand));
-}
-
-let copy = cx.extension(CommandKey("demo.copy"));
 let all = cx.extensions(CommandKey(""));
 for command in all.iter() {
     let _ = command.name()?;

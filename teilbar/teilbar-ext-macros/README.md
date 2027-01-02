@@ -6,9 +6,11 @@ Procedural macros for Teilbar extension packs.
 
 | Attribute | Purpose |
 | --- | --- |
-| `#[teilbar_ext_pack]` | Declare one pack and generate all three ABI phases |
-| `#[teilbar_ext_trait]` | Generate wire types, RPC handle, and dispatch glue |
-| `#[teilbar_ext_point]` | Declare a point as a unit struct that implements `ExtensionPoint` |
+| `#[teilbar_ext_pack]` | Declare one pack and its build function |
+| `#[teilbar_ext_point]` | Declare a fixed point as a unit struct that implements `ExtensionPoint` |
+| `#[teilbar_ext_key]` | Declare an extension key as a unit struct (fixed) or tuple struct wrapping `&str` (open-ended) |
+
+Ordinary Rust traits are extension traits; no trait attribute is required.
 
 A pack function receives an `ExtensionPackBuilder`. Put `define` and
 `replace` first, then `add` and `on_unload`. `replace` clears every other
@@ -16,19 +18,20 @@ registration on the point and installs this pack's additions. Points used
 without `define` are recorded as dependencies and validated by the host after
 all packs have been fetched.
 
-Implementations write `impl Trait for Type` directly; the trait attribute
-generates the local wrapper and dispatch glue, so registration takes the
-implementation value unchanged. A point is a unit struct declared with
-`#[teilbar_ext_point(Trait, "id", count = 1..)]` and is passed by value.
+Implementations write `impl Trait for Type` directly and registration takes an
+`Arc<dyn Trait>` / `Arc<Impl>`. A point is a unit struct declared with
+`#[teilbar_ext_point(PACK, Trait, count = 1..)]`; a key is declared with
+`#[teilbar_ext_key(Trait)]` either as `struct FixedKey;` or
+`struct FamilyKey<'a>(&'a str);`.
 
 Authors normally use the re-exports from `teilbar-ext` rather than depending on
 this crate directly.
 
-## Generated ABI
+## Runtime
 
-The load macro emits the `teilbar_*` exports for the target platform. It does
-not emit device, command, or panel exports; those are host-defined surfaces in
-Teilbar.
+Teilbar extensions are in-process direct trait calls. Packs no longer emit
+wasm/native ABI exports; devices, commands, and panels remain host-defined
+surfaces.
 
 ## License
 

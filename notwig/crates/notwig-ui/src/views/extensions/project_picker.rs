@@ -1,15 +1,11 @@
 //! Project picker extension.
 
 use notwig_core::ProjectDoc;
-use teilbar_ext::{
-    ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_point, teilbar_ext_trait,
-};
+use teilbar_ext::{ExtensionContext, ExtensionError, ExtensionPack, teilbar_ext_key};
 
-use super::UI_PACK;
 use crate::runtime::RuntimeView;
 use crate::shell::NotwigUi;
 
-#[teilbar_ext_trait]
 pub trait ProjectPicker {
     fn draw(
         &self,
@@ -21,8 +17,8 @@ pub trait ProjectPicker {
     ) -> Result<(), ExtensionError>;
 }
 
-#[teilbar_ext_point(UI_PACK, ProjectPicker, count = 1)]
-pub struct ProjectPickerEp;
+#[teilbar_ext_key(ProjectPicker)]
+pub struct ProjectPickerKey;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CoreProjectPicker;
@@ -42,6 +38,5 @@ impl ProjectPicker for CoreProjectPicker {
 }
 
 pub(super) fn load(pack: &mut ExtensionPack) {
-    pack.defines(ProjectPickerEp);
-    pack.adds(ProjectPickerEp, || std::sync::Arc::new(CoreProjectPicker));
+    pack.adds(ProjectPickerKey, || std::sync::Arc::new(CoreProjectPicker));
 }

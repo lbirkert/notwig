@@ -1,8 +1,8 @@
 # App Shell
 
-Point: `AppEp` · Implementation: `CoreApp`
+Key: `AppKey` · Implementation: `CoreApp`
 
-`CoreApp` is the root extension. It receives the host `UiBuilder` and draws the
+`CoreApp` is the root extension. It receives the host `egui::Ui` and draws the
 whole window in the legacy shell order:
 
 1. app bar and top bar;
